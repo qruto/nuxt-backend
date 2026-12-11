@@ -1,56 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { activationFindings } from '../../src/cli/analytics/activation'
-import { metricsAccessFindings } from '../../src/cli/billing/metrics'
-import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 
-// doctor's analytics check: the billing token reads the provider's metrics,
-// the read the admin console's Revenue view makes, over the fake provider.
-
-const FAKE = 'http://127.0.0.1:4754'
-
-describe('the analytics-metrics finding', () => {
-  let fake: PolarFake
-
-  beforeEach(() => {
-    fake = createPolarFake({ baseUrl: FAKE })
-    vi.stubGlobal('fetch', routeToFake(fake, FAKE))
-  })
-
-  afterEach(() => {
-    fake.close()
-    vi.unstubAllGlobals()
-  })
-
-  const check = () => metricsAccessFindings({ accessToken: 'polar_oat_fake', environment: 'sandbox' })
-
-  it('passes when the token reads the metrics', async () => {
-    expect(await check()).toEqual([expect.objectContaining({ id: 'analytics-metrics', capability: 'analytics', status: 'pass' })])
-  })
-
-  it('says nothing without a token: billing-access reports that', async () => {
-    expect(await metricsAccessFindings({ accessToken: undefined, environment: 'sandbox' })).toEqual([])
-  })
-
-  it('names the missing metrics:read scope', async () => {
-    fake.state.deniedScopes = ['metrics:read']
-    const [found] = await check()
-    expect(found).toMatchObject({ id: 'analytics-metrics', status: 'warn' })
-    expect(found!.message).toContain('metrics:read')
-    expect(found!.fixHint).toContain('metrics:read')
-  })
-
-  it('warns when the provider does not answer', async () => {
-    vi.stubGlobal('fetch', async () => {
-      throw new TypeError('fetch failed')
-    })
-    const [found] = await check()
-    expect(found).toMatchObject({ id: 'analytics-metrics', status: 'warn' })
-    expect(found!.message).toContain('did not answer')
-  })
-})
+// doctor's analytics check: the activation kind the funnel counts is recorded.
 
 describe('the analytics-activation finding', () => {
   let root: string

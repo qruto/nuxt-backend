@@ -416,8 +416,6 @@
         "feature": "Feature",
         "other": "Benefit"
       },
-      "files": "{count} file | {count} files",
-      "benefitsPortal": "Whole keys, files and connected accounts are in the billing portal.",
       "credits": "{unit}",
       "balance": "{count} {unit}",
       "balanceUnknown": "— {unit}",
@@ -558,8 +556,7 @@
         "job": {
           "queue_changed": "{actor} changed the job queue",
           "canceled": "{actor} canceled a job",
-          "retried": "{actor} put a failed job back in line",
-          "charge_retried": "{actor} tried a job's owed charge again"
+          "retried": "{actor} put a failed job back in line"
         },
         "ai": {
           "spend_limit_reached": "{actor} paused AI: today's spend limit was reached"
@@ -574,8 +571,6 @@
           "order_paid": "{actor} recorded a payment",
           "order_refunded": "{actor} recorded a refund",
           "refund_issued": "{actor} issued a refund",
-          "benefit_granted": "{actor} granted a benefit",
-          "benefit_revoked": "{actor} revoked a benefit",
           "credits_low": "{actor} brought the credits to their low mark",
           "credits_exhausted": "{actor} used up the credits",
           "subscription_past_due": "{actor} recorded a failed renewal payment",
@@ -798,7 +793,7 @@
           "month": "Month"
         },
         "refresh": "Refresh",
-        "source": "The billing provider's own metrics, read when this view opens: nothing is kept here. Recurring revenue, churn and lifetime value are its numbers, computed its way. Amounts are in US dollars.",
+        "source": "Summed from the records billing keeps, each time this view opens: nothing is kept here. Amounts are in the billing catalog's currency. The records hold no lifetime value, costs or cancellation reasons, so those read empty or zero.",
         "figures": "Key figures",
         "mrr": "Monthly recurring revenue",
         "arr": "Annual recurring revenue",
@@ -825,7 +820,7 @@
         "cost": "Costs",
         "costPerUser": "Cost per user",
         "grossMargin": "Gross margin",
-        "noCosts": "Margin reads as revenue alone until usage events carry a cost.",
+        "noCosts": "The records hold no costs, so costs and margin stay empty.",
         "total": "{value} in total",
         "point": "{at}: {value}"
       },
@@ -922,10 +917,7 @@
           "cancel": "Cancel",
           "cancelRefund": "Cancel and refund",
           "retry": "Retry",
-          "discard": "Discard",
-          "retryCharge": "Retry the charge",
-          "owed": "{status}, {credits} credits owed",
-          "owedGivenUp": "{status}, {credits} credits never charged"
+          "discard": "Discard"
         },
         "status": {
           "queued": "Waiting",
@@ -2645,7 +2637,6 @@
       "forbidden_admin_target": "An administrator's account can't be impersonated.",
       "forbidden_passkey_only_admin": "On this demo, administrators sign in with a passkey, on an account that signs in with passkeys only. Turn on passkey-only sign-in in your security settings, then sign in again with your passkey.",
       "forbidden_sign_in_refused": "Sign-in is by invitation right now.",
-      "forbidden_provider_owner_only": "Only the workspace's owner opens its billing portal for now.",
       "forbidden_too_many_attempts": "Too many wrong codes. Ask for a new one.",
       "forbidden_bot_check": "We couldn't confirm you're a person. Try again.",
       "forbidden_other_account": "That sign-in belongs to another account. Confirm with this account's passkey or code.",

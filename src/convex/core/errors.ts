@@ -24,8 +24,8 @@ const personMessage = v.optional(v.string())
  * - `forbidden` — signed in, but not allowed; `reason` says why (`banned`,
  *   `role`, `permission`, `not_member`, `workspace_role`, `admin_only`,
  *   `not_owner`, `impersonating`, `admin_target`,
- *   `sign_in_refused`, `customer_taken`, `already_subscribed`,
- *   `not_billing_manager`, `provider_owner_only`, `gift_refused`,
+ *   `sign_in_refused`, `already_subscribed`,
+ *   `not_billing_manager`, `gift_refused`,
  *   `gift_refunded`, `not_recipient`, `no_email`, `bot_check`,
  *   `other_account`, `flag_off`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`,
  *   `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a

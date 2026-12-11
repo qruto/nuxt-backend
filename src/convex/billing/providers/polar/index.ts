@@ -5,10 +5,10 @@ import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, ProviderPage, ProviderProduct } from '../provider.js'
 import type { Order, Refund, Subscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
-import { polarEvent, polarOrder, polarOrderPaid, polarProduct, polarRefund, polarSubscription } from './read.js'
+import { polarDispute, polarEvent, polarOrder, polarOrderPaid, polarProduct, polarRefund, polarSubscription } from './read.js'
 import { verifyPolarSignature } from './webhook.js'
 
-export { POLAR_WEBHOOK_EVENTS } from './read.js'
+export { POLAR_READ_EVENTS } from './read.js'
 
 // Polar: a merchant of record. One adapter among four, over `fetch`: no
 // `@polar-sh/sdk`, no `@convex-dev/polar` component.
@@ -61,6 +61,9 @@ async function pageOf<T>(call: ProviderCall, listing: Listing<T, Record<string, 
 
 /** Every page of a Polar list. */
 const everyPolarPage = <T>(call: ProviderCall, listing: Listing<T, Record<string, string>>): Promise<T[]> => everyPage('polar', listing.operation, cursor => pageOf(call, listing, cursor))
+
+/** A record read from a listed object, with the id the list holds it under: a refund that carries a dispute reads under the dispute's. */
+const withId = <T>(item: unknown, read: T | null): { listedId: string | null, read: T } | null => read === null ? null : { listedId: str((item as Raw | null)?.id), read }
 
 /** Polar's own refund reasons; anything else is sent as `other`, with the text as the comment. */
 const REFUND_REASONS = new Set(['duplicate', 'fraudulent', 'customer_request', 'service_disruption', 'satisfaction_guarantee', 'dispute_prevention', 'other'])
@@ -116,6 +119,15 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         if (!notFound(error)) throw error
       }
     },
+    deleteByEntity: async (entityId) => {
+      try {
+        await call('customer erasure', { method: 'DELETE', path: `customers/external/${id(entityId)}`, query: { anonymize: true } })
+      }
+      catch (error) {
+        // No customer under the entity's id: none was ever made, or it is gone already.
+        if (!notFound(error)) throw error
+      }
+    },
   }
 
   return {
@@ -129,10 +141,11 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         body: {
           products: [input.productId],
           // The customer when the app knows one; else the entity's id, which Polar makes the new customer's external id.
-          ...(input.customerId ? { customer_id: input.customerId } : { external_customer_id: input.entity.id, customer_email: input.entity.email }),
+          ...(input.customerId ? { customer_id: input.customerId } : { external_customer_id: input.entity.id, customer_email: input.entity.email, customer_name: input.name }),
           success_url: input.successUrl,
           discount_id: input.discountId,
-          allow_discount_codes: input.allowDiscountCodes ?? true,
+          // A code applied up front needs codes allowed on the session it is applied to.
+          allow_discount_codes: input.discountCode ? true : input.allowDiscountCodes ?? true,
           ...(input.trialDays ? { allow_trial: true, trial_interval: 'day', trial_interval_count: input.trialDays } : { allow_trial: false }),
           currency: input.currency,
           locale: input.locale,
@@ -182,6 +195,10 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       return patchSubscription('pause', subscriptionId, { pause_at_period_end: true, resumes_at: new Date(options.until).toISOString() })
     },
     resumeSubscription: subscriptionId => patchSubscription('resume', subscriptionId, { resume: true }),
+    redeliver: async (deliveryId) => {
+      await call('webhook redelivery', { method: 'POST', path: `webhooks/events/${id(deliveryId)}/redeliver` })
+    },
+    applyDiscount: (subscriptionId, discountId) => patchSubscription('discount change', subscriptionId, { discount_id: discountId }),
     refundOrder: async ({ orderId, amount, reason }) => {
       // Polar refunds an amount before tax and adds the tax itself; the package's amounts include it.
       const order = await getOrder(orderId)
@@ -193,12 +210,14 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       const refund = await call('refund', { method: 'POST', path: 'refunds/', body: { order_id: orderId, amount: part, reason: known ? reason : reason ? 'other' : 'customer_request', comment: known ? undefined : reason, revoke_benefits: false } })
       return readAs<Refund>('refund', polarRefund(refund))
     },
-    // Polar reads one refund through the list, by its id.
+    // One id, two objects: a refund, which Polar reads through the list by
+    // its id, and when it holds no such refund, a dispute (`disputes:read`).
+    // A refund made to prevent a dispute reads as that dispute.
     getRefund: async (refundId) => {
-      const { items } = await pageOf(call, { operation: 'refund read', path: 'refunds/', query: { id: refundId }, read: polarRefund })
-      const refund = items.find(item => item.id === refundId)
-      if (!refund) throw new ProviderHttpError('polar', 'refund read', 404)
-      return refund
+      const { items } = await pageOf(call, { operation: 'refund read', path: 'refunds/', query: { id: refundId }, read: item => withId(item, polarRefund(item)) })
+      const refund = items.find(item => item.listedId === refundId)?.read
+      if (refund) return refund
+      return readAs('dispute read', polarDispute(await call('dispute read', { method: 'GET', path: `disputes/${id(refundId)}` })))
     },
     getInvoice: async (orderId) => {
       const order = await getOrder(orderId)
@@ -267,7 +286,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         await call('usage report', {
           method: 'POST',
           path: 'events/ingest',
-          body: { events: records.map(record => ({ name: record.meter, customer_id: record.customerId, external_id: record.id, timestamp: new Date(record.at).toISOString(), metadata: { units: record.units } })) },
+          body: { events: records.map(record => ({ name: record.meter, customer_id: record.customerId, external_id: record.id, timestamp: new Date(record.at).toISOString(), metadata: record.property ? { [record.property]: record.units } : {} })) },
         })
       },
     },

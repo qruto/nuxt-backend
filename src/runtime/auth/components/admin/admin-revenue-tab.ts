@@ -6,7 +6,7 @@ import { useLabels } from '../../../core/composables/use-labels'
 import { formatDate, formatNumber, formatPercent } from '../../../core/utils/format'
 
 // The Revenue view's state, headless: `AdminRevenue.vue` renders it. The
-// billing provider's metrics over a window, as figures, series for the
+// sums of billing's records over a window, as figures, series for the
 // charts, cancellations per reason and usage per meter, with money, counts
 // and rates in the reader's locale.
 
@@ -24,9 +24,6 @@ export interface ChartSeries {
   total: string
 }
 
-/** The currency the provider's metrics count in: its own figures name none. */
-const REVENUE_CURRENCY = 'USD'
-
 /** The cancel flow's eight reasons, in the order the view lists them. */
 const REASONS = ['too_expensive', 'missing_features', 'switched_service', 'unused', 'customer_service', 'low_quality', 'too_complex', 'other'] as const
 
@@ -41,10 +38,15 @@ export function useRevenueTab() {
   const id = useId()
   const report = computed(() => revenue.report.value ?? null)
 
-  // Amounts arrive in the currency's smallest unit (the report states none:
-  // dollars): shown in its main one, with the digits a small amount needs.
-  const digits = minorUnitDigits(REVENUE_CURRENCY)
-  const money = (minor: number | null) => minor === null ? '—' : formatNumber(toMajorUnits(minor, REVENUE_CURRENCY), { style: 'currency', currency: REVENUE_CURRENCY, maximumFractionDigits: Math.abs(minor) < 10 ** digits && minor !== 0 ? digits + 2 : digits }, locale.value)
+  // Amounts arrive in the smallest unit of the currency the report names
+  // (the billing catalog's): shown in its main one, with the digits a small
+  // amount needs.
+  const money = (minor: number | null) => {
+    if (minor === null) return '—'
+    const currency = (report.value?.currency ?? 'usd').toUpperCase()
+    const digits = minorUnitDigits(currency)
+    return formatNumber(toMajorUnits(minor, currency), { style: 'currency', currency, maximumFractionDigits: Math.abs(minor) < 10 ** digits && minor !== 0 ? digits + 2 : digits }, locale.value)
+  }
   const count = (value: number | null) => value === null ? '—' : formatNumber(value, undefined, locale.value)
   const rate = (value: number | null) => value === null ? '—' : formatPercent(value, 1, locale.value)
   const day = (at: number) => formatDate(at, revenue.interval.value === 'month' ? { month: 'short', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }, locale.value)
@@ -82,12 +84,17 @@ export function useRevenueTab() {
     ]
   })
 
-  /** Cancellations per reason, the reason in the cancel flow's words; the bars' scale is the largest. */
+  /**
+   * Cancellations per reason, the reason in the cancel flow's words; the
+   * bars' scale is the largest. `null` while no reason has a count, as the
+   * records hold none: the view shows no chart of zeros.
+   */
   const reasons = computed(() => {
     const counts = report.value?.cancellations.reasons
     if (!counts) return null
     const rows = REASONS.map(reason => ({ reason, label: lookup(`cancelFlow.reasons.${reason}`) ?? reason, value: counts[reason], text: count(counts[reason]) }))
-    return { rows, max: Math.max(0, ...rows.map(row => row.value)) }
+    const max = Math.max(0, ...rows.map(row => row.value))
+    return max > 0 ? { rows, max } : null
   })
 
   /** Each catalog meter's usage, as a chart of its own. */
@@ -96,7 +103,7 @@ export function useRevenueTab() {
     return { meter: meter.meter, series: { points, max: Math.max(0, ...points.map(point => point.value)), total: t('revenue.meterTotal', { total: count(meter.total) }) } }
   }))
 
-  /** Costs and margin, once a usage event carried a cost; `null` until then. */
+  /** Costs and margin when the report has costs; `null` otherwise, as the records hold none. */
   const costs = computed(() => {
     const totals = report.value?.totals
     if (!totals || !totals.costs) return null

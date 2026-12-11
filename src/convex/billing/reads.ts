@@ -1,25 +1,43 @@
-import type { Polar } from '@convex-dev/polar'
 import type { BillingAdapter } from './adapter.js'
-import type { ProviderCtx, RunQueryCtx } from './types/base.js'
+import type { RunQueryCtx } from './types/base.js'
 import type { BillingComponents } from './types/setup.js'
 
 // What the billing modules read of an entity's plan, whichever provider
 // sells it: its subscriptions, its current one with its product, a product,
-// the catalog and its customer id. On Polar these are the provider
-// component's synced tables, read as before. Where the backend keeps the
-// records (Stripe, Dodo, Creem) they are `billingSubscriptions` and
+// the catalog and its customer id. They are `billingSubscriptions` and
 // `billingCustomers`, which the billing pipeline writes, and the catalog in
-// code, each read in the shape Polar's rows have: the public API returns
-// that shape on every provider.
+// code, each read in one shape on every provider.
 
-/** A subscription as the synced table returns it, its product joined on. */
-export type SubscriptionView = Awaited<ReturnType<Polar['listAllUserSubscriptions']>>[number]
+/** A product of the catalog, as the code serves it (`catalogProductRows`). */
+export type ProductView = BillingAdapter['products'][number]
 
-/** A product as the synced table returns it. */
-export type ProductView = NonNullable<Awaited<ReturnType<Polar['getProduct']>>>
+/** A subscription as the records hold it, its product joined on; dates as ISO strings. */
+export interface SubscriptionView {
+  id: string
+  /** The billing entity, as the subscription's customer. */
+  customerId: string
+  createdAt: string
+  modifiedAt: string | null
+  amount: number | null
+  currency: string | null
+  recurringInterval: ProductView['recurringInterval']
+  status: 'incomplete' | 'trialing' | 'active' | 'past_due' | 'paused' | 'canceled'
+  currentPeriodStart: string
+  currentPeriodEnd: string | null
+  cancelAtPeriodEnd: boolean
+  startedAt: string | null
+  endedAt: string | null
+  endsAt: string | null
+  productId: string
+  checkoutId: null
+  metadata: Record<string, never>
+  trialStart: string | null
+  trialEnd: string | null
+  product: ProductView | null
+}
 
 /** The entity's current subscription with its product and catalog key, as `getCurrentSubscription` answers. */
-export type CurrentView = NonNullable<Awaited<ReturnType<Polar['getCurrentSubscription']>>>
+export type CurrentView = SubscriptionView & { productKey: string | undefined, product: ProductView }
 
 export interface BillingReads {
   /** Every subscription of the entity, ended ones included. */
@@ -56,28 +74,27 @@ const iso = (at: number | null): string | null => at === null ? null : new Date(
 /** The plan change and resume date a stored subscription holds, by the view made of it: what `withChanges` weighs a lifecycle answer against. */
 const HELD = new WeakMap<object, { pendingChange: SubscriptionRecord['pendingChange'], resumesAt: number | null }>()
 
-/** The plan change and resume date the records hold for a subscription view; `undefined` for a row of Polar's. */
+/** The plan change and resume date the records hold for a subscription view; `undefined` for a view made elsewhere. */
 export function heldChangeOf(row: object): { pendingChange: SubscriptionRecord['pendingChange'], resumesAt: number | null } | undefined {
   return HELD.get(row)
 }
 
 /**
- * A stored subscription in the shape Polar's synced table keeps one: the
- * entity as its customer, `canceled` for `ended`, the trial's start where
+ * A stored subscription as the reads answer it: the entity as its customer, `canceled` for `ended`, the trial's start where
  * its first period was the trial. `pendingChange` and `resumesAt` are kept
  * beside it ({@link heldChangeOf}), for `withChanges` to weigh against a
  * lifecycle answer recorded since.
  */
 export function subscriptionView(row: SubscriptionRecord, product: ProductView | null): SubscriptionView {
   const ending = row.endedAt === null && row.cancelAtPeriodEnd
-  const view = {
+  const view: SubscriptionView = {
     id: row.subscriptionId,
     customerId: row.entityId,
     createdAt: iso(row.createdAt)!,
     modifiedAt: iso(row.providerUpdatedAt),
     amount: row.amount,
     currency: row.currency,
-    recurringInterval: (product?.recurringInterval ?? null) as SubscriptionView['recurringInterval'],
+    recurringInterval: product?.recurringInterval ?? null,
     status: row.status === 'ended' ? 'canceled' : row.status,
     currentPeriodStart: iso(row.currentPeriodStart)!,
     currentPeriodEnd: iso(row.currentPeriodEnd),
@@ -90,8 +107,8 @@ export function subscriptionView(row: SubscriptionRecord, product: ProductView |
     metadata: {},
     trialStart: row.trialEnd === null ? null : iso(row.createdAt),
     trialEnd: iso(row.trialEnd),
-    product: product as SubscriptionView['product'],
-  } as SubscriptionView
+    product,
+  }
   HELD.set(view, { pendingChange: row.pendingChange, resumesAt: row.resumesAt })
   return view
 }
@@ -101,18 +118,9 @@ function trialOver(subscription: { status: string, trialEnd?: string | null }, n
   return subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now
 }
 
-export function createBillingReads(provider: Polar, adapter: BillingAdapter | null, components: BillingComponents, products: Record<string, string> | undefined): BillingReads {
-  if (!adapter) {
-    const pctx = (ctx: RunQueryCtx) => ctx as unknown as ProviderCtx
-    return {
-      subscriptions: (ctx, userId) => provider.listAllUserSubscriptions(pctx(ctx), { userId }),
-      current: (ctx, userId) => provider.getCurrentSubscription(pctx(ctx), { userId }),
-      product: (ctx, productId) => provider.getProduct(pctx(ctx), { productId }),
-      products: (ctx, options) => provider.listProducts(pctx(ctx), options),
-      customerId: async (ctx, entityId) => (await provider.getCustomerByUserId(pctx(ctx), entityId))?.id ?? null,
-    }
-  }
-  const byId = new Map(adapter.products.map(row => [row.id, row as unknown as ProductView]))
+export function createBillingReads(adapter: BillingAdapter, components: BillingComponents): BillingReads {
+  const products = adapter.ids.products
+  const byId = new Map(adapter.products.map(row => [row.id, row]))
   const records = components.backend.records
   const subscriptions: BillingReads['subscriptions'] = async (ctx, entityId) => {
     const rows = await ctx.runQuery(records.subscriptionsOf, { entityId }) as SubscriptionRecord[]
@@ -127,7 +135,7 @@ export function createBillingReads(provider: Polar, adapter: BillingAdapter | nu
       const product = byId.get(subscription.productId)
       if (!product) return null
       const productKey = products ? Object.keys(products).find(key => products[key] === subscription.productId) : undefined
-      const view = { ...subscription, productKey, product } as CurrentView
+      const view: CurrentView = { ...subscription, productKey, product }
       HELD.set(view, HELD.get(subscription)!)
       return view
     },

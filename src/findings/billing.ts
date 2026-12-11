@@ -26,7 +26,6 @@ export const BILLING_FINDINGS = {
   'billing-trial-abuse': { title: 'Trial abuse prevention', fixable: true },
   'billing-portal': { title: 'Customer portal' },
   'billing-customer-emails': { title: 'Customer emails', fixable: true },
-  'billing-team-customers': { title: 'Team customers' },
   // The provider's own checkout links that sell a catalog product: deleted in its dashboard, never by `doctor --fix`.
   'billing-checkout-links': { title: 'Provider checkout links' },
   // The catalog's prices against the organization's default currency, which the provider wants on every product.
@@ -35,6 +34,8 @@ export const BILLING_FINDINGS = {
   'billing-plan-benefits': { title: 'Plan benefits' },
   // A plan or pack product's live prices and credit grant against the catalog's: the sync never rewrites a product it made.
   'billing-catalog-drift': { title: 'Catalog drift' },
+  // Billing set up with no billing.catalog.ts: the deployment runs, and sells nothing.
+  'billing-catalog-missing': { title: 'Billing catalog' },
   'billing-gift-twins': { title: 'Gift products' },
   'billing-pass-products': { title: 'Plan pass products' },
   'billing-feature-benefits': { title: 'Feature benefits' },

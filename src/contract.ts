@@ -29,7 +29,6 @@ export const REQUIRED_FUNCTION_EXPORTS = {
     'getBillingAccess',
     'getCredits',
     'syncEntitlements',
-    'syncProducts',
     'startFreePlan',
     'getReceivedGifts',
     'claimGift',

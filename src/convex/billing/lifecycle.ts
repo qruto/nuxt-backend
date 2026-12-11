@@ -1,4 +1,3 @@
-import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import type { Auth, FunctionReference } from 'convex/server'
 import { resolveBackendPaths } from '../core/paths.js'
 import { backendError } from '../core/errors.js'
@@ -20,7 +19,7 @@ import type { CancelSubscriptionOptions, SubscriptionTarget } from './types/opti
 // subscription's life beyond the provider's own. The cancel flow's save
 // offers, the EU withdrawal button, the renewal consent proof, the annual
 // renewal reminder for short cycles, an abandoned checkout's hand-off to the
-// lifecycle emails, and the reverse trial on a plan pass. Every rule that
+// lifecycle emails. Every rule that
 // keeps a save offer lawful is the server's: the browser only names one.
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -74,12 +73,6 @@ export function trialAddress(email: string, environment: BackendEnvironment | un
   return `${local.split('+')[0]!.replaceAll('.', '')}@${domain}`
 }
 
-/** SHA-256 of a string, hex: what the reverse trial keeps instead of the address. */
-async function sha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
-  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
-}
-
 /**
  * Refuse a `lifecycle` the package could not keep, as `setupBilling` runs:
  * a reason that is none of the provider's eight, a pause outside 1 to 3
@@ -104,10 +97,10 @@ function offerRuleProblem(rule: SaveOfferRule): string | undefined {
 
 /** The billing lifecycle of one `setupBilling` call. */
 export function createLifecycle(
-  { components, config, catalogIds, provider, requireEntity, allowedEntity, unwrapProvider, throttle, recordEvent, cache, adapter, reads }: BillingContext,
+  { components, config, catalogIds, requireEntity, allowedEntity, throttle, recordEvent, cache, adapter, capabilities, reads }: BillingContext,
   subscriptions: BillingSubscriptions,
   discounts: CatalogDiscounts,
-  passes: Pick<BillingPasses, 'managersOf' | 'planName' | 'startTrialPass'>,
+  passes: Pick<BillingPasses, 'managersOf' | 'planName'>,
   freePlan: Pick<BillingFreePlan, 'isFreeProduct'>,
 ) {
   const lifecycle = config.lifecycle ?? {}
@@ -159,10 +152,9 @@ export function createLifecycle(
    */
   const termsOf = async (ctx: RunQueryCtx, subscription: SyncedSubscription, rule: SaveOfferRule) => {
     const periodEnd = epochOf(subscription.currentPeriodEnd)
-    // An adapter provider (Stripe, Dodo, Creem) pauses with no resume date and takes no catalog discount: neither offer is made there.
-    if (adapter && !('downgrade' in rule)) return null
     if ('pause' in rule) {
-      if (periodEnd === null || subscription.status !== 'active') return null
+      // A provider that pauses with no resume date makes no pause offer.
+      if (capabilities.pause !== 'until-date' || periodEnd === null || subscription.status !== 'active') return null
       return { kind: 'pause' as const, months: rule.pause.months, resumesAt: addMonths(periodEnd, rule.pause.months) }
     }
     if ('downgrade' in rule) {
@@ -172,6 +164,8 @@ export function createLifecycle(
       if (!productId || productId === subscription.productId || catalogIds?.retired?.includes(rule.downgrade) || await freePlan.isFreeProduct(ctx, productId)) return null
       return { kind: 'downgrade' as const, plan: rule.downgrade, productId }
     }
+    // A provider that takes codes alone makes no discount offer.
+    if (capabilities.discounts !== 'catalog') return null
     const discount = discounts.discountOf(rule.discount)
     if (!discount || discount.code || !discount.productIds.includes(subscription.productId)) return null
     return { kind: 'discount' as const, discount: discount.key }
@@ -335,9 +329,8 @@ export function createLifecycle(
     await throttle(ctx, entityId, 'withdrawals')
     const identity = await ctx.auth?.getUserIdentity()
     const caller = { userId: identity?.subject ?? entityId, email: typeof (identity as { email?: unknown } | null)?.email === 'string' ? (identity as unknown as { email: string }).email : '' }
-    // Where the backend keeps the records, the provider's own immediate cancellation; its delivery ends the plan's credits.
-    if (adapter) await adapterCall('withdrawal', () => adapter.client().cancelSubscription(open.subscription.id, { immediately: true }))
-    else unwrapProvider(await subscriptionsUpdate(provider.polar, { id: open.subscription.id, subscriptionUpdate: { revoke: true } }), 'withdrawal')
+    // The provider's own immediate cancellation; its delivery ends the plan's credits.
+    await adapterCall('withdrawal', () => adapter.client().cancelSubscription(open.subscription.id, { immediately: true }))
     const withdrawnAt = Date.now()
     await ctx.runMutation(records.recordWithdrawal, { entityId, subscriptionId: open.subscription.id, userId: caller.userId, productId: open.subscription.productId, at: withdrawnAt })
     await recordEvent(ctx, entityId, { type: 'billing.contract_withdrawn', targetId: open.subscription.id, data: { productId: open.subscription.productId } })
@@ -395,7 +388,7 @@ export function createLifecycle(
    */
   const confirmConsent = async (ctx: RunWriteCtx, { subscriptionId, checkoutId, at }: { subscriptionId?: unknown, checkoutId?: unknown, at?: unknown }): Promise<void> => {
     if (typeof subscriptionId !== 'string' || typeof checkoutId !== 'string') return
-    await ctx.runMutation(records.confirmConsent, { checkoutId, subscriptionId, at: epochOf(at) ?? Date.now(), ...(adapter ? { provider: adapter.name } : {}) })
+    await ctx.runMutation(records.confirmConsent, { checkoutId, subscriptionId, at: epochOf(at) ?? Date.now(), provider: adapter.name })
   }
 
   /**
@@ -446,28 +439,6 @@ export function createLifecycle(
       targetId: checkout.id,
       data: { productId: typeof checkout.productId === 'string' ? checkout.productId : 'unknown' },
     })
-  }
-
-  // ── The reverse trial ──────────────────────────────────────────────────
-
-  /** The plan whose trial is a reverse trial, with its pass product and length, if the catalog has one. */
-  const trialPlan = Object.entries(catalogIds?.passes ?? {}).find(([, entry]) => entry.trialDays !== undefined)
-
-  /**
-   * A new workspace's free plan just started: with a reverse trial in the
-   * catalog, it becomes the plan's pass for the trial's length, once per
-   * address (plus tags and dots taken out). Never fails the free plan.
-   */
-  const startReverseTrial = async (ctx: RunWriteCtx, entityId: string, owner: { userId: string, email: string }, subscriptionId: string): Promise<boolean> => {
-    if (!trialPlan || !owner.email) return false
-    const [plan, entry] = trialPlan
-    try {
-      return await passes.startTrialPass(ctx, { entityId, owner, plan, passProductId: entry.pass, days: entry.trialDays!, address: await sha256(trialAddress(owner.email)), subscriptionId })
-    }
-    catch (error) {
-      logBackend('error', 'billing.reverse_trial_failed', 'A new workspace stayed on the free plan: its reverse trial could not start.', error)
-      return false
-    }
   }
 
   // ── The admin console ──────────────────────────────────────────────────
@@ -543,7 +514,7 @@ export function createLifecycle(
     await join(ctx, { email: user.email, userId: openedBy, objected: false, checkoutId: order.checkoutId })
   }
 
-  return { cancel, getCancelFlow, acceptOffer, getWithdrawal, withdraw, recordConsent, confirmConsent, remindRenewal, abandonCheckout, startReverseTrial, consoleOf, softOptIn }
+  return { cancel, getCancelFlow, acceptOffer, getWithdrawal, withdraw, recordConsent, confirmConsent, remindRenewal, abandonCheckout, consoleOf, softOptIn }
 }
 
 /** The billing lifecycle of one `setupBilling` call. */

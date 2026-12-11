@@ -84,7 +84,7 @@ export const deploy = withContract('deploy', {
         return
       }
       const print = (line: string) => console.error(line)
-      process.exitCode = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, packageManager: packageManagerOf(rootDir), productSync: 'backend:syncProducts', migrate: () => migrateDeployment(rootDir, { prod: true, dryRun: false, print, command: 'deploy --build' }), print })
+      process.exitCode = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, packageManager: packageManagerOf(rootDir), migrate: () => migrateDeployment(rootDir, { prod: true, dryRun: false, print, command: 'deploy --build' }), print })
       return
     }
     const key = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...process.env })

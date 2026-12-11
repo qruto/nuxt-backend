@@ -23,6 +23,12 @@ export const backend = defineBackend({
     // CUSTOMIZATION: the onboarding workflow below, once an account exists.
     // The packaged welcome email has already gone out.
     'user:created': (ctx, user) => backend.workflows.start(ctx, internal.backend.onSignup, { userId: user.id, email: user.email, name: user.name }),
+    // CUSTOMIZATION: app bookkeeping for each paid order, once the billing
+    // records hold it: entitlements read fresh in here. A throw runs it again
+    // with the same `event.id`.
+    'billing:event': async (ctx, event) => {
+      if (event.type === 'order.paid') await ctx.runMutation(internal.backend.recordOrder, { orderId: event.order.id })
+    },
   },
   // CUSTOMIZATION: restyled templates. The transport stays the packaged one;
   // only the message bodies change, and auth and billing send through them.
@@ -61,15 +67,6 @@ export const backend = defineBackend({
     // but any source works: a secrets manager, per-tenant config, …).
     accessToken: env.BILLING_ACCESS_TOKEN,
     webhookSecret: env.BILLING_WEBHOOK_SECRET,
-    // React to billing webhooks after the built-in entitlement refresh and
-    // gift fulfilment: entitlements read fresh in here.
-    events: {
-      'order.paid': async (ctx, event) => {
-        await ctx.runMutation(internal.backend.recordOrder, {
-          orderId: String((event.data as { id?: string }).id ?? 'unknown'),
-        })
-      },
-    },
   },
   // The rails for selling metered AI features: every metered action or
   // stream is rate-limited and paid for in prepaid credits with reserve →
@@ -85,7 +82,7 @@ export const backend = defineBackend({
 // builds: a signed-in person, a member of the active workspace, an admin.
 export const { user, member, admin } = backend.functions
 
-// App-side bookkeeping written by the order.paid hook above.
+// App-side bookkeeping written by the `billing:event` hook above, for a paid order.
 export const recordOrder = internalMutation({
   args: { orderId: v.string() },
   handler: async (ctx, { orderId }) => {

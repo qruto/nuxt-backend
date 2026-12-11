@@ -557,7 +557,6 @@ Where a model's limit starts, and the range it adapts within, in calls a minute.
 | <a id="workflow"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on. Default `components.workflow`. |
 | <a id="guest"></a> `guest?` | [`GuestJobs`](#guestjobs) | **`Experimental`** Let a signed-out visitor start jobs of the kinds defined with `guest: true`, after `verifyHuman` in the same mutation: free, under the `aiGlobal` limit, at the guest rank, and claimed by the account that signs up in their browser. Needs setupAi's `rateLimiter`. |
 | <a id="onjobend-1"></a> `onJobEnd?` | [`OnJobEnd`](#onjobend) | **`Experimental`** Hear of every job's end: done, failed, stalled, or canceled while it waited or ran, with its id, kind, args, error, run (`retries`) and `endedAt`. Your internal mutation or action, by its reference, taking `vJobEnd`: settle what your own rows say about the job (fail its document, tell its owner) without a sweep of your own. Credits are the queue's: it lets the hold go and schedules the refund as the job ends, or, while a charge is still on its way, once that charge lands. Never settle credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that ended the job, once it commits - Delivery: once per run of a job, whichever way it ended, except a job erased with its owner's account, which ends unheard; a mutation runs exactly once, an action at most once - Order: after the job's row reads its end; a retried job's runs are heard in turn, `retries` counting up; ends of different jobs run in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the job's end and the queue's handling of its credits stand - Idempotency: an administrator's retry runs a failed job again, and it ends again: compare `retries` with the run you last recorded, and let a later run's end win |
-| <a id="onowedcharge-1"></a> `onOwedCharge?` | [`OnOwedCharge`](#onowedcharge) | **`Experimental`** Hear how a charge the queue owed ended: a kind charged by output whose `job.charge` the provider refused for a passing reason ends `done` with `owed` on its `onJobEnd`, and the queue tries the charge again in the background. This hears it `charged` once it lands, or `given_up` after its last try, or at once when the provider refuses it in a way no try changes (a revoked access token), with the job's id, kind, args, run and the credits it owed. Your internal mutation or action, by its reference, taking `vOwedCharge`: settle what your rows say about the charge. Never move credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that recorded how the charge ended, once it commits - Delivery: once per owed charge that ends, `charged` or `given_up`; an administrator's retry of a given-up charge owes it again, and it ends again - Order: after `onJobEnd` was scheduled for the run that owed it, unless the charge landed or was given up while the job still ran, when it may run first; owed charges of different jobs end in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the charge's outcome stands - Idempotency: a retried charge that lands after it gave up is heard `charged` after `given_up`: let the later one win |
 
 ***
 
@@ -588,7 +587,7 @@ What a job's handler gets: its id, and the durable calls it orders.
 | <a id="id-2"></a> `id` | `string` | **`Experimental`** The job's id. |
 | <a id="run"></a> `run` | \<`Step`\>(`step`, `args`) => `Promise`\<[`StepResult`](#stepresult)\<`Step`\[`"_returnType"`\]\>\> | **`Experimental`** Run a step and return what it returned. A step that finds no free turn at its model, or answers `429`, a timeout or a passing provider error, is waited for and run again, up to 4 attempts. |
 | <a id="progress"></a> `progress` | (`progress`) => `Promise`\<`void`\> | **`Experimental`** Report how far the job got: `useJob` shows it, and it tells the queue the job is alive. |
-| <a id="charge-1"></a> `charge` | (`credits`, `options?`) => `Promise`\<`void`\> | **`Experimental`** Charge what the job made, for a kind defined with `charge: 'output'`: `credits`, at most the `cost` held when it joined; the rest of the hold goes back unbilled. Once: a later call changes nothing. A job that fails after it is refunded what it was charged. Throws in a kind that charges at start; does nothing in a job put in line `{ free: true }`. A balance short of the credits fails the job. A refusal that may pass (the provider down or rate limiting, no billing customer yet) leaves the charge owed: the job runs on and ends `done`, its hold stays taken, and the queue tries the charge again in the background (`onOwedCharge`). A billing provider that refuses the charge itself, such as a revoked access token, gives it up at once: the job runs on and ends `done` uncharged, its hold back, `onOwedCharge` hears `given_up`, and `ai.job_charge_refused` is logged. `metadata` goes on the usage event beside the queue's own, within the provider's limits ([JobChargeOptions.metadata](#metadata)): past them, `job.charge` throws. |
+| <a id="charge-1"></a> `charge` | (`credits`, `options?`) => `Promise`\<`void`\> | **`Experimental`** Charge what the job made, for a kind defined with `charge: 'output'`: `credits`, at most the `cost` held when it joined; the rest of the hold goes back unbilled. Once: a later call changes nothing. A job that fails after it is refunded what it was charged. Throws in a kind that charges at start; does nothing in a job put in line `{ free: true }`. A balance short of the credits fails the job before anything is charged; a balance billing has not synced yet is waited for first. `metadata` goes on the usage event beside the queue's own, within the provider's limits ([JobChargeOptions.metadata](#metadata)): past them, `job.charge` throws. |
 
 ***
 
@@ -614,7 +613,7 @@ A kind of job: `jobs.define`.
 | <a id="charge-2"></a> `charge?` | `"output"` \| `"start"` | **`Experimental`** When its credits are charged: `'start'` (the default), the whole `cost` as its first step; or `'output'`, what the handler passes to `job.charge(n)` once it knows what it made, the hold taken again as its first step. An `'output'` job that ends without `job.charge`, or fails, or is canceled before it, costs nothing. |
 | <a id="guest-1"></a> `guest?` | `boolean` | **`Experimental`** A signed-out visitor may start it too (`defineJobQueue({ guest })`): free for them, the app pays. A member who starts it pays as for any other kind. |
 | <a id="moderate-4"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier (`setupAi({ moderation })`), from the args: as the job's first step, before the charge. A job the policy blocks fails with `invalid_input`, reason `content_blocked`, and its hold is released; one flagged in a category the policy lets through runs, recorded. Its flag names the job and its starter; add `subject` and `stage` to name them in your words. |
-| <a id="args-4"></a> `args` | `Args` | **`Experimental`** |
+| <a id="args-3"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler-2"></a> `handler` | (`job`, `args`) => `Promise`\<`Result`\> | **`Experimental`** The steps, in order. Runs as a durable workflow: read data and call models in steps, never here. |
 
 ***
@@ -680,23 +679,8 @@ A step of a job: `jobs.step`.
 | ------ | ------ | ------ |
 | <a id="model-6"></a> `model?` | `LanguageModel` | **`Experimental`** The model its calls go to, a language or an image model's id: the step takes a turn from this model's limit before it runs, and `ctx.model()` or `ctx.image()` calls it when named no other. |
 | <a id="timeout"></a> `timeout?` | `number` | **`Experimental`** How long its model calls may run, in ms, before they are aborted and the attempt is tried again as a timeout. Default 3 minutes, or 80% of `stallAfter` when that is less; it must be shorter than `stallAfter`. |
-| <a id="args-5"></a> `args` | `Args` | **`Experimental`** |
+| <a id="args-4"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler-3"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** |
-
-***
-
-### JobOwed
-
-**`Experimental`**
-
-A charge a job still owes ([JobView.owed](/docs/reference/api/use-job#owed)).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="credits-1"></a> `credits` | `number` | **`Experimental`** |
-| <a id="givenup"></a> `givenUp` | `boolean` | **`Experimental`** |
 
 ***
 
@@ -715,8 +699,8 @@ A job as `jobs.get` reads it for your own functions: `getJob`'s view, with who o
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
 | <a id="id-4"></a> `id` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`id`](/docs/reference/api/use-job#id) |
-| <a id="kind-2"></a> `kind` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`kind`](/docs/reference/api/use-job#kind) |
-| <a id="status-3"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`status`](/docs/reference/api/use-job#status) |
+| <a id="kind-1"></a> `kind` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`kind`](/docs/reference/api/use-job#kind) |
+| <a id="status-2"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`status`](/docs/reference/api/use-job#status) |
 | <a id="waitingon"></a> `waitingOn?` | `"owner"` \| `"paused"` \| `"line"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`waitingOn`](/docs/reference/api/use-job#waitingon) |
 | <a id="position"></a> `position?` | `number` \| `null` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`position`](/docs/reference/api/use-job#position) |
 | <a id="estimatedwait"></a> `estimatedWait?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`estimatedWait`](/docs/reference/api/use-job#estimatedwait) |
@@ -729,10 +713,9 @@ A job as `jobs.get` reads it for your own functions: `getJob`'s view, with who o
 | <a id="provenance"></a> `provenance?` | [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) | **`Experimental`** What made its result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. | [`JobView`](/docs/reference/api/use-job#jobview).[`provenance`](/docs/reference/api/use-job#provenance) |
 | <a id="charged-1"></a> `charged` | `number` | **`Experimental`** The credits it was charged so far: its `cost` once charged at start, what `job.charge` charged for a kind charged by output, `0` before a charge. A failed or canceled job's refund may still be on its way. | [`JobView`](/docs/reference/api/use-job#jobview).[`charged`](/docs/reference/api/use-job#charged) |
 | <a id="free-1"></a> `free` | `boolean` | **`Experimental`** Put in line `{ free: true }`: it holds, charges and counts nothing. | [`JobView`](/docs/reference/api/use-job#jobview).[`free`](/docs/reference/api/use-job#free) |
-| <a id="owed-1"></a> `owed?` | [`JobOwed`](#jobowed) | **`Experimental`** A charge it still owes, for a kind charged by output whose `job.charge` the provider refused: the credits, and whether the queue gave up trying (`givenUp`, after its last try or at once for a refusal no try changes) or still tries. `charged` reads `0` until it lands. Absent when nothing is owed. | [`JobView`](/docs/reference/api/use-job#jobview).[`owed`](/docs/reference/api/use-job#owed) |
 | <a id="owner-1"></a> `owner` | `string` | **`Experimental`** Who pays for it: a billing entity, `guest:<visitor>` or `app`. | - |
 | <a id="userid-4"></a> `userId?` | `string` | **`Experimental`** Who put it in line, when somebody signed in did. | - |
-| <a id="args-6"></a> `args` | `unknown` | **`Experimental`** The args it was put in line with. | - |
+| <a id="args-5"></a> `args` | `unknown` | **`Experimental`** The args it was put in line with. | - |
 
 ***
 
@@ -761,17 +744,16 @@ A job as the admin console lists it.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="id-5"></a> `id` | `string` | **`Experimental`** |
-| <a id="kind-3"></a> `kind` | `string` | **`Experimental`** |
+| <a id="kind-2"></a> `kind` | `string` | **`Experimental`** |
 | <a id="owner-2"></a> `owner` | `string` | **`Experimental`** |
 | <a id="userid-5"></a> `userId?` | `string` | **`Experimental`** |
 | <a id="tier"></a> `tier?` | `string` | **`Experimental`** |
-| <a id="status-4"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** |
+| <a id="status-3"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** |
 | <a id="guest-2"></a> `guest` | `boolean` | **`Experimental`** A job a signed-out visitor started: `owner` is `guest:<visitor>` until a sign-up claims it. |
 | <a id="attempts"></a> `attempts` | `number` | **`Experimental`** |
-| <a id="retries-2"></a> `retries` | `number` | **`Experimental`** |
+| <a id="retries-1"></a> `retries` | `number` | **`Experimental`** |
 | <a id="cost-5"></a> `cost` | `number` | **`Experimental`** |
 | <a id="price"></a> `price?` | `number` | **`Experimental`** What `job.charge` charged, for a kind charged by output. |
-| <a id="owed-2"></a> `owed?` | [`JobOwed`](#jobowed) | **`Experimental`** A charge it still owes ([JobView.owed](/docs/reference/api/use-job#owed)): an administrator's retry tries a given-up one again. |
 | <a id="joinedat-1"></a> `joinedAt` | `number` | **`Experimental`** |
 | <a id="startedat-1"></a> `startedAt?` | `number` | **`Experimental`** |
 | <a id="endedat-2"></a> `endedAt?` | `number` | **`Experimental`** |
@@ -824,7 +806,7 @@ The functions behind `useJob()` and the admin console's Queue tab, to re-export 
 | <a id="retryjob"></a> `retryJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
 | <a id="discardjob"></a> `discardJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
 | <a id="runqueue"></a> `runQueue` | `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** Internal: the pick, the stall sweep, a job's progress and each job's end. |
-| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"report"` \| `"owed"` \| `"hold"` \| `"refund"` \| `"charge"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. |
+| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"hold"` \| `"refund"` \| `"charge"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. |
 
 ***
 
@@ -874,7 +856,7 @@ A document of a knowledge store, as the page lists it.
 | ------ | ------ | ------ |
 | <a id="id-6"></a> `id` | `string` | **`Experimental`** |
 | <a id="title-1"></a> `title` | `string` | **`Experimental`** |
-| <a id="status-5"></a> `status` | `"failed"` \| `"pending"` \| `"ready"` | **`Experimental`** `pending` while its passages are embedded, `ready` once it is found, `failed` when it could not be (nothing was charged). |
+| <a id="status-4"></a> `status` | `"failed"` \| `"pending"` \| `"ready"` | **`Experimental`** `pending` while its passages are embedded, `ready` once it is found, `failed` when it could not be (nothing was charged). |
 | <a id="addedby"></a> `addedBy` | `string` | **`Experimental`** The member who added it; empty for the app's own. |
 | <a id="createdat"></a> `createdAt` | `number` | **`Experimental`** When it was added, in ms. |
 
@@ -992,7 +974,7 @@ A provider that scores content in the shared categories.
 
 | Property | Modifier | Type | Description |
 | ------ | ------ | ------ | ------ |
-| <a id="kind-4"></a> `kind` | `readonly` | `"classifier"` | **`Experimental`** |
+| <a id="kind-3"></a> `kind` | `readonly` | `"classifier"` | **`Experimental`** |
 | <a id="id-7"></a> `id` | `readonly` | `string` | **`Experimental`** Its id, as a decision records it. |
 | <a id="reads"></a> `reads` | `readonly` | readonly (`"text"` \| `"image"`)[] | **`Experimental`** What it reads. |
 | <a id="imagecategories"></a> `imageCategories?` | `readonly` | readonly [`ModerationCategory`](#moderationcategory)[] | **`Experimental`** The categories it judges in an image. One it leaves out reads as not judged; without `minors_sexual` here, `setupAi` asks the classifier about the images for it, and has `block` cover `sexual`. |
@@ -1012,7 +994,7 @@ A known-abuse hash match: whether an image is on a list of known abuse material.
 
 | Property | Modifier | Type | Description |
 | ------ | ------ | ------ | ------ |
-| <a id="kind-5"></a> `kind` | `readonly` | `"known-abuse"` | **`Experimental`** |
+| <a id="kind-4"></a> `kind` | `readonly` | `"known-abuse"` | **`Experimental`** |
 | <a id="id-8"></a> `id` | `readonly` | `string` | **`Experimental`** |
 | <a id="env-1"></a> `env` | `readonly` | readonly `string`[] | **`Experimental`** |
 | <a id="region-1"></a> `region?` | `readonly` | `string` | **`Experimental`** |
@@ -1143,7 +1125,7 @@ A flagged check as the Moderation tab lists it (`listModerationFlags`).
 | <a id="subject-1"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. | [`ModerationSubject`](#moderationsubject).[`subject`](#subject) |
 | <a id="stage-2"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. | [`ModerationSubject`](#moderationsubject).[`stage`](#stage-1) |
 | <a id="id-9"></a> `id` | `string` | **`Experimental`** | - |
-| <a id="at-1"></a> `at` | `number` | **`Experimental`** When it was checked, in epoch ms. | - |
+| <a id="at"></a> `at` | `number` | **`Experimental`** When it was checked, in epoch ms. | - |
 | <a id="categories-1"></a> `categories` | `string`[] | **`Experimental`** | - |
 | <a id="blocked-1"></a> `blocked` | `boolean` | **`Experimental`** | - |
 | <a id="escalate-1"></a> `escalate` | `boolean` | **`Experimental`** | - |
@@ -1176,7 +1158,7 @@ to appeal, and to whom.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="id-10"></a> `id` | `string` | **`Experimental`** |
-| <a id="at-2"></a> `at` | `number` | **`Experimental`** When it was decided, in epoch ms. |
+| <a id="at-1"></a> `at` | `number` | **`Experimental`** When it was decided, in epoch ms. |
 | <a id="decision"></a> `decision` | `"blocked"` \| `"flagged"` | **`Experimental`** `blocked`: the content was refused; `flagged`: recorded and let through. |
 | <a id="automated-1"></a> `automated` | `boolean` | **`Experimental`** Decided by automated means, with no person in the loop. |
 | <a id="categories-2"></a> `categories` | `string`[] | **`Experimental`** |
@@ -1345,7 +1327,7 @@ One notice as the Reports tab shows it: the notifier's details, never a one-clic
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="id-11"></a> `id` | `string` | **`Experimental`** |
-| <a id="kind-6"></a> `kind` | `"report"` \| `"notice"` | **`Experimental`** `report` for a signed-in person's one-click report, `notice` for the notice form's. |
+| <a id="kind-5"></a> `kind` | `"report"` \| `"notice"` | **`Experimental`** `report` for a signed-in person's one-click report, `notice` for the notice form's. |
 | <a id="reason"></a> `reason` | [`ReportReason`](#reportreason) | **`Experimental`** |
 | <a id="details"></a> `details` | `string` \| `null` | **`Experimental`** |
 | <a id="url-1"></a> `url` | `string` \| `null` | **`Experimental`** |
@@ -1433,7 +1415,7 @@ A decision as its appeal page reads it.
 | <a id="action"></a> `action` | `"hidden"` \| `"dismissed"` | **`Experimental`** |
 | <a id="reason-1"></a> `reason` | `string` | **`Experimental`** |
 | <a id="ground"></a> `ground` | `"terms"` \| `"illegal"` | **`Experimental`** |
-| <a id="at-3"></a> `at` | `number` | **`Experimental`** When it was decided, epoch ms. |
+| <a id="at-2"></a> `at` | `number` | **`Experimental`** When it was decided, epoch ms. |
 | <a id="until"></a> `until` | `number` | **`Experimental`** Until when it may be appealed, epoch ms. |
 | <a id="appeal"></a> `appeal` | \| \{ `status`: `"open"` \| `"upheld"` \| `"reversed"`; `createdAt`: `number`; `reason`: `string` \| `null`; \} \| `null` | **`Experimental`** The appeal sent, with its outcome once decided; `null` before one. |
 
@@ -1631,7 +1613,6 @@ type JobEnd = {
   endedAt: number;
   charged: number;
   free: boolean;
-  owed?: number;
 };
 ```
 
@@ -1652,7 +1633,6 @@ A job's end as `onJobEnd` receives it ([vJobEnd](#vjobend)).
 | <a id="endedat"></a> `endedAt` | `number` |
 | <a id="charged"></a> `charged` | `number` |
 | <a id="free"></a> `free` | `boolean` |
-| <a id="owed"></a> `owed?` | `number` |
 
 ***
 
@@ -1666,50 +1646,6 @@ type OnJobEnd = FunctionReference<"mutation" | "action", "internal", JobEnd>;
 
 Your internal mutation, or action, that hears of every job's end: taking
 `vJobEnd` as its args, passed by its reference (`internal.prints.ended`).
-
-***
-
-### OwedCharge
-
-```ts
-type OwedCharge = {
-  jobId: string;
-  kind: string;
-  args: unknown;
-  retries: number;
-  status: "charged" | "given_up";
-  credits: number;
-  at: number;
-};
-```
-
-**`Experimental`**
-
-An owed charge's end as `onOwedCharge` receives it ([vOwedCharge](#vowedcharge)).
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="jobid-1"></a> `jobId` | `string` |
-| <a id="kind-1"></a> `kind` | `string` |
-| <a id="args-3"></a> `args` | `unknown` |
-| <a id="retries-1"></a> `retries` | `number` |
-| <a id="status-2"></a> `status` | `"charged"` \| `"given_up"` |
-| <a id="credits"></a> `credits` | `number` |
-| <a id="at"></a> `at` | `number` |
-
-***
-
-### OnOwedCharge
-
-```ts
-type OnOwedCharge = FunctionReference<"mutation" | "action", "internal", OwedCharge>;
-```
-
-**`Experimental`**
-
-Your internal mutation, or action, that hears how an owed charge ended: taking `vOwedCharge` as its args.
 
 ***
 
@@ -1934,7 +1870,6 @@ const vJobEnd: {
   endedAt: VFloat64<number, "required">;
   charged: VFloat64<number, "required">;
   free: VBoolean<boolean, "required">;
-  owed: VFloat64<number | undefined, "optional">;
 };
 ```
 
@@ -1956,40 +1891,6 @@ How a job ended, as `onJobEnd` receives it: use these as your function's
 | <a id="property-endedat"></a> `endedAt` | `VFloat64`\<`number`, `"required"`\> | When this run ended, in ms since the epoch. |
 | <a id="property-charged"></a> `charged` | `VFloat64`\<`number`, `"required"`\> | The credits this run was charged: its `cost`, or what `job.charge` charged; `0` for a run charged nothing. A refund may still be on its way for a failed or canceled one: the queue gives it. |
 | <a id="property-free"></a> `free` | `VBoolean`\<`boolean`, `"required"`\> | Put in line `{ free: true }`: it held, charged and counted nothing. |
-| <a id="property-owed"></a> `owed` | `VFloat64`\<`number` \| `undefined`, `"optional"`\> | The credits its charge still owes, for a kind charged by output whose `job.charge` the provider refused for now: the job is `done` (or canceled without a refund), its result stands, its hold stays taken and the queue tries the charge again in the background. `onOwedCharge` hears how that ends. Absent when nothing is owed. |
-
-***
-
-### vOwedCharge
-
-```ts
-const vOwedCharge: {
-  jobId: VString<string, "required">;
-  kind: VString<string, "required">;
-  args: VAny<any, "required", string>;
-  retries: VFloat64<number, "required">;
-  status: VUnion<"charged" | "given_up", [VLiteral<"charged", "required">, VLiteral<"given_up", "required">], "required", never>;
-  credits: VFloat64<number, "required">;
-  at: VFloat64<number, "required">;
-};
-```
-
-**`Experimental`**
-
-How an owed charge ended, as `onOwedCharge` receives it: use these as
-your function's `args` (`internalMutation({ args: vOwedCharge, handler })`).
-
-#### Type Declaration
-
-| Name | Type | Description |
-| ------ | ------ | ------ |
-| <a id="property-jobid-1"></a> `jobId` | `VString`\<`string`, `"required"`\> | The job's id, as `jobs.enqueue` returned it. |
-| <a id="property-kind-1"></a> `kind` | `VString`\<`string`, `"required"`\> | Its `jobs.define` export, as `module:name`. |
-| <a id="property-args-1"></a> `args` | `VAny`\<`any`, `"required"`, `string`\> | The args it was put in line with. |
-| <a id="property-retries-1"></a> `retries` | `VFloat64`\<`number`, `"required"`\> | Which run of the job charged it, as `vJobEnd` counts them. |
-| <a id="property-status-1"></a> `status` | `VUnion`\<`"charged"` \| `"given_up"`, \[`VLiteral`\<`"charged"`, `"required"`\>, `VLiteral`\<`"given_up"`, `"required"`\>\], `"required"`, `never`\> | `charged`: the provider took the charge at last, under the same idempotency key, so it is billed once. `given_up`: every try failed, or the provider refused it in a way no try changes (a revoked access token), so it was given up at once; the hold went back and the job stays uncharged, for an administrator's retry from the Queue tab (`retryJob`). |
-| <a id="property-credits"></a> `credits` | `VFloat64`\<`number`, `"required"`\> | The credits it owed: what `job.charge` charged. |
-| <a id="property-at"></a> `at` | `VFloat64`\<`number`, `"required"`\> | When it ended, in ms since the epoch. |
 
 ***
 

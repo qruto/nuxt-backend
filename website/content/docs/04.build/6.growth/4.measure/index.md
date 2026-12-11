@@ -151,7 +151,7 @@ test('a published strip counts as activation', async () => {
 
 ## Related
 
-- [Read revenue and usage](/docs/build/growth/measure/revenue): Polar's metrics in the same console.
+- [Read revenue and usage](/docs/build/growth/measure/revenue): revenue and usage from billing's records, in the same console.
 - [Guide people to their first result](/docs/build/growth/engage/activation): the checklist that leads to activation.
 - [Record and review activity](/docs/build/auth/admin/audit-log): the events the funnel counts.
 - [Share campaign links](/docs/build/growth/offers/campaign-links): the UTM parameters attribution reads.

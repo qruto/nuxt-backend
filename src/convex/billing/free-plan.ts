@@ -1,20 +1,15 @@
-import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
-import { subscriptionsCreate } from '@polar-sh/sdk/funcs/subscriptionsCreate.js'
 import { type FunctionReference, makeFunctionReference, type Scheduler } from 'convex/server'
 import { START_FREE_PLAN_FUNCTION } from '../core/constants.js'
-import { getBackendError } from '../core/errors.js'
-import { logBackend } from '../core/log.js'
 import { Workpool } from '@convex-dev/workpool'
-import { type BillingContext, isProviderNotFound } from './context.js'
+import type { BillingContext } from './context.js'
 import type { BillingCustomers, Caller } from './customers.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingEntity, EntityProfile } from './types/setup.js'
 
-// The free plan as a real subscription at the provider (A7b): every billing
-// entity is subscribed to the catalog's $0 plan when it is created, through
-// the workpool so a wave of sign-ups queues its provider requests, and again
-// when a paid plan ends; a checkout of a paid plan upgrades it in place.
-// Its credits and features are granted by the provider like any plan's.
+// The free plan, the app's own: no subscription at the provider. Every
+// billing entity starts it when it is created, through the workpool so a
+// wave of sign-ups queues, and again when a paid plan ends. Its credits are
+// a cycle of grants in the ledger, its features the catalog's.
 
 /** Statuses of a subscription the entity still holds. */
 const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
@@ -32,22 +27,6 @@ const START_RETRIES = { maxAttempts: 5, initialBackoffMs: 2000, base: 2 }
 /** A context that can queue work: a mutation's or an action's. */
 export type QueueCtx = RunWriteCtx & { scheduler: Scheduler }
 
-/** The refusals a start stops at, as `code/reason`, and the outcome each answers. */
-const START_STOPS = new Map<string, 'customer_taken' | 'customer_unknown'>([['forbidden/customer_taken', 'customer_taken'], ['unavailable/customer_unknown', 'customer_unknown']])
-
-/**
- * Where a start stops when its customer is refused: an account whose email
- * another account's customer holds, or a mapping of another organization,
- * neither of which a retry heals. `null` for a failure the workpool retries.
- */
-function refusedStart(error: unknown): 'customer_taken' | 'customer_unknown' | null {
-  const refusal = getBackendError(error)
-  const outcome = START_STOPS.get(`${refusal?.code}/${(refusal?.data as { reason?: string } | undefined)?.reason}`) ?? null
-  // A stale mapping was logged where it was refused, as `billing.customer_mapping_stale`.
-  if (outcome === 'customer_taken') logBackend('warn', 'billing.free_plan_customer_taken', 'An account was not put on the free plan: its email belongs to another account\'s billing customer at the provider.')
-  return outcome
-}
-
 /** What `billing:startFreePlan` takes: one entity's start (or its welcome credits), or a page of the backfill. */
 type StartArgs = { entityId?: string, kind?: CreatedEntityKind, cursor?: string, welcome?: WelcomeRun }
 
@@ -62,18 +41,8 @@ export type WelcomeRun = true | 'check'
  */
 export type WelcomeGrant = 'granted' | 'granted_before' | 'none' | 'gone' | 'not_configured'
 
-/** A subscription the provider's customer state lists as active. */
-type HeldSubscription = { productId: string, startedAt: Date | null, createdAt: Date }
-
-/**
- * How long after its free subscription started a start that finds it held
- * still takes it for its own first start, whose answer was lost: an hour,
- * well past the workpool's retries.
- */
-const LOST_START_WINDOW_MS = 60 * 60 * 1000
-
 /** What one start did, as the internal action answers it. */
-export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | 'customer_taken' | 'customer_unknown' | 'no_plan' | 'not_configured'
+export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | 'no_plan' | 'not_configured'
 
 /** The kind of billing entity the auth layer made: one billing does not bill is no entity of it. */
 export type CreatedEntityKind = 'workspace' | 'user'
@@ -117,8 +86,8 @@ interface FoundEntity { entity: BillingEntity, profile: EntityProfile | null, ac
 
 /** The free plan of one `setupBilling` call: started, recognised, and restarted when a paid plan ends. */
 export function createFreePlan(
-  { freePlan, billTo, provider, reads, components, accessToken, unwrapProvider, entityDeleting: deleting, catalogIds, adapter }: BillingContext,
-  { ensureCustomer, profileOf }: Pick<BillingCustomers, 'ensureCustomer' | 'profileOf'>,
+  { freePlan, billTo, reads, components, entityDeleting: deleting, catalogIds }: BillingContext,
+  { profileOf }: Pick<BillingCustomers, 'profileOf'>,
 ) {
   // The scaffold's `startFreePlan` (`billing.api.startFreePlan`), by the
   // module name every billing function goes by: what the queue runs.
@@ -140,23 +109,15 @@ export function createFreePlan(
     else await ctx.scheduler.runAfter(0, fn, { entityId })
   }
   const billedKind: CreatedEntityKind = billTo === 'user' ? 'user' : 'workspace'
-  /**
-   * What runs once an entity's very first subscription, its free plan,
-   * started: the reverse trial hooks in here. Never fails the
-   * start.
-   */
+  /** What the free plan's start runs: the credit cycle, the welcome credits. */
   const hooks: {
-    firstStart?: (ctx: RunWriteCtx, entityId: string, owner: { userId: string, email: string }, subscriptionId: string) => Promise<void>
     /** The welcome credits' grant, which `billing:startFreePlan` runs for `{ entityId, welcome }`. */
     welcome?: (ctx: RunWriteCtx, entityId: string, run: WelcomeRun) => Promise<WelcomeGrant>
-    /**
-     * Queue an entity's welcome credits for its owner, once per person: after
-     * `firstStart`, and on its own for a first start whose answer was lost.
-     */
+    /** Queue an entity's welcome credits for its owner, once per person. */
     queueWelcome?: (ctx: RunWriteCtx, entityId: string, owner: { userId: string, email: string }) => Promise<void>
     /**
-     * The start on an adapter provider, which holds no free plan: the app's
-     * own credit cycle, `first` run for an entity that never had billing.
+     * The start, which no provider holds: the app's own credit cycle,
+     * `first` run for an entity that never had billing.
      */
     localStart?: (ctx: RunWriteCtx, entityId: string, first: () => Promise<void>) => Promise<FreePlanStart>
   } = {}
@@ -203,8 +164,16 @@ export function createFreePlan(
     await ctx.scheduler.runAfter(delayMs, welcomeReference, { entityId, welcome: 'check' })
   }
 
-  /** Run one entity's welcome grant, or its check, now: what a queued `{ entityId, welcome }` runs. */
-  const welcome = async (ctx: RunWriteCtx, entityId: string, run: WelcomeRun): Promise<WelcomeGrant> => hooks.welcome ? await hooks.welcome(ctx, entityId, run) : 'none'
+  /**
+   * Run one entity's welcome grant, or its check, now: what a queued
+   * `{ entityId, welcome }` runs. An entity that no longer exists (deleted
+   * since its grant was queued) is granted nothing: `gone`.
+   */
+  const welcome = async (ctx: RunWriteCtx, entityId: string, run: WelcomeRun): Promise<WelcomeGrant> => {
+    if (!hooks.welcome) return 'none'
+    if (run === true && !await entityOf(ctx, entityId)) return 'gone'
+    return await hooks.welcome(ctx, entityId, run)
+  }
 
   /**
    * Queue the free plan for one entity, when the catalog has one: on the
@@ -233,92 +202,23 @@ export function createFreePlan(
     return { entity: { userId: entityId, email: user.email }, profile: null, account }
   }
 
-  /** The subscriptions the entity's customer holds at the provider, read live: a webhook may not have landed yet. */
-  const providerSubscriptions = async (entityId: string): Promise<HeldSubscription[]> => {
-    const state = await customersGetStateExternal(provider.polar, { externalId: entityId })
-    if (!state.ok && isProviderNotFound(state.error)) return []
-    return unwrapProvider(state, 'free plan').activeSubscriptions
-  }
-
-  /** An entity's very first subscription started: the `firstStart` hook, for its owner. */
-  const firstStarted = async (ctx: RunWriteCtx, entityId: string, owner: { userId: string, email: string } | null | undefined, subscriptionId: string): Promise<void> => {
-    if (owner && hooks.firstStart) await hooks.firstStart(ctx, entityId, { userId: owner.userId, email: owner.email }, subscriptionId)
-  }
-
   /**
-   * An entity that holds a subscription already: `subscribed`. When that is
-   * the free plan, started within the hour, and the entity never held any
-   * other plan, it is a first start whose answer was lost (in this attempt
-   * or one the workpool retries) or that another start made: `firstStart`
-   * may never have run for it, so its welcome credits are queued here,
-   * granted once per person whoever asks. The reverse trial is not: a
-   * start that loses its race switches its subscription back to the free
-   * plan, which would undo the pass the first start began.
-   */
-  const subscribedAlready = async (ctx: RunWriteCtx, entityId: string, held: HeldSubscription[], found: { profile: EntityProfile | null, account?: Caller }): Promise<'subscribed'> => {
-    const owner = found.profile?.owner ?? found.account
-    if (!owner || !hooks.queueWelcome || !freePlan || held.length !== 1 || held[0]!.productId !== freePlan.productId) return 'subscribed'
-    if (Date.now() - (held[0]!.startedAt ?? held[0]!.createdAt).getTime() > LOST_START_WINDOW_MS) return 'subscribed'
-    const synced = await reads.subscriptions(ctx, entityId) as SyncedSubscription[]
-    if (synced.every(subscription => subscription.productId === freePlan.productId)) await hooks.queueWelcome(ctx, entityId, { userId: owner.userId, email: owner.email })
-    return 'subscribed'
-  }
-
-  /**
-   * Subscribe one entity to the free plan, once: nothing for an entity that
-   * no longer exists, nor for one that holds a subscription already at the
-   * provider, an adopted customer's included. The provider decides, never
-   * the synced table: a revoke can land before the update that ends the
-   * subscription there. Its customer is found or made as a checkout's is;
-   * an account whose email another account's customer holds is left off
-   * the plan, logged, rather than retried. Two starts at once can't leave
-   * it on two: the provider refuses the second, which reads back as
-   * subscribed.
+   * Start one entity's free plan, and the credit cycle of whatever plan it
+   * holds: nothing for an entity that no longer exists, or that another
+   * kind of entity is billed for. The free plan is the app's own, never a
+   * subscription at the provider: its credits are a cycle of grants, and
+   * the welcome credits are queued the first time.
    */
   const start = async (ctx: RunWriteCtx, entityId: string, kind?: CreatedEntityKind): Promise<FreePlanStart> => {
-    // Where the backend keeps the records a paid plan's monthly credit cycle runs here too, free plan or not.
-    if (!freePlan && !adapter) return 'no_plan'
     // A workspace with `billTo: 'user'`, an account without: queued by name, never billed.
     if (kind && kind !== billedKind) return 'not_billed'
-    if (!accessToken && !adapter) return 'not_configured'
     const found = await deleting(ctx, entityId) ? null : await entityOf(ctx, entityId)
     if (!found) return 'gone'
-    // The free plan is the app's own where the backend keeps the records: no subscription, its credits a cycle of grants.
-    if (adapter) return await localStart(ctx, entityId, found)
-    return freePlan ? await providerStart(ctx, entityId, found, freePlan.productId) : 'no_plan'
-  }
-
-  /** The start on an adapter provider: the app's own credit cycle, the welcome credits queued the first time. */
-  const localStart = async (ctx: RunWriteCtx, entityId: string, found: FoundEntity): Promise<FreePlanStart> => {
     if (!hooks.localStart) return 'no_plan'
     const owner = found.profile?.owner ?? found.account
     return await hooks.localStart(ctx, entityId, async () => {
       if (owner && hooks.queueWelcome) await hooks.queueWelcome(ctx, entityId, { userId: owner.userId, email: owner.email })
     })
-  }
-
-  /** The start on Polar: the free plan's subscription at the provider, once. */
-  const providerStart = async (ctx: RunWriteCtx, entityId: string, found: FoundEntity, productId: string): Promise<FreePlanStart> => {
-    try {
-      await ensureCustomer(ctx, found.entity, found.profile, 'free plan', found.account)
-    }
-    catch (error) {
-      const outcome = refusedStart(error)
-      if (!outcome) throw error
-      return outcome
-    }
-    const held = await providerSubscriptions(entityId)
-    if (held.length > 0) return await subscribedAlready(ctx, entityId, held, found)
-    // Its first subscription ever: none was synced for it, ended or not.
-    const first = (await reads.subscriptions(ctx, entityId)).length === 0
-    const created = await subscriptionsCreate(provider.polar, { productId, externalCustomerId: entityId })
-    if (!created.ok) {
-      const after = await providerSubscriptions(entityId)
-      if (after.length > 0) return await subscribedAlready(ctx, entityId, after, found)
-    }
-    const subscription = unwrapProvider(created, 'free plan')
-    if (first) await firstStarted(ctx, entityId, found.profile?.owner ?? found.account, subscription.id)
-    return 'started'
   }
 
   /**

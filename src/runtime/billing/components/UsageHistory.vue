@@ -8,16 +8,16 @@ import PagedList from '../../core/components/PagedList.vue'
 import { provideUsageHistoryContext, type UsageHistorySlotContext, type UsageHistorySlots } from './usage-history'
 
 /**
- * Metered consumption, event by event, straight from the provider's events
- * API — the same records that drew the credit balance down. Nothing is
- * mirrored locally, so this cannot disagree with what the customer is billed.
- * The logic is `useUsage`, so markup of your own can do the same.
+ * Metered consumption, event by event, from the deployment's credit ledger
+ * on every provider: each spend your server settled, the same records that
+ * drew the credit balance down (the provider's meter gets a one-way mirror
+ * of them). The logic is `useUsage`, so markup of your own can do the same.
  *
  * `data-usage` attributes for styling, each event a `UsageHistoryEvent`
  * part, a slot for every region (each receives {@link UsageHistorySlotContext}),
  * and its copy from the `usage` labels. Renders its empty state — never an
- * error — when billing is unconfigured or the visitor is signed out, and
- * nothing on Stripe, Dodo or Creem, whose billing keeps no usage history.
+ * error — when billing is unconfigured, the visitor is signed out, or the
+ * ledger holds no spends yet.
  *
  * @example
  * ```vue
@@ -30,7 +30,7 @@ const props = withDefaults(defineProps<{
   /** Credit-meter name (or raw meter id). Omit for every metered event. */
   meter?: string
   title?: string
-  /** Events per page. Default: the provider's own page size. */
+  /** Events per page, from 1 to 100. Default 10. */
   limit?: number
   /** Copy for this component, over `appConfig.backend.labels.usage` and the translations. */
   labels?: LabelOverrides<BackendLabels['usage']>

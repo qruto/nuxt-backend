@@ -61,7 +61,7 @@ describe('billing resync', () => {
   })
 
   it('says the star of backend.ts exports it, when the deployment lacks it, and fails', async () => {
-    vi.mocked(runConvex).mockRejectedValueOnce(new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: '• backend:syncProducts', missingFunction: true }))
+    vi.mocked(runConvex).mockRejectedValueOnce(new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: '• backend:resyncEntitlements', missingFunction: true }))
     const report = await resync()
     expect(report).toMatchObject({ status: 'missing', queued: 0 })
     expect(report.note).toContain('the deployment has no backend:resyncEntitlements')

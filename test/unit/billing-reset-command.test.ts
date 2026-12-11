@@ -60,7 +60,6 @@ function syncReport(generated: string | null = null): BillingSyncReport {
     log: [],
     generated,
     webhook: { url: null, action: 'skipped', secret: 'none' },
-    products: { status: 'synced' },
   }
 }
 

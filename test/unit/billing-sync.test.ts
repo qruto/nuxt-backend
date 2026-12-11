@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { membersListMembers } from '@polar-sh/sdk/funcs/membersListMembers.js'
 import { metersCreate } from '@polar-sh/sdk/funcs/metersCreate.js'
 import { metersList } from '@polar-sh/sdk/funcs/metersList.js'
 import { benefitsCreate } from '@polar-sh/sdk/funcs/benefitsCreate.js'
@@ -16,10 +15,9 @@ import { webhooksCreateWebhookEndpoint } from '@polar-sh/sdk/funcs/webhooksCreat
 import { webhooksListWebhookEndpoints } from '@polar-sh/sdk/funcs/webhooksListWebhookEndpoints.js'
 import { collectBillingFindings, readBillingOrganizationState, syncBillingCatalog, type BillingOrganizationState } from '../../src/cli/billing'
 import { BILLING_WEBHOOK_PROVISION_EVENTS } from '#hub/catalog'
-import { REFRESH_EVENTS } from '../../src/convex/billing/events'
+import { POLAR_READ_EVENTS } from '../../src/convex/billing/providers/polar/read'
 import type { BillingCatalog } from '#hub/catalog'
 
-vi.mock('@polar-sh/sdk/funcs/membersListMembers.js', () => ({ membersListMembers: vi.fn() }))
 vi.mock('@polar-sh/sdk/funcs/metersCreate.js', () => ({ metersCreate: vi.fn() }))
 vi.mock('@polar-sh/sdk/funcs/metersList.js', () => ({ metersList: vi.fn() }))
 vi.mock('@polar-sh/sdk/funcs/benefitsCreate.js', () => ({ benefitsCreate: vi.fn() }))
@@ -688,8 +686,6 @@ const healthyState: BillingOrganizationState = {
   customerEmailsOff: [],
   portal: { updatePlan: true, pause: false },
   benefitTypeByKey: { priority_support: 'feature_flag' },
-  memberModel: true,
-  membersReadable: true,
   defaultCurrency: 'usd',
   productByKey: { 'pro': { visibility: 'public', prices: { usd: 2900 }, benefits: 2, benefitKeys: ['pro-credits', 'priority_support'] }, 'credits500': { visibility: 'public', prices: { usd: 2000 }, benefits: 1 }, 'credits500-gift': { visibility: 'private', prices: { usd: 2000 }, benefits: 0 } },
   checkoutLinks: [],
@@ -704,12 +700,9 @@ describe('readBillingOrganizationState', () => {
       { id: 'ben_f', type: 'custom', metadata: { managedBy: 'nuxt-backend', key: 'priority_support' } },
       { id: 'ben_other', type: 'custom', metadata: { managedBy: 'someone-else', key: 'ignored' } },
     ]) as never)
-    vi.mocked(membersListMembers).mockResolvedValue(emptyPage as never)
 
     const state = await readBillingOrganizationState({ accessToken: 'tok', environment: 'sandbox' }, fakeClient)
 
-    // The members read is the token-scope probe: one row at most, nothing written.
-    expect(membersListMembers).toHaveBeenCalledWith(fakeClient, { limit: 1 })
     expect(state).toEqual({
       slug: 'acme',
       allowMultipleSubscriptions: false,
@@ -719,8 +712,6 @@ describe('readBillingOrganizationState', () => {
       customerEmailsOff: [],
       portal: { updatePlan: true, pause: false },
       benefitTypeByKey: { priority_support: 'custom' },
-      memberModel: true,
-      membersReadable: true,
       productByKey: {},
       checkoutLinks: [],
     })
@@ -728,7 +719,6 @@ describe('readBillingOrganizationState', () => {
 
   it('reads the provider\'s checkout links that sell a managed product, by catalog key', async () => {
     vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
-    vi.mocked(membersListMembers).mockResolvedValue(emptyPage as never)
     vi.mocked(productsList).mockResolvedValue(page([
       { id: 'p_pro', visibility: 'public', benefits: [], prices: [], metadata: { managedBy: 'nuxt-backend', key: 'pro', interval: 'month' } },
       { id: 'p_pro_year', visibility: 'public', benefits: [], prices: [], metadata: { managedBy: 'nuxt-backend', key: 'pro', interval: 'year' } },
@@ -747,7 +737,6 @@ describe('readBillingOrganizationState', () => {
 
   it('reads a yearly product made before plans had intervals by its own interval, as the sync finds it', async () => {
     vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
-    vi.mocked(membersListMembers).mockResolvedValue(emptyPage as never)
     vi.mocked(checkoutLinksList).mockResolvedValue(emptyPage as never)
     vi.mocked(productsList).mockResolvedValue(page([
       { id: 'p_pro', visibility: 'public', recurringInterval: 'month', benefits: [], prices: [], metadata: { managedBy: 'nuxt-backend', key: 'pro' } },
@@ -763,18 +752,16 @@ describe('readBillingOrganizationState', () => {
 
   it('leaves the checkout links out when the token may not read them, and reads the rest', async () => {
     vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
-    vi.mocked(membersListMembers).mockResolvedValue(emptyPage as never)
     vi.mocked(checkoutLinksList).mockResolvedValue({ ok: false, error: { statusCode: 403 } } as never)
 
     const state = await readBillingOrganizationState({ accessToken: 'tok', environment: 'sandbox' }, fakeClient)
 
-    expect(state).toMatchObject({ slug: 'acme', membersReadable: true })
+    expect(state).toMatchObject({ slug: 'acme' })
     expect(state).not.toHaveProperty('checkoutLinks')
   })
 
   it('reads which of the customer emails billing leans on the organization turned off', async () => {
     vi.mocked(organizationsListOrganizations).mockResolvedValue(page([{ ...organizationPayload, customerEmailSettings: { orderConfirmation: true, subscriptionPastDue: false, subscriptionCancellation: false, subscriptionCycled: false, subscriptionRenewalReminder: false, subscriptionTrialConversionReminder: false, subscriptionUpdated: false } }]) as never)
-    vi.mocked(membersListMembers).mockResolvedValue(emptyPage as never)
     const state = await readBillingOrganizationState({ accessToken: 'tok', environment: 'sandbox' }, fakeClient)
     // The renewal and its reminders count with the rest; a plan update's email being off is the organization's own business.
     expect(state?.customerEmailsOff).toEqual(['subscriptionCycled', 'subscriptionPastDue', 'subscriptionCancellation', 'subscriptionRenewalReminder', 'subscriptionTrialConversionReminder'])
@@ -782,7 +769,6 @@ describe('readBillingOrganizationState', () => {
 
   it('reads each managed product\'s visibility, one live fixed price and benefit count', async () => {
     vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
-    vi.mocked(membersListMembers).mockResolvedValue(emptyPage as never)
     vi.mocked(productsList).mockResolvedValue(page([
       { id: 'p1', visibility: 'public', benefits: [{ id: 'b', type: 'meter_credit', properties: { units: 500 }, metadata: { managedBy: 'nuxt-backend', key: 'credits500-credits' } }], prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }, { amountType: 'fixed', priceAmount: 1, isArchived: true }], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
       { id: 'p2', visibility: 'private', benefits: [], prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }, { amountType: 'fixed', priceAmount: 1800, priceCurrency: 'eur' }], metadata: { managedBy: 'nuxt-backend', key: 'credits500-gift' } },
@@ -795,13 +781,6 @@ describe('readBillingOrganizationState', () => {
       'credits500': { visibility: 'public', prices: { usd: 2000 }, benefits: 1, benefitKeys: ['credits500-credits'], creditUnits: 500 },
       'credits500-gift': { visibility: 'private', prices: { usd: 2000, eur: 1800 }, benefits: 0, benefitKeys: [] },
     })
-  })
-
-  it('reports a token the provider refuses the members read for', async () => {
-    vi.mocked(organizationsListOrganizations).mockResolvedValue(page([{ ...organizationPayload, featureSettings: null }]) as never)
-    vi.mocked(membersListMembers).mockResolvedValue({ ok: false, error: { statusCode: 403 } } as never)
-
-    expect(await readBillingOrganizationState({ accessToken: 'tok', environment: 'sandbox' }, fakeClient)).toMatchObject({ memberModel: false, membersReadable: false })
   })
 
   it('returns null when the token is refused (the live 401 path) instead of throwing', async () => {
@@ -877,7 +856,6 @@ describe('collectBillingFindings', () => {
       'billing-trial-abuse',
       'billing-portal',
       'billing-customer-emails',
-      'billing-team-customers',
       'billing-checkout-links',
       'billing-currency',
       'billing-plan-benefits',
@@ -941,13 +919,6 @@ describe('collectBillingFindings', () => {
     const state = { ...healthyState, productByKey: { credits500: { visibility: 'public', prices: { usd: 2000 } }, ...twins } }
     const found = collectBillingFindings(catalog, state, { tokenPresent: true }).find(entry => entry.id === 'billing-gift-twins')
     expect(found).toMatchObject({ status: 'warn', message: expect.stringContaining(message) })
-  })
-
-  it('warns when the organization has no customer members, or the token can\'t read them', () => {
-    const memberless = collectBillingFindings(catalog, { ...healthyState, memberModel: false }, { tokenPresent: true }).find(finding => finding.id === 'billing-team-customers')
-    expect(memberless).toMatchObject({ status: 'warn', message: expect.stringContaining('team customer') })
-    const scoped = collectBillingFindings(catalog, { ...healthyState, membersReadable: false }, { tokenPresent: true }).find(finding => finding.id === 'billing-team-customers')
-    expect(scoped).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('members:write and customer_sessions:write') })
   })
 
   it('warns when several plans meet an organization that allows stacked subscriptions', () => {
@@ -1025,10 +996,8 @@ describe('collectBillingFindings', () => {
 })
 
 describe('BILLING_WEBHOOK_PROVISION_EVENTS', () => {
-  it('covers every event the runtime refresh set consumes', () => {
-    for (const event of REFRESH_EVENTS) {
-      expect(BILLING_WEBHOOK_PROVISION_EVENTS).toContain(event)
-    }
+  it('is every event the billing pipeline reads, and nothing else', () => {
+    expect([...BILLING_WEBHOOK_PROVISION_EVENTS].sort()).toEqual([...POLAR_READ_EVENTS].sort())
   })
 })
 

@@ -294,8 +294,6 @@ export const syncEmail: PackagedApi['syncEmail'] = /* @__PURE__ */ forward('emai
 export const syncEntitlements: PackagedApi['syncEntitlements'] = /* @__PURE__ */ forward('billing', 'syncEntitlements', 'action', 'public', 'billing')
 /** `backend:syncInbound`: an internal action of email. */
 export const syncInbound: PackagedApi['syncInbound'] = /* @__PURE__ */ forward('email', 'syncInbound', 'action', 'internal')
-/** `backend:syncProducts`: an internal action of billing, with the `billing` key. */
-export const syncProducts: PackagedApi['syncProducts'] = /* @__PURE__ */ forward('billing', 'syncProducts', 'action', 'internal', 'billing')
 /** `backend:uncancelSubscription`: a public action of billing, with the `billing` key. */
 export const uncancelSubscription: PackagedApi['uncancelSubscription'] = /* @__PURE__ */ forward('billing', 'uncancelSubscription', 'action', 'public', 'billing')
 /** `backend:unsubscribeAllTopics`: a public mutation of email. */

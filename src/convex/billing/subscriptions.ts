@@ -1,16 +1,12 @@
-import { discountsCreate } from '@polar-sh/sdk/funcs/discountsCreate.js'
-import { discountsDelete } from '@polar-sh/sdk/funcs/discountsDelete.js'
-import { discountsList } from '@polar-sh/sdk/funcs/discountsList.js'
-import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import type { Auth } from 'convex/server'
-import { applyAdapterUpdate } from './adapter.js'
+import { adapterCall, applyAdapterUpdate, type LifecycleUpdate, notOffered } from './adapter.js'
 import { heldChangeOf } from './reads.js'
 import { BILLING_ACCESS, type BillingContext, resolveLimit, resolvePage } from './context.js'
 import { logBackend } from '../core/log.js'
-import { type CatalogDiscounts, refusedDiscount } from './discounts.js'
+import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { PurchaseRules } from './purchase.js'
-import type { ProviderSubscription, RunQueryCtx, RunWriteCtx, SubscriptionUpdatePayload } from './types/base.js'
+import type { ProviderSubscription, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingDiscounts, SubscriptionTarget } from './types/options.js'
 import type { Billing } from './types/surface.js'
 import { backendError } from '../core/errors.js'
@@ -79,42 +75,36 @@ const PLAN_CHANGES: Readonly<Record<string, string>> = {
 }
 
 export function createSubscriptions(
-  { components, provider, adapter, reads, cache, requireEntity, requireProviderAccess, requireLaunched, unwrapProvider, throttle, recordEvent, requireCapability }: BillingContext,
+  { components, adapter, reads, cache, requireEntity, requireProviderAccess, requireLaunched, throttle, recordEvent, requireCapability }: BillingContext,
   { requirePlan }: PurchaseRules,
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
   catalogDiscounts: CatalogDiscounts,
 ) {
   // The pause_checkout kill switch: a plan switch charges like a purchase.
   const paused = pauseCheck(components.backend)
-  const createDiscount: BillingDiscounts['create'] = async (discount) => {
-    requireProviderAccess('discount creation')
-    const created = unwrapProvider(await discountsCreate(provider.polar, discount), 'discount creation')
-    return { id: created.id, code: created.code ?? null }
-  }
-
-  const listDiscounts: BillingDiscounts['list'] = async (options = {}) => {
-    requireProviderAccess('discount listing')
-    const page = resolvePage(options)
-    const result = await discountsList(provider.polar, {
-      query: options.query,
-      page,
-      limit: resolveLimit(options.limit),
-    })
-    const { items, pagination } = unwrapProvider(result, 'discount listing').result
-    return {
-      items,
-      pagination,
-      ...(page < pagination.maxPage ? { nextCursor: String(page + 1) } : {}),
-    }
+  /** The provider's discounts API, or the refusal where it has none. */
+  const discountApi = (what: string) => {
+    requireProviderAccess(what)
+    const api = adapter.client().discounts
+    if (!api) throw notOffered(adapter.name, what)
+    return api
   }
 
   const discounts: BillingDiscounts = {
-    create: createDiscount,
-    list: listDiscounts,
-    remove: async (discountId) => {
-      requireProviderAccess('discount deletion')
-      unwrapProvider(await discountsDelete(provider.polar, { id: discountId }), 'discount deletion')
+    list: async (options = {}) => {
+      const all = await adapterCall('discount listing', () => discountApi('discount listing').list())
+      const query = options.query?.trim().toLowerCase()
+      const found = query ? all.filter(discount => [discount.key, discount.code].some(text => text?.toLowerCase().includes(query))) : all
+      const page = resolvePage(options)
+      const limit = resolveLimit(options.limit)
+      const maxPage = Math.max(1, Math.ceil(found.length / limit))
+      return {
+        items: found.slice((page - 1) * limit, page * limit),
+        pagination: { totalCount: found.length, maxPage },
+        ...(page < maxPage ? { nextCursor: String(page + 1) } : {}),
+      }
     },
+    remove: discountId => adapterCall('discount deletion', () => discountApi('discount deletion').archive(discountId)),
   }
 
   // --- Scheduled changes: what the synced subscriptions table does not carry ---
@@ -258,15 +248,15 @@ export function createSubscriptions(
    * (a plan switch) is refused while checkout is paused, right after the
    * caller's check.
    */
-  /** The provider's change where the backend keeps the records, and its read back: what the provider holds now, a scheduled plan change included. */
-  const adapterUpdated = (subscription: SyncedSubscription, payload: SubscriptionUpdatePayload, operation: string) =>
-    applyAdapterUpdate(adapter!, subscription.id, payload as Parameters<typeof applyAdapterUpdate>[2], operation, subscription.currentPeriodEnd)
+  /** The provider's change, and its read back: what the provider holds now, a scheduled plan change included. */
+  const adapterUpdated = async (subscription: SyncedSubscription, payload: LifecycleUpdate, operation: string): Promise<ProviderSubscription> =>
+    await applyAdapterUpdate(adapter, subscription.id, payload, operation, subscription.currentPeriodEnd)
 
   const applySubscriptionUpdate = async (
     ctx: RunWriteCtx & { auth?: Auth },
     operation: string,
     options: SubscriptionTarget,
-    update: SubscriptionUpdatePayload | ((subscription: SyncedSubscription) => SubscriptionUpdatePayload),
+    update: LifecycleUpdate | ((subscription: SyncedSubscription) => LifecycleUpdate),
     refuse?: (subscription: SyncedSubscription) => void | Promise<void>,
     purchase = false,
   ): Promise<ProviderSubscription> => {
@@ -280,10 +270,7 @@ export function createSubscriptions(
     await refuseFreePlan(ctx, operation, subscription)
     await refuse?.(subscription)
     const payload = typeof update === 'function' ? update(subscription) : update
-    // On an adapter provider the same change is the adapter's call, and the response its read back.
-    const updated = adapter
-      ? await adapterUpdated(subscription, payload, operation) as unknown as ProviderSubscription
-      : unwrapProvider(await subscriptionsUpdate(provider.polar, { id: subscription.id, subscriptionUpdate: payload }), operation)
+    const updated = await adapterUpdated(subscription, payload, operation)
     // The response is the subscription as the change left it: a scheduled
     // plan change or a resume date reads back before its webhook lands.
     await recordApplied(ctx, userId, updated)
@@ -424,11 +411,7 @@ export function createSubscriptions(
     if (found && !found.productIds.includes(subscription.productId)) {
       throw backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] applyDiscount: discount '${found.key}' does not apply to this subscription's plan.`)
     }
-    const result = await subscriptionsUpdate(provider.polar, { id: subscription.id, subscriptionUpdate: { discountId: found?.id ?? null } })
-    if (!result.ok && found && refusedDiscount(result.error)) {
-      throw backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] applyDiscount: the provider refused discount '${found.key}' — it has ended, is used up, or the subscription holds it already.`)
-    }
-    const updated = unwrapProvider(result, 'discount change')
+    const updated = await adapterUpdated(subscription, { discountId: found?.id ?? null }, 'discount change')
     await recordApplied(ctx, entityId, updated)
     return updated
   }

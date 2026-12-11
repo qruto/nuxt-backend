@@ -1,5 +1,6 @@
 import { createCreemProvider } from './creem/index.js'
 import { createDodoProvider } from './dodo/index.js'
+import { createPolarProvider } from './polar/index.js'
 import type { BillingProvider, BillingProviderOptions } from './provider.js'
 import { createStripeProvider } from './stripe/index.js'
 import { BILLING_PROVIDER_NAMES, type BillingProviderName } from './types.js'
@@ -9,8 +10,9 @@ export type { BillingCapabilities } from './provider.js'
 export * from './consent.js'
 export * from './types.js'
 
-/** The adapters of the providers whose records the backend keeps. Polar is served by its Convex component (context.ts) until it moves onto the pipeline. */
-const FACTORIES: Readonly<Record<Exclude<BillingProviderName, 'polar'>, (options: BillingProviderOptions) => BillingProvider>> = {
+/** Every provider's adapter: the backend keeps the records of each. */
+const FACTORIES: Readonly<Record<BillingProviderName, (options: BillingProviderOptions) => BillingProvider>> = {
+  polar: createPolarProvider,
   stripe: createStripeProvider,
   dodo: options => createDodoProvider(options),
   creem: createCreemProvider,
@@ -29,13 +31,8 @@ export function billingProviderName(value: string | undefined): BillingProviderN
   throw new Error(`[nuxt-backend] BILLING_PROVIDER is "${value}": set it to one of ${BILLING_PROVIDER_NAMES.join(', ')}.`)
 }
 
-/** Whether the backend keeps a provider's records (every one but Polar, for now). */
-export function isAdapterProvider(name: BillingProviderName): name is Exclude<BillingProviderName, 'polar'> {
-  return name !== 'polar'
-}
-
 /** The adapter for `name`, with the provider's secret API key. */
-export function createBillingProvider(name: Exclude<BillingProviderName, 'polar'>, options: BillingProviderOptions): BillingProvider {
+export function createBillingProvider(name: BillingProviderName, options: BillingProviderOptions): BillingProvider {
   if (!options.apiKey) throw new Error(`[nuxt-backend] ${name} billing needs BILLING_ACCESS_TOKEN: the provider's secret API key.`)
   return FACTORIES[name](options)
 }

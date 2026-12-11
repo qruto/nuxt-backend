@@ -50,7 +50,6 @@ A job as `getJob` reads it, for `useJob`.
 | <a id="provenance"></a> `provenance?` | [`JobProvenance`](#jobprovenance) | What made its result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. |
 | <a id="charged"></a> `charged` | `number` | The credits it was charged so far: its `cost` once charged at start, what `job.charge` charged for a kind charged by output, `0` before a charge. A failed or canceled job's refund may still be on its way. |
 | <a id="free"></a> `free` | `boolean` | Put in line `{ free: true }`: it holds, charges and counts nothing. |
-| <a id="owed"></a> `owed?` | [`JobOwed`](/docs/reference/api/ai#jobowed) | A charge it still owes, for a kind charged by output whose `job.charge` the provider refused: the credits, and whether the queue gave up trying (`givenUp`, after its last try or at once for a refusal no try changes) or still tries. `charged` reads `0` until it lands. Absent when nothing is owed. |
 
 ***
 

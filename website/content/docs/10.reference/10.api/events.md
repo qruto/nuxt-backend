@@ -858,16 +858,6 @@ const BACKEND_EVENTS: {
      description: "An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits.";
      recordedBy: "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's dead letters";
   };
-  "job.charge_retried": {
-     scope: "entity";
-     data: {
-        kind: "string";
-        credits: "number";
-     };
-     channels: readonly [];
-     description: "An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried.";
-     recordedBy: "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's Retry the charge";
-  };
   "ai.spend_limit_reached": {
      scope: "account";
      data: {
@@ -978,24 +968,6 @@ const BACKEND_EVENTS: {
      channels: readonly [];
      description: "An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider's reason. `targetId` is the order.";
      recordedBy: "`billing:refundOrder`";
-  };
-  "billing.benefit_granted": {
-     scope: "entity";
-     data: {
-        benefitType: "string";
-     };
-     channels: readonly [];
-     description: "The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit.";
-     recordedBy: "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing";
-  };
-  "billing.benefit_revoked": {
-     scope: "entity";
-     data: {
-        benefitType: "string";
-     };
-     channels: readonly [];
-     description: "The provider revoked a benefit. `targetId` is the benefit.";
-     recordedBy: "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing";
   };
   "billing.credits_low": {
      scope: "entity";
@@ -1572,14 +1544,6 @@ derives and what records it.
 | `job.retried.channels` | readonly \[\] | `[]` |
 | `job.retried.description` | `"An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits."` | `'An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits.'` |
 | `job.retried.recordedBy` | `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's dead letters" `` | '\`jobs:retryJob\` (\`defineJobQueue\`), from the Queue tab\\'s dead letters' |
-| <a id="property-jobcharge_retried"></a> `job.charge_retried` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; `credits`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried." ``; `recordedBy`: `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's Retry the charge" ``; \} | - |
-| `job.charge_retried.scope` | `"entity"` | `'entity'` |
-| `job.charge_retried.data` | \{ `kind`: `"string"`; `credits`: `"number"`; \} | - |
-| `job.charge_retried.data.kind` | `"string"` | `STRING` |
-| `job.charge_retried.data.credits` | `"number"` | `NUMBER` |
-| `job.charge_retried.channels` | readonly \[\] | `[]` |
-| `job.charge_retried.description` | `` "An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried." `` | `` 'An administrator (the actor) tried again the charge a job of the billing entity owed after its tries gave up: `kind` is its `jobs.define` export, and `credits` what it owes, held again while it is tried.' `` |
-| `job.charge_retried.recordedBy` | `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's Retry the charge" `` | '\`jobs:retryJob\` (\`defineJobQueue\`), from the Queue tab\\'s Retry the charge' |
 | <a id="property-aispend_limit_reached"></a> `ai.spend_limit_reached` | \{ `scope`: `"account"`; `data`: \{ `usd`: `"number"`; `limit`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "What AI cost the whole app today (UTC), `usd`, reached the daily spend limit, `limit` (US dollars), so the app turned the `pause_ai` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators' view shows it." ``; `recordedBy`: `` "The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)" ``; \} | - |
 | `ai.spend_limit_reached.scope` | `"account"` | `'account'` |
 | `ai.spend_limit_reached.data` | \{ `usd`: `"number"`; `limit`: `"number"`; \} | - |
@@ -1669,20 +1633,6 @@ derives and what records it.
 | `billing.refund_issued.channels` | readonly \[\] | `[]` |
 | `billing.refund_issued.description` | `` "An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider's reason. `targetId` is the order." `` | 'An administrator (the actor) refunded an order: \`amount\` when it was a part of it, \`reason\` the provider\\'s reason. \`targetId\` is the order.' |
 | `billing.refund_issued.recordedBy` | `` "`billing:refundOrder`" `` | `` '`billing:refundOrder`' `` |
-| <a id="property-billingbenefit_granted"></a> `billing.benefit_granted` | \{ `scope`: `"entity"`; `data`: \{ `benefitType`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
-| `billing.benefit_granted.scope` | `"entity"` | `'entity'` |
-| `billing.benefit_granted.data` | \{ `benefitType`: `"string"`; \} | - |
-| `billing.benefit_granted.data.benefitType` | `"string"` | `STRING` |
-| `billing.benefit_granted.channels` | readonly \[\] | `[]` |
-| `billing.benefit_granted.description` | `` "The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit." `` | `` 'The provider granted a benefit of a plan or a pack: features, credits, a license key. `targetId` is the benefit.' `` |
-| `billing.benefit_granted.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
-| <a id="property-billingbenefit_revoked"></a> `billing.benefit_revoked` | \{ `scope`: `"entity"`; `data`: \{ `benefitType`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The provider revoked a benefit. `targetId` is the benefit." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
-| `billing.benefit_revoked.scope` | `"entity"` | `'entity'` |
-| `billing.benefit_revoked.data` | \{ `benefitType`: `"string"`; \} | - |
-| `billing.benefit_revoked.data.benefitType` | `"string"` | `STRING` |
-| `billing.benefit_revoked.channels` | readonly \[\] | `[]` |
-| `billing.benefit_revoked.description` | `` "The provider revoked a benefit. `targetId` is the benefit." `` | `` 'The provider revoked a benefit. `targetId` is the benefit.' `` |
-| `billing.benefit_revoked.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
 | <a id="property-billingcredits_low"></a> `billing.credits_low` | \{ `scope`: `"entity"`; `data`: \{ `balance`: `"number"`; `threshold`: `"number"`; `meter`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A spend took the credit balance to `threshold` or below (`setupAi({ credits: { lowBalanceThreshold } })`): once per crossing. The actor is the member whose spend crossed it." ``; `recordedBy`: `` "A metered AI call's settle (`setupAi`)" ``; \} | - |
 | `billing.credits_low.scope` | `"entity"` | `'entity'` |
 | `billing.credits_low.data` | \{ `balance`: `"number"`; `threshold`: `"number"`; `meter`: `"string?"`; \} | - |

@@ -87,15 +87,41 @@ export type BackendHookCtx = GenericMutationCtx<RegisteredDataModel> | GenericAc
  * hook may return anything: what it returns is awaited and dropped.
  */
 export interface BackendHooks {
-  /** After an account is created, after its welcome email. It can run twice: key what it starts on `user.id`. */
+  /**
+   * After an account is created, after its welcome email. It can run twice:
+   * key what it starts on `user.id`.
+   *
+   * @guarantee
+   * - Runs: in the auth request that created the account (a mutation or action ctx), after its welcome email
+   * - Delivery: once, or twice when it throws: Better Auth runs a failed after-hook a second time
+   * - Order: after the account is created
+   * - When it throws: run again once; a second throw fails the sign-up request, and the account stays created
+   * - Idempotency: key what it starts on `user.id`, since it can run twice
+   */
   'user:created'?: (ctx: BackendHookCtx, user: AuthCreatedUser) => unknown
-  /** After an account is deleted. Make what it erases safe to run again. */
+  /**
+   * After an account is deleted. Make what it erases safe to run again.
+   *
+   * @guarantee
+   * - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete`
+   * - Delivery: once per deletion
+   * - Order: after the account is deleted
+   * - When it throws: the deletion request fails; the account is already deleted
+   * - Idempotency: make the erasure safe to run again, by `user.id`
+   */
   'user:deleted'?: (ctx: BackendHookCtx, user: AuthDeletedUser) => unknown
   /**
-   * After a change of the billing records on Stripe, Dodo or Creem, once
+   * After a change of the billing records, on every provider, once
    * the package acted on it: a subscription's change, an order paid,
    * refunded or disputed. It runs from the outbox, so a throw runs it again
    * later with the same `event.id`: key what it starts on that id.
+   *
+   * @guarantee
+   * - Runs: in the action ctx of the billing outbox's runner, on every provider, after the delivery's mutation recorded the change
+   * - Delivery: once per change of the records; again after a throw, with the same `event.id`
+   * - Order: last of the change's steps, after the activity trail, the emails, gifts and referrals, so it reads the records as the package left them
+   * - When it throws: the hook alone runs again, 30 s, 2 min, 10 min and 1 h later; a fifth throw logs `billing.effect_failed`, and `doctor` lists the change. The delivery itself is kept
+   * - Idempotency: key what it starts on `event.id`, the same each time a change is heard
    */
   'billing:event'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: BillingEvent) => unknown
 }

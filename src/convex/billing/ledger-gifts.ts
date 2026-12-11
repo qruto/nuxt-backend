@@ -1,7 +1,7 @@
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { withCheckoutReturn } from './checkout.js'
-import { adapterCall, type BillingAdapter, polarOnly, pricesManyCurrencies } from './adapter.js'
+import { adapterCall, type BillingAdapter, notOffered, pricesManyCurrencies } from './adapter.js'
 import type { BillingContext } from './context.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { GiftRecord } from './types/records.js'
@@ -57,8 +57,8 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
    * discount code, so a pack could be bought for less and given whole.
    */
   const requireSupported = (args: { plan?: string, currency?: string }): void => {
-    if (name === 'creem') throw polarOnly(name, 'a gift')
-    if (args.plan !== undefined) throw polarOnly(name, 'a plan as a gift')
+    if (name === 'creem') throw notOffered(name, 'a gift')
+    if (args.plan !== undefined) throw notOffered(name, 'a plan as a gift')
     if (args.currency !== undefined && pricesManyCurrencies(adapter.catalog)) context.requireCapability('currencies', 'choose the currency at checkout')
   }
 
@@ -76,7 +76,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   }
 
   /** The purchaser's checkout of the pack, for their own entity, the gift in its metadata and no code on the page. */
-  const openCheckout = async (ctx: RunWriteCtx, input: { giftId: string, productId: string, entityId: string, email?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
+  const openCheckout = async (ctx: RunWriteCtx, input: { giftId: string, productId: string, entityId: string, email?: string, currency?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
     const customerId = await ctx.runQuery(records.customerOf, { entityId: input.entityId, provider: name })
     const key = `gift:${input.giftId}`
     // A gift is bought at its price: no code is passed, and none is taken where the provider lets the checkout say so.
@@ -85,6 +85,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
       kind: 'one_time',
       entity: { id: input.entityId, kind: context.billTo === 'user' ? 'user' : 'workspace', email: input.email ?? '' },
       ...(customerId ? { customerId } : {}),
+      ...(input.currency && context.capabilities.currencies ? { currency: input.currency } : {}),
       successUrl: withCheckoutReturn(input.successUrl, input.giftId),
       allowDiscountCodes: false,
       metadata: { ...input.metadata, giftId: input.giftId },

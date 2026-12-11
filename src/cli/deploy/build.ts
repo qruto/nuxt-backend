@@ -9,14 +9,11 @@ import { generateSecret, migrationsOutcome, migrationsUnanswered, productionOrig
 // the first push would fail on the env the scaffold requires. This puts
 // that env there, then runs the build command every host uses: the backend
 // first, then the app against it, with the project's own package manager.
-// A new preview deployment also loads the provider's products, so its
-// pricing renders before any product webhook reaches it; production runs the
+// A preview sells from the catalog and billing.generated.ts the push
+// carries, so it needs no step of its own for products; production runs the
 // package's data migrations and the workpool backfill on the backend it
 // pushed, as `upgrade --prod --yes` does, and fails the build only on a
 // migration that failed.
-
-/** What a new preview runs once its functions are pushed: the products table filled from the provider. */
-export const PREVIEW_PRODUCT_SYNC = 'backend:syncProducts'
 
 export interface BuildDeps {
   backend: Pick<DeployBackend, 'envNames' | 'setEnv'>
@@ -25,8 +22,6 @@ export interface BuildDeps {
   env: Readonly<Record<string, string | undefined>>
   /** The project's package manager: what runs the app's build and the package's CLI. */
   packageManager: PackageManager
-  /** The product sync's function path, where the app's layout names another than {@link PREVIEW_PRODUCT_SYNC}. */
-  productSync?: string
   /** Production's data migrations and workpool backfill, once the push is up. Absent: not run. */
   migrate?: () => Promise<DeploymentMigrations>
   print: (line: string) => void
@@ -44,17 +39,6 @@ export function buildCmd(preview: boolean, env: Readonly<Record<string, string |
   const build = runScript(manager, 'build')
   if (!preview) return build
   return `${execBinary(manager, 'nuxt-backend')} env push --preview${previewSite(env)} && ${build}`
-}
-
-/**
- * What a new preview runs after its push: the product sync, when the
- * build's env holds the billing token `env push --preview` puts on it.
- * Without one the sync is refused, and the refusal would fail the build.
- */
-function previewRun(env: Readonly<Record<string, string | undefined>>, print: (line: string) => void, productSync: string): string[] {
-  if (env.BILLING_ACCESS_TOKEN) return ['--preview-run', productSync]
-  print(`[nuxt-backend] deploy --build: the preview's products are not loaded: this build's env has no BILLING_ACCESS_TOKEN. Add a sandbox token to the host's preview env, or run npx convex run --preview-name <branch> ${productSync}.`)
-  return []
 }
 
 /**
@@ -96,7 +80,7 @@ export async function runBuild(deps: BuildDeps): Promise<number> {
       return 1
     }
   }
-  const code = await deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL', ...preview ? previewRun(deps.env, deps.print, deps.productSync ?? PREVIEW_PRODUCT_SYNC) : []])
+  const code = await deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
   if (code !== 0 || preview || !deps.migrate) return code
   return migrateProduction(deps.migrate, deps.print)
 }

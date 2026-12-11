@@ -44,7 +44,6 @@ import { productionBillingLaunch, withBillingLaunch } from './cli/billing/launch
 import type { BillingLaunch } from './convex/billing/launch'
 import { billingEndpointFindings, billingProviderTarget, providerClient, readProviderEndpoint } from './cli/billing/settings'
 import { checkMappedCustomers, customerMappingFindings, readMappedCustomers } from './cli/billing/mappings'
-import { metricsAccessFindings } from './cli/billing/metrics'
 import { activationFindings } from './cli/analytics/activation'
 import { devScriptFinding } from './cli/dev'
 import { agentFilesFinding, installedVersion } from './agents'
@@ -219,6 +218,17 @@ async function pagePathFindings(appConfig: () => Promise<AppConfig | null>, depl
 }
 
 /**
+ * Billing set up (a provider's key here or on the deployment, or a
+ * provider named) with no billing.catalog.ts: the deployment runs, and
+ * nothing is for sale. No finding for an app that bills nothing.
+ */
+async function catalogMissing(env: Record<string, string | undefined>, deployed: Promise<readonly string[] | null> | undefined): Promise<PreflightFinding[]> {
+  const configured = Boolean(env.BILLING_ACCESS_TOKEN || env.BILLING_PROVIDER) || Boolean((await deployed)?.includes('BILLING_ACCESS_TOKEN'))
+  if (!configured) return []
+  return [finding('billing-catalog-missing', 'warn', 'Billing is set up, but backend/billing.catalog.ts declares no catalog: nothing is for sale, and the pricing page is empty.', 'Declare the plans and packs in backend/billing.catalog.ts, then run `npx nuxt-backend billing sync`.')]
+}
+
+/**
  * Doctor's billing half: load the declared catalog, read the provider's
  * organization settings with whatever token is visible here, and cross-check
  * the two. Local env only: when the deployment holds a token this machine
@@ -237,8 +247,8 @@ export async function billingCatalogFindings(rootDir: string, env: Record<string
     // a reason for doctor to crash.
     return []
   }
-  if (!catalog) return []
   const accessToken = env.BILLING_ACCESS_TOKEN
+  if (!catalog) return await catalogMissing(env, deployed)
   // The sandbox, unless the env this run reads says it is production's.
   const environment = billingEnvironment(parseBackendEnvironment(env.BACKEND_ENVIRONMENT))
   // Stripe, Dodo or Creem: their ids are billing.generated.ts's, under their name, and Polar's organization is not theirs.
@@ -1203,7 +1213,7 @@ export async function runDoctorChecks(rootDir: string, { prod, only, deployedNam
   // deployment's checks start from, and the billing half's when no token is
   // visible here.
   const namesRead = deployedNames !== undefined ? Promise.resolve(deployedNames) : deploymentEnvNames(rootDir, { prod })
-  const [{ deployed, surface, posture, launch }, catalog, metrics] = await Promise.all([
+  const [{ deployed, surface, posture, launch }, catalog, analytics] = await Promise.all([
     (async () => {
       // The names first, so a variable set there but not visible here
       // counts as set instead of warning next to the deployment-side
@@ -1231,10 +1241,8 @@ export async function runDoctorChecks(rootDir: string, { prod, only, deployedNam
     // Local files and the provider only, so they run beside the deployment
     // reads.
     wants('billing') ? billingCatalogFindings(rootDir, env, { deployed: namesRead, prod }) : [],
-    // The funnel's activation kind, recorded by a backend file; then the
-    // Revenue view's metrics read, with the token visible here (analytics).
+    // The funnel's activation kind, recorded by a backend file (analytics).
     wants('analytics') ? Promise.resolve(activationFindings(rootDir)) : [],
-    wants('analytics') && !adapterProviderOf(env) ? metricsAccessFindings({ accessToken: env.BILLING_ACCESS_TOKEN, environment: billingEnvironment(parseBackendEnvironment(env.BACKEND_ENVIRONMENT)) }) : [],
   ])
   const findings: PreflightFinding[] = [
     ...collectPreflightFindings({
@@ -1248,7 +1256,7 @@ export async function runDoctorChecks(rootDir: string, { prod, only, deployedNam
     ...await localFeatureFindings(rootDir, { env, wants, deployed, prod, appConfig }),
     ...surface,
     ...catalog,
-    ...metrics,
+    ...analytics,
   ].filter(reported => wantsCapability(reported.capability))
   return prod ? productionFindings(findings, { posture, launch, startFreePlan: `${BACKEND_MODULE}:startFreePlan` }) : findings
 }

@@ -4,11 +4,10 @@ import type { CancellationReason, RunQueryCtx } from './types/base.js'
 import { REVENUE_METRICS, type MeterUsage, type RevenueInterval, type RevenueMetric, type RevenueReport, type RevenueValues } from './types/revenue.js'
 import { logBackend } from '../core/log.js'
 
-// The Revenue view where the backend keeps the records (Stripe, Dodo,
-// Creem): the same report as Polar's metrics, summed from the records the
-// billing pipeline wrote, in the catalog's currency. What the records do
-// not hold (lifetime value, costs, margin, cancellations by the provider's
-// reason) reads `null`, as a metric the provider failed on does.
+// The Revenue view on every provider: summed from the records the billing
+// pipeline wrote, in the catalog's currency. What the records do not hold
+// (lifetime value, costs, margin, cancellations by the customer's reason)
+// reads `null`, or zero for the reasons.
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -117,6 +116,7 @@ export function createLedgerRevenue({ components, creditMeters }: BillingContext
     ])
     if (rows.truncated.length > 0) logBackend('warn', 'billing.revenue_metrics_missing', `The revenue view read past its cap of records on ${rows.truncated.join(', ')}: its sums leave the rest out.`, { tables: rows.truncated })
     return {
+      currency,
       ...revenueOf(rows, window, currency, monthly),
       cancellations: { reasons: Object.fromEntries(REASONS.map(reason => [reason, 0])) as Record<CancellationReason, number>, saveOffers },
       meters: usageOf(rows.usage, meters, window),

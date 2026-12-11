@@ -1,4 +1,4 @@
-import type { CancellationReason, DiscountInput, ProrationBehavior, ProviderDiscount, RefundReason } from './base.js'
+import type { CancellationReason, ProrationBehavior, ProviderDiscount, RefundReason } from './base.js'
 import type { MeterUnit } from '../catalog.js'
 
 // What the subscription, order, usage, refund, discount and checkout
@@ -102,8 +102,7 @@ export interface BillingPage<Item> {
 export interface UsageHistoryOptions {
   /**
    * Which meter's consumption to read: a configured credit-meter name
-   * (`'credits'`) or a raw meter id. Omit for every ingested event on the
-   * account.
+   * (`'credits'`) or a raw meter id. Omit for every spend on the account.
    */
   meter?: string
   /** Events per page (1–100, default 10). */
@@ -119,12 +118,10 @@ export interface UsageHistoryOptions {
 }
 
 /**
- * One ingested usage event as the provider's events API returns it, normalized
- * for a Convex action's return value (dates as ISO strings). `units` is
- * resolved from the meter's value property — the same property a spend ingests
- * — and is absent when the meter is unknown or counts events rather than
- * summing a property. `unit` is what the meter counts, beside `units` when
- * the catalog names it.
+ * One spend as the credit ledger settled it, normalized for a Convex
+ * action's return value (dates as ISO strings): its `externalId` as `id`,
+ * its name and its `units`. `unit` is what the meter counts, beside `units`
+ * when the catalog names it, and `metadata.meterId` the meter it was spent on.
  */
 export type UsageEvent = {
   id: string
@@ -169,9 +166,7 @@ export interface RefundRecord {
 /** Filters for {@link BillingDiscounts.list}. */
 export interface DiscountListOptions {
   /**
-   * Match against the discount's name. The provider matches part of its
-   * code too, letter case aside, though it documents the name only: to find
-   * one by its code, compare `code` on what comes back.
+   * Match part of the discount's catalog key or its code, letter case aside.
    */
   query?: string
   /** Discounts per page (1–100, default 10). */
@@ -187,9 +182,7 @@ export interface DiscountListOptions {
  * `internalAction` or an admin-tier action of your own.
  */
 export interface BillingDiscounts {
-  /** Create a discount / coupon. Accepts the full provider shape (fixed or percentage). */
-  create: (discount: DiscountInput) => Promise<{ id: string, code: string | null }>
-  /** List discounts (newest provider order), one page at a time. */
+  /** List the provider's discounts, one page at a time. A discount is made by declaring it in the catalog, then `billing sync`. */
   list: (options?: DiscountListOptions) => Promise<BillingPage<ProviderDiscount>>
   /**
    * Delete a discount: nobody redeems it any more, and its code is free
@@ -219,26 +212,9 @@ export interface ApplyDiscountOptions {
  * default the customer can still change — the provider owns the form.
  */
 export interface CheckoutPrefill {
+  /** Sent where the provider's checkout takes a name (`capabilities.prefillName`). */
   name?: string
   email?: string
-  /** The name that should appear on the invoice, when it differs from `name`. */
-  billingName?: string
-  billingAddress?: {
-    /** ISO 3166-1 alpha-2 country code — the one field the provider requires. */
-    country: string
-    line1?: string
-    line2?: string
-    postalCode?: string
-    city?: string
-    state?: string
-  }
-  /** VAT / tax identification number. */
-  taxId?: string
-  /**
-   * Bill a business rather than an individual. Turning this on makes the
-   * provider require a full billing address and billing name.
-   */
-  business?: boolean
 }
 
 /**
@@ -316,10 +292,6 @@ export type CheckoutOptions = {
   customerIpAddress?: string
   /** Pre-filled customer details. */
   prefill?: CheckoutPrefill
-  /** Values for the organization's custom checkout fields, keyed by field slug. */
-  customFields?: Record<string, string | number | boolean>
-  /** Require the full billing address, not just the country. */
-  requireBillingAddress?: boolean
   /**
    * Let the customer type a discount code into the provider's own checkout
    * (default `true`). The provider validates it against the live catalog.

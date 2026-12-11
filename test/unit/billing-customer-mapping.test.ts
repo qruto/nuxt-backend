@@ -107,7 +107,7 @@ describe('billing-customer-mapping', () => {
     const [warn] = customerMappingFindings({ sampled: 3, unknown: 3 }, { prod: false })
     expect(warn).toMatchObject({ id: 'billing-customer-mapping', status: 'warn', docsUrl: 'https://nuxt-backend.dev/d/billing-customer-mapping' })
     expect(warn!.message).toContain('belongs to another organization')
-    expect(warn!.message).toContain('customer_unknown')
+    expect(warn!.message).toContain('The provider refuses the portal and plan changes')
     expect(warn!.fixHint).toContain('npx nuxt-backend billing reset')
   })
 

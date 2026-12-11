@@ -137,24 +137,16 @@ Prepaid credit balances for the current user, as returned by `getCredits`.
 
 ### CheckoutPrefill
 
-Pre-filled customer details for a checkout session (all still editable).
+Pre-filled customer details for a checkout session, all still editable.
+The email goes to every provider's checkout; the name where its checkout
+takes one (`capabilities.prefillName`: Polar and Dodo).
 
 #### Properties
 
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="name"></a> `name?` | `string` | - |
-| <a id="email"></a> `email?` | `string` | - |
-| <a id="billingname"></a> `billingName?` | `string` | The name that should appear on the invoice, when it differs from `name`. |
-| <a id="billingaddress"></a> `billingAddress?` | \{ `country`: `string`; `line1?`: `string`; `line2?`: `string`; `postalCode?`: `string`; `city?`: `string`; `state?`: `string`; \} | - |
-| `billingAddress.country` | `string` | ISO 3166-1 alpha-2 country code — the one field the provider requires. |
-| `billingAddress.line1?` | `string` | - |
-| `billingAddress.line2?` | `string` | - |
-| `billingAddress.postalCode?` | `string` | - |
-| `billingAddress.city?` | `string` | - |
-| `billingAddress.state?` | `string` | - |
-| <a id="taxid"></a> `taxId?` | `string` | VAT / tax identification number. |
-| <a id="business"></a> `business?` | `boolean` | Bill a business: the provider then requires a full address and name. |
+| Property | Type |
+| ------ | ------ |
+| <a id="name"></a> `name?` | `string` |
+| <a id="email"></a> `email?` | `string` |
 
 ***
 
@@ -303,8 +295,6 @@ see `billing.checkout`.
 | <a id="successurl-2"></a> `successUrl?` | `string` | Where checkout returns the customer afterwards, on the site's own origin. Defaults to the current URL. |
 | <a id="redirect"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). |
 | <a id="prefill-1"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | Pre-filled customer details — defaults the customer can still change. |
-| <a id="customfields-1"></a> `customFields?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Values for the organization's custom checkout fields, keyed by field slug. |
-| <a id="requirebillingaddress-1"></a> `requireBillingAddress?` | `boolean` | Require the full billing address, not just the country. |
 | <a id="allowdiscountcodes-1"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). |
 | <a id="discountcode-1"></a> `discountCode?` | `string` | A discount code to apply up front — a campaign link's, say. The provider checks it like one the customer typed; one it refuses rejects the checkout as `invalid_input` (`discountCode`). |
 | <a id="discount-1"></a> `discount?` | `string` | A public promotion of the catalog to apply, by its key (`'launch'`): a discount with a code, for a product it applies to. Any other key, or one the provider no longer redeems (ended, used up), rejects the checkout as `invalid_input` (`discount`): check out again without it to sell at the regular price. Not beside `discountCode`. |
@@ -758,10 +748,8 @@ type UsageEvent = {
 } & Record<string, unknown>;
 ```
 
-One ingested usage event, as the provider's events API returns it — the
-source of truth for consumption history (this package keeps no local
-usage ledger). `units` is resolved server-side from the meter's value
-property and is absent when the meter is unknown.
+One spend as the credit ledger settled it, the record of consumption
+history: its `externalId` as `id`, its name and its `units`.
 
 #### Type Declaration
 
@@ -769,7 +757,7 @@ property and is absent when the meter is unknown.
 | ------ | ------ | ------ |
 | `id` | `string` | - |
 | `timestamp` | `string` | ISO timestamp of the event. |
-| `name` | `string` | The ingested event name (the one the meter filters on). |
+| `name` | `string` | The spend's name (the meter's event name). |
 | `units?` | `number` | - |
 | `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What the meter counts, beside `units` when the catalog names its unit. |
 | `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | - |
@@ -832,8 +820,6 @@ type CheckoutArgs = {
   locale?: string;
   currency?: string;
   prefill?: CheckoutPrefill;
-  customFields?: Record<string, string | number | boolean>;
-  requireBillingAddress?: boolean;
   allowDiscountCodes?: boolean;
   discountCode?: string;
   discount?: string;
@@ -858,8 +844,6 @@ product's own, and a discount by id is the server's to apply.
 | <a id="locale"></a> `locale?` | `string` | - |
 | <a id="currency"></a> `currency?` | `string` | The currency to pay in, one the catalog prices (`usePricing().currencies`). |
 | <a id="prefill"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | - |
-| <a id="customfields"></a> `customFields?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Values for the organization's custom checkout fields, keyed by field slug. |
-| <a id="requirebillingaddress"></a> `requireBillingAddress?` | `boolean` | Require the full billing address, not just the country. |
 | <a id="allowdiscountcodes"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). |
 | <a id="discountcode"></a> `discountCode?` | `string` | A discount code to apply up front (a campaign link's), checked by the provider. |
 | <a id="discount"></a> `discount?` | `string` | A public promotion of the catalog, by its key. |

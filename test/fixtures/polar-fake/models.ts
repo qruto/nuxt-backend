@@ -8,6 +8,7 @@ import type { Customer } from '@polar-sh/sdk/models/components/customer.js'
 import type { CustomerSession } from '@polar-sh/sdk/models/components/customersession.js'
 import type { CustomerState } from '@polar-sh/sdk/models/components/customerstate.js'
 import type { Discount } from '@polar-sh/sdk/models/components/discount.js'
+import type { Dispute } from '@polar-sh/sdk/models/components/dispute.js'
 import type { DiscountProduct } from '@polar-sh/sdk/models/components/discountproduct.js'
 import type { Member } from '@polar-sh/sdk/models/components/member.js'
 import type { Meter } from '@polar-sh/sdk/models/components/meter.js'
@@ -21,7 +22,7 @@ import type { UserEvent } from '@polar-sh/sdk/models/components/userevent.js'
 import type { WebhookEndpoint } from '@polar-sh/sdk/models/components/webhookendpoint.js'
 import { activeGrants, customerMeterBalance, displayKey, orderAmounts } from './ledger'
 import type {
-  BenefitRecord, CheckoutRecord, CustomerRecord, CustomFieldRecord, DiscountRecord, EventRecord, GrantRecord, MemberRecord,
+  BenefitRecord, CheckoutRecord, CustomerRecord, CustomFieldRecord, DiscountRecord, DisputeRecord, EventRecord, GrantRecord, MemberRecord,
   MeterRecord, OrderRecord, PriceRecord, ProductRecord, RefundRecord, SessionRecord, FakeState, SubscriptionRecord,
 } from './state'
 
@@ -387,7 +388,34 @@ export function createModels(state: FakeState, baseUrl: string) {
     subscriptionId: record.subscriptionId,
     customerId: record.customerId,
     revokeBenefits: record.revokeBenefits,
-    dispute: null,
+    dispute: refundDispute(record.disputeId),
+  })
+
+  /** The dispute a refund prevented, as the refund carries it (`RefundDispute`: the dispute without its customer). */
+  const refundDispute = (disputeId: string | undefined) => {
+    const record = disputeId ? state.disputes?.[disputeId] : undefined
+    if (!record) return null
+    const { customer: _customer, caseId: _caseId, ...carried } = dispute(record)
+    return carried
+  }
+
+  const dispute = (record: DisputeRecord): Dispute => ({
+    id: record.id,
+    createdAt: date(record.createdAt),
+    modifiedAt: optionalDate(record.modifiedAt),
+    status: record.status,
+    resolved: record.status === 'won' || record.status === 'lost',
+    closed: record.status === 'won' || record.status === 'lost' || record.status === 'prevented',
+    amount: record.amount,
+    taxAmount: record.taxAmount,
+    currency: record.currency,
+    reason: record.reason,
+    evidenceDueBy: record.status === 'needs_response' ? date(record.createdAt + 7 * 24 * 60 * 60 * 1000) : null,
+    pastDue: false,
+    orderId: record.orderId,
+    paymentId: record.paymentId,
+    customer: subordinateCustomer(state.customers[record.customerId]!),
+    caseId: null,
   })
 
   /** The checkout's product price in its currency (its native presentment price), else the product's first. */
@@ -652,6 +680,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     subscription,
     order,
     refund,
+    dispute,
     checkout,
     checkoutPublic,
     checkoutAmounts,

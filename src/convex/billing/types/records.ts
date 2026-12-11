@@ -33,12 +33,6 @@ export interface EntitlementBenefit {
   name?: string
   /** When it was granted (epoch ms). */
   grantedAt?: number
-  /** A license key's display key: masked but for its last characters. */
-  licenseKey?: string
-  /** How many files a download benefit grants. */
-  files?: number
-  /** The repository a repository benefit opens, as `owner/name`. */
-  repository?: string
   /**
    * The benefit's **live** provider metadata (read from the benefit, not the
    * grant-time snapshot in customer state). Lets consumers feature-gate by a
@@ -63,7 +57,7 @@ export interface EntitlementMeter {
    */
   cycleStart?: number
   cycleEnd?: number
-  /** Whether unspent credited units carry into the next cycle. */
+  /** Whether any of the balance carries into the next cycle: `false` only when all of it is a plan's month that expires at {@link cycleEnd}. */
   rollover?: boolean
 }
 
@@ -222,8 +216,9 @@ export interface SpendCreditsEvent {
    * config exists). When a meter resolves (by `meter` or `meterId`), the spend
    * is **reserved** against the cached balance first and **blocked** (throws)
    * if it is below `value` — keeping credits strictly prepaid (never billed
-   * as overage). The reservation settles after the provider event ingests, or
-   * releases on failure, so a failed run never consumes credits.
+   * as overage). The reservation settles in the deployment's credit ledger,
+   * or releases on failure, so a failed run never consumes credits. The
+   * ledger mirrors a settled spend to the provider's meter later, one way.
    */
   meterId?: string
   /**
@@ -255,7 +250,7 @@ export interface SpendCreditsEvent {
 export interface SpendReservation {
   /** The billing entity the spend belongs to. */
   entityId: string
-  /** Idempotency key shared by the reservation and the provider event. */
+  /** Idempotency key shared by the reservation, the ledger's spend and its mirror at the provider. */
   externalId: string
   /** Whether a meter guard actually reserved cached balance. */
   reserved: boolean
@@ -267,25 +262,7 @@ export interface SpendReservation {
   value: number
 }
 
-/** What some work cost the app, for the billing provider's cost insights ({@link Billing.reportCost}). */
-export interface CostReport {
-  /** The billing entity the work was for. */
-  userId: string
-  /** The event's name. */
-  name: string
-  /** Idempotency key: the same report sent twice counts once. */
-  externalId: string
-  /** The charge this cost belongs to, by its `externalId`. */
-  parentId?: string
-  /** What the work cost, in US cents; left out when nothing reported a cost. */
-  cents?: number
-  /** The model the work called, and the tokens it used. */
-  llm?: { vendor: string, model: string, inputTokens: number, outputTokens: number, cachedInputTokens?: number }
-  /** The member who started the work. */
-  memberId?: string
-}
-
-/** A prepaid-credit refund (compensating event on a sum meter). */
+/** A prepaid-credit refund: a grant in the credit ledger, on a sum meter. */
 export interface RefundCreditsEvent {
   /** The billing entity id; omit to resolve from the caller's identity. */
   userId?: string

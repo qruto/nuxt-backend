@@ -13,16 +13,6 @@ import { backendError } from '../core/errors.js'
 /** A catalog discount with its key. */
 export type KeyedDiscount = BillingCatalogDiscount & { key: string }
 
-/**
- * Whether a provider refusal is of a discount it was asked to apply: its
- * validation answer names `discount_id` (ended, not started, used up, not
- * for this product or currency).
- */
-export function refusedDiscount(error: unknown): boolean {
-  const detail = (error as { detail?: unknown } | null)?.detail
-  return Array.isArray(detail) && detail.some(entry => Array.isArray((entry as { loc?: unknown } | null)?.loc) && (entry as { loc: unknown[] }).loc.includes('discount_id'))
-}
-
 /** What one payment of `amount` in `currency` costs with a discount; `undefined` when it takes nothing off there. */
 export function offerOf(discount: BillingCatalogDiscount, amount: number, currency: string): PricedOffer | undefined {
   const off = discount.percentOff !== undefined

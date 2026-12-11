@@ -16,6 +16,8 @@ const KINDS = Object.entries(BACKEND_EVENTS)
 /** The kinds no route of the package records yet, each with why. */
 const RESERVED: Record<string, string> = {
   'referral.claimed': 'the referral program (REF) brings the claim step that records it, and takes this entry out',
+  'billing.trial_pass_started': 'held until A3c2 makes trial passes local entitlements, whose start records it',
+  'gift.pass_started': 'held until A3c2 makes a gift\'s plan pass a local entitlement, whose start records it',
   'referral.rewarded': 'the referral program (REF) brings the reward after a hold that records it, and takes this entry out',
 }
 
@@ -37,6 +39,10 @@ const WRITE_POINTS = [
   'src/convex/access/waitlist/index.ts',
   'src/convex/ai/reports/index.ts',
   'src/convex/billing/events.ts',
+  'src/convex/billing/pipeline/effects.ts',
+  'src/convex/billing/ledger-events.ts',
+  'src/convex/billing/ledger-gifts.ts',
+  'src/convex/billing/ledger-history.ts',
   'src/convex/billing/checkout.ts',
   'src/convex/billing/subscriptions.ts',
   'src/convex/billing/history.ts',
@@ -73,7 +79,7 @@ describe('the event catalog', () => {
   it.each(KINDS.filter(([type]) => !RESERVED[type]))('%s is recorded by a write point of the package', (type) => {
     // An event the code builds: the kind as the value of its `type`, or as
     // a webhook's mapped kind, not a mention.
-    const site = new RegExp(`(?:\\btype: [^,}\\n]*|: )'${type.replace('.', '\\.')}'`)
+    const site = new RegExp(`(?:\\btype: [^,}\\n]*|[:?] )'${type.replace('.', '\\.')}'`)
     expect(writePoints.filter(({ code }) => site.test(code)).map(({ path }) => path)).not.toEqual([])
   })
 

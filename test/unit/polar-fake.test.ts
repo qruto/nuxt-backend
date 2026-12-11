@@ -21,6 +21,7 @@ import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetState
 import { customersList } from '@polar-sh/sdk/funcs/customersList.js'
 import { customersUpdate } from '@polar-sh/sdk/funcs/customersUpdate.js'
 import { discountsCreate } from '@polar-sh/sdk/funcs/discountsCreate.js'
+import { disputesGet } from '@polar-sh/sdk/funcs/disputesGet.js'
 import { discountsDelete } from '@polar-sh/sdk/funcs/discountsDelete.js'
 import { discountsGet } from '@polar-sh/sdk/funcs/discountsGet.js'
 import { discountsList } from '@polar-sh/sdk/funcs/discountsList.js'
@@ -48,11 +49,11 @@ import { webhooksResetWebhookEndpointSecret } from '@polar-sh/sdk/funcs/webhooks
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
 import type { BillingCatalog } from '#hub/catalog'
-import { parseBillingEvent } from '../../src/convex/billing/provider-events'
 import { verifyWebhookSignature } from '../../src/convex/core/webhook-signatures'
+import { polarEvent } from '../../src/convex/billing/providers/polar/read'
 
-// The drift check: every provider call the package makes — the backend's,
-// the CLI's and the billing component's own — made through the provider
+// The drift check: every provider call the package makes — the CLI's
+// through the provider SDK, the backend's over fetch — made through the
 // SDK against the fake provider. The SDK parses each answer with its own
 // response schemas, so a sandbox shape that drifted from the SDK fails
 // here as `ok: false`, and every webhook the fake provider posts must verify and
@@ -94,9 +95,9 @@ function importedProviderCalls(source: string): string[] {
     .map(match => match[2]!)
 }
 
-/** Every `@polar-sh/sdk/funcs/*` the package (all of src/) and the billing component import: what this suite must call. */
+/** Every `@polar-sh/sdk/funcs/*` the package imports (the CLI and the MCP server; the backend calls Polar over fetch): what this suite must call. */
 function providerCalls(): string[] {
-  const sources = [...sourceFiles('src'), 'node_modules/@convex-dev/polar/dist/client/index.js']
+  const sources = sourceFiles('src')
   const names = sources.flatMap(file => importedProviderCalls(readFileSync(join(root, file), 'utf8')))
   return [...new Set(names)].sort()
 }
@@ -172,8 +173,8 @@ describe('the fake provider through the provider SDK', () => {
     expect(raised.log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'benefit', key: 'pro-quotas' }))
     called.add('benefitsUpdate')
     const organization = await readBillingOrganizationState({ accessToken: 'polar_oat_fake', environment: 'sandbox' })
-    expect(organization).toMatchObject({ memberModel: true, membersReadable: true, preventTrialAbuse: true, checkoutLinks: [] })
-    for (const name of ['metersList', 'metersCreate', 'benefitsList', 'benefitsCreate', 'productsList', 'productsCreate', 'productsUpdateBenefits', 'customFieldsList', 'customFieldsCreate', 'organizationsListOrganizations', 'webhooksListWebhookEndpoints', 'webhooksCreateWebhookEndpoint', 'membersListMembers', 'checkoutLinksList']) called.add(name)
+    expect(organization).toMatchObject({ preventTrialAbuse: true, checkoutLinks: [] })
+    for (const name of ['metersList', 'metersCreate', 'benefitsList', 'benefitsCreate', 'productsList', 'productsCreate', 'productsUpdateBenefits', 'customFieldsList', 'customFieldsCreate', 'organizationsListOrganizations', 'webhooksListWebhookEndpoints', 'webhooksCreateWebhookEndpoint', 'checkoutLinksList']) called.add(name)
     // doctor --fix at the provider: the settings turned on, the endpoint back on with every event, then env rotate's reset.
     const fixing = providerClient('polar_oat_fake', 'sandbox')
     const settings = (await readProviderOrganization(fixing))!
@@ -340,9 +341,11 @@ describe('the fake provider through the provider SDK', () => {
     expect(fake.state.customers[unkeyed.id]).toMatchObject({ name: null, deletedAt: expect.any(Number) })
     expect((await customersDelete(polar, { id: unkeyed.id })).ok).toBe(false)
 
-    // Every provider call the package and the billing component import was made, and parsed.
-    expect([...called].sort()).toEqual(providerCalls())
-    expect(providerCalls().length).toBeGreaterThanOrEqual(35)
+    // Every provider call the package imports was made, and parsed. The rest
+    // are the calls the backend's fetch adapter makes, read here through the
+    // SDK's schemas so the fake answers them in Polar's own shapes.
+    expect([...called]).toEqual(expect.arrayContaining(providerCalls()))
+    expect(providerCalls().length).toBeGreaterThanOrEqual(20)
   })
 
   it('posts every event signed for the endpoint, in the shape the deployment\'s webhook route verifies and parses', async () => {
@@ -358,10 +361,9 @@ describe('the fake provider through the provider SDK', () => {
     await fake.idle()
     const types = deliveries.map((delivery) => {
       expect(delivery.url).toBe(ENDPOINT)
-      // What `/billing/events` does: the one verifier checks the Standard
-      // Webhooks signature, then the SDK's payload schemas parse the event.
+      // What `/billing/events` does first: the one verifier checks the Standard Webhooks signature.
       expect(verifyWebhookSignature([secret], delivery.body, delivery.headers)).toBe(true)
-      return parseBillingEvent(delivery.body).type
+      return (JSON.parse(delivery.body) as { type: string }).type
     })
     expect(types).toEqual(expect.arrayContaining(['product.created', 'product.updated', 'benefit.created', 'customer.created', 'checkout.created', 'checkout.updated', 'order.created', 'subscription.created', 'benefit_grant.created', 'order.paid', 'subscription.active', 'customer.state_changed']))
     // The provider's own order: the subscription before the payment, the state change last.
@@ -398,7 +400,7 @@ describe('the fake provider through the provider SDK', () => {
     const granted = deliveries
       .map((delivery) => {
         expect(verifyWebhookSignature([secret], delivery.body, delivery.headers)).toBe(true)
-        return parseBillingEvent(delivery.body)
+        return JSON.parse(delivery.body) as { type: string, data: unknown }
       })
       .filter(event => event.type === 'benefit_grant.created')
       .map(event => (event.data as { benefit: { type: string } }).benefit.type)
@@ -441,6 +443,42 @@ describe('the fake provider through the provider SDK', () => {
     const charged = Object.keys(fake.state.orders).length
     expect(ok('subscriptionsUpdate', await update({ resume: true })).status).toBe('active')
     expect(Object.keys(fake.state.orders)).toHaveLength(charged + 1)
+  })
+
+  it('raises a chargeback on a paid order and settles it, as Polar sends and answers disputes', async () => {
+    const secret = newWebhookSecret()
+    fake.ensureEndpoint(ENDPOINT, secret)
+    const synced = await sync()
+    const polar = core()
+    await customersCreate(polar, { email: 'ada@example.com', externalId: 'user_1' })
+    await pay(ok('checkoutsCreate', await checkoutsCreate(polar, { products: [synced.ids.products.pro!], externalCustomerId: 'user_1' })).url)
+    const [order] = Object.values(fake.state.orders)
+    const control = async (fields: Record<string, unknown>) => (await fake.handle(new Request(`${BASE}/_fake/dispute`, { method: 'POST', body: JSON.stringify(fields) }))).json() as Promise<{ id: string }>
+    await fake.idle()
+    deliveries.length = 0
+
+    const { id } = await control({ order: order!.id, status: 'early_warning' })
+    // Read through the SDK's own response schema: the fake's dispute is Polar's.
+    expect(ok('disputesGet', await disputesGet(polar, { id }))).toMatchObject({ id, orderId: order!.id, status: 'early_warning', amount: 2900, closed: false, customer: { externalId: 'user_1' } })
+    await control({ dispute: id, status: 'prevented' })
+    await fake.idle()
+    const sent = deliveries.map((delivery) => {
+      expect(verifyWebhookSignature([secret], delivery.body, delivery.headers)).toBe(true)
+      return JSON.parse(delivery.body) as { type: string, data: Record<string, unknown> }
+    })
+    expect(sent.map(event => event.type)).toEqual(['dispute.created', 'refund.created', 'dispute.updated', 'order.updated'])
+    // Prevented: Polar refunded the order first, a refund that carries the dispute.
+    expect(sent[1]!.data).toMatchObject({ reason: 'dispute_prevention', dispute: { id, status: 'prevented' } })
+    expect(fake.state.orders[order!.id]).toMatchObject({ status: 'refunded', refundedAmount: 2900 })
+    // What the package reads of each: one dispute, opened and then lost to the prevention, under its own id.
+    expect(sent.slice(0, 3).map(event => polarEvent(event))).toMatchObject([
+      { type: 'order.disputed', refund: { id, kind: 'dispute', status: 'pending', amount: 2900 } },
+      { type: 'order.disputed', refund: { id, kind: 'dispute', status: 'succeeded' } },
+      { type: 'order.disputed', refund: { id, kind: 'dispute', status: 'succeeded' } },
+    ])
+    // A closed dispute moves no more; an id the fake does not know is the provider's 404.
+    expect((await fake.handle(new Request(`${BASE}/_fake/dispute`, { method: 'POST', body: JSON.stringify({ dispute: id, status: 'won' }) }))).status).toBe(422)
+    expect((await disputesGet(polar, { id: 'no-such-dispute' })).ok).toBe(false)
   })
 
   it('answers an id it does not know as the provider does, and a path it does not serve by name', async () => {

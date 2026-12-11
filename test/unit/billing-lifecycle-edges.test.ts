@@ -1,31 +1,23 @@
-import { Polar } from '@convex-dev/polar'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
-import { customersGet } from '@polar-sh/sdk/funcs/customersGet.js'
-import { customersGetExternal } from '@polar-sh/sdk/funcs/customersGetExternal.js'
-import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
-import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
-import { remindsItself } from '../../src/convex/billing/lifecycle'
+import type { BillingCatalog } from '#hub/catalog'
+import { type BillingLifecycleOps, remindsItself } from '../../src/convex/billing/lifecycle'
 
-// The lifecycle's edges, against a mocked provider and component (as
-// billing-lifecycle.test.ts runs it): the save offers the server declines
-// to make and the ones it carries out, a withdrawal whose receipt can't go,
-// a consent proof that can't be kept, an abandoned checkout known only by
-// its customer, and who the soft opt-in leaves out.
+// The lifecycle's edges, against a mocked component and a fake of Polar's
+// API (as billing-lifecycle.test.ts runs it): the save offers the server
+// declines to make and the ones it carries out, a withdrawal whose receipt
+// can't go, a consent proof that can't be kept, an abandoned checkout known
+// only by its customer, and who the soft opt-in leaves out.
 
-vi.mock('@polar-sh/sdk/funcs/checkoutsCreate.js', () => ({ checkoutsCreate: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/customersGet.js', () => ({ customersGet: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/customersGetExternal.js', () => ({ customersGetExternal: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/customersGetStateExternal.js', () => ({ customersGetStateExternal: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/subscriptionsUpdate.js', () => ({ subscriptionsUpdate: vi.fn() }))
-
-const mockCheckoutsCreate = vi.mocked(checkoutsCreate)
-const mockSubscriptionsUpdate = vi.mocked(subscriptionsUpdate)
+/** The lifecycle the last `setupBilling` call made: what the billing pipeline's effects call. */
+const made = vi.hoisted(() => ({ lifecycle: undefined as BillingLifecycleOps | undefined }))
+vi.mock('../../src/convex/billing/lifecycle', async (original) => {
+  const source = await original<typeof import('../../src/convex/billing/lifecycle')>()
+  return { ...source, createLifecycle: (...args: Parameters<typeof source.createLifecycle>) => made.lifecycle = source.createLifecycle(...args) }
+})
 
 const ref = (name: string) => `ref:${name}`
 const components = {
-  polar: { lib: { insertCustomer: ref('insertCustomer') } },
   backend: {
     adapter: { findOne: ref('findOne'), findMany: ref('findMany') },
     // The modules every backend component has, which billing reads unguarded.
@@ -37,6 +29,8 @@ const components = {
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
     subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
+    records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
+    ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
   },
 } as never
@@ -54,20 +48,38 @@ const email = {
 const recorded: Array<{ type: string, data?: unknown, actor?: unknown, subjectId?: string }> = []
 const audit = { recordBackendEvent: vi.fn(async (_ctx: unknown, event: { type: string }) => void recorded.push(event)) }
 
-const catalog = {
-  sandbox: { polar: {
-    products: { 'free': 'prod_free', 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'starter': 'prod_starter', 'legacy': 'prod_legacy' },
-    plans: { free: { month: 'prod_free' }, pro: { month: 'prod_pro', year: 'prod_pro_year' }, starter: { month: 'prod_starter' }, legacy: { month: 'prod_legacy' } },
-    free: 'free',
-    retired: ['legacy'],
-    discounts: {
-      flat5: { id: 'disc_flat', name: 'Five off', amountOff: { usd: 500 }, duration: 'once', productIds: ['prod_pro'] },
-    },
-  } },
+/** Free, Pro by the month and the year, Starter by the month, a retired plan, and a pack. */
+const catalog: BillingCatalog = {
+  meters: { credits: {} },
+  plans: {
+    free: { name: 'Free', prices: { month: 0 } },
+    pro: { name: 'Pro', prices: { month: 2900, year: 29000 } },
+    starter: { name: 'Starter', prices: { month: 900 } },
+    legacy: { name: 'Legacy', prices: { month: 1900 }, retired: true },
+  },
+  packs: { addon: { name: 'Priority add-on', price: 500, credits: { meter: 'credits', units: 100 } } },
 }
 
 function make(lifecycle: SetupBillingConfig['lifecycle'], extra: Partial<SetupBillingConfig> = {}) {
-  return setupBilling(components, { email, audit, accessToken: 'oat_test', billTo: 'user', trustedOrigins: ['https://app'], lifecycle, products: catalog, ...extra } as SetupBillingConfig)
+  return setupBilling(components, {
+    email,
+    audit,
+    accessToken: 'oat_test',
+    billTo: 'user',
+    trustedOrigins: ['https://app'],
+    lifecycle,
+    catalog,
+    products: {
+      sandbox: { polar: {
+        products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'starter': 'prod_starter', 'legacy': 'prod_legacy', 'addon': 'prod_addon' },
+        meters: {},
+        discounts: {
+          flat5: { id: 'disc_flat', name: 'Five off', amountOff: { usd: 500 }, duration: 'once', productIds: ['prod_pro'] },
+        },
+      } },
+    },
+    ...extra,
+  } as SetupBillingConfig)
 }
 
 /** A context whose component answers come from `answers` by reference name. */
@@ -79,6 +91,9 @@ function makeCtx(answers: Record<string, unknown> = {}, identity: object | null 
     if (key in answers) return typeof answers[key] === 'function' ? (answers[key] as (args: unknown) => unknown)(args) : answers[key]
     if (key === 'findOne') return (args as { model?: string }).model === 'user' ? { role: 'user', banned: false, email: 'u1@example.com' } : null
     if (key === 'subscriptionChanges') return []
+    if (key === 'records.subscriptionsOf') return held
+    if (key === 'records.customerOf') return 'cus_1'
+    if (key === 'records.openCheckout') return { kind: 'open' }
     return null
   }
   return {
@@ -92,19 +107,55 @@ function makeCtx(answers: Record<string, unknown> = {}, identity: object | null 
 const invoke = (fn: unknown) => (ctx: unknown, args: unknown) => (fn as (ctx: unknown, args: unknown) => Promise<unknown>)(ctx, args)
 
 const periodEnd = Date.UTC(2027, 1, 1)
-const pro = { id: 'sub_1', status: 'active', endedAt: null, productId: 'prod_pro', cancelAtPeriodEnd: false, startedAt: new Date(Date.now() - 90 * DAY).toISOString(), currentPeriodEnd: new Date(periodEnd).toISOString(), amount: 2900, currency: 'usd', recurringInterval: 'month' }
-
-/** The provider's products, priced, with the free plan at nothing; the subscriptions the synced table lists. */
-function withSubscriptions(subscriptions: unknown[]) {
-  const names: Record<string, string> = { prod_pro: 'Pro', prod_pro_year: 'Pro', prod_starter: 'Starter', prod_free: 'Free', prod_addon: 'Priority add-on' }
-  vi.spyOn(Polar.prototype, 'getProduct').mockImplementation(async (_ctx, { productId }) => ({
-    id: productId,
-    name: names[productId] ?? productId,
-    isRecurring: true,
-    prices: [{ amountType: 'fixed', isArchived: false, priceAmount: productId === 'prod_free' ? 0 : 1000 }],
-  }) as never)
-  vi.spyOn(Polar.prototype, 'listAllUserSubscriptions').mockResolvedValue(subscriptions as never)
+/** A subscription as the records hold it: Pro by the month, bought 90 days ago. */
+const pro = {
+  subscriptionId: 'sub_1',
+  entityId: 'u1',
+  productId: 'prod_pro',
+  status: 'active',
+  cancelAtPeriodEnd: false,
+  createdAt: Date.now() - 90 * DAY,
+  currentPeriodStart: Date.now() - 10 * DAY,
+  currentPeriodEnd: periodEnd as number | null,
+  trialEnd: null,
+  endedAt: null,
+  amount: 2900,
+  currency: 'usd',
+  pendingChange: null,
+  resumesAt: null,
+  providerUpdatedAt: Date.now() - DAY,
 }
+
+/** The entity's subscriptions the records hold. */
+let held: Array<Record<string, unknown>> = []
+function withSubscriptions(subscriptions: Array<Record<string, unknown>>) {
+  held = subscriptions
+}
+
+/** One request to the fake Polar API. */
+interface ApiCall { method: string, path: string, body: Record<string, unknown> }
+const api = { calls: [] as ApiCall[] }
+const iso = (at: unknown) => typeof at === 'number' ? new Date(at).toISOString() : at ?? null
+
+/** Polar's API as far as the lifecycle and the checkout ask it, every request kept in `api.calls`. */
+async function polarApi(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = new URL(input instanceof Request ? input.url : String(input))
+  const path = url.pathname.replace(/^\/v1\//, '').replace(/\/$/, '')
+  const body = init?.body ? JSON.parse(String(init.body)) as Record<string, unknown> : {}
+  const method = init?.method ?? 'GET'
+  api.calls.push({ method, path, body })
+  const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { 'content-type': 'application/json' } })
+  const [, subscriptionId] = /^subscriptions\/(.+)$/.exec(path) ?? []
+  if (subscriptionId && method === 'PATCH') {
+    const row = held.find(subscription => subscription.subscriptionId === subscriptionId) ?? pro
+    return json({ id: subscriptionId, customer_id: 'cus_1', customer: { external_id: row.entityId }, product_id: row.productId, status: body.revoke ? 'canceled' : row.status, cancel_at_period_end: body.cancel_at_period_end ?? row.cancelAtPeriodEnd, current_period_start: iso(row.currentPeriodStart), current_period_end: iso(row.currentPeriodEnd), ended_at: body.revoke ? new Date().toISOString() : null, amount: row.amount, currency: row.currency, modified_at: new Date().toISOString() })
+  }
+  if (path === 'checkouts' && method === 'POST') return json({ id: 'co_1', url: 'https://checkout/1', client_secret: 'cs_1', expires_at: new Date(Date.now() + DAY).toISOString() })
+  return new Response('{}', { status: 404 })
+}
+
+/** The subscription PATCHes the API took, each its id and body. */
+const patched = () => api.calls.filter(call => call.method === 'PATCH' && call.path.startsWith('subscriptions/')).map(call => [call.path.slice('subscriptions/'.length), call.body])
 
 const errorLines = () => vi.mocked(console.error).mock.calls.map(call => String(call[0]))
 
@@ -113,11 +164,14 @@ beforeEach(() => {
   vi.clearAllMocks()
   sent.length = 0
   recorded.length = 0
+  held = []
+  api.calls = []
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  mockSubscriptionsUpdate.mockResolvedValue({ ok: true, value: { id: 'sub_1', status: 'active', currentPeriodEnd: new Date(periodEnd), endsAt: new Date(periodEnd) } } as never)
-  vi.mocked(customersGetExternal).mockResolvedValue({ ok: false, error: Object.assign(new Error('Not found'), { statusCode: 404 }) } as never)
-  vi.mocked(customersGetStateExternal).mockResolvedValue({ ok: false, error: Object.assign(new Error('Not found'), { statusCode: 404, error: 'ResourceNotFound' }) } as never)
-  vi.mocked(customersGet).mockResolvedValue({ ok: true, value: { id: 'cus_1', externalId: 'u1', metadata: {} } } as never)
+  vi.stubGlobal('fetch', vi.fn(polarApi))
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('save offers', () => {
@@ -137,7 +191,7 @@ describe('save offers', () => {
   })
 
   it('offers a yearly subscriber a cheaper plan the catalog prices only by the month at its monthly price', async () => {
-    withSubscriptions([{ ...pro, productId: 'prod_pro_year', recurringInterval: 'year' }])
+    withSubscriptions([{ ...pro, productId: 'prod_pro_year', amount: 29000 }])
     const billing = make({ saveOffers: { missing_features: { downgrade: 'starter' } } })
     const ctx = makeCtx({ 'lifecycle.recordOffer': 'offer_1' })
     expect(await invoke(billing.api.cancelSubscription)(ctx, { reason: 'missing_features' })).toEqual({ offer: { id: 'offer_1', reason: 'missing_features', kind: 'downgrade', plan: 'starter', appliesAt: periodEnd } })
@@ -158,13 +212,13 @@ describe('save offers', () => {
 
     await invoke(billing.api.acceptSaveOffer)(makeCtx({ 'lifecycle.takeOffer': taken }), { offerId: 'offer_1' })
 
-    expect(mockSubscriptionsUpdate).toHaveBeenCalledWith(expect.anything(), { id: 'sub_1', subscriptionUpdate: { productId: 'prod_starter', prorationBehavior: 'next_period' } })
+    expect(patched()).toEqual([['sub_1', { product_id: 'prod_starter', proration_behavior: 'next_period' }]])
     expect(recorded).toContainEqual(expect.objectContaining({ type: 'billing.save_offer_accepted', data: { reason: 'missing_features', offer: 'downgrade' } }))
   })
 })
 
 describe('the withdrawal', () => {
-  const recent = { ...pro, startedAt: new Date(Date.now() - DAY).toISOString() }
+  const recent = { ...pro, createdAt: Date.now() - DAY }
 
   it('stands when its receipt can\'t be sent: the subscription ends, the withdrawal is kept, and the failure is logged', async () => {
     withSubscriptions([recent])
@@ -173,7 +227,7 @@ describe('the withdrawal', () => {
 
     expect(await invoke(make({ withdrawal: true }).api.withdraw)(ctx, {})).toEqual({ withdrawnAt: expect.any(Number) })
 
-    expect(mockSubscriptionsUpdate).toHaveBeenCalledWith(expect.anything(), { id: 'sub_1', subscriptionUpdate: { revoke: true } })
+    expect(patched()).toEqual([['sub_1', { revoke: true }]])
     expect(ctx.calls.some(([name]) => name === 'ref:lifecycle.recordWithdrawal')).toBe(true)
     expect(errorLines()).toContainEqual(expect.stringContaining('billing.withdrawal_receipt_failed'))
   })
@@ -182,7 +236,7 @@ describe('the withdrawal', () => {
     withSubscriptions([recent])
     const { email: _email, ...noEmail } = signedIn
     await invoke(make({ withdrawal: true }).api.withdraw)(makeCtx({ 'lifecycle.recordWithdrawal': true }, noEmail), {})
-    expect(mockSubscriptionsUpdate).toHaveBeenCalled()
+    expect(patched()).toEqual([['sub_1', { revoke: true }]])
     expect(sent).toEqual([])
   })
 
@@ -195,8 +249,8 @@ describe('the withdrawal', () => {
   })
 
   it('reads the latest open purchase when the entity holds two, in whichever order they are listed', async () => {
-    const older = { ...pro, id: 'sub_old', startedAt: new Date(Date.now() - 5 * DAY).toISOString() }
-    const newer = { ...pro, id: 'sub_new', productId: 'prod_starter', startedAt: new Date(Date.now() - DAY).toISOString() }
+    const older = { ...pro, subscriptionId: 'sub_old', createdAt: Date.now() - 5 * DAY }
+    const newer = { ...pro, subscriptionId: 'sub_new', productId: 'prod_starter', createdAt: Date.now() - DAY }
     for (const order of [[older, newer], [newer, older]]) {
       withSubscriptions(order)
       expect(await invoke(make({ withdrawal: true }).api.getWithdrawal)(makeCtx(), {})).toMatchObject({ period: { subscriptionId: 'sub_new', plan: 'starter' } })
@@ -207,8 +261,6 @@ describe('the withdrawal', () => {
 describe('the renewal consent proof', () => {
   it('is never what fails a checkout: a proof that can\'t be kept is logged, and the checkout opens', async () => {
     withSubscriptions([])
-    vi.spyOn(Polar.prototype, 'getCustomerByUserId').mockResolvedValue({ id: 'cus_1', userId: 'u1' } as never)
-    mockCheckoutsCreate.mockResolvedValue({ ok: true, value: { id: 'co_1', url: 'https://checkout/1', amount: 2900, currency: 'usd', productId: 'prod_pro', product: { recurringInterval: 'month' } } } as never)
     const ctx = makeCtx({ 'lifecycle.recordConsent': () => {
       throw new Error('component down')
     } })
@@ -220,34 +272,31 @@ describe('the renewal consent proof', () => {
   })
 })
 
-describe('the lifecycle webhooks', () => {
-  const run = async (billing: ReturnType<typeof make>, type: string, data: object, answers: Record<string, unknown> = {}) => {
-    const ctx = makeCtx(answers)
-    await (billing.webhookEvents as Record<string, (ctx: unknown, event: unknown) => Promise<void>>)[type]!(ctx, { type, data })
-    return ctx
-  }
-
+describe('the lifecycle\'s pipeline steps', () => {
   it('finds an abandoned checkout\'s entity by its customer when the checkout names no external id', async () => {
-    const billing = make({ abandonedCheckout: true })
-    const ctx = await run(billing, 'checkout.expired', { id: 'co_1', customerId: 'cus_1', amount: 2900 }, { 'userByCustomer': 'u1', 'lifecycle.markOnce': true })
+    make({ abandonedCheckout: true })
+    const ctx = makeCtx({ 'userByCustomer': 'u1', 'lifecycle.markOnce': true })
+    await made.lifecycle!.abandonCheckout(ctx as never, { id: 'co_1', customerId: 'cus_1', amount: 2900 })
     expect(ctx.calls).toContainEqual(['ref:userByCustomer', { customerId: 'cus_1' }])
     // No product on the checkout, no one who opened it: the event says so rather than guessing.
     expect(recorded).toEqual([expect.objectContaining({ type: 'billing.checkout_abandoned', actor: null, subjectId: 'u1', data: { productId: 'unknown' } })])
   })
 
   it('records nothing of an abandoned checkout no entity is known for, nor of a free one', async () => {
-    const billing = make({ abandonedCheckout: true })
-    const unknown = await run(billing, 'checkout.expired', { id: 'co_2', customerId: 'cus_unknown', amount: 2900 }, { 'lifecycle.markOnce': true })
-    const free = await run(billing, 'checkout.expired', { id: 'co_3', externalCustomerId: 'u1', amount: 0 }, { 'lifecycle.markOnce': true })
+    make({ abandonedCheckout: true })
+    const unknown = makeCtx({ 'lifecycle.markOnce': true })
+    await made.lifecycle!.abandonCheckout(unknown as never, { id: 'co_2', customerId: 'cus_unknown', amount: 2900 })
+    const free = makeCtx({ 'lifecycle.markOnce': true })
+    await made.lifecycle!.abandonCheckout(free as never, { id: 'co_3', externalCustomerId: 'u1', amount: 0 })
     for (const ctx of [unknown, free]) expect(ctx.calls.some(([name]) => name === 'ref:lifecycle.markOnce')).toBe(false)
     expect(recorded).toEqual([])
   })
 
   it('joins nobody to the soft opt-in\'s topics whose account has no email to write to', async () => {
     const softOptIn = vi.fn(async () => {})
-    const billing = make({}, { email: { ...email, preferences: { topics: { news: { name: 'News', description: 'News.', subscribedByDefault: false, softOptIn: true } }, softOptIn } } as never })
-    const order = { id: 'order_1', checkoutId: 'co_1', billingReason: 'purchase', totalAmount: 2900, customerId: 'cus_1', metadata: { openedBy: 'u1', emailOptOut: 'false' } }
-    await run(billing, 'order.paid', order, { 'lifecycle.markOnce': true, 'findOne': { role: 'user', banned: false } })
+    make({}, { email: { ...email, preferences: { topics: { news: { name: 'News', description: 'News.', subscribedByDefault: false, softOptIn: true } }, softOptIn } } as never })
+    const order = { checkoutId: 'co_1', billingReason: 'purchase', totalAmount: 2900, metadata: { openedBy: 'u1', emailOptOut: 'false' } }
+    await made.lifecycle!.softOptIn(makeCtx({ 'lifecycle.markOnce': true, 'findOne': { role: 'user', banned: false } }) as never, order)
     expect(softOptIn).not.toHaveBeenCalled()
   })
 })

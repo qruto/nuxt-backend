@@ -298,6 +298,7 @@ export function commerceRoutes(context: ApiContext): Route[] {
     ['POST', '/v1/orders/{id}/invoice', generateInvoice],
     ['GET', '/v1/orders/{id}/invoice', getInvoice],
     ['POST', '/v1/refunds', createRefund],
+    ['GET', '/v1/disputes/{id}', ({ params }) => reply(200, 'dispute', models.dispute(find(state.disputes ?? {}, params.id, 'Dispute')))],
     ...discountRoutes(context),
     ...eventRoutes(context),
   ]
@@ -466,10 +467,8 @@ function eventRoutes({ state, models, now }: ApiContext): Route[] {
         metadata: metadataOf(entry.metadata),
         timestamp: timeOf(entry, 'timestamp') ?? now(),
       }
-      // With `lagEvents`, the event waits for `applyPendingEvents`, as the provider's worker applies it a moment later.
-      if (state.lagEvents) event.pending = true
       state.events.push(event)
-      if (!event.pending) touchMeters(state, event, now())
+      touchMeters(state, event, now())
       inserted += 1
     }
     return reply(200, 'events-ingested', { inserted, duplicates })

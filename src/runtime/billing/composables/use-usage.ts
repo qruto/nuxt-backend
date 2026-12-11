@@ -13,7 +13,7 @@ export interface UseUsageOptions {
   meter?: MaybeRefOrGetter<string | undefined>
   /** Override the injected `api.billing` namespace. */
   api?: BillingApi
-  /** Events per page (reactive). Defaults to the provider's own page size. */
+  /** Events per page (reactive), from 1 to 100. Default 10. */
   limit?: MaybeRefOrGetter<number | undefined>
   /** Load the first page on mount. Default `true`. */
   immediate?: boolean
@@ -22,11 +22,11 @@ export interface UseUsageOptions {
 export interface UseUsageReturn {
   /** The current page of usage events — `undefined` until the first load. */
   events: Ref<UsageEvent[] | undefined>
-  /** The page being shown; provider page numbers start at 1. */
+  /** The page being shown, counted from 1. */
   page: Ref<number>
-  /** Total events across all pages, when the provider reported it. */
+  /** The count the last read reported: the ledger counts the events of the page in view. */
   total: ComputedRef<number | undefined>
-  /** Number of pages, when the provider reported it. */
+  /** Pages as the last read reported them: the ledger counts one more while there is one. */
   pageCount: ComputedRef<number | undefined>
   /** Units consumed on the page in view, when the events carry them. */
   units: ComputedRef<number | undefined>
@@ -51,14 +51,13 @@ export interface UseUsageReturn {
 }
 
 /**
- * Consumption history for a credit meter, read from the provider's events API
- * — the events your server ingested when it spent credits. There is no local
- * usage ledger by design (`useCredits()` reads the balance cache; this reads
- * the history), so what renders here is exactly what the provider metered.
+ * Consumption history for a credit meter, read from the deployment's credit
+ * ledger — each spend your server settled, on every provider. The ledger is
+ * the record (`useCredits()` reads its balance; this reads its spends), and
+ * the provider's meter gets a one-way mirror of it.
  *
- * Degrades all the way down: signed-out visitors, backends without
- * `getUsageHistory`, and billing on Stripe, Dodo or Creem (which keep no
- * usage history) get an empty list rather than an error, and a failed load
+ * Degrades all the way down: signed-out visitors and backends without
+ * `getUsageHistory` get an empty list rather than an error, and a failed load
  * lands in `error` instead of rejecting. Loads happen in the browser only;
  * changing `meter` or `limit` reloads from the first page.
  *

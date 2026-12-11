@@ -24,7 +24,7 @@ import type { RunWriteCtx } from './types/base.js'
 // An app that bills entities of its own (`billTo: 'user'` with its own
 // `resolveEntity`, a team in its own tables) has none the backend can page:
 // the sweep says so, and each entity is read again by its id. Where the
-// backend keeps the records (Stripe, Dodo, Creem), the entity's
+// backend keeps the records (every provider), the entity's
 // subscriptions are read back from the provider into them first, so an
 // entity whose rows are missing (0.6's adapter data, which 0.7 does not
 // carry) keeps its plan instead of dropping to the free one.

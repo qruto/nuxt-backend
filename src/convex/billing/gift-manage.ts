@@ -1,5 +1,3 @@
-import { ordersGet } from '@polar-sh/sdk/funcs/ordersGet.js'
-import { refundsCreate } from '@polar-sh/sdk/funcs/refundsCreate.js'
 import { actionGeneric, type Auth, type FunctionReference, internalActionGeneric, queryGeneric, type Scheduler } from 'convex/server'
 import { v } from 'convex/values'
 import { RECENT_SIGN_IN_TTL } from '../core/constants.js'
@@ -45,14 +43,12 @@ export interface GiftKit {
   notifyRecipient: (ctx: RunWriteCtx, gift: GiftRecord, kind?: 'first' | 'reminder' | 'again') => Promise<boolean>
   askCanGift: (ctx: never, input: { recipientEmail: string, purchaserUserId: string, purchaserEntityId: string }) => Promise<void>
   requireAddressAllowance: (ctx: RunQueryCtx, recipientEmail: string) => Promise<void>
-  voidDiscount: (discountId: string, operation: string) => Promise<void>
-  discountRedeemed: (discountId: string) => Promise<boolean>
   recordGift: (ctx: RunWriteCtx, entityId: string | undefined, event: Parameters<BillingContext['recordEvent']>[2]) => Promise<void>
   schedulerOf: (ctx: RunWriteCtx) => Scheduler | undefined
   sweepReference: FunctionReference<'action', 'internal', { op?: 'sweep', giftId?: string }>
   registerSweep: (ctx: RunWriteCtx) => Promise<void>
-  /** The refund of a gift's purchase in full where the backend keeps the records (ledger-gifts.ts); `null` on Polar. */
-  refundLedger: ((gift: GiftRecord, orderId: string, reason: 'cancel') => Promise<void>) | null
+  /** The refund of a gift's purchase in full (ledger-gifts.ts). */
+  refundLedger: (gift: GiftRecord, orderId: string, reason: 'cancel') => Promise<void>
 }
 
 /** A gift as the purchaser reads it in their sent list: never a billing id, nor the recipient's account. */
@@ -75,7 +71,7 @@ function sentOf(gift: GiftRecord, delivered: GiftKit['delivered']) {
 
 /** The purchaser's side of gifts, and the sweep. */
 export function createGiftManagement(context: BillingContext, kit: GiftKit) {
-  const { components, provider, account, requireProviderAccess, unwrapProvider, throttle } = context
+  const { components, account, requireProviderAccess, throttle } = context
   const gifts = components.backend.gifts
 
   /** The caller as the gift's purchaser, or the refusal; `stepUp` also asks for a recent sign-in, after the gift is known to be theirs. */
@@ -97,9 +93,9 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
     if (gift.status !== 'paid') throw backendError('not_ready', { reason: 'not_paid' }, `[nuxt-backend] ${what}: this gift is not paid for yet.`)
   }
 
-  /** Refuse a gift whose recipient has started a claim: a claim checkout is open, or its discount is redeemed, so the gift is theirs. */
+  /** Refuse a gift whose recipient has started a claim, so the gift is theirs. */
   const requireUnstarted = async (gift: GiftRecord, what: string): Promise<void> => {
-    if (gift.claimingUserId !== undefined || (gift.discountId && await kit.discountRedeemed(gift.discountId))) {
+    if (gift.claimingUserId !== undefined) {
       throw backendError('forbidden', { reason: 'gift_claimed' }, `[nuxt-backend] ${what}: this gift is being claimed, so it can't be changed.`)
     }
   }
@@ -204,9 +200,9 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * gift is held for the cancellation before any money moves, so no claim
    * starts meanwhile, and one that started first refuses it. The refund goes
    * next and the gift is ended after it, so a refused refund leaves the gift
-   * as it was (one an adapter provider fails later leaves it cancelled,
-   * for the operator to refund outside the provider: ledger-gifts.ts); the claim discount is voided last (the provider's \`order.refunded\`
-   * does it too, should this stop short). A claimed gift can't be taken back.
+   * as it was (one the provider fails later leaves it cancelled, for the
+   * operator to refund outside the provider: ledger-gifts.ts). A claimed
+   * gift can't be taken back.
    */
   const cancelGift = actionGeneric({ args: { giftId: v.string() }, handler: async (ctx, { giftId }) => {
     const what = 'cancelGift'
@@ -219,14 +215,7 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
       throw backendError('forbidden', { reason: 'gift_claimed' }, `[nuxt-backend] ${what}: this gift is being claimed, so it can't be changed.`)
     }
     try {
-      if (gift.billingOrderId && kit.refundLedger) await kit.refundLedger(gift, gift.billingOrderId, 'cancel')
-      else if (gift.billingOrderId) {
-        const order = unwrapProvider(await ordersGet(provider.polar, { id: gift.billingOrderId }), 'gift cancellation')
-        const amount = order.refundableAmount
-        if (typeof amount === 'number' && amount > 0) {
-          unwrapProvider(await refundsCreate(provider.polar, { orderId: gift.billingOrderId, reason: 'customer_request', amount, revokeBenefits: true }), 'gift refund')
-        }
-      }
+      if (gift.billingOrderId) await kit.refundLedger(gift, gift.billingOrderId, 'cancel')
     }
     catch (error) {
       // A refund the provider refused, the next cancellation asks anew; after one that may have gone through, under the same key.
@@ -237,7 +226,6 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
     if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) {
       await kit.recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: { userId: caller.userId }, targetId: gift.id })
     }
-    if (gift.discountId) await kit.voidDiscount(gift.discountId, 'gift cancellation')
     return null
   } })
 

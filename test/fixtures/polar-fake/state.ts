@@ -217,6 +217,27 @@ export interface RefundRecord {
   revokeBenefits: boolean
   metadata: Metadata
   createdAt: number
+  /** The dispute this refund prevented: Polar's refund then carries it. */
+  disputeId?: string
+}
+
+/** Polar's dispute statuses: open through `early_warning`, `needs_response` and `under_review`; closed as `prevented` (refunded first), `won` or `lost`. */
+export type DisputeStatus = 'early_warning' | 'needs_response' | 'under_review' | 'prevented' | 'won' | 'lost'
+
+/** A chargeback on an order's payment: a test opens one and moves it (`/_fake/dispute`), as the card network would. */
+export interface DisputeRecord {
+  id: string
+  orderId: string
+  customerId: string
+  paymentId: string
+  status: DisputeStatus
+  /** Disputed, before tax, and its tax apart, as Polar reports them. */
+  amount: number
+  taxAmount: number
+  currency: string
+  reason: string | null
+  createdAt: number
+  modifiedAt: number | null
 }
 
 export interface DiscountRecord {
@@ -281,8 +302,6 @@ export interface EventRecord {
   externalId: string | null
   metadata: Record<string, string | number | boolean>
   timestamp: number
-  /** Taken but not applied to any meter yet: the provider's worker applies an event a moment after its ingest (`lagEvents`). */
-  pending?: boolean
 }
 
 /** The organization settings an update changed, camel-cased: merged over the fake's defaults. */
@@ -329,6 +348,8 @@ export interface FakeState {
   subscriptions: Record<string, SubscriptionRecord>
   orders: Record<string, OrderRecord>
   refunds: Record<string, RefundRecord>
+  /** Absent from a state saved before disputes: read as none. */
+  disputes?: Record<string, DisputeRecord>
   discounts: Record<string, DiscountRecord>
   grants: Record<string, GrantRecord>
   customerMeters: Record<string, CustomerMeterRecord>
@@ -337,12 +358,6 @@ export interface FakeState {
   deliveries: DeliveryRecord[]
   /** Scopes the access token lacks, so the routes that need one refuse it (`metrics:read`): none by default. */
   deniedScopes?: string[]
-  /**
-   * Take ingested events without applying them to any meter until
-   * `applyPendingEvents` runs, as the provider's worker does a moment after
-   * an ingest: a balance read in between does not count them yet.
-   */
-  lagEvents?: boolean
 }
 
 /**
@@ -384,6 +399,7 @@ export function emptyState(now = Date.now()): FakeState {
     subscriptions: {},
     orders: {},
     refunds: {},
+    disputes: {},
     discounts: {},
     grants: {},
     customerMeters: {},

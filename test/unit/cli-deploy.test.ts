@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deployKeyOf } from '../../src/cli/deploy'
-import { buildCmd, PREVIEW_PRODUCT_SYNC, runBuild } from '../../src/cli/deploy/build'
+import { buildCmd, runBuild } from '../../src/cli/deploy/build'
 import { EMAIL_WEBHOOK_EVENTS, ensureEmailWebhook, type EmailWebhookClient } from '../../src/cli/deploy/email-webhook'
 import { buildCommandAdvice, deployHost, vercelEnvNames, type DeployHost } from '../../src/cli/deploy/host'
 import { packageManagerOf, type PackageManager } from '../../src/cli/deploy/package-manager'
@@ -100,7 +100,6 @@ function deps(production: ReturnType<typeof fakeProduction>, overrides: Partial<
       log: [],
       generated: null,
       webhook: { url: 'https://happy-otter-123.convex.site/billing/events', action: 'created', secret: 'stored' },
-      products: { status: 'synced' },
     },
   }))
   const emailWebhook = vi.fn<DeployDeps['emailWebhook']>(async (_key, _url, { dryRun }) => dryRun ? { action: 'would-create' } : { action: 'created', secret: WEBHOOK_SECRET })
@@ -321,7 +320,7 @@ describe('nuxt-backend deploy', () => {
     const production = fakeProduction({ names: ['AUTH_SECRET', 'SITE_URL'], environment: 'production' })
     const generated = '/app/backend/billing.generated.ts'
     const run = deps(production)
-    run.billingSync.mockImplementationOnce(async options => ({ exitCode: 0, report: { environment: 'production', dryRun: options.dryRun === true, deployment: PROD_URL, log: [], generated, webhook: { url: null, action: 'exists', secret: 'kept' }, products: { status: 'synced' } } }))
+    run.billingSync.mockImplementationOnce(async options => ({ exitCode: 0, report: { environment: 'production', dryRun: options.dryRun === true, deployment: PROD_URL, log: [], generated, webhook: { url: null, action: 'exists', secret: 'kept' } } }))
     const { exitCode, report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
     expect(exitCode).toBe(0)
     expect(production.calls.push).toBe(2)
@@ -339,7 +338,7 @@ describe('nuxt-backend deploy', () => {
 
     const waiting = fakeProduction({ names: ['AUTH_SECRET'], environment: 'production' })
     const run = deps(waiting, { env: { BILLING_ACCESS_TOKEN: BILLING_TOKEN } })
-    run.billingSync.mockImplementationOnce(async () => ({ exitCode: 0, report: { environment: 'production', dryRun: false, deployment: PROD_URL, log: [], generated: '/app/backend/billing.generated.ts', webhook: { url: null, action: 'exists', secret: 'kept' }, products: { status: 'skipped' } } }))
+    run.billingSync.mockImplementationOnce(async () => ({ exitCode: 0, report: { environment: 'production', dryRun: false, deployment: PROD_URL, log: [], generated: '/app/backend/billing.generated.ts', webhook: { url: null, action: 'exists', secret: 'kept' } } }))
     const { report } = await runDeploy({ dryRun: false, sandbox: false }, run.deps)
     expect(waiting.calls.push).toBe(0)
     expect(outcomes(report)).toMatchObject({ 'backend': 'skipped', 'billing-ids': 'skipped' })
@@ -439,13 +438,11 @@ describe('deploy --build', () => {
   })
 
   it('fills a preview\'s env inside the push, where the preview exists', async () => {
-    const { production, convexDeploy, printed, run } = build({ CONVEX_DEPLOY_KEY: 'preview:team:app|secret', VERCEL_BRANCH_URL: 'app-git-x.vercel.app' })
+    const { production, convexDeploy, run } = build({ CONVEX_DEPLOY_KEY: 'preview:team:app|secret', VERCEL_BRANCH_URL: 'app-git-x.vercel.app' })
     expect(await run()).toBe(0)
     expect(production.calls.set).toEqual([])
     expect(convexDeploy).toHaveBeenCalledWith(['deploy', '--cmd', 'npx nuxt-backend env push --preview --site-url "https://$VERCEL_BRANCH_URL" && npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
     expect(buildCmd(true, {})).toBe('npx nuxt-backend env push --preview && npm run build')
-    // No billing token in the build: no product sync, which would be refused and fail the build.
-    expect(printed.join('\n')).toContain('the preview\'s products are not loaded')
   })
 
   it('names a deployment made outside Git by its own URL', () => {
@@ -453,15 +450,11 @@ describe('deploy --build', () => {
     expect(buildCmd(true, { VERCEL_URL: 'app-abc123.vercel.app', VERCEL_BRANCH_URL: 'app-git-x.vercel.app' })).toContain('"https://$VERCEL_BRANCH_URL"')
   })
 
-  it('loads a new preview\'s products when the build holds the billing token', async () => {
+  it('runs nothing after a preview\'s push for its products: it sells from the catalog and billing.generated.ts it carries', async () => {
     const { convexDeploy, printed, run } = build({ CONVEX_DEPLOY_KEY: 'preview:team:app|secret', BILLING_ACCESS_TOKEN: 'polar_oat_sandbox' })
     expect(await run()).toBe(0)
-    expect(convexDeploy).toHaveBeenCalledWith(['deploy', '--cmd', 'npx nuxt-backend env push --preview && npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL', '--preview-run', PREVIEW_PRODUCT_SYNC])
+    expect(convexDeploy).toHaveBeenCalledWith(['deploy', '--cmd', 'npx nuxt-backend env push --preview && npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
     expect(printed).toEqual([])
-    // Production loads its products through deploy's billing sync, never here.
-    const production = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY, BILLING_ACCESS_TOKEN: 'polar_oat_live' }, ['AUTH_SECRET', 'SITE_URL'])
-    expect(await production.run()).toBe(0)
-    expect(production.convexDeploy).toHaveBeenCalledWith(expect.not.arrayContaining(['--preview-run']))
   })
 
   it.each([

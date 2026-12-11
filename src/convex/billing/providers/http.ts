@@ -1,3 +1,4 @@
+import { markRateLimited } from '../rate-limit.js'
 import { type BillingProviderName, ProviderAnswerError, ProviderHttpError } from './types.js'
 
 // The one HTTP path every commerce adapter calls its provider through, and
@@ -26,7 +27,8 @@ function errorCodeOf(body: unknown): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined
   const record = body as Record<string, unknown>
   const nested = typeof record.error === 'object' && record.error !== null ? record.error as Record<string, unknown> : record
-  const code = nested.code ?? nested.type ?? record.code
+  // Polar names the refusal in `error` itself, its `detail` the message.
+  const code = nested.code ?? nested.type ?? record.code ?? record.error
   return typeof code === 'string' && code.length <= 80 ? code : undefined
 }
 
@@ -46,7 +48,11 @@ function encodedBody(body: unknown): { body?: string, headers: Record<string, st
   return { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }
 }
 
-/** The refusal a failed answer becomes: its status, and the provider's error code when the body names one. */
+/**
+ * The refusal a failed answer becomes: its status, and the provider's error
+ * code when the body names one. A `429` carries the wait its `Retry-After`
+ * asks for, server side only, for the code that paces many requests.
+ */
 async function refusalOf(provider: BillingProviderName, operation: string, response: Response): Promise<ProviderHttpError> {
   let code: string | undefined
   try {
@@ -55,7 +61,7 @@ async function refusalOf(provider: BillingProviderName, operation: string, respo
   catch {
     // No JSON body: the status says enough.
   }
-  return new ProviderHttpError(provider, operation, response.status, code)
+  return markRateLimited(new ProviderHttpError(provider, operation, response.status, code), { statusCode: response.status, headers: response.headers })
 }
 
 /**
