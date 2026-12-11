@@ -6,7 +6,6 @@ import { registerBackendRoutes } from '#hub/routes'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { freePlanOf, isFreePlan, type BillingCatalog } from '#hub/catalog'
 import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
-import { foldFreePlanDeliveries } from '../../src/runtime/devtools/webhook-feed'
 import { currencyOfCountry, visitorCurrency } from '../../src/runtime/billing/utils/currency'
 import { authFlow } from '../helpers/auth-flow'
 
@@ -205,23 +204,6 @@ describe('the visitor\'s currency', () => {
     expect(['AT', 'BG', 'HR', 'IE'].map(currencyOfCountry)).toEqual(['eur', 'eur', 'eur', 'eur'])
     expect(currencyOfCountry('XX')).toBeUndefined()
     expect(currencyOfCountry(undefined)).toBeUndefined()
-  })
-})
-
-describe('the free plan\'s deliveries', () => {
-  it('fold into one row a run in DevTools, as a tally does', () => {
-    const row = (deliveryId: string, fields: Partial<Parameters<typeof foldFreePlanDeliveries>[0][number]> = {}) => ({ service: 'billing', deliveryId, outcome: 'ok', receivedAt: Number(deliveryId), ...fields })
-    expect(foldFreePlanDeliveries([
-      row('6', { type: 'order.paid', note: 'free plan' }),
-      row('5', { type: 'order.paid', note: 'free plan' }),
-      row('4', { type: 'order.created', note: 'free plan' }),
-      row('3', { type: 'order.paid' }),
-      row('2', { type: 'subscription.updated', note: 'free plan' }),
-    ])).toEqual([
-      row('6', { note: 'free plan', count: 3, type: undefined }),
-      row('3', { type: 'order.paid' }),
-      row('2', { type: 'subscription.updated', note: 'free plan' }),
-    ])
   })
 })
 

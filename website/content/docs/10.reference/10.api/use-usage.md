@@ -20,7 +20,7 @@ navigation:
 | ------ | ------ | ------ |
 | <a id="meter"></a> `meter?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | Which meter's history to read (reactive): a configured credit-meter name (`'credits'`) or a raw meter id. Omit for every metered event. |
 | <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace. |
-| <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Events per page (reactive). Defaults to the provider's own page size. |
+| <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Events per page (reactive), from 1 to 100. Default 10. |
 | <a id="immediate"></a> `immediate?` | `boolean` | Load the first page on mount. Default `true`. |
 
 ***
@@ -32,9 +32,9 @@ navigation:
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="events"></a> `events` | `Ref`\<[`UsageEvent`](/docs/reference/api/use-billing#usageevent)[] \| `undefined`\> | The current page of usage events — `undefined` until the first load. |
-| <a id="page"></a> `page` | `Ref`\<`number`\> | The page being shown; provider page numbers start at 1. |
-| <a id="total"></a> `total` | `ComputedRef`\<`number` \| `undefined`\> | Total events across all pages, when the provider reported it. |
-| <a id="pagecount"></a> `pageCount` | `ComputedRef`\<`number` \| `undefined`\> | Number of pages, when the provider reported it. |
+| <a id="page"></a> `page` | `Ref`\<`number`\> | The page being shown, counted from 1. |
+| <a id="total"></a> `total` | `ComputedRef`\<`number` \| `undefined`\> | The count the last read reported: the ledger counts the events of the page in view. |
+| <a id="pagecount"></a> `pageCount` | `ComputedRef`\<`number` \| `undefined`\> | Pages as the last read reported them: the ledger counts one more while there is one. |
 | <a id="units"></a> `units` | `ComputedRef`\<`number` \| `undefined`\> | Units consumed on the page in view, when the events carry them. |
 | <a id="hasmore"></a> `hasMore` | `ComputedRef`\<`boolean`\> | Whether a further page exists. |
 | <a id="hasprevious"></a> `hasPrevious` | `ComputedRef`\<`boolean`\> | Whether an earlier page exists. |

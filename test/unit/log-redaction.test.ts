@@ -53,7 +53,6 @@ const PERSONAL = /\$\{[^}]*\b(?:email|emails|to|name|subject|otp|code|address|re
  */
 const HELD = new Set([
   'billing.customer_mapping_stale',
-  'billing.free_plan_customer_taken',
   'billing.gift_claim_hosted',
   'billing.gift_claim_not_free',
   'billing.gift_claimed_after_refund',

@@ -23,9 +23,6 @@ export type PlanSwitchOption = Required<PlanChangeTarget>
 // component's setup, so it shares its pending action, its status and its
 // message region.
 
-/** Kinds of benefit the billing portal holds more of: the whole key, the files, the connected account. */
-export const IN_PORTAL = new Set(['license_key', 'download', 'community', 'repository', 'shared_channel'])
-
 /** What the section needs from `<WorkspaceSettings>`. */
 export interface BillingSectionContext {
   billing: UseBillingReturn

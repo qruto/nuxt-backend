@@ -116,6 +116,7 @@ export function createLedgerRevenue({ components, creditMeters }: BillingContext
     ])
     if (rows.truncated.length > 0) logBackend('warn', 'billing.revenue_metrics_missing', `The revenue view read past its cap of records on ${rows.truncated.join(', ')}: its sums leave the rest out.`, { tables: rows.truncated })
     return {
+      currency,
       ...revenueOf(rows, window, currency, monthly),
       cancellations: { reasons: Object.fromEntries(REASONS.map(reason => [reason, 0])) as Record<CancellationReason, number>, saveOffers },
       meters: usageOf(rows.usage, meters, window),

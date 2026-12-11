@@ -298,6 +298,7 @@ export function commerceRoutes(context: ApiContext): Route[] {
     ['POST', '/v1/orders/{id}/invoice', generateInvoice],
     ['GET', '/v1/orders/{id}/invoice', getInvoice],
     ['POST', '/v1/refunds', createRefund],
+    ['GET', '/v1/disputes/{id}', ({ params }) => reply(200, 'dispute', models.dispute(find(state.disputes ?? {}, params.id, 'Dispute')))],
     ...discountRoutes(context),
     ...eventRoutes(context),
   ]

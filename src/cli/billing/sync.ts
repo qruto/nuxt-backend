@@ -10,6 +10,7 @@ import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
 import { productsUpdateBenefits } from '@polar-sh/sdk/funcs/productsUpdateBenefits.js'
 import { webhooksCreateWebhookEndpoint } from '@polar-sh/sdk/funcs/webhooksCreateWebhookEndpoint.js'
 import { webhooksListWebhookEndpoints } from '@polar-sh/sdk/funcs/webhooksListWebhookEndpoints.js'
+import type { WebhookEventType } from '@polar-sh/sdk/models/components/webhookeventtype.js'
 import type { BillingCatalog, CatalogCreditGrant, CatalogInterval, CatalogPack, CatalogPlan } from '../../convex/billing/catalog'
 import { providerClientOptions } from '../../convex/billing/provider-client'
 import { BILLING_WEBHOOK_PROVISION_EVENTS, isFreePlan, providerTrialOf, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
@@ -669,7 +670,8 @@ async function ensureWebhookEndpoint(
     log.push({ action: 'would-create', kind: 'webhook', key: url })
     return undefined
   }
-  const created = await webhooksCreateWebhookEndpoint(client, { url, format: 'raw', events: [...BILLING_WEBHOOK_PROVISION_EVENTS] })
+  // The installed SDK's type names no `dispute.*` event yet; its schema passes any event through (an open enum), and Polar takes them.
+  const created = await webhooksCreateWebhookEndpoint(client, { url, format: 'raw', events: [...BILLING_WEBHOOK_PROVISION_EVENTS] as WebhookEventType[] })
   if (!created.ok) throw created.error
   log.push({ action: 'created', kind: 'webhook', key: url, id: created.value.id })
   return { id: created.value.id, secret: created.value.secret, created: true }

@@ -1571,6 +1571,7 @@ describe('the Analytics tab', () => {
       since,
       until: since + 30 * DAY,
       interval: 'day',
+      currency: 'usd',
       totals: values({ monthlyRecurringRevenue: 2400, annualRecurringRevenue: 28800, revenue: 3600, activeSubscriptions: 2, churnRate: 0.05, lifetimeValue: 14400, checkouts: 4, succeededCheckouts: 3, checkoutsConversion: 0.75, newSubscriptions: 2, renewedSubscriptions: 1, churnedSubscriptions: 1 }),
       periods: [
         { at: since, ...values({ revenue: 1200, newSubscriptions: 1, checkouts: 2, succeededCheckouts: 1 }) },
@@ -1632,6 +1633,28 @@ describe('the Analytics tab', () => {
     const costs = wrapper.findAll('[data-figure="costs"], [data-figure="costPerUser"], [data-figure="grossMargin"]').map(figure => figure.find('dd').text())
     expect(costs).toEqual(['$4.50', '$2.25', '$31.50 (87.5%)'])
     wrapper.unmount()
+  })
+
+  it('states money in the currency the report names', async () => {
+    const wrapper = await analyticsTab(report({ currency: 'eur' }))
+    const revenue = wrapper.find('[data-figure="revenue"] dd').text()
+    expect(revenue).toContain('€')
+    expect(revenue).toContain('36.00')
+    expect(wrapper.findAll('[data-admin="revenue-figure"] dd').some(figure => figure.text().includes('$'))).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('shows no reason chart while no reason has a count', async () => {
+    const none = { customer_service: 0, low_quality: 0, missing_features: 0, switched_service: 0, too_complex: 0, too_expensive: 0, unused: 0, other: 0 }
+    const wrapper = await analyticsTab(report({ cancellations: { reasons: none, saveOffers: { made: 3, accepted: 1, truncated: false } } }))
+    expect(wrapper.find('[data-admin="revenue-reasons"]').exists()).toBe(false)
+    // The save offers still read: the records hold them.
+    expect(wrapper.find('[data-admin="revenue-save-offers"]').text()).toBe('1 of 3 save offers accepted')
+    wrapper.unmount()
+    const counted = await analyticsTab(report({ cancellations: { reasons: { ...none, other: 1 }, saveOffers: { made: 0, accepted: 0, truncated: false } } }))
+    expect(counted.findAll('[data-admin="revenue-reason"]')).toHaveLength(8)
+    expect(counted.find('[data-reason="other"]').attributes('style')).toBe('--admin-chart-value: 1;')
+    counted.unmount()
   })
 
   it('reads a year by month when the administrator picks it', async () => {

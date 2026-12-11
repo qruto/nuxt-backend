@@ -146,6 +146,8 @@ commerceSuite({
       // `billing resync`'s reads: the customer by the entity's id, then its subscriptions.
       const holding = Object.values(state.subscriptions)
       const [, external] = /^customers\/external\/(.+)$/.exec(call.path) ?? []
+      // A customer a 0.6 checkout made, which no record links: a test holds `objects['external:<entityId>']`. One Polar does not know is a 404.
+      if (external && call.method === 'DELETE') return state.objects[`external:${decodeURIComponent(external)}`] ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ error: 'ResourceNotFound' }), { status: 404, headers: { 'content-type': 'application/json' } })
       if (external) return holding.some(subscription => (subscription.customer as { external_id: string }).external_id === decodeURIComponent(external)) ? json({ id: CUSTOMER }) : undefined
       if (call.path === 'subscriptions') return page(holding.filter(subscription => subscription.customer_id === call.query.get('customer_id')))
       const orders = Object.values(state.objects).filter(object => 'billing_reason' in object)
@@ -160,7 +162,10 @@ commerceSuite({
         if (answer?.code) return new Response(JSON.stringify({ error: 'RefundedAlready', detail: 'Order is already fully refunded.' }), { status: 403, headers: { 'content-type': 'application/json' } })
         return json({ id: `rfd_${state.calls.filter(each => each.path === 'refunds' && each.method === 'POST').length}`, order_id: call.body.order_id, amount: call.body.amount, tax_amount: 0, currency: 'usd', status: answer?.status ?? 'pending', reason: call.body.reason, created_at: iso(Date.now()), modified_at: null })
       }
-      if (call.path === 'refunds') return page(Object.values(state.objects).filter(object => object.id === call.query.get('id') && 'order_id' in object))
+      // A dispute is no refund: the list by its id holds none, and it is read on its own route.
+      if (call.path === 'refunds') return page(Object.values(state.objects).filter(object => object.id === call.query.get('id') && 'order_id' in object && !('payment_id' in object)))
+      const [, disputeId] = /^disputes\/([^/]+)$/.exec(call.path) ?? []
+      if (disputeId) return state.objects[disputeId] && 'payment_id' in state.objects[disputeId] ? json(state.objects[disputeId]) : undefined
       const [, orderId, invoice] = /^orders\/([^/]+)(\/invoice)?$/.exec(call.path) ?? []
       if (orderId) {
         const held = state.objects[orderId]
@@ -180,7 +185,7 @@ commerceSuite({
     const held = api.subscriptions[String(object.id)]
     if (type.startsWith('subscription.') && !(held && Date.parse(String(held.modified_at)) > Date.parse(String(object.modified_at)))) api.subscriptions[String(object.id)] = object
     if (type.startsWith('order.')) api.objects[String(object.id)] = object
-    if (type.startsWith('refund.')) api.objects[String(object.id)] = object
+    if (type.startsWith('refund.') || type.startsWith('dispute.')) api.objects[String(object.id)] = object
   },
   delivery: async ({ type, object }: FakeEvent, id: string) => {
     const at = new Date()
@@ -231,8 +236,8 @@ commerceSuite({
     }),
     pack: (entityId, orderId, metadata = {}) => ({ type: 'order.paid', object: order(orderId, fixture.ids.credits100, 500, { customer: customer(entityId), metadata: { ...metadata, entity_id: entityId } }) }),
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, order_id: orderId, amount: 500, tax_amount: 0, currency: 'usd', status: 'succeeded', reason: 'customer_request', created_at: iso(Date.now()), modified_at: null } }),
-    // Polar has no dispute event: a chargeback is a refund that carries its dispute.
-    dispute: orderId => ({ type: 'refund.created', object: { id: `dsp_${orderId}`, order_id: orderId, amount: 500, tax_amount: 0, currency: 'usd', status: 'pending', reason: 'dispute_prevention', dispute: { status: 'needs_response', reason: 'fraudulent', modified_at: iso(Date.now()) }, created_at: iso(Date.now()), modified_at: null } }),
+    // A chargeback opened: Polar's own dispute object, versioned by its `modified_at`.
+    dispute: orderId => ({ type: 'dispute.created', object: { id: `dsp_${orderId}`, order_id: orderId, payment_id: `pay_${orderId}`, amount: 500, tax_amount: 0, currency: 'usd', status: 'needs_response', resolved: false, closed: false, reason: 'fraudulent', evidence_due_by: iso(Date.now() + 7 * DAY), past_due: false, customer: { id: CUSTOMER }, case_id: null, created_at: iso(Date.now()), modified_at: null } }),
   },
   // The order names its checkout: that completes the checkout.
   checkoutPaid(subscription, orderId) {

@@ -258,10 +258,8 @@ export interface BillingComponents {
 }
 
 /**
- * A workspace entity as its provider customer needs it: the team customer is
- * named after the workspace and owned by its owner, a personal workspace may
- * adopt its owner's earlier customer, and one trial counts across every
- * workspace the owner owns.
+ * A workspace entity as billing reads it: its name, whether it is personal,
+ * and its owner, whose one trial counts across every workspace they own.
  */
 export interface EntityProfile {
   name: string

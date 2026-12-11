@@ -429,7 +429,7 @@ A subscription as an adapter reads one, from a webhook or from the API.
 | <a id="amount"></a> `amount` | `number` \| `null` | What each renewal charges before tax, as the provider bills it; `null` where its payload does not say (Creem). |
 | <a id="currency-1"></a> `currency` | `string` \| `null` | - |
 | <a id="pendingchange-1"></a> `pendingChange` | [`PendingChange`](#pendingchange) \| `null` | The scheduled plan change, `null` for none. Stripe keeps it on a subscription schedule the adapter reads with the subscription. |
-| <a id="resumesat"></a> `resumesAt` | `number` \| `null` | When a paused subscription resumes: Polar's pause always has a date, Dodo's and Creem's none (`null` until resumed by a call). |
+| <a id="resumesat"></a> `resumesAt` | `number` \| `null` | When a paused subscription resumes: Polar's pause always has a date, Dodo's and Creem's none (`null` until resumed by a call). Polar pauses at the period's end: an `active` subscription with a date here has a pause scheduled. |
 | <a id="updatedat"></a> `updatedAt` | `number` \| `null` | The provider's own time of the last change to this object, when the object carries one: Polar `modified_at` (`created_at` on an object never modified), Creem `updated_at`. `null` on Dodo and Stripe, whose objects carry none. It is what a read of the object is ordered by (else when the read started); a delivery is ordered by its event's `version`, which the adapter sets. |
 
 ***
@@ -1186,9 +1186,6 @@ A single granted benefit (entitlement) in a customer's billing state.
 | <a id="kind-1"></a> `kind?` | [`BenefitKind`](#benefitkind) | What the benefit gives (see [BenefitKind](#benefitkind)). |
 | <a id="name-6"></a> `name?` | `string` | The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. |
 | <a id="grantedat"></a> `grantedAt?` | `number` | When it was granted (epoch ms). |
-| <a id="licensekey"></a> `licenseKey?` | `string` | A license key's display key: masked but for its last characters. |
-| <a id="files"></a> `files?` | `number` | How many files a download benefit grants. |
-| <a id="repository"></a> `repository?` | `string` | The repository a repository benefit opens, as `owner/name`. |
 | <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | The benefit's **live** provider metadata (read from the benefit, not the grant-time snapshot in customer state). Lets consumers feature-gate by a friendly key — set e.g. `{ key: 'premium' }` on the benefit and check `useFeatures().has('premium')`. |
 
 ***
@@ -1545,6 +1542,7 @@ What `getRevenue` answers: the sums of billing's records over a window, per peri
 | <a id="since"></a> `since` | `number` | The window's first moment, in epoch milliseconds: the start of its first UTC day. |
 | <a id="until"></a> `until` | `number` | The window's end: the end of its last UTC day. |
 | <a id="interval-2"></a> `interval` | [`RevenueInterval`](#revenueinterval) | - |
+| <a id="currency-9"></a> `currency` | `string` | The currency every amount is in: the billing catalog's, as a lower-case ISO 4217 code (`usd`). |
 | <a id="totals-2"></a> `totals` | [`RevenueValues`](#revenuevalues) | Each metric over the whole window. |
 | <a id="periods-1"></a> `periods` | [`RevenuePeriod`](#revenueperiod)[] | Each metric per period, oldest first. |
 | <a id="cancellations"></a> `cancellations` | [`RevenueCancellations`](#revenuecancellations) | - |
@@ -1731,10 +1729,8 @@ object. Pass the whole object — each key is picked structurally:
 
 ### EntityProfile
 
-A workspace entity as its provider customer needs it: the team customer is
-named after the workspace and owned by its owner, a personal workspace may
-adopt its owner's earlier customer, and one trial counts across every
-workspace the owner owns.
+A workspace entity as billing reads it: its name, whether it is personal,
+and its owner, whose one trial counts across every workspace they own.
 
 #### Properties
 
@@ -1909,13 +1905,13 @@ One billing entity's part of an account's export.
 | `api.cancelPendingChange` | `RegisteredAction`\<`"public"`\> | Undo a plan change scheduled for the next period. |
 | `api.pauseSubscription` | `RegisteredAction`\<`"public"`\> | Pause at period end. |
 | `api.resumeSubscription` | `RegisteredAction`\<`"public"`\> | Resume a paused subscription immediately. |
-| `api.getOrders` | `RegisteredAction`\<`"public"`\> | The caller's order history, read live from the provider. |
+| `api.getOrders` | `RegisteredAction`\<`"public"`\> | The caller's order history, from the orders the backend records. |
 | `api.getInvoiceUrl` | `RegisteredAction`\<`"public"`\> | A signed invoice URL for one of the caller's orders. |
-| `api.getUsageHistory` | `RegisteredAction`\<`"public"`\> | The caller's metered consumption history, read live from the provider. |
+| `api.getUsageHistory` | `RegisteredAction`\<`"public"`\> | The caller's metered consumption history, from the backend's credit ledger. |
 | `api.refundOrder` | `RegisteredAction`\<`"public"`\> | Refund an order — admin-tier (see `requireAdmin` on [SetupBillingConfig](#setupbillingconfig)). |
-| `api.getRevenue` | `RegisteredAction`\<`"public"`, \{ `since`: `number`; `until?`: `number`; `interval?`: [`RevenueInterval`](#revenueinterval); \}, `Promise`\<[`RevenueReport`](#revenuereport)\>\> | The billing provider's live metrics over a window, for the admin console's Revenue view: recurring revenue, subscriptions, churn and cancellations per reason, checkouts, lifetime value, costs and margin, and usage per catalog meter. Administrators in person only, the role read fresh; nothing is stored. |
+| `api.getRevenue` | `RegisteredAction`\<`"public"`, \{ `since`: `number`; `until?`: `number`; `interval?`: [`RevenueInterval`](#revenueinterval); \}, `Promise`\<[`RevenueReport`](#revenuereport)\>\> | The revenue over a window, for the admin console's Revenue view, summed from the orders and subscriptions the backend records, on every provider, in the catalog's currency: recurring revenue, subscriptions, churn, checkouts and usage per catalog meter. What the records do not hold (lifetime value, costs, margin) reads `null`, and cancellations per reason read zero. Administrators in person only, the role read fresh. |
 | <a id="webhookhandler"></a> `webhookHandler` | (`ctx`, `request`) => `Promise`\<`Response`\> | The guarded `/billing/events` endpoint `registerBackendRoutes` mounts: fail-closed (503 while the secret is unset, 413 over the size cap, 403 on bad signatures across the rotation list, 200 on redeliveries of processed ids, 202 for authentic-but-unknown types) with every delivery outcome recorded in the component's delivery log. |
-| <a id="getcustomerstate"></a> `getCustomerState` | (`ctx`, `args`) => `Promise`\<[`CustomerEntitlements`](#customerentitlements)\> | Resolve a user's full billing entitlement state (active plans, benefits, and credit-meter balances) live from the provider. Call from an **action**; the ready-made `syncEntitlements` already caches the result for you. |
+| <a id="getcustomerstate"></a> `getCustomerState` | (`ctx`, `args`) => `Promise`\<[`CustomerEntitlements`](#customerentitlements)\> | Resolve a billing entity's full entitlement state (its customer id, active plans, the catalog's features and credit grants they carry, and its balances) from the records and the credit ledger. |
 | <a id="checkout"></a> `checkout` | (`ctx`, `options`) => `Promise`\<\{ `url`: `string`; \}\> | A checkout for the caller's billing entity, from server code — the `generateCheckoutLink` checks, plus what only the server chooses: a `trial` of at most 30 days (or `false` to remove the product's own), a `discount` of the catalog by key (one without a code included) and a `discountId`. Call it from your own action, after deciding the caller qualifies. A discount the provider no longer redeems is refused as `invalid_input` (`discount`): check out again without it to sell at the regular price. **Example** `// A 30-day trial for people who came through a partner. The product is // still checked against the catalog, and the URLs against the site. export const partnerCheckout = action({ args: { productId: v.string(), origin: v.string(), successUrl: v.string() }, handler: async (ctx, { productId, ...urls }) => { if (!(await cameThroughPartner(ctx))) throw backendError('forbidden', { reason: 'permission' }) return billing.checkout(ctx, { productIds: [productId], ...urls, trial: { interval: 'day', count: 30 } }) }, })` |
 | <a id="portal"></a> `portal` | (`ctx`, `options?`) => `Promise`\<\{ `url`: `string`; \}\> | A customer-portal session for the caller's billing entity, from server code — what `generateCustomerPortalUrl` returns. With workspaces the session is the caller's own member of the workspace's billing customer, and only its owner or a billing manager gets one: anyone else is `forbidden` (reason `not_billing_manager`). An entity that never paid is `not_ready` (reason `no_customer`). `returnUrl` must be on the site's own origin or a `trustedOrigins` entry. **Example** `export const openBilling = action({ args: {}, handler: ctx => billing.portal(ctx, { returnUrl: `${process.env.SITE_URL}/app/billing` }), })` |
 | <a id="spendcredits"></a> `spendCredits` | (`ctx`, `event`) => `Promise`\<`void`\> | Spend prepaid credits — call from your own **server** action when a metered feature is used. The billing entity (workspace or user, per `billTo`) resolves from the caller's identity; pass `userId` to spend for a specific entity. With a configured `meter` (or raw `meterId`), the spend reserves against the cached balance atomically (strictly prepaid — two concurrent spends can never both pass), then settles in the deployment's credit ledger, which is the record of the spend. Where the provider meters usage, the ledger mirrors the spend to its meter later, one way, keyed by `externalId`: nothing waits on the provider. A failed run releases the reservation and consumes nothing. |
@@ -2709,7 +2705,7 @@ See [Billing.exportAccount](#exportaccount).
 ### ALL\_BILLING\_EVENTS
 
 ```ts
-const ALL_BILLING_EVENTS: readonly ["checkout.created", "checkout.updated", "checkout.expired", "customer.created", "customer.updated", "customer.deleted", "customer.state_changed", "customer_seat.assigned", "customer_seat.claimed", "customer_seat.revoked", "member.created", "member.updated", "member.deleted", "order.created", "order.updated", "order.paid", "order.refunded", "subscription.created", "subscription.updated", "subscription.active", "subscription.canceled", "subscription.uncanceled", "subscription.revoked", "subscription.past_due", "refund.created", "refund.updated", "product.created", "product.updated", "benefit.created", "benefit.updated", "benefit_grant.created", "benefit_grant.cycled", "benefit_grant.updated", "benefit_grant.revoked", "organization.updated", "subscription.paused", "subscription.resumed"];
+const ALL_BILLING_EVENTS: readonly ["checkout.created", "checkout.updated", "checkout.expired", "customer.created", "customer.updated", "customer.deleted", "customer.state_changed", "customer_seat.assigned", "customer_seat.claimed", "customer_seat.revoked", "member.created", "member.updated", "member.deleted", "order.created", "order.updated", "order.paid", "order.refunded", "subscription.created", "subscription.updated", "subscription.active", "subscription.canceled", "subscription.uncanceled", "subscription.revoked", "subscription.past_due", "refund.created", "refund.updated", "product.created", "product.updated", "benefit.created", "benefit.updated", "benefit_grant.created", "benefit_grant.cycled", "benefit_grant.updated", "benefit_grant.revoked", "organization.updated", "subscription.paused", "subscription.resumed", "dispute.created", "dispute.updated"];
 ```
 
 Polar's webhook event names, every one it sends: an email event under

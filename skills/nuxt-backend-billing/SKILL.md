@@ -57,7 +57,7 @@ credits and gifts.
   `billing sync` writes the `sandbox` and `production` ids side by side. See
   https://nuxt-backend.dev/docs/develop/sandboxes.
 - Moving the token to another organization (a new sandbox) strands the deployment's billing data:
-  every entity is refused `unavailable` (reason `customer_unknown`), and doctor warns
+  the provider refuses every mapped customer's calls, and doctor warns
   `billing-customer-mapping`. On a dev deployment, run `npx nuxt-backend billing reset` (sync,
   clear, free plan again); never clear the tables by hand.
 
@@ -71,11 +71,13 @@ credits and gifts.
   component keeps the credit ledger and the orders. The free plan is the app's own there: no
   subscription row (`subscription` is null, `isFree` true). React to events with
   the `billing:event` hook, keyed on `event.id`.
-- A gift is a credit pack there, on Stripe and Dodo: the purchaser buys the pack itself (codes
+- A gift is a credit pack on every provider but Creem: the purchaser buys the pack itself (codes
   off), and the claim grants it from the ledger, with no checkout. Creem's page always takes a
-  code, so gifts refuse there. A plan as a gift (a pass), catalog discounts, save
-  offers, the reverse trial, usage history and referral rewards are Polar's for now: they refuse with `unavailable` (reason
-  `provider_unsupported`). The abandoned-checkout event, the soft opt-in (no box on the checkout), the auto-renew
+  code, so gifts refuse there. Plan passes (`gift: { months }` and a pass claim), the reverse
+  trial, referral free months and plan gifts refuse on every provider until their local versions
+  land: `unavailable` (reason `provider_unsupported`), and the reverse trial does not start.
+  Catalog discounts and save offers need `capabilities.discounts === 'catalog'` (Polar's). Usage
+  history and revenue read the backend's records on every provider. The abandoned-checkout event, the soft opt-in (no box on the checkout), the auto-renew
   consent record and the annual reminder run on Polar's deliveries alone: elsewhere they are skipped, with no error. Pause is until `resume()` on Dodo and Creem and absent on Stripe, so
   `useBilling().canPause` is `false` and `/settings` hides it, as `<UsageHistory>` hides itself. Creem refunds a whole order through its
   API, a part only in its dashboard, and lists no invoice. See https://nuxt-backend.dev/docs/services/merchants.
@@ -182,13 +184,13 @@ credits and gifts.
 - A meter that counts something else names its unit in the catalog, `meters: { pages: { unit: {
   one: 'page', other: 'pages' } } }`, and every packaged label says it instead of "credits": never
   override the `credits`, `usage`, `settings` and `pricing` labels one by one for that.
-- Gifts are credit packs by catalog key, or a plan as a pass: `useGifts().send('credits500', {
-  recipientEmail })` buys the pack's private gift product on the purchaser's own account (after an
-  earlier paid order, never for their own address, five a day to one address); `send('pro', {
-  months: 3, recipientEmail })` gifts a plan with `gift: { months }` in the catalog, which a free
-  workspace holds for that long with no card. `deliverAt` dates it. The recipient claims it with
-  `useGifts().claim(giftId, { workspaceId })`; the purchaser resends, readdresses, redates or
-  cancels (refund, behind a recent sign-in) until then. `billing sync` creates the gift products.
+- Gifts are credit packs by catalog key: `useGifts().send('credits500', { recipientEmail })`
+  buys the pack itself on the purchaser's own account (after an earlier paid order, never for
+  their own address, five a day to one address), and the claim grants its credits from the
+  ledger. A plan as a gift (`send('pro', { months: 3, recipientEmail })`) refuses until plan
+  passes land, though `billing sync` still makes the pass products. `deliverAt` dates a gift. The
+  recipient claims it with `useGifts().claim(giftId, { workspaceId })`; the purchaser resends,
+  readdresses, redates or cancels (refund, behind a recent sign-in) until then.
 
 ## Tasks
 

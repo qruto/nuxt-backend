@@ -2,6 +2,8 @@
 title: "Billing and credits"
 description: "Charge for your product on Polar's own billing: plans, a free plan, prepaid credits, feature gates and quotas, declared as code, sold through hosted checkout and enforced on the server."
 kind: landing
+status: changing
+changedBy: A3
 playground: /playground/pricing
 api: /docs/reference/api/billing
 source: src/convex/billing/index.ts
@@ -17,7 +19,7 @@ The billing capability lets your app charge for what it does.
 
 Polar's account, tokens and sandbox are on the [Polar](/docs/services/polar) page. Stripe Managed Payments, Dodo Payments and Creem sell through the same API too, with `BILLING_PROVIDER` and the provider's product ids, as an experimental alternative: [Stripe, Dodo and Creem](/docs/services/merchants) says what works on each and what stays on Polar.
 
-Nothing is added to your schema. On Polar the package keeps no ledger of its own: orders, invoices and usage stay with Polar and are read live. On Stripe, Dodo and Creem, which have no credit meters, the `backend` component keeps the orders and a ledger of credit grants ([How credits work there](/docs/services/merchants#how-credits-work-here)). It covers what a client app charges for:
+Nothing is added to your schema. On every provider the `backend` component keeps the orders, the subscriptions and a ledger of credit grants, and the order history, the usage history and the revenue read them, never the provider ([How credits work here](/docs/services/merchants#how-credits-work-here)). It covers what a client app charges for:
 
 - **Plans** with monthly and yearly prices, in one currency or several, and a free plan every workspace starts on.
 - **Credits**: prepaid packs, a monthly allowance per plan, and usage past the allowance.
@@ -223,15 +225,15 @@ reference entry.
 
 ## Revenue and growth numbers
 
-The admin console reads Polar's live metrics: recurring revenue, new and churned subscriptions, checkouts and usage per meter. It also shows the growth funnel, from waitlist to paid ([Read revenue and usage](/docs/build/growth/measure/revenue); [Measure growth](/docs/build/growth/measure)). Like the rest of billing it keeps no ledger: the numbers are Polar's.
+The admin console's Revenue view sums the orders and subscriptions billing keeps, on every provider, in the catalog's currency: recurring revenue, new and churned subscriptions, checkouts and usage per meter. It also shows the growth funnel, from waitlist to paid ([Read revenue and usage](/docs/build/growth/measure/revenue); [Measure growth](/docs/build/growth/measure)). Nothing is read live from the provider.
 
 ## Not included
 
 - **Per-seat pricing.** A subscription belongs to the workspace or the user as a whole, and a quota never counts people.
-- **A money ledger.** On Polar, orders, invoices and usage are read live from Polar. Credits, gifts and rewards are units of service, never money the app holds, on any provider.
+- **A money ledger.** The records hold orders and credit grants, but the money stays with the provider, which issues the invoices and the refunds. Credits, gifts and rewards are units of service, never money the app holds, on any provider.
 - **Auto top-up.** A balance grows when someone buys a pack, never by the app charging a card on its own.
 - **Editing provider objects from code.** `billing sync` never deletes, and never rewrites a price or a credit grant a customer holds: it reports drift. To stop selling a plan, retire it.
-- **Gifts, plan passes, discounts and revenue metrics off Polar.** They are built on Polar's discounts, benefits and metrics, and refuse as `unavailable` on Stripe, Dodo and Creem ([What stays on Polar](/docs/services/merchants#what-stays-on-polar)).
+- **Plan passes, the reverse trial, referral free months and plan gifts, for now.** They are refused as `unavailable` on every provider until their local versions land. Pack gifts work on every provider but Creem, and a catalog discount at checkout needs `capabilities.discounts === 'catalog'`, Polar's ([What stays on Polar](/docs/services/merchants#what-stays-on-polar)).
 - **Workspace billing permissions.** The owner and admins manage billing; granting it to a custom role waits for a later release ([Roadmap](/docs/start/roadmap)).
 
 The reasons are on [Principles](/docs/start/concepts/principles#what-it-never-does), and the rules every growth feature follows are under [Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features).

@@ -19,7 +19,6 @@ const ERROR_LABELS = {
   // A sandbox deployment (a public demo) admits only a passkey-only administrator.
   forbidden_passkey_only_admin: 'On this demo, administrators sign in with a passkey, on an account that signs in with passkeys only. Turn on passkey-only sign-in in your security settings, then sign in again with your passkey.',
   forbidden_sign_in_refused: 'Sign-in is by invitation right now.',
-  forbidden_provider_owner_only: 'Only the workspace\'s owner opens its billing portal for now.',
   forbidden_too_many_attempts: 'Too many wrong codes. Ask for a new one.',
   forbidden_bot_check: 'We couldn\'t confirm you\'re a person. Try again.',
   forbidden_other_account: 'That sign-in belongs to another account. Confirm with this account\'s passkey or code.',

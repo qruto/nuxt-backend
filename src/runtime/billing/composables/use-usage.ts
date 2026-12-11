@@ -13,7 +13,7 @@ export interface UseUsageOptions {
   meter?: MaybeRefOrGetter<string | undefined>
   /** Override the injected `api.billing` namespace. */
   api?: BillingApi
-  /** Events per page (reactive). Defaults to the provider's own page size. */
+  /** Events per page (reactive), from 1 to 100. Default 10. */
   limit?: MaybeRefOrGetter<number | undefined>
   /** Load the first page on mount. Default `true`. */
   immediate?: boolean
@@ -22,11 +22,11 @@ export interface UseUsageOptions {
 export interface UseUsageReturn {
   /** The current page of usage events — `undefined` until the first load. */
   events: Ref<UsageEvent[] | undefined>
-  /** The page being shown; provider page numbers start at 1. */
+  /** The page being shown, counted from 1. */
   page: Ref<number>
-  /** Total events across all pages, when the provider reported it. */
+  /** The count the last read reported: the ledger counts the events of the page in view. */
   total: ComputedRef<number | undefined>
-  /** Number of pages, when the provider reported it. */
+  /** Pages as the last read reported them: the ledger counts one more while there is one. */
   pageCount: ComputedRef<number | undefined>
   /** Units consumed on the page in view, when the events carry them. */
   units: ComputedRef<number | undefined>

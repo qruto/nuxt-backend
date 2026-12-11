@@ -1,5 +1,3 @@
-import { POLAR_READ_EVENTS } from './providers/polar/read.js'
-
 /**
  * Polar's webhook event names, every one it sends: an email event under
  * one of them is a billing event, which email never tracks.
@@ -42,20 +40,6 @@ export const ALL_BILLING_EVENTS = [
   'organization.updated',
   'subscription.paused',
   'subscription.resumed',
+  'dispute.created',
+  'dispute.updated',
 ] as const
-
-/**
- * The note the billing webhook route writes on a delivery about a free
- * plan, which DevTools folds into one row a run of them: the free plan's
- * renewals arrive every cycle for every billing entity.
- */
-/**
- * Whether a billing event refreshes the entity's entitlements: the pipeline
- * reads it, and it is about a subscription, an order or a refund, which the
- * records hold.
- */
-export function refreshesEntitlements(type: string): boolean {
-  return POLAR_READ_EVENTS.includes(type) && /^(?:subscription|order|refund)\./.test(type)
-}
-
-export const FREE_PLAN_NOTE = 'free plan'

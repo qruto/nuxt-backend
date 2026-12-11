@@ -205,7 +205,7 @@ export const FINDING_DOCS = {
   },
   'billing-customer-mapping': {
     checks: 'The billing provider knows the customers the deployment maps billing entities onto: the first ten mapped, read off the provider\'s component and asked for one by one with the `BILLING_ACCESS_TOKEN` doctor reaches the provider with (the process env alone under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
-    why: 'The provider\'s component maps an entity onto a customer once and never forgets it. After `BILLING_ACCESS_TOKEN` moves to another organization (a new sandbox, say), every mapped customer is one the provider does not know, and each such entity\'s checkout, portal and free plan are refused as `unavailable` (reason `customer_unknown`).',
+    why: 'The provider\'s component maps an entity onto a customer once and never forgets it. After `BILLING_ACCESS_TOKEN` moves to another organization (a new sandbox, say), every mapped customer is one the provider does not know, and the provider refuses each such entity\'s portal and plan changes.',
     fix: 'On a dev deployment, run `npx nuxt-backend billing reset`: it syncs the catalog to the token\'s organization, clears the deployment\'s billing data and puts every billing entity back on the free plan. Or point `BILLING_ACCESS_TOKEN` back at the organization the data came from, which is the fix on production.',
   },
   'billing-multiple-subscriptions': {
@@ -265,12 +265,12 @@ export const FINDING_DOCS = {
   },
   'billing-gift-twins': {
     checks: 'Every pack has a private gift product with no benefits, at its pack\'s live prices in every currency. A pack or twin with no live fixed price warns too.',
-    why: 'A gift buys the pack\'s twin; without one, gifts of that pack are refused, sold at the wrong price or in the wrong currency, or grant a benefit twice.',
+    why: 'A gift buys the pack itself now, so nothing sells the twin, and a gap here refuses no gift. The sync still makes it on Polar.',
     fix: 'Run `npx nuxt-backend billing sync`: it creates a missing gift product at the pack\'s live prices, moves one to the pack\'s prices in every currency, and detaches any benefit.',
   },
   'billing-pass-products': {
     checks: 'Every plan offered as a gift (`gift: { months }`) has a free, private pass product that carries the plan\'s benefits, and a private one-time purchase product per length with none.',
-    why: 'A pass gift buys the purchase product and is claimed onto the pass product; without them gifts of that plan are refused, charge the recipient\'s card, grant the plan to its purchaser, or grant the recipient nothing.',
+    why: 'Plan passes are refused on every provider until their local version lands, so nothing sells these products yet, and a gap here refuses nothing today. The sync still makes them, so they are in place for the passes; a public one would show the plan where nobody should buy it.',
     fix: 'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private in the provider\'s dashboard.',
   },
   'billing-feature-benefits': {

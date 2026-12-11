@@ -178,20 +178,21 @@ export interface Billing {
     pauseSubscription: ReturnType<typeof actionGeneric>
     /** Resume a paused subscription immediately. */
     resumeSubscription: ReturnType<typeof actionGeneric>
-    /** The caller's order history, read live from the provider. */
+    /** The caller's order history, from the orders the backend records. */
     getOrders: ReturnType<typeof actionGeneric>
     /** A signed invoice URL for one of the caller's orders. */
     getInvoiceUrl: ReturnType<typeof actionGeneric>
-    /** The caller's metered consumption history, read live from the provider. */
+    /** The caller's metered consumption history, from the backend's credit ledger. */
     getUsageHistory: ReturnType<typeof actionGeneric>
     /** Refund an order — admin-tier (see `requireAdmin` on {@link SetupBillingConfig}). */
     refundOrder: ReturnType<typeof actionGeneric>
     /**
-     * The billing provider's live metrics over a window, for the admin
-     * console's Revenue view: recurring revenue, subscriptions, churn and
-     * cancellations per reason, checkouts, lifetime value, costs and margin,
-     * and usage per catalog meter. Administrators in person only, the role
-     * read fresh; nothing is stored.
+     * The revenue over a window, for the admin console's Revenue view,
+     * summed from the orders and subscriptions the backend records, on every
+     * provider, in the catalog's currency: recurring revenue, subscriptions,
+     * churn, checkouts and usage per catalog meter. What the records do not
+     * hold (lifetime value, costs, margin) reads `null`, and cancellations
+     * per reason read zero. Administrators in person only, the role read fresh.
      */
     getRevenue: RegisteredAction<'public', { since: number, until?: number, interval?: RevenueInterval }, Promise<RevenueReport>>
   }
@@ -204,9 +205,9 @@ export interface Billing {
    */
   webhookHandler: (ctx: RunWriteCtx, request: Request) => Promise<Response>
   /**
-   * Resolve a user's full billing entitlement state (active plans, benefits, and
-   * credit-meter balances) live from the provider. Call from an **action**; the
-   * ready-made `syncEntitlements` already caches the result for you.
+   * Resolve a billing entity's full entitlement state (its customer id,
+   * active plans, the catalog's features and credit grants they carry, and
+   * its balances) from the records and the credit ledger.
    */
   getCustomerState: (ctx: RunQueryCtx, args: { userId: string }) => Promise<CustomerEntitlements>
   /**

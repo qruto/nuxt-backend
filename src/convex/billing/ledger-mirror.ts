@@ -26,6 +26,9 @@ export const MIRROR_RETRY_MS = 10 * 60_000
 /** The provider's ingest of usage. */
 type Ingest = NonNullable<NonNullable<ReturnType<NonNullable<BillingContext['adapter']>['client']>['usage']>['ingest']>
 
+/** A refusal of what the spends hold, which splitting the batch narrows down: never one of the token, the meter or the provider. */
+const refusesTheSpends = (error: unknown): boolean => error instanceof ProviderHttpError && (error.statusCode === 400 || error.statusCode === 422)
+
 /** A pending spend, as the mirror sends it. */
 interface Unmirrored { externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }
 
@@ -63,17 +66,19 @@ export function createLedgerMirror({ adapter, components, creditMeters }: Billin
 
   /**
    * Send spends to the provider's meter, and mark each one it took. A send
-   * it refuses for good is split in halves, each sent on its own, down to
-   * the single spends it refuses, which are marked refused. Answers how
-   * many those were; throws a refusal the provider may lift, having marked
-   * what it took before it.
+   * it refuses for what the spends hold (400, 422) is split in halves, each
+   * sent on its own, down to the single spends it refuses, which are marked
+   * refused. Answers how many those were. Any other refusal (a token without
+   * the scope, a meter gone: 401, 403, 404, a 5xx) says nothing of the
+   * spends, so it throws and leaves every one pending, having marked what
+   * the provider took before it.
    */
   const send = async (ctx: RunWriteCtx, ingestion: Ingest, rows: Unmirrored[]): Promise<number> => {
     try {
       await ingestion(rows.map(usageOf))
     }
     catch (error) {
-      if (!(error instanceof ProviderHttpError) || error.retryable) throw error
+      if (!refusesTheSpends(error)) throw error
       if (rows.length === 1) {
         await ctx.runMutation(records.markMirrored, { externalIds: [rows[0]!.externalId], refused: true })
         return 1

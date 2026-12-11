@@ -94,7 +94,7 @@ export interface Subscription {
   currency: string | null
   /** The scheduled plan change, `null` for none. Stripe keeps it on a subscription schedule the adapter reads with the subscription. */
   pendingChange: PendingChange | null
-  /** When a paused subscription resumes: Polar's pause always has a date, Dodo's and Creem's none (`null` until resumed by a call). */
+  /** When a paused subscription resumes: Polar's pause always has a date, Dodo's and Creem's none (`null` until resumed by a call). Polar pauses at the period's end: an `active` subscription with a date here has a pause scheduled. */
   resumesAt: number | null
   /**
    * The provider's own time of the last change to this object, when the

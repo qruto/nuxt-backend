@@ -416,8 +416,6 @@
         "feature": "Fonctionnalité",
         "other": "Avantage"
       },
-      "files": "{count} fichier | {count} fichiers",
-      "benefitsPortal": "Les clés complètes, les fichiers et les comptes connectés se trouvent dans le portail de facturation.",
       "credits": "{unit}",
       "balance": "{count} {unit}",
       "balanceUnknown": "— {unit}",
@@ -2639,7 +2637,6 @@
       "forbidden_admin_target": "Impossible d’agir en tant que le compte d’un administrateur.",
       "forbidden_passkey_only_admin": "Sur cette démo, les administrateurs se connectent avec une clé d’accès, sur un compte qui se connecte uniquement avec des clés d’accès. Activez la connexion uniquement avec des clés d’accès dans vos paramètres de sécurité, puis reconnectez-vous avec votre clé d’accès.",
       "forbidden_sign_in_refused": "La connexion se fait sur invitation pour le moment.",
-      "forbidden_provider_owner_only": "Pour l’instant, seul le propriétaire de l’espace de travail ouvre son portail de facturation.",
       "forbidden_too_many_attempts": "Trop de codes erronés. Demandez-en un nouveau.",
       "forbidden_bot_check": "Nous n’avons pas pu confirmer que vous êtes une personne. Réessayez.",
       "forbidden_other_account": "Cette connexion appartient à un autre compte. Confirmez avec la clé d’accès ou le code de ce compte.",

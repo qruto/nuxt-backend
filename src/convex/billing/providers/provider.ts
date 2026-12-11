@@ -232,6 +232,14 @@ export interface BillingProvider {
     create: (entity: ProviderEntity, idempotencyKey: string) => Promise<{ id: string }>
     /** Delete the customer for an account's erasure, where `capabilities.erasure`: Polar `DELETE /v1/customers/{id}?anonymize=true`, Stripe `DELETE /v1/customers/{id}`. Dodo and Creem throw `ProviderUnsupportedError`. */
     delete: (customerId: string) => Promise<void>
+    /**
+     * Delete the customer of an entity by the entity's id, where the
+     * provider keys customers by it and no record links one: Polar
+     * `DELETE /v1/customers/external/{entityId}?anonymize=true`, for a
+     * customer a checkout made before the records kept it. One the provider
+     * does not know is already gone.
+     */
+    deleteByEntity?: (entityId: string) => Promise<void>
   }
 
   /** A subscription as the provider holds it now: what the pipeline refetches. On Stripe the adapter reads its schedule with it, so `pendingChange` is whole. */

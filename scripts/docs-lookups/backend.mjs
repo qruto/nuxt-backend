@@ -13,7 +13,7 @@ import { DEFAULT_AUTH_ROUTE, DEFAULT_HEALTH_PATH, HEALTH_ROUTE, LOCAL_LOG_ROUTE,
 import { PUSH_WORKER_URL } from '../../src/convex/email/notifications/web-push.ts'
 import { MANIFEST_ROUTE } from '../../src/installable.ts'
 import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../src/convex/billing/catalog.ts'
-import { ALL_BILLING_EVENTS, refreshesEntitlements } from '../../src/convex/billing/events.ts'
+import { ALL_BILLING_EVENTS } from '../../src/convex/billing/events.ts'
 import { ALL_EMAIL_EVENTS } from '../../src/convex/email/index.ts'
 import { BACKEND_EVENTS, deriveDeliveries, eventReaders } from '../../src/convex/events/catalog.ts'
 import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/auth/account/data.ts'
@@ -207,6 +207,8 @@ export const BILLING_BUILT_IN = {
   'order.refunded': 'Makes sure the order is recorded before its refund',
   'refund.created': 'Records the refund: takes back a pack\'s credits as far as the balance holds them; voids a gift it bought before the claim',
   'refund.updated': 'Records a refund that settled or failed later',
+  'dispute.created': 'Records the chargeback: marks the order disputed and takes back what it granted, from the day the dispute opens',
+  'dispute.updated': 'Follows the chargeback: lost (or prevented by a refund), it records `order.dispute_lost` and keeps what it took; won, it gives the credits back',
   'subscription.created': 'Records the subscription and starts the plan\'s credit cycle; with `lifecycle.renewalReminders`, sends the yearly renewal reminder when one is due',
   'subscription.updated': 'Follows the plan\'s credit cycle and its renewal; with `lifecycle.renewalReminders`, sends the yearly renewal reminder when one is due',
   'subscription.active': 'Records the subscription\'s state',
@@ -218,11 +220,10 @@ export const BILLING_BUILT_IN = {
   'subscription.revoked': 'Ends the plan\'s credits and features',
 }
 
-/** One row per Polar event: whether it refreshes entitlements, what else the pipeline does, and whether `billing sync` subscribes the endpoint to it. */
+/** One row per Polar event: what the pipeline does with it, and whether `billing sync` subscribes the endpoint to it. */
 export function billingEventsTable() {
-  return table(['Event', 'Refreshes entitlements', 'Also', 'Subscribed by `billing sync`'], ALL_BILLING_EVENTS.map(event => [
+  return table(['Event', 'What the pipeline does', 'Subscribed by `billing sync`'], ALL_BILLING_EVENTS.map(event => [
     code(event),
-    refreshesEntitlements(event) ? 'yes' : 'no',
     BILLING_BUILT_IN[event] ?? '',
     BILLING_WEBHOOK_PROVISION_EVENTS.includes(event) ? 'yes' : 'no: the pipeline does not read it',
   ]))

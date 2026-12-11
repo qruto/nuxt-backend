@@ -106,6 +106,8 @@ export interface RevenueReport {
   /** The window's end: the end of its last UTC day. */
   until: number
   interval: RevenueInterval
+  /** The currency every amount is in: the billing catalog's, as a lower-case ISO 4217 code (`usd`). */
+  currency: string
   /** Each metric over the whole window. */
   totals: RevenueValues
   /** Each metric per period, oldest first. */

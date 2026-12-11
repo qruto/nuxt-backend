@@ -87,7 +87,6 @@ export const LOG_CODES = {
   'billing.checkout_discount_dropped': 'The provider no longer redeems the discount setupBilling\'s checkoutDiscount picked (it ended, is used up, or the customer redeemed it already), so the checkout opened again at the regular price.',
   'billing.subscription_change_unrecorded': 'A subscription change went through at the provider, but its scheduled plan change or resume date could not be kept; the next subscription webhook records it.',
   'billing.free_plan_unqueued': 'A new workspace (or account, with billTo: \'user\') could not be queued for the free plan; it was created all the same.',
-  'billing.free_plan_customer_taken': 'An account (billTo: \'user\') was not put on the free plan: its email belongs to another account\'s customer at the provider, which keeps individual customers\' emails unique.',
   'billing.resync_failed': 'billing resync gave up on one billing entity after its tries (the provider\'s rate limit, or another refusal): its entitlements were not read again. The line names its id.',
   'billing.resync_done': 'A billing resync finished: how many billing entities were read again, left to an erasure, and given up on, with the ids given up on.',
   'billing.customer_mapping_stale': 'A billing entity is mapped onto a customer the billing provider does not know: BILLING_ACCESS_TOKEN names another organization than the one the mapping was made in. Its billing calls are refused (`unavailable`, reason `customer_unknown`) until the deployment\'s billing data is reset.',

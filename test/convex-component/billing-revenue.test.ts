@@ -81,6 +81,8 @@ describe('getRevenue', () => {
     expect(report.since).toBe(Date.parse('2027-02-14T00:00:00Z'))
     expect(report.until).toBe(Date.parse('2027-03-16T00:00:00Z'))
     expect(report.interval).toBe('day')
+    // The amounts are in the catalog's currency, named on the report.
+    expect(report.currency).toBe('usd')
     expect(report.periods).toHaveLength(30)
     expect(report.totals).toMatchObject({ monthlyRecurringRevenue: 1200, annualRecurringRevenue: 14400, revenue: 3600, newSubscriptions: 2, renewedSubscriptions: 1, churnedSubscriptions: 1, activeSubscriptions: 1 })
     // What the records do not hold reads null, never a guess.

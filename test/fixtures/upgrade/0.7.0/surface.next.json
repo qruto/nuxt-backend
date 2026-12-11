@@ -140,7 +140,6 @@
         "ChangePlanOptions",
         "Checkout",
         "CheckoutOptions",
-        "CostReport",
         "DigitalConsent",
         "Discount",
         "DiscountListOptions",
@@ -235,8 +234,7 @@
         "MODERATION_CATEGORIES",
         "priceTokens",
         "retryable",
-        "vJobEnd",
-        "vOwedCharge"
+        "vJobEnd"
       ],
       "types": [
         "AdminCosts",
@@ -278,7 +276,6 @@
         "ModerationOptions",
         "ModerationProvider",
         "ModerationStatement",
-        "OwedCharge",
         "ReportReason",
         "ReportsOptions",
         "StepResult",

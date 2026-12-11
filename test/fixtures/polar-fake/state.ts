@@ -217,6 +217,27 @@ export interface RefundRecord {
   revokeBenefits: boolean
   metadata: Metadata
   createdAt: number
+  /** The dispute this refund prevented: Polar's refund then carries it. */
+  disputeId?: string
+}
+
+/** Polar's dispute statuses: open through `early_warning`, `needs_response` and `under_review`; closed as `prevented` (refunded first), `won` or `lost`. */
+export type DisputeStatus = 'early_warning' | 'needs_response' | 'under_review' | 'prevented' | 'won' | 'lost'
+
+/** A chargeback on an order's payment: a test opens one and moves it (`/_fake/dispute`), as the card network would. */
+export interface DisputeRecord {
+  id: string
+  orderId: string
+  customerId: string
+  paymentId: string
+  status: DisputeStatus
+  /** Disputed, before tax, and its tax apart, as Polar reports them. */
+  amount: number
+  taxAmount: number
+  currency: string
+  reason: string | null
+  createdAt: number
+  modifiedAt: number | null
 }
 
 export interface DiscountRecord {
@@ -327,6 +348,8 @@ export interface FakeState {
   subscriptions: Record<string, SubscriptionRecord>
   orders: Record<string, OrderRecord>
   refunds: Record<string, RefundRecord>
+  /** Absent from a state saved before disputes: read as none. */
+  disputes?: Record<string, DisputeRecord>
   discounts: Record<string, DiscountRecord>
   grants: Record<string, GrantRecord>
   customerMeters: Record<string, CustomerMeterRecord>
@@ -376,6 +399,7 @@ export function emptyState(now = Date.now()): FakeState {
     subscriptions: {},
     orders: {},
     refunds: {},
+    disputes: {},
     discounts: {},
     grants: {},
     customerMeters: {},

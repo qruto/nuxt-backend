@@ -3,9 +3,10 @@
  * The Analytics tab's Revenue view: the records billing keeps, summed over
  * the last 30, 90 or 365 days, per day, week or month. Recurring revenue
  * and the key figures, revenue, subscriptions (new, renewed, churned),
- * cancellations per reason with the save offers accepted, checkouts and
- * their conversion, usage per catalog meter, and costs and margin when the
- * report has them (the records hold no costs or reasons). It reads when it
+ * the save offers accepted (and cancellations per reason once a reason has
+ * a count), checkouts and their conversion, usage per catalog meter, and
+ * costs and margin when the report has them (the records hold no costs or
+ * reasons), money in the report's currency. It reads when it
  * opens, when the window changes and on Refresh; nothing is kept. Shown once
  * `backend/billing.ts` re-exports `getRevenue`.
  *
@@ -132,7 +133,7 @@ const { t, errorMessage, revenue, report, charts, reasons, costs } = tab
           :key="row.reason"
           data-admin="revenue-reason"
           :data-reason="row.reason"
-          :style="{ '--admin-chart-value': reasons.max > 0 ? row.value / reasons.max : 0 }"
+          :style="{ '--admin-chart-value': row.value / reasons.max }"
         >
           <span>{{ row.label }}</span>
           <span data-admin="revenue-reason-count">{{ row.text }}</span>

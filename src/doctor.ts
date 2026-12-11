@@ -218,15 +218,6 @@ async function pagePathFindings(appConfig: () => Promise<AppConfig | null>, depl
 }
 
 /**
- * Doctor's billing half: load the declared catalog, read the provider's
- * organization settings with whatever token is visible here, and cross-check
- * the two. Local env only: when the deployment holds a token this machine
- * does not (`deployed`, its env names, read only then), the provider checks
- * do not run, and `billing-organization` says so.
- *
- * @internal
- */
-/**
  * Billing set up (a provider's key here or on the deployment, or a
  * provider named) with no billing.catalog.ts: the deployment runs, and
  * nothing is for sale. No finding for an app that bills nothing.
@@ -237,6 +228,15 @@ async function catalogMissing(env: Record<string, string | undefined>, deployed:
   return [finding('billing-catalog-missing', 'warn', 'Billing is set up, but backend/billing.catalog.ts declares no catalog: nothing is for sale, and the pricing page is empty.', 'Declare the plans and packs in backend/billing.catalog.ts, then run `npx nuxt-backend billing sync`.')]
 }
 
+/**
+ * Doctor's billing half: load the declared catalog, read the provider's
+ * organization settings with whatever token is visible here, and cross-check
+ * the two. Local env only: when the deployment holds a token this machine
+ * does not (`deployed`, its env names, read only then), the provider checks
+ * do not run, and `billing-organization` says so.
+ *
+ * @internal
+ */
 export async function billingCatalogFindings(rootDir: string, env: Record<string, string | undefined>, { deployed, prod = false }: { deployed?: Promise<readonly string[] | null>, prod?: boolean } = {}): Promise<PreflightFinding[]> {
   let catalog: BillingCatalog | null
   try {

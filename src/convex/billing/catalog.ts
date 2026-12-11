@@ -782,6 +782,8 @@ export const BILLING_WEBHOOK_PROVISION_EVENTS = [
   'order.refunded',
   'refund.created',
   'refund.updated',
+  'dispute.created',
+  'dispute.updated',
   'subscription.created',
   'subscription.updated',
   'subscription.active',

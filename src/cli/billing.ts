@@ -442,7 +442,7 @@ export const billingSync = withContract('billing sync', {
   sideEffects: ['writes provider accounts', 'writes project files', 'writes the dev deployment', 'writes production'],
   json: '{ environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "would-create" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? } }',
   exitCodes: {
-    0: 'Synced, or a dry run. A webhook or product step that could not run is reported, not fatal',
+    0: 'Synced, or a dry run. A webhook endpoint the sync skipped, or whose secret it kept, is reported, not fatal',
     1: 'Refused or failed: unknown environment, no access token or catalog, a catalog plan priced at no interval, an id map (`billing.generated.ts`) that does not load, a deploy key for the other kind of deployment, a production webhook URL that cannot be derived, a webhook URL on a deployment other than the one written, a provider error, or a webhook secret that belongs on the deployment and could not be stored',
   },
 }, defineCommand({

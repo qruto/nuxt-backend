@@ -257,7 +257,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `<SecuritySettings>` — everything that guards the account: passkey management (add / inline rename / remove), active device sessions (revoke one / revoke others), the latest sign-ins from a new device (each signs its session out while it lasts), and signing this browser out
 - `<UpgradePrompt>` — what someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`)
 - `<UploadField>` — a labelled file field that uploads through the upload URL `setupStorage` mints, then calls `claim`, where the deployment checks the file
-- `<UsageHistory>` — metered consumption, event by event, straight from the provider's events API — the same records that drew the credit balance down
+- `<UsageHistory>` — metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them)
 - `<WaitlistForm>` — join the waitlist: the address, your questions, the launch-news box (unticked), then the sign-in code that proves the address, then the person's place, a link to share and a way to leave
 - `<WithdrawalButton>` — the EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its 14 days, then a confirm step, "Confirm withdrawal"
 - `<WorkspaceSettings>` — workspace, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription

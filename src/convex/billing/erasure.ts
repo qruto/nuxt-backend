@@ -22,7 +22,7 @@ const CHARGED_ORDERS_READ = 100
 
 /** Export and erasure of one `setupBilling` call. */
 export function createBillingErasure(
-  { billTo, adapter, reads, components }: BillingContext,
+  { billTo, adapter, reads, components, accessToken }: BillingContext,
   forgetEntity: (ctx: RunWriteCtx, entityId: string) => Promise<void>,
 ) {
   /** The billing entities that go with an account: the workspaces it was the only member of, or itself when billed on its own. */
@@ -45,12 +45,19 @@ export function createBillingErasure(
    * (`incomplete`, and no order of it recorded) leaves it, the log
    * counting them by the refusal's reason. Any other failure, a refusal of
    * one that has charged included, throws: the erasure stops before the app
-   * forgets anything, and is retried. An entity no checkout made a customer
-   * of asks nothing.
+   * forgets anything, and is retried. An entity no record links to a
+   * customer asks nothing, except where the provider keys customers by the
+   * entity's id (Polar): a customer made before the records kept it (0.6)
+   * is deleted by that id, and none there is fine. Without an access token
+   * that asks nothing either.
    */
   const deleteCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
     const customerId = await ctx.runQuery(components.backend.records.customerOf, { entityId, provider: billing.name })
-    if (!customerId) return
+    if (!customerId) {
+      const byEntity = accessToken && billing.capabilities.erasure ? billing.client().customers.deleteByEntity : undefined
+      if (byEntity) await adapterCall('customer erasure', () => byEntity(entityId))
+      return
+    }
     if (billing.capabilities.erasure) return adapterCall('customer erasure', () => billing.client().customers.delete(customerId))
     const client = billing.client()
     const provider = billing.name

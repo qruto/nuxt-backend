@@ -862,10 +862,17 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       const ada = await freeAda()
       await deliver(events.pack(ada.workspaceId!, 'pi_before_gift'))
       const gift = await refusal(ada.action(fn<'action'>('backend:giftCheckout'), { pack: 'credits100', recipientEmail: 'delivered+gift@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` }))
-      if (fixture.name === 'creem') expect(gift).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
-      else expect(gift).toBeNull()
-      // Dodo's page drops the buyer's code field for it: a gift is bought at its price.
+      if (fixture.name === 'creem') {
+        expect(gift).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+        return
+      }
+      expect(gift).toBeNull()
+      // The pack's checkout, on the purchaser's workspace, naming the gift its order pays.
+      expect(fixture.checkoutOf(opened().at(-1)!)).toEqual({ productId: fixture.ids.credits100, entityId: ada.workspaceId })
+      expect((opened().at(-1)!.body.metadata as Record<string, string>).giftId).toEqual(expect.any(String))
+      // Dodo's and Polar's pages drop the buyer's code field for it: a gift is bought at its price.
       if (fixture.name === 'dodo') expect(opened().at(-1)?.body.feature_flags).toEqual({ allow_discount_code: false })
+      if (fixture.name === 'polar') expect(opened().at(-1)?.body.allow_discount_codes).toBe(false)
     })
 
     if (fixture.name !== 'creem') {
@@ -893,10 +900,18 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           const { ada, giftId } = await bought()
           // The free month's 30 and the first pack's 100: the gift's 100 are not Ada's.
           expect(await credits(ada)).toBe(130)
+          // The paid order granted its pack to nobody: no ledger grant under the order's key, none yet under the gift's.
+          const grantedTo = (externalId: string) => t.query(components.backend.ledger.grantedTo, { externalId })
+          expect(await grantedTo(`order:${fixture.name}:pi_first:credits`)).toBe(ada.workspaceId)
+          expect(await grantedTo(`order:${fixture.name}:pi_gift:credits`)).toBeNull()
+          expect(await grantedTo(`gift:${giftId}`)).toBeNull()
           const recipient = await asUser(t, { email: RECIPIENT })
           expect(await recipient.query(fn<'query'>('backend:getReceivedGifts'), {})).toMatchObject([{ id: giftId, pack: 'credits100', status: 'paid' }])
           expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toEqual({ url: null })
           expect(await credits(recipient)).toBe(100)
+          // The claim granted the pack in the ledger, under the gift's key, to the recipient's workspace.
+          expect(await grantedTo(`gift:${giftId}`)).toBe(recipient.workspaceId)
+          expect(await grantedTo(`order:${fixture.name}:pi_gift:credits`)).toBeNull()
           // A second claim, and a redelivered purchase, grant nothing more.
           expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId })).toEqual({ url: null })
           await deliver(events.pack(ada.workspaceId!, 'pi_gift', { giftId }))
@@ -1647,6 +1662,25 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(kept().join()).not.toContain(String(customerId))
       }
       expect(await customerOf()).toBeNull()
+    })
+
+    // A3c1 review: an entity whose Polar customer a 0.6 checkout made has no record linking it, and the erasure left that customer at Polar.
+    test.runIf(fixture.name === 'polar')('deletes by the entity\'s id a customer no record links, anonymized, before forgetting the entity; one Polar does not know is already gone', async () => {
+      const ada = await freeAda()
+      const entityId = ada.workspaceId!
+      expect(await t.run(ctx => ctx.runQuery(components.backend.records.customerOf, { entityId, provider: fixture.name }))).toBeNull()
+      const actionCtx = { runQuery: (ref: FunctionReference<'query'>, args: Record<string, unknown>) => t.query(ref, args), runMutation: (ref: FunctionReference<'mutation'>, args: Record<string, unknown>) => t.mutation(ref, args), runAction: (ref: FunctionReference<'action'>, args: Record<string, unknown>) => t.action(ref, args) }
+      const forget = () => built.billing!.forgetAccount(actionCtx as never, { userId: ada.userId, deleted: [entityId], left: [] })
+      const erased = (from: number) => api.calls.slice(from).filter(call => call.method === 'DELETE').map(call => `${call.method} ${call.path}?${call.query}`)
+      api.objects[`external:${entityId}`] = { id: 'cus_legacy' }
+      let before = api.calls.length
+      await forget()
+      expect(erased(before)).toEqual([`DELETE customers/external/${entityId}?anonymize=true`])
+      // Gone already: Polar answers 404, and the erasure goes on.
+      api.objects = Object.fromEntries(Object.entries(api.objects).filter(([key]) => key !== `external:${entityId}`))
+      before = api.calls.length
+      await expect(forget()).resolves.toBeUndefined()
+      expect(erased(before)).toEqual([`DELETE customers/external/${entityId}?anonymize=true`])
     })
 
     test.runIf(!BILLING_CAPABILITIES[fixture.name].erasure)('leaves a subscription that never charged when the provider refuses to cancel it, logged by count and reason; a refused cancellation of one that has charged stops the erasure before anything is forgotten', async () => {

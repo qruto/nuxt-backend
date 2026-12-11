@@ -35,7 +35,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `<BillingCheckoutLink>` | A link that opens a checkout for the caller's billing entity. |
 | `<BillingPortalLink>` | A link that opens the billing customer portal for the caller's billing entity, through the app's `generateCustomerPortalUrl`, on click. |
 | `<BillingHistory>` | The customer's past charges with their invoice links — every row read live from the billing provider (this package stores no order ledger), so what renders is what the provider will show on the invoice. |
-| `<UsageHistory>` | Metered consumption, event by event, straight from the provider's events API — the same records that drew the credit balance down. |
+| `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
 | `<CancelFlow>` | Cancelling takes one step; a save offer is one optional step. |
 | `<WithdrawalButton>` | The EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its 14 days, then a confirm step, "Confirm withdrawal". |

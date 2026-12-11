@@ -9,8 +9,8 @@ import { finding, type PreflightFinding } from '../../findings'
 // BILLING_ACCESS_TOKEN names. The billing provider's component maps each
 // billing entity onto a customer id once and never forgets it, so after the
 // token moves to another organization (a new sandbox, say) every mapped
-// customer is one the provider does not know, and each entity's billing is
-// refused (`unavailable`, reason `customer_unknown`). doctor samples the
+// customer is one the provider does not know, and the provider refuses the
+// calls that name one (the portal, a plan change). doctor samples the
 // mapped customers and asks the provider for each; `billing reset` clears
 // them on a dev deployment.
 
@@ -72,7 +72,7 @@ export function customerMappingFindings(read: MappedCustomers | null, { prod }: 
   return [finding(
     'billing-customer-mapping',
     'warn',
-    `${message} Checkout, the portal and the free plan are refused for ${read.unknown === 1 ? 'that entity' : 'those entities'} (unavailable, reason customer_unknown).`,
+    `${message} The provider refuses the portal and plan changes for ${read.unknown === 1 ? 'that entity' : 'those entities'}.`,
     prod
       ? 'Point production\'s BILLING_ACCESS_TOKEN back at the organization its billing data came from (`npx convex env set --prod BILLING_ACCESS_TOKEN` asks for it). `billing reset` clears a dev deployment only.'
       : 'Run `npx nuxt-backend billing reset`: it syncs the catalog to the organization, clears the deployment\'s billing data and puts every billing entity back on the free plan. Or point BILLING_ACCESS_TOKEN back at the organization the data came from.',

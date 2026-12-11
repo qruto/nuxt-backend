@@ -81,6 +81,18 @@ describe('the meter mirror', () => {
     expect(calls.filter(([reference]) => reference === 'markMirrored').map(([, args]) => args)).toEqual([{ externalIds: ['s1'], refused: true }])
   })
 
+  // A3c1 review: a token without the scope, or a meter gone, set every spend aside as refused for good, one by one.
+  test.each([401, 403, 404])('leaves every spend pending on a %i, which says nothing of the spends, and tries again in 10 minutes', async (status) => {
+    const mirror = createLedgerMirror(contextOf(true))
+    pending = Array.from({ length: 4 }, (_, index) => row(index))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    ingest.mockRejectedValue(new ProviderHttpError('polar', 'usage report', status))
+    expect(await mirror.mirrorBatch(ctx)).toBe(NOW + MIRROR_RETRY_MS)
+    // One send, never split: the batch waits whole.
+    expect(ingest).toHaveBeenCalledTimes(1)
+    expect(calls.some(([reference]) => reference === 'markMirrored')).toBe(false)
+  })
+
   // A3c: a batch refused for good stayed pending, and the next run sent the same batch: one bad spend held back every spend after it, for good.
   test('finds the one spend of a batch the provider refuses for good, sets it aside, and sends the rest', async () => {
     const mirror = createLedgerMirror(contextOf(true))

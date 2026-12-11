@@ -21,6 +21,7 @@ import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetState
 import { customersList } from '@polar-sh/sdk/funcs/customersList.js'
 import { customersUpdate } from '@polar-sh/sdk/funcs/customersUpdate.js'
 import { discountsCreate } from '@polar-sh/sdk/funcs/discountsCreate.js'
+import { disputesGet } from '@polar-sh/sdk/funcs/disputesGet.js'
 import { discountsDelete } from '@polar-sh/sdk/funcs/discountsDelete.js'
 import { discountsGet } from '@polar-sh/sdk/funcs/discountsGet.js'
 import { discountsList } from '@polar-sh/sdk/funcs/discountsList.js'
@@ -49,6 +50,7 @@ import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
 import type { BillingCatalog } from '#hub/catalog'
 import { verifyWebhookSignature } from '../../src/convex/core/webhook-signatures'
+import { polarEvent } from '../../src/convex/billing/providers/polar/read'
 
 // The drift check: every provider call the package makes — the CLI's
 // through the provider SDK, the backend's over fetch — made through the
@@ -441,6 +443,42 @@ describe('the fake provider through the provider SDK', () => {
     const charged = Object.keys(fake.state.orders).length
     expect(ok('subscriptionsUpdate', await update({ resume: true })).status).toBe('active')
     expect(Object.keys(fake.state.orders)).toHaveLength(charged + 1)
+  })
+
+  it('raises a chargeback on a paid order and settles it, as Polar sends and answers disputes', async () => {
+    const secret = newWebhookSecret()
+    fake.ensureEndpoint(ENDPOINT, secret)
+    const synced = await sync()
+    const polar = core()
+    await customersCreate(polar, { email: 'ada@example.com', externalId: 'user_1' })
+    await pay(ok('checkoutsCreate', await checkoutsCreate(polar, { products: [synced.ids.products.pro!], externalCustomerId: 'user_1' })).url)
+    const [order] = Object.values(fake.state.orders)
+    const control = async (fields: Record<string, unknown>) => (await fake.handle(new Request(`${BASE}/_fake/dispute`, { method: 'POST', body: JSON.stringify(fields) }))).json() as Promise<{ id: string }>
+    await fake.idle()
+    deliveries.length = 0
+
+    const { id } = await control({ order: order!.id, status: 'early_warning' })
+    // Read through the SDK's own response schema: the fake's dispute is Polar's.
+    expect(ok('disputesGet', await disputesGet(polar, { id }))).toMatchObject({ id, orderId: order!.id, status: 'early_warning', amount: 2900, closed: false, customer: { externalId: 'user_1' } })
+    await control({ dispute: id, status: 'prevented' })
+    await fake.idle()
+    const sent = deliveries.map((delivery) => {
+      expect(verifyWebhookSignature([secret], delivery.body, delivery.headers)).toBe(true)
+      return JSON.parse(delivery.body) as { type: string, data: Record<string, unknown> }
+    })
+    expect(sent.map(event => event.type)).toEqual(['dispute.created', 'refund.created', 'dispute.updated', 'order.updated'])
+    // Prevented: Polar refunded the order first, a refund that carries the dispute.
+    expect(sent[1]!.data).toMatchObject({ reason: 'dispute_prevention', dispute: { id, status: 'prevented' } })
+    expect(fake.state.orders[order!.id]).toMatchObject({ status: 'refunded', refundedAmount: 2900 })
+    // What the package reads of each: one dispute, opened and then lost to the prevention, under its own id.
+    expect(sent.slice(0, 3).map(event => polarEvent(event))).toMatchObject([
+      { type: 'order.disputed', refund: { id, kind: 'dispute', status: 'pending', amount: 2900 } },
+      { type: 'order.disputed', refund: { id, kind: 'dispute', status: 'succeeded' } },
+      { type: 'order.disputed', refund: { id, kind: 'dispute', status: 'succeeded' } },
+    ])
+    // A closed dispute moves no more; an id the fake does not know is the provider's 404.
+    expect((await fake.handle(new Request(`${BASE}/_fake/dispute`, { method: 'POST', body: JSON.stringify({ dispute: id, status: 'won' }) }))).status).toBe(422)
+    expect((await disputesGet(polar, { id: 'no-such-dispute' })).ok).toBe(false)
   })
 
   it('answers an id it does not know as the provider does, and a path it does not serve by name', async () => {

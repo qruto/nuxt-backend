@@ -1038,8 +1038,8 @@ const subscribed = (fields: Record<string, unknown> = {}) => {
 }
 // What a plan grants, in neutral words: two with the same kind tell apart by their names.
 const BENEFITS = [
-  { id: 'grant_1', benefitId: 'ben_1', type: 'license_keys', kind: 'license_key', name: 'Desktop license', licenseKey: '****-0A1B2C' },
-  { id: 'grant_2', benefitId: 'ben_2', type: 'downloadables', kind: 'download', name: 'Templates', files: 3 },
+  { id: 'grant_1', benefitId: 'ben_1', type: 'feature_flag', kind: 'feature', name: 'Exports' },
+  { id: 'grant_2', benefitId: 'ben_2', type: 'meter_credit', kind: 'credits', name: '1,000 credits a month' },
   { id: 'grant_3', benefitId: 'ben_3', type: 'feature_flag', kind: 'feature' },
 ]
 

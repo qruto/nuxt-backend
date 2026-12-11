@@ -1769,9 +1769,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "119 in all",
+          "name": "118 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "119 findings in all"
+          "label": "118 findings in all"
         }
       ]
     }

@@ -5,8 +5,7 @@ import { isHttpUrl } from '../../preflight'
 import type { Environment } from './provider'
 
 // Where `billing sync` writes: the deployment the Convex CLI acts on, read
-// before anything is written; the webhook endpoint that belongs to it; and
-// whether it can load the products the sync pushed.
+// before anything is written, and the webhook endpoint that belongs to it.
 
 /** What `billing sync` reads from the deployment it writes, before writing anything. */
 export interface SyncDeployment {

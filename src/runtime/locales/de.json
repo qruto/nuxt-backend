@@ -416,8 +416,6 @@
         "feature": "Funktion",
         "other": "Leistung"
       },
-      "files": "{count} Datei | {count} Dateien",
-      "benefitsPortal": "Vollständige Schlüssel, Dateien und verbundene Konten finden Sie im Abrechnungsportal.",
       "credits": "{unit}",
       "balance": "{count} {unit}",
       "balanceUnknown": "— {unit}",
@@ -2639,7 +2637,6 @@
       "forbidden_admin_target": "Ein Administratorkonto kann nicht übernommen werden.",
       "forbidden_passkey_only_admin": "In dieser Demo melden sich Administratoren mit einem Passkey an, bei einem Konto, das sich nur mit Passkeys anmeldet. Aktivieren Sie die Anmeldung nur mit Passkeys in Ihren Sicherheitseinstellungen und melden Sie sich dann erneut mit Ihrem Passkey an.",
       "forbidden_sign_in_refused": "Die Anmeldung ist derzeit nur mit Einladung möglich.",
-      "forbidden_provider_owner_only": "Vorerst öffnet nur der Inhaber des Workspace das Abrechnungsportal.",
       "forbidden_too_many_attempts": "Zu viele falsche Codes. Fordern Sie einen neuen an.",
       "forbidden_bot_check": "Wir konnten nicht bestätigen, dass Sie ein Mensch sind. Versuchen Sie es erneut.",
       "forbidden_other_account": "Diese Anmeldung gehört zu einem anderen Konto. Bestätigen Sie mit dem Passkey oder Code dieses Kontos.",

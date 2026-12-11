@@ -33,12 +33,6 @@ export interface EntitlementBenefit {
   name?: string
   /** When it was granted (epoch ms). */
   grantedAt?: number
-  /** A license key's display key: masked but for its last characters. */
-  licenseKey?: string
-  /** How many files a download benefit grants. */
-  files?: number
-  /** The repository a repository benefit opens, as `owner/name`. */
-  repository?: string
   /**
    * The benefit's **live** provider metadata (read from the benefit, not the
    * grant-time snapshot in customer state). Lets consumers feature-gate by a

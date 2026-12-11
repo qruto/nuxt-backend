@@ -42,7 +42,7 @@ export type WelcomeRun = true | 'check'
 export type WelcomeGrant = 'granted' | 'granted_before' | 'none' | 'gone' | 'not_configured'
 
 /** What one start did, as the internal action answers it. */
-export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | 'customer_taken' | 'customer_unknown' | 'no_plan' | 'not_configured'
+export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | 'no_plan' | 'not_configured'
 
 /** The kind of billing entity the auth layer made: one billing does not bill is no entity of it. */
 export type CreatedEntityKind = 'workspace' | 'user'

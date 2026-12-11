@@ -361,9 +361,9 @@ hook may return anything: what it returns is awaited and dropped.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="usercreated"></a> `user:created?` | (`ctx`, `user`) => `unknown` | After an account is created, after its welcome email. It can run twice: key what it starts on `user.id`. |
-| <a id="userdeleted"></a> `user:deleted?` | (`ctx`, `user`) => `unknown` | After an account is deleted. Make what it erases safe to run again. |
-| <a id="billingevent"></a> `billing:event?` | (`ctx`, `event`) => `unknown` | After a change of the billing records, on every provider, once the package acted on it: a subscription's change, an order paid, refunded or disputed. It runs from the outbox, so a throw runs it again later with the same `event.id`: key what it starts on that id. |
+| <a id="usercreated"></a> `user:created?` | (`ctx`, `user`) => `unknown` | After an account is created, after its welcome email. It can run twice: key what it starts on `user.id`. **Guarantee** - Runs: in the auth request that created the account (a mutation or action ctx), after its welcome email - Delivery: once, or twice when it throws: Better Auth runs a failed after-hook a second time - Order: after the account is created - When it throws: run again once; a second throw fails the sign-up request, and the account stays created - Idempotency: key what it starts on `user.id`, since it can run twice |
+| <a id="userdeleted"></a> `user:deleted?` | (`ctx`, `user`) => `unknown` | After an account is deleted. Make what it erases safe to run again. **Guarantee** - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete` - Delivery: once per deletion - Order: after the account is deleted - When it throws: the deletion request fails; the account is already deleted - Idempotency: make the erasure safe to run again, by `user.id` |
+| <a id="billingevent"></a> `billing:event?` | (`ctx`, `event`) => `unknown` | After a change of the billing records, on every provider, once the package acted on it: a subscription's change, an order paid, refunded or disputed. It runs from the outbox, so a throw runs it again later with the same `event.id`: key what it starts on that id. **Guarantee** - Runs: in the action ctx of the billing outbox's runner, on every provider, after the delivery's mutation recorded the change - Delivery: once per change of the records; again after a throw, with the same `event.id` - Order: last of the change's steps, after the activity trail, the emails, gifts and referrals, so it reads the records as the package left them - When it throws: the hook alone runs again, 30 s, 2 min, 10 min and 1 h later; a fifth throw logs `billing.effect_failed`, and `doctor` lists the change. The delivery itself is kept - Idempotency: key what it starts on `event.id`, the same each time a change is heard |
 
 ***
 
@@ -1072,8 +1072,8 @@ never renames one.
 - `forbidden` — signed in, but not allowed; `reason` says why (`banned`,
   `role`, `permission`, `not_member`, `workspace_role`, `admin_only`,
   `not_owner`, `impersonating`, `admin_target`,
-  `sign_in_refused`, `customer_taken`, `already_subscribed`,
-  `not_billing_manager`, `provider_owner_only`, `gift_refused`,
+  `sign_in_refused`, `already_subscribed`,
+  `not_billing_manager`, `gift_refused`,
   `gift_refunded`, `not_recipient`, `no_email`, `bot_check`,
   `other_account`, `flag_off`, `sole_owner`, `paid_subscription`, `ticket_required`, `invitation_refused`,
   `consent_required`, `age_required`, `under_age`, `passkey_only_admin`). A `banned` refusal of a

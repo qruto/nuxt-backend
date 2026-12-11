@@ -416,8 +416,6 @@
         "feature": "Función",
         "other": "Beneficio"
       },
-      "files": "{count} archivo | {count} archivos",
-      "benefitsPortal": "Las claves completas, los archivos y las cuentas conectadas están en el portal de facturación.",
       "credits": "{unit}",
       "balance": "{count} {unit}",
       "balanceUnknown": "— {unit}",
@@ -2639,7 +2637,6 @@
       "forbidden_admin_target": "No se puede actuar en nombre de la cuenta de un administrador.",
       "forbidden_passkey_only_admin": "En esta demo, los administradores inician sesión con una llave de acceso, en una cuenta que solo inicia sesión con llaves de acceso. Activa el inicio de sesión solo con llaves de acceso en tu configuración de seguridad y vuelve a iniciar sesión con tu llave de acceso.",
       "forbidden_sign_in_refused": "Por ahora, el inicio de sesión es solo por invitación.",
-      "forbidden_provider_owner_only": "Por ahora, solo el propietario del espacio de trabajo abre su portal de facturación.",
       "forbidden_too_many_attempts": "Demasiados códigos incorrectos. Pide uno nuevo.",
       "forbidden_bot_check": "No pudimos confirmar que eres una persona. Inténtalo de nuevo.",
       "forbidden_other_account": "Ese inicio de sesión pertenece a otra cuenta. Confirma con la llave de acceso o el código de esta cuenta.",

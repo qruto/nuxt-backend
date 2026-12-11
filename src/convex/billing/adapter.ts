@@ -312,8 +312,8 @@ const REFUND_REFUSALS: Readonly<Record<string, string>> = {
 }
 
 /**
- * What an adapter's refusal reads as at the package boundary, like a
- * Polar SDK error through `unwrapProvider`: `unavailable`, reason
+ * What an adapter's refusal reads as at the package boundary:
+ * `unavailable`, reason
  * `provider_unsupported` for a call the provider has no API for (its hint
  * kept, which names what to do instead), `refund_refused` for a refund the
  * provider declines for good (its code and what to do in the message: a
