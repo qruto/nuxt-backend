@@ -13,8 +13,9 @@ credits and gifts.
 ## The catalog
 
 - Declare meters, plans, packs and features in `backend/billing.catalog.ts`, then run
-  `npx nuxt-backend billing sync`: it creates the products, writes
-  `backend/billing.generated.ts` and loads them on the deployment. Never edit the generated file.
+  `npx nuxt-backend billing sync`: it creates the products and writes their ids to
+  `backend/billing.generated.ts`, which the deployment reads as code (deploy after a sync).
+  Never edit the generated file.
 - A plan has `prices: { month, year }` (cents), one product per price: `products.pro` is the
   monthly one, `products['pro:year']` the yearly one. Its `credits.units` is a month's
   allowance; the yearly price grants twelve times it once a year (`units: { month, year }` to set
@@ -73,7 +74,7 @@ credits and gifts.
 - A gift is a credit pack there, on Stripe and Dodo: the purchaser buys the pack itself (codes
   off), and the claim grants it from the ledger, with no checkout. Creem's page always takes a
   code, so gifts refuse there. A plan as a gift (a pass), catalog discounts, save
-  offers, the reverse trial, usage history, revenue and referral rewards are Polar's for now: they refuse with `unavailable` (reason
+  offers, the reverse trial, usage history and referral rewards are Polar's for now: they refuse with `unavailable` (reason
   `provider_unsupported`). The abandoned-checkout event, the soft opt-in (no box on the checkout), the auto-renew
   consent record and the annual reminder run on Polar's deliveries alone: elsewhere they are skipped, with no error. Pause is until `resume()` on Dodo and Creem and absent on Stripe, so
   `useBilling().canPause` is `false` and `/settings` hides it, as `<UsageHistory>` hides itself. Creem refunds a whole order through its
@@ -109,9 +110,10 @@ credits and gifts.
   `quota_exceeded` (`limit`, `used`, `amount`, `plans`). Show it with `useFeatures().quota(key)`,
   `remaining(key)` and `<Gate quota="key">`. Never a quota on members, seats, users,
   teammates, collaborators, guests or people (`seat_limit` too): the sync refuses it.
-- `useFeatures().benefits` lists every benefit granted, with a neutral `kind` (`license_key`,
-  `download`, `community`, `repository`, `shared_channel`, `custom`, `credits`, `feature`,
-  `other`) and its `name`. Show and gate on `kind`, never on the provider's `type`.
+- `useFeatures().benefits` lists every benefit granted, from the catalog only: `kind` is
+  `feature` or `credits`, with its `name`. Show and gate on `kind`, never on the provider's
+  `type`. Benefits added in the provider's dashboard (license keys, downloads, repositories)
+  are not read.
 
 ## Pricing
 
@@ -201,7 +203,7 @@ credits and gifts.
 - [Manage subscriptions](https://nuxt-backend.dev/docs/build/billing/subscriptions): Show a subscription in every state with the billing section of /settings, read it with useBilling, change the plan now or at the period's end, cancel in one step with an optional reason, and pause and resume it. Reach for `useBilling()`.
 - [Spend credits in your functions](https://nuxt-backend.dev/docs/build/billing/credits/spending): Spend credits from your own server code, in one call or as reserve, run and settle so a failed run costs nothing, hold them for a queued job, let a plan with usage pricing go past the balance, and give credits back on a sum meter. Reach for `nuxt-backend/billing`.
 - [Sell credits and top-ups](https://nuxt-backend.dev/docs/build/billing/credits): Prepaid credits on provider meters: read balances with useCredits, sell packs as top-ups, warn before the balance runs out, and offer the right pack when a call is refused for lack of credits. Reach for `useCredits()`.
-- [React to billing events](https://nuxt-backend.dev/docs/build/billing/events): Run your own code when the billing provider reports an order, a subscription change or a refund, after the built-in refresh, and read billing's own events on the activity trail. Reach for `nuxt-backend/billing`.
+- [React to billing events](https://nuxt-backend.dev/docs/build/billing/events): Run your own code when a payment, a plan change or a refund lands, once billing's records hold it: the billing:event hook, on every provider, and billing's rows on the activity trail. Reach for `nuxt-backend/billing`.
 <!-- /generated:tasks -->
 
 ## The API

@@ -1,5 +1,3 @@
-import { PolarCore } from '@polar-sh/sdk/core.js'
-import { webhooksRedeliverWebhookEvent } from '@polar-sh/sdk/funcs/webhooksRedeliverWebhookEvent.js'
 import type { FunctionReference, RegisteredAction, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { Resend } from 'resend'
@@ -12,7 +10,7 @@ import type { Administrators } from '../../core/policy.js'
 import { packagedBuilders } from '../../core/packaged.js'
 import { vWebhookDeliveryRow } from '../../components/backend/schema.js'
 import { type Audit, setupAudit } from '../../events/index.js'
-import { providerClientOptions } from '../../billing/provider-client.js'
+import { billingProviderName, createBillingProvider } from '../../billing/providers/index.js'
 import type { WebhookDeliveryRow, WebhookOutcome, WebhookService } from '../../core/webhook-guard.js'
 
 export type { WebhookDeliveryRow, WebhookOutcome } from '../../core/webhook-guard.js'
@@ -41,8 +39,8 @@ export interface WebhooksApi {
    */
   getWebhookDeliveries: RegisteredQuery<'public', { limit?: number }, Promise<WebhookDeliveryRow[]>>
   /**
-   * Ask the delivery's provider to send it again: Polar redelivers the
-   * webhook event, Resend replays it. Only a delivery the log holds
+   * Ask the delivery's provider to send it again: the billing provider
+   * redelivers the webhook event where its API can (Polar), Resend replays it. Only a delivery the log holds
    * (verified) can be replayed. An administrator's write: refused as
    * `unauthenticated`, `forbidden` (`impersonating`, `admin_only`) or
    * `reauthentication_required`; `invalid_input` on `deliveryId` for one the
@@ -84,13 +82,19 @@ function refused(service: WebhookService, detail: string): Error {
   return backendError('unavailable', { service, reason: 'provider_refused' }, `[nuxt-backend] The ${service} provider refused to send the delivery again: ${detail}`)
 }
 
-/** Polar redelivers a webhook event by its id, the delivery's `webhook-id`. */
+/** The billing provider redelivers a webhook event by its id, the delivery's `webhook-id`. */
 async function replayBilling(deliveryId: string): Promise<void> {
   const accessToken = readEnv('BILLING_ACCESS_TOKEN')
   if (!accessToken) throw backendError('unavailable', { service: 'billing', reason: 'not_configured' }, '[nuxt-backend] Replaying a billing delivery needs BILLING_ACCESS_TOKEN on the deployment.')
-  const client = new PolarCore(providerClientOptions({ accessToken, environment: billingEnvironment(backendEnvironment()) }))
-  const result = await webhooksRedeliverWebhookEvent(client, { id: deliveryId })
-  if (!result.ok) throw refused('billing', result.error.message)
+  const name = billingProviderName(readEnv('BILLING_PROVIDER'))
+  const client = createBillingProvider(name, { apiKey: accessToken, environment: billingEnvironment(backendEnvironment()) })
+  if (!client.redeliver) throw refused('billing', `${name} sends no delivery again through its API: resend it from the provider's dashboard`)
+  try {
+    await client.redeliver(deliveryId)
+  }
+  catch (error) {
+    throw refused('billing', error instanceof Error ? error.message : String(error))
+  }
 }
 
 /**

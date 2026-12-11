@@ -1,24 +1,18 @@
-import { Polar } from '@convex-dev/polar'
-import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
 import type { Auth } from 'convex/server'
 import { type BillingLaunch, billingLaunch } from './launch.js'
 import { BILLING_MANAGER_ROLES, RECENT_SIGN_IN_TTL } from '../core/constants.js'
 import { type AdapterFindOne, type CallerRule, callerRefusal, createAccessReads, hasAnyRole, refuseCaller, refuseStaleSignIn, sandboxAdminRefusal } from '../core/policy.js'
 import { createBillingActivity, type RecordBillingEvent } from './activity.js'
-import { adapterOf, type BillingAdapter, polarOnly } from './adapter.js'
+import { adapterOf, type BillingAdapter } from './adapter.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import type { BillingCapabilities } from './providers/provider.js'
 import { type BillingReads, createBillingReads } from './reads.js'
-import { syncProviderProducts } from './provider-events.js'
-import { markPassing } from './provider-failure.js'
-import { markRateLimited } from './rate-limit.js'
-import type { ProviderCtx, RunQueryCtx, RunWriteCtx } from './types/base.js'
+import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingCatalogIds, CreditMeterConfig, SpendCreditsEvent } from './types/records.js'
-import type { BillingAccessRule, BillingComponents, BillingEntity, BillingEntityCtx, ProviderLibRefs, SetupBillingConfig } from './types/setup.js'
+import type { BillingAccessRule, BillingComponents, BillingEntity, BillingEntityCtx, SetupBillingConfig } from './types/setup.js'
 import { backendEnvironment, readEnv } from '../core/delivery.js'
 import { billingEnvironment } from '../core/environment.js'
 import { backendError, getBackendError } from '../core/errors.js'
-import { logBackend } from '../core/log.js'
 
 /** The refusals that say who the caller is, which a resolver of the app's own may answer with. */
 const CALLER_REFUSALS = new Set(['unauthenticated', 'forbidden', 'no_workspace'])
@@ -96,43 +90,6 @@ export function resolveLimit(limit: number | undefined): number {
   return Math.min(Math.max(Math.trunc(limit!), 1), 100)
 }
 
-/** What a refused provider request leaves in the deployment log — see {@link summarizeProviderError}. */
-interface ProviderErrorSummary {
-  name: string
-  status?: number
-  code?: string
-  message?: string
-  refused?: string[]
-}
-
-/**
- * Reduce a provider SDK error to what may sit in the deployment log: its
- * class, the HTTP status, the provider's error code, and for a validation
- * refusal which fields were refused and by which rule. Never the error
- * itself: the SDK's messages carry the raw response body, and the provider
- * echoes rejected input back in it — emails, names, billing addresses —
- * which Convex would keep.
- */
-function summarizeProviderError(error: unknown): ProviderErrorSummary {
-  const fields = (typeof error === 'object' && error !== null ? error : {}) as Record<string, unknown>
-  const summary: ProviderErrorSummary = { name: error instanceof Error ? error.name : typeof error }
-  if (typeof fields.statusCode === 'number') summary.status = fields.statusCode
-  // The provider's own code for a typed refusal: `ResourceNotFound`, `NotPermitted`, …
-  if (typeof fields.error === 'string') summary.code = fields.error
-  // The SDK's fixed phrase for a payload it could not validate ("Input
-  // validation failed"); its full message appends the offending value.
-  if (typeof fields.rawMessage === 'string') summary.message = fields.rawMessage
-  if (Array.isArray(fields.detail)) summary.refused = fields.detail.slice(0, 10).map(describeRefusal)
-  return summary
-}
-
-/** One validation refusal as `body.email (value_error)`: where and which rule, never the value. */
-function describeRefusal(entry: unknown): string {
-  const { loc, type } = (typeof entry === 'object' && entry !== null ? entry : {}) as { loc?: unknown, type?: unknown }
-  const field = Array.isArray(loc) ? loc.join('.') : 'unknown field'
-  return typeof type === 'string' ? `${field} (${type})` : field
-}
-
 /**
  * What the billing modules share, resolved once per `setupBilling` call: the
  * configuration with its env-var fallbacks, the provider client, the component
@@ -156,30 +113,25 @@ export interface BillingContext {
   meterNameById: Map<string, string>
   resolveMeter: (event: Pick<SpendCreditsEvent, 'meter' | 'meterId'>) => (CreditMeterConfig & { key?: string }) | null
   resolveEntity: (ctx: BillingEntityCtx) => Promise<BillingEntity | null>
-  requireEntity: (ctx: ProviderCtx | (RunQueryCtx & { auth?: Auth }), rule: BillingAccessRule) => Promise<BillingEntity>
+  requireEntity: (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule) => Promise<BillingEntity>
   allowedEntity: (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule) => Promise<BillingEntity | null>
   /** A person's role in a workspace as its member table holds it now; `null` for a non-member. */
   memberRole: (ctx: RunQueryCtx, userId: string, workspaceId: string) => Promise<string | null>
   /** The account as the user table holds it now (role, ban), read once per call; `null` once it is deleted. */
   account: (ctx: RunQueryCtx, userId: string) => Promise<{ role: string, banned: boolean } | null>
-  /** Polar's component client. Where the backend keeps the records it holds no token: read through `reads`, and refuse a Polar-only feature with `polarOnly`. */
-  provider: Polar
   /**
-   * The provider whose records the backend keeps (`BILLING_PROVIDER`
-   * stripe, dodo or creem): its adapter, the catalog's products and the ids
-   * in force; `null` on Polar.
+   * The provider `BILLING_PROVIDER` names (Polar when it names none),
+   * whose records the backend keeps: its adapter, the catalog's products
+   * and the ids in force.
    */
-  adapter: BillingAdapter | null
+  adapter: BillingAdapter
   /** The entity's subscriptions, products and customer, on every provider. */
   reads: BillingReads
-  /** Refuse what only Polar offers, where another provider sells: `unavailable`, reason `provider_unsupported`. */
-  polarOnly: (what: string) => void
   /** The provider's column of `BILLING_CAPABILITIES`: what `getBillingAccess` returns and the server checks. */
   capabilities: BillingCapabilities
   /** Refuse `operation` where the provider's `name` capability is none of `accepts` (any but `none`/`false` without them): `unavailable`, reason `provider_unsupported`. */
   requireCapability: <Name extends Exclude<keyof BillingCapabilities, 'checkedAt'>>(name: Name, operation: string, accepts?: ReadonlyArray<BillingCapabilities[Name]>) => void
   cache: BillingComponents['backend']['billing']
-  providerLib: ProviderLibRefs['lib']
   webhookLog: BillingComponents['backend']['webhooks']
   requireProviderAccess: (operation: string) => void
   /** Whether billing sells on this deployment yet: read once, at setup. */
@@ -189,11 +141,7 @@ export interface BillingContext {
    * `not_launched`), else while no token is set (`not_configured`).
    */
   requireLaunched: (operation: string) => void
-  unwrapProvider: <T>(result: { ok: true, value: T } | { ok: false, error: unknown }, operation: string) => T
-  /** Reload the products table from the provider, every product as a delivery stores it. */
-  syncProducts: (ctx: RunWriteCtx) => Promise<void>
   throttle: (ctx: RunWriteCtx, userId: string, what: string) => Promise<void>
-  customerOwner: (ctx: RunWriteCtx, customer: { id: string, metadata?: Record<string, unknown> | null }) => Promise<string | null>
   requireAdmin: (ctx: RunQueryCtx & { auth?: Auth }, what: string, rule: CallerRule) => Promise<void>
   /** Record a billing event for one entity on the shared event path, never failing the caller. */
   recordEvent: RecordBillingEvent
@@ -222,13 +170,11 @@ export function createBillingContext(components: BillingComponents, config: Setu
   const environment = billingEnvironment(backendEnvironment())
   const accessToken = config.accessToken ?? readEnv('BILLING_ACCESS_TOKEN')
   const webhookSecret = config.webhookSecret ?? readEnv('BILLING_WEBHOOK_SECRET')
-  // A provider on the neutral adapters keeps nothing of the catalog: its
-  // definition and the provider's ids stand in for billing sync's map.
+  // The catalog in code and the provider's ids billing sync wrote.
   const adapter = adapterOf(config, readEnv('BILLING_PROVIDER'), environment, accessToken)
 
-  // The generated catalog (billing.generated.ts) supplies the environment's
-  // product ids, Polar's here, and named credit meters; explicit config wins over it.
-  const catalogIds = adapter ? adapter.ids : config.products?.[environment]?.polar
+  // The ids in force (billing.generated.ts, the environment's), and named credit meters; explicit config wins over them.
+  const catalogIds = adapter.ids
   const products = catalogIds?.products
   const retiredProductIds = new Set((catalogIds?.retired ?? []).flatMap(key => Object.values(catalogIds?.plans?.[key] ?? {})))
   const freePlan = freePlanIds(catalogIds)
@@ -347,7 +293,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
   const isRefusal = (decided: BillingEntity | Error): decided is Error => decided instanceof Error
 
   /** The entity a call acts for under `rule`, or the refusal thrown (see {@link decide}). */
-  const requireEntity = async (ctx: ProviderCtx | (RunQueryCtx & { auth?: Auth }), rule: BillingAccessRule): Promise<BillingEntity> => {
+  const requireEntity = async (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule): Promise<BillingEntity> => {
     const decided = await decide(ctx as RunQueryCtx & { auth?: Auth }, rule)
     if (isRefusal(decided)) throw decided
     return decided
@@ -363,18 +309,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
     return isRefusal(decided) ? null : decided
   }
 
-  // The provider component's client, for its reads and its customer and
-  // product calls. It verifies no webhook: `/billing/events` checks every
-  // delivery with the package's one verifier (core/webhook-signatures.ts).
-  const provider = new Polar(components.polar, {
-    products,
-    getUserInfo: ctx => requireEntity(ctx, BILLING_ACCESS.provider),
-    // Another provider's key is never Polar's: on Stripe, Dodo or Creem its client holds none.
-    organizationToken: adapter ? '' : accessToken,
-    server: environment,
-  })
   const cache = components.backend.billing
-  const providerLib = (components.polar as unknown as ProviderLibRefs).lib
   const webhookLog = components.backend.webhooks
 
   /**
@@ -414,31 +349,6 @@ export function createBillingContext(components: BillingComponents, config: Setu
   }
 
   /**
-   * Unwrap a provider SDK result at the package boundary. Rethrowing the raw
-   * SDK error would put the provider's own words — HTTP status, response body,
-   * sometimes an expired-token hint — in front of a visitor: `<BillingHistory>`
-   * renders `orders.error` verbatim. A summary is logged instead (class,
-   * status, provider code, refused fields — never the body, which echoes the
-   * request), and the caller sees `unavailable` (reason `provider_refused`),
-   * the code a missing token produces with another reason. Whether the
-   * failure may pass on a retry (no answer, a 408, 429 or 5xx) rides on the
-   * refusal too, server side, for code that tries again later.
-   */
-  const unwrapProvider = <T>(
-    result: { ok: true, value: T } | { ok: false, error: unknown },
-    operation: string,
-  ): T => {
-    if (result.ok) return result.value
-    logBackend('error', 'billing.provider_failed', `Billing ${operation} failed at the provider.`, summarizeProviderError(result.error))
-    // A rate limit's wait rides on the refusal, server side, for the code that paces its requests.
-    throw markPassing(markRateLimited(backendError(
-      'unavailable',
-      { service: 'billing', reason: 'provider_refused' },
-      `[nuxt-backend] Billing is temporarily unavailable — the provider refused the ${operation}. Try again shortly.`,
-    ), result.error), result.error)
-  }
-
-  /**
    * Throttle one live provider fan-out per billing entity against the shared
    * `billingSync` limit. A no-op until a limiter is configured, so the
    * zero-config scaffold behaves exactly as before. The limiter throws its own
@@ -451,22 +361,6 @@ export function createBillingContext(components: BillingComponents, config: Setu
     const { ok, retryAfter } = await config.rateLimiter.limit(ctx, 'billingSync', { key: userId, throws: true })
     // A structural limiter may answer a wait that is no number: refuse without one.
     if (!ok) throw backendError('rate_limited', { limit: 'billingSync', retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined }, `[nuxt-backend] Too many ${what} — try again shortly.`)
-  }
-
-  /**
-   * The billing entity a provider customer already pays for: the `userId` its
-   * metadata carries (every customer this package binds is tagged with it),
-   * else the entity the entitlement cache last synced it for. `null` for a
-   * customer no entity has claimed yet.
-   */
-  const customerOwner = async (
-    ctx: RunWriteCtx,
-    customer: { id: string, metadata?: Record<string, unknown> | null },
-  ): Promise<string | null> => {
-    const tagged = customer.metadata?.userId
-    if (typeof tagged === 'string' && tagged !== '') return tagged
-    const synced = await ctx.runQuery(cache.userByCustomer, { customerId: customer.id })
-    return typeof synced === 'string' && synced !== '' ? synced : null
   }
 
   /**
@@ -523,27 +417,16 @@ export function createBillingContext(components: BillingComponents, config: Setu
     allowedEntity,
     memberRole: (ctx, userId, workspaceId) => reads.memberRole(ctx, userId, workspaceId),
     account: (ctx, userId) => reads.account(ctx, userId),
-    provider,
     adapter,
-    reads: createBillingReads(provider, adapter, components, products),
-    polarOnly: (what) => {
-      if (adapter) throw polarOnly(adapter.name, what)
-    },
-    capabilities: BILLING_CAPABILITIES[adapter?.name ?? 'polar'],
-    requireCapability: (name, operation, accepts) => requireCapability(adapter?.name ?? 'polar', name, operation, accepts),
+    reads: createBillingReads(adapter, components),
+    capabilities: BILLING_CAPABILITIES[adapter.name],
+    requireCapability: (name, operation, accepts) => requireCapability(adapter.name, name, operation, accepts),
     cache,
-    providerLib,
     webhookLog,
     requireProviderAccess,
     launch,
     requireLaunched,
-    unwrapProvider,
-    // The catalog in code is the products where the backend keeps the records: nothing to load.
-    syncProducts: adapter
-      ? async () => {}
-      : ctx => syncProviderProducts(ctx, async page => unwrapProvider(await productsList(provider.polar, { page, limit: 100 }), 'product sync'), providerLib.updateProduct),
     throttle,
-    customerOwner,
     requireAdmin,
     recordEvent: createBillingActivity(components, billTo, config.audit, entityDeleting),
     entityDeleting,

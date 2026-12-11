@@ -27,13 +27,19 @@ export const MIRROR_RETRY_MS = 10 * 60_000
 type Ingest = NonNullable<NonNullable<ReturnType<NonNullable<BillingContext['adapter']>['client']>['usage']>['ingest']>
 
 /** A pending spend, as the mirror sends it. */
-interface Unmirrored { externalId: string, customerId: string, name: string, amount: number, at: number }
+interface Unmirrored { externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }
 
 /** One spend as the ledger settled it, before the mirror. */
 export interface SettledSpend { userId: string, meterId: string, name: string, amount: number, externalId: string }
 
-export function createLedgerMirror({ adapter, components }: BillingContext) {
+export function createLedgerMirror({ adapter, components, creditMeters }: BillingContext) {
   const records = components.backend.records
+  // A meter counts the events its filter names, by the property it sums: the meter's own, never the spend's name.
+  const meters = new Map(Object.entries(creditMeters).map(([key, meter]) => [meter.meterId, { name: meter.eventName ?? key, property: meter.property }]))
+  const usageOf = (row: Unmirrored) => {
+    const meter = meters.get(row.meterId)
+    return { id: row.externalId, customerId: row.customerId, meter: meter?.name ?? row.name, ...(meter?.property ? { property: meter.property } : {}), units: row.amount, at: row.at }
+  }
   const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
   let handle: Promise<string | undefined> | undefined
   const runnerHandle = () => handle ??= createFunctionHandle(runnerReference).catch(() => {
@@ -64,7 +70,7 @@ export function createLedgerMirror({ adapter, components }: BillingContext) {
    */
   const send = async (ctx: RunWriteCtx, ingestion: Ingest, rows: Unmirrored[]): Promise<number> => {
     try {
-      await ingestion(rows.map(row => ({ id: row.externalId, customerId: row.customerId, meter: row.name, units: row.amount, at: row.at })))
+      await ingestion(rows.map(usageOf))
     }
     catch (error) {
       if (!(error instanceof ProviderHttpError) || error.retryable) throw error

@@ -37,7 +37,7 @@ export const billingPolicies: Record<string, Policy> = {
   'backend:pauseSubscription': { access: 'manage', owned: true, impersonation: 'refused' },
   'backend:resumeSubscription': { access: 'manage', owned: true, impersonation: 'refused' },
   'backend:getOrders': { access: 'manage' },
-  'backend:getInvoiceUrl': { access: 'manage', owned: 'provider' },
+  'backend:getInvoiceUrl': { access: 'manage', owned: true },
   'backend:getUsageHistory': { access: 'member' },
   'backend:refundOrder': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:getRevenue': { access: 'admin', impersonation: 'refused' },

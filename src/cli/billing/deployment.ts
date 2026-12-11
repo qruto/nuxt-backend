@@ -3,7 +3,6 @@ import { billingEnvironment } from '../../convex/core/environment'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec } from '../../env-push'
 import { isHttpUrl } from '../../preflight'
 import type { Environment } from './provider'
-import { BACKEND_MODULE } from '../../backend-file'
 
 // Where `billing sync` writes: the deployment the Convex CLI acts on, read
 // before anything is written; the webhook endpoint that belongs to it; and
@@ -153,28 +152,4 @@ function deploymentMismatch(url: string, deploymentUrl: string | null, flag: str
   const deploymentSlug = deploymentUrl ? CLOUD_URL.exec(deploymentUrl)?.[1] : undefined
   if (!endpointSlug || !deploymentSlug || endpointSlug === deploymentSlug) return null
   return `The webhook URL ${url} is deployment ${endpointSlug}'s, but its secret would be stored on ${deploymentSlug}, the deployment \`convex env set${flag}\` writes. Pass --webhook with ${deploymentSlug}'s URL, or correct the site URL in the env.`
-}
-
-/**
- * Why the deployment cannot load the products this sync pushed, and what to
- * run instead — or null when it can. It reads them with its own access
- * token, from its own billing environment; an environment that differs from
- * the sync's would load the other catalog.
- */
-export function productsRefreshBlocker(deployment: SyncDeployment, environment: Environment, prod: boolean, syncProducts = `${BACKEND_MODULE}:syncProducts`): string | null {
-  const flag = prod ? ' --prod' : ''
-  const refresh = `\`npx convex run${flag} ${syncProducts}\``
-  const where = deploymentLabel(deployment.url, prod)
-  if (deployment.envNames === null) return `the deployment's env could not be read. Once it is reachable, run ${refresh}.`
-  if (!deployment.envNames.includes('BILLING_ACCESS_TOKEN')) {
-    return prod
-      ? `${where} has no BILLING_ACCESS_TOKEN, so it cannot read the products. Set the production organization token there (\`npx convex env set --prod BILLING_ACCESS_TOKEN\` asks for it), then run ${refresh}.`
-      : `${where} has no BILLING_ACCESS_TOKEN yet, so it cannot read the products. Forward it from .env.local with \`npx nuxt-backend env push\`, then run ${refresh}.`
-  }
-  if (deployment.billingEnvironment !== null && deployment.billingEnvironment !== environment) {
-    const why = deployment.envNames.includes('BACKEND_ENVIRONMENT') ? 'BACKEND_ENVIRONMENT says so' : 'BACKEND_ENVIRONMENT is unset'
-    const fix = environment === 'production' ? `Run \`npx convex env set${flag} BACKEND_ENVIRONMENT production\`` : `Set BACKEND_ENVIRONMENT to development, preview or sandbox (\`npx convex env set${flag} BACKEND_ENVIRONMENT sandbox\`)`
-    return `${where} runs the ${deployment.billingEnvironment} billing environment (${why}), not ${environment}, so it would load the other catalog. ${fix}, then ${refresh}.`
-  }
-  return null
 }

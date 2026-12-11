@@ -1,33 +1,35 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { defineSchema, type FunctionReference, makeFunctionReference } from 'convex/server'
+import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import type { BillingCatalog } from '#hub/catalog'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
-import { applyPendingEvents } from '../fixtures/polar-fake/ledger'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { signingSecret } from '../helpers/secrets'
 
 // Welcome credits with `billTo: 'user'` from the package's sources, on the
 // fake provider: each account is its own billing entity and gets them once,
 // on a free plan that grants no credits of its own, so the meter exists only
-// through the grant. A provider that applies the grant late leaves the
-// balance shown all the same, and another account of the same person gets
-// none.
+// through the grant. The grant is the credit ledger's: no provider call and
+// no delivery comes before it, a sync keeps it, and another account of the
+// same person gets none.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const FAKE = 'http://127.0.0.1:4773'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 
-const CATALOG: BillingCatalog = {
+// The catalog the scaffold's billing.catalog.ts holds in this suite, hoisted for its mock.
+const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
   meters: { coins: { unit: { one: 'coin', other: 'coins' } } },
   plans: {
     free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'coins', units: 8, once: true } },
     pro: { name: 'Pro', prices: { month: 699 }, credits: { meter: 'coins', units: 30, rollover: true } },
   },
-}
+} as BillingCatalog }))
+
+vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 // The scaffold's `nuxt-backend/billing` is the sources', billing per account.
 vi.mock('#dist/billing', async () => {
@@ -71,8 +73,6 @@ const internalFn = (path: string) => makeFunctionReference<'action'>(path) as un
 
 let t: TestConvex<ReturnType<typeof defineSchema>>
 let fake: PolarFake
-/** Whether the provider's deliveries reach the deployment: off, no webhook syncs the cache. */
-let deliver = true
 
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] })
@@ -86,12 +86,11 @@ afterAll(() => {
 })
 
 beforeEach(async () => {
-  deliver = true
   t = testApp()
   const app = t
   fake = createPolarFake({
     baseUrl: FAKE,
-    fetcher: async (url, init) => (deliver ? app.fetch(new URL(url).pathname, { method: 'POST', headers: init.headers, body: init.body as string }) : new Response('Accepted', { status: 202 })),
+    fetcher: (url, init) => app.fetch(new URL(url).pathname, { method: 'POST', headers: init.headers, body: init.body as string }),
   })
   vi.stubGlobal('fetch', routeToFake(fake, FAKE))
   fake.ensureEndpoint(ENDPOINT, SECRET)
@@ -110,7 +109,9 @@ afterEach(async () => {
 type Caller = Awaited<ReturnType<typeof asUser>>
 const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
 const start = (userId: string) => t.action(internalFn('backend:startFreePlan'), { entityId: userId, kind: 'user' })
-const welcomeEvents = (entityId: string) => fake.state.events.filter(event => event.externalId === `welcome:${entityId}`)
+const grantedTo = (componentsGeneric() as unknown as { backend: { ledger: { grantedTo: FunctionReference<'query', 'internal', { externalId: string }, string | null> } } }).backend.ledger.grantedTo
+/** Whether the entity's welcome credits were granted on the ledger, under their one key. */
+const welcomed = async (entityId: string) => await t.query(grantedTo, { externalId: `refund:welcome:${entityId}` }) === entityId
 
 /** Run the queue for a while, short of the check five and a half minutes after a grant, then let the deliveries land. */
 async function runQueue(): Promise<void> {
@@ -132,36 +133,28 @@ describe('welcome credits for accounts billed on their own', () => {
     const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
     expect(await start(ada.userId)).toBe('started')
     await drain()
-    expect(welcomeEvents(ada.userId)).toEqual([expect.objectContaining({ name: 'coins', externalCustomerId: ada.userId, metadata: { reason: 'welcome', amount: -8 } })])
+    expect(await welcomed(ada.userId)).toBe(true)
     expect(await balance(ada)).toBe(8)
+    expect(fake.state.events).toEqual([])
   })
 
-  test('show at once while the provider has not applied them, then from the provider', async () => {
-    fake.state.lagEvents = true
+  test('stay through a sync of the entitlements, and the check that reads the balance back', async () => {
     const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
     await start(ada.userId)
     await runQueue()
-    // The provider lists no meter for the account yet: the cache holds the one the grant made.
     expect(await balance(ada)).toBe(8)
     await ada.action(fn<'action'>('backend:syncEntitlements'), {})
     expect(await balance(ada)).toBe(8)
-    fake.state.lagEvents = false
-    applyPendingEvents(fake.state, Date.now())
     await drain()
     expect(await balance(ada)).toBe(8)
   })
 
-  test('show when the grant runs before any delivery synced the account, the provider lagging too', async () => {
+  test('show with no provider to reach at all: the start and the grant are the app\'s own', async () => {
     const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
-    deliver = false
-    fake.state.lagEvents = true
-    await start(ada.userId)
-    await runQueue()
-    // No webhook made the cached row: the grant read the provider first, and the cache holds the credit.
-    expect(await balance(ada)).toBe(8)
-    deliver = true
-    fake.state.lagEvents = false
-    applyPendingEvents(fake.state, Date.now())
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      throw new Error(`fetch while the free plan starts: ${String(input)}`)
+    })
+    expect(await start(ada.userId)).toBe('started')
     await drain()
     expect(await balance(ada)).toBe(8)
   })
@@ -173,7 +166,7 @@ describe('welcome credits for accounts billed on their own', () => {
     const again = await asUser(t, { email: 'a.da+again@example.com', workspace: false })
     expect(await start(again.userId)).toBe('started')
     await drain()
-    expect(welcomeEvents(again.userId)).toEqual([])
-    expect(welcomeEvents(ada.userId)).toHaveLength(1)
+    expect(await welcomed(again.userId)).toBe(false)
+    expect(await welcomed(ada.userId)).toBe(true)
   })
 })

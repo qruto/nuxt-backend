@@ -270,7 +270,7 @@ export const invoiceFilesOf = query({
   },
 })
 
-const vMirrored = v.object({ externalId: v.string(), customerId: v.string(), name: v.string(), amount: v.number(), at: v.number() })
+const vMirrored = v.object({ externalId: v.string(), customerId: v.string(), meterId: v.string(), name: v.string(), amount: v.number(), at: v.number() })
 
 /** The spends the meter mirror has yet to send, oldest first. */
 export const unmirroredUsage = query({
@@ -278,7 +278,7 @@ export const unmirroredUsage = query({
   returns: v.array(vMirrored),
   handler: async (ctx, { limit }) => {
     const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).take(Math.min(Math.max(1, limit), 500))
-    return rows.map(({ externalId, customerId, name, amount, at }) => ({ externalId, customerId: customerId ?? '', name, amount, at }))
+    return rows.map(({ externalId, customerId, meterId, name, amount, at }) => ({ externalId, customerId: customerId ?? '', meterId, name, amount, at }))
   },
 })
 

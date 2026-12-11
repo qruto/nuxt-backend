@@ -31,8 +31,6 @@ function organization(productByKey: BillingOrganizationState['productByKey']): B
     customerEmailsOff: [],
     portal: { updatePlan: true, pause: false },
     benefitTypeByKey: {},
-    memberModel: true,
-    membersReadable: true,
     productByKey,
   }
 }

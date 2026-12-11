@@ -53,14 +53,14 @@ billing.catalog.ts ──billing sync──▶ Polar products, benefits, meters,
 1. **Declare.** `defineCatalog` in `backend/billing.catalog.ts` names the meters, plans, packs, features, quotas and promotions. A plan's credits and features become benefits of its products, which Polar grants every billing cycle. A pack's credits are granted once at purchase. See [Define and sync your catalog](/docs/build/billing/catalog).
 2. **Sync.** `npx nuxt-backend billing sync` creates what Polar is missing, never deletes, and never rewrites a price a customer holds. It writes the provider ids to `backend/billing.generated.ts`, so no id appears in your code, and provisions the `/billing/events` webhook endpoint with its secret.
 3. **Sell.** The server-rendered `/pricing` page lists the plans and packs with live prices. `useBilling().checkout()` opens Polar's checkout for a plan, `useCredits().topUp()` for a pack, and `portal()` the customer portal. The server decides what may be sold, to whom, with which trial and discount. See [Open checkout and the portal](/docs/build/billing/subscriptions/checkout).
-4. **Hear back.** Polar posts each order, subscription and benefit change to `/billing/events`. The package verifies the signature, drops a replay, refreshes the paying entity's cache, records the change on the [activity trail](/docs/build/billing/events#on-the-activity-trail), then runs your own handlers. See [React to billing events](/docs/build/billing/events).
+4. **Hear back.** Polar posts each order and subscription change to `/billing/events`. The package verifies the signature, drops a replay, brings the paying entity's records up to date, records the change on the [activity trail](/docs/build/billing/events#on-the-activity-trail), and then calls your `billing:event` hook. See [React to billing events](/docs/build/billing/events).
 5. **Gate and spend.** `useFeatures()` and `<Gate feature>` gate the UI. `billing.requireFeature`, the `withFeature` tier and `billing.requireQuota` enforce the same keys in your functions, and refuse with the plans that would allow the call. Server code spends credits with `spendCredits`, or reserves, runs and settles so a failed run costs nothing. See [Gate features by plan](/docs/build/billing/subscriptions/feature-gating) and [Spend credits in your functions](/docs/build/billing/credits/spending).
 
 ## Who pays
 
 By default the active workspace pays. Its members share one plan, one set of features and one credit balance. Its owner and admins are its billing managers: they check out, open the portal, and change or cancel the plan. Every other member reads the plan and spends the credits. Set `billTo: 'user'` and each account pays for itself instead, for a product people buy for themselves.
 
-Each billing entity is one Polar customer, keyed by the entity's id: a team customer named after a workspace, or an individual customer for a user. A workspace is never billed per member, and a plan never counts seats. See [Who pays](/docs/build/billing/setup#who-pays) and [Who may buy for a workspace](/docs/build/billing/setup#who-may-buy-for-a-workspace).
+Each billing entity is one Polar customer, keyed by the entity's id: a customer named after a workspace, with no members, or a customer for a user. Every billing manager of a workspace opens the same portal. A workspace is never billed per member, and a plan never counts seats. See [Who pays](/docs/build/billing/setup#who-pays) and [Who may buy for a workspace](/docs/build/billing/setup#who-may-buy-for-a-workspace).
 
 ## Who does what
 
@@ -68,8 +68,8 @@ Each billing entity is one Polar customer, keyed by the entity's id: a team cust
 |---|---|---|
 | Charges cards and collects tax as the merchant of record | Pushes the catalog and keeps it in line, reporting drift instead of rewriting | Declares the catalog and runs `billing sync` |
 | Hosts checkout and the customer portal | Decides on the server what a checkout may sell, with which trial, discount and return address | Places the pricing page, buttons and gates |
-| Grants plan and pack benefits each cycle: features, quotas, credits | Caches each entity's grants and balances, live, and checks them in one transaction with your writes | Names the features and quotas its functions enforce |
-| Keeps orders, invoices, refunds and usage events | Reads them live for `useOrders()` and `useUsage()`, and records usage when your code spends | Decides what costs credits, and how many |
+| Bills each cycle and posts what changed | Grants each plan's and pack's features, quotas and credits from the catalog, live, and checks them in one transaction with your writes | Names the features and quotas its functions enforce |
+| Issues invoices and refunds, and keeps usage meters | Keeps orders and usage in the deployment for `useOrders()` and `useUsage()`, settles spends in its credit ledger, and mirrors them to Polar's meter after | Decides what costs credits, and how many |
 | Sends receipts, renewal, trial and payment-failure emails | Sends only what no provider sends: the gift notice | Words the in-app messages through labels |
 | Counts discount redemptions and holds customers to a promotion's limits | Applies the right promotion at checkout and shows its real terms | Decides who qualifies for a server-only discount |
 
@@ -82,7 +82,7 @@ Polar is the source of truth, and the entitlement cache follows it through signe
 - **A webhook is slow.** Gates and balances read the last state Polar reported until the delivery arrives. A customer back from checkout doesn't wait: the return page reads their new plan from Polar once (`syncEntitlements`).
 - **A delivery fails.** Polar retries it, and the package drops a delivery it already processed, so a retry never applies twice. Polar disables an endpoint after 10 failed deliveries in a row and emails your organization. The delivery log and [Replay a webhook delivery](/docs/ship/operate/replay) show and resend what was missed.
 - **Polar is unreachable.** Checkout, the portal, plan changes and order history refuse as `unavailable`. Gates, quotas and reservations keep working from the cache.
-- **A spend can't be recorded.** `settleSpend` releases the reservation and throws, so the run is not charged. Call it again with the same reservation to charge it: Polar drops an event whose `externalId` it already has.
+- **Polar's meter can't take a spend.** The spend is already settled in the credit ledger, which is the record. The mirror sends it to Polar's meter later, keyed by its `externalId`, so a retry never counts twice. A spend Polar refuses for good is set aside, and `doctor` reports it as drift.
 - **The browser can't read the cache.** `useFeatures().has` says no and `<Gate>` hides the content: a gate closes rather than opens.
 
 ## From your machine to production

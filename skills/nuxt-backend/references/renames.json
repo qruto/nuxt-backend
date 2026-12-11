@@ -423,6 +423,341 @@
     {
       "release": "0.7.0",
       "kind": "export",
+      "from": "DiscountInput",
+      "to": "CatalogDiscount",
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a discount is declared in the catalog and pushed by `billing sync`; a provider without `discountApi` refuses it",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bDiscountInput\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.syncProducts",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "no products table: a deployment sells from the catalog and `billing.generated.ts`, so `billing sync` and a preview deploy run nothing on it",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.syncProducts\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "'license_key' | 'download' | 'repository' benefits",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "Polar's benefits outside the catalog (license keys, downloads, repository access) are no longer read or granted: the catalog says what a plan gives, on every provider; the activity kinds `billing.benefit_granted` and `billing.benefit_revoked` are gone with them",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\b(?:licenseKey|license_key|downloadables|github_repository)\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "BillingWebhookEventHandlers",
+      "to": "BackendHooks",
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "Polar's event handlers give way to the `billing:event` hook, which fires for every provider with a `BillingEvent` once the records hold the change",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bBillingWebhookEventHandlers\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "setupBilling({ events })",
+      "to": "BackendHooks",
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "no per-event handlers: the one pipeline reads every provider's events, and the `billing:event` hook hears each change",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bevents\\s*:\\s*\\{\\s*['\"](?:order|subscription|checkout|customer|refund|benefit)",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "billing.webhookEvents",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the pipeline keeps the records fresh by itself: nothing to spread into a handler map",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\.webhookEvents\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "setupBilling({ onUnknownEvent })",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "an event the pipeline does not read is answered `202` and logged as ignored in the delivery log; `billing sync` subscribes the endpoint to the events it reads and no others",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bonUnknownEvent\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "billing.discounts.create",
+      "to": "CatalogDiscount",
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a discount is declared in the catalog and pushed by `billing sync`; `discounts.list` and `discounts.remove` stay",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\.discounts\\.create\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "billing.reportCost",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "Polar's cost insights are no longer fed: a job's cost stays in the app's own records",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\breportCost\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "CostReport",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "went with `billing.reportCost`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bCostReport\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "a workspace's team customer",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a workspace is one customer at the provider, with no members: each of its billing managers opens the same portal, and nothing adopts an earlier customer by email",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "checkout({ customFields, requireBillingAddress })",
+      "to": "checkout({ prefill: { name, email } })",
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the provider's checkout asks for the billing address and its own fields; `prefill` keeps `email` everywhere and `name` where the checkout takes one (`capabilities.prefillName`), and drops `billingName`, `billingAddress`, `taxId` and `business`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\b(?:customFields|requireBillingAddress|billingAddress|billingName|taxId)\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend billing sync --json (products)",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the report has no `products` step: there is no products table to load",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "OnOwedCharge",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the ledger settles a job's charge itself, so no charge is ever owed: `onJobEnd`'s `charged` is final",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bOnOwedCharge\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "OwedCharge",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "went with `defineJobQueue({ onOwedCharge })`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bOwedCharge\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "vOwedCharge",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "went with `defineJobQueue({ onOwedCharge })`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bvOwedCharge\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "defineJobQueue({ onOwedCharge })",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the ledger settles a job's charge itself, so no charge is ever owed, retried or given up; the Queue tab's charge retry and the `job.charge_retried` activity kind are gone with it",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bonOwedCharge\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "JobOwed",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "read the job's `charged`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bJobOwed\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "JobEnd.owed",
+      "to": "JobEnd.charged",
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a charge either landed or the job failed before it",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bowed\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "settleSpend({ keepReservation })",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a settle that throws leaves its reservation to `releaseSpend`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bkeepReservation\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "analytics-metrics",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the `doctor` finding is gone: the Revenue view sums the records billing keeps, on every provider, so `BILLING_ACCESS_TOKEN` needs no `metrics:read` scope for it",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
       "from": "setupAuth",
       "to": "defineBackend({ auth })",
       "change": "removed",

@@ -768,47 +768,27 @@ export function planCreditUnits(grant: CatalogPlanCreditGrant, interval: Catalog
 }
 
 /**
- * The webhook event set `billing sync --webhook` subscribes the provider
- * endpoint to: the provider's full live catalog — the composed handler map
- * covers every one of these (logging, dedupe, consumer dispatch), and
- * anything newer lands in `onUnknownEvent` with a 202. Lives here —
- * dependency-free — so the CLI can import it without pulling Convex runtime
- * code. A unit test pins it against the runtime's refresh set.
+ * The webhook event set `billing sync --webhook` subscribes the Polar
+ * endpoint to: every event the billing pipeline reads, and nothing else,
+ * so no delivery arrives only to be ignored. Lives here, dependency-free,
+ * so the CLI can import it without pulling Convex runtime code. A unit
+ * test holds it to the Polar adapter's readers.
  */
 export const BILLING_WEBHOOK_PROVISION_EVENTS = [
-  'checkout.created',
-  'checkout.updated',
   'checkout.expired',
-  'customer.created',
-  'customer.updated',
   'customer.deleted',
-  'customer.state_changed',
-  'customer_seat.assigned',
-  'customer_seat.claimed',
-  'customer_seat.revoked',
-  'member.created',
-  'member.updated',
-  'member.deleted',
-  'order.created',
-  'order.updated',
   'order.paid',
+  'order.updated',
   'order.refunded',
+  'refund.created',
+  'refund.updated',
   'subscription.created',
   'subscription.updated',
   'subscription.active',
   'subscription.canceled',
   'subscription.uncanceled',
-  'subscription.revoked',
   'subscription.past_due',
-  'refund.created',
-  'refund.updated',
-  'product.created',
-  'product.updated',
-  'benefit.created',
-  'benefit.updated',
-  'benefit_grant.created',
-  'benefit_grant.cycled',
-  'benefit_grant.updated',
-  'benefit_grant.revoked',
-  'organization.updated',
+  'subscription.paused',
+  'subscription.resumed',
+  'subscription.revoked',
 ] as const

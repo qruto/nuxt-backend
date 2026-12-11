@@ -23,7 +23,8 @@
  *            log, inbox
  *   email    the email provider's component (sent emails and their events)
  *   polar    the billing provider's component (customers, products and
- *            subscriptions); refill products with `backend:syncProducts`
+ *            subscriptions); nothing reads it since 0.7, which sells from
+ *            the catalog and billing.generated.ts
  */
 
 import { execFileSync } from 'node:child_process'
@@ -132,9 +133,6 @@ async function main() {
     process.exit(1)
   }
   console.log('\nReset complete.')
-  if (scopes.includes('polar')) {
-    console.log(`Refill the plan catalog: npx convex run backend:syncProducts '{}'${prod ? ' --prod' : ''}`)
-  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) await main()

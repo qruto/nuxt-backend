@@ -41,6 +41,8 @@ export interface BillingCapabilities {
   catalog: boolean
   /** Whether one product can be priced in several currencies and the checkout can pick one. */
   currencies: boolean
+  /** Whether the checkout takes the buyer's name to prefill beside the email (`CheckoutInput.name`): Polar `customer_name`, Dodo `customer.name`. Stripe's and Creem's checkouts take an email only. */
+  prefillName: boolean
   /** Whether `customers.delete` exists: Polar (with `anonymize`) and Stripe. Dodo and Creem have no delete endpoint; an erasure records why the provider's copy stays. */
   erasure: boolean
   /** The day the column was last checked against the provider's docs or sandbox, `YYYY-MM-DD`. */
@@ -57,6 +59,8 @@ export interface CheckoutInput {
   customerId?: string
   /** Where the buyer lands after paying, already carrying the package's return id. Creem refuses a URL with a port: its adapter leaves the URL out and the product's default applies. */
   successUrl: string
+  /** The buyer's name, prefilled where `capabilities.prefillName`; the email is `entity.email`. Either is a default the buyer can change. */
+  name?: string
   /** A code the provider checks itself. */
   discountCode?: string
   /** The provider's discount id, from a discount of the catalog. */
@@ -143,8 +147,10 @@ export interface UsageRecord {
   /** The ledger entry's own id: the provider dedupes by it (Polar `external_id`, Stripe `identifier`, Dodo `event_id`). */
   id: string
   customerId: string
-  /** The meter's event name at the provider. */
+  /** The meter's event name at the provider: what its filter matches. */
   meter: string
+  /** Where a sum meter reads the units, `metadata[property]`; absent on a count meter, which counts events. */
+  property?: string
   units: number
   at: number
 }
@@ -281,10 +287,14 @@ export interface BillingProvider {
     upsert: (discount: { id?: string, key: string, code?: string, percent?: number, amount?: number, currency?: string, months?: number, productIds: string[] }) => Promise<{ id: string }>
     archive: (discountId: string) => Promise<void>
   }
+  /** Put a discount of the catalog on a subscription from its next payment, or take it off with `null`, where `capabilities.discounts` is `catalog`. */
+  applyDiscount?: (subscriptionId: string, discountId: string | null) => Promise<Subscription>
   /** The meter mirror, where `capabilities.meters`: one way, ledger to provider, deduped by each record's id. */
   readonly usage?: {
     ingest: (records: UsageRecord[]) => Promise<void>
   }
+  /** Send one webhook delivery again, by its id (the delivery's `webhook-id`), where the provider's API redelivers: Polar. */
+  redeliver?: (deliveryId: string) => Promise<void>
   /** A new webhook signing secret for an endpoint, where the provider's API makes one. The old one keeps verifying through `BILLING_WEBHOOK_SECRET`'s accept-list until it is removed. */
   rotateSecret?: (endpointId: string) => Promise<{ secret: string }>
 

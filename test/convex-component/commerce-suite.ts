@@ -55,7 +55,7 @@ export interface FakeEvent { type: string, object: Record<string, unknown> }
 
 /** What one provider's suite gives the shared flows. */
 export interface ProviderFixture {
-  name: 'stripe' | 'dodo' | 'creem'
+  name: 'polar' | 'stripe' | 'dodo' | 'creem'
   /** The path a checkout is created at, where it is not `checkouts` (Stripe's `checkout/sessions`). */
   checkoutPath?: string
   /** The catalog keys' provider ids: `pro`, `pro:year`, `basic:year` and `credits100`. */
@@ -170,7 +170,7 @@ export function stubApi(host: string, prefix: string, answer: (call: FakeCall, s
     const url = new URL(String(input))
     if (url.host !== host) throw new Error(`unexpected fetch to ${url.host}`)
     const key = new Headers(init.headers).get('idempotency-key') ?? undefined
-    const call: FakeCall = { method: init.method ?? 'GET', path: url.pathname.slice(prefix.length), query: url.searchParams, body: bodyOf(init.body), ...(key ? { key } : {}) }
+    const call: FakeCall = { method: init.method ?? 'GET', path: url.pathname.slice(prefix.length).replace(/\/$/, ''), query: url.searchParams, body: bodyOf(init.body), ...(key ? { key } : {}) }
     state.calls.push(call)
     return answer(call, state) ?? new Response(JSON.stringify({ code: 'NOT_FOUND' }), { status: 404 })
   })
@@ -186,8 +186,10 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
   const CHECKOUTS = fixture.checkoutPath ?? 'checkouts'
   /** Whether the provider pauses a subscription at all (Stripe's Managed Payments does not). */
   const pauses = BILLING_CAPABILITIES[fixture.name].pause !== 'none'
-  /** The order a refund call takes back: Dodo's `payment_id`, Stripe's `payment_intent`. */
-  const refundedOrder = (call: FakeCall) => call.body.payment_id ?? call.body.payment_intent
+  /** A pause as the provider takes one: until a date two months on where it pauses only until one (Polar), else until resumed. */
+  const pause = () => BILLING_CAPABILITIES[fixture.name].pause === 'until-date' ? { resumesAt: Date.now() + 60 * 24 * 3600 * 1000 } : {}
+  /** The order a refund call takes back: Dodo's `payment_id`, Stripe's `payment_intent`, Polar's `order_id`. */
+  const refundedOrder = (call: FakeCall) => call.body.payment_id ?? call.body.payment_intent ?? call.body.order_id
 
   /**
    * Deliver an event, the provider holding its object as it says first, and
@@ -295,7 +297,6 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
     built.heard?.splice(0)
     t = testApp()
     api = fixture.fake()
-    await t.action(internalFn('backend:syncProducts'), {})
   })
 
   afterEach(() => {
@@ -321,7 +322,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(fixture.checkoutOf(opened()[0]!)).toEqual({ productId: fixture.ids.pro, entityId: ada.workspaceId })
       expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids.pro, fixture.ids.credits100], origin: SITE, successUrl: `${SITE}/billing` }))).toMatchObject({ code: 'invalid_input', data: { field: 'productIds' } })
       // A discount of the catalog is the providers' whose capability says `'catalog'`; a code goes to any that takes codes.
-      expect(BILLING_CAPABILITIES[fixture.name].discounts).toBe('codes')
+      if (BILLING_CAPABILITIES[fixture.name].discounts === 'catalog') return
       expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [fixture.ids.pro], origin: SITE, successUrl: `${SITE}/billing`, discount: 'launch' }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
     })
 
@@ -344,7 +345,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       await open({ locale: 'fr' })
       expect(asked()).toHaveLength(2)
       // The plan checkout's renewal consent was kept as it was made: its subscription confirms it.
-      const checkoutId = { stripe: 'cs_1', dodo: 'cks_1', creem: 'ch_1' }[fixture.name]
+      const checkoutId = { polar: 'chk_1', stripe: 'cs_1', dodo: 'cks_1', creem: 'ch_1' }[fixture.name]
       expect(await t.mutation(components.backend.subscriptions.confirmConsent, { checkoutId, subscriptionId: 'sub_consent', at: Date.now() })).toBe(true)
     })
 
@@ -776,7 +777,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect((await current(ada))?.pendingChange).toMatchObject({ productId: fixture.ids.pro })
       // A later lifecycle call reads back the change the provider holds, and keeps it.
       if (pauses) {
-        await ada.action(fn<'action'>('backend:pauseSubscription'), {})
+        await ada.action(fn<'action'>('backend:pauseSubscription'), pause())
         expect((await current(ada))?.pendingChange).toMatchObject({ productId: fixture.ids.pro })
       }
       // Taken back at the provider, and gone from the plan as the next delivery says too.
@@ -839,9 +840,17 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(orders.items.find(order => order.id === 'order_plan_2')?.productId).toBe(fixture.ids.pro)
     })
 
-    test('refuses a pause with a resume date, which no adapter can schedule', async () => {
+    test(BILLING_CAPABILITIES[fixture.name].pause === 'until-date' ? 'pauses until the date asked, and refuses a pause with none' : 'refuses a pause with a resume date, which the provider cannot schedule', async () => {
       const { ada } = await subscribedAda()
-      expect(await refusal(ada.action(fn<'action'>('backend:pauseSubscription'), { resumesAt: Date.now() + 60 * 24 * 3600 * 1000 }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+      const resumesAt = Date.now() + 60 * 24 * 3600 * 1000
+      const dated = refusal(ada.action(fn<'action'>('backend:pauseSubscription'), { resumesAt }))
+      if (BILLING_CAPABILITIES[fixture.name].pause !== 'until-date') {
+        expect(await dated).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+        return
+      }
+      expect(await dated).toBeNull()
+      expect(api.calls.filter(fixture.lifecycle.pause).at(-1)?.body).toMatchObject({ resumes_at: new Date(resumesAt).toISOString() })
+      expect(await refusal(ada.action(fn<'action'>('backend:pauseSubscription'), {}))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
     })
 
     test('opens a gift of a pack where the checkout can keep codes off, and refuses one on Creem, whose page always takes a code', async () => {
@@ -946,14 +955,18 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
           // A new cancellation is a new refund: under the key the provider refused it would answer that refusal again.
           delete api.objects.refundAnswer
           await ada.action(fn<'action'>('backend:cancelGift'), { giftId })
-          expect(new Set(giftRefunds().map(call => call.key)).size).toBe(3)
-          expect(giftRefunds().every(call => refundedOrder(call) === 'pi_gift' && call.body.amount === undefined)).toBe(true)
+          // Polar takes no idempotency key: nothing to vary there.
+          if (fixture.name !== 'polar') expect(new Set(giftRefunds().map(call => call.key)).size).toBe(3)
+          else expect(giftRefunds()).toHaveLength(3)
+          // The whole order: no amount, or on Polar, whose API needs one, the order's refundable amount.
+          expect(giftRefunds().every(call => refundedOrder(call) === 'pi_gift' && call.body.amount === (fixture.name === 'polar' ? 500 : undefined))).toBe(true)
           expect(await sentGifts(ada)).toMatchObject([{ id: giftId, status: 'refunded' }])
           // It went through, the ledger took it off the order, and the customer's bank returned it: the gift stays cancelled, as its sender asked.
           const before = logged('billing.gift_refund_failed')
           const refund = events.refund('pi_gift', 'refund_gift')
           await deliver(refund)
-          await deliver({ type: 'refund.failed', object: { ...refund.object, status: 'failed' } })
+          // Polar says so as the refund's update, a change of its own (`modified_at`).
+          await deliver(fixture.name === 'polar' ? { type: 'refund.updated', object: { ...refund.object, status: 'failed', modified_at: new Date(Date.now() + 1000).toISOString() } } : { type: 'refund.failed', object: { ...refund.object, status: 'failed' } })
           expect(await sentGifts(ada)).toMatchObject([{ id: giftId, status: 'refunded' }])
           expect(logged('billing.gift_refund_failed')).toBe(before + 1)
           const recipient = await asUser(t, { email: RECIPIENT })
@@ -1035,7 +1048,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       await ada.action(fn<'action'>('backend:uncancelSubscription'), {})
       expect(api.calls.some(fixture.lifecycle.uncancel)).toBe(true)
       if (pauses) {
-        await ada.action(fn<'action'>('backend:pauseSubscription'), {})
+        await ada.action(fn<'action'>('backend:pauseSubscription'), pause())
         expect(api.calls.some(fixture.lifecycle.pause)).toBe(true)
       }
       else {
@@ -1056,7 +1069,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       try {
         const { ada, subscription } = await subscribedAda()
         const id = String(subscription.id ?? subscription.subscription_id)
-        await ada.action(fn<'action'>('backend:pauseSubscription'), {})
+        await ada.action(fn<'action'>('backend:pauseSubscription'), pause())
         expect((await deliver(events.updated(api.subscriptions[id]!))).status).toBe(200)
         expect((await current(ada))?.status).toBe('paused')
         expect((await features(ada))?.plans).toEqual([fixture.ids.pro])
@@ -1475,7 +1488,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         const { ada, subscription } = await subscribedAda()
         expect(await credits(ada)).toBe(400)
         const id = String(subscription.id ?? subscription.subscription_id)
-        await ada.action(fn<'action'>('backend:pauseSubscription'), {})
+        await ada.action(fn<'action'>('backend:pauseSubscription'), pause())
         expect((await deliver(events.updated(api.subscriptions[id]!))).status).toBe(200)
         // Past the paid period, still in January: the free plan's January was granted already, so only the lapse can end the plan's credits.
         vi.setSystemTime(Date.UTC(2027, 0, 31, 12))

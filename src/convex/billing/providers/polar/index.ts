@@ -129,10 +129,11 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         body: {
           products: [input.productId],
           // The customer when the app knows one; else the entity's id, which Polar makes the new customer's external id.
-          ...(input.customerId ? { customer_id: input.customerId } : { external_customer_id: input.entity.id, customer_email: input.entity.email }),
+          ...(input.customerId ? { customer_id: input.customerId } : { external_customer_id: input.entity.id, customer_email: input.entity.email, customer_name: input.name }),
           success_url: input.successUrl,
           discount_id: input.discountId,
-          allow_discount_codes: input.allowDiscountCodes ?? true,
+          // A code applied up front needs codes allowed on the session it is applied to.
+          allow_discount_codes: input.discountCode ? true : input.allowDiscountCodes ?? true,
           ...(input.trialDays ? { allow_trial: true, trial_interval: 'day', trial_interval_count: input.trialDays } : { allow_trial: false }),
           currency: input.currency,
           locale: input.locale,
@@ -182,6 +183,10 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       return patchSubscription('pause', subscriptionId, { pause_at_period_end: true, resumes_at: new Date(options.until).toISOString() })
     },
     resumeSubscription: subscriptionId => patchSubscription('resume', subscriptionId, { resume: true }),
+    redeliver: async (deliveryId) => {
+      await call('webhook redelivery', { method: 'POST', path: `webhooks/events/${id(deliveryId)}/redeliver` })
+    },
+    applyDiscount: (subscriptionId, discountId) => patchSubscription('discount change', subscriptionId, { discount_id: discountId }),
     refundOrder: async ({ orderId, amount, reason }) => {
       // Polar refunds an amount before tax and adds the tax itself; the package's amounts include it.
       const order = await getOrder(orderId)
@@ -267,7 +272,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         await call('usage report', {
           method: 'POST',
           path: 'events/ingest',
-          body: { events: records.map(record => ({ name: record.meter, customer_id: record.customerId, external_id: record.id, timestamp: new Date(record.at).toISOString(), metadata: { units: record.units } })) },
+          body: { events: records.map(record => ({ name: record.meter, customer_id: record.customerId, external_id: record.id, timestamp: new Date(record.at).toISOString(), metadata: record.property ? { [record.property]: record.units } : {} })) },
         })
       },
     },

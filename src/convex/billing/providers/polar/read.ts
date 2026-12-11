@@ -246,6 +246,9 @@ const READERS: Readonly<Record<string, Read>> = {
   },
 }
 
+/** The Polar events the billing pipeline reads; every other one is logged and ignored. */
+export const POLAR_READ_EVENTS: readonly string[] = Object.keys(READERS)
+
 /** The events the endpoint subscribes to: every one {@link polarEvent} reads as more than `ignored`. */
 export const POLAR_WEBHOOK_EVENTS: readonly string[] = Object.keys(READERS)
 

@@ -1597,7 +1597,7 @@ describe('the Analytics tab', () => {
     return wrapper
   }
 
-  it('shows the provider\'s figures, a chart per series, the reasons people left and usage per meter', async () => {
+  it('shows the records\' figures, a chart per series, the reasons people left and usage per meter', async () => {
     const wrapper = await analyticsTab(report())
     // One view: the tab is the Revenue view, with no switch.
     expect(wrapper.find('[data-admin="analytics-views"]').exists()).toBe(false)
@@ -1623,7 +1623,7 @@ describe('the Analytics tab', () => {
     expect(reasons.find(row => row.attributes('data-reason') === 'unused')!.text()).toBe('Not using it enough1')
     expect(wrapper.find('[data-admin="revenue-save-offers"]').text()).toBe('1 of 3 save offers accepted')
     expect(wrapper.find('[data-admin="revenue-conversion"]').text()).toBe('75% of checkouts completed')
-    expect(wrapper.find('[data-admin="revenue-no-costs"]').text()).toBe('Margin reads as revenue alone until usage events carry a cost.')
+    expect(wrapper.find('[data-admin="revenue-no-costs"]').text()).toBe('The records hold no costs, so costs and margin stay empty.')
     wrapper.unmount()
   })
 

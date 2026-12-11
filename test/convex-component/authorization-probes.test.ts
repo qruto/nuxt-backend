@@ -10,13 +10,15 @@ import { setupBilling } from 'nuxt-backend/billing'
 import { setupEmail } from '#hub/email'
 import type { Backend } from 'nuxt-backend/server'
 import { confirmationToken, unsubscribeToken } from '../../src/convex/email/preferences/rules'
-import { products as catalog } from '../fixtures/registration/backend/billing.generated'
+import catalog from '../fixtures/registration/backend/billing.catalog'
+import { products } from '../fixtures/registration/backend/billing.generated'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/core/sensitive-actions'
 import { sha256Hex } from '../../src/convex/core/tokens'
 import { billingPolicies } from './authorization-policies/billing'
 import { CALLERS, type InputRule, OPT_IN_POLICIES, type Policy, POLICIES, type Probe, refusingRule } from './authorization-policies'
 import { GAPS } from './authorization-gaps'
 import { registrationBackend } from '../helpers/registration-backend'
+import { seedOrder, seedRecordCustomer, seedSubscription } from '../helpers/billing-records'
 
 // Every public function of the scaffold an app gets, called the way an
 // attacker would: signed out, as someone else, as someone who no longer
@@ -84,7 +86,8 @@ const SITE = 'http://localhost:3000'
 // so it names its ids itself.
 vi.mock('../fixtures/registration/backend/billing.generated', () => ({
   products: { sandbox: { polar: {
-    products: { pro: 'prod_probe', team: 'prod_probe_team', credits500: 'prod_probe_pack' },
+    products: { pro: 'prod_probe', starter: 'prod_probe_starter', credits500: 'prod_probe_pack' },
+    plans: { pro: { month: 'prod_probe' }, starter: { month: 'prod_probe_starter' } },
     packs: ['credits500'],
     gifts: { credits500: 'prod_probe_pack_gift' },
     // A discount only the server applies, for the pack the probes buy: a client may not name it.
@@ -184,7 +187,7 @@ const components = componentsGeneric() as unknown as Record<string, Record<strin
 const FOREIGN = 'https://attacker.example/landing'
 const PRODUCT = 'prod_probe'
 // The plan a plan change switches to: the subscription is already on PRODUCT.
-const OTHER_PLAN = 'prod_probe_team'
+const OTHER_PLAN = 'prod_probe_starter'
 const OFF_CATALOG = 'prod_off_catalog'
 const CUSTOMER = 'cus_probe'
 
@@ -235,41 +238,29 @@ async function sentTo(t: App, send: FunctionReference<'mutation', 'internal'>, t
  */
 async function seedOwned(t: App, principal: TestUser, entityId = principal.workspaceId): Promise<Owned> {
   const { adapter, email, gifts, billing } = components.backend!
-  const { lib } = components.polar!
   const now = Date.now()
-  const iso = new Date(now).toISOString()
   const session = await run<{ _id: string }>(t, adapter!.create!, {
     input: { model: 'session', data: { userId: principal.userId, token: `probe-device-${principal.userId}`, createdAt: now, updatedAt: now, expiresAt: now + 86_400_000 } },
   })
   const emailId = await sentTo(t, email!.send!, principal.email)
   const giftId = await run<string>(t, gifts!.create!, { recipientEmail: principal.email, purchaserUserId: 'purchaser', pack: PACK, productIds: ['prod_probe_pack'], giftProductId: 'prod_probe_pack_gift' })
   await run(t, gifts!.markPaid!, { giftId, billingOrderId: 'order_gift_probe' })
-  await run(t, gifts!.setDiscount!, { giftId, discountId: 'disc_probe' })
   const sentGiftId = await run<string>(t, gifts!.create!, { recipientEmail: 'friend@example.com', purchaserUserId: principal.userId, pack: PACK, productIds: ['prod_probe_pack'], giftProductId: 'prod_probe_pack_gift' })
   await run(t, gifts!.markPaid!, { giftId: sentGiftId, billingOrderId: 'order_sent_gift_probe' })
-  await run(t, gifts!.setDiscount!, { giftId: sentGiftId, discountId: 'disc_sent_probe' })
-  // The catalog's products, as `billing sync` loads them: two plans and a pack.
-  for (const [id, name, recurring] of [[PRODUCT, 'Pro', true], [OTHER_PLAN, 'Team', true], ['prod_probe_pack', '500 credits', false]] as const) {
-    await run(t, lib!.createProduct!, {
-      product: { id, createdAt: iso, modifiedAt: null, name, description: null, recurringInterval: recurring ? 'month' : null, isRecurring: recurring, isArchived: false, organizationId: 'org_probe', prices: [], medias: [] },
-    })
-  }
   if (entityId) {
-    await run(t, lib!.insertCustomer!, { id: CUSTOMER, userId: entityId })
-    await run(t, lib!.createSubscription!, {
-      subscription: {
-        id: 'sub_probe', customerId: CUSTOMER, createdAt: iso, modifiedAt: null, amount: 1000, currency: 'usd', recurringInterval: 'month', status: 'active',
-        // Set to end, so its owner may uncancel it (and revoke it, below).
-        currentPeriodStart: iso, currentPeriodEnd: null, cancelAtPeriodEnd: true, startedAt: iso, endedAt: null, productId: PRODUCT, checkoutId: null, metadata: {},
-      },
+    await seedRecordCustomer(t, entityId, CUSTOMER)
+    await seedSubscription(t, entityId, {
+      subscriptionId: 'sub_probe', customerId: CUSTOMER, productId: PRODUCT,
+      // Set to end, so its owner may uncancel it (and revoke it, below).
+      cancelAtPeriodEnd: true,
+      // A plan change scheduled for the period's end, which its owner may cancel.
+      pendingChange: { productId: OTHER_PLAN, appliesAt: now + 86_400_000 },
     })
+    // A paid order of the pack, for the invoice and the refund.
+    await seedOrder(t, entityId, { orderId: 'order_probe', customerId: CUSTOMER, productId: 'prod_probe_pack' })
     await run(t, billing!.upsert!, {
       userId: entityId, customerId: CUSTOMER, activeProductIds: [PRODUCT], benefits: [],
       meters: [{ meterId: 'meter_probe', consumedUnits: 0, creditedUnits: 10, balance: 10 }],
-    })
-    // A plan change scheduled for the period's end, which its owner may cancel.
-    await run(t, billing!.recordSubscriptionChange!, {
-      subscriptionId: 'sub_probe', userId: entityId, pendingChange: { productId: OTHER_PLAN, appliesAt: now + 86_400_000 }, resumesAt: null, modifiedAt: now,
     })
   }
   const streamId = await run<string>(t, components.persistentTextStreaming!.lib!.createStream!, {})
@@ -281,15 +272,8 @@ async function seedOwned(t: App, principal: TestUser, entityId = principal.works
  * rather than the free plan's `null`, which reads like a refusal.
  */
 async function seedOtherPlan(t: App, entityId: string): Promise<void> {
-  const { lib } = components.polar!
-  const iso = new Date().toISOString()
-  await run(t, lib!.insertCustomer!, { id: 'cus_other', userId: entityId })
-  await run(t, lib!.createSubscription!, {
-    subscription: {
-      id: 'sub_other', customerId: 'cus_other', createdAt: iso, modifiedAt: null, amount: 1000, currency: 'usd', recurringInterval: 'month', status: 'active',
-      currentPeriodStart: iso, currentPeriodEnd: null, cancelAtPeriodEnd: false, startedAt: iso, endedAt: null, productId: PRODUCT, checkoutId: null, metadata: {},
-    },
-  })
+  await seedRecordCustomer(t, entityId, 'cus_other')
+  await seedSubscription(t, entityId, { subscriptionId: 'sub_other', customerId: 'cus_other', productId: PRODUCT })
 }
 
 /**
@@ -828,7 +812,7 @@ describe.each(SANDBOX_ADMIN)('%s on a sandbox', (path, policy, surface) => {
 // account banned since its token was minted — refused by every billing
 // function, the gifts included.
 const userComponents = componentsGeneric()
-const userBilling = setupBilling(userComponents as never, { email: setupEmail(userComponents as never), billTo: 'user', products: catalog })
+const userBilling = setupBilling(userComponents as never, { email: setupEmail(userComponents as never), billTo: 'user', catalog, products })
 const userBillingApp = defineBackendTestApp(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve({ ...userBilling.api }),
@@ -880,7 +864,8 @@ describe.each(USER_BILLING)('%s with billTo: \'user\'', (path, policy) => {
 // a plain member or a former one its payer.
 const olderResolver = setupBilling(userComponents as never, {
   email: setupEmail(userComponents as never),
-  products: catalog,
+  catalog,
+  products,
   resolveEntity: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity() as { activeOrganizationId?: string } | null
     return identity?.activeOrganizationId ? { userId: identity.activeOrganizationId, email: '' } : null

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { adapterBillingFindings, adapterIdFindings, adapterProductKeys, adapterProviderOf, polarIdFindings } from '../../src/cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../src/cli/billing/launch'
-import { runDoctorChecks } from '../../src/doctor'
+import { billingCatalogFindings, runDoctorChecks } from '../../src/doctor'
 import type { BillingCatalog } from '#hub/catalog'
 
 // Doctor on Stripe, Dodo and Creem: the catalog against billing.generated.ts,
@@ -171,5 +171,26 @@ describe('doctor --prod on an adapter provider', () => {
     expect(ids).toEqual([expect.objectContaining({ status: 'fail' })])
     expect(ids[0]!.message).toMatch(/no production id for studio:year, credits100/)
     expect((await run(root, 'unset')).find(entry => entry.id === 'billing-adapter-ids')).toBeUndefined()
+  })
+})
+
+describe('billing set up with no catalog', () => {
+  /** An app with a backend folder and no billing.catalog.ts. */
+  const bare = (): string => {
+    const root = mkdtempSync(join(tmpdir(), 'adapter-doctor-'))
+    roots.push(root)
+    writeFileSync(join(root, 'convex.json'), JSON.stringify({ functions: 'backend/' }))
+    mkdirSync(join(root, 'backend'))
+    return root
+  }
+
+  it('warns that nothing is for sale once a provider is set up, and says nothing of an app that bills nothing', async () => {
+    const root = bare()
+    for (const env of [{ BILLING_ACCESS_TOKEN: 'sk_test_1', BILLING_PROVIDER: 'stripe' }, { BILLING_ACCESS_TOKEN: 'polar_oat_1' }, { BILLING_PROVIDER: 'dodo' }]) {
+      const findings = await billingCatalogFindings(root, env)
+      expect(findings, JSON.stringify(env)).toEqual([expect.objectContaining({ id: 'billing-catalog-missing', status: 'warn', message: expect.stringContaining('nothing is for sale') })])
+    }
+    expect(await billingCatalogFindings(root, { BILLING_ACCESS_TOKEN: undefined }, { deployed: Promise.resolve(['BILLING_ACCESS_TOKEN']) })).toEqual([expect.objectContaining({ id: 'billing-catalog-missing' })])
+    expect(await billingCatalogFindings(root, {})).toEqual([])
   })
 })

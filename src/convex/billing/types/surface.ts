@@ -1,6 +1,6 @@
-import type { Polar } from '@convex-dev/polar'
 import type { actionGeneric, Auth, internalActionGeneric, queryGeneric, RegisteredAction, RegisteredQuery, Scheduler } from 'convex/server'
 import type { CancellationReason, ProviderSubscription, RunQueryCtx, RunWriteCtx } from './base.js'
+import type { ProductView } from '../reads.js'
 import type { BillingLaunch } from '../launch.js'
 import type { RecordBillingEvent } from '../activity.js'
 import type { CancelFlowState, CancelOutcome, BillingConsole, WithdrawalPeriod } from './lifecycle.js'
@@ -23,8 +23,8 @@ import type {
   UsageEvent,
   UsageHistoryOptions,
 } from './options.js'
-import type { CostReport, CustomerEntitlements, Pricing, QuotaUsage, RefundCreditsEvent, SpendCreditsEvent, SpendReservation } from './records.js'
-import type { BillingAccessRule, BillingEntity, BillingEntityCtx, BillingWebhookEventHandlers } from './setup.js'
+import type { CustomerEntitlements, Pricing, QuotaUsage, RefundCreditsEvent, SpendCreditsEvent, SpendReservation } from './records.js'
+import type { BillingAccessRule, BillingEntity, BillingEntityCtx } from './setup.js'
 
 // What `setupBilling` returns.
 
@@ -79,7 +79,9 @@ export interface Billing {
    * - `listAllSubscriptions` resolves the billing entity like the reactive
    *   reads do: `null` instead of a throw for claimless callers.
    */
-  api: Pick<ReturnType<Polar['api']>, 'getConfiguredProducts'> & {
+  api: {
+    /** The catalog's products by their key in `products`, as the code serves them. */
+    getConfiguredProducts: RegisteredQuery<'public', Record<string, never>, Promise<Record<string, ProductView | undefined>>>
     getPricing: RegisteredQuery<'public', { currency?: string, discount?: string }, Promise<Pricing>>
     listAllSubscriptions: ReturnType<typeof queryGeneric>
     giftCheckout: ReturnType<typeof actionGeneric>
@@ -87,9 +89,7 @@ export interface Billing {
     generateCustomerPortalUrl: RegisteredAction<'public', { returnUrl?: string }, Promise<{ url: string }>>
     // Then the reactive current-subscription, feature-gating and
     // credit-balance queries, `syncEntitlements` to refresh the cache after
-    // checkout or a top-up, the internal `syncProducts` that pulls the
-    // provider's product catalog into the products table (webhooks keep it
-    // fresh afterwards), the gifts, the lifecycle and the history.
+    // checkout or a top-up, the gifts, the lifecycle and the history.
     getCurrentSubscription: ReturnType<typeof queryGeneric>
     getFeatures: ReturnType<typeof queryGeneric>
     getCredits: ReturnType<typeof queryGeneric>
@@ -101,8 +101,6 @@ export interface Billing {
      */
     getBillingAccess: ReturnType<typeof queryGeneric>
     syncEntitlements: ReturnType<typeof actionGeneric>
-    /** Ops-only (internal): `npx convex run billing:syncProducts`. */
-    syncProducts: ReturnType<typeof internalActionGeneric>
     /**
      * Internal: put one billing entity on the catalog's free plan
      * (`{ entityId }`), once — what the free plan's queue runs. Without an
@@ -140,11 +138,11 @@ export interface Billing {
      */
     runGiftSweep: ReturnType<typeof internalActionGeneric>
     /**
-     * Internal: the billing outbox's runner. On Stripe, Dodo and Creem the
-     * pipeline's mutation schedules it by its handle after a delivery that
-     * owes the app something (the activity trail, an email, a gift, the
-     * `billing:event` hook); it reschedules itself while effects are due.
-     * On Polar it finds nothing to run.
+     * Internal: the billing outbox's runner. The pipeline's mutation
+     * schedules it by its handle after a delivery that owes the app
+     * something (the activity trail, an email, a gift, the `billing:event`
+     * hook), and a settled spend to mirror to the provider's meter; it
+     * reschedules itself while effects are due.
      */
     runBillingEffects: ReturnType<typeof internalActionGeneric>
     /**
@@ -197,12 +195,6 @@ export interface Billing {
      */
     getRevenue: RegisteredAction<'public', { since: number, until?: number, interval?: RevenueInterval }, Promise<RevenueReport>>
   }
-  /**
-   * Typed billing webhook handlers for `registerBackendRoutes` (mounted at
-   * `/billing/events`) that keep the reactive cache fresh (subscriptions,
-   * benefit grants, credit balances) and fulfil paid gifts.
-   */
-  webhookEvents: BillingWebhookEventHandlers
   /**
    * The guarded `/billing/events` endpoint `registerBackendRoutes` mounts:
    * fail-closed (503 while the secret is unset, 413 over the size cap,
@@ -265,16 +257,19 @@ export interface Billing {
    * `billTo`) resolves from the caller's identity; pass `userId` to spend for
    * a specific entity. With a configured `meter` (or raw `meterId`), the
    * spend reserves against the cached balance atomically (strictly prepaid —
-   * two concurrent spends can never both pass), ingests the provider event,
-   * then settles; a failed run releases the reservation and consumes nothing.
+   * two concurrent spends can never both pass), then settles in the
+   * deployment's credit ledger, which is the record of the spend. Where the
+   * provider meters usage, the ledger mirrors the spend to its meter later,
+   * one way, keyed by `externalId`: nothing waits on the provider. A failed
+   * run releases the reservation and consumes nothing.
    */
   spendCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsEvent) => Promise<void>
   /**
-   * Give credits back on a **sum** meter (compensating negative-value event +
-   * optimistic cache re-credit). Count meters cannot be refunded. The cache
-   * holds the credit for five minutes, through any read of the provider that
-   * does not count the event yet; a second refund under the same
-   * `externalId` is dropped by the provider and credits the cache once.
+   * Give credits back on a **sum** meter: a grant in the deployment's credit
+   * ledger, which the balance counts at once. Count meters cannot be
+   * refunded. A second refund under the same `externalId` grants nothing.
+   * Nothing is sent to the provider's meter, which keeps the spend the
+   * ledger mirrored.
    */
   refundCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: RefundCreditsEvent) => Promise<void>
   /**
@@ -289,24 +284,15 @@ export interface Billing {
    */
   reserveCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsEvent & { allowRefresh?: boolean, hold?: number }) => Promise<SpendReservation>
   /**
-   * Ingest the provider event for a reservation and finalize the spend. A
-   * refused event releases the reservation and rethrows; with
-   * `keepReservation`, it keeps what the settle would have charged held
-   * instead, under the same id, and lets only the rest go, in one
-   * transaction, for a caller that tries the settle again under the same
-   * key: let it go with {@link Billing.releaseSpend} once you stop trying.
+   * Finalize the spend in the deployment's own credit ledger, at
+   * `finalAmount` when given (never above the reservation), and record its
+   * usage. Where the provider meters usage, the ledger mirrors it to the
+   * provider's meter later, one way, keyed by the reservation's
+   * `externalId`. Settling at `0` hands the reservation back.
    */
-  settleSpend: (ctx: RunWriteCtx, reservation: SpendReservation, options?: { name?: string, metadata?: Record<string, string | number | boolean>, timestamp?: Date, finalAmount?: number, keepReservation?: boolean }) => Promise<void>
+  settleSpend: (ctx: RunWriteCtx, reservation: SpendReservation, options?: { name?: string, metadata?: Record<string, string | number | boolean>, timestamp?: Date, finalAmount?: number }) => Promise<void>
   /** Undo a reservation whose work failed — nothing is charged. */
   releaseSpend: (ctx: RunWriteCtx, reservation: SpendReservation) => Promise<void>
-  /**
-   * Send what some work cost you to the billing provider's cost insights:
-   * one event for the billing entity, with the cost in US cents (sub-cent
-   * precision kept) and the model and tokens it used, as a child of the
-   * charge it belongs to (`parentId`, that charge's `externalId`). It
-   * moves no credits. The job queue sends one per finished job.
-   */
-  reportCost: (ctx: RunWriteCtx, event: CostReport) => Promise<void>
   /**
    * Resolve the caller's billing entity the way every billing function does:
    * `setupBilling`'s `resolveEntity` when given, else identity claims — the
@@ -432,7 +418,7 @@ export interface Billing {
    * `invalid_input` (field `feature`). The `withFeature(key)` tier of
    * `createFunctions` runs it for a whole function.
    *
-   * @guarantee Reads the entitlement cache and the products table only: no provider call, on any path.
+   * @guarantee Reads the entitlement cache and the catalog only: no provider call, on any path.
    * @guarantee A caller who may not read the entity's billing is refused for that, never as `feature_required`.
    *
    * @example
@@ -492,7 +478,7 @@ export interface Billing {
    * above zero is `invalid_input`.
    *
    * @experimental
-   * @guarantee Reads the entitlement cache, the products table and the counter only: no provider call.
+   * @guarantee Reads the entitlement cache, the catalog and the counter only: no provider call.
    * @guarantee Counts nothing on a refusal, and a limit is never overshot by calls at once.
    *
    * @example
@@ -550,9 +536,9 @@ export interface Billing {
    * the account (its personal workspace and any it was the only member
    * of, or the account itself with `billTo: 'user'`) is deleted and
    * anonymized at the provider, which keeps its orders for its books, and
-   * its quota counts and cache are forgotten; in a workspace the account
-   * leaves, only its member of the team customer is removed. Safe to run
-   * again: a customer or a member already gone is fine.
+   * its quota counts and cache are forgotten. A workspace the account
+   * leaves keeps its customer, which has no members. Safe to run again: a
+   * customer already gone is fine.
    */
   forgetAccount: AccountBillingErasure
   /**
@@ -654,10 +640,9 @@ export interface Billing {
    */
   getInvoiceUrl: (ctx: RunWriteCtx & { auth?: Auth }, orderId: string) => Promise<{ url: string } | null>
   /**
-   * The billing entity's metered consumption history, read **live** from the
-   * provider's events API. There is no local usage ledger by design: the
-   * events this package ingests when it spends credits *are* the record, and
-   * the provider bills from them. `null` when no access token is configured.
+   * The billing entity's metered consumption history, read from the
+   * deployment's credit ledger: each spend it settled. The ledger is the
+   * record; the provider's meter receives a one-way mirror of it.
    */
   getUsageHistory: (ctx: RunWriteCtx & { auth?: Auth }, options?: UsageHistoryOptions) => Promise<BillingPage<UsageEvent> | null>
   /**
@@ -665,10 +650,8 @@ export interface Billing {
    * ({@link SetupBillingConfig}). Omit `amount` to refund whatever
    * is still refundable.
    *
-   * Credits are **not** reversed here: meter credits come from the provider's
-   * own benefit grants, so the refund's `order.refunded` webhook is what
-   * reverses them. This package only drops the entity's in-flight spend
-   * reservations and re-reads the provider's balance.
+   * Credits are **not** reversed here: the refund's delivery, through the
+   * billing pipeline, records it and takes the order's credits back.
    */
   refundOrder: (ctx: RunWriteCtx & { auth?: Auth }, options: RefundOrderOptions) => Promise<RefundRecord>
 }

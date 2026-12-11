@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { getBackendError } from '#hub/errors'
-import { createCatalogDiscounts, offerOf, promotionOf, refusedDiscount } from '../../src/convex/billing/discounts'
+import { createCatalogDiscounts, offerOf, promotionOf } from '../../src/convex/billing/discounts'
 import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
 import type { BillingCatalogDiscount } from '#hub/billing-records'
 
@@ -28,15 +28,6 @@ describe('offerOf', () => {
     expect(offerOf(flat({ usd: 500 }), 2000, 'eur')).toBeUndefined()
     expect(offerOf(percent(0), 2900, 'usd')).toBeUndefined()
     expect(offerOf(percent(20), 0, 'usd')).toBeUndefined()
-  })
-})
-
-describe('refusedDiscount', () => {
-  it('is a provider refusal that names the discount, and no other', () => {
-    expect(refusedDiscount({ detail: [{ loc: ['body', 'discount_id'], msg: 'Discount has ended' }] })).toBe(true)
-    expect(refusedDiscount({ detail: [{ loc: ['body', 'products'] }, { loc: 'discount_id' }] })).toBe(false)
-    expect(refusedDiscount({ detail: 'Discount has ended' })).toBe(false)
-    expect(refusedDiscount(null)).toBe(false)
   })
 })
 

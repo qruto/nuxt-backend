@@ -147,7 +147,6 @@
     "syncEmail",
     "syncEntitlements",
     "syncInbound",
-    "syncProducts",
     "uncancelSubscription",
     "unsubscribeAllTopics",
     "unsubscribeByLink",

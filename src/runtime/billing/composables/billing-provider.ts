@@ -77,8 +77,6 @@ export function createCheckout(billing: BillingApi) {
       locale: opts.locale,
       currency: opts.currency,
       prefill: opts.prefill,
-      customFields: opts.customFields,
-      requireBillingAddress: opts.requireBillingAddress,
       allowDiscountCodes: opts.allowDiscountCodes,
       discountCode: opts.discountCode,
       discount: opts.discount,

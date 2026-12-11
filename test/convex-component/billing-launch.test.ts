@@ -9,7 +9,8 @@ import { registrationBackend } from '../helpers/registration-backend'
 
 // Billing not launched yet: a production deployment with no provider token
 // (the provider's account review comes after early access), through the
-// scaffold an app gets. The pricing answers `launched: false`, and every
+// scaffold an app gets. The pricing shows the catalog's plans and packs,
+// read from the code, and answers `launched: false`; every
 // sale (a checkout, a gift checkout) is refused as `unavailable`, reason
 // `not_launched`, before anything reaches the provider.
 
@@ -59,9 +60,12 @@ describe('billing not launched on production', () => {
     expect(billing.launch).toEqual({ launched: false, reason: 'no_access_token' })
   })
 
-  test('the pricing answers launched: false, for anyone', async () => {
+  test('the pricing shows the catalog and answers launched: false, for anyone', async () => {
     const t = testApp()
-    expect(await t.query(fn<'query'>('backend:getPricing'), {}) as Pricing).toMatchObject({ plans: [], packs: [], launched: false })
+    const pricing = await t.query(fn<'query'>('backend:getPricing'), {}) as Pricing
+    expect(pricing.launched).toBe(false)
+    expect(pricing.plans.map(plan => plan.key)).toEqual(['pro'])
+    expect(pricing.packs.map(pack => pack.productId)).toEqual(['prod_live_credits500'])
   })
 
   test('a checkout is refused as not launched, before the provider is asked', async () => {

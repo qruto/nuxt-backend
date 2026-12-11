@@ -41,7 +41,6 @@ const billing = {
   requireFeature: async (_ctx: unknown, feature: string) => {
     throw backendError('feature_required', { feature, plans: [] })
   },
-  reportCost: async () => {},
   recordEvent: async () => {},
 } as unknown as Billing
 

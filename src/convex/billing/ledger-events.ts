@@ -21,7 +21,7 @@ import type { SyncedSubscription } from './subscriptions.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { BillingEvent, BillingEventHook } from './types/setup.js'
 
-// Where the backend keeps the records (Stripe, Dodo, Creem), what follows a
+// Where the backend keeps the records (every provider), what follows a
 // verified delivery: `/billing/events` runs the billing pipeline, whose
 // mutation writes the records, moves the credit ledger and puts what each
 // change owes the rest of the app into the outbox; the runner here works

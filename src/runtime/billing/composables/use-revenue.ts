@@ -31,13 +31,13 @@ export interface UseRevenueReturn {
   days: Ref<RevenueWindow>
   /** How the periods are cut: set it to read again. */
   interval: Ref<RevenueInterval>
-  /** The provider's metrics over the window, as of the last read; `undefined` until one answered. */
+  /** The sums of billing's records over the window, as of the last read; `undefined` until one answered. */
   report: ComputedRef<RevenueReport | undefined>
   /** `true` while a read is on its way. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
   isReady: ComputedRef<boolean>
-  /** Why the last read failed, else `null`: `forbidden` for a caller who is no administrator, `unavailable` when the provider refused. */
+  /** Why the last read failed, else `null`: `forbidden` for a caller who is no administrator, `unavailable` when billing is not configured. */
   error: ComputedRef<BackendError | null>
   /** Read the window again. */
   refresh: () => Promise<void>
@@ -59,11 +59,11 @@ export function revenueWindowStart(days: number, now = Date.now()): number {
 }
 
 /**
- * The admin console's Revenue view, as data: the billing provider's metrics
- * over the last 30, 90 or 365 days, through `backend/billing.ts`'s
+ * The admin console's Revenue view, as data: the records billing keeps,
+ * summed over the last 30, 90 or 365 days, through `backend/billing.ts`'s
  * `getRevenue`, which answers administrators in person only. A read, not a
  * subscription: it runs when the view opens, when the window or the
- * interval changes and on `refresh()`, each one a call to the provider.
+ * interval changes and on `refresh()`.
  *
  * @internal
  */

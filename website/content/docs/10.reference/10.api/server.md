@@ -363,7 +363,7 @@ hook may return anything: what it returns is awaited and dropped.
 | ------ | ------ | ------ |
 | <a id="usercreated"></a> `user:created?` | (`ctx`, `user`) => `unknown` | After an account is created, after its welcome email. It can run twice: key what it starts on `user.id`. |
 | <a id="userdeleted"></a> `user:deleted?` | (`ctx`, `user`) => `unknown` | After an account is deleted. Make what it erases safe to run again. |
-| <a id="billingevent"></a> `billing:event?` | (`ctx`, `event`) => `unknown` | After a change of the billing records on Stripe, Dodo or Creem, once the package acted on it: a subscription's change, an order paid, refunded or disputed. It runs from the outbox, so a throw runs it again later with the same `event.id`: key what it starts on that id. |
+| <a id="billingevent"></a> `billing:event?` | (`ctx`, `event`) => `unknown` | After a change of the billing records, on every provider, once the package acted on it: a subscription's change, an order paid, refunded or disputed. It runs from the outbox, so a throw runs it again later with the same `event.id`: key what it starts on that id. |
 
 ***
 

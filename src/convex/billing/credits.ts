@@ -1,9 +1,8 @@
-import { eventsIngest } from '@polar-sh/sdk/funcs/eventsIngest.js'
 import type { Auth } from 'convex/server'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingEntitlements } from './entitlements.js'
 import { createLedgerMirror } from './ledger-mirror.js'
-import type { EventsIngestRequest, RunWriteCtx } from './types/base.js'
+import type { RunWriteCtx } from './types/base.js'
 import type { SpendReservation } from './types/records.js'
 import type { Billing } from './types/surface.js'
 import { backendError } from '../core/errors.js'
@@ -31,7 +30,7 @@ export function createCredits(
   context: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
 ) {
-  const { provider, adapter, reads, components, cache, resolveMeter, requireEntity, unwrapProvider } = context
+  const { components, cache, resolveMeter, requireEntity } = context
   const mirror = createLedgerMirror(context)
   /**
    * The caller's billing entity, for a spend or refund without an explicit
@@ -49,12 +48,12 @@ export function createCredits(
     return (await requireEntity(ctx, BILLING_ACCESS.spend)).userId
   }
 
-  // Reserve → ingest → settle. The cached balance is the guard: `debit` is an
-  // atomic conditional decrement (Convex mutations serialize), so two
-  // concurrent spends can never both pass, and there is no live provider read
-  // on the spend path at all. The provider event remains the only durable
-  // record; a failed ingest releases the reservation, so a failed run never
-  // consumes credits. Split into reserve/settle/release so `setupAi` (and the
+  // Reserve → settle. The balance is the guard: `debit` is an atomic
+  // conditional decrement (Convex mutations serialize), so two concurrent
+  // spends can never both pass, and there is no provider read on the spend
+  // path at all. Closing the reservation is the spend, which the usage
+  // history keeps; where the provider meters usage, the ledger mirror
+  // reports it after. Split into reserve/settle/release so `setupAi` (and the
   // streaming HTTP dispatcher, which settles in a different function than it
   // reserved in) compose the same semantics — `spendCredits` is the one-call
   // form.
@@ -103,38 +102,6 @@ export function createCredits(
     return { entityId, externalId, reserved: true, meter: meter.key, meterId: meter.meterId, value }
   }
 
-  /**
-   * Report a settled spend to the provider as its usage event, by the
-   * entity's id. A refused report releases the reservation (or keeps
-   * `value` held, with `keepReservation`) and throws.
-   */
-  const ingestSpend = async (ctx: Parameters<Billing['settleSpend']>[0], reservation: Parameters<Billing['settleSpend']>[1], { name, value, property }: { name: string, value: number, property?: string }, options: NonNullable<Parameters<Billing['settleSpend']>[2]>): Promise<void> => {
-    try {
-      if (!await reads.customerId(ctx, reservation.entityId)) {
-        throw backendError('not_ready', { reason: 'no_customer' }, `[nuxt-backend] No billing customer for ${reservation.entityId}. Start a checkout first.`)
-      }
-      const metadata = property
-        ? { ...options.metadata, [property]: value }
-        : options.metadata
-      // By the entity's id, never a member's: usage counts against the customer.
-      const events: EventsIngestRequest['events'] = [{
-        name,
-        externalCustomerId: reservation.entityId,
-        metadata,
-        externalId: reservation.externalId,
-        timestamp: options.timestamp,
-      }]
-      unwrapProvider(await eventsIngest(provider.polar, { events }), 'usage report')
-    }
-    catch (error) {
-      // Kept, what it would charge stays held in the same transaction that
-      // lets the rest go: a release and a fresh hold would leave a moment in
-      // which another spend could take the credits a retry then bills.
-      if (reservation.reserved) await ctx.runMutation(cache.release, { userId: reservation.entityId, externalId: reservation.externalId, ...(options.keepReservation ? { keep: value } : {}) })
-      throw error
-    }
-  }
-
   const settleSpend: Billing['settleSpend'] = async (ctx, reservation, options = {}) => {
     // A reservation is plain data that crosses function boundaries, so it is
     // checked like any other input before an event is ingested on its word.
@@ -157,28 +124,17 @@ export function createCredits(
       if (reservation.reserved) await ctx.runMutation(cache.settle, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: 0 })
       return
     }
-    // Where the backend keeps the records the cache is the record: closing the reservation is the spend, and the usage history keeps it.
-    if (!adapter) await ingestSpend(ctx, reservation, { name, value, property: meter?.property }, options)
     if (reservation.reserved) await closeSpent(ctx, reservation, value)
-    if (adapter && reservation.meterId) await mirror.recordSpend(ctx, { userId: reservation.entityId, meterId: reservation.meterId, name, amount: value, externalId: reservation.externalId })
+    if (reservation.meterId) await mirror.recordSpend(ctx, { userId: reservation.entityId, meterId: reservation.meterId, name, amount: value, externalId: reservation.externalId })
   }
 
   /**
-   * Close a reservation whose event the provider took, at `value`. One that
-   * was gone by the time the event landed (an earlier attempt whose ingest
-   * failed released it, or it lapsed) is taken from the cached balance
-   * again: the provider consumed the credits all the same, and the cache is
-   * the only spend guard. Where the backend keeps the records no provider took an event:
-   * a reservation already gone was settled before (the same spend, settled
-   * twice), released (nothing is charged twice), or lapsed (its debit stays
-   * spent), so nothing is taken again.
+   * Close a reservation at `value`. One already gone was settled before
+   * (the same spend, settled twice), released (nothing is charged twice),
+   * or lapsed (its debit stays spent), so nothing is taken again.
    */
   const closeSpent = async (ctx: RunWriteCtx, reservation: SpendReservation, value: number): Promise<void> => {
-    const keys = { userId: reservation.entityId, externalId: reservation.externalId }
-    const closed = await ctx.runMutation(cache.finalize, { ...keys, finalAmount: value })
-    if (closed.settled || !reservation.meterId || adapter) return
-    const taken = await ctx.runMutation(cache.debit, { ...keys, meterId: reservation.meterId, amount: value, allowOverage: true })
-    if (taken.ok) await ctx.runMutation(cache.settle, { ...keys, finalAmount: value })
+    await ctx.runMutation(cache.finalize, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value })
   }
 
   const releaseSpend: Billing['releaseSpend'] = async (ctx, reservation) => {
@@ -193,13 +149,9 @@ export function createCredits(
 
   /**
    * Give credits back on a sum meter (e.g. a generation the user rejected):
-   * ingests a compensating negative-value event, then optimistically
-   * re-credits the cache. Count meters cannot be compensated — their events
-   * only count up. An `externalId` the provider already holds is a
-   * duplicate it drops, so a retried refund under the same key credits the
-   * cache once too. An entity never synced is read from the provider first,
-   * so the cache has a row to hold the credit. Answers whether the event was
-   * new.
+   * a grant of the ledger, once per `externalId`, so a retried refund under
+   * the same key credits once. Count meters cannot be compensated: their
+   * events only count up. Answers whether the grant was new.
    */
   const refund = async (ctx: RunWriteCtx & { auth?: Auth }, event: Parameters<Billing['refundCredits']>[1]): Promise<boolean> => {
     // A negative refund would ingest a positive event: a charge, not a refund.
@@ -211,70 +163,15 @@ export function createCredits(
         `[nuxt-backend] refundCredits: meter '${event.meter}' has no \`property\` (count meter) — only sum meters can be refunded.`,
       )
     }
-    // Where the backend keeps the records the credit is a grant of the ledger, once per key.
-    if (adapter) {
-      const granted = await ctx.runMutation(components.backend.ledger.grantCredits, { userId: entityId, meterId: meter.meterId, amount: value, externalId: `refund:${event.externalId ?? crypto.randomUUID()}`, source: 'grant', rollover: true })
-      return granted.granted
-    }
-    if (!await reads.customerId(ctx, entityId)) {
-      throw backendError('not_ready', { reason: 'no_customer' }, `[nuxt-backend] No billing customer for ${entityId}.`)
-    }
-    // With no cached row, the credit below would land nowhere, and a read of the provider that does not count the event yet would show none.
-    if (!await ctx.runQuery(cache.getByUser, { userId: entityId })) await refreshEntitlements(ctx, entityId)
-    const externalId = event.externalId ?? crypto.randomUUID()
-    const result = await eventsIngest(provider.polar, {
-      events: [{
-        name: meter.eventName ?? meter.key ?? event.meter,
-        externalCustomerId: entityId,
-        metadata: { ...event.metadata, [meter.property]: -value },
-        externalId,
-      }],
-    })
-    const { inserted, duplicates } = unwrapProvider(result, 'usage refund')
-    if (inserted === 0 && duplicates > 0) return false
-    // Kept from a provider read for a few minutes: the provider applies the event a moment after it takes it.
-    await ctx.runMutation(cache.credit, { userId: entityId, meterId: meter.meterId, amount: value, externalId })
-    return true
+    const granted = await ctx.runMutation(components.backend.ledger.grantCredits, { userId: entityId, meterId: meter.meterId, amount: value, externalId: `refund:${event.externalId ?? crypto.randomUUID()}`, source: 'grant', rollover: true })
+    return granted.granted
   }
 
   const refundCredits: Billing['refundCredits'] = async (ctx, event) => {
     await refund(ctx, event)
   }
 
-  const reportCost: Billing['reportCost'] = async (ctx, report) => {
-    // Costs are reported to Polar's cost insights; Stripe, Dodo and Creem have none.
-    if (adapter) return
-    if (!await reads.customerId(ctx, report.userId)) return
-    const llm = report.llm
-    const metadata = {
-      ...(report.cents === undefined ? {} : { _cost: { amount: report.cents, currency: 'usd' } }),
-      ...(llm
-        ? {
-            _llm: {
-              vendor: llm.vendor,
-              model: llm.model,
-              inputTokens: llm.inputTokens,
-              outputTokens: llm.outputTokens,
-              totalTokens: llm.inputTokens + llm.outputTokens + (llm.cachedInputTokens ?? 0),
-              ...(llm.cachedInputTokens ? { cachedInputTokens: llm.cachedInputTokens } : {}),
-            },
-          }
-        : {}),
-    }
-    const result = await eventsIngest(provider.polar, {
-      events: [{
-        name: report.name,
-        externalCustomerId: report.userId,
-        externalId: report.externalId,
-        ...(report.parentId ? { parentId: report.parentId } : {}),
-        ...(report.memberId ? { externalMemberId: report.memberId } : {}),
-        metadata: metadata as never,
-      }],
-    })
-    unwrapProvider(result, 'cost report')
-  }
-
-  return { reserveCredits, settleSpend, releaseSpend, spendCredits, refundCredits, refund, reportCost }
+  return { reserveCredits, settleSpend, releaseSpend, spendCredits, refundCredits, refund }
 }
 
 /** The credit operations of one `setupBilling` call. */

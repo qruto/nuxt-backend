@@ -10,8 +10,8 @@ navigation:
 ---
 
 - **You get:** long generations that wait their turn in a fair line, survive deploys, slow down under a provider's rate limit instead of failing, and cost nothing when they fail; a live place in line and progress bar in the page; and one free try for a visitor before they sign up.
-- **Powered by:** Convex's [Workflow](https://www.convex.dev/components/workflow) and [rate limiter](https://www.convex.dev/components/rate-limiter) components and its scheduler, the gateway for the models, and Polar's credit meters and Cost Insights.
-- **The package adds:** the queue's policy: priority tiers from plan features, with jobs per owner, dedicated slots and a daily budget per tier, model limits that adapt to `429`s, credits held, charged and refunded, guest generation, dead letters, and each job's cost reported to Polar.
+- **Powered by:** Convex's [Workflow](https://www.convex.dev/components/workflow) and [rate limiter](https://www.convex.dev/components/rate-limiter) components and its scheduler, the gateway for the models, and the billing capability's credits.
+- **The package adds:** the queue's policy: priority tiers from plan features, with jobs per owner, dedicated slots and a daily budget per tier, model limits that adapt to `429`s, credits held, charged and refunded, guest generation, dead letters, and each job's cost recorded for the admin console.
 
 Some generations are too long for one call. In Panels, the comic-strip maker these docs build, a strip is four to six panels, each one an image model call that takes up to half a minute. A strip takes longer than a person waits on one request. A job queue runs it for you. Each job waits its turn in a fair line, and plans you choose get a head start, more jobs at once and slots kept for them. The queue keeps every model under its rate limit, so a busy hour slows jobs down instead of failing them. Credits are held while a job waits, charged when it starts and refunded if it fails. In the page, `useJob` shows the job's place in line and its progress, live.
 
@@ -24,7 +24,7 @@ The queue is built from Convex parts you could wire yourself, and the package ad
 | Durable steps | Convex's Workflow component: each step is saved, so a job survives restarts and deploys | `job.run`, which runs a step under its model's limit and retries it |
 | The line | Convex's scheduler, and a table in the package's component | Tiers from plan features, running jobs per owner, dedicated slots, a daily budget per owner, a stall sweep |
 | Model limits | Convex's rate limiter component | Limits that halve on a `429` and grow back on success |
-| Credits | The billing capability, powered by Polar | A hold that lasts while the job waits, a charge at start, a refund on failure, the cost sent to Cost Insights |
+| Credits | The billing capability, powered by Polar | A hold that lasts while the job waits, a charge at start, a refund on failure, the cost recorded per person |
 | Models | The Convex AI Gateway, or the Vercel AI Gateway with `AI_GATEWAY_API_KEY` | The same route as every other model call ([Choose a model](/docs/build/ai/models)) |
 
 ## Set up the queue
@@ -85,10 +85,6 @@ The queue schedules `runQueue` (the pick, the stall sweep, progress and each job
 
   :::field{name="onJobEnd" type="OnJobEnd"}
   Your internal mutation or action that hears of every job's end, by its reference. See [Hear when a job ends](#hear-when-a-job-ends).
-  :::
-
-  :::field{name="onOwedCharge" type="OnOwedCharge"}
-  Your internal mutation or action that hears how a charge the queue owed ended: landed, or given up. See [When the billing provider refuses the charge](/docs/build/ai/jobs/credits#when-the-billing-provider-refuses-the-charge).
   :::
 ::
 
@@ -217,7 +213,7 @@ export const jobs = defineJobQueue(components, {
 })
 ```
 
-It gets the job's `jobId`, its `kind`, how it ended in `status` (`done`, `failed` or `canceled`; a stall is `failed` with reason `stalled`), the `error` a failed job carries, the `args` it was put in line with, which run ended in `retries` (`0` for the first, one more per administrator's retry), `endedAt`, the credits the run was `charged` (`0` for one charged nothing), whether it ran `free`, and `owed`, the credits a kind charged by output still owes when the billing provider refused its charge for now ([When the billing provider refuses the charge](/docs/build/ai/jobs/credits#when-the-billing-provider-refuses-the-charge)).
+It gets the job's `jobId`, its `kind`, how it ended in `status` (`done`, `failed` or `canceled`; a stall is `failed` with reason `stalled`), the `error` a failed job carries, the `args` it was put in line with, which run ended in `retries` (`0` for the first, one more per administrator's retry), `endedAt`, the credits the run was `charged` (`0` for one charged nothing), and whether it ran `free`.
 
 - **Once per run.** A mutation runs exactly once; an action at most once. A failing hook is logged and changes nothing about the job.
 - **A retry ends again.** An administrator's retry runs a failed job again, and that run ends and is heard too. Let a later run win, as `ended` does by keeping the run it last recorded, so a retried strip that ends `done` is `ready`, not left `failed`.

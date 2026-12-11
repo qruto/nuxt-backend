@@ -1,4 +1,3 @@
-import type { WebhookEventHandlers } from '@convex-dev/polar'
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { BillingCatalog, CatalogInterval } from '../catalog.js'
@@ -10,8 +9,7 @@ import type { Workpool } from '@convex-dev/workpool'
 import type { Email } from '../../email/index.js'
 import type { BillingAudit } from '../activity.js'
 import type { WebhookLogRefs } from '../../core/webhook-guard.js'
-import type { ProviderRecordRefs } from '../provider-events.js'
-import type { BillingRateLimiter, ProviderComponent, RunQueryCtx, RunWriteCtx } from './base.js'
+import type { BillingRateLimiter, RunQueryCtx, RunWriteCtx } from './base.js'
 import type { BillingLifecycle } from './lifecycle.js'
 import type { BackendPaths } from '../../core/paths.js'
 import type {
@@ -37,18 +35,9 @@ export interface SaveOfferTerms {
 // What `setupBilling` takes: the component handles and the configuration.
 
 /**
- * Per-event billing webhook handlers, keyed by the provider's event names
- * (`'order.paid'`, `'subscription.active'`, …). Service-neutral alias for the
- * shape `registerBackendRoutes` mounts at `/billing/events`.
- */
-export type BillingWebhookEventHandlers = WebhookEventHandlers
-
-/**
  * The component handles `setupBilling` reads from your generated `components`
  * object. Pass the whole object — each key is picked structurally:
  *
- * - `polar` — the upstream billing-provider component (checkout / portal /
- *   webhooks / customer mapping).
  * - `backend` — the package's all-in-one component: `billing` is the reactive
  *   entitlement cache, `gifts` the gift-purchase records, `email` (optional)
  *   delivers gift notifications, and `adapter` reads the workspace members
@@ -59,7 +48,6 @@ export type BillingWebhookEventHandlers = WebhookEventHandlers
  *   each new billing entity through it, a few provider requests at a time.
  */
 export interface BillingComponents {
-  polar: ProviderComponent
   /**
    * The workpool component the scaffold mounts. The free plan is started
    * through it, so a wave of sign-ups queues its provider requests and
@@ -223,7 +211,7 @@ export interface BillingComponents {
       /** The save offers made in a window, and how many were accepted: the Revenue view's count (analytics). */
       offerCounts: FunctionReference<'query', 'internal', { since: number, until: number }, { made: number, accepted: number, truncated: boolean }>
       recordConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, entityId: string, userId?: string, productId: string, amount: number, currency: string, interval: string, intervalCount: number, termsVersion?: string }, null>
-      confirmConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, subscriptionId: string, at: number }, boolean>
+      confirmConsent: FunctionReference<'mutation', 'internal', { checkoutId: string, subscriptionId: string, at: number, provider?: BillingProviderName }, boolean>
       purchasedAt: FunctionReference<'query', 'internal', { subscriptionId: string }, number | null>
       markOnce: FunctionReference<'mutation', 'internal', { key: string, every?: number }, boolean>
       recordWithdrawal: FunctionReference<'mutation', 'internal', { entityId: string, subscriptionId: string, userId: string, productId: string, at: number }, boolean>
@@ -280,13 +268,6 @@ export interface EntityProfile {
   personal: boolean
   owner: { userId: string, email: string, name: string, emailVerified: boolean } | null
   ownedEntityIds: string[]
-}
-
-/** The provider component's own customer-mapping and record functions (structural). */
-export interface ProviderLibRefs {
-  lib: ProviderRecordRefs & {
-    insertCustomer: FunctionReference<'mutation', 'internal', { id: string, userId: string, metadata?: Record<string, unknown> }, unknown>
-  }
 }
 
 /** What billing sends its email through: the app's `setupEmail` instance. */
@@ -384,8 +365,7 @@ export type BillingEventHook = (ctx: RunWriteCtx, event: BillingEvent) => unknow
 export interface SetupBillingConfig {
   /**
    * The hooks billing calls: `billing:event` after each change of the
-   * records, on Stripe, Dodo and Creem (Polar's deliveries keep their own
-   * path until it moves onto the pipeline). `defineBackend` passes its
+   * records, on every provider. `defineBackend` passes its
    * `hooks` here.
    */
   hooks?: { 'billing:event'?: BillingEventHook }
@@ -465,7 +445,7 @@ export interface SetupBillingConfig {
   resolveEntity?: (ctx: BillingEntityCtx, rule?: BillingAccessRule) => Promise<BillingEntity | null>
   /**
    * Throttle every client-callable function that reaches the live provider —
-   * `syncEntitlements`, `syncProducts`, checkout, the subscription-lifecycle
+   * `syncEntitlements`, checkout, the subscription-lifecycle
    * actions, order history and invoices. Pass your `setupRateLimiter(...)`
    * limiter and each authenticated call is checked against the `billingSync`
    * limit (10/min, keyed by the workspace/user), so a caller can't loop one to
@@ -498,21 +478,6 @@ export interface SetupBillingConfig {
    * - Idempotency: a read only
    */
   requireAdmin?: (ctx: { auth?: Auth }) => Promise<void>
-  /**
-   * React to billing webhook events, keyed by the provider's own event names
-   * (`'order.paid'`, `'subscription.active'`, …). Your handler runs **after**
-   * the built-in entitlement-cache refresh (and gift fulfilment), so
-   * features/credits read fresh inside it. Events outside the built-in refresh
-   * set are mounted too.
-   *
-   * @guarantee
-   * - Runs: in the webhook's HTTP action, after the built-in entitlement refresh and gift fulfilment
-   * - Delivery: at least once: a delivery already processed answers 200 without running it again, but one that threw is redelivered
-   * - Order: as the provider delivers: no order across events
-   * - When it throws: logged as `handler_error`, answered 500, and the provider retries
-   * - Idempotency: key what it writes on the event's id
-   */
-  events?: Partial<BillingWebhookEventHandlers>
   /**
    * Decide who may receive a gift, before `giftCheckout` opens the
    * purchaser's checkout — only addresses on your own domain, say, or only
@@ -622,19 +587,4 @@ export interface SetupBillingConfig {
    * ```
    */
   lifecycle?: BillingLifecycle
-  /**
-   * Called for an **authentic** (signature-verified) webhook event whose type
-   * this package's provider SDK cannot parse — e.g. an event newer than the
-   * installed package. The delivery is acknowledged with 202 when it returns,
-   * so an unknown type never puts the endpoint into a retry loop; a throw
-   * answers 500, and the provider redelivers.
-   *
-   * @guarantee
-   * - Runs: in the webhook's HTTP action, for a verified event of a type this package does not know
-   * - Delivery: at least once: answered 202 when it returns, and redelivered when it throws
-   * - Order: as the provider delivers: no order across events
-   * - When it throws: logged as `handler_error`, answered 500, and the provider retries
-   * - Idempotency: key what it writes on the event's id
-   */
-  onUnknownEvent?: (ctx: RunWriteCtx, event: { type?: string, payload: unknown }) => Promise<void>
 }

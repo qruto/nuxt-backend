@@ -6,7 +6,7 @@ import type { BillingOrder, UsageEvent } from './types/options.js'
 import type { Billing } from './types/surface.js'
 
 // The order history, the invoices, the usage history and the refunds of a
-// provider whose records the backend keeps (Stripe, Dodo, Creem): the
+// provider whose records the backend keeps (every provider): the
 // orders from `billingOrders`, which the billing pipeline fills from the
 // provider's deliveries, the usage from `billingUsage`, which a settled
 // spend writes, and the invoice and the refund through the adapter. The

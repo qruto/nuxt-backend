@@ -28,7 +28,7 @@ import schema from '../../templates/panels/backend/schema'
 
 const PANELS = '../../templates/panels/backend/'
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4747'
+const FAKE = 'https://127.0.0.1:4747'
 const ENDPOINT = 'https://panels.convex.site/billing/events'
 const SECRET = signingSecret()
 
@@ -107,6 +107,8 @@ beforeEach(async () => {
   const app = t
   fake = createPolarFake({
     baseUrl: FAKE,
+    // The test's clock, read at each call: a test that pins the date pins the provider's too, as one clock runs both.
+    now: () => Date.now(),
     fetcher: (url, init) => {
       const deliver = () => app.fetch(new URL(url).pathname, { method: 'POST', headers: init.headers, body: init.body as string })
       if (!held) return deliver()
@@ -183,6 +185,9 @@ async function withCredits(email: string, options: Parameters<typeof asUser>[1] 
   const caller = await asUser(t, { ...options, email })
   const { url } = await caller.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.credits100!], origin: SITE, successUrl: `${SITE}/strips` })
   await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
+  // The payment's deliveries land, then the outbox they filled runs, as the deployment's scheduler would.
+  await fake.idle()
+  await t.action(makeFunctionReference<'action'>('backend:runBillingEffects'), {})
   await fake.idle()
   return caller
 }

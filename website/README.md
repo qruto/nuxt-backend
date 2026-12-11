@@ -127,7 +127,7 @@ must print `prod:determined-horse-300`. Then, from the repository root, after `p
 3. The webhook secrets belong to the production endpoints (`https://determined-horse-300.convex.site/billing/events`
    and `/email/events`, registered in the Polar sandbox and Resend dashboards), not to the dev ones
    `env push` copies: set each with `npx convex env set`.
-4. `npx convex run billing:syncProducts`, then `pnpm cli doctor --prod`.
+4. `pnpm cli doctor --prod`. The products come from the catalog and `billing.generated.ts`, which the deploy carries: there is nothing to load.
 
 Every `npx convex` above runs with the key in the environment; prefix it per command rather than
 exporting it into a shell you keep using.

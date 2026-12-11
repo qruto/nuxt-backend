@@ -1,10 +1,10 @@
 import type { CancellationReason } from './base.js'
 
-// The Revenue view's read (`getRevenue`, analytics): the billing provider's
-// own metrics, read live when an administrator asks, in the package's
-// neutral words. Nothing here is stored.
+// The Revenue view's read (`getRevenue`, analytics): the records billing
+// keeps, summed when an administrator asks, in the package's neutral words.
+// Nothing here is stored.
 
-/** How the periods of a read are cut: per day, week or month, as the provider counts them (in UTC). */
+/** How the periods of a read are cut: per day, week (from Monday) or month, in UTC. */
 export type RevenueInterval = 'day' | 'week' | 'month'
 
 /** Every interval a read may ask for. */
@@ -12,8 +12,7 @@ export const REVENUE_INTERVALS = ['day', 'week', 'month'] as const satisfies rea
 
 /**
  * The longest window one read covers, in days: a year and a day, so "the
- * last 12 months" fits whatever the calendar does. The provider's own limits
- * per interval are wider.
+ * last 12 months" fits whatever the calendar does.
  */
 export const REVENUE_MAX_DAYS = 366
 
@@ -40,8 +39,8 @@ export type RevenueMetric
 
 /**
  * The metrics a read returns, each by its neutral name. Money is in the
- * currency's smallest unit (cents), as the provider counts it, and may carry
- * a fraction of a cent for costs; a rate is a fraction (0.05 is 5%).
+ * smallest unit (cents) of the billing catalog's currency; a rate is a
+ * fraction (0.05 is 5%).
  */
 export const REVENUE_METRICS = {
   monthlyRecurringRevenue: 'money',
@@ -64,7 +63,11 @@ export const REVENUE_METRICS = {
   grossMarginPercentage: 'rate',
 } as const satisfies Record<RevenueMetric, 'money' | 'count' | 'rate'>
 
-/** A value of every metric; `null` where the provider has none (a margin before any cost was reported). */
+/**
+ * A value of every metric; `null` where the records say nothing: lifetime
+ * value, cancellations, costs and margin always, and a rate with nothing to
+ * divide.
+ */
 export type RevenueValues = Record<RevenueMetric, number | null>
 
 /** One period of a read: when it starts, and its values. */
@@ -85,7 +88,7 @@ export interface MeterUsage {
 
 /** Why people cancelled over the window, and what the cancel flow saved. */
 export interface RevenueCancellations {
-  /** Cancellations per reason the cancel flow asks about, as the provider counted them. */
+  /** Cancellations per reason the cancel flow asks about: zero, as the records hold no reasons. */
   reasons: Record<CancellationReason, number>
   /** The cancel flow's save offers made in the window, and how many of them were accepted. */
   saveOffers: {
@@ -96,7 +99,7 @@ export interface RevenueCancellations {
   }
 }
 
-/** What `getRevenue` answers: the provider's metrics over a window, per period and in total. */
+/** What `getRevenue` answers: the sums of billing's records over a window, per period and in total. */
 export interface RevenueReport {
   /** The window's first moment, in epoch milliseconds: the start of its first UTC day. */
   since: number
@@ -111,9 +114,8 @@ export interface RevenueReport {
   /** Usage per meter of the billing catalog, credits included. */
   meters: MeterUsage[]
   /**
-   * `true` when the window held more records than one read sums (on Stripe,
-   * Dodo and Creem, where the backend keeps them): the sums leave the rest
-   * out, the oldest subscriptions first. Absent otherwise.
+   * `true` when the window held more records than one read sums: the sums
+   * leave the rest out, the oldest subscriptions first. Absent otherwise.
    */
   capped?: boolean
 }

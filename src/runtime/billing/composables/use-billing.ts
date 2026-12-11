@@ -58,16 +58,14 @@ export type BillingOrder = {
 } & Record<string, unknown>
 
 /**
- * One ingested usage event, as the provider's events API returns it — the
- * source of truth for consumption history (this package keeps no local
- * usage ledger). `units` is resolved server-side from the meter's value
- * property and is absent when the meter is unknown.
+ * One spend as the credit ledger settled it, the record of consumption
+ * history: its `externalId` as `id`, its name and its `units`.
  */
 export type UsageEvent = {
   id: string
   /** ISO timestamp of the event. */
   timestamp: string
-  /** The ingested event name (the one the meter filters on). */
+  /** The spend's name (the meter's event name). */
   name: string
   units?: number
   /** What the meter counts, beside `units` when the catalog names its unit. */
@@ -221,25 +219,14 @@ export interface Credits {
   meters: Array<EntitlementMeter & { name?: string }>
 }
 
-/** Pre-filled customer details for a checkout session (all still editable). */
+/**
+ * Pre-filled customer details for a checkout session, all still editable.
+ * The email goes to every provider's checkout; the name where its checkout
+ * takes one (`capabilities.prefillName`: Polar and Dodo).
+ */
 export interface CheckoutPrefill {
   name?: string
   email?: string
-  /** The name that should appear on the invoice, when it differs from `name`. */
-  billingName?: string
-  billingAddress?: {
-    /** ISO 3166-1 alpha-2 country code — the one field the provider requires. */
-    country: string
-    line1?: string
-    line2?: string
-    postalCode?: string
-    city?: string
-    state?: string
-  }
-  /** VAT / tax identification number. */
-  taxId?: string
-  /** Bill a business: the provider then requires a full address and name. */
-  business?: boolean
 }
 
 /**
@@ -270,10 +257,6 @@ export type CheckoutArgs = {
   /** The currency to pay in, one the catalog prices (`usePricing().currencies`). */
   currency?: string
   prefill?: CheckoutPrefill
-  /** Values for the organization's custom checkout fields, keyed by field slug. */
-  customFields?: Record<string, string | number | boolean>
-  /** Require the full billing address, not just the country. */
-  requireBillingAddress?: boolean
   /** Let the customer type a discount code (default `true`). */
   allowDiscountCodes?: boolean
   /** A discount code to apply up front (a campaign link's), checked by the provider. */
@@ -451,10 +434,6 @@ export interface CheckoutOptions {
   redirect?: boolean
   /** Pre-filled customer details — defaults the customer can still change. */
   prefill?: CheckoutPrefill
-  /** Values for the organization's custom checkout fields, keyed by field slug. */
-  customFields?: Record<string, string | number | boolean>
-  /** Require the full billing address, not just the country. */
-  requireBillingAddress?: boolean
   /** Let the customer type a discount code (default `true`). */
   allowDiscountCodes?: boolean
   /**

@@ -124,7 +124,6 @@ function fakeWorld(options: { ai?: boolean, cache?: () => unknown } = {}) {
     if (fn === 'personas:seedExperiments') return (args.keys as string[]).map(key => ({ key, variant: 'examples' }))
     if (fn === 'personas:seedSource') return args.answer
     if (fn === 'demo:seedInternal') return options.cache ? options.cache() : { queued: 4 }
-    if (fn === 'backend:syncProducts') return null
     if (fn === 'backend:startFreePlan') {
       const entityId = args.entityId as string
       if (onFreePlan.has(entityId)) return 'subscribed'
@@ -176,8 +175,8 @@ describe('seedPersonas', () => {
     }])
     expect(args('personas:seedExperiments')).toEqual([{ userId: 'user_free', keys: ['ideaExamples'] }])
     expect(args('personas:seedSource')).toEqual([{ userId: 'user_free', answer: 'podcast' }])
-    // A wiped deployment lost its products: they load from the sandbox again, before anything else reads them.
-    expect(calls[0]![0]).toBe('backend:syncProducts')
+    // The catalog sells from billing.generated.ts: nothing loads products on the deployment.
+    expect(calls.map(([fn]) => fn)).not.toContain('backend:syncProducts')
     // The canned ideas come last, through Panels' internal entry.
     expect(calls.at(-1)![0]).toBe('demo:seedInternal')
   })

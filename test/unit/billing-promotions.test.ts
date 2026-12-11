@@ -259,8 +259,6 @@ describe('doctor — promotions', () => {
     customerEmailsOff: [],
     portal: { updatePlan: true, pause: false },
     benefitTypeByKey: {},
-    memberModel: true,
-    membersReadable: true,
     productByKey: {},
   }
   const finding = (shape: BillingCatalog, id: string, organization: BillingOrganizationState | null = state) =>

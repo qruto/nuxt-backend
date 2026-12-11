@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import type { BillingCatalog } from '#hub/catalog'
-import { adapterCatalogIds, adapterFailure, adapterOf, catalogProductOf, catalogProductRows, localPlanProductId } from '../../src/convex/billing/adapter'
+import { adapterCatalogIds, adapterFailure, adapterOf, applyAdapterUpdate, catalogProductOf, catalogProductRows, localPlanProductId } from '../../src/convex/billing/adapter'
+import type { BillingProvider } from '../../src/convex/billing/providers/provider'
+import type { Subscription } from '../../src/convex/billing/providers/records'
 import { ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
 import { consentFromMetadata, consentMetadata, recordDigitalContentConsent } from '../../src/convex/billing/providers/consent'
 import { getBackendError } from '#hub/errors'
@@ -90,13 +92,12 @@ describe('an adapter at the package boundary', () => {
     expect(adapterFailure('text', 'x').message).toBe('text')
   })
 
-  test('needs the catalog on an adapter provider, and is off on Polar', () => {
-    expect(adapterOf({}, undefined, 'sandbox', 'k')).toBeNull()
-    expect(adapterOf({}, 'polar', 'sandbox', 'k')).toBeNull()
-    expect(() => adapterOf({}, 'stripe', 'sandbox', 'k')).toThrow(/pass `billing: \{ catalog, products \}`/)
+  test('builds on every provider, Polar the default, and sells nothing without a catalog', () => {
+    expect(adapterOf({}, undefined, 'sandbox', 'k').name).toBe('polar')
+    for (const name of ['polar', 'stripe', 'dodo', 'creem']) expect(adapterOf({}, name, 'sandbox', 'k')).toMatchObject({ name, products: [], ids: { products: {} } })
     // No ids for the environment billed: nothing is for sale, and the adapter still builds.
-    expect(adapterOf({ catalog: CATALOG, products: { sandbox: { stripe: { products: IDS, meters: {} } } } }, 'stripe', 'production', 'k')!.ids.products?.pro).toBeUndefined()
-    const adapter = adapterOf({ catalog: CATALOG, products: { production: { creem: { products: IDS, meters: {} } } } }, 'creem', 'production', 'k')!
+    expect(adapterOf({ catalog: CATALOG, products: { sandbox: { stripe: { products: IDS, meters: {} } } } }, 'stripe', 'production', 'k').ids.products?.pro).toBeUndefined()
+    const adapter = adapterOf({ catalog: CATALOG, products: { production: { creem: { products: IDS, meters: {} } } } }, 'creem', 'production', 'k')
     expect(adapter.ids.products?.pro).toBe('price_pro')
     expect(adapter.client().name).toBe('creem')
     expect(adapter.client()).toBe(adapter.client())
@@ -104,9 +105,9 @@ describe('an adapter at the package boundary', () => {
 
   test('reads the ids of the provider it sells with, never another\'s: one deployment may switch BILLING_PROVIDER (review of A3b1)', () => {
     const products = { sandbox: { polar: { products: { pro: '7e57bd5d-52dc-47c6-9521-1de92771493c' }, meters: {} }, dodo: { products: { pro: 'pdt_pro' }, meters: {} } } }
-    expect(adapterOf({ catalog: CATALOG, products }, 'dodo', 'sandbox', 'k')!.ids.products?.pro).toBe('pdt_pro')
+    expect(adapterOf({ catalog: CATALOG, products }, 'dodo', 'sandbox', 'k').ids.products?.pro).toBe('pdt_pro')
     // No Creem ids yet: nothing sells on Creem, rather than Dodo's or Polar's ids going to Creem's checkout.
-    expect(adapterOf({ catalog: CATALOG, products }, 'creem', 'sandbox', 'k')!.ids.products?.pro).toBeUndefined()
+    expect(adapterOf({ catalog: CATALOG, products }, 'creem', 'sandbox', 'k').ids.products?.pro).toBeUndefined()
   })
 })
 
@@ -126,5 +127,55 @@ describe('the EU digital-content consent', () => {
     expect(consentFromMetadata(metadata)).toEqual(consent)
     expect(consentFromMetadata({})).toBeNull()
     expect(consentFromMetadata({ ...metadata, [Object.keys(metadata)[0]!]: 'not a date' })).toBeNull()
+  })
+})
+
+describe('a lifecycle change through the adapter', () => {
+  const answer = { id: 'sub_1', customerId: 'cus_1', entityId: 'u1', productId: 'price_pro', status: 'active', cancelAtPeriodEnd: true, currentPeriodStart: Date.UTC(2026, 11, 1), currentPeriodEnd: Date.UTC(2027, 0, 1), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null } as unknown as Subscription
+  /** An adapter on `name` whose provider records each lifecycle call. */
+  function recording(name: 'polar' | 'stripe' | 'dodo') {
+    const calls: Array<[string, unknown[]]> = []
+    const record = (method: string) => async (...args: unknown[]) => {
+      calls.push([method, args])
+      return answer
+    }
+    const client = { name, cancelSubscription: record('cancel'), uncancelSubscription: record('uncancel'), pauseSubscription: record('pause'), resumeSubscription: record('resume'), changePlan: record('change'), cancelPlanChange: record('cancelChange'), applyDiscount: name === 'polar' ? record('discount') : undefined } as unknown as BillingProvider
+    const adapter = { ...adapterOf({ catalog: CATALOG }, name, 'sandbox', 'k'), client: () => client }
+    return { adapter, calls }
+  }
+
+  test('sends the customer\'s cancellation reason and comment to the provider, on a cancel at the period\'s end and a revoke', async () => {
+    for (const name of ['polar', 'stripe', 'dodo'] as const) {
+      const { adapter, calls } = recording(name)
+      await applyAdapterUpdate(adapter, 'sub_1', { cancelAtPeriodEnd: true, customerCancellationReason: 'too_expensive', customerCancellationComment: 'Back next year' }, 'cancellation')
+      await applyAdapterUpdate(adapter, 'sub_1', { revoke: true, customerCancellationReason: 'unused' }, 'cancellation')
+      expect(calls, name).toEqual([
+        ['cancel', ['sub_1', { reason: 'too_expensive', comment: 'Back next year' }]],
+        ['cancel', ['sub_1', { immediately: true, reason: 'unused' }]],
+      ])
+    }
+  })
+
+  test('pauses until the date asked where the provider pauses until one, and refuses a dated pause elsewhere', async () => {
+    const polar = recording('polar')
+    await applyAdapterUpdate(polar.adapter, 'sub_1', { pauseAtPeriodEnd: true, resumesAt: '2027-02-01T00:00:00.000Z' }, 'pause')
+    expect(polar.calls).toEqual([['pause', ['sub_1', { until: Date.UTC(2027, 1, 1) }]]])
+    const dodo = recording('dodo')
+    await expect(applyAdapterUpdate(dodo.adapter, 'sub_1', { pauseAtPeriodEnd: true, resumesAt: '2027-02-01T00:00:00.000Z' }, 'pause')).rejects.toThrow(/pause a subscription until a date/)
+    expect(dodo.calls).toEqual([])
+  })
+
+  test('puts a catalog discount on, or takes it off, only where the provider holds the catalog\'s discounts', async () => {
+    const polar = recording('polar')
+    await applyAdapterUpdate(polar.adapter, 'sub_1', { discountId: 'disc_1' }, 'discount change')
+    await applyAdapterUpdate(polar.adapter, 'sub_1', { discountId: null }, 'discount change')
+    expect(polar.calls).toEqual([['discount', ['sub_1', 'disc_1']], ['discount', ['sub_1', null]]])
+    const stripe = recording('stripe')
+    await expect(applyAdapterUpdate(stripe.adapter, 'sub_1', { discountId: 'disc_1' }, 'discount change')).rejects.toMatchObject({ data: { reason: 'provider_unsupported' } })
+  })
+
+  test('reads a provider\'s final refusal of a discount as the caller\'s input', () => {
+    const refused = getBackendError(adapterFailure(new ProviderHttpError('polar', 'discount change', 422), 'discount change'))
+    expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
   })
 })

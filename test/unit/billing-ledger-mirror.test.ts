@@ -13,12 +13,14 @@ const records = { customerOf: 'customerOf', recordUsage: 'recordUsage', unmirror
 const NOW = Date.UTC(2027, 0, 10)
 
 let ingest: ReturnType<typeof vi.fn>
-let pending: Array<{ externalId: string, customerId: string, name: string, amount: number, at: number }>
+let pending: Array<{ externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }>
 let calls: Array<[string, Record<string, unknown>]>
 
 const contextOf = (meters: boolean) => ({
   adapter: { name: 'stripe', capabilities: { meters }, client: () => ({ usage: { ingest } }) },
   components: { backend: { records } },
+  // The meter sums its own property, which the mirror sends with each record.
+  creditMeters: { credits: { meterId: 'mtr_credits', eventName: 'ai_tokens', property: 'amount' } },
 }) as unknown as BillingContext
 
 const ctx = {
@@ -44,7 +46,7 @@ beforeEach(() => {
 })
 
 const spend = (userId: string) => ({ userId, meterId: 'credits', name: 'ai_tokens', amount: 3, externalId: `spend-${userId}` })
-const row = (index: number) => ({ externalId: `s${index}`, customerId: 'cus_1', name: 'ai_tokens', amount: 3, at: NOW - index })
+const row = (index: number) => ({ externalId: `s${index}`, customerId: 'cus_1', meterId: 'mtr_credits', name: 'ai_spend', amount: 3, at: NOW - index })
 
 describe('the meter mirror', () => {
   test('queues a spend under the entity\'s customer where the provider has meters; one of an entity it does not know, or with no meters, stays here', async () => {
@@ -61,7 +63,7 @@ describe('the meter mirror', () => {
     const mirror = createLedgerMirror(contextOf(true))
     pending = [row(1), row(2)]
     expect(await mirror.mirrorBatch(ctx)).toBeNull()
-    expect(ingest).toHaveBeenCalledWith([{ id: 's1', customerId: 'cus_1', meter: 'ai_tokens', units: 3, at: NOW - 1 }, { id: 's2', customerId: 'cus_1', meter: 'ai_tokens', units: 3, at: NOW - 2 }])
+    expect(ingest).toHaveBeenCalledWith([{ id: 's1', customerId: 'cus_1', meter: 'ai_tokens', property: 'amount', units: 3, at: NOW - 1 }, { id: 's2', customerId: 'cus_1', meter: 'ai_tokens', property: 'amount', units: 3, at: NOW - 2 }])
     expect(calls.find(([reference]) => reference === 'markMirrored')?.[1]).toEqual({ externalIds: ['s1', 's2'] })
     pending = Array.from({ length: MIRROR_BATCH + 5 }, (_, index) => row(index))
     expect(await mirror.mirrorBatch(ctx)).toBe(NOW)

@@ -92,7 +92,7 @@ export interface BackendHooks {
   /** After an account is deleted. Make what it erases safe to run again. */
   'user:deleted'?: (ctx: BackendHookCtx, user: AuthDeletedUser) => unknown
   /**
-   * After a change of the billing records on Stripe, Dodo or Creem, once
+   * After a change of the billing records, on every provider, once
    * the package acted on it: a subscription's change, an order paid,
    * refunded or disputed. It runs from the outbox, so a throw runs it again
    * later with the same `event.id`: key what it starts on that id.

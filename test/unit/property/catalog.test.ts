@@ -59,8 +59,6 @@ const state: fc.Arbitrary<BillingOrganizationState> = fc.record({
   customerEmailsOff: fc.constant([]),
   portal: fc.record({ updatePlan: fc.boolean(), pause: fc.boolean() }),
   benefitTypeByKey: fc.dictionary(featureKey, fc.constantFrom('feature_flag', 'custom', 'meter_credit')),
-  memberModel: fc.boolean(),
-  membersReadable: fc.boolean(),
   productByKey: fc.constant({}),
 })
 

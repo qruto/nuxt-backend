@@ -5,13 +5,9 @@ import { deletionGuardsOf, entityListenersOf, type EntityCreatedListener } from 
 import { registerBackendRoutes } from '#hub/routes'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { freePlanOf, isFreePlan, type BillingCatalog } from '#hub/catalog'
-import { isFreePlanEvent } from '../../src/convex/billing/events'
 import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
-import { parseBillingEvent } from '../../src/convex/billing/provider-events'
-import { verifyWebhookSignature } from '../../src/convex/core/webhook-signatures'
 import { foldFreePlanDeliveries } from '../../src/runtime/devtools/webhook-feed'
 import { currencyOfCountry, visitorCurrency } from '../../src/runtime/billing/utils/currency'
-import { freePlanWebhooks } from '../fixtures/free-plan-webhooks'
 import { authFlow } from '../helpers/auth-flow'
 
 // The free plan as a real subscription and prices in several currencies, as
@@ -213,28 +209,6 @@ describe('the visitor\'s currency', () => {
 })
 
 describe('the free plan\'s deliveries', () => {
-  it('are signed for the endpoint, parse as the SDK reads them, and are all about the free plan', async () => {
-    const { deliveries, secret } = await freePlanWebhooks()
-    const types = deliveries.map(delivery => delivery.type)
-    expect(types).toEqual(expect.arrayContaining(['subscription.created', 'subscription.active', 'order.created', 'order.paid', 'benefit_grant.cycled', 'subscription.revoked']))
-    for (const delivery of deliveries) {
-      expect(verifyWebhookSignature([secret], delivery.body, delivery.headers), delivery.type).toBe(true)
-      const event = parseBillingEvent(delivery.body)
-      expect(event.type).toBe(delivery.type)
-      // Every subscription and order event of it: the free plan's, never a charge.
-      if (/^(?:subscription|order)\./.test(delivery.type)) expect(isFreePlanEvent(event), delivery.type).toBe(true)
-    }
-    // No order at its start: the provider makes none for a subscription without a checkout.
-    expect(types.indexOf('order.created')).toBeGreaterThan(types.indexOf('subscription.active'))
-  })
-
-  it('tells a paid plan\'s events apart', () => {
-    expect(isFreePlanEvent({ type: 'subscription.active', data: { amount: 2900 } })).toBe(false)
-    expect(isFreePlanEvent({ type: 'order.paid', data: { totalAmount: 0, subscriptionId: null } })).toBe(false)
-    expect(isFreePlanEvent({ type: 'order.paid', data: { total_amount: 0, subscription_id: 'sub_1' } })).toBe(true)
-    expect(isFreePlanEvent({ type: 'customer.updated', data: {} })).toBe(false)
-  })
-
   it('fold into one row a run in DevTools, as a tally does', () => {
     const row = (deliveryId: string, fields: Partial<Parameters<typeof foldFreePlanDeliveries>[0][number]> = {}) => ({ service: 'billing', deliveryId, outcome: 'ok', receivedAt: Number(deliveryId), ...fields })
     expect(foldFreePlanDeliveries([

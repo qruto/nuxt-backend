@@ -809,10 +809,6 @@
           "to": "/docs/reference/cli/diagnostics#billing-customer-emails"
         },
         {
-          "name": "billing-team-customers",
-          "to": "/docs/reference/cli/diagnostics#billing-team-customers"
-        },
-        {
           "name": "billing-checkout-links",
           "to": "/docs/reference/cli/diagnostics#billing-checkout-links"
         },
@@ -827,6 +823,10 @@
         {
           "name": "billing-catalog-drift",
           "to": "/docs/reference/cli/diagnostics#billing-catalog-drift"
+        },
+        {
+          "name": "billing-catalog-missing",
+          "to": "/docs/reference/cli/diagnostics#billing-catalog-missing"
         },
         {
           "name": "billing-gift-twins",

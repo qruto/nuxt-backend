@@ -1,6 +1,6 @@
 import { type BillingCatalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { meterUsageFindings } from './doctor'
-import { billingProviderName, isAdapterProvider } from '../../convex/billing/providers/index'
+import { billingProviderName } from '../../convex/billing/providers/index'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
 import { finding, type PreflightFinding } from '../../findings'
 import { loadGenerated } from './generated'
@@ -14,7 +14,7 @@ type AdapterName = Exclude<BillingProviderName, 'polar'>
 export function adapterProviderOf(env: Record<string, string | undefined>): AdapterName | null {
   try {
     const name = billingProviderName(env.BILLING_PROVIDER)
-    return isAdapterProvider(name) ? name : null
+    return name === 'polar' ? null : name
   }
   catch {
     return null

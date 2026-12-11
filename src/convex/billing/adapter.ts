@@ -1,23 +1,20 @@
 import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
 import { backendError } from '../core/errors.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
-import { billingProviderName, createBillingProvider, isAdapterProvider } from './providers/index.js'
+import { billingProviderName, createBillingProvider } from './providers/index.js'
 import type { BillingCapabilities, BillingProvider } from './providers/provider.js'
 import type { Subscription } from './providers/records.js'
 import type { BillingProviderName, ProviderEnvironment } from './providers/types.js'
 import { ProviderHttpError, ProviderUnsupportedError } from './providers/types.js'
 import type { BillingCatalogIds, CreditMeterConfig } from './types/records.js'
 
-// Billing on a provider whose records the backend keeps (Stripe Managed
-// Payments, Dodo, Creem), named by `BILLING_PROVIDER`: the provider sells
-// and bills; its deliveries run through the billing pipeline into the
-// component's tables (`billingSubscriptions`, `billingOrders`, the credit
-// ledger), which every read of the plan, the history and the revenue view
-// reads. None of them holds what Polar holds for the package (benefits,
-// meters, customer state), so the catalog in code says what each plan and
-// pack grants: its products are served from the code (`catalogProductRows`),
-// never written to a table. Polar stays on its own path until it moves onto
-// the pipeline too.
+// Billing on the provider `BILLING_PROVIDER` names (Polar, Stripe Managed
+// Payments, Dodo or Creem): the provider sells and bills; its deliveries
+// run through the billing pipeline into the component's tables
+// (`billingSubscriptions`, `billingOrders`, the credit ledger), which every
+// read of the plan, the history and the revenue view reads. The catalog in
+// code says what each plan and pack grants: its products are served from
+// the code (`catalogProductRows`), never written to a table.
 
 /** The prefix of an id the app made rather than the provider: the free plan's product, a catalog benefit. */
 export const LOCAL_ID_PREFIX = 'local:'
@@ -28,12 +25,9 @@ const CATALOG_EPOCH = '2026-01-01T00:00:00.000Z'
 /** The organization the catalog's products name. */
 const LOCAL_ORGANIZATION = 'local'
 
-/** The adapter providers. */
-export type AdapterProviderName = Exclude<BillingProviderName, 'polar'>
-
 /** Adapter mode as one `setupBilling` call resolved it. */
 export interface BillingAdapter {
-  name: AdapterProviderName
+  name: BillingProviderName
   /** The catalog, `billing.catalog.ts`'s default export. */
   catalog: BillingCatalog
   /** The provider's column of `BILLING_CAPABILITIES`. */
@@ -310,6 +304,8 @@ const REFUND_REFUSALS: Readonly<Record<string, string>> = {
   PAYMENT_HAS_BEEN_REFUNDED: 'it was refunded already.',
   NOTHING_TO_REFUND: 'nothing of it is left to refund.',
   charge_already_refunded: 'it was refunded already.',
+  // Polar: 403 for an order refunded in full already.
+  RefundedAlready: 'it was refunded already.',
   // The package's own code: Stripe names this refusal in its message only (see the Stripe adapter's refundOrder).
   refund_failed_before: 'a refund of it failed before (the customer\'s bank returned it), and Stripe makes no other: refund the customer outside Stripe.',
   charge_disputed: 'the customer disputed it: the dispute settles it.',
@@ -331,6 +327,10 @@ export function adapterFailure(error: unknown, operation: string): Error {
   if (declined && /refund/.test(operation)) {
     return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as ProviderHttpError).provider} declined the ${operation} (${(error as ProviderHttpError).code}): ${declined}`)
   }
+  // A discount the provider turns down for good (ended, used up, held already) is the caller's to hear.
+  if (operation === 'discount change' && error instanceof ProviderHttpError && !error.retryable && error.statusCode >= 400) {
+    return backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] applyDiscount: the provider refused the discount — it has ended, is used up, or the subscription holds it already.`)
+  }
   if (error instanceof ProviderHttpError || error instanceof TypeError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] Billing is temporarily unavailable — the provider refused the ${operation}. Try again shortly.`)
   }
@@ -347,27 +347,21 @@ export async function adapterCall<T>(operation: string, run: () => Promise<T>): 
   }
 }
 
-/** The refusal of a feature only Polar serves, on an adapter provider. */
-export function polarOnly(name: AdapterProviderName, what: string): Error {
-  return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, `[nuxt-backend] Billing: ${what} is Polar's for now — ${name} billing does not offer it.`)
+/** The refusal of a feature the provider's billing does not offer: `unavailable`, reason `provider_unsupported`. */
+export function notOffered(name: BillingProviderName, what: string): Error {
+  return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, `[nuxt-backend] Billing: ${name} billing does not offer ${what}.`)
 }
 
-/**
- * The adapter for one billing setup, or `null` on Polar. A provider other
- * than Polar without the catalog is a setup error, said at once.
- */
-export function adapterOf(config: { catalog?: BillingCatalog, products?: Partial<Record<ProviderEnvironment, Partial<Record<BillingProviderName, BillingCatalogIds | undefined>> | undefined>> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): BillingAdapter | null {
+/** The adapter for one billing setup. A setup without a catalog sells nothing until it has one. */
+export function adapterOf(config: { catalog?: BillingCatalog, products?: Partial<Record<ProviderEnvironment, Partial<Record<BillingProviderName, BillingCatalogIds | undefined>> | undefined>> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): BillingAdapter {
   const name = billingProviderName(provider)
-  if (!isAdapterProvider(name)) return null
-  const catalog = config.catalog
-  if (!catalog) {
-    throw new TypeError(`[nuxt-backend] defineBackend: BILLING_PROVIDER is ${name}, which sells from the catalog: pass \`billing: { catalog, products }\`, billing.catalog.ts and the ids \`billing sync\` wrote to billing.generated.ts.`)
-  }
+  const catalog = config.catalog ?? {}
   const capabilities = BILLING_CAPABILITIES[name]
   // What the provider sells: one price per product where it takes one currency.
   const sold = capabilities.currencies ? catalog : inCatalogCurrency(catalog)
   const generated = config.products?.[environment]?.[name]
-  const ids = adapterCatalogIds(sold, generated?.products ?? {}, generated?.superseded)
+  // The catalog discounts `billing sync` wrote, on the provider that holds them.
+  const ids = { ...adapterCatalogIds(sold, generated?.products ?? {}, generated?.superseded), ...(generated?.discounts ? { discounts: generated.discounts } : {}) }
   let client: BillingProvider | undefined
   return {
     name,
@@ -380,12 +374,14 @@ export function adapterOf(config: { catalog?: BillingCatalog, products?: Partial
   }
 }
 
-/** A lifecycle change, as Polar's update arm names it. */
-interface LifecycleUpdate {
+/** A lifecycle change, by the arm the subscription update names. */
+export interface LifecycleUpdate {
   productId?: string | null
   prorationBehavior?: string | null
   cancelAtPeriodEnd?: boolean | null
   revoke?: boolean | null
+  customerCancellationReason?: string | null
+  customerCancellationComment?: string | null
   pendingUpdate?: null
   pauseAtPeriodEnd?: boolean | null
   resumesAt?: Date | string | null
@@ -394,11 +390,11 @@ interface LifecycleUpdate {
 }
 
 /**
- * Make one lifecycle change at the provider, as Polar's update arm names
- * it, and answer the subscription as the provider now has it, in the
- * shape a lifecycle caller reads (`endsAt`, `currentPeriodEnd` as dates).
- * An arm the provider has no call for (a discount, a pause that resumes on
- * a date) is refused as Polar's. The answer carries the plan change the
+ * Make one lifecycle change at the provider and answer the subscription
+ * as the provider now has it, in the shape a lifecycle caller reads
+ * (`endsAt`, `currentPeriodEnd` as dates). An arm the provider has no
+ * call for (a discount, a pause that resumes on a date) is refused by its
+ * capability. The answer carries the plan change the
  * provider holds for the period's end, else the one just scheduled, at
  * the period's end (the stored row's, where the answer has none). The
  * provider's webhook brings the same into the records.
@@ -418,22 +414,45 @@ export async function applyAdapterUpdate(adapter: BillingAdapter, subscriptionId
     endsAt: read.status === 'ended' ? now : read.cancelAtPeriodEnd ? periodEnd : null,
     createdAt: now,
     modifiedAt: now,
+    // The date a pause resumes: the provider's once it holds one, else the one just asked for.
+    resumesAt: read.resumesAt !== null ? new Date(read.resumesAt) : update.pauseAtPeriodEnd && update.resumesAt ? new Date(update.resumesAt) : null,
     ...pendingAnswer(read, update, appliesAt, now),
   }
 }
 
 async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, update: LifecycleUpdate, operation: string): Promise<Subscription> {
   const client = adapter.client()
-  if ('discountId' in update) requireCapability(adapter.name, 'discounts', 'apply a discount of the catalog to a subscription', ['catalog'])
-  if (update.pauseAtPeriodEnd) requireCapability(adapter.name, 'pause', update.resumesAt ? 'pause a subscription until a date' : 'pause a subscription', update.resumesAt ? ['until-date'] : undefined)
+  if ('discountId' in update) return discountCall(adapter, subscriptionId, update.discountId ?? null, operation)
+  if (update.pauseAtPeriodEnd) return pauseCall(adapter, subscriptionId, update.resumesAt)
   if ('pendingUpdate' in update) return client.cancelPlanChange(subscriptionId)
   if (update.productId) return client.changePlan({ subscriptionId, productId: update.productId, proration: update.prorationBehavior === 'next_period' ? 'next_period' : 'immediately' })
-  if (update.revoke) return client.cancelSubscription(subscriptionId, { immediately: true })
-  if (update.cancelAtPeriodEnd === true) return client.cancelSubscription(subscriptionId)
+  if (update.revoke || update.cancelAtPeriodEnd === true) return client.cancelSubscription(subscriptionId, cancellationOf(update))
   if (update.cancelAtPeriodEnd === false) return client.uncancelSubscription(subscriptionId)
-  if (update.pauseAtPeriodEnd) return client.pauseSubscription(subscriptionId)
   if (update.resume) return client.resumeSubscription(subscriptionId)
-  throw polarOnly(adapter.name, operation)
+  throw notOffered(adapter.name, operation)
+}
+
+/** A cancellation as the provider takes it: now for a revoke, with the customer's own reason and comment. */
+function cancellationOf({ revoke, customerCancellationReason: reason, customerCancellationComment: comment }: LifecycleUpdate): { immediately?: boolean, reason?: string, comment?: string } {
+  return { ...(revoke ? { immediately: true } : {}), ...(reason ? { reason } : {}), ...(comment ? { comment } : {}) }
+}
+
+/** A pause, until `resumesAt` where the provider pauses until a date. */
+function pauseCall(adapter: BillingAdapter, subscriptionId: string, resumesAt: Date | string | null | undefined): Promise<Subscription> {
+  if (!resumesAt) {
+    requireCapability(adapter.name, 'pause', 'pause a subscription')
+    return adapter.client().pauseSubscription(subscriptionId)
+  }
+  requireCapability(adapter.name, 'pause', 'pause a subscription until a date', ['until-date'])
+  return adapter.client().pauseSubscription(subscriptionId, { until: new Date(resumesAt).getTime() })
+}
+
+/** A discount of the catalog put on a subscription, or taken off: only where the provider takes the catalog's discounts. */
+function discountCall(adapter: BillingAdapter, subscriptionId: string, discountId: string | null, operation: string): Promise<Subscription> {
+  requireCapability(adapter.name, 'discounts', 'apply a discount of the catalog to a subscription', ['catalog'])
+  const client = adapter.client()
+  if (!client.applyDiscount) throw notOffered(adapter.name, operation)
+  return client.applyDiscount(subscriptionId, discountId)
 }
 
 /**

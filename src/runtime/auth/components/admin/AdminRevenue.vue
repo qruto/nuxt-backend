@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * The Analytics tab's Revenue view: the billing provider's own metrics over
+ * The Analytics tab's Revenue view: the records billing keeps, summed over
  * the last 30, 90 or 365 days, per day, week or month. Recurring revenue
  * and the key figures, revenue, subscriptions (new, renewed, churned),
  * cancellations per reason with the save offers accepted, checkouts and
- * their conversion, usage per catalog meter, and costs and margin once a
- * usage event carries a cost. It reads when it opens, when the window
- * changes and on Refresh; nothing is kept. Shown once `backend/billing.ts`
- * re-exports `getRevenue`.
+ * their conversion, usage per catalog meter, and costs and margin when the
+ * report has them (the records hold no costs or reasons). It reads when it
+ * opens, when the window changes and on Refresh; nothing is kept. Shown once
+ * `backend/billing.ts` re-exports `getRevenue`.
  *
  * Internal: the console's view, built on `useRevenue`.
  *

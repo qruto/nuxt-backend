@@ -701,6 +701,12 @@ describe('dodo, on the wire', () => {
     })
   })
 
+  it('prefills the buyer\'s name beside the email, and sends none it was not given', async () => {
+    const { adapter, sent } = dodo(() => session)
+    await adapter.createCheckout({ ...checkout, name: 'Ada Lovelace' })
+    expect(sentBody(sent[0]!)).toMatchObject({ customer: { email: entity.email, name: 'Ada Lovelace' } })
+  })
+
   it('opens a checkout for a returning customer with a code, a discount of the catalog and a trial; a one-time purchase has no trial', async () => {
     const { adapter, sent, calls } = dodo(route => route === 'GET discounts/:id' ? { discount_id: 'dsc_1', code: 'SPRING' } : session)
     await adapter.createCheckout({ ...checkout, customerId: 'cus_9', discountId: 'dsc_1', discountCode: 'LAUNCH', trialDays: 7, locale: 'pt-BR' })

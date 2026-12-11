@@ -495,6 +495,11 @@ describe('polar on the wire', () => {
     expect(last().json).not.toHaveProperty('external_customer_id')
   })
 
+  it('prefills the buyer\'s name beside the email on a new customer\'s checkout', async () => {
+    await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity, name: 'Ada Lovelace', successUrl: 'https://app.example/return', idempotencyKey: 'k' })
+    expect(last().json).toMatchObject({ customer_email: entity.email, customer_name: 'Ada Lovelace' })
+  })
+
   it('applies a discount code to the checkout it opened, as the buyer would', async () => {
     sent.length = 0
     await adapter.createCheckout({ productId: 'prod_a', kind: 'subscription', entity, successUrl: 'https://app.example/return', discountCode: 'LAUNCH', idempotencyKey: 'k' })
@@ -600,8 +605,9 @@ describe('polar on the wire', () => {
   it('creates the endpoint in the raw format, and reports usage by the customer and the ledger entry\'s id', async () => {
     expect(await adapter.webhooks!.ensure('https://app.example/billing/events', POLAR_WEBHOOK_EVENTS)).toEqual({ id: 'endpoint_1', secret: 'made-up' })
     expect(last().json).toEqual({ url: 'https://app.example/billing/events', format: 'raw', events: [...POLAR_WEBHOOK_EVENTS] })
-    await adapter.usage!.ingest([{ id: 'spend_1', customerId: 'cus_1', meter: 'credits', units: 3, at: Date.UTC(2026, 11, 1) }])
-    expect(last().json).toEqual({ events: [{ name: 'credits', customer_id: 'cus_1', external_id: 'spend_1', timestamp: '2026-12-01T00:00:00.000Z', metadata: { units: 3 } }] })
+    // A sum meter reads the units where `billing sync` made it sum them; a count meter counts the event.
+    await adapter.usage!.ingest([{ id: 'spend_1', customerId: 'cus_1', meter: 'credits', property: 'amount', units: 3, at: Date.UTC(2026, 11, 1) }, { id: 'spend_2', customerId: 'cus_1', meter: 'renders', units: 1, at: Date.UTC(2026, 11, 1) }])
+    expect(last().json).toEqual({ events: [{ name: 'credits', customer_id: 'cus_1', external_id: 'spend_1', timestamp: '2026-12-01T00:00:00.000Z', metadata: { amount: 3 } }, { name: 'renders', customer_id: 'cus_1', external_id: 'spend_2', timestamp: '2026-12-01T00:00:00.000Z', metadata: {} }] })
   })
 })
 

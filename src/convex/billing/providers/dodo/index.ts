@@ -165,7 +165,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         body: {
           product_cart: [{ product_id: input.productId, quantity: 1 }],
           // The customer when the app knows one; else Dodo makes one of the address, and the first delivery links it.
-          customer: input.customerId ? { customer_id: input.customerId } : { email: input.entity.email },
+          customer: input.customerId ? { customer_id: input.customerId } : { email: input.entity.email, ...(input.name ? { name: input.name } : {}) },
           return_url: input.successUrl,
           // After the caller's keys, so neither can be overridden. Dodo copies them onto the subscription and its payments.
           metadata: { ...input.metadata, [ENTITY_METADATA_KEY]: input.entity.id, entity_kind: input.entity.kind },

@@ -35,12 +35,11 @@ import { writeFileSync } from 'node:fs'
 import { readTextIfPresent } from '../source-text'
 import { join, resolve } from 'node:path'
 import { defineCommand } from 'citty'
-import { runConvex } from '../convex-cli'
 import { billingEnvironment, type BackendEnvironment } from '../convex/core/environment'
-import { deployKeyType, deploymentBackendEnvironment, deploymentFlags, executeEnvPush } from '../env-push'
+import { deployKeyType, deploymentBackendEnvironment, executeEnvPush } from '../env-push'
 import { readEnvFiles } from '../deployment'
 import { resolveFunctionsDir } from '../functions-dir'
-import { deploymentLabel, planWebhook, productsRefreshBlocker, readSyncDeployment, type SyncDeployment, type WebhookPlan } from './billing/deployment'
+import { deploymentLabel, planWebhook, readSyncDeployment, type SyncDeployment, type WebhookPlan } from './billing/deployment'
 import { loadCatalog } from './billing/doctor'
 import { type GeneratedIds, loadGenerated, renderGenerated } from './billing/generated'
 import { type LeftoverProducts, loadLeftoverProducts, settleLeftover } from './billing/leftover'
@@ -107,12 +106,6 @@ export interface BillingSyncReport {
     /** Why the step was skipped, or the secret kept or not stored. */
     note?: string
   }
-  /** `syncProducts` on the deployment, so pricing renders before the first product webhook. */
-  products: {
-    status: 'synced' | 'failed' | 'skipped'
-    /** Why it was skipped or failed, and what to run instead. */
-    note?: string
-  }
 }
 
 export interface BillingSyncDeps {
@@ -125,8 +118,6 @@ export interface BillingSyncDeps {
   readDeployment?: (rootDir: string, prod: boolean) => Promise<SyncDeployment>
   /** Sets one variable on the deployment, through the `env push` engine. */
   setEnv?: (rootDir: string, name: string, value: string) => Promise<void>
-  /** Runs `syncProducts` on the deployment. */
-  syncProducts?: (rootDir: string, prod: boolean) => Promise<void>
   print?: (line: string) => void
 }
 
@@ -369,32 +360,6 @@ async function setWebhookSecret(rootDir: string, secret: string, prod: boolean, 
 }
 
 /**
- * Pricing reads the deployment's product table, which fills from product
- * webhooks: load it now so the catalog renders at once — when the deployment
- * can, that is: it needs its own access token, for the environment synced.
- */
-async function refreshProducts(rootDir: string, context: { deployment: SyncDeployment, environment: Environment, prod: boolean, where: string }, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['products']> {
-  const { deployment, environment, prod, where } = context
-  const syncProducts = 'backend:syncProducts'
-  const blocker = productsRefreshBlocker(deployment, environment, prod, syncProducts)
-  if (blocker) {
-    print(`[nuxt-backend] Products not loaded: ${blocker}`)
-    return { status: 'skipped', note: blocker }
-  }
-  try {
-    // Longer than a read: the action pages through the provider's products.
-    await (deps.syncProducts ?? ((dir, onProd) => runConvex(dir, ['run', ...deploymentFlags({ prod: onProd }), syncProducts], { timeout: 120_000 }).then(() => {})))(rootDir, prod)
-    print(`[nuxt-backend] Loaded the products on ${where} (${syncProducts}).`)
-    return { status: 'synced' }
-  }
-  catch (error) {
-    const note = `${syncProducts} failed on ${where} (${error instanceof Error ? error.message : String(error)}). Run it again once that is fixed: npx convex run${prod ? ' --prod' : ''} ${syncProducts}`
-    print(`[nuxt-backend] ${note}`)
-    return { status: 'failed', note }
-  }
-}
-
-/**
  * What the sync writes, read before anything is written — the inputs, the
  * deployment the Convex CLI acts on and its env, and the webhook plan — or
  * why it cannot run. Under production, `.env.local`'s site URL is dev's.
@@ -436,19 +401,10 @@ async function syncOrStopped(run: () => Promise<BillingSyncResult>): Promise<Bil
   }
 }
 
-/** The deployment's products table, loaded after a sync: none on a dry run, and none on Stripe, Dodo or Creem. */
-async function loadProducts(rootDir: string, target: Parameters<typeof refreshProducts>[1] & { dryRun: boolean, provider: string | null }, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['products']> {
-  const { dryRun, provider, ...where } = target
-  if (dryRun) return { status: 'skipped', note: 'dry run' }
-  // Stripe, Dodo and Creem keep no products table: the deployment reads the catalog and billing.generated.ts.
-  if (provider) return { status: 'skipped', note: `${provider} sells from the catalog and billing.generated.ts: no products table to load` }
-  return refreshProducts(rootDir, where, deps, print)
-}
-
 /**
  * `billing sync`, as data: read the deployment it writes, push the catalog,
  * store the webhook endpoint's secret on that deployment (never printed),
- * write the id map, and load the deployment's products. `--env production`
+ * and write the id map, which the deployment sells from. `--env production`
  * writes the production deployment; sandbox writes the one the Convex CLI
  * selects — the one `.env.local` names.
  */
@@ -476,22 +432,21 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
   // The secret before the id map: a run that fails after this has stored it.
   const webhook = await settleWebhook(rootDir, plan, { ...context, result, dryRun }, deps, print)
   const generated = dryRun ? null : await writeIds(rootDir, inputs, result.ids, print)
-  const products = await loadProducts(rootDir, { deployment, environment, prod, where: context.where, dryRun, provider }, deps, print)
   return {
     exitCode: webhook.secret === 'not-stored' ? 1 : 0,
-    report: { environment, dryRun, deployment: deployment.url, log: result.log, generated, webhook, products },
+    report: { environment, dryRun, deployment: deployment.url, log: result.log, generated, webhook },
   }
 }
 
 export const billingSync = withContract('billing sync', {
   sideEffects: ['writes provider accounts', 'writes project files', 'writes the dev deployment', 'writes production'],
-  json: '{ environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "would-create" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? }, products: { status: "synced" | "failed" | "skipped", note? } }',
+  json: '{ environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "would-create" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? } }',
   exitCodes: {
     0: 'Synced, or a dry run. A webhook or product step that could not run is reported, not fatal',
     1: 'Refused or failed: unknown environment, no access token or catalog, a catalog plan priced at no interval, an id map (`billing.generated.ts`) that does not load, a deploy key for the other kind of deployment, a production webhook URL that cannot be derived, a webhook URL on a deployment other than the one written, a provider error, or a webhook secret that belongs on the deployment and could not be stored',
   },
 }, defineCommand({
-  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature/credit benefits, plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived, the products 0.6\'s billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint\'s secret on the deployment, write billing.generated.ts (find-or-create, never deletes; drift reported) and load the deployment\'s products. Sandbox writes the deployment .env.local names; production writes the production deployment' },
+  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature/credit benefits, plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived, the products 0.6\'s billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint\'s secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment' },
   args: {
     'cwd': { type: 'string', description: 'Project directory', default: '.' },
     'env': { type: 'string', description: 'Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)' },

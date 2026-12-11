@@ -15,18 +15,19 @@ import { signingSecret } from '../helpers/secrets'
 // The referral program end to end on the fake provider: a person's code made on
 // first ask, the claim a new account makes, the discount the checkout carries
 // for the person referred, the first paid order that starts the hold, the
-// refund that voids it, the pack the referrer is granted at no cost once the
-// hold ends, the caps, the burst flag an administrator resolves, and the
+// refund that voids it, the pack the referrer is granted through the credit
+// ledger once the hold ends, the caps, the burst flag an administrator resolves, and the
 // account's export and erasure.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4761'
+const FAKE = 'https://127.0.0.1:4761'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
 
-const CATALOG: BillingCatalog = {
+// The catalog in code, as the scaffold's billing.catalog.ts declares it. Hoisted above the imports, for its mock.
+const CATALOG: BillingCatalog = vi.hoisted(() => ({
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
@@ -37,7 +38,8 @@ const CATALOG: BillingCatalog = {
   discounts: {
     friend: { name: 'A friend\'s welcome', percentOff: 25, duration: 'once', products: { plans: ['pro'] } },
   },
-}
+}) satisfies BillingCatalog)
+vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 // What `billing sync` writes as the fake provider's entry (checked against the real sync below).
 vi.mock('../fixtures/registration/backend/billing.generated', async () => {
@@ -141,10 +143,17 @@ const sweep = () => t.action(internalFn('backend:runReferralSweep'), { op: 'swee
 /** The fake provider's checkout behind a checkout URL. */
 const checkoutAt = (url: string) => Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!
 
+/** Let the fake provider's deliveries land, then run the outbox they filled, as the deployment's scheduler would. */
+async function settle(): Promise<void> {
+  await fake.idle()
+  await t.action(makeFunctionReference<'action'>('backend:runBillingEffects'), {})
+  await fake.idle()
+}
+
 /** Pay a checkout on its page, then let its events land. */
 async function pay(url: string): Promise<void> {
   await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
-  await fake.idle()
+  await settle()
 }
 
 /** A new account that signs up through a code and claims it. */
@@ -159,12 +168,18 @@ async function payPro(friend: Caller) {
   const { url } = await friend.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }
   const checkout = checkoutAt(url)
   await pay(url)
-  await fake.idle()
+  await settle()
   return { checkout, order: Object.values(fake.state.orders).find(order => order.productId === ids.products.pro && order.id !== undefined && order.checkoutId === checkout.id)! }
 }
 
-/** Orders for the credit pack that charged nothing: what a reward leaves at the provider. */
-const freePacks = () => Object.values(fake.state.orders).filter(order => order.productId === ids.products.credits500 && order.discountAmount === order.subtotalAmount)
+/** The credits a person's workspace holds, as the entitlement cache has them. */
+const creditsOf = async (caller: Caller) => (await t.query(components.backend.billing.getByUser, { userId: caller.workspaceId! }))?.meters[0]?.balance ?? 0
+/** The entities the ledger granted a referrer's rewards to, one per rewarded referral: what a reward leaves. */
+async function rewardsOf(caller: Caller): Promise<string[]> {
+  const { referrals } = (await mine(caller))!
+  const to = await Promise.all(referrals.map(referral => t.query(components.backend.ledger.grantedTo, { externalId: `referral:${referral.id}` })))
+  return to.filter((entity): entity is string => entity !== null)
+}
 
 describe('a person\'s code', () => {
   test('is made on the first ask, stays the same, and a stranger previews it by first name and program', async () => {
@@ -259,7 +274,7 @@ describe('the first paid order', () => {
     expect(await mine(ada)).toMatchObject({ claimed: 0, held: 1, rewarded: 0 })
     // Nothing is granted before the hold ends.
     await sweep()
-    expect(freePacks()).toEqual([])
+    expect(await rewardsOf(ada)).toEqual([])
     expect(await mine(ada)).toMatchObject({ held: 1 })
   })
 
@@ -281,11 +296,11 @@ describe('the first paid order', () => {
       headers: { 'authorization': 'Bearer polar_oat_fake', 'content-type': 'application/json' },
       body: JSON.stringify({ order_id: order.id, reason: 'customer_request', amount: order.subtotalAmount - order.discountAmount }),
     }))
-    await fake.idle()
+    await settle()
     expect(await mine(ada)).toMatchObject({ claimed: 0, held: 0, rewarded: 0 })
     vi.setSystemTime(Date.now() + 15 * DAY)
     await sweep()
-    expect(freePacks()).toEqual([])
+    expect(await rewardsOf(ada)).toEqual([])
     expect(await mine(ada)).toMatchObject({ rewarded: 0 })
   })
 })
@@ -296,18 +311,15 @@ describe('the reward', () => {
     const grace = await friendOf(await codeOf(ada), 'grace@example.com')
     await payPro(grace)
     vi.setSystemTime(Date.now() + 15 * DAY)
+    const before = await creditsOf(ada)
     await sweep()
-    await fake.idle()
+    await settle()
     await sweep()
-    await fake.idle()
+    await settle()
     expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
-    const packs = freePacks()
-    expect(packs).toHaveLength(1)
-    // On the referrer's own billing customer, redeeming a single-use, code-free discount minted for the referral.
-    const customer = fake.state.customers[packs[0]!.customerId]!
-    expect(customer.externalId).toBe(ada.workspaceId)
-    const discount = Object.values(fake.state.discounts).find(entry => entry.id === packs[0]!.discountId)
-    expect(discount).toMatchObject({ maxRedemptions: 1, code: null })
+    // Into the referrer's own workspace, the pack's 500 credits once.
+    expect(await rewardsOf(ada)).toEqual([ada.workspaceId])
+    expect(await creditsOf(ada)).toBe(before + 500)
   })
 
   test('is not granted for an order refunded after the sweep last looked, and not before the hold ends', async () => {
@@ -316,7 +328,7 @@ describe('the reward', () => {
     await payPro(grace)
     vi.setSystemTime(Date.now() + 13 * DAY)
     await sweep()
-    expect(freePacks()).toEqual([])
+    expect(await rewardsOf(ada)).toEqual([])
     expect(await mine(ada)).toMatchObject({ held: 1 })
   })
 
@@ -328,9 +340,11 @@ describe('the reward', () => {
       await payPro(friend)
     }
     vi.setSystemTime(Date.now() + 15 * DAY)
+    const before = await creditsOf(ada)
     await sweep()
-    await fake.idle()
-    expect(freePacks()).toHaveLength(2)
+    await settle()
+    expect(await rewardsOf(ada)).toHaveLength(2)
+    expect(await creditsOf(ada)).toBe(before + 1000)
     expect(await mine(ada)).toMatchObject({ claimed: 1, held: 0, rewarded: 2 })
   })
 })
@@ -344,7 +358,7 @@ describe('abuse checks', () => {
     await payPro(friends[4]!)
     vi.setSystemTime(Date.now() + 15 * DAY)
     await sweep()
-    await fake.idle()
+    await settle()
     // The fifth claim in the hour was flagged: held, not rewarded.
     expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
     const admin = await asUser(t, { email: 'root@example.com', role: 'admin' })
@@ -358,9 +372,9 @@ describe('abuse checks', () => {
     const fresh = t.withIdentity({ subject: admin.userId, issuer: 'https://convex.test', email: admin.email, emailVerified: true, sessionId: admin.sessionId, [AUTH_TIME_CLAIM]: Date.now() })
     expect(await fresh.mutation(fn<'mutation'>('backend:resolveReferral'), { id: view.flagged[0]!.id, resolution: 'release' })).toEqual({ resolved: true })
     await sweep()
-    await fake.idle()
+    await settle()
     expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
-    expect(freePacks()).toHaveLength(1)
+    expect(await rewardsOf(ada)).toEqual([ada.workspaceId])
   })
 })
 
@@ -384,7 +398,7 @@ describe('the account\'s data', () => {
     await payPro(await friendOf(code, 'grace@example.com'))
     vi.setSystemTime(Date.now() + 15 * DAY)
     await sweep()
-    await fake.idle()
+    await settle()
     expect(await mine(ada)).toMatchObject({ rewarded: 1 })
     await t.mutation(components.backend.account.forget, { userId: ada.userId })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())

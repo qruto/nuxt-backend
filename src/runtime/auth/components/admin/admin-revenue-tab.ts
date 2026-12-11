@@ -6,7 +6,7 @@ import { useLabels } from '../../../core/composables/use-labels'
 import { formatDate, formatNumber, formatPercent } from '../../../core/utils/format'
 
 // The Revenue view's state, headless: `AdminRevenue.vue` renders it. The
-// billing provider's metrics over a window, as figures, series for the
+// sums of billing's records over a window, as figures, series for the
 // charts, cancellations per reason and usage per meter, with money, counts
 // and rates in the reader's locale.
 
@@ -24,7 +24,10 @@ export interface ChartSeries {
   total: string
 }
 
-/** The currency the provider's metrics count in: its own figures name none. */
+/**
+ * The currency the view shows amounts in. The report names none: its sums
+ * are in the billing catalog's currency, and this assumes US dollars.
+ */
 const REVENUE_CURRENCY = 'USD'
 
 /** The cancel flow's eight reasons, in the order the view lists them. */
@@ -41,8 +44,8 @@ export function useRevenueTab() {
   const id = useId()
   const report = computed(() => revenue.report.value ?? null)
 
-  // Amounts arrive in the currency's smallest unit (the report states none:
-  // dollars): shown in its main one, with the digits a small amount needs.
+  // Amounts arrive in the currency's smallest unit (the report states none,
+  // so dollars): shown in its main one, with the digits a small amount needs.
   const digits = minorUnitDigits(REVENUE_CURRENCY)
   const money = (minor: number | null) => minor === null ? '—' : formatNumber(toMajorUnits(minor, REVENUE_CURRENCY), { style: 'currency', currency: REVENUE_CURRENCY, maximumFractionDigits: Math.abs(minor) < 10 ** digits && minor !== 0 ? digits + 2 : digits }, locale.value)
   const count = (value: number | null) => value === null ? '—' : formatNumber(value, undefined, locale.value)
@@ -96,7 +99,7 @@ export function useRevenueTab() {
     return { meter: meter.meter, series: { points, max: Math.max(0, ...points.map(point => point.value)), total: t('revenue.meterTotal', { total: count(meter.total) }) } }
   }))
 
-  /** Costs and margin, once a usage event carried a cost; `null` until then. */
+  /** Costs and margin when the report has costs; `null` otherwise, as the records hold none. */
   const costs = computed(() => {
     const totals = report.value?.totals
     if (!totals || !totals.costs) return null

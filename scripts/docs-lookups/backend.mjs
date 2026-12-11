@@ -198,25 +198,33 @@ export function appRoutesTable() {
 
 // --- Events ------------------------------------------------------------------
 
-/** What the package does itself on a billing event, beside refreshing entitlements. */
+/** What the billing pipeline does with each Polar event it reads, beside bringing the records up to date. */
 export const BILLING_BUILT_IN = {
-  'order.paid': 'Fulfils a paid gift',
-  'order.refunded': 'Drops the order\'s credit reservations; marks a refunded gift',
-  'benefit.updated': 'Refreshes the benefit\'s cached metadata, and re-syncs the products table so pricing follows a benefit edited in the dashboard',
-  'subscription.updated': 'Follows a plan pass: a workspace that paid for the plan keeps it, and the pass ends with its scheduled return cleared; with `lifecycle.renewalReminders`, sends the yearly renewal reminder when one is due',
-  'subscription.active': 'Follows a plan pass, as `subscription.updated` does',
-  'subscription.revoked': 'Puts the billing entity back on the free plan, when the catalog has one and the entity holds no other plan and still exists',
-  'subscription.created': 'Confirms the renewal consent proof its checkout kept',
   'checkout.expired': 'With `lifecycle.abandonedCheckout`, records `billing.checkout_abandoned` once per checkout',
+  'customer.deleted': 'Marks the billing entity\'s customer deleted',
+  'order.paid': 'Records the order; grants a pack\'s credits; confirms the renewal consent proof its checkout kept; fulfils a paid gift; holds a referral\'s reward',
+  'order.updated': 'Corrects a paid order\'s facts',
+  'order.refunded': 'Makes sure the order is recorded before its refund',
+  'refund.created': 'Records the refund: takes back a pack\'s credits as far as the balance holds them; voids a gift it bought before the claim',
+  'refund.updated': 'Records a refund that settled or failed later',
+  'subscription.created': 'Records the subscription and starts the plan\'s credit cycle; with `lifecycle.renewalReminders`, sends the yearly renewal reminder when one is due',
+  'subscription.updated': 'Follows the plan\'s credit cycle and its renewal; with `lifecycle.renewalReminders`, sends the yearly renewal reminder when one is due',
+  'subscription.active': 'Records the subscription\'s state',
+  'subscription.canceled': 'Records the cancellation, with the customer\'s reason',
+  'subscription.uncanceled': 'Records the subscription\'s state',
+  'subscription.past_due': 'Records `billing.subscription_past_due`',
+  'subscription.paused': 'Records the pause',
+  'subscription.resumed': 'Records the resume',
+  'subscription.revoked': 'Ends the plan\'s credits and features',
 }
 
-/** One row per billing provider event: whether it refreshes entitlements, what else runs, and whether `billing sync` subscribes the endpoint to it. */
+/** One row per Polar event: whether it refreshes entitlements, what else the pipeline does, and whether `billing sync` subscribes the endpoint to it. */
 export function billingEventsTable() {
   return table(['Event', 'Refreshes entitlements', 'Also', 'Subscribed by `billing sync`'], ALL_BILLING_EVENTS.map(event => [
     code(event),
     refreshesEntitlements(event) ? 'yes' : 'no',
     BILLING_BUILT_IN[event] ?? '',
-    BILLING_WEBHOOK_PROVISION_EVENTS.includes(event) ? 'yes' : 'no: not live on the provider yet',
+    BILLING_WEBHOOK_PROVISION_EVENTS.includes(event) ? 'yes' : 'no: the pipeline does not read it',
   ]))
 }
 
@@ -317,7 +325,6 @@ const RETENTION = [
   ['src/convex/ai/context.ts', 'DEFAULT_STREAM_TIMEOUT_MS', 'Metered stream reservation', duration],
   ['src/convex/components/backend/billing.ts', 'PENDING_SPEND_TTL_MS', 'Credit reservation', duration],
   ['src/convex/ai/jobs.ts', 'HOLD_MS', 'Queued job credit hold', value => `until the job starts, ${duration(value)} at most`],
-  ['src/convex/billing/entitlements.ts', 'BENEFIT_METADATA_TTL_MS', 'Cached benefit metadata', duration],
   ['src/convex/billing/checkout.ts', 'DISCOUNT_CODE_REFUSALS', 'Refused discount codes', value => `${value.max} per ${duration(value.windowMs).replace(/^1 /, '')}, per billing entity`],
   ['src/convex/billing/customers.ts', 'TRIAL_HOLD_MS', 'Trial hold', duration],
   ['src/convex/billing/purchase.ts', 'MAX_TRIAL_DAYS', 'Longest trial', value => `${value} days`],

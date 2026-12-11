@@ -558,8 +558,7 @@
         "job": {
           "queue_changed": "{actor}: Job-Warteschlange geändert",
           "canceled": "{actor}: einen Job abgebrochen",
-          "retried": "{actor}: einen fehlgeschlagenen Job wieder eingereiht",
-          "charge_retried": "{actor}: die ausstehende Abbuchung eines Jobs erneut versucht"
+          "retried": "{actor}: einen fehlgeschlagenen Job wieder eingereiht"
         },
         "ai": {
           "spend_limit_reached": "{actor}: KI pausiert – das heutige Ausgabenlimit ist erreicht"
@@ -574,8 +573,6 @@
           "order_paid": "{actor}: eine Zahlung erfasst",
           "order_refunded": "{actor}: eine Erstattung erfasst",
           "refund_issued": "{actor}: eine Erstattung veranlasst",
-          "benefit_granted": "{actor}: einen Vorteil gewährt",
-          "benefit_revoked": "{actor}: einen Vorteil entzogen",
           "credits_low": "{actor}: Credits bis zur Warnschwelle verbraucht",
           "credits_exhausted": "{actor}: Credits aufgebraucht",
           "subscription_past_due": "{actor}: eine fehlgeschlagene Verlängerungszahlung erfasst",
@@ -798,7 +795,7 @@
           "month": "Monat"
         },
         "refresh": "Aktualisieren",
-        "source": "Die eigenen Kennzahlen des Abrechnungsanbieters, gelesen beim Öffnen dieser Ansicht: Hier wird nichts gespeichert. Wiederkehrender Umsatz, Abwanderung und Customer Lifetime Value sind seine Zahlen, auf seine Weise berechnet. Beträge in US-Dollar.",
+        "source": "Summiert aus den Datensätzen, die die Abrechnung führt, bei jedem Öffnen dieser Ansicht: Hier wird nichts gespeichert. Beträge in der Währung des Abrechnungskatalogs. Die Datensätze enthalten keinen Customer Lifetime Value, keine Kosten und keine Kündigungsgründe, daher bleiben diese leer oder null.",
         "figures": "Kennzahlen",
         "mrr": "Monatlich wiederkehrender Umsatz",
         "arr": "Jährlich wiederkehrender Umsatz",
@@ -825,7 +822,7 @@
         "cost": "Kosten",
         "costPerUser": "Kosten pro Nutzer",
         "grossMargin": "Bruttomarge",
-        "noCosts": "Die Marge entspricht dem Umsatz, bis Nutzungsereignisse Kosten enthalten.",
+        "noCosts": "Die Datensätze enthalten keine Kosten, daher bleiben Kosten und Marge leer.",
         "total": "{value} insgesamt",
         "point": "{at}: {value}"
       },
@@ -922,10 +919,7 @@
           "cancel": "Abbrechen",
           "cancelRefund": "Abbrechen und erstatten",
           "retry": "Wiederholen",
-          "discard": "Verwerfen",
-          "retryCharge": "Abbuchung wiederholen",
-          "owed": "{status}, {credits} Credits ausstehend",
-          "owedGivenUp": "{status}, {credits} Credits nie abgebucht"
+          "discard": "Verwerfen"
         },
         "status": {
           "queued": "Wartet",

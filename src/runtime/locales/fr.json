@@ -558,8 +558,7 @@
         "job": {
           "queue_changed": "{actor} : modification de la file de tâches",
           "canceled": "{actor} : annulation d’une tâche",
-          "retried": "{actor} : remise en file d’une tâche échouée",
-          "charge_retried": "{actor} : nouvel essai du débit en attente d’une tâche"
+          "retried": "{actor} : remise en file d’une tâche échouée"
         },
         "ai": {
           "spend_limit_reached": "{actor} a mis l’IA en pause : la limite de dépenses du jour est atteinte"
@@ -574,8 +573,6 @@
           "order_paid": "{actor} : paiement enregistré",
           "order_refunded": "{actor} : remboursement enregistré",
           "refund_issued": "{actor} : remboursement effectué",
-          "benefit_granted": "{actor} : avantage accordé",
-          "benefit_revoked": "{actor} : avantage retiré",
           "credits_low": "{actor} : crédits arrivés au seuil bas",
           "credits_exhausted": "{actor} : crédits épuisés",
           "subscription_past_due": "{actor} : échec du paiement de renouvellement",
@@ -798,7 +795,7 @@
           "month": "Mois"
         },
         "refresh": "Actualiser",
-        "source": "Les métriques du prestataire de facturation, lues à l’ouverture de cette vue : rien n’est conservé ici. Revenus récurrents, attrition et valeur vie client sont ses chiffres, calculés à sa manière. Les montants sont en dollars américains.",
+        "source": "Additionné à partir des enregistrements que tient la facturation, à chaque ouverture de cette vue : rien n’est conservé ici. Les montants sont dans la devise du catalogue de facturation. Les enregistrements ne contiennent ni valeur vie client, ni coûts, ni motifs de résiliation : ceux-ci restent vides ou à zéro.",
         "figures": "Chiffres clés",
         "mrr": "Revenus récurrents mensuels",
         "arr": "Revenus récurrents annuels",
@@ -825,7 +822,7 @@
         "cost": "Coûts",
         "costPerUser": "Coût par utilisateur",
         "grossMargin": "Marge brute",
-        "noCosts": "La marge correspond aux seuls revenus tant que les événements d’usage n’indiquent pas de coût.",
+        "noCosts": "Les enregistrements ne contiennent aucun coût : coûts et marge restent vides.",
         "total": "{value} au total",
         "point": "{at} : {value}"
       },
@@ -922,10 +919,7 @@
           "cancel": "Annuler",
           "cancelRefund": "Annuler et rembourser",
           "retry": "Réessayer",
-          "discard": "Écarter",
-          "retryCharge": "Relancer le débit",
-          "owed": "{status}, {credits} crédits dus",
-          "owedGivenUp": "{status}, {credits} crédits jamais débités"
+          "discard": "Écarter"
         },
         "status": {
           "queued": "En attente",

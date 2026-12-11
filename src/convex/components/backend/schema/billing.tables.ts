@@ -64,9 +64,10 @@ export const vEntitlementMeter = v.object({
   cycleStart: v.optional(v.number()),
   cycleEnd: v.optional(v.number()),
   /**
-   * Whether unspent credited units carry into the next cycle (the meter-credit
-   * benefit's `rollover`). `false` means the remaining balance expires at
-   * {@link cycleEnd} — the one fact a "use them or lose them" UI needs.
+   * Whether any of the balance carries into the next cycle. `false` means
+   * all of it is a plan's month that does not roll over, and expires at
+   * {@link cycleEnd}: the one fact a "use them or lose them" UI needs. A
+   * pack on top of such a month carries, so the meter reads `true`.
    */
   rollover: v.optional(v.boolean()),
 })

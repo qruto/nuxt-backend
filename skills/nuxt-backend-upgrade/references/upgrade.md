@@ -101,6 +101,27 @@ agent files and skills.
 | `backend/billing.products.ts` | `backend/billing.generated.ts` | removed | on Stripe, Dodo and Creem, run `npx nuxt-backend billing sync` for each environment the file holds ids for: it adopts the products the file names (the same products, so every subscriber on them carries over), gives each the catalog key (Stripe's lookup key, Dodo's metadata, Creem's `external_id`), writes their ids to `billing.generated.ts`, and deletes the file once it has an id for each key the file names (a key the catalog no longer sells keeps it, said by name: remove that key, or the file); then import `products` from `./billing.generated` |
 | `npx nuxt-backend billing sync` | `npx nuxt-backend billing sync` | reshaped | it pushes the catalog to the provider `BILLING_PROVIDER` names: on Stripe, Dodo and Creem a product per paid plan price and pack, in the catalog's currency, with no trial of its own (the checkout carries it), and a retired plan's archived; on Stripe and Dodo it also sets the webhook endpoint |
 | `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` | renamed | a capability says how, not only whether: `pause: 'none' | 'until-resumed' | 'until-date'`, `refunds: 'none' | 'full' | 'partial'`, `invoices: 'none' | 'link' | 'pdf'`, `redirect: 'plain' | 'signed'`, a boolean `trials`, `discounts: 'none' | 'codes' | 'catalog'`, plus `meters`, `catalog`, `currencies`, `erasure` and `checkedAt` |
+| `DiscountInput` | `CatalogDiscount` | removed | a discount is declared in the catalog and pushed by `billing sync`; a provider without `discountApi` refuses it |
+| `api.billing.syncProducts` | — | removed | no products table: a deployment sells from the catalog and `billing.generated.ts`, so `billing sync` and a preview deploy run nothing on it |
+| `'license_key' | 'download' | 'repository' benefits` | — | removed | Polar's benefits outside the catalog (license keys, downloads, repository access) are no longer read or granted: the catalog says what a plan gives, on every provider; the activity kinds `billing.benefit_granted` and `billing.benefit_revoked` are gone with them |
+| `BillingWebhookEventHandlers` | `BackendHooks` | removed | Polar's event handlers give way to the `billing:event` hook, which fires for every provider with a `BillingEvent` once the records hold the change |
+| `setupBilling({ events })` | `BackendHooks` | removed | no per-event handlers: the one pipeline reads every provider's events, and the `billing:event` hook hears each change |
+| `billing.webhookEvents` | — | removed | the pipeline keeps the records fresh by itself: nothing to spread into a handler map |
+| `setupBilling({ onUnknownEvent })` | — | removed | an event the pipeline does not read is answered `202` and logged as ignored in the delivery log; `billing sync` subscribes the endpoint to the events it reads and no others |
+| `billing.discounts.create` | `CatalogDiscount` | removed | a discount is declared in the catalog and pushed by `billing sync`; `discounts.list` and `discounts.remove` stay |
+| `billing.reportCost` | — | removed | Polar's cost insights are no longer fed: a job's cost stays in the app's own records |
+| `CostReport` | — | removed | went with `billing.reportCost` |
+| `a workspace's team customer` | — | removed | a workspace is one customer at the provider, with no members: each of its billing managers opens the same portal, and nothing adopts an earlier customer by email |
+| `checkout({ customFields, requireBillingAddress })` | `checkout({ prefill: { name, email } })` | removed | the provider's checkout asks for the billing address and its own fields; `prefill` keeps `email` everywhere and `name` where the checkout takes one (`capabilities.prefillName`), and drops `billingName`, `billingAddress`, `taxId` and `business` |
+| `npx nuxt-backend billing sync --json (products)` | — | removed | the report has no `products` step: there is no products table to load |
+| `OnOwedCharge` | — | removed | the ledger settles a job's charge itself, so no charge is ever owed: `onJobEnd`'s `charged` is final |
+| `OwedCharge` | — | removed | went with `defineJobQueue({ onOwedCharge })` |
+| `vOwedCharge` | — | removed | went with `defineJobQueue({ onOwedCharge })` |
+| `defineJobQueue({ onOwedCharge })` | — | removed | the ledger settles a job's charge itself, so no charge is ever owed, retried or given up; the Queue tab's charge retry and the `job.charge_retried` activity kind are gone with it |
+| `JobOwed` | — | removed | read the job's `charged` |
+| `JobEnd.owed` | `JobEnd.charged` | removed | a charge either landed or the job failed before it |
+| `settleSpend({ keepReservation })` | — | removed | a settle that throws leaves its reservation to `releaseSpend` |
+| `analytics-metrics` | — | removed | the `doctor` finding is gone: the Revenue view sums the records billing keeps, on every provider, so `BILLING_ACCESS_TOKEN` needs no `metrics:read` scope for it |
 
 ## [Every function is `api.backend.<name>`, named for what it does](https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does)
 

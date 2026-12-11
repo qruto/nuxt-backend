@@ -133,11 +133,11 @@ describe('the state of a capability', () => {
   })
 
   it('reads analytics as the billing it reads: missing without the token, its mode with it, failing on its own finding', () => {
-    expect(reason('analytics', with_({}))).toBe('its metrics need billing: BILLING_ACCESS_TOKEN is not set')
+    expect(reason('analytics', with_({}))).toBe('the Revenue view needs billing: BILLING_ACCESS_TOKEN is not set')
     expect(state('analytics', with_({}, ['BILLING_ACCESS_TOKEN']))).toBe('test')
     expect(state('analytics', with_({ switches: { BACKEND_ENVIRONMENT: 'production' } }, ['BILLING_ACCESS_TOKEN', 'BACKEND_ENVIRONMENT']))).toBe('live')
-    const scope = finding('analytics-metrics', 'fail', 'Refused.')
-    expect(state('analytics', with_({ findings: [scope] }, ['BILLING_ACCESS_TOKEN']))).toBe('failing')
+    const failed = finding('analytics-activation', 'fail', 'Refused.')
+    expect(state('analytics', with_({ findings: [failed] }, ['BILLING_ACCESS_TOKEN']))).toBe('failing')
   })
 
   it('reads email from its key and the deployment\'s BACKEND_ENVIRONMENT, as the deployment has them', () => {
