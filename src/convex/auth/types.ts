@@ -319,7 +319,7 @@ export interface SetupAuthOptions<
   authOptions?: BetterAuthOptions
   /**
    * The app's paths, from the `paths.generated.ts` the Nuxt module writes
-   * from nuxt.config (`backend.authRoute`, `backend.pages`): the auth
+   * from nuxt.config (`backend.pages`): the auth
    * routes' base path, and the pages the auth emails link to (an invitation,
    * a recovered passkey-only account, a waitlist place). A key left out takes
    * its page's default path.

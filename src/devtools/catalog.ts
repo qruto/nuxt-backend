@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { BillingCatalog } from '../convex/billing/catalog'
-import { resolveFunctionsDir } from '../scaffold'
+import { resolveFunctionsDir } from '../functions-dir'
 import type { DevtoolsCatalogSummary } from './rpc-types'
 
 /**

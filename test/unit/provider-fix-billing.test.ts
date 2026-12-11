@@ -39,7 +39,7 @@ beforeEach(() => {
   mkdirSync(join(rootDir, 'backend'))
   writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), TRIAL_CATALOG)
   writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_ACCESS_TOKEN=polar_oat_sandbox\n')
-  for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT', 'BILLING_ACCESS_TOKEN', 'BACKEND_ENVIRONMENT', 'NUXT_PUBLIC_CONVEX_SITE_URL']) vi.stubEnv(name, undefined)
+  for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT', 'BILLING_ACCESS_TOKEN', 'BACKEND_ENVIRONMENT', 'NUXT_PUBLIC_BACKEND_SITE_URL']) vi.stubEnv(name, undefined)
   fake = createPolarFake({ baseUrl: 'http://127.0.0.1:4747', fetcher: async () => new Response('Accepted', { status: 202 }) })
   // Trial abuse prevention off, every relied-on customer email off: what the fake starts with but the first.
   fake.state.organization.settings = { subscriptionSettings: { preventTrialAbuse: false } }

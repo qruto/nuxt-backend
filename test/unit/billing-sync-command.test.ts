@@ -26,7 +26,7 @@ let lines: string[]
 
 // Everything billing sync reads from the process env: start from none, so a
 // value set on the runner cannot stand in for the one under test.
-const ENV_VARS = ['BACKEND_ENVIRONMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_DEPLOYMENT', 'NUXT_PUBLIC_CONVEX_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL']
+const ENV_VARS = ['BACKEND_ENVIRONMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_DEPLOYMENT', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL']
 
 beforeEach(() => {
   rootDir = mkdtempSync(join(tmpdir(), 'billing-sync-command-'))
@@ -232,7 +232,7 @@ describe('billing sync — the webhook URL', () => {
   })
 
   it('refuses an endpoint on another deployment than the one its secret would go to', async () => {
-    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_CONVEX_SITE_URL=https://happy-otter-123.convex.site\n')
+    writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_BACKEND_SITE_URL=https://happy-otter-123.convex.site\n')
     const steps = deps()
     const { exitCode } = await runBillingSync(rootDir, {}, steps)
 
@@ -256,7 +256,7 @@ describe('billing sync — the webhook URL', () => {
 describe('billing sync --env production', () => {
   beforeEach(() => {
     // .env.local names the dev deployment, and its site URL is dev's.
-    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nNUXT_PUBLIC_CONVEX_SITE_URL=https://happy-otter-123.convex.site\n')
+    writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nNUXT_PUBLIC_BACKEND_SITE_URL=https://happy-otter-123.convex.site\n')
   })
 
   const production = (deployment: Partial<SyncDeployment> = {}) => deps({ deployment: { url: 'https://prod-slug-42.convex.cloud', billingEnvironment: 'production', envNames: ['BILLING_ACCESS_TOKEN', 'BACKEND_ENVIRONMENT'], ...deployment } })
@@ -274,7 +274,7 @@ describe('billing sync --env production', () => {
   })
 
   it('takes a custom domain from the process env over the derived site', async () => {
-    vi.stubEnv('NUXT_PUBLIC_CONVEX_SITE_URL', 'https://api.example.com/')
+    vi.stubEnv('NUXT_PUBLIC_BACKEND_SITE_URL', 'https://api.example.com/')
     const steps = production()
     await runBillingSync(rootDir, { environment: 'production' }, steps)
     expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ webhookUrl: 'https://api.example.com/billing/events' }))

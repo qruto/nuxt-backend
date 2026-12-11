@@ -105,9 +105,9 @@ describe('Convex component client bridge', () => {
 
   it('takes its paths from the generated file, and refuses the removed basePath and a path that is not one', async () => {
     const queryBuilder = vi.fn(definition => definition)
-    const auth = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email, paths: { authRoute: '/auth', acceptInvitation: '/join' } })
+    const auth = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email, paths: { auth: '/auth', acceptInvitation: '/join' } })
     const config = await (auth.authConfig as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<{ paths: Record<string, string> }> })._handler({}, {})
-    expect(config.paths).toMatchObject({ authRoute: '/auth', acceptInvitation: '/join', security: '/security' })
+    expect(config.paths).toMatchObject({ auth: '/auth', acceptInvitation: '/join', security: '/security' })
     expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, basePath: '/auth' } as never)).toThrow('no longer takes `basePath`')
     // Once a fallback, now overridden by the paths file: refused, not dropped.
     expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, authOptions: { basePath: '/auth' } } as never)).toThrow('no longer takes `authOptions.basePath`')

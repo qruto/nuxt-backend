@@ -5,18 +5,17 @@ import { dependencyRange, moduleDir, packageVersion, runsFromSource } from './di
 import { backendAppConfigDefaults, type BackendAppConfigInput } from './runtime/config'
 import { deriveDeploymentUrls, resolveSiteUrl } from './deployment'
 import { registerBackendAliases } from './aliases'
-import { resolvePagePath, type BackendPageKey, type ModulePagesOptions } from './pages'
+import { resolveAuthPath, resolvePagePath, type PublishedPages } from './pages'
 import { registerDevtoolsPanel, runPreflight } from './nuxt/dev'
 import { registerI18nMessages } from './nuxt/i18n'
 import { registerLabels } from './nuxt/labels'
-import { registerJobs } from './nuxt/jobs'
-import { registerReports } from './nuxt/reports'
+import { type BuildCapabilities, buildCapabilities } from './nuxt/capabilities'
+import type { PolicyExceptions } from './runtime/server/csp'
 import { VISITOR_IP_ROUTE } from './convex/core/constants'
 import { monitoringDependency, monitoringWiring, registerMonitoring, type MonitoringPublicConfig } from './nuxt/monitoring'
-import { assertModuleOptions } from './nuxt/options'
+import { readModuleOptions, settleModuleOptions, type ModuleOptions, type ModuleRedirectsOptions } from './nuxt/options'
 import { registerModulePages } from './nuxt/pages'
 import { registerInstallable } from './nuxt/installable'
-import type { InstallableOptions } from './installable'
 import { registerConfigFile } from './nuxt/config-file'
 import { hideBaseBrandNames, registerBackendApi, registerBaseComponentAliases, registerPageAccess, registerSaasComposables } from './nuxt/registry'
 import { imageDependency } from './nuxt/image'
@@ -26,109 +25,17 @@ import { registerProtection } from './nuxt/protection'
 import { registerSecurityRules, securityDefaults, securityDevOverrides, securityDisabled } from './nuxt/security'
 import { keepDevModulesUncached } from './nuxt/development'
 import { registerSearchIndexing } from './nuxt/site'
-import { authProviderOf, baseAuthOverrides, configuredAuthOption, CONVEX_AUTH_NOTICE, pagesOff, type AuthProvider } from './nuxt/auth-provider'
-import { logger } from './nuxt/logger'
 
 // The module definition; the helpers setup calls live in nuxt/, one file
 // per concern.
-
-/**
- * Backend-neutral names for the Nitro `backendAuth(event)` service types —
- * the base module's `convexBetterAuthNuxt` service under this package's terminology.
- * Type-only: erased at build, so none of the runtime resolution concerns the
- * `backendAuth` auto-import handles (see `registerSaasComposables`).
- */
-export type { ConvexBetterAuthOptions as BackendAuthOptions, ConvexBetterAuthService as BackendAuthService } from 'nuxt-convex-module/better-auth/server'
 
 // The page guard's vocabulary: the rules `definePageMeta({ auth })` takes, and
 // what its 403 carries in `error.data`, for a typed `error.vue`.
 export type { AccessDeniedData, AccessDeniedReason, PageAccessRules } from './runtime/auth/utils/access-rules'
 export type { AdminTabMeta } from './runtime/auth/components/admin/admin-tabs'
 export type { InstallableOptions } from './installable'
-export type { AuthProvider } from './nuxt/auth-provider'
-
-/** Where the ready-made pages send a person once they are done. */
-export interface ModuleRedirectsOptions {
-  /**
-   * Where the sign-in page sends a person after they sign in, when the
-   * `?redirect=` the page guard added names no page of this site.
-   * A path of this site, such as `/app`. Default `/`.
-   */
-  afterSignIn?: string
-}
-
-export interface ModuleOptions {
-  /**
-   * The deployment's URL (the `.convex.cloud` origin). Else
-   * `NUXT_PUBLIC_BACKEND_URL`, else derived from `CONVEX_DEPLOYMENT`. The
-   * HTTP-routes origin (`.convex.site`) derives from it; a custom domain in
-   * front of them goes in `NUXT_PUBLIC_CONVEX_SITE_URL`.
-   */
-  url?: string
-  /**
-   * Which auth the app runs. `'better-auth'` (the default) is the package's
-   * own: passwordless sign-in, the pages, the page guard, workspaces, billing,
-   * AI credits and the account features. `'convex-auth'` runs the base
-   * module's Convex Auth integration instead (`@convex-dev/auth`: magic
-   * links, OAuth, passkeys, passwords), sign-in only: every feature above is off.
-   * Experimental. See https://nuxt-backend.dev/docs/build/auth/convex-auth
-   */
-  auth?: AuthProvider
-  authRoute?: string
-  /**
-   * Where the ready-made pages mount (sign-in, pricing, settings, profile,
-   * security and the invitation pages). Every page is on; give a key a path
-   * to move it, or `false` to turn it off. To replace a page, put an app
-   * page at its path: an app page always wins over the module's.
-   */
-  pages?: ModulePagesOptions
-  /** Where the ready-made pages send a person once they are done. See {@link ModuleRedirectsOptions}. */
-  redirects?: ModuleRedirectsOptions
-  /**
-   * The Backend tab in Nuxt DevTools (dev only): the deployment and its env
-   * names, live checks and doctor on demand, the signed-in account, billing,
-   * email and the webhook delivery log. Enabled by
-   * default whenever Nuxt DevTools is; set `false` to disable just the
-   * Backend tab.
-   */
-  devtools?: boolean
-  /**
-   * The package's stylesheets (default `true`): the `--bk-*` tokens and
-   * the shared rules on every page, and each component's own styles in its
-   * chunk, for the capabilities the build detects; all inside
-   * `@layer nuxt-backend`, so any rule of the app's wins. `false` drops
-   * every package stylesheet from the client and server builds: the
-   * components keep their markup, `data-*` hooks and accessibility
-   * attributes, unstyled.
-   */
-  css?: boolean
-  /**
-   * The web app manifest the module serves once `public/` holds two icons
-   * and app config names the brand: its theme and background colours, a
-   * description, the icons' paths and maskable icons. `false` serves none.
-   * See {@link InstallableOptions}.
-   */
-  installable?: InstallableOptions | false
-  /**
-   * Reload a page once when its code fails to load before the app has
-   * started, its first page rendered in full, hydration included (default
-   * `true`): a module script or stylesheet from `app.buildAssetsDir` that
-   * fails before the page has loaded, or a dynamic import that fails before
-   * the first render resolves, as a flaky connection or a deploy that
-   * replaced the chunks under an open page leaves it. An inline script
-   * first in the head of a production build, with the request's nonce, and
-   * a guard of its own in `sessionStorage`, so a page reloads once, never
-   * in a loop. `false` leaves it out.
-   *
-   * With `security: false` the package sends no Content-Security-Policy, and
-   * the script carries no nonce. A policy of the app's own must then allow
-   * it, with `'unsafe-inline'` in `script-src` or a nonce of its own put on
-   * every script in the head, or the browser blocks it and reports a
-   * violation on every page; such an app sets `chunkRecovery: false`
-   * otherwise.
-   */
-  chunkRecovery?: boolean
-}
+export type { ModulePagesOptions } from './pages'
+export type { ModuleOptions, ModuleRedirectsOptions } from './nuxt/options'
 
 /** The install and upgrade steps a published build declares (see `runsFromSource`). */
 const lifecycleHooks = {
@@ -158,9 +65,6 @@ export default defineNuxtModule<ModuleOptions>({
     // fail at runtime.
     compatibility: { nuxt: '^4.7.0' },
   },
-  defaults: {
-    devtools: true,
-  },
   // `npx nuxt module add nuxt-backend` is the whole install: its `nuxt
   // prepare` calls onInstall once, and at an interactive terminal it sets the
   // project up as `npx nuxt-backend init` does, installing `convex` too. On a
@@ -180,24 +84,22 @@ export default defineNuxtModule<ModuleOptions>({
   // package declares for that module, so a second, mismatched copy the app
   // installs fails with Nuxt's own error instead of half-working.
   moduleDependencies: (nuxt): ModuleDependencies => {
-    const rawOptions = nuxt.options as unknown as Record<string, unknown>
-    // Nuxt resolves the dependencies before any module's setup runs: refuse
-    // an option the module cannot use here, before the login path below is read.
-    assertModuleOptions(rawOptions.backend)
-    const backend = (rawOptions.backend ?? {}) as ModuleOptions
-    const convex = (rawOptions.convex ?? {}) as Record<string, unknown>
+    // Nuxt resolves the dependencies before any module's setup runs: the
+    // options are read and checked here, once, and setup reads the same object.
+    const backend = readModuleOptions(nuxt)
+    const convex = ((nuxt.options as unknown as Record<string, unknown>).convex ?? {}) as Record<string, unknown>
     const resolver = createResolver(moduleDir)
     // The page guard redirects to the sign-in page's path, wherever it
     // mounts (and whether the module's page or the app's own serves it).
     const loginPath = resolvePagePath(backend.pages, 'login')
     // Both URLs are derivable from the deployment slug the platform CLI
     // writes to .env.local, so neither is required config. This package's own
-    // env name is NUXT_PUBLIC_BACKEND_URL, and the site origin (the HTTP
-    // routes) derives from it; precedence for the url *default* is
-    // backend.url → that name → derived. The base module reads the platform's
-    // own NUXT_PUBLIC_CONVEX_* names directly, so setting one of those still
-    // works and wins over a default: NUXT_PUBLIC_CONVEX_SITE_URL is how a
-    // custom domain in front of the HTTP routes is named.
+    // env names are NUXT_PUBLIC_BACKEND_URL, and NUXT_PUBLIC_BACKEND_SITE_URL
+    // for a custom domain in front of the HTTP routes, whose origin otherwise
+    // derives from the first; precedence for the url *default* is
+    // backend.url → that name → derived. Both reach the base module as its
+    // `url` and `siteUrl` defaults here, and at runtime through
+    // runtime/server/backend-url.
     const derived = deriveDeploymentUrls(nuxt.options.rootDir)
     return {
       // The error-reporting SDK's module, only once it is installed and a
@@ -253,21 +155,22 @@ export default defineNuxtModule<ModuleOptions>({
           // over the package's seed, so its fields win (a custom `authClient`
           // replaces ours) while an object that only sets other options
           // (`crossDomainCallbackRoute`, …) keeps the bundled client. Only a
-          // disable is overridden outright. Better Auth is this package's auth:
-          // the base module's Convex Auth stays off, even where
-          // @convex-dev/auth is installed, unless `backend.auth` names it
-          // (src/nuxt/auth-provider.ts).
-          ...baseAuthOverrides(authProviderOf(configuredAuthOption(rawOptions)), {
+          // disable is overridden outright. Better Auth is this package's one
+          // auth: the base module's Convex Auth stays off, even where
+          // @convex-dev/auth is installed.
+          betterAuth: {
+            authClient: resolver.resolve('./runtime/auth/client/auth-client'),
             loginPath,
-            betterAuth: {
-              authClient: resolver.resolve('./runtime/auth/client/auth-client'),
-              loginPath,
-              // The same-origin proxy route (`betterAuth.authRoute` in the base
-              // module since 0.12). Unset, the base module mounts it at /api/auth.
-              ...(backend.authRoute !== undefined ? { authRoute: backend.authRoute } : {}),
-              ...(typeof convex.betterAuth === 'object' && convex.betterAuth !== null ? convex.betterAuth : {}),
-            },
-          }),
+            // The same-origin proxy route (`betterAuth.authRoute` in the base
+            // module since 0.12): `pages.auth`, `/api/auth` by default.
+            authRoute: resolveAuthPath(backend.pages),
+            ...(typeof convex.betterAuth === 'object' && convex.betterAuth !== null ? convex.betterAuth : {}),
+          },
+          convexAuth: false,
+          // The base module's Polar switch only registers <CheckoutLink> and
+          // <CustomerPortalLink>, which the package's own billing components
+          // replace on every provider.
+          polar: false,
           // This package's auth story is Better Auth — don't let auto-detect
           // enable a second auth provider just because its SDK is resolvable.
           clerk: false,
@@ -276,15 +179,11 @@ export default defineNuxtModule<ModuleOptions>({
       },
     }
   },
-  async setup(options, nuxt) {
-    // Again for options passed inline (`modules: [['nuxt-backend', { … }]]`),
-    // which `moduleDependencies` does not see.
-    assertModuleOptions(options)
+  async setup(given, nuxt) {
+    // Nuxt's merge, an installModule call's options included: the dependency
+    // phase read the inline ones and the `backend` key alone.
+    const options = settleModuleOptions(nuxt, given)
     const resolver = createResolver(moduleDir)
-    // Convex Auth mode runs the base module's sign-in and none of what the
-    // package builds on Better Auth's accounts (src/nuxt/auth-provider.ts).
-    // Read as moduleDependencies read it, so setup runs the provider the base module was configured for.
-    const betterAuth = authProviderOf(configuredAuthOption(nuxt.options as unknown as Record<string, unknown>) ?? options.auth) === 'better-auth'
 
     // `#backend/*` — the backend-branded aliases for the Convex functions
     // folder (same targets as the base module's `#convex/*`).
@@ -310,7 +209,7 @@ export default defineNuxtModule<ModuleOptions>({
     const backendUrl = resolver.resolve('./runtime/server/backend-url')
     addNitroPlugin({ nitro2: backendUrl, nitro3: backendUrl })
 
-    registerSaasComposables(resolver, { betterAuth })
+    registerSaasComposables(resolver)
     // The English labels by group: a page ships the groups its components read.
     registerLabels(resolver)
     // The package's messages for an app's @nuxtjs/i18n, when it has one.
@@ -319,16 +218,16 @@ export default defineNuxtModule<ModuleOptions>({
     // The tokens and each detected capability's component styles, first in
     // line and layered (`@layer nuxt-backend`), so any app rule wins over
     // them; none with `css: false` (src/nuxt/styles.ts).
-    await registerStyles(options.css, resolver, nuxt)
+    const capabilities = await buildCapabilities(nuxt)
+    registerStyles(options.css, capabilities, resolver, nuxt)
 
     // The page guard, the one way a page says who may open it: `definePageMeta({ auth })`.
-    // Convex Auth mode guards a page with the base module's `convex-auth` middleware.
-    if (betterAuth) registerPageAccess(resolver, nuxt)
+    registerPageAccess(resolver, nuxt)
     // The noindex meta tag without @nuxtjs/robots, and a preview build's own
     // site for the app's SEO modules, never indexable (src/nuxt/site.ts).
     registerSearchIndexing(resolver, nuxt)
-    // What reads the Better Auth session; none of it in Convex Auth mode.
-    if (betterAuth) registerAccountPlugins(options, resolver)
+    // What reads the Better Auth session.
+    registerAccountPlugins(options, capabilities, resolver)
     // The narrow Trusted Types `default` policy, for code that writes a sink without one of its own.
     if (!securityDisabled(nuxt)) addPlugin({ src: resolver.resolve('./runtime/plugins/trusted-types.client'), mode: 'client' })
     // The headers' exceptions for what other sites load, and Content's WebAssembly.
@@ -341,14 +240,12 @@ export default defineNuxtModule<ModuleOptions>({
       addPlugin({ src: resolver.resolve('./runtime/plugins/chunk-recovery.client'), mode: 'client' })
     }
     registerBaseComponentAliases()
-    hideBaseBrandNames(nuxt, { convexAuth: !betterAuth })
+    hideBaseBrandNames(nuxt)
 
-    // Every ready-made page reads the Better Auth session: Convex Auth mode mounts none.
-    const pagesInfo = registerModulePages(betterAuth ? options : { ...options, pages: pagesOff() }, resolver, nuxt)
+    const pagesInfo = registerModulePages(options, resolver, nuxt)
     // The paths the backend links to, and the brand and the labels its emails and
     // notifications read, carried from this config and app.config into the functions directory.
-    // Convex Auth mode runs no defineBackend, so nothing reads them.
-    if (betterAuth) registerConfigFile(options, nuxt)
+    registerConfigFile(options, nuxt)
     // The web push worker, and the web app manifest from the brand and two icons.
     registerInstallable(resolver, nuxt, options.installable)
 
@@ -359,14 +256,9 @@ export default defineNuxtModule<ModuleOptions>({
     // Error reports, cron check-ins and the health route (the monitoring layer).
     registerMonitoring(resolver, nuxt)
     // The visitor's address for the billing provider's local pricing: a checkout is created on the deployment.
-    if (betterAuth) addServerHandler({ route: VISITOR_IP_ROUTE, method: 'get', handler: { nuxt: resolver.resolve('./runtime/server/visitor-ip') } })
-    // The admin console's Queue tab, once backend/jobs.ts defines a job queue.
-    registerJobs(nuxt)
-    await registerReports(nuxt)
-
-    // The preflight checks Better Auth's env; Convex Auth mode says once what runs instead.
-    if (betterAuth) runPreflight(options, nuxt)
-    else if (nuxt.options.dev && !nuxt.options._prepare && !nuxt.options.test) logger.info(CONVEX_AUTH_NOTICE)
+    addServerHandler({ route: VISITOR_IP_ROUTE, method: 'get', handler: { nuxt: resolver.resolve('./runtime/server/visitor-ip') } })
+    // The preflight checks the env a first run needs.
+    runPreflight(options, nuxt)
 
     // The Backend tab in Nuxt DevTools, where a panel can be opened (nuxt/dev.ts).
     await registerDevtoolsPanel(options, resolver, nuxt, pagesInfo)
@@ -386,9 +278,8 @@ declare module '@nuxt/schema' {
   }
   interface PublicRuntimeConfig {
     backend: {
-      pages: Record<BackendPageKey, string | false>
-      /** The same-origin auth proxy route (`backend.authRoute`). */
-      authRoute: string
+      /** Each page key's path, `false` for a page turned off, and `auth`, the auth route (`backend.pages.auth`). */
+      pages: PublishedPages
       /** `backend.redirects`, defaults filled in. */
       redirects: Required<ModuleRedirectsOptions>
       /** BotID checks requests in the browser: a build on Vercel. */
@@ -397,10 +288,13 @@ declare module '@nuxt/schema' {
       challengeSiteKey: string
       /** The DSN the browser reports errors to, empty when nothing is wired. */
       monitoring: MonitoringPublicConfig
-      /** `backend/jobs.ts` defines a job queue, as the build read it: the admin console shows its Queue tab. */
-      jobs: boolean
-      /** `backend/admin.ts` passes `reports` to `setupAdmin`, as the build read it: the admin console shows its Reports tab. */
-      reports: boolean
+      /**
+       * Which of the app's domains exist, as the build read them: the admin
+       * console's tabs and the shell's bell show by it.
+       *
+       * @internal
+       */
+      capabilities: BuildCapabilities
       /**
        * An SEO module is installed, as the build detected it: the pricing
        * page adds Open Graph tags and schema.org products. Detected, never
@@ -412,6 +306,13 @@ declare module '@nuxt/schema' {
     }
   }
   interface RuntimeConfig {
+    /**
+     * The policy plugin's build-time exceptions (server only):
+     * src/runtime/server/security-policy.ts.
+     *
+     * @internal
+     */
+    backendPolicy?: PolicyExceptions
     /** What the app's health route tells the backend it asks (server only). */
     backendHealth: {
       /** The deployment kind the build ran against, for the detail's wording; empty when none. */
@@ -420,18 +321,18 @@ declare module '@nuxt/schema' {
   }
 }
 
-/** The client plugins that read the Better Auth session, each for a feature it carries. */
-function registerAccountPlugins(options: ModuleOptions, resolver: ReturnType<typeof createResolver>): void {
+/** The client plugins that read the Better Auth session, each for a feature it carries, and only with that feature's domain. */
+function registerAccountPlugins(options: ModuleOptions, capabilities: BuildCapabilities, resolver: ReturnType<typeof createResolver>): void {
   // Off a guarded page to sign-in when the session ends under it.
   addPlugin({ src: resolver.resolve('./runtime/plugins/session-ended'), mode: 'client' })
   // A new account to its first run at /welcome, once.
   if (options.pages?.welcome !== false) addPlugin({ src: resolver.resolve('./runtime/plugins/onboarding-redirect'), mode: 'client' })
   // A return from checkout: the parameter off the address, the entitlements refreshed once.
-  addPlugin({ src: resolver.resolve('./runtime/plugins/checkout-return'), mode: 'client' })
+  if (capabilities.billing) addPlugin({ src: resolver.resolve('./runtime/plugins/checkout-return'), mode: 'client' })
   // A campaign link's UTM values, sent once for a signed-in person: the growth funnel's first touch.
   addPlugin({ src: resolver.resolve('./runtime/plugins/first-touch'), mode: 'client' })
   // App activity and the browser's time zone, once a day: the sunset rule and quiet hours read them.
-  addPlugin({ src: resolver.resolve('./runtime/plugins/email-presence'), mode: 'client' })
+  if (capabilities.notifications) addPlugin({ src: resolver.resolve('./runtime/plugins/email-presence'), mode: 'client' })
   // The passkey ceremony, loaded once the page is idle (a tap then runs it straight through).
   addPlugin({ src: resolver.resolve('./runtime/plugins/passkey-ceremony'), mode: 'client' })
 }

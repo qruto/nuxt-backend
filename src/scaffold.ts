@@ -4,13 +4,10 @@ import { readTextIfPresent } from './source-text'
 import { LOCK_FILE } from './api-lock'
 import { CONFIG_FILE } from './config-file'
 import { resolveFunctionsDir, STANDARD_FUNCTIONS_DIR } from './functions-dir'
-import { onLayout06, runsConvexAuth } from './cli/upgrade/layout'
+import { onLayout06, runsConvexAuth } from './layout'
 import { MANAGED_MARKER, managedFiles, type ManagedState, syncManagedFiles } from './managed-files'
 import { BACKEND_FILE } from './backend-file'
 import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from './templates'
-
-/** The functions directory, re-exported from its own module: most callers read it here. */
-export { resolveFunctionsDir } from './functions-dir'
 
 export interface ScaffoldOptions {
   /**

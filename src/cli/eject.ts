@@ -6,7 +6,7 @@ import { packageDir } from '../dirs'
 import { BACKEND_PAGE_DEFS } from '../pages'
 import { REGISTERED_UI, uiEntry, uiPath } from '../ui/registry'
 import { installedVersion } from '../agents'
-import { resolveFunctionsDir } from '../scaffold'
+import { resolveFunctionsDir } from '../functions-dir'
 import { BACKEND_FILE } from '../backend-file'
 import { withContract } from './contract'
 

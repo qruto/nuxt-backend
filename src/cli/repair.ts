@@ -5,8 +5,8 @@ import { fixConvexConfig } from '../convex-config'
 import type { PathsSource } from '../paths-file'
 import { scaffoldBackendFiles } from '../scaffold'
 import { adoptBackendDevScript } from './dev'
-import { authProviderOf, configuredAuthOption } from '../nuxt/auth-provider'
-import { type LayoutMove, moveManagedFiles, onLayout06, runsConvexAuth } from './upgrade/layout'
+import { type LayoutMove, moveManagedFiles } from './upgrade/layout'
+import { onLayout06, runsConvexAuth } from '../layout'
 
 /** What the file repairs did. */
 export interface ProjectRepairs {
@@ -52,8 +52,8 @@ export async function repairProjectFiles(rootDir: string, print: (line: string) 
     print(`[nuxt-backend] doctor --fix: ${line}`)
   }
   const config = await loadConfig(configRoot)
-  // Convex Auth mode: the functions directory is the app's own, with none of the package's files to repair, move or lock.
-  const ownBackend = authProviderOf(configuredAuthOption(config ?? {})) === 'convex-auth' || runsConvexAuth(rootDir)
+  // An app on Convex Auth: the functions directory is its own, with none of the package's files to repair, move or lock.
+  const ownBackend = runsConvexAuth(rootDir)
   if (!ownBackend && !move && onLayout06(rootDir)) {
     print('[nuxt-backend] doctor --fix: the app is laid out as 0.6 laid it out, so its functions directory is left as it is. Run: npx nuxt-backend upgrade')
     return { written: [], changes }

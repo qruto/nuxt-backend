@@ -159,4 +159,4 @@ Branch on `code`, never on `message`. 0.6's `BackendErrorArgs` and `BackendError
 
 ## Convex Auth
 
-0.7.0 removes the `convex-auth` mode. The package has one feature set, and the mode delivered sign-in only, with passwords and magic links, which the package does not offer. So the `auth` module option, the `auth-provider` finding, `examples/convex-auth` and the [Convex Auth page](/docs/build/auth/convex-auth) go. An app on that mode uses nuxt-convex-module's Convex Auth integration directly ([Upgrade](/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)).
+0.7.0 removes the `convex-auth` mode. The package has one feature set, and the mode delivered sign-in only, with passwords and magic links, which the package does not offer. So the `auth` module option, the `auth-provider` finding, `examples/convex-auth` and the Convex Auth page go. An app on that mode uses nuxt-convex-module's Convex Auth integration directly ([Upgrade](/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)).

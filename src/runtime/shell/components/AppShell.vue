@@ -42,10 +42,10 @@ provide(IN_APP_SHELL, true)
 const shell = useAppShell({ switcher: () => props.switcher, labels: () => props.labels })
 const { t } = shell.labels
 
-// The bell is the package's `<NotificationInbox>` once an app uses notifications:
-// the module publishes whether that component is registered, so an app without
-// it renders no bell and resolves nothing.
-const registered = (useRuntimeConfig().public.backend as { notificationInbox?: boolean } | undefined)?.notificationInbox === true
+// The bell is the package's `<NotificationInbox>` once the app has a backend,
+// which notifications come with: the module publishes the capabilities it
+// detected, so an app without one renders no bell and resolves nothing.
+const registered = (useRuntimeConfig().public.backend as { capabilities?: { notifications?: boolean } } | undefined)?.capabilities?.notifications === true
 const inbox = registered ? resolveComponent('NotificationInbox') : null
 
 const state = computed(() => (shell.isLoading.value ? 'loading' : 'ready'))

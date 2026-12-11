@@ -130,7 +130,7 @@ describe('the live probes', () => {
     expect(findings['agent-docs']).toMatchObject({ status: 'warn', message: expect.stringContaining('answered 404') })
     // The proxy without the deployment's HTTP routes origin: the host names it.
     expect(findings['site-auth-proxy']).toMatchObject({ status: 'fail', capability: 'auth', message: expect.stringContaining('answered 500') })
-    expect(findings['site-auth-proxy']!.fixHint).toContain('NUXT_PUBLIC_CONVEX_SITE_URL')
+    expect(findings['site-auth-proxy']!.fixHint).toContain('NUXT_PUBLIC_BACKEND_SITE_URL')
   })
 
   it('ask the sign-in proxy at the route the app moved it to', async () => {

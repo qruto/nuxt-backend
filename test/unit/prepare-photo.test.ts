@@ -19,9 +19,6 @@ import { isPhotoFile, PhotoPrepError, preparePhoto } from '../../src/runtime/dat
 const heicTo = vi.hoisted(() => vi.fn())
 vi.mock('heic-to/csp', () => ({ heicTo }))
 
-const addNitroPlugin = vi.hoisted(() => vi.fn())
-vi.mock('@nuxt/kit', async importOriginal => ({ ...await importOriginal<Record<string, unknown>>(), addNitroPlugin }))
-
 interface Drawn { width: number, height: number, fill: string | null, drew: unknown, encoded: { type?: string, quality?: number } | null, turned?: string[] }
 
 /** Every canvas made, with what was drawn on it and how it was encoded. */
@@ -503,26 +500,24 @@ describe('the HEIC decoder, an optional peer', () => {
 
   describe('registered with the app', () => {
     const resolver = { resolve: (path: string) => path.replace(/^\.\//, '/module/') }
-    const app = (rootDir: string, security?: unknown) => ({ options: { rootDir, alias: {}, security } }) as unknown as Nuxt
-    beforeEach(() => addNitroPlugin.mockClear())
+    const app = (rootDir: string, security?: unknown) => ({ options: { rootDir, alias: {}, security, runtimeConfig: {} } }) as unknown as Nuxt
 
     it('points the build at the stand-in where the app has not installed it, and touches no header', () => {
       const nuxt = app(tmpdir())
       registerPhotoDecoder(resolver as never, nuxt)
       expect(nuxt.options.alias).toEqual({ 'heic-to/csp': '/module/runtime/data/utils/heic-absent' })
-      expect(addNitroPlugin).not.toHaveBeenCalled()
+      expect(nuxt.options.runtimeConfig).toEqual({})
     })
 
     it('lets its blob: worker through the security headers where the app installed it, unless the headers are off', () => {
       const nuxt = app(process.cwd())
       registerPhotoDecoder(resolver as never, nuxt)
       expect(nuxt.options.alias).toEqual({})
-      const plugin = '/module/runtime/server/photo-decoder-csp'
-      expect(addNitroPlugin).toHaveBeenCalledExactlyOnceWith({ nitro2: plugin, nitro3: plugin })
+      expect(nuxt.options.runtimeConfig).toEqual({ backendPolicy: { wasm: false, blobWorkers: true, directReports: false } })
 
-      addNitroPlugin.mockClear()
-      registerPhotoDecoder(resolver as never, app(process.cwd(), false))
-      expect(addNitroPlugin).not.toHaveBeenCalled()
+      const off = app(process.cwd(), false)
+      registerPhotoDecoder(resolver as never, off)
+      expect(off.options.runtimeConfig).toEqual({})
     })
   })
 })

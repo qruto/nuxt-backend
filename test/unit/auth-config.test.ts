@@ -32,7 +32,7 @@ describe('defineBackendAuthConfig', () => {
     process.env.CONVEX_SITE_URL = 'https://example.convex.site'
 
     const authConfig = defineBackendAuthConfig({
-      paths: { authRoute: '/internal/auth' },
+      paths: { auth: '/internal/auth' },
     })
 
     expect(authConfig.providers[0]).toMatchObject({
@@ -41,7 +41,7 @@ describe('defineBackendAuthConfig', () => {
   })
 
   it('refuses the removed basePath, and a path that is not one', () => {
-    expect(() => defineBackendAuthConfig({ basePath: '/auth' } as never)).toThrow(/backend\.authRoute/)
-    expect(() => defineBackendAuthConfig({ paths: { authRoute: 'auth' } })).toThrow(/paths\.authRoute is "auth"/)
+    expect(() => defineBackendAuthConfig({ basePath: '/auth' } as never)).toThrow(/backend\.pages\.auth/)
+    expect(() => defineBackendAuthConfig({ paths: { auth: 'auth' } })).toThrow(/paths\.auth is "auth"/)
   })
 })

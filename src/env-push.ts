@@ -24,7 +24,7 @@ import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './env-registry'
 import { type BackendEnvironment, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
-import { deriveDeploymentUrls, isDevDeploymentId, parseEnvFile } from './deployment'
+import { deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
 import { runConvex } from './convex-cli'
 import { usesProvenance } from './named-models'
 import { envLine, generateProvenanceCredentials } from './provenance-keys'
@@ -186,24 +186,6 @@ function localValue(name: string, localEnv: Record<string, string>): string | un
 }
 
 /**
- * The app's origin as the env here names it: `SITE_URL`, else the origin of
- * `NUXT_SITE_URL`, the name Nuxt's site config (and the SEO modules on it)
- * reads, so an app that already names its site once is not asked twice. A
- * `NUXT_SITE_URL` that is no URL is passed as it is, for the check to name.
- */
-export function localSiteUrl(env: Readonly<Record<string, string | undefined>>): string | undefined {
-  if (env.SITE_URL !== undefined) return env.SITE_URL
-  const site = env.NUXT_SITE_URL?.trim()
-  if (!site) return undefined
-  try {
-    return new URL(site).origin
-  }
-  catch {
-    return site
-  }
-}
-
-/**
  * The kind of deployment, by what is being pushed to: `development` for a
  * dev deployment (cloud or local), `preview` for a preview, and
  * `production` for any other. A `sandbox` is the one value set by hand.
@@ -229,19 +211,6 @@ export const DEV_SITE_URL = 'http://localhost:3000'
 /** A new AUTH_SECRET: 32 random bytes, base64. */
 export function generateAuthSecret(): string {
   return randomBytes(32).toString('base64')
-}
-
-/** Minimal .env parser — enough for KEY=VALUE lines (dotenv-style). */
-export function readEnvFiles(rootDir: string): Record<string, string> {
-  const env: Record<string, string> = {}
-  for (const name of ['.env', '.env.local']) {
-    const path = join(rootDir, name)
-    if (!existsSync(path)) continue
-    // One parser for both readers (deployment.ts), so an inline comment is
-    // dropped here too — `CONVEX_DEPLOYMENT=dev:<slug> # team: …` as written.
-    Object.assign(env, parseEnvFile(readFileSync(path, 'utf-8')))
-  }
-  return env
 }
 
 /**

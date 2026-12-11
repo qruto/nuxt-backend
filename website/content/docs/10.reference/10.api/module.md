@@ -51,15 +51,47 @@ Where the ready-made pages send a person once they are done.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="url"></a> `url?` | `string` | The deployment's URL (the `.convex.cloud` origin). Else `NUXT_PUBLIC_BACKEND_URL`, else derived from `CONVEX_DEPLOYMENT`. The HTTP-routes origin (`.convex.site`) derives from it; a custom domain in front of them goes in `NUXT_PUBLIC_CONVEX_SITE_URL`. |
-| <a id="auth"></a> `auth?` | [`AuthProvider`](#authprovider) | Which auth the app runs. `'better-auth'` (the default) is the package's own: passwordless sign-in, the pages, the page guard, workspaces, billing, AI credits and the account features. `'convex-auth'` runs the base module's Convex Auth integration instead (`@convex-dev/auth`: magic links, OAuth, passkeys, passwords), sign-in only: every feature above is off. Experimental. See https://nuxt-backend.dev/docs/build/auth/convex-auth |
-| <a id="authroute"></a> `authRoute?` | `string` | - |
-| <a id="pages"></a> `pages?` | `ModulePagesOptions` | Where the ready-made pages mount (sign-in, pricing, settings, profile, security and the invitation pages). Every page is on; give a key a path to move it, or `false` to turn it off. To replace a page, put an app page at its path: an app page always wins over the module's. |
+| <a id="url"></a> `url?` | `string` | The deployment's URL (the `.convex.cloud` origin). Else `NUXT_PUBLIC_BACKEND_URL`, else derived from `CONVEX_DEPLOYMENT`. The HTTP-routes origin (`.convex.site`) derives from it; a custom domain in front of them goes in `NUXT_PUBLIC_BACKEND_SITE_URL`. |
+| <a id="pages"></a> `pages?` | [`ModulePagesOptions`](#modulepagesoptions) | Where the ready-made pages mount (sign-in, pricing, settings, profile, security and the invitation pages), and `auth`, the auth route. Every page is on; give a key a path to move it, or `false` to turn it off. To replace a page, put an app page at its path: an app page always wins over the module's. `auth` takes a path only. |
 | <a id="redirects"></a> `redirects?` | [`ModuleRedirectsOptions`](#moduleredirectsoptions) | Where the ready-made pages send a person once they are done. See [ModuleRedirectsOptions](#moduleredirectsoptions). |
 | <a id="devtools"></a> `devtools?` | `boolean` | The Backend tab in Nuxt DevTools (dev only): the deployment and its env names, live checks and doctor on demand, the signed-in account, billing, email and the webhook delivery log. Enabled by default whenever Nuxt DevTools is; set `false` to disable just the Backend tab. |
 | <a id="css"></a> `css?` | `boolean` | The package's stylesheets (default `true`): the `--bk-*` tokens and the shared rules on every page, and each component's own styles in its chunk, for the capabilities the build detects; all inside `@layer nuxt-backend`, so any rule of the app's wins. `false` drops every package stylesheet from the client and server builds: the components keep their markup, `data-*` hooks and accessibility attributes, unstyled. |
 | <a id="installable"></a> `installable?` | `false` \| [`InstallableOptions`](#installableoptions) | The web app manifest the module serves once `public/` holds two icons and app config names the brand: its theme and background colours, a description, the icons' paths and maskable icons. `false` serves none. See [InstallableOptions](#installableoptions). |
 | <a id="chunkrecovery"></a> `chunkRecovery?` | `boolean` | Reload a page once when its code fails to load before the app has started, its first page rendered in full, hydration included (default `true`): a module script or stylesheet from `app.buildAssetsDir` that fails before the page has loaded, or a dynamic import that fails before the first render resolves, as a flaky connection or a deploy that replaced the chunks under an open page leaves it. An inline script first in the head of a production build, with the request's nonce, and a guard of its own in `sessionStorage`, so a page reloads once, never in a loop. `false` leaves it out. With `security: false` the package sends no Content-Security-Policy, and the script carries no nonce. A policy of the app's own must then allow it, with `'unsafe-inline'` in `script-src` or a nonce of its own put on every script in the head, or the browser blocks it and reports a violation on every page; such an app sets `chunkRecovery: false` otherwise. |
+
+***
+
+### ModulePagesOptions
+
+The ready-made pages, by key. Every page mounts at its default path; give a
+key a path to mount the page there instead, or `false` to turn it off. An
+app page at a page's path always wins: the module detects it and mounts
+nothing there. `auth` is the auth route's path, never `false`.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="auth"></a> `auth?` | `string` | The same-origin auth proxy and the auth routes behind it, which the backend serves under the same path and its emails link through. A path only: auth is always on. Default `/api/auth`. |
+| <a id="acceptinvitation"></a> `acceptInvitation?` | `string` \| `false` | Where an invited person accepts a workspace invitation (private). Default `/accept-invitation`; the module writes it into the functions directory's `paths.generated.ts`, which invitation emails link from. |
+| <a id="accessibility"></a> `accessibility?` | `string` \| `false` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". Default `/legal/accessibility`. |
+| <a id="admin"></a> `admin?` | `string` \| `false` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone without the `admin` role). Default `/admin`. |
+| <a id="gifts"></a> `gifts?` | `string` \| `false` | The gifts a person sent and received, with resend, change, cancel and claim (private). Default `/gifts`. |
+| <a id="invite"></a> `invite?` | `string` \| `false` | Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. Default `/invite`. |
+| <a id="keepaccount"></a> `keepAccount?` | `string` \| `false` | Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). Default `/account/keep`; the module writes it into the functions directory's `paths.generated.ts`, which the deletion email links from. |
+| <a id="login"></a> `login?` | `string` \| `false` | The sign-in page (public, kept out of search indexes), and where the page guard sends a signed-out visitor. Default `/login`. |
+| <a id="pricing"></a> `pricing?` | `string` \| `false` | The pricing page (public). Default `/pricing`. |
+| <a id="privacy"></a> `privacy?` | `string` \| `false` | The privacy policy (public): who runs the app, the data map, the subprocessors, the cookies and how a person exports or deletes their data, filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". Default `/legal/privacy`. |
+| <a id="profile"></a> `profile?` | `string` \| `false` | The account profile (private). Default `/profile`. |
+| <a id="referral"></a> `referral?` | `string` \| `false` | Where a referral link lands (`/r/<code>`; public, kept out of search indexes): it says who invited the visitor and what they get, and signing up there claims the referral. Default `/r/:code`. |
+| <a id="report"></a> `report?` | `string` \| `false` | The public notice form (DSA Art. 16, the TAKE IT DOWN Act's removal request), open to people without an account, and where a statement of reasons' appeal link lands (`#appeal=<token>`). Default `/report`. |
+| <a id="security"></a> `security?` | `string` \| `false` | Passkeys, sessions, account deletion and the account's recent activity (private). Default `/security`. |
+| <a id="settings"></a> `settings?` | `string` \| `false` | Workspace, plan and credit settings, and the workspace's activity for its owners and admins (private). Default `/settings`. |
+| <a id="subprocessors"></a> `subprocessors?` | `string` \| `false` | The subprocessor list (public): each service that processes personal data for the capabilities the app uses, what it handles, where, and its agreement; marked "not legal advice". Default `/legal/subprocessors`. |
+| <a id="terms"></a> `terms?` | `string` \| `false` | The terms of service (public): the company and contact, accounts and sign-in, plans and renewal, the merchant of record's role and the content rules, filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". Default `/legal/terms`. |
+| <a id="unsubscribe"></a> `unsubscribe?` | `string` \| `false` | Where a topic email's unsubscribe link and a double opt-in's confirmation link land (public, kept out of search indexes and caches): one press leaves the topic, or confirms it. Default `/unsubscribe`. |
+| <a id="waitlist"></a> `waitlist?` | `string` \| `false` | The waitlist (public, kept out of search indexes): the join in early access, and a person's place in the line, read from the signed token in a status link's fragment; it follows the launch phase. Default `/waitlist`. |
+| <a id="welcome"></a> `welcome?` | `string` \| `false` | The first run a new account sees once after its first sign-in: name, workspace, teammates and a plan, with steps of your own (private). Default `/welcome`. |
 
 ***
 
@@ -113,35 +145,7 @@ What the guard's 403 carries in `error.data`.
 | <a id="reason"></a> `reason` | [`AccessDeniedReason`](#accessdeniedreason) | The rule the person failed. |
 | <a id="path"></a> `path` | `string` | The page they asked for, as a path of this site: where signing in as someone else returns to. |
 
-***
-
-### BackendAuthService
-
-Per-request Better Auth + Convex helper returned by [convexBetterAuthNuxt](https://nuxt-convex-module.dev/api-reference/reference/better-auth/server).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="gettoken"></a> `getToken` | () => `Promise`\<`string` \| `undefined`\> | Convex JWT for the current user, or `undefined` when not authenticated. |
-| <a id="handler"></a> `handler` | () => `Promise`\<`Response`\> | Proxy a Better Auth route to the configured Convex site URL. |
-| <a id="isauthenticated"></a> `isAuthenticated` | () => `Promise`\<`boolean`\> | `true` when the current request has a valid Convex auth token. |
-| <a id="preloadauthquery"></a> `preloadAuthQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`Preloaded`\<`Query`\>\> | Preload a Convex query with the current user's auth token. |
-| <a id="fetchauthquery"></a> `fetchAuthQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | Execute a Convex query with the current user's auth token. |
-| <a id="fetchauthmutation"></a> `fetchAuthMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | Execute a Convex mutation with the current user's auth token. |
-| <a id="fetchauthaction"></a> `fetchAuthAction` | \<`Action`\>(`action`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Action`\>\> | Execute a Convex action with the current user's auth token. |
-
 ## Type Aliases
-
-### AuthProvider
-
-```ts
-type AuthProvider = "better-auth" | "convex-auth";
-```
-
-The two auth providers: `'better-auth'` (the default) and `'convex-auth'`.
-
-***
 
 ### AccessDeniedReason
 
@@ -150,29 +154,6 @@ type AccessDeniedReason = "role" | "workspace" | "feature" | "banned";
 ```
 
 Why the page guard refused a signed-in person: the rule they failed.
-
-***
-
-### BackendAuthOptions
-
-```ts
-type BackendAuthOptions = GetTokenOptions & {
-  convexUrl?: string;
-  convexSiteUrl?: string;
-};
-```
-
-Options for [convexBetterAuthNuxt](https://nuxt-convex-module.dev/api-reference/reference/better-auth/server).
-
-Extends [GetTokenOptions](https://labs.convex.dev/better-auth) from `@convex-dev/better-auth/utils` with
-an optional override for the Convex site URL.
-
-#### Type Declaration
-
-| Name | Type | Description |
-| ------ | ------ | ------ |
-| `convexUrl?` | `string` | Accepted for drop-in compatibility with upstream `convexBetterAuthNextJs` option objects and ignored — upstream requires but never reads it either; the deployment URL comes from runtime config. |
-| `convexSiteUrl?` | `string` | Override the Convex site URL. Defaults to `runtimeConfig.public.convex.siteUrl`, then the `NUXT_PUBLIC_CONVEX_SITE_URL` process variable. |
 
 ## Variables
 

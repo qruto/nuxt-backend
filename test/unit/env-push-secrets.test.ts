@@ -68,7 +68,7 @@ beforeEach(() => {
   mkdirSync(join(rootDir, 'backend'))
   writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: {} }\n')
   writeFileSync(join(rootDir, '.env.local'), `CONVEX_DEPLOYMENT=dev:fake-deployment-000\nBILLING_ACCESS_TOKEN=${TOKEN}\nEMAIL_API_KEY=${EMAIL_KEY}\n`)
-  for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_DEPLOYMENT', 'BILLING_ACCESS_TOKEN', 'BACKEND_ENVIRONMENT', 'EMAIL_API_KEY', 'NUXT_PUBLIC_CONVEX_SITE_URL']) vi.stubEnv(name, undefined)
+  for (const name of ['CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_DEPLOYMENT', 'BILLING_ACCESS_TOKEN', 'BACKEND_ENVIRONMENT', 'EMAIL_API_KEY', 'NUXT_PUBLIC_BACKEND_SITE_URL']) vi.stubEnv(name, undefined)
   vi.stubEnv('FAKE_CONVEX_MODE', 'fail')
   vi.stubEnv('FAKE_CONVEX_NAMES', '')
   printed = []

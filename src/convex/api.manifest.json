@@ -52,7 +52,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "fad3891489f7d93e",
+      "returns": "614b0e5877e67425",
       "policy": {
         "access": "public"
       }

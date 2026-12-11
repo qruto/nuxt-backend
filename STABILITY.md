@@ -82,7 +82,6 @@ Every name on this surface is brand-neutral: no export, value or type, and no re
 ### 2. Configuration names
 
 - `ModuleOptions` (`backend` in `nuxt.config`):
-  - `authRoute`
   - `chunkRecovery`
   - `css`
   - `devtools`
@@ -94,6 +93,7 @@ Every name on this surface is brand-neutral: no export, value or type, and no re
   - `acceptInvitation`
   - `accessibility`
   - `admin`
+  - `auth`
   - `invite`
   - `keepAccount`
   - `login`
@@ -176,7 +176,7 @@ Every name on this surface is brand-neutral: no export, value or type, and no re
   - `monitoring.feedback`
 - the label keys: every group and key of `BackendLabels` (the `useLabels` types), the same names an app overrides as `labels.<group>.<key>` in `appConfig.backend` and translates as `backend.<group>.<key>` messages of `@nuxtjs/i18n`, and the `{param}` names each one fills in. A key or a param is never renamed or removed outside the deprecation cycle; a minor release may add a key, or a plural form to a message. `test/unit/label-keys.json` holds every key with its params, and a test fails when the labels and it differ. The English wording is not covered and may change in any release: pin a sentence by overriding its key. Every key is stable, the `email` group included, except the keys of a component in the experimental tier, which follow that component. [Change copy and labels](https://nuxt-backend.dev/docs/build/ui/customize/labels) lists the groups.
 - `redirects.afterSignIn`, where the sign-in page sends a person without a usable `?redirect=`
-- `runtimeConfig.public.backend` — `pages`, the mount path per page key, `authRoute`, the same-origin auth route, `redirects`, the bot check's `botDetection` (a build on Vercel) and `challengeSiteKey` (`NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY`), and `monitoring` (`dsn`, `environment`), where the browser reads the DSN it reports to
+- `runtimeConfig.public.backend` — `pages`, the mount path per page key and `auth`, the same-origin auth route, `redirects`, the bot check's `botDetection` (a build on Vercel) and `challengeSiteKey` (`NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY`), and `monitoring` (`dsn`, `environment`), where the browser reads the DSN it reports to
 - the routes the module serves for the monitoring capability: `/api/backend/health` (its JSON shape: `status`, `capabilities` and, for an admin, `detail`), and on the deployment `registerBackendRoutes`' fixed `/backend/health`, the same shape
 - the tags an error report about a backend call carries, from the browser, the Nuxt server or the backend: `backend.function`, `backend.code`, `backend.reason` and `backend.source` (also `MONITORING_TAGS` of `nuxt-backend/server`, whose tags stay stable with the rest of this list)
 - the `#backend/*` aliases:
@@ -547,7 +547,6 @@ The backend component's maintenance is part of this surface by its windows: what
   - `deployment-second-opinion-key`
 - `auth`:
   - `admin-bootstrap`
-  - `auth-provider`
   - `auth-secret`
   - `consent-urls`
   - `deployment-auth-secret`
@@ -664,7 +663,7 @@ The backend component's maintenance is part of this surface by its windows: what
 
 `nuxt-backend status --json` names the same layers, each in one of four states: `live`, `test`, `missing` or `failing`. The states and the report's shape are part of this contract; the reason given for a state is wording.
 
-The environment variables the package reads, by name: the keys of `backendEnv` (`nuxt-backend/app`) and the Nuxt app's `NUXT_PUBLIC_BACKEND_*`. `BACKEND_ENVIRONMENT` takes `development`, `preview`, `sandbox` or `production`, and decides every provider's mode, so those four values and what each decides are part of this contract. Beside them it reads platform names as they are, never renamed and not covered here: `CONVEX_*`, `NUXT_PUBLIC_CONVEX_*` (the base module's own, such as `NUXT_PUBLIC_CONVEX_SITE_URL` for a custom domain), `VERCEL_*`, and the `SENTRY_*` names (`NEXT_PUBLIC_SENTRY_DSN`, which Sentry's Vercel integration sets and the app reports to without a `MONITORING_DSN`, and the source-map upload's `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT`):
+The environment variables the package reads, by name: the keys of `backendEnv` (`nuxt-backend/app`) and the Nuxt app's `NUXT_PUBLIC_BACKEND_*`. `BACKEND_ENVIRONMENT` takes `development`, `preview`, `sandbox` or `production`, and decides every provider's mode, so those four values and what each decides are part of this contract. Beside them it reads platform names as they are, never renamed and not covered here: `CONVEX_*`, `NUXT_PUBLIC_CONVEX_*` (the base module's own), `VERCEL_*`, and the `SENTRY_*` names (`NEXT_PUBLIC_SENTRY_DSN`, which Sentry's Vercel integration sets and the app reports to without a `MONITORING_DSN`, and the source-map upload's `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT`):
 
 - `AI_GATEWAY_API_KEY`
 - `AUTH_SECRET`
@@ -683,6 +682,7 @@ The environment variables the package reads, by name: the keys of `backendEnv` (
 - `KNOWN_ABUSE_KEY`
 - `MONITORING_DSN`
 - `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY`
+- `NUXT_PUBLIC_BACKEND_SITE_URL`
 - `NUXT_PUBLIC_BACKEND_URL`
 - `PROTECTION_CHALLENGE_SECRET_KEY`
 - `PROTECTION_PROOF_SECRET`
@@ -706,7 +706,6 @@ Tagged `@experimental` in the source and in the API reference. These may change 
 - `useAiStream` — paired with `nuxt-backend/ai`.
 - `setupPresence` of `nuxt-backend/data` — Convex's presence component (pre-1.0): the three functions it returns, `canJoin` and the room's `RoomMember` rows.
 - `useRoomPresence` — paired with `setupPresence`.
-- `backend.auth: 'convex-auth'` — Convex Auth mode: the base module's `@convex-dev/auth` integration in place of Better Auth, sign-in only. What it turns off (the pages, the page guard, workspaces, billing, AI credits and the account features), and the base module's Convex Auth names it keeps registered, may still change.
 - `useJob` — paired with `defineJobQueue`.
 - `useAdminInbox` — paired with the support inbox (`setupEmail({ inbound: { support } })`), which follows the email provider's Inboxes, new in October 2026; with `getInboxConsole`, `replyToInbox` and `syncInbound` of `setupEmail(…).api`, and the admin console's Inbox tab.
 - `useChat` — paired with `ai.chat`, which follows the Agent component's pre-1.0 shapes.

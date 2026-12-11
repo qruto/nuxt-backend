@@ -10,7 +10,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { resolveFunctionsDir } from '../../scaffold'
+import { resolveFunctionsDir } from '../../functions-dir'
 import { type ProjectRepairs, repairProjectFiles } from '../repair'
 
 /** A file the repairs change: its text before and after. */

@@ -76,7 +76,7 @@ export function proofSecret(): string | undefined {
  * `CONVEX_SITE_URL`.
  */
 export function serverAudience(): string {
-  return proofAudience(readSiteUrl() ?? process.env.NUXT_PUBLIC_CONVEX_SITE_URL)
+  return proofAudience(readSiteUrl() ?? process.env.NUXT_PUBLIC_BACKEND_SITE_URL)
 }
 
 /**

@@ -3,9 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Nuxt } from '@nuxt/schema'
-import contentWasmPlugin, { WASM_SOURCE } from '../../src/runtime/server/content-wasm'
-import photoDecoderSecurityPlugin, { BLOB_WORKER_SOURCE } from '../../src/runtime/server/photo-decoder-csp'
-import type { SecurityNitroApp } from '../../src/runtime/server/csp'
+import { allowPackageSources, BLOB_WORKER_SOURCE, type PolicyExceptions, WASM_SOURCE } from '../../src/runtime/server/csp'
 import { appBrandLogoPath, brandLogoPath } from '../../src/nuxt/brand'
 import { allowCrossOriginResources, OG_IMAGE_ROUTE } from '../../src/nuxt/security'
 
@@ -14,14 +12,29 @@ import { allowCrossOriginResources, OG_IMAGE_ROUTE } from '../../src/nuxt/securi
 // test/module/dev-server-boot.test.ts and test/unit/prepare-photo.test.ts,
 // and the headers a built app answers with in test/e2e/starter.test.ts.
 
-/** The app-wide policy after the plugin's hook ran on it. */
-function afterHook(csp: Record<string, unknown>, plugin: (nitroApp: SecurityNitroApp) => void = contentWasmPlugin) {
-  let run: ((rules: Record<string, unknown>) => void) | undefined
-  plugin({ hooks: { hook: (_name, fn) => (run = fn) } })
-  const rules = { '/**': { headers: { contentSecurityPolicy: csp } } }
-  run!(rules)
-  return rules['/**'].headers.contentSecurityPolicy
+/** The app-wide policy after the package's sources joined it, with one exception on. */
+function afterHook(csp: Record<string, unknown>, exception: keyof PolicyExceptions = 'wasm') {
+  const policy = structuredClone(csp)
+  allowPackageSources(policy, { [exception]: true }, {})
+  return policy
 }
+
+describe('the policy plugin\'s exceptions', () => {
+  it('lets in nothing the build found no reason for', () => {
+    const policy = { 'script-src': ['\'self\''], 'worker-src': ['\'self\''], 'connect-src': ['\'self\''] }
+    const untouched = structuredClone(policy)
+    allowPackageSources(policy, {}, { dsn: 'https://key@o1.ingest.sentry.io/2' })
+    expect(policy).toEqual(untouched)
+  })
+
+  it('writes the decoder\'s worker-src from the app\'s own script-src, never with the sources the package adds to it', () => {
+    const scripts = ['\'self\'', '\'strict-dynamic\'']
+    const policy: Record<string, unknown> = { 'script-src': [...scripts] }
+    allowPackageSources(policy, { wasm: true, blobWorkers: true }, { challengeSiteKey: '1x00000000000000000000AA' })
+    expect(policy['worker-src']).toEqual([...scripts, BLOB_WORKER_SOURCE])
+    expect(policy['script-src']).toEqual([...scripts, WASM_SOURCE, 'https://challenges.cloudflare.com'])
+  })
+})
 
 describe('Content\'s WebAssembly', () => {
   it('joins script-src, and only once', () => {
@@ -40,7 +53,7 @@ describe('Content\'s WebAssembly', () => {
 })
 
 describe('the HEIC decoder\'s worker', () => {
-  const decoder = (csp: Record<string, unknown>) => afterHook(csp, photoDecoderSecurityPlugin)
+  const decoder = (csp: Record<string, unknown>) => afterHook(csp, 'blobWorkers')
   const scripts = ['\'self\'', '\'strict-dynamic\'', '\'nonce-{{nonce}}\'']
 
   it('joins the package\'s worker-src, only once, and leaves script-src as it was: no eval, no WebAssembly', () => {

@@ -1,4 +1,4 @@
-import { readEnvFiles } from '../env-push'
+import { readEnvFiles } from '../deployment'
 import { probeWebhookRoute } from '../doctor'
 import { loadCatalog } from './billing/doctor'
 import { readSyncDeployment, planWebhook } from './billing/deployment'

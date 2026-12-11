@@ -49,17 +49,11 @@ export const PROVIDER_WORDED_COMPONENTS = new Set(['CheckoutLink', 'CustomerPort
  * directory of the same name — and an argument of an unexpected shape is
  * left alone rather than failing the hook. The base module's own runtime
  * imports what it uses explicitly, so nothing it ships breaks.
- *
- * In Convex Auth mode (`convexAuth: true`) the base module's Convex Auth
- * surface is the app's sign-in, so it stays: what its `convex-auth`
- * runtime folder registers (`provideConvexAuth`, `setupConvexAuthNuxt`,
- * `<ConvexAuthProvider>`) and its `convex-auth` middleware.
  */
-export function hideBaseBrandNames(nuxt: Nuxt, { convexAuth = false }: { convexAuth?: boolean } = {}): void {
+export function hideBaseBrandNames(nuxt: Nuxt): void {
   const roots = baseModuleRoots()
   const fromBaseModule = (path: unknown): boolean =>
     typeof path === 'string' && roots.some(root => slashed(path).startsWith(root))
-    && !(convexAuth && slashed(path).includes('/convex-auth/'))
   const hiddenImport = (entry: { name?: string, as?: string, from?: string } | undefined) =>
     fromBaseModule(entry?.from) && BRAND_NAME.test(entry?.as ?? entry?.name ?? '')
   const hiddenComponent = (component: { pascalName?: string, filePath?: string } | undefined) =>

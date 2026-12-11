@@ -13,15 +13,15 @@ import {
 
 /**
  * The app paths the backend links to or serves on, as nuxt.config declares
- * them (`backend.authRoute` and `backend.pages`). The Nuxt module writes them
+ * them (`backend.pages`). The Nuxt module writes them
  * to `paths.generated.ts` in the functions directory on every `nuxt prepare`,
  * `dev` and `build`, and the scaffold passes that file's `paths` to
  * `defineBackendAuthConfig`, `setupAuth`, `setupAccount` and `setupWaitlist`:
  * nuxt.config stays the one place an app writes a path.
  */
 export interface BackendPaths {
-  /** The auth routes' base path: the same-origin proxy (`backend.authRoute`), Better Auth's `basePath` and the Convex auth config's JWKS route. */
-  authRoute: string
+  /** The auth routes' base path: the same-origin proxy (`backend.pages.auth`), Better Auth's `basePath` and the Convex auth config's JWKS route. */
+  auth: string
   /** The page a workspace invitation email links to (`pages.acceptInvitation`): `{SITE_URL}{path}?id=<invitationId>`. */
   acceptInvitation: string
   /** The page the "keep my account" link of a scheduled deletion opens (`pages.keepAccount`): `{SITE_URL}{path}?token=…`. */
@@ -44,7 +44,7 @@ export interface BackendPaths {
 
 /** The paths every key takes when nuxt.config sets none: each page's default path. */
 export const DEFAULT_BACKEND_PATHS: Readonly<BackendPaths> = Object.freeze({
-  authRoute: DEFAULT_AUTH_ROUTE,
+  auth: DEFAULT_AUTH_ROUTE,
   acceptInvitation: DEFAULT_INVITATION_PATH,
   keepAccount: DEFAULT_KEEP_ACCOUNT_PATH,
   security: DEFAULT_SECURITY_PATH,
@@ -62,7 +62,8 @@ export const BACKEND_PATH_KEYS = Object.keys(DEFAULT_BACKEND_PATHS) as ReadonlyA
 /**
  * The paths a helper uses: the generated file's, each key it lacks at its
  * default. A value that is no absolute path stops the setup, since every link
- * built from it would be broken. A key it does not know is dropped: the paths
+ * built from it would be broken, and so does 0.6's `authRoute`, which would
+ * otherwise leave the auth route at its default unseen. Any other key it does not know is dropped: the paths
  * are answered to every client (`authConfig`), whose validator lists the
  * known keys only.
  *
@@ -70,11 +71,14 @@ export const BACKEND_PATH_KEYS = Object.keys(DEFAULT_BACKEND_PATHS) as ReadonlyA
  */
 export function resolveBackendPaths(paths: Partial<BackendPaths> | undefined, helper: string): BackendPaths {
   const given: Partial<Record<keyof BackendPaths, unknown>> = paths ?? {}
+  if ('authRoute' in given) {
+    throw new TypeError(`[nuxt-backend] ${helper}: paths.authRoute is 0.6's key, and 0.7.0 renamed it paths.auth. Set \`backend.pages.auth\` in nuxt.config, which the module writes to config.generated.ts, and rename the key in a \`paths\` object of your own.`)
+  }
   const resolved = Object.fromEntries(BACKEND_PATH_KEYS.map(key => [key, given[key] ?? DEFAULT_BACKEND_PATHS[key]])) as unknown as BackendPaths
   for (const key of BACKEND_PATH_KEYS) {
     const value: unknown = resolved[key]
     if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {
-      throw new TypeError(`[nuxt-backend] ${helper}: paths.${key} is ${JSON.stringify(value)}, not a path such as ${JSON.stringify(DEFAULT_BACKEND_PATHS[key])}. Pass the \`paths\` of paths.generated.ts, which the Nuxt module writes from nuxt.config.`)
+      throw new TypeError(`[nuxt-backend] ${helper}: paths.${key} is ${JSON.stringify(value)}, not a path such as ${JSON.stringify(DEFAULT_BACKEND_PATHS[key])}. Pass the \`paths\` of config.generated.ts, which the Nuxt module writes from nuxt.config.`)
     }
   }
   return resolved

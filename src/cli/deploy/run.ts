@@ -450,7 +450,7 @@ async function migrationsStep(state: DeployState): Promise<void> {
 /** Production's `/email/events` endpoint, or null while its HTTP origin is not known. */
 async function emailEndpoint(state: DeployState): Promise<string | null> {
   const url = state.url ?? (state.options.dryRun ? await state.deps.backend.url() : null)
-  const site = state.deps.env.NUXT_PUBLIC_CONVEX_SITE_URL || (url ? siteFromCloudUrl(url) : null)
+  const site = state.deps.env.NUXT_PUBLIC_BACKEND_SITE_URL || (url ? siteFromCloudUrl(url) : null)
   return site ? `${site.replace(/\/+$/, '')}/email/events` : null
 }
 
@@ -472,7 +472,7 @@ async function emailWebhookStep(state: DeployState): Promise<void> {
   const base = { id: 'email-webhook', capability: 'email', title: 'The email webhook' } as const
   if (!state.emailKey) return record(state, { ...base, outcome: 'skipped', detail: 'needs the email API key here: give it at a terminal, or as EMAIL_API_KEY in the shell' })
   const endpoint = await emailEndpoint(state)
-  if (!endpoint) return record(state, { ...base, outcome: 'skipped', detail: 'production\'s HTTP origin is not known yet: run deploy again once the backend is pushed, or set NUXT_PUBLIC_CONVEX_SITE_URL for a custom domain' })
+  if (!endpoint) return record(state, { ...base, outcome: 'skipped', detail: 'production\'s HTTP origin is not known yet: run deploy again once the backend is pushed, or set NUXT_PUBLIC_BACKEND_SITE_URL for a custom domain' })
   let result: EmailWebhookResult
   try {
     result = await state.deps.emailWebhook(state.emailKey, endpoint, { dryRun: state.options.dryRun })

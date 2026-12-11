@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { resolveFunctionsDir } from '../../scaffold'
+import { resolveFunctionsDir } from '../../functions-dir'
 import { BILLING_PROVIDER_NAMES, type BillingProviderName } from '../../convex/billing/providers/types'
 import type { CatalogIds, Environment } from './provider'
 

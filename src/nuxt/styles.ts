@@ -2,8 +2,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
 import { addVitePlugin, type Resolver } from '@nuxt/kit'
 import type { Nuxt } from '@nuxt/schema'
-import { resolveFunctionsDir } from '../aliases'
-import { BACKEND_FILE, backendFileOf, setsOption } from '../backend-file'
+import type { BuildCapabilities } from './capabilities'
 import { UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath, type UiCapability } from '../ui/registry'
 
 // The package's stylesheets. The tokens and the shared rules load globally,
@@ -16,20 +15,17 @@ import { UI_ENTRIES, UI_INTERNALS, UI_SHARED_STYLES, uiPath, type UiCapability }
 // with `css: false`.
 
 /**
- * The capabilities whose stylesheets load, as the build sees the app: every
- * app signs in and notifies, and billing is the app's once
- * `backend/backend.ts` sets `defineBackend`'s `billing` key (or cannot be
- * read, where loading too much beats an unstyled pricing table).
+ * The capabilities whose stylesheets load, from the build's one answer
+ * (src/nuxt/capabilities.ts): every app signs in, and billing and
+ * notifications load with their domains.
  *
  * @internal
  */
-export async function styledCapabilities(rootDir: string): Promise<Set<UiCapability>> {
-  const capabilities = new Set<UiCapability>(['auth'])
-  // No backend yet: the sign-in pages are all there is to style.
-  if (!existsSync(join(rootDir, resolveFunctionsDir(rootDir), BACKEND_FILE))) return capabilities
-  const file = await backendFileOf(rootDir)
-  if (setsOption(file, 'billing') !== false) capabilities.add('billing')
-  return capabilities.add('notifications')
+export function styledCapabilities(capabilities: BuildCapabilities): Set<UiCapability> {
+  const styled = new Set<UiCapability>(['auth'])
+  if (capabilities.billing) styled.add('billing')
+  if (capabilities.notifications) styled.add('notifications')
+  return styled
 }
 
 /** Each packaged file's capability, by its path under the runtime folder without the extension. */
@@ -68,11 +64,11 @@ export function dropsStylesheet(runtimeDirs: readonly string[], styled: Readonly
  * the stylesheets the app does not use: those of an undetected capability,
  * and every one with `css: false`, in the client and the server build alike.
  */
-export async function registerStyles(css: boolean | undefined, resolver: Resolver, nuxt: Nuxt): Promise<void> {
+export function registerStyles(css: boolean | undefined, capabilities: BuildCapabilities, resolver: Resolver, nuxt: Nuxt): void {
   const runtimeDir = resolver.resolve('./runtime')
   // A linked package: Vite names its modules by their real path.
   const real = existsSync(runtimeDir) ? realpathSync(runtimeDir) : runtimeDir
-  const drops = dropsStylesheet([...new Set([runtimeDir, real])], css === false ? false : await styledCapabilities(nuxt.options.rootDir))
+  const drops = dropsStylesheet([...new Set([runtimeDir, real])], css === false ? false : styledCapabilities(capabilities))
   // Before Vite's CSS plugin compiles it, so an emptied stylesheet leaves nothing behind.
   addVitePlugin({
     name: 'nuxt-backend:styles',

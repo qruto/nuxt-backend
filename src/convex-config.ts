@@ -22,7 +22,7 @@ import { join } from 'node:path'
 import { FORWARDED_ENV } from './convex/core/forwarded-env'
 import { REMOVED_ENV } from './env-registry'
 import { finding, type PreflightFinding } from './findings'
-import { resolveFunctionsDir } from './scaffold'
+import { resolveFunctionsDir } from './functions-dir'
 import { applyEdits, keyOf, type Magicast, type Node, parse, readSource, type SourceText, walk, writeSource } from './source-text'
 import { MANAGED_FILE_TEMPLATES } from './templates'
 

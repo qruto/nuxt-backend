@@ -32,6 +32,11 @@ export interface AdminTab {
   anyOf?: readonly AdminTabView[]
 }
 
+/** Whether the build found a domain (`runtimeConfig.public.backend.capabilities`, src/nuxt/capabilities.ts). */
+function hasCapability(config: Record<string, unknown>, name: 'jobs' | 'reports'): boolean {
+  return (config.capabilities as Partial<Record<typeof name, boolean>> | undefined)?.[name] === true
+}
+
 /**
  * The built-in tabs, ten apart so an app's tab can sit between any two. The
  * first is the one the console opens on. A tab with `needs` or `when` shows
@@ -43,7 +48,7 @@ export const ADMIN_TABS: readonly AdminTab[] = [
   // The whole activity trail, for administrators (`listAllActivity`).
   { key: 'activity', order: 30, component: 'AuditLog', props: { scope: 'all' } },
   // Reported content, notices and appeals, once backend/admin.ts passes `reports` (`getReports`, `decideReport`, …).
-  { key: 'reports', order: 40, panel: () => import('./AdminReports.vue'), when: config => config.reports === true },
+  { key: 'reports', order: 40, panel: () => import('./AdminReports.vue'), when: config => hasCapability(config, 'reports') },
   // The kill switches and the app's feature flags (`listFlags`, `setFlag`).
   { key: 'flags', order: 50, panel: () => import('./AdminFlags.vue') },
   // The launch phase, invite codes, access links and invitations by address (`getAccessConsole`, …).
@@ -59,7 +64,7 @@ export const ADMIN_TABS: readonly AdminTab[] = [
   // The billing lifecycle's records: save offers, withdrawals and renewal consent proofs (`getBillingConsole`).
   { key: 'billing', order: 110, panel: () => import('./AdminBilling.vue'), needs: 'billing', has: 'getBillingConsole' },
   // The job queue, once backend/jobs.ts defines one (`getQueue`, `listJobs`, `setQueue`, the dead letters).
-  { key: 'queue', order: 120, panel: () => import('./AdminQueue.vue'), when: config => config.jobs === true },
+  { key: 'queue', order: 120, panel: () => import('./AdminQueue.vue'), when: config => hasCapability(config, 'jobs') },
   // What each person's AI calls cost, once backend/ai.ts re-exports `getCosts` from `ai.api`.
   { key: 'costs', order: 130, panel: () => import('./AdminCosts.vue'), needs: 'ai', has: 'getCosts' },
   // Revenue and usage from the billing provider, and the growth funnel: each view once the app re-exports what it reads.

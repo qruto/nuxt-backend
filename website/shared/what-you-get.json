@@ -59,6 +59,10 @@
         {
           "name": "NUXT_PUBLIC_BACKEND_URL",
           "to": "/docs/reference/configuration/environment-variables#every-variable"
+        },
+        {
+          "name": "NUXT_PUBLIC_BACKEND_SITE_URL",
+          "to": "/docs/reference/configuration/environment-variables#every-variable"
         }
       ]
     },
@@ -494,10 +498,6 @@
         {
           "name": "page-paths",
           "to": "/docs/reference/cli/diagnostics#page-paths"
-        },
-        {
-          "name": "auth-provider",
-          "to": "/docs/reference/cli/diagnostics#auth-provider"
         },
         {
           "name": "bot-protection",
@@ -1759,9 +1759,9 @@
       "kind": "Environment variables",
       "items": [
         {
-          "name": "26 in all",
+          "name": "27 in all",
           "to": "/docs/reference/configuration/environment-variables#every-variable",
-          "label": "26 environment variables in all"
+          "label": "27 environment variables in all"
         }
       ]
     },
@@ -1769,9 +1769,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "120 in all",
+          "name": "119 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "120 findings in all"
+          "label": "119 findings in all"
         }
       ]
     }

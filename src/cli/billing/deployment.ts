@@ -134,14 +134,14 @@ interface Unavailable {
 function derivedWebhookUrl(deployment: SyncDeployment, env: Record<string, string | undefined>, flag: string): { url: string } | Unavailable {
   const passUrl = 'Pass --webhook <url>'
   const tunnel = `${passUrl} — a public tunnel to it`
-  const site = env.NUXT_PUBLIC_CONVEX_SITE_URL || (deployment.url ? siteFromCloudUrl(deployment.url) : null)
+  const site = env.NUXT_PUBLIC_BACKEND_SITE_URL || (deployment.url ? siteFromCloudUrl(deployment.url) : null)
   if (site) {
     const url = `${site.replace(/\/+$/, '')}/billing/events`
     return isLoopback(url) ? { reason: `the site URL is on this machine (${site}), where the provider cannot deliver.`, remedy: tunnel } : { url }
   }
   if (!deployment.url) return { reason: `the deployment could not be read (\`npx convex function-spec${flag}\` failed), so its site URL is unknown.`, remedy: passUrl }
   if (isLoopback(deployment.url)) return { reason: `the deployment runs on this machine (${deployment.url}), where the provider cannot deliver.`, remedy: tunnel }
-  return { reason: `no site URL derives from the deployment's own (${deployment.url}).`, remedy: 'Set NUXT_PUBLIC_CONVEX_SITE_URL, or pass --webhook <url>' }
+  return { reason: `no site URL derives from the deployment's own (${deployment.url}).`, remedy: 'Set NUXT_PUBLIC_BACKEND_SITE_URL, or pass --webhook <url>' }
 }
 
 /**

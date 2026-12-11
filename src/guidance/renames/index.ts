@@ -33,7 +33,7 @@ import { AUTH_DRAFT, AUTH_RENAMES } from './0.7/auth'
 import { BILLING_ADDED, BILLING_DRAFT, BILLING_RENAMES } from './0.7/billing'
 import { CLI_ADDED, CLI_DRAFT, CLI_RENAMES } from './0.7/cli'
 import { CLIENT_ADDED, CLIENT_DRAFT, CLIENT_RENAMES } from './0.7/client'
-import { CONFIG_DRAFT, CONFIG_RENAMES } from './0.7/config'
+import { CONFIG_DRAFT, CONFIG_RENAMES, MODULE_RENAMES } from './0.7/config'
 import { DATA_DRAFT, DATA_RENAMES } from './0.7/data'
 import { ENV_DRAFT, ENV_RENAMES } from './0.7/env'
 
@@ -106,9 +106,9 @@ export const PREVIEW_UPGRADE_PAGE = 'https://github.com/qruto/nuxt-backend/blob/
 /** The Upgrade page as 0.6.0 published it: every change from 0.3.0 to 0.6.0, before 0.7.0. */
 export const ARCHIVED_UPGRADE_PAGE = 'https://github.com/qruto/nuxt-backend/blob/v0.6.0/website/content/docs/05.ship/6.releases/4.upgrade.md'
 
-/** A heading's anchor on the docs site: lowercase words joined by `-`, punctuation and code ticks dropped. */
+/** A heading's anchor on the docs site: lowercase words joined by `-`, punctuation and code ticks dropped, `_` kept. */
 export function headingAnchor(heading: string): string {
-  return heading.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '-')
+  return heading.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s+/g, '-')
 }
 
 /** The link to the Upgrade page section a heading names. */
@@ -130,6 +130,7 @@ export const RENAMES: readonly Rename[] = [
   ...AUTH_RENAMES,
   ...CLIENT_RENAMES,
   ...CLI_RENAMES,
+  ...MODULE_RENAMES,
   ...ENV_RENAMES,
 ]
 

@@ -1,12 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Nuxt } from '@nuxt/schema'
-import { resolveFunctionsDir } from './scaffold'
+import { resolveFunctionsDir } from './functions-dir'
 
 // Single source of truth for functions-dir resolution (convex.json →
 // existing `backend/` → existing `convex/` → `backend`), shared with the
 // scaffolder so aliases, type fallbacks, and generated files always agree.
-export { resolveFunctionsDir } from './scaffold'
 
 /** Whether `convex dev` has emitted the generated `api` module. */
 export function hasGeneratedApi(rootDir: string, functionsDir: string = resolveFunctionsDir(rootDir)): boolean {

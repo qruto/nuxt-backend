@@ -23,7 +23,7 @@ const loadEnvPush = () => import(pathToFileURL(join(root, 'src/env-push.ts')).hr
 
 /** The sandbox keys the root `.env.local` holds, by name. */
 export async function rootSandboxKeys() {
-  const { readEnvFiles } = await loadEnvPush()
+  const { readEnvFiles } = await import(pathToFileURL(join(root, 'src/deployment.ts')).href)
   const local = readEnvFiles(root)
   return Object.fromEntries(Object.keys(SANDBOX_KEYS).filter(name => local[name]).map(name => [name, local[name]]))
 }

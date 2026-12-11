@@ -57,9 +57,11 @@ ${pages.map(page => `  ${page.name},`).join('\n')}
  * The ready-made pages, by key. Every page mounts at its default path; give a
  * key a path to mount the page there instead, or \`false\` to turn it off. An
  * app page at a page's path always wins: the module detects it and mounts
- * nothing there.
+ * nothing there. \`auth\` is the auth route's path, never \`false\`.
  */
 export interface ModulePagesOptions {
+  /** The same-origin auth proxy and the auth routes behind it, which the backend serves under the same path and its emails link through. A path only: auth is always on. Default \`/api/auth\`. */
+  auth?: string
 ${pages.map(page => `  /** ${page.doc} */\n  ${page.key}?: string | false`).join('\n')}
 }
 `

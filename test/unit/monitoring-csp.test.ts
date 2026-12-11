@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // The security headers with the error-reporting SDK wired: the DSN's origin
 // joins the policy the base module narrowed, so the browser's reports leave.
 
-const runtimeConfig = { public: { backend: { monitoring: { dsn: '' } } } }
+const runtimeConfig = { backendPolicy: { directReports: true }, public: { backend: { monitoring: { dsn: '' } } } }
 vi.mock('nuxt/server', () => ({ useRuntimeConfig: () => runtimeConfig }))
 
 const DSN = 'https://public-key@o123.ingest.de.sentry.io/456'
@@ -12,7 +12,7 @@ const ORIGIN = 'https://o123.ingest.de.sentry.io'
 /** The `/**` rule nuxt-security hands the hook, after the plugin ran. */
 async function afterHook(csp: unknown, dsn = DSN) {
   runtimeConfig.public.backend.monitoring.dsn = dsn
-  const { default: plugin } = await import('../../src/runtime/server/monitoring/csp')
+  const { default: plugin } = await import('../../src/runtime/server/security-policy')
   let run: ((rules: Record<string, unknown>) => void) | undefined
   plugin({ hooks: { hook: (_name, fn) => (run = fn) } })
   const rules = { '/**': { headers: { contentSecurityPolicy: csp } } }
@@ -46,6 +46,16 @@ describe('the security headers, with the SDK wired', () => {
 
   it('leaves an unrestricted connect-src unrestricted', async () => {
     expect(await afterHook({ 'img-src': ['\'self\''] })).toEqual({ 'img-src': ['\'self\''] })
+  })
+
+  it('lets no report origin in while reports go through the app\'s tunnel', async () => {
+    runtimeConfig.backendPolicy.directReports = false
+    try {
+      expect(await afterHook({ 'connect-src': ['\'self\''] })).toEqual({ 'connect-src': ['\'self\''] })
+    }
+    finally {
+      runtimeConfig.backendPolicy.directReports = true
+    }
   })
 
   it('changes nothing without a DSN, for a value that is no URL, or with the policy off', async () => {

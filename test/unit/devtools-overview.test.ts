@@ -35,7 +35,7 @@ function mountOverview(info: Partial<DevtoolsServerInfo> = {}) {
   const capabilities = detectCapabilities({ env: {}, deployed: null, deployment: 'local', findings: [route] }).map(capability => ({ ...capability, state: STATES[capability.name] }))
   store.state.info = {
     functionsDir: 'backend',
-    options: { scaffold: true, autoEnv: true, authRoute: '/api/auth' },
+    options: { authRoute: '/api/auth' },
     deployment: { kind: 'local', id: 'local:local-acme-app' },
     pages: [],
     findings: [],

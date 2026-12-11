@@ -374,6 +374,8 @@ export function knownNames(data) {
     ...data.aliases,
     ...data.server,
     ...Object.values(data.base).flat(),
+    // The env contract's names: a variable renamed to one of them is a public name too.
+    ...(data.env ?? []).map(item => item.name),
   ])
 }
 

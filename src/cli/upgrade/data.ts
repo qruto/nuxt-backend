@@ -9,7 +9,8 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { ConvexCliError, runConvex } from '../../convex-cli'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../convex/core/package-migrations'
-import { configuredDeployment, deployKeyType, deploymentFlags, readEnvFiles } from '../../env-push'
+import { configuredDeployment, deployKeyType, deploymentFlags } from '../../env-push'
+import { readEnvFiles } from '../../deployment'
 import { backfillPools, type PoolsReport } from './pools'
 
 /**

@@ -34,7 +34,6 @@ describe('the registry, composed', () => {
   it('registers what it always has, in the same order', async () => {
     const snapshot = {
       betterAuth: registered(() => registerSaasComposables(resolver)),
-      convexAuth: registered(() => registerSaasComposables(resolver, { betterAuth: false })),
       aliases: registered(() => registerBaseComponentAliases()),
     }
     for (const [mode, calls] of Object.entries(snapshot)) await expect(calls).toMatchFileSnapshot(`./__snapshots__/nuxt-registry/${mode}.json`)

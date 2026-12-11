@@ -91,7 +91,7 @@ describe('buildDevtoolsInfo', () => {
     rootDir,
     env,
     siteUrlConfigured: true,
-    options: { authRoute: '/api/auth' },
+    options: {},
     pages: [{ key: 'login', path: '/login', auth: false, shadowed: false }],
     versions: { 'nuxt-backend': '0.1.0' },
     functionsDir: 'backend',
@@ -211,7 +211,7 @@ describe('buildDevtoolsInfo', () => {
   })
 
   it('reflects a moved auth route in the snapshot', () => {
-    const info = buildDevtoolsInfo({ ...input({}), options: { authRoute: '/auth' } })
+    const info = buildDevtoolsInfo({ ...input({}), options: { pages: { auth: '/auth' } } })
     expect(info.options).toEqual({ authRoute: '/auth' })
   })
 })

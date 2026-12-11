@@ -41,8 +41,7 @@ no sign-in): https://mcp.nuxt-backend.dev/mcp.
   `.filter()`, no `process.env` outside the env contract. `npx convex ai-files install` writes
   Convex's own guidelines.
 - **User-scoped functions use the builders** `backend.ts` exports (`user`, `member`, `admin`),
-  never the bare `query` and `mutation`. With `backend.auth:
-  'convex-auth'`, read the caller with `getAuthUserId(ctx)` instead.
+  never the bare `query` and `mutation`.
 - **Refusals are codes:** a `ConvexError` with a stable code. Read it with `getBackendError(error)`;
   refuse from your own functions with `backendError(code, data)` from `nuxt-backend/server`.
 - **App data goes in app tables**, keyed by user id; the component owns its own schema.
@@ -53,7 +52,7 @@ Each feature has a task skill in `node_modules/nuxt-backend/skills/<name>/`, and
 `.agents/skills/<name>/` once `init` copies them. Read the one a task needs first.
 
 <!-- generated:router -->
-- `nuxt-backend-auth`: sign-in, sessions, passkeys, roles, user-scoped functions, workspaces and invitations, invite codes and the waitlist, the admin console with impersonation, the activity trail, consents, and account export and deletion. 23 tasks; reach for `useLoginFlow()`, `nuxt-backend/auth`, `useHumanCheck()`.
+- `nuxt-backend-auth`: sign-in, sessions, passkeys, roles, user-scoped functions, workspaces and invitations, invite codes and the waitlist, the admin console with impersonation, the activity trail, consents, and account export and deletion. 22 tasks; reach for `useLoginFlow()`, `nuxt-backend/auth`, `useHumanCheck()`.
 - `nuxt-backend-billing`: the catalog, plans, checkout, the portal, feature gates, plan quotas and credits. 11 tasks; reach for `nuxt-backend/billing`, `usePricing()`, `useBilling()`.
 - `nuxt-backend-growth`: launch phases, offers, referrals, gifts, lifecycle email and the funnel. 13 tasks; reach for `useBilling()`, `useCampaign()`, `useGifts()`.
 - `nuxt-backend-email`: transactional email, templates, delivery tracking, the dev inbox and notifications. 15 tasks; reach for `useSandboxInbox()`, `nuxt-backend/email`, `useEmailStatus()`.

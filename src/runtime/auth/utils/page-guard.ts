@@ -23,7 +23,7 @@ import { shareablePath } from './session-end'
 export interface PageGuardContext {
   /** The sign-in page's path (`pages.login`). */
   loginPath: string
-  /** The same-origin auth route (`backend.authRoute`). */
+  /** The same-origin auth route (`backend.pages.auth`). */
   authRoute: string
   /** The request, on a server render. */
   event?: ConvexBetterAuthEvent

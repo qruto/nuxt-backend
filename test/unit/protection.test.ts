@@ -27,7 +27,7 @@ const OTHER_SITE = 'https://brave-fox-456.convex.site'
 // BotID's server SDK and Nitro's runtime config, for the app's server.
 const checkBotId = vi.fn()
 vi.mock('botid/server', () => ({ checkBotId }))
-const runtimeConfig = { public: { backend: { authRoute: '/api/auth', challengeSiteKey: '', botDetection: true }, convex: { siteUrl: SITE } } }
+const runtimeConfig = { public: { backend: { pages: { auth: '/api/auth' }, challengeSiteKey: '', botDetection: true }, convex: { siteUrl: SITE } } }
 vi.mock('nitropack/runtime', () => ({
   useRuntimeConfig: () => runtimeConfig,
 }))
@@ -573,7 +573,7 @@ describe('on the app\'s server', () => {
     /** The policy nuxt-security hands the hook, after the plugin ran. */
     async function policy(csp: Record<string, unknown>, siteKey: string) {
       runtimeConfig.public.backend.challengeSiteKey = siteKey
-      const { default: plugin } = await import('../../src/runtime/server/protection/csp')
+      const { default: plugin } = await import('../../src/runtime/server/security-policy')
       let run: ((rules: Record<string, unknown>) => void) | undefined
       plugin({ hooks: { hook: (_name, fn) => (run = fn) } })
       const rules = { '/**': { headers: { contentSecurityPolicy: csp } } }

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { capabilityOfEnv, renderEnvExample, type CapabilityName } from './capabilities'
 import { BACKEND_ENV } from './env-registry'
-import { readEnvFiles } from './env-push'
+import { readEnvFiles } from './deployment'
 import { finding, type PreflightFinding } from './findings'
 import { readTextIfPresent } from './source-text'
 

@@ -17,14 +17,14 @@ afterEach(() => {
 describe('authRoute', () => {
   it('is /api/auth, the route the auth client is created with, when the app names none', () => {
     expect(DEFAULT_AUTH_ROUTE).toBe('/api/auth')
-    for (const config of [{}, { public: {} }, { public: { backend: undefined } }, { public: { backend: {} } }, { public: { backend: { authRoute: undefined } } }]) {
+    for (const config of [{}, { public: {} }, { public: { backend: undefined } }, { public: { backend: {} } }, { public: { backend: { pages: {} } } }, { public: { backend: { pages: { auth: undefined } } } }]) {
       expect(authRoute(config), JSON.stringify(config)).toBe('/api/auth')
     }
   })
 
   it('is the route the app configured', () => {
-    expect(authRoute({ public: { backend: { authRoute: '/auth' } } })).toBe('/auth')
-    expect(authRoute({ public: { backend: { authRoute: '/api/v2/auth', pages: {} } } })).toBe('/api/v2/auth')
+    expect(authRoute({ public: { backend: { pages: { auth: '/auth' } } } })).toBe('/auth')
+    expect(authRoute({ public: { backend: { pages: { auth: '/api/v2/auth', login: '/login' } } } })).toBe('/api/v2/auth')
   })
 })
 
@@ -51,7 +51,7 @@ describe('deleteBrowserCookie', () => {
 
   it('deletes it on the auth route the app configured, where the browser holds it', async () => {
     const { deleteBrowserCookie } = await import('../../src/runtime/auth/utils/storage-choice')
-    app.nuxt = { $config: { public: { backend: { authRoute: '/auth' } } } }
+    app.nuxt = { $config: { public: { backend: { pages: { auth: '/auth' } } } } }
     const written = stubDocument()
     deleteBrowserCookie('backend_last_sign_in')
     expect(paths(written)).toEqual(['/', '/auth'])

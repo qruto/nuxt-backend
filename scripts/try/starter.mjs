@@ -94,11 +94,11 @@ async function main() {
   const ports = localPorts(env)
   if (!ports) throw new Error('The starter has no local deployment: run `CONVEX_AGENT_MODE=anonymous npx convex dev --once` in the copy to see why.')
 
-  const urls = { NUXT_PUBLIC_BACKEND_URL: env.CONVEX_URL, NUXT_PUBLIC_CONVEX_SITE_URL: env.CONVEX_SITE_URL }
+  const urls = { NUXT_PUBLIC_BACKEND_URL: env.CONVEX_URL, NUXT_PUBLIC_BACKEND_SITE_URL: env.CONVEX_SITE_URL }
   if (proxied) {
     const proxiedUrls = proxyDeployment(app, NAME, ports, childEnv(), session.cleanup)
     urls.NUXT_PUBLIC_BACKEND_URL = proxiedUrls.api
-    urls.NUXT_PUBLIC_CONVEX_SITE_URL = proxiedUrls.site
+    urls.NUXT_PUBLIC_BACKEND_SITE_URL = proxiedUrls.site
   }
   const dev = join(STARTER_DIR, 'node_modules/.bin/nuxt-backend')
   const command = proxied ? [bin('portless'), NAME, dev, 'dev'] : [dev, 'dev']

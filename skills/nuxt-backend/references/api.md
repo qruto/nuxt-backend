@@ -203,7 +203,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 |---|---|
 | `default` | The Nuxt module: list `'nuxt-backend'` in `modules`. |
 
-Types: `BackendAuthOptions`, `BackendAuthService`, `AccessDeniedData`, `AccessDeniedReason`, `PageAccessRules`, `AdminTabMeta`, `InstallableOptions`, `AuthProvider`, `ModuleRedirectsOptions`, `ModuleOptions`.
+Types: `AccessDeniedData`, `AccessDeniedReason`, `PageAccessRules`, `AdminTabMeta`, `InstallableOptions`, `ModulePagesOptions`, `ModuleOptions`, `ModuleRedirectsOptions`.
 
 ### `nuxt-backend/server`
 
@@ -534,7 +534,7 @@ Types only: the generated API of the `backend` component.
 
 | Export | What it is |
 |---|---|
-| `defineBackendAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.authRoute`). |
+| `defineBackendAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.pages.auth`). |
 | `defineAuthConfig()` | The Convex auth config of an app `defineBackend` wires: the managed `backend/auth.config.ts` hands it the generated config, whose paths name the auth route. |
 | `default` | The default export. |
 
@@ -815,7 +815,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | Capability | Gives the app | Env |
 |---|---|---|
 | `auth` | Sign-in by email code and passkey, sessions, workspaces with roles and invitations, the admin console with impersonation, the activity trail, and each account's data export and complete erasure. | `AUTH_SECRET`, `SITE_URL` |
-| `data` | The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage. | `NUXT_PUBLIC_BACKEND_URL`, `BACKEND_ENVIRONMENT` |
+| `data` | The database with realtime queries, server rendering, full-text search, aggregates, counters and file storage. | `NUXT_PUBLIC_BACKEND_URL`, `NUXT_PUBLIC_BACKEND_SITE_URL`, `BACKEND_ENVIRONMENT` |
 | `jobs` | Scheduled jobs, durable workflows, queued work, cached action results, migrations and the backend's own hourly maintenance. |  |
 | `billing` | Plans with monthly and yearly prices, prepaid credits, a server-rendered pricing page, feature gates, gifts and the customer portal, from a catalog in code. | `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN`, `BILLING_WEBHOOK_SECRET` |
 | `email` | Transactional and marketing mail from one template registry, with delivery tracking and the dev inbox. | `EMAIL_API_KEY`, `EMAIL_FROM`, `EMAIL_MARKETING_FROM`, `EMAIL_REGION`, `EMAIL_WEBHOOK_SECRET`, `EMAIL_DEV_INBOX` |
@@ -843,7 +843,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `consent-urls` | auth | Consent documents |
 | `admin-bootstrap` | auth | First administrator |
 | `page-paths` | auth | Page paths |
-| `auth-provider` | auth | Auth provider |
 | `backend-site-url` | data | Backend site URL |
 | `deployment-env` | data | Deployment env |
 | `deployment-backend-environment` | data | Deployment BACKEND_ENVIRONMENT |
@@ -983,6 +982,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `PROTECTION_CHALLENGE_SECRET_KEY` | protection | deployment | optional | the deployment verifies no challenge answer, so off Vercel nothing checks for bots |
 | `MONITORING_DSN` | monitoring | deployment | optional | the backend reports nothing: errors in its actions and its cron check-ins go nowhere (the browser and the Nuxt server report on the DSN the app reads, and in dev a local error log stands in) |
 | `NUXT_PUBLIC_BACKEND_URL` | data | app | optional | derived from the deployment the platform CLI names in .env.local; set it to point at another deployment |
+| `NUXT_PUBLIC_BACKEND_SITE_URL` | data | app | optional | the HTTP routes' origin is the .convex.site twin of the deployment's URL |
 | `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` | protection | app | optional | no challenge widget renders, so the deployment's PROTECTION_CHALLENGE_SECRET_KEY refuses every code request that carries no proof |
 
 ## The scaffold's function contract

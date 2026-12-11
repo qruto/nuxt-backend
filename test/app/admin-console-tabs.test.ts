@@ -42,13 +42,13 @@ describe('the admin console\'s built-in tabs', () => {
   it('lists every tab whose backend file the app has, and the Reports and Queue tabs only once the app turns them on', async () => {
     const all = ['Users', 'Workspaces', 'Activity', 'Flags', 'Access', 'Waitlist', 'Announcements', 'Inbox', 'Referrals', 'Billing', 'Costs', 'Analytics', 'Moderation', 'Webhooks', 'Suppressions', 'System']
     expect(labels(await adminConsole())).toEqual(all)
-    expect(labels(await adminConsole({ reports: true, jobs: true }))).toEqual(['Users', 'Workspaces', 'Activity', 'Reports', ...all.slice(3, 10), 'Queue', ...all.slice(10)])
+    expect(labels(await adminConsole({ capabilities: { reports: true, jobs: true } }))).toEqual(['Users', 'Workspaces', 'Activity', 'Reports', ...all.slice(3, 10), 'Queue', ...all.slice(10)])
     // Only `true` turns one on.
-    expect(labels(await adminConsole({ reports: 'yes', jobs: 1 }))).toEqual(all)
+    expect(labels(await adminConsole({ capabilities: { reports: 'yes', jobs: 1 } }))).toEqual(all)
   })
 
   it('opens each tab\'s own panel, loaded the first time it is picked', { timeout: 60_000 }, async () => {
-    const wrapper = await adminConsole({ reports: true, jobs: true })
+    const wrapper = await adminConsole({ capabilities: { reports: true, jobs: true } })
     const panels = ADMIN_TABS.filter(tab => tab.panel)
     expect(panels.length).toBeGreaterThan(10)
     for (const tab of panels) {

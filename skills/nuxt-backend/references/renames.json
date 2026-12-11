@@ -2184,6 +2184,175 @@
       "match": "\\bAdminListView\\b",
       "auto": true,
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "AuthProvider",
+      "to": null,
+      "change": "removed",
+      "section": "The module drops `auth`, and `authRoute` moves into `pages`",
+      "note": "one auth: the `auth` module option is gone",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bAuthProvider\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "BackendAuthOptions",
+      "to": null,
+      "change": "removed",
+      "section": "The module drops `auth`, and `authRoute` moves into `pages`",
+      "note": "one auth: the `auth` module option is gone",
+      "scope": [
+        "nuxt.config.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bBackendAuthOptions\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "BackendAuthService",
+      "to": null,
+      "change": "removed",
+      "section": "The module drops `auth`, and `authRoute` moves into `pages`",
+      "note": "one auth: the `auth` module option is gone",
+      "scope": [
+        "nuxt.config.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bBackendAuthService\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "backend.auth",
+      "to": null,
+      "change": "removed",
+      "section": "The module drops `auth`, and `authRoute` moves into `pages`",
+      "note": "one auth, Better Auth; an app on `'convex-auth'` uses nuxt-convex-module's Convex Auth directly",
+      "scope": [
+        "nuxt.config.ts"
+      ],
+      "match": "\\bauth:\\s*['\"]",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "runtimeConfig.public.backend.authRoute",
+      "to": "runtimeConfig.public.backend.pages.auth",
+      "change": "renamed",
+      "section": "The module drops `auth`, and `authRoute` moves into `pages`",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bbackend\\.authRoute\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "backend.authRoute",
+      "to": "backend.pages.auth",
+      "change": "renamed",
+      "section": "The module drops `auth`, and `authRoute` moves into `pages`",
+      "note": "a path only: the auth route cannot be turned off",
+      "scope": [
+        "nuxt.config.ts"
+      ],
+      "match": "\\bauthRoute:",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "runtimeConfig.public.backend.jobs",
+      "to": "runtimeConfig.public.backend.capabilities.jobs",
+      "change": "renamed",
+      "section": "The module drops `auth`, and `authRoute` moves into `pages`",
+      "note": "the domains the build detected, in one object",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bbackend\\.jobs\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "runtimeConfig.public.backend.reports",
+      "to": "runtimeConfig.public.backend.capabilities.reports",
+      "change": "renamed",
+      "section": "The module drops `auth`, and `authRoute` moves into `pages`",
+      "note": "the domains the build detected, in one object",
+      "scope": [
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bbackend\\.reports\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "paths.authRoute",
+      "to": "paths.auth",
+      "change": "renamed",
+      "section": "The module drops `auth`, and `authRoute` moves into `pages`",
+      "note": "the generated config's paths, which the module rewrites; a `paths` object of your own passed to `defineBackend` or `defineBackendAuthConfig` renames the key",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bauthRoute\\s*:",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "env",
+      "from": "NUXT_PUBLIC_CONVEX_SITE_URL",
+      "to": "NUXT_PUBLIC_BACKEND_SITE_URL",
+      "change": "renamed",
+      "section": "The site URL variable is `NUXT_PUBLIC_BACKEND_SITE_URL`",
+      "note": "the module passes it to the base module as `siteUrl`",
+      "scope": [
+        ".env",
+        ".env.*",
+        "vercel.json",
+        ".github/workflows/*.yml"
+      ],
+      "match": "\\bNUXT_PUBLIC_CONVEX_SITE_URL\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-site-url-variable-is-nuxt_public_backend_site_url"
     }
   ]
 }

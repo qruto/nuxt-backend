@@ -189,7 +189,7 @@ async function run(options, session) {
   // After its functions are in: billing sync loads the products with one of them.
   if (keyed.billing) await syncSandboxCatalog(log)
 
-  const nuxtEnv = childEnv({ ...served.env, NUXT_PUBLIC_BACKEND_URL: served.api, NUXT_PUBLIC_CONVEX_SITE_URL: served.site })
+  const nuxtEnv = childEnv({ ...served.env, NUXT_PUBLIC_BACKEND_URL: served.api, NUXT_PUBLIC_BACKEND_SITE_URL: served.site })
   // The wrapper imports the package's TypeScript sources (kit.mjs), so it preloads the same resolver this script runs with.
   const wrapper = [process.execPath, '--import', join(root, 'scripts/lib/ts-resolve.mjs'), join(root, 'scripts/try/nuxt.mjs'), served.app]
   if (process.env.PORTLESS === '0') session.start(wrapper[0], wrapper.slice(1), { cwd: root, env: nuxtEnv })

@@ -139,7 +139,6 @@
     "src/convex/data/workflows.ts:SequenceEmailComponents",
     "src/convex/labels/index.ts:LABELS",
     "src/convex/email/notifications/rules.ts:NOTIFICATION_KINDS",
-    "src/pages/registry.ts:ModulePagesOptions",
     "src/runtime/config.ts:BackendAppConfig",
     "src/runtime/core/composables/use-backend-config.ts:DeepReadonly",
     "src/runtime/billing/composables/use-billing.ts:Query"
