@@ -52,9 +52,6 @@ export const FINDINGS: Readonly<Record<FindingId, RegisteredFinding>> = Object.f
     Object.entries(BY_GROUP[group]).map(([id, entry]): [string, RegisteredFinding] => [id, { ...entry, group, capability: capabilityOfGroup(group) }])),
 ) as Record<FindingId, RegisteredFinding>
 
-/** The JSON Schema of `doctor --json`'s output, which names it in `$schema`. */
-export const DOCTOR_SCHEMA_URL = 'https://nuxt-backend.dev/schemas/doctor.json'
-
 /** Where a finding is explained. A stable alias the docs site redirects to the current entry. */
 export function findingDocsUrl(id: FindingId): string {
   return `https://nuxt-backend.dev/d/${id}`

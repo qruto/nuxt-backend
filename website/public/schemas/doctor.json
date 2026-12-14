@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nuxt-backend.dev/schemas/doctor.json",
   "title": "nuxt-backend doctor --json",
-  "description": "What `npx nuxt-backend doctor --json` prints: the CLI's envelope, with the run as `data`. The process exits 1 when a finding fails, and `ok` is true exactly when it exits 0.",
+  "description": "What `npx nuxt-backend doctor --json` prints: the CLI's envelope, with the run as `data`. The process exits 1 when a finding fails or a repair `--fix` made fails, and `ok` is true exactly when it exits 0.",
   "type": "object",
   "required": [
     "schema",
@@ -21,7 +21,7 @@
       "type": "string"
     },
     "ok": {
-      "description": "True exactly when the exit code is 0: no finding failed.",
+      "description": "True exactly when the exit code is 0: nothing in `errors`.",
       "type": "boolean"
     },
     "command": {
@@ -65,14 +65,14 @@
       "$ref": "#/$defs/data"
     },
     "errors": {
-      "description": "Each finding that fails, as an error: `code` is its id.",
+      "description": "Each finding that fails, as an error whose `code` is its id, and each repair `--fix` made that failed (`repair-failed`).",
       "type": "array",
       "items": {
         "$ref": "#/$defs/error"
       }
     },
     "next": {
-      "description": "What to run next, in order: `doctor --fix` when a failing finding is fixable.",
+      "description": "What to run next, in order: `doctor --fix` when it repairs a failing finding, and the push the function contract waits for.",
       "type": "array",
       "items": {
         "type": "string"
@@ -379,7 +379,7 @@
       "properties": {
         "code": {
           "type": "string",
-          "description": "The failing finding's id."
+          "description": "The failing finding's id, or `repair-failed`."
         },
         "message": {
           "type": "string",

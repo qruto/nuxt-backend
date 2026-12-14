@@ -10,15 +10,14 @@
  *
  * The entries live in fragments, a folder per release and a file per domain
  * (`0.7/billing.ts`, `0.7/auth.ts`, `0.7/client.ts`, `0.7/cli.ts`,
- * `0.7/config.ts`, `0.7/env.ts`, `0.7/data.ts`), each a `readonly Rename[]`,
+ * `0.7/config.ts`, `0.7/env.ts`, `0.7/data.ts`, `0.7/labels.ts`), each a `readonly Rename[]`,
  * with the release's section headings in its `sections.ts`. This file
  * composes them into {@link RENAMES}.
  *
- * It is reference data. Through 0.6 `nuxt-backend upgrade` rewrites none of
- * an app's code (it repairs the scaffold and runs the package's data
- * migrations), so the edit is the reader's. The 0.7.0 spec has `upgrade`
- * locate every entry in the app (`edits`) and make the ones marked
- * {@link Rename.auto}; the rest stay the reader's.
+ * It is reference data. `nuxt-backend upgrade` rewrites none of an app's
+ * code (it repairs the scaffold and runs the package's data migrations), so
+ * the edit is the reader's; {@link Rename.auto} marks the ones that are a
+ * plain find and replace.
  *
  * While the Upgrade page lists a section, it has entries here:
  * test/docs/agent-guidance.test.ts fails while a section has none, while an
@@ -36,6 +35,7 @@ import { CLIENT_ADDED, CLIENT_DRAFT, CLIENT_RENAMES } from './0.7/client'
 import { CONFIG_DRAFT, CONFIG_RENAMES, MODULE_RENAMES } from './0.7/config'
 import { DATA_DRAFT, DATA_RENAMES } from './0.7/data'
 import { ENV_DRAFT, ENV_RENAMES } from './0.7/env'
+import { LABEL_RENAMES } from './0.7/labels'
 
 /**
  * What happened to a name: `renamed`, the same thing under a new name;
@@ -50,10 +50,11 @@ export type RenameChange = 'renamed' | 'reshaped' | 'removed'
  * written: an `import` path, an `export` of one, a `composable`, a
  * `component`, a backend `function`, an `option` (of the module, a setup
  * factory or a call), an `env` variable, a `cli` command or flag, a `file`
- * of the scaffold, a `table` of the backend's schema, or a `dependency`'s
- * version range.
+ * of the scaffold, a `table` of the backend's schema, a `dependency`'s
+ * version range, or a `label` key of the packaged copy (app config's
+ * `backend.labels`, a locale's `backend.*` messages).
  */
-export type RenameKind = 'import' | 'export' | 'composable' | 'component' | 'function' | 'option' | 'env' | 'cli' | 'file' | 'table' | 'dependency'
+export type RenameKind = 'import' | 'export' | 'composable' | 'component' | 'function' | 'option' | 'env' | 'cli' | 'file' | 'table' | 'dependency' | 'label'
 
 /**
  * One entry of the rename map. `release`, `kind`, `scope`, `match` and
@@ -132,6 +133,7 @@ export const RENAMES: readonly Rename[] = [
   ...CLI_RENAMES,
   ...MODULE_RENAMES,
   ...ENV_RENAMES,
+  ...LABEL_RENAMES,
 ]
 
 /**

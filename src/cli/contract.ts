@@ -1,6 +1,7 @@
 import { resolve } from 'node:path'
 import type { ArgsDef, CommandDef } from 'citty'
 import { detectAgent } from 'std-env'
+import { packageVersion } from '../dirs'
 
 // The contract a command keeps with whoever runs it, a coding agent above
 // all: what it may change, what `--json` prints, and what each exit code
@@ -129,4 +130,14 @@ export interface Envelope<Data> {
   errors: EnvelopeError[]
   /** What to run next, in order. */
   next: string[]
+}
+
+/** Where the JSON Schema of a command's envelope is published: `env push` is `env-push.json`. */
+export function schemaUrl(command: string): string {
+  return `https://nuxt-backend.dev/schemas/${command.replaceAll(' ', '-')}.json`
+}
+
+/** A command's result in the envelope: `ok` exactly when it carries no error, the installed version, and its schema. */
+export function envelope<Data>(command: string, { dryRun, deployment, data, errors = [], next = [] }: Pick<Envelope<Data>, 'dryRun' | 'deployment' | 'data'> & Partial<Pick<Envelope<Data>, 'errors' | 'next'>>): Envelope<Data> {
+  return { schema: schemaUrl(command), ok: errors.length === 0, command, version: packageVersion(), dryRun, deployment, data, errors, next }
 }

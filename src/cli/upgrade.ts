@@ -1,10 +1,12 @@
 import { defineCommand } from 'citty'
-import { resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { agentsMdVersion, installedVersion } from '../agents'
 import { type LockDifference, packagedFunctions } from '../api-lock'
 import { deployKeyType, nonProductionDeployKey } from '../env-push'
-import { readEnvFiles } from '../deployment'
-import { progress, withContract } from './contract'
+import { computeDeployment, readEnvFiles } from '../deployment'
+import { resolveFunctionsDir } from '../functions-dir'
+import { cwdArg, envelope, type Envelope, type EnvelopeError, progress, projectRoot, withContract } from './contract'
 import { type ProjectRepairs, repairProjectFiles } from './repair'
 import { type DataReport, migrateDeployment } from './upgrade/data'
 import { unifiedDiff } from './upgrade/diff'
@@ -15,23 +17,29 @@ import type { LayoutMove } from './upgrade/layout'
 import { leftoverFiles } from '../layout'
 import { planRepairs } from './upgrade/scaffold'
 
-/** What `upgrade --json` prints. */
-export interface UpgradeReport {
+/** What `upgrade` did, or under `--dry-run` would do: the `data` of its envelope. */
+export interface UpgradeData {
+  /** The version the app was set up with, as its AGENTS.md section names it; `null` when it names none. */
+  from: string | null
   /** The version installed, which the app upgrades to. */
   to: string
-  dryRun: boolean
   /** The repairs `doctor --fix` makes: the files written, a line per change, and with `--dry-run` the diffs. */
   scaffold: { written: string[], changes: string[], diffs?: string[] }
   /** The move from 0.6's layout: what became of the three files both layouts name, and the 0.6 files left to delete by hand. */
   layout: LayoutMove & { delete: string[] }
   /** How `api.lock.json` changed: each public function this version adds (with its kind and domain), removes or changes. */
-  lock: { added: Array<{ name: string, kind: string, domain: string }>, removed: string[], changed: string[] }
+  api: { added: Array<{ name: string, kind: string, domain: string }>, removed: string[], changed: string[] }
   /** The ejected files whose stamp names an older version, with the count of upstream changes since. */
   ejected: EjectedChange[]
-  data: DataReport
+  /** The package's data migrations on the deployment. */
+  migrations: DataReport
   /** The workpool backfill, on every pool the deployment mounts. */
   pools: PoolsReport
-  /** The commands to run next, in order. */
+}
+
+/** A run of `upgrade`: its data, whether it was a dry run, and the commands to run next, in order. */
+export interface UpgradeReport extends UpgradeData {
+  dryRun: boolean
   next: string[]
 }
 
@@ -44,12 +52,23 @@ interface UpgradeOptions {
 /** Production's deploy, as Ship › Deploy runs it: the backend pushed, then the app built against it. */
 export const PRODUCTION_DEPLOY = 'npx convex deploy --cmd \'npm run build\' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL'
 
-/** The commands to run next, in order. */
+/** Whether the app bills: a catalog in its functions directory. */
+function bills(rootDir: string): boolean {
+  return existsSync(join(rootDir, resolveFunctionsDir(rootDir), 'billing.catalog.ts'))
+}
+
+/**
+ * The commands to run next, in order. Once the deployment is migrated, an
+ * app that bills reads its customers' billing again from the provider:
+ * `billing resync`, which `upgrade` names and never runs itself.
+ */
 function nextCommands(rootDir: string, report: Omit<UpgradeReport, 'next'>, prod: boolean): string[] {
   const next: string[] = []
+  const state = report.migrations.state
   if (report.dryRun) next.push(`npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}`)
-  if (!report.dryRun && report.data.state === 'needs-push') next.push(...prod ? [PRODUCTION_DEPLOY, 'npx nuxt-backend upgrade --prod --yes'] : ['npx nuxt-backend dev', 'npx nuxt-backend upgrade'])
-  if (agentsMdVersion(rootDir) !== report.to) next.push('npx nuxt-backend init --agents')
+  if (!report.dryRun && state === 'needs-push') next.push(...prod ? [PRODUCTION_DEPLOY, 'npx nuxt-backend upgrade --prod --yes'] : ['npx nuxt-backend dev', 'npx nuxt-backend upgrade'])
+  if (!report.dryRun && ['done', 'running', 'none'].includes(state) && bills(rootDir)) next.push(`npx nuxt-backend billing resync${prod ? ' --prod' : ''}`)
+  if (report.from !== report.to) next.push('npx nuxt-backend init --agents')
   next.push(`npx nuxt-backend doctor${prod ? ' --prod' : ''}`, 'npx nuxt typecheck')
   return [...new Set(next)]
 }
@@ -62,7 +81,7 @@ function nextCommands(rootDir: string, report: Omit<UpgradeReport, 'next'>, prod
  * migrations stand.
  */
 /** The lock's change as the report carries it: each added function with its kind and domain. */
-function lockReport(difference: LockDifference | undefined): UpgradeReport['lock'] {
+function lockReport(difference: LockDifference | undefined): UpgradeData['api'] {
   const byName = new Map(packagedFunctions().map(fn => [fn.name, fn]))
   return {
     added: (difference?.added ?? []).map(name => ({ name, kind: byName.get(name)?.kind ?? 'function', domain: byName.get(name)?.domain ?? '' })),
@@ -88,12 +107,12 @@ export async function runUpgrade(rootDir: string, options: UpgradeOptions): Prom
     repairs = rest
   }
   const layout = { ...repairs.layout ?? { moved: false, replaced: [], kept: [] }, delete: leftoverFiles(rootDir) }
-  const lock = lockReport(repairs.lock)
+  const api = lockReport(repairs.lock)
 
   const ejected = await ejectedChanges(rootDir)
   options.print(`[nuxt-backend] upgrade: the package's data migrations, ${options.prod ? 'production' : 'dev'} deployment…`)
-  const { data, pools } = await migrateDeployment(rootDir, { prod: options.prod, dryRun: options.dryRun, print: options.print })
-  const report = { to, dryRun: options.dryRun, scaffold, layout, lock, ejected, data, pools }
+  const { data: migrations, pools } = await migrateDeployment(rootDir, { prod: options.prod, dryRun: options.dryRun, print: options.print })
+  const report = { from: agentsMdVersion(rootDir) ?? null, to, dryRun: options.dryRun, scaffold, layout, api, ejected, migrations, pools }
   return { ...report, next: nextCommands(rootDir, report, options.prod) }
 }
 
@@ -110,10 +129,28 @@ function refusal(rootDir: string, args: { 'prod': boolean, 'yes': boolean, 'dry-
   return undefined
 }
 
-/** Whether the run failed: a migration or a pool's backfill that failed, or production left unmigrated. */
-function failed(report: UpgradeReport, prod: boolean): boolean {
-  const productionLeft = prod && !['done', 'none', 'running', 'pending'].includes(report.data.state)
-  return report.data.state === 'failed' || report.pools.state === 'failed' || productionLeft
+/** Where the Upgrade steps are explained, which each error links. */
+const UPGRADE_DOCS = 'https://nuxt-backend.dev/docs/reference/cli#upgrade'
+
+/** What failed: a migration, a pool's backfill, or production left unmigrated. None when the run did what it could. */
+function upgradeErrors(report: UpgradeReport, prod: boolean): EnvelopeError[] {
+  const { migrations, pools } = report
+  const errors: EnvelopeError[] = []
+  if (migrations.state === 'failed') errors.push({ code: 'migrations-failed', message: migrations.reason ?? migrations.migrations.filter(migration => migration.state === 'failed').map(migration => `${migration.name}: ${migration.error ?? 'failed'}`).join('; '), fix: `npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}`, docs: UPGRADE_DOCS })
+  else if (prod && !['done', 'none', 'running', 'pending'].includes(migrations.state)) errors.push({ code: 'production-unmigrated', message: migrations.reason ?? `production's data is ${migrations.state}`, fix: migrations.state === 'needs-push' ? PRODUCTION_DEPLOY : null, docs: UPGRADE_DOCS })
+  if (pools.state === 'failed') errors.push({ code: 'pools-failed', message: pools.failed.map(({ component, reason }) => `${component}: ${reason}`).join('; '), fix: `npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}`, docs: UPGRADE_DOCS })
+  return errors
+}
+
+/** What `upgrade --json` prints: the envelope, with the run as `data`. */
+export type UpgradeEnvelope = Envelope<UpgradeData>
+
+/** A run as the envelope reports it. */
+export function upgradeEnvelope(rootDir: string, report: UpgradeReport, prod: boolean): UpgradeEnvelope {
+  const { dryRun, next, ...data } = report
+  const local = computeDeployment(rootDir, { ...readEnvFiles(rootDir), ...process.env })
+  const deployment = prod ? { kind: 'production' } : { kind: local.kind, ...(local.id ? { id: local.id } : {}) }
+  return envelope('upgrade', { dryRun, deployment, data, errors: upgradeErrors(report, prod), next })
 }
 
 export const upgrade = withContract('upgrade', {
@@ -123,28 +160,30 @@ export const upgrade = withContract('upgrade', {
     '--diff': ['reads only'],
     '--prod --yes': ['writes project files', 'writes production'],
   },
-  json: '`{ to, dryRun, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, lock: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], data: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, next }`: `data.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `[{ target, file, from, to, changes, diff }]` alone; progress goes to stderr',
+  json: '`{ schema, ok, command, version, dryRun, deployment, data: { from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason } }, errors, next }`, described by https://nuxt-backend.dev/schemas/upgrade.json: `data.migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `data.pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `data` is `{ ejected: [{ target, file, from, to, changes, diff }] }`; progress goes to stderr',
   exitCodes: {
     0: 'done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the workpool backfill started on every pool, or none needs it',
     1: 'refused, a data migration or a pool\'s backfill failed, or with `--prod`, production could not be migrated',
   },
 }, defineCommand({
-  meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, deleting none), rewrite api.lock.json, run the package\'s data migrations, and start the workpool backfill on every pool. It rewrites none of the app\'s code' },
+  meta: { name: 'upgrade', description: 'Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, deleting none), rewrite api.lock.json, run the package\'s data migrations, and start the workpool backfill on every pool. It rewrites none of the app\'s code, and names billing resync for an app that bills without running it' },
   args: {
-    'cwd': { type: 'string', description: 'Project directory', default: '.' },
+    ...cwdArg,
     'dry-run': { type: 'boolean', description: 'Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing', default: false },
-    'diff': { type: 'string', description: 'Print the upstream changes to each ejected file, or to the one named, as a unified diff; write nothing' },
+    // A flag and a positional, not a string flag: `--diff --json` must not read `--json` as the name.
+    'diff': { type: 'boolean', description: 'Print the upstream changes to each ejected file, or to the one named after it (`--diff PricingTable`), as a unified diff; write nothing', default: false },
+    'name': { type: 'positional', description: 'With --diff: the ejected file to diff', required: false },
     'prod': { type: 'boolean', description: 'Run the data migrations on the production deployment; needs --yes', default: false },
     'yes': { type: 'boolean', description: 'Confirm --prod: the production data is migrated', default: false },
-    'json': { type: 'boolean', description: 'Machine-readable output', default: false },
+    'json': { type: 'boolean', description: 'Print one JSON document: the envelope, with the run as `data`', default: false },
   },
   async run({ args }) {
-    const rootDir = resolve(process.cwd(), args.cwd)
-    if (args.diff !== undefined) {
+    const rootDir = projectRoot(args)
+    if (args.diff) {
       // Reads only: the upstream diffs of the ejected files, nothing else runs.
-      const only = typeof args.diff === 'string' && args.diff !== '' && args.diff !== 'true' ? args.diff : undefined
-      const changes = await ejectedChanges(rootDir, { diff: true, only })
-      console.log(args.json ? JSON.stringify(changes, null, 2) : (changes.length ? formatEjected(changes) : ['No ejected file names an older version.']).join('\n'))
+      const only = args.name || undefined
+      const ejected = await ejectedChanges(rootDir, { diff: true, only })
+      console.log(args.json ? JSON.stringify(envelope('upgrade', { dryRun: true, deployment: null, data: { ejected } }), null, 2) : (ejected.length ? formatEjected(ejected) : ['No ejected file names an older version.']).join('\n'))
       return
     }
     const refused = refusal(rootDir, args)
@@ -154,7 +193,8 @@ export const upgrade = withContract('upgrade', {
       return
     }
     const report = await runUpgrade(rootDir, { dryRun: args['dry-run'], prod: args.prod, print: progress(args.json) })
-    console.log(args.json ? JSON.stringify(report, null, 2) : formatUpgrade(report).join('\n'))
-    if (failed(report, args.prod)) process.exitCode = 1
+    const reported = upgradeEnvelope(rootDir, report, args.prod)
+    console.log(args.json ? JSON.stringify(reported, null, 2) : formatUpgrade(report).join('\n'))
+    if (!reported.ok) process.exitCode = 1
   },
 }))

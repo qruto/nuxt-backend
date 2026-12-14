@@ -5,9 +5,9 @@ import { formatEjected } from './ejected'
 /** Indent each line of a block, a diff's. */
 const indented = (block: string) => block.split('\n').map(line => `      ${line}`)
 
-/** The header: the version the app moves to, and whether this is a dry run. */
+/** The header: the version the app moves from (`?` when its AGENTS.md names none) and to, and whether this is a dry run. */
 function header(report: UpgradeReport): string[] {
-  return [`nuxt-backend upgrade: → ${report.to}${report.dryRun ? ' — dry run, nothing written' : ''}`]
+  return [`nuxt-backend upgrade: ${report.from ?? '?'} → ${report.to}${report.dryRun ? ' — dry run, nothing written' : ''}`]
 }
 
 /** What the repairs wrote and changed. */
@@ -37,7 +37,7 @@ function layout(report: UpgradeReport): string[] {
 
 /** What the lock gained, lost and saw change: the app's public API, as this version moves it. */
 function lock(report: UpgradeReport): string[] {
-  const { added, removed, changed } = report.lock
+  const { added, removed, changed } = report.api
   if (added.length + removed.length + changed.length === 0) return []
   const lines = ['Public API (api.lock.json)']
   lines.push(...added.map(fn => `  + ${fn.name} (${fn.kind}, ${fn.domain})`))
@@ -50,7 +50,7 @@ const MARKS = { done: '✓', running: '…', pending: '·', failed: '✗' } as c
 
 /** Where the deployment is with each package migration, or why the step did not run. */
 function data(report: UpgradeReport): string[] {
-  const { deployment, state, reason, migrations } = report.data
+  const { deployment, state, reason, migrations } = report.migrations
   const lines = [`Data (the package's own migrations, ${deployment} deployment)`]
   if (reason) return [...lines, `  ${state === 'failed' ? '✗' : '·'} ${state}: ${reason}`]
   if (state === 'none') lines.push('  · this version has none')

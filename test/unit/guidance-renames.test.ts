@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DRAFT_RENAMES, RENAMES, UPGRADE_PAGE, headingAnchor, sectionUrl } from '../../src/guidance/renames'
+import { LABELS, type LabelTree } from '#hub/labels'
+import oldLabelKeys from '../fixtures/upgrade/0.6.0/labels.json'
 
 // The rename map's own shape. test/docs/agent-guidance.test.ts holds it to
 // the Upgrade page; this holds every entry to the contract `Rename` states,
@@ -284,5 +286,23 @@ describe('the client field renames', () => {
       const nested = keysOf(block(readFileSync('src/convex/core/options.ts', 'utf8'), options.get(path[0]!)!))
       expect([...nested.keys()], to).toContain(path[1])
     }
+  })
+})
+
+describe('the label keys 0.7.0 drops', () => {
+  // Every key of 0.6.0's label registry (test/fixtures/upgrade/0.6.0/labels.json)
+  // that 0.7.0's lacks: copy an app may have set, which nothing reads now.
+  const flat = (tree: LabelTree, prefix = ''): string[] => Object.entries(tree).flatMap(([key, value]) => typeof value === 'object' ? flat(value, `${prefix}${key}.`) : [`${prefix}${key}`])
+  const now = new Set(flat(LABELS))
+  const gone = (oldLabelKeys as string[]).filter(key => !now.has(key))
+  const rows = RENAMES.filter(entry => entry.kind === 'label')
+
+  it('each have a row, batched by the change that dropped them', () => {
+    expect(gone.length).toBeGreaterThan(0)
+    expect(gone.filter(key => !rows.some(row => key === row.from || key.startsWith(`${row.from}.`)))).toEqual([])
+  })
+
+  it('name only keys 0.6.0 had and 0.7.0 lacks', () => {
+    for (const row of rows) expect(gone.some(key => key === row.from || key.startsWith(`${row.from}.`)), row.from).toBe(true)
   })
 })

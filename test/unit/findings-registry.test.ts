@@ -3,7 +3,8 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { BACKEND_ENV, CONTRACT_ENV_NAMES } from '../../src/env-registry'
-import { applyProductionPosture, deploymentEnvId, DOCTOR_SCHEMA_URL, finding, FINDINGS, type FindingId } from '../../src/diagnostics/findings'
+import { applyProductionPosture, deploymentEnvId, finding, FINDINGS, type FindingId } from '../../src/diagnostics/findings'
+import { schemaUrl } from '../../src/cli/contract'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
 import { doctorEnvelope } from '../../src/diagnostics/engine'
 import { schemaErrors } from '../helpers/json-schema'
@@ -121,7 +122,7 @@ describe('the JSON Schema', () => {
   const item = schema.$defs.finding
 
   it('is published where the report says', () => {
-    expect(schema.$id).toBe(DOCTOR_SCHEMA_URL)
+    expect(schema.$id).toBe(schemaUrl('doctor'))
   })
 
   it('describes an envelope exactly', () => {

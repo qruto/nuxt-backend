@@ -160,6 +160,15 @@ agent files and skills.
 | `a referrer's free months moving a paid renewal date` | — | removed | a reward of `{ months }` is a plan pass on every provider: of the reward's `plan`, or the one plan with `gift`. A referrer holding a pass, or on a paid plan, waits for the pass's end or the paid period's end, and then gets it; no renewal date moves |
 | `the log codes of a pass at the provider` | `billing.pass_cycle_failed` | removed | gone with what wrote them: `billing.pass_period_unaligned`, `billing.pass_claim_unrecorded`, `billing.gift_claim_hosted`, `billing.gift_claim_not_free`, `billing.gift_claimed_after_refund`, `billing.gift_settle_failed` and `referrals.reward_failed`; a pass whose plan and credits could not be written logs `billing.pass_cycle_failed` |
 | `the reverse trial's subscription id as the `billing.trial_pass_started` target` | — | removed | a reverse trial has no subscription at the provider: the event's `targetId` is the workspace (the billing entity) it started for, and `getCurrentSubscription` reads its pass as `pass:<giftId>` |
+| `settings.files` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
+| `settings.benefitsPortal` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
+| `audit.events.billing.benefit_granted` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
+| `audit.events.billing.benefit_revoked` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
+| `audit.events.job.charge_retried` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
+| `admin.queue.jobs.retryCharge` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
+| `admin.queue.jobs.owed` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
+| `admin.queue.jobs.owedGivenUp` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
+| `errors.forbidden_provider_owner_only` | — | removed | the portal no longer checks the provider's own member list: a billing manager, the workspace's owner or an admin, opens it, and anyone else is refused as `not_billing_manager` |
 
 ## [Every function is `api.backend.<name>`, named for what it does](https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does)
 
@@ -209,6 +218,9 @@ agent files and skills.
 | `useFlag(key, options)` | `useFlag(key, options)` | reshaped | returns one `ComputedRef<boolean>` where 0.6 returned `{ isEnabled, isLoading, error }`: read the ref itself |
 | `listError` | `error` | removed | `useSessions()` returns one `error`, the latest failure: a read that fails after an action did takes it over |
 | `useExperiment()` | — | removed | A/B experiments are cut |
+| `admin.views.experiments` | — | removed | A/B experiments are cut, and the admin console's Experiments view with them |
+| `admin.experiments` | — | removed | A/B experiments are cut, and the admin console's Experiments view with them |
+| `audit.events.experiment.exposed` | — | removed | A/B experiments are cut, and the admin console's Experiments view with them |
 
 ## [Components say what happened, and `error` carries the failure](https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure)
 
@@ -281,6 +293,9 @@ agent files and skills.
 | `npx nuxt-backend doctor --fix` | `npx nuxt-backend doctor --fix` | reshaped | without a TTY, in CI or under a coding agent `--yes` is implied on the dev deployment, so the provider changes and `email sync` are applied where 0.6 listed and skipped them; `--json` does not imply it, so at a terminal `doctor --fix --json` without `--yes` lists those changes and makes none, as 0.6 did; production still takes them only with `--yes`, and `--only` makes only the repairs of the capabilities it names |
 | `fixHint` | `fix` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability's `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: one command to run, or `null` |
 | `docsUrl` | `docs` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability and its `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: the page that explains it |
+| `npx nuxt-backend upgrade --json` | `npx nuxt-backend upgrade --json` | reshaped | the report is the envelope's `data`, which gains `from`, the version the app's AGENTS.md section names; `next` and `dryRun` sit beside `data`, a failed migration or backfill is in `errors`, and `ok` is false exactly when the command exits 1; `upgrade --diff --json` prints `data.ejected` alone, and `--dry-run` reads the same way |
+| `data` | `data.migrations` | reshaped | in `upgrade --json`: the envelope's `data` holds the whole report, so 0.6's `data`, the data migrations with their `state` and `migrations`, is `data.migrations` |
+| `lock` | `data.api` | reshaped | in `upgrade --json`: the functions `backend/api.lock.json` gained, lost and saw change, `{ added: [{ name, kind, domain }], removed, changed }`, are `data.api` |
 
 ## [The module drops `auth`, and `authRoute` moves into `pages`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)
 

@@ -3155,6 +3155,54 @@
     },
     {
       "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend upgrade --json",
+      "to": "npx nuxt-backend upgrade --json",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the report is the envelope's `data`, which gains `from`, the version the app's AGENTS.md section names; `next` and `dryRun` sit beside `data`, a failed migration or backfill is in `errors`, and `ok` is false exactly when the command exits 1; `upgrade --diff --json` prints `data.ejected` alone, and `--dry-run` reads the same way",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "match": "nuxt-backend upgrade[^\\n]*--json",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "data",
+      "to": "data.migrations",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "in `upgrade --json`: the envelope's `data` holds the whole report, so 0.6's `data`, the data migrations with their `state` and `migrations`, is `data.migrations`",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "match": "nuxt-backend upgrade[^\\n]*--json",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "lock",
+      "to": "data.api",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "in `upgrade --json`: the functions `backend/api.lock.json` gained, lost and saw change, `{ added: [{ name, kind, domain }], removed, changed }`, are `data.api`",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "match": "nuxt-backend upgrade[^\\n]*--json",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
       "kind": "export",
       "from": "AuthProvider",
       "to": null,
@@ -3321,6 +3369,210 @@
       "match": "\\bNUXT_PUBLIC_CONVEX_SITE_URL\\b",
       "auto": true,
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-site-url-variable-is-nuxt_public_backend_site_url"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "settings.files",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bfiles\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "settings.benefitsPortal",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bbenefitsPortal\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "audit.events.billing.benefit_granted",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bbenefit_granted\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "audit.events.billing.benefit_revoked",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bbenefit_revoked\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "audit.events.job.charge_retried",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a job's charge settles through the credit ledger, so no job owes one the admin console retries",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bcharge_retried\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "admin.queue.jobs.retryCharge",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a job's charge settles through the credit ledger, so no job owes one the admin console retries",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bretryCharge\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "admin.queue.jobs.owed",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a job's charge settles through the credit ledger, so no job owes one the admin console retries",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bowed\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "admin.queue.jobs.owedGivenUp",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a job's charge settles through the credit ledger, so no job owes one the admin console retries",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bowedGivenUp\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "errors.forbidden_provider_owner_only",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the portal no longer checks the provider's own member list: a billing manager, the workspace's owner or an admin, opens it, and anyone else is refused as `not_billing_manager`",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bforbidden_provider_owner_only\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "admin.views.experiments",
+      "to": null,
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "A/B experiments are cut, and the admin console's Experiments view with them",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bexperiments\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "admin.experiments",
+      "to": null,
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "A/B experiments are cut, and the admin console's Experiments view with them",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bexperiments\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
+      "from": "audit.events.experiment.exposed",
+      "to": null,
+      "change": "removed",
+      "section": "Composables take their subject first, and billing reads one query",
+      "note": "A/B experiments are cut, and the admin console's Experiments view with them",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bexposed\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query"
     }
   ]
 }

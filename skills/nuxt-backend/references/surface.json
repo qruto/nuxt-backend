@@ -1340,6 +1340,7 @@
       "--cwd",
       "--dry-run",
       "--diff",
+      "<name>",
       "--prod",
       "--yes",
       "--json"

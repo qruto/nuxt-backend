@@ -11,13 +11,14 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 ### `npx nuxt-backend upgrade`
 
-Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, deleting none), rewrite api.lock.json, run the package's data migrations, and start the workpool backfill on every pool. It rewrites none of the app's code.
+Move the app to the installed version: repair the scaffold as doctor --fix does, move a 0.6 app to backend.ts (writing the new files, deleting none), rewrite api.lock.json, run the package's data migrations, and start the workpool backfill on every pool. It rewrites none of the app's code, and names billing resync for an app that bills without running it.
 
 - `--cwd`: Project directory
 - `--dry-run`: Show what the scaffold repairs would change, as diffs, and where the data migrations stand; write nothing
-- `--diff`: Print the upstream changes to each ejected file, or to the one named, as a unified diff; write nothing
+- `--diff`: Print the upstream changes to each ejected file, or to the one named after it (`--diff PricingTable`), as a unified diff; write nothing
+- `<name>`: With --diff: the ejected file to diff
 - `--prod`: Run the data migrations on the production deployment; needs --yes
 - `--yes`: Confirm --prod: the production data is migrated
-- `--json`: Machine-readable output
+- `--json`: Print one JSON document: the envelope, with the run as `data`
 
-`--json`: `{ to, dryRun, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, lock: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], data: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, next }`: `data.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `[{ target, file, from, to, changes, diff }]` alone; progress goes to stderr.
+`--json`: `{ schema, ok, command, version, dryRun, deployment, data: { from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason } }, errors, next }`, described by https://nuxt-backend.dev/schemas/upgrade.json: `data.migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `data.pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `data` is `{ ejected: [{ target, file, from, to, changes, diff }] }`; progress goes to stderr.

@@ -22,15 +22,20 @@ move each file's options into `defineBackend` first.
 1. **Install the new version** with the project's package manager, and nothing else at the same
    time. Read `version` in `node_modules/nuxt-backend/package.json` to confirm it.
 2. **Run `npx nuxt-backend upgrade --dry-run --json`**, then `npx nuxt-backend upgrade --json`.
-   It makes the repairs `doctor --fix` makes (`scaffold`: the files, mounts and forwarded env names
-   the new version adds; with `--dry-run`, each as a diff), rewrites the lock
-   (`lock`: each public function the version adds, removes or changes; show it to the user, since
-   `doctor` fails until the new lock is committed) and runs the
-   package's own data migrations on the dev deployment (`data`). It writes only project files and
-   the dev deployment; it never touches production without `--prod --yes`.
-3. **Follow `next`**, in order. `data.state` `needs-push` means the dev deployment still runs the
-   old backend: start `npx nuxt-backend dev` once (it pushes), stop it, and run
-   `npx nuxt-backend upgrade` again. `npx nuxt-backend init --agents` rewrites the `nuxt-backend`
+   Each prints the envelope, `{ schema, ok, command, version, dryRun, deployment, data, errors,
+   next }`. It makes the repairs `doctor --fix` makes (`data.scaffold`: the files, mounts and
+   forwarded env names the new version adds, each zero-scaffold file the app lacks; with
+   `--dry-run`, each as a diff), rewrites the lock (`data.api`: each public function the version
+   adds, removes or changes; show it to the user, since `doctor` fails until the new lock is
+   committed) and runs the package's own data migrations on the dev deployment
+   (`data.migrations`). It writes only project files and the dev deployment; it never touches
+   production without `--prod --yes`. `ok` is false, with the cause in `errors`, when a
+   migration or a backfill failed.
+3. **Follow `next`**, in order. `data.migrations.state` `needs-push` means the dev deployment
+   still runs the old backend: start `npx nuxt-backend dev` once (it pushes), stop it, and run
+   `npx nuxt-backend upgrade` again. For an app that bills, `next` names
+   `npx nuxt-backend billing resync` once the deployment is migrated: `upgrade` never runs it,
+   so run it, which reads each customer's billing back from the provider. `npx nuxt-backend init --agents` rewrites the `nuxt-backend`
    section of `AGENTS.md` for the installed version, adds the developer server to `.mcp.json`, and
    copies the installed version's skills into `.agents/skills/`. Read the refreshed skills, this
    one included, before the edits by hand: they describe the new version.
@@ -80,5 +85,5 @@ name there before writing it.
 
 <!-- generated:tasks -->
 - [Verify a release](https://nuxt-backend.dev/docs/ship/releases/verify): Before you upgrade, check that the nuxt-backend tarball npm serves was built by this repository's release workflow from a tagged commit: npm's provenance, the GitHub attestation of the tarball and its SBOM, and the immutable GitHub Release.
-- [Upgrade to a new version](https://nuxt-backend.dev/docs/ship/releases/upgrade): Move your app to a new release: install it, let `nuxt-backend upgrade` repair the scaffold, make the mechanical edits and run the package's data migrations, and make the edits its sections list. The move to 0.7.0 is a numbered procedure, with a worklist from upgrade --dry-run.
+- [Upgrade to a new version](https://nuxt-backend.dev/docs/ship/releases/upgrade): Move your app to a new release: install it, let `nuxt-backend upgrade` repair the scaffold and run the package's data migrations, and make the edits its sections list. The move to 0.7.0 is a numbered procedure.
 <!-- /generated:tasks -->
