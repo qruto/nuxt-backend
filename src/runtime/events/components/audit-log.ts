@@ -56,12 +56,9 @@ export function describeAuditEvent(labels: UseLabelsReturn<'audit'>, event: Audi
   const subject = event.subject ? word(event.subject, 'subjects') : t('subjects.unknown')
   const workspace = event.workspace?.name ?? t('unnamedWorkspace')
   const flag = typeof event.data.flag === 'string' ? event.data.flag : ''
-  // An experiment's exposure: the flag's key and the version shown.
-  const experiment = typeof event.data.experiment === 'string' ? event.data.experiment : ''
-  const variant = typeof event.data.variant === 'string' ? event.data.variant : ''
-  const params = { actor: word(event.actor, 'actors'), subject, workspace, role, flag, experiment, variant, type: event.type }
+  const params = { actor: word(event.actor, 'actors'), subject, workspace, role, flag, type: event.type }
   // Which names the sentence holds, in whatever language it is in.
-  const probe = t(key, { actor: `${MARK}a`, subject: `${MARK}s`, workspace: `${MARK}w`, role: `${MARK}r`, flag, experiment, variant, type: event.type })
+  const probe = t(key, { actor: `${MARK}a`, subject: `${MARK}s`, workspace: `${MARK}w`, role: `${MARK}r`, flag, type: event.type })
   const details: string[] = []
   const aboutSomeoneElse = event.subject && (event.subject.kind !== event.actor.kind || event.subject.id !== event.actor.id)
   if (aboutSomeoneElse && !probe.includes(`${MARK}s`)) details.push(t('forSubject', { subject }))

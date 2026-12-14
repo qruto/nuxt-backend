@@ -519,9 +519,6 @@
         "flag": {
           "changed": "{actor}: Flag {flag} geändert"
         },
-        "experiment": {
-          "exposed": "{actor}: Variante {variant} von {experiment} gesehen"
-        },
         "announcement": {
           "published": "{actor}: Ankündigung veröffentlicht",
           "ended": "{actor}: Ankündigung beendet",
@@ -718,8 +715,7 @@
       "views": {
         "label": "Analyseansichten",
         "revenue": "Umsatz",
-        "growth": "Wachstum",
-        "experiments": "Experimente"
+        "growth": "Wachstum"
       },
       "growth": {
         "window": "Anzeigen",
@@ -754,34 +750,6 @@
         "weekAfter": "Woche {count}",
         "retained": "{rate} ({count})",
         "empty": "Noch nichts gezählt: Die erste Registrierung startet den Funnel."
-      },
-      "experiments": {
-        "empty": "Noch kein Flag deklariert Varianten: Fügen Sie einem Flag in backend/flags.ts `variants` und ein `goal` hinzu.",
-        "running": "Läuft",
-        "stopped": "Gestoppt",
-        "decided": "{variant} wird allen angezeigt",
-        "started": "Gestartet am {date}: {days} Tage, {weeks} volle Wochen",
-        "notStarted": "Noch niemand hat es gesehen.",
-        "goal": "Ziel: {kind}",
-        "noGoal": "Kein Ziel: Es zählt nur Sichtungen.",
-        "variant": "Variante",
-        "control": "{variant} (Kontrolle)",
-        "share": "Anteil",
-        "exposed": "Gesehen",
-        "converted": "Ziel erreicht",
-        "rate": "Rate (95-%-Intervall)",
-        "interval": "{rate} ({low} bis {high})",
-        "guardrail": "Leitplanke: {kind}",
-        "worse": "Schlechter als die Kontrolle",
-        "discount": "Zeigt die Aktion {discount}",
-        "verdict": {
-          "too_few": "Zu wenige Personen für eine Aussage: Warten Sie auf mindestens {count} Sichtungen pro Variante.",
-          "no_difference": "Noch kein klarer Unterschied: Die Intervalle überschneiden sich.",
-          "leading": "{variant} liegt vorn: Ihr Intervall liegt klar außerhalb des Intervalls der Kontrolle."
-        },
-        "pick": "{variant} allen anzeigen",
-        "picking": "Wird gespeichert…",
-        "resume": "Erneut ausführen"
       },
       "revenue": {
         "window": "Anzeigen",
@@ -2041,7 +2009,7 @@
           "kept": "Bis ein Administrator das Flag ändert."
         },
         "funnel": {
-          "holds": "Wie der Wachstumstrichter das Konto zählt: seine Registrierungswoche, die Einladung, die erste Kampagne, der Empfehlungscode und die Aktion, mit denen es kam, seine Antwort auf „Wie haben Sie von uns erfahren?“ (bei „Anderswo“ mit dem eigenen Wortlaut), die erreichten Schritte und seine letzte aktive Woche; sowie die Varianten der Experimente, die es zuerst gesehen hat.",
+          "holds": "Wie der Wachstumstrichter das Konto zählt: seine Registrierungswoche, die Einladung, die erste Kampagne, der Empfehlungscode und die Aktion, mit denen es kam, seine Antwort auf „Wie haben Sie von uns erfahren?“ (bei „Anderswo“ mit dem eigenen Wortlaut), die erreichten Schritte und seine letzte aktive Woche; sowie, bis eine Datenmigration von 0.7.0 sie löscht, die Varianten der A/B-Experimente von 0.6, die es zuerst gesehen hat.",
           "kept": "Bis das Konto gelöscht wird."
         },
         "email": {

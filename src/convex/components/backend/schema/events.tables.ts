@@ -62,7 +62,7 @@ export const auditTables = {
 }
 
 /**
- * The growth funnel and the experiments (see `funnel.ts`). The counts
+ * The growth funnel (see `funnel.ts`). The counts
  * themselves live in the nested `funnelCounts` aggregate, keyed by step,
  * dimension, value and sign-up week, under ids that name no account, so an
  * erasure that deletes the rows here keeps every count.
@@ -74,13 +74,12 @@ export const auditTables = {
  * - `funnelValues`: each value a dimension was attributed, with how many
  *   people it was attributed to; the report lists the `FUNNEL_VALUES_MAX`
  *   with the most people and folds the rest into "Everything else".
- * - `experiments`: each experiment the deployment saw run: its variants,
- *   goal and guardrails as the code declared them at its last exposure, and
- *   when it first exposed someone. `experimentKinds` indexes it by the
- *   kinds it counts.
- * - `experimentExposures`: who saw which variant first: the account (or
- *   the workspace, `by: 'workspace'`) and the account that saw it. An
- *   account's erasure deletes its own and drops it from a workspace's.
+ * - `experiments`, `experimentKinds` and `experimentExposures`: 0.6's A/B
+ *   experiments, which 0.7 removed. Declared only until the 0.7.0 package
+ *   migrations of the same names have deleted their rows (and the counts
+ *   `funnelCounts` kept under `experiment:<key>`), so the migrations read
+ *   them and a push onto a deployment that holds them passes. An account's
+ *   erasure still deletes its exposures meanwhile. Removed in 0.8.
  */
 /** A campaign link's UTM values, as the first-touch claim takes them. */
 export const vCampaignTouch = v.object({
@@ -130,6 +129,7 @@ export const funnelTables = {
   })
     .index('dimension_value', ['dimension', 'value'])
     .index('dimension_people', ['dimension', 'people']),
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
   experiments: defineTable({
     key: v.string(),
     variants: v.array(v.string()),
@@ -138,12 +138,14 @@ export const funnelTables = {
     guardrails: v.array(v.string()),
     startedAt: v.number(),
   }).index('key', ['key']),
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
   experimentKinds: defineTable({
     kind: v.string(),
     experiment: v.string(),
   })
     .index('kind', ['kind'])
     .index('experiment', ['experiment']),
+  /** @deprecated Read since 0.7 by an account's export and erasure only; emptied by a 0.7.0 package migration. Removed in 0.8. */
   experimentExposures: defineTable({
     experiment: v.string(),
     /** The account the variant belongs to, or the workspace for an experiment `by: 'workspace'`. */

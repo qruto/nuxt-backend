@@ -56,6 +56,37 @@ export const PACKAGE_MIGRATIONS = [
     since: '0.7.0',
     does: 'removes the delivery state 0.6\'s Stripe, Dodo and Creem adapters noted on each subscription, which nothing reads since 0.7',
   },
+  // 0.7.0: A/B experiments are removed; their rows and counts go.
+  {
+    name: 'experiments',
+    table: 'experiments',
+    since: '0.7.0',
+    does: 'deletes each of 0.6\'s A/B experiments and the counts the funnel kept for it',
+  },
+  {
+    name: 'experimentKinds',
+    table: 'experimentKinds',
+    since: '0.7.0',
+    does: 'deletes the event kinds 0.6\'s A/B experiments counted',
+  },
+  {
+    name: 'experimentExposures',
+    table: 'experimentExposures',
+    since: '0.7.0',
+    does: 'deletes who saw which variant of 0.6\'s A/B experiments',
+  },
+  {
+    name: 'exposureEvents',
+    table: 'auditEvents',
+    since: '0.7.0',
+    does: 'deletes the activity trail\'s `experiment.exposed` rows, which said who saw which variant of 0.6\'s A/B experiments',
+  },
+  {
+    name: 'flagWinners',
+    table: 'flagOverrides',
+    since: '0.7.0',
+    does: 'removes the experiment winner 0.6 stored on a flag\'s override, which nothing reads since 0.7',
+  },
 ] as const
 
 /** A package migration's name, the export that defines it. */

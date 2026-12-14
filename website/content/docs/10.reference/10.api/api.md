@@ -302,16 +302,6 @@ const exportAccountData: PackagedApi["exportAccountData"];
 
 ***
 
-### exposeExperiment
-
-```ts
-const exposeExperiment: PackagedApi["exposeExperiment"];
-```
-
-`backend:exposeExperiment`: a public mutation of flags.
-
-***
-
 ### flagCrime
 
 ```ts
@@ -559,16 +549,6 @@ const getEmailStatus: PackagedApi["getEmailStatus"];
 ```
 
 `backend:getEmailStatus`: a public query of email.
-
-***
-
-### getExperiments
-
-```ts
-const getExperiments: PackagedApi["getExperiments"];
-```
-
-`backend:getExperiments`: a public query of flags.
 
 ***
 

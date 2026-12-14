@@ -91,6 +91,20 @@ agent files and skills.
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` | renamed | milliseconds, where it was seconds, as is every `recentSignIn` the package takes, `billing.requireEntity`'s rule included: a number of seconds there is now that many milliseconds; from `nuxt-backend/auth` |
+| `ExperimentResult` | — | removed | A/B experiments are cut |
+| `ExperimentVariantResult` | — | removed | A/B experiments are cut |
+| `ExperimentVerdict` | — | removed | A/B experiments are cut |
+| `FlagWriteCtx` | `MutationCtx` | removed | a helper takes the ctx your function receives, typed by `./_generated/server` |
+| `RateInterval` | — | removed | A/B experiments are cut |
+| `flags.variant` | — | removed | A/B experiments are cut: a flag is on or off, read with `flags.isEnabled(ctx, key)` |
+| `FlagDefinition.variants` | — | removed | A/B experiments are cut, and with them a flag's `variants`, `weights`, `goal`, `guardrails` and `discounts`: `defineFlags` refuses each one. Ship the variant you chose, or keep a plain flag |
+| `experiments` | — | removed | A/B experiments are cut: a 0.7.0 data migration deletes each experiment and the counts the funnel kept for it |
+| `experimentKinds` | — | removed | A/B experiments are cut: a 0.7.0 data migration deletes the rows |
+| `experimentExposures` | — | removed | A/B experiments are cut: a 0.7.0 data migration deletes who saw which variant, which an account's export and erasure still read until then |
+| `flagOverrides.override.winner` | — | removed | A/B experiments are cut: a 0.7.0 data migration removes the winner from each flag's override, and the flag functions no longer return it |
+| `experiment.exposed` | — | removed | an event kind no longer recorded: a 0.7.0 data migration deletes the trail's rows, and a person's own activity leaves them out until then |
+| `api.flags.exposeExperiment` | — | removed | A/B experiments are cut |
+| `api.flags.getExperiments` | — | removed | A/B experiments are cut |
 | `defineBillingCatalog` | `defineCatalog` | renamed |  |
 
 ## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)

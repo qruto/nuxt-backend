@@ -126,15 +126,13 @@ export const backend = defineBackend({
       },
     },
   },
-  // A flag with variants: an experiment the server still declares. 0.7 cuts
-  // experiments from the client, so no page reads it, and the strips page
-  // shows its example ideas to everyone.
+  // A flag of the app's own, for the admin console's Flags tab to turn on
+  // and roll out. The strips page shows its example ideas to everyone, so no
+  // page reads it yet.
   flags: {
     ideaExamples: {
       default: false,
       description: 'Example ideas under the field for a new strip.',
-      variants: ['plain', 'examples'],
-      goal: 'app.strip_ready',
     },
   },
   // Photos only, up to 8 MB, 200 files and 500 MB a workspace, stripped of

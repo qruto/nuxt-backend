@@ -519,9 +519,6 @@
         "flag": {
           "changed": "{actor} : modification du flag {flag}"
         },
-        "experiment": {
-          "exposed": "{actor} : affichage de la version {variant} de {experiment}"
-        },
         "announcement": {
           "published": "{actor} : publication d’une annonce",
           "ended": "{actor} : fin d’une annonce",
@@ -718,8 +715,7 @@
       "views": {
         "label": "Vues des statistiques",
         "revenue": "Revenus",
-        "growth": "Croissance",
-        "experiments": "Expériences"
+        "growth": "Croissance"
       },
       "growth": {
         "window": "Afficher",
@@ -754,34 +750,6 @@
         "weekAfter": "Semaine {count}",
         "retained": "{rate} ({count})",
         "empty": "Rien n’a encore été comptabilisé : la première inscription lance l’entonnoir."
-      },
-      "experiments": {
-        "empty": "Aucun flag ne déclare encore de variantes : ajoutez `variants` et un `goal` à l’un d’eux dans backend/flags.ts.",
-        "running": "En cours",
-        "stopped": "Arrêtée",
-        "decided": "{variant} affichée à tout le monde",
-        "started": "Commencée le {date} : {days} jours, {weeks} semaines complètes",
-        "notStarted": "Personne ne l’a encore vue.",
-        "goal": "Objectif : {kind}",
-        "noGoal": "Pas d’objectif : seules les expositions sont comptées.",
-        "variant": "Variante",
-        "control": "{variant} (témoin)",
-        "share": "Part",
-        "exposed": "Exposés",
-        "converted": "Objectif atteint",
-        "rate": "Taux (intervalle à 95%)",
-        "interval": "{rate} ({low} à {high})",
-        "guardrail": "Garde-fou : {kind}",
-        "worse": "Moins bon que le témoin",
-        "discount": "Affiche la promotion {discount}",
-        "verdict": {
-          "too_few": "Trop peu de personnes pour conclure : attendez au moins {count} expositions par variante.",
-          "no_difference": "Pas encore de différence nette : les intervalles se chevauchent.",
-          "leading": "{variant} est en tête : son intervalle ne chevauche pas celui du témoin."
-        },
-        "pick": "Afficher {variant} à tout le monde",
-        "picking": "Enregistrement…",
-        "resume": "Relancer"
       },
       "revenue": {
         "window": "Afficher",
@@ -2041,7 +2009,7 @@
           "kept": "Jusqu’à ce qu’un administrateur modifie le flag."
         },
         "funnel": {
-          "holds": "La manière dont l’entonnoir de croissance comptabilise le compte : sa semaine d’inscription, l’invitation, la première campagne, le code de parrainage et la promotion avec lesquels il est arrivé, sa réponse à « Comment nous avez-vous connus ? » (avec les mots exacts d’une réponse « Autre »), les étapes qu’il a atteintes et sa dernière semaine d’activité ; et les variantes des expériences qu’il a vues en premier.",
+          "holds": "La manière dont l’entonnoir de croissance comptabilise le compte : sa semaine d’inscription, l’invitation, la première campagne, le code de parrainage et la promotion avec lesquels il est arrivé, sa réponse à « Comment nous avez-vous connus ? » (avec les mots exacts d’une réponse « Autre »), les étapes qu’il a atteintes et sa dernière semaine d’activité ; et, jusqu’à ce qu’une migration de données de la 0.7.0 les supprime, les variantes des tests A/B de la 0.6 qu’il a vues en premier.",
           "kept": "Jusqu’à l’effacement du compte."
         },
         "email": {

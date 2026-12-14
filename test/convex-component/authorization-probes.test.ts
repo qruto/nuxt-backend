@@ -374,7 +374,6 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:getWorkspace': owned => ({ workspaceId: owned.workspaceId }),
   // A kill switch the scaffold always has, back to its default.
   'backend:setFlag': () => ({ key: 'pause_ai', override: null }),
-  'backend:exposeExperiment': () => ({ key: 'pause_ai' }),
   'backend:getFunnel': () => ({ weeks: 4 }),
   'backend:recordSource': () => ({ answer: 'friend' }),
   'backend:listActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),

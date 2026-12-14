@@ -1,16 +1,15 @@
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { vFlagOverride } from '../components/backend/schema.js'
-import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM } from '../core/constants.js'
+import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
-import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, type BackendFlag, evaluateFlag, experimentVariant, type FlagDefinition, type FlagDefinitions, type FlagOverride, type FlagRolloutSubject, type FlagSubject, isBackendFlag, isOverrideProblem, isTargeted, normalizeOverride } from './rules.js'
-import { experimentVerdict, type ExperimentVerdict, guardrailWorse, type RateInterval, wilsonInterval } from '../events/funnel.js'
+import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, type BackendFlag, evaluateFlag, type FlagDefinition, type FlagDefinitions, type FlagOverride, type FlagRolloutSubject, type FlagSubject, isBackendFlag, isOverrideProblem, normalizeOverride } from './rules.js'
 import type { Audit } from '../events/index.js'
 import type { BackendEventData } from '../events/catalog.js'
 import type { Billing } from '../billing/index.js'
 import { type AdapterFindOne, type Administrators, createAccessReads } from '../core/policy.js'
 import { packagedBuilders } from '../core/packaged.js'
-import { vAdminFlag, vExperimentResult, vFlagValues } from './validators.js'
+import { vAdminFlag, vFlagValues } from './validators.js'
 
 // Feature flags and kill switches, for the app: read a flag inside a query
 // or a mutation (`isEnabled`, `requireFlag`), every flag's value for the
@@ -23,49 +22,6 @@ export interface FlagValues {
   flags: Record<string, boolean>
   /** The maintenance banner while it is on, with its message (`''` for the default sentence); `null` while it is off. */
   maintenance: { message: string } | null
-  /** Each experiment's variant for the caller, by key: the control while it is off for them or they are signed out, the winner once one is picked. */
-  variants: Record<string, string>
-  /** The experiments the caller is in right now (running, signed in, exposure still to be recorded or recorded), by key. */
-  running: string[]
-  /** A price test's promotion for the caller, by experiment key: the catalog promotion their variant shows and applies. */
-  discounts: Record<string, string>
-}
-
-/** One variant of an experiment, as the Experiments view reads it. */
-export interface ExperimentVariantResult {
-  name: string
-  /** Its share of the people, 0 to 1. */
-  share: number
-  /** The people (or workspaces) exposed to it. */
-  exposed: number
-  /** How many of them reached the goal, and the rate with its 95% interval; `null` without a goal. */
-  goal: { count: number } & RateInterval | null
-  /** Each guardrail's count and rate, marked `worse` when it sits above the control's. */
-  guardrails: Array<{ kind: string, count: number, worse: boolean } & RateInterval>
-  /** The price test's promotion it shows, when it is one. */
-  discount: string | null
-}
-
-/** One experiment's results. */
-export interface ExperimentResult {
-  key: string
-  description: string
-  /** The goal kind; `null` without one. */
-  goal: string | null
-  guardrails: string[]
-  by: FlagRolloutSubject
-  /** Whether it runs now: its flag is on (for everyone or some) and no winner is picked. */
-  running: boolean
-  /** The variant everyone sees since an administrator picked it; `null` while none is. */
-  winner: string | null
-  /** The flag's stored override, which picking a winner keeps the rest of; `null` while it holds its default. */
-  override: FlagOverride | null
-  /** When it first exposed someone, epoch ms; `null` before. How long it has run is counted from it where it is shown. */
-  startedAt: number | null
-  /** The variants, the control first. */
-  variants: ExperimentVariantResult[]
-  /** What the results say: too few exposures, no difference, or a variant leading. */
-  verdict: ExperimentVerdict
 }
 
 /** One flag as the admin console lists it. */
@@ -104,26 +60,12 @@ export interface FlagsApi {
    * included. An administrator's, in person, with a recent sign-in.
    */
   setFlag: RegisteredMutation<'public', { key: string, override: FlagOverride | null }, Promise<null>>
-  /**
-   * The caller's variant of an experiment, recording their exposure the
-   * first time a running one shows them a variant: what `useExperiment`
-   * calls once its read shows the experiment runs for them. `null` for a
-   * key without variants.
-   */
-  exposeExperiment: RegisteredMutation<'public', { key: string }, Promise<{ variant: string } | null>>
-  /** Every experiment the code declares, with its results per variant. Refused (`forbidden`) to anyone who is not an administrator now, in person. */
-  getExperiments: RegisteredQuery<'public', Record<string, never>, Promise<ExperimentResult[]>>
 }
 
 /** A context a flag is read in: any query, mutation or action. */
 export interface FlagCtx {
   runQuery: GenericActionCtx<GenericDataModel>['runQuery']
   auth: Auth
-}
-
-/** A context that records an exposure: a mutation or an action. */
-export interface FlagWriteCtx extends FlagCtx {
-  runMutation: GenericActionCtx<GenericDataModel>['runMutation']
 }
 
 /** The app's flags: `backend.flags`, from the `flags` key of `defineBackend`. */
@@ -139,15 +81,6 @@ export interface Flags<F extends FlagDefinitions = FlagDefinitions> {
   isEnabled: (ctx: FlagCtx, key: (keyof F & string) | BackendFlag, subject?: FlagSubject) => Promise<boolean>
   /** Refuse the call unless the flag is on for the caller (or `subject`): `forbidden`, reason `flag_off`. */
   requireFlag: (ctx: FlagCtx, key: keyof F & string, subject?: FlagSubject) => Promise<void>
-  /**
-   * The caller's variant of an experiment, in a mutation or an action of
-   * yours, recording `experiment.exposed` the first time a running
-   * experiment shows them one, exactly as `useExperiment` does in a page:
-   * both hash the same key and id. The control for a flag that is off for
-   * them and for nobody signed in; `undefined` for a key without variants.
-   * An administrator's visit reads the variant and records nothing.
-   */
-  variant: (ctx: FlagWriteCtx, key: keyof F & string) => Promise<string | undefined>
   /** The public functions `backend/flags.ts` re-exports. */
   api: FlagsApi
 }
@@ -181,10 +114,6 @@ interface FlagRefs {
     get: FunctionReference<'query', 'internal', { key: string }, FlagRow | null>
     set: FunctionReference<'mutation', 'internal', { key: string, override: FlagOverride | null }, null>
   }
-  funnel: {
-    expose: FunctionReference<'mutation', 'internal', { experiment: string, subject: string, userId: string, variant: string, variants: string[], by: FlagRolloutSubject, goal?: string, guardrails: string[] }, { exposed: boolean, variant: string }>
-    experimentCounts: FunctionReference<'query', 'internal', { experiment: string, variants: string[], kinds: string[] }, { startedAt: number | null, variants: Array<{ name: string, exposed: number, kinds: Record<string, number> }> }>
-  }
   adapter: { findOne: AdapterFindOne }
 }
 
@@ -200,49 +129,6 @@ function changeData(key: string, override: FlagOverride | null): BackendEventDat
     ...(override.enabled === undefined ? {} : { enabled: override.enabled }),
     ...(override.rollout ? { rollout: override.rollout } : {}),
     ...(targets ? { targets } : {}),
-    ...(override.winner ? { winner: override.winner } : {}),
-  }
-}
-
-/** An experiment's counts, as the component reads them. */
-interface ExperimentCounts {
-  startedAt: number | null
-  variants: Array<{ name: string, exposed: number, kinds: Record<string, number> }>
-}
-
-/** A count with its rate over the exposed and the rate's 95% interval. */
-const rateOf = (count: number, exposed: number) => ({ count, ...wilsonInterval(count, exposed) })
-
-/** One experiment's results: each variant's share, goal rate and guardrails, and what they say. */
-function experimentResult(key: string, definition: FlagDefinition, override: FlagOverride | null, read: ExperimentCounts): ExperimentResult {
-  const guardrails = [...(definition.guardrails ?? [])]
-  const weights = definition.weights ?? read.variants.map(() => 1)
-  const total = weights.reduce((sum, weight) => sum + weight, 0)
-  const rates = read.variants.map(counted => ({
-    ...counted,
-    goal: definition.goal ? rateOf(counted.kinds[definition.goal] ?? 0, counted.exposed) : null,
-    rails: guardrails.map(kind => ({ kind, ...rateOf(counted.kinds[kind] ?? 0, counted.exposed) })),
-  }))
-  const control = rates[0]!
-  return {
-    key,
-    description: definition.description,
-    goal: definition.goal ?? null,
-    guardrails,
-    by: definition.by ?? 'user',
-    running: !override?.winner && ((override?.enabled ?? definition.default) || isTargeted(override)),
-    winner: override?.winner ?? null,
-    override,
-    startedAt: read.startedAt,
-    variants: rates.map((rate, index) => ({
-      name: rate.name,
-      share: weights[index]! / total,
-      exposed: rate.exposed,
-      goal: rate.goal,
-      guardrails: rate.rails.map((rail, at) => ({ ...rail, worse: index > 0 && guardrailWorse(rail, control.rails[at]!) })),
-      discount: definition.discounts?.[rate.name] ?? null,
-    })),
-    verdict: definition.goal ? experimentVerdict(rates.map(rate => ({ name: rate.name, exposed: rate.exposed, goal: rate.goal! }))) : { kind: 'too_few' },
   }
 }
 
@@ -275,7 +161,7 @@ function experimentResult(key: string, definition: FlagDefinition, override: Fla
  *   billing,
  * })
  *
- * export const { getFlags, listFlags, setFlag, exposeExperiment, getExperiments } = flags.api
+ * export const { getFlags, listFlags, setFlag } = flags.api
  * ```
  */
 export function setupFlags<const F extends FlagDefinitions>(components: FlagsComponents, options: SetupFlagsOptions<F>): Flags<F> {
@@ -344,61 +230,6 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     throw backendError('forbidden', { reason: 'flag_off' }, `[nuxt-backend] The \`${key}\` flag is off for this caller.`)
   }
 
-  /** The app's experiments: its flags with variants. */
-  const experiments = Object.entries(definitions).filter(([, definition]) => definition.variants?.length)
-
-  /** Each experiment's variant for a subject, which of them run for it, and the promotions they show. */
-  function variantsFor(rows: Map<string, FlagOverride>, subject: FlagSubject): Pick<FlagValues, 'variants' | 'running' | 'discounts'> {
-    const variants: Record<string, string> = {}
-    const running: string[] = []
-    const discounts: Record<string, string> = {}
-    for (const [key, definition] of experiments) {
-      const picked = experimentVariant(key, definition, rows.get(key), subject)!
-      variants[key] = picked.variant
-      if (picked.running) running.push(key)
-      const discount = (picked.running || rows.get(key)?.winner) ? definition.discounts?.[picked.variant] : undefined
-      if (discount) discounts[key] = discount
-    }
-    return { variants, running, discounts }
-  }
-
-  /**
-   * The caller's variant of one experiment, recording the exposure the
-   * first time a running one shows it: an administrator's visit and nobody
-   * signed in record nothing. A workspace's variant is read for a member
-   * the member table still lists.
-   */
-  const variant: Flags<F>['variant'] = async (ctx, key) => {
-    const definition = Object.hasOwn(definitions, key) ? definitions[key] : undefined
-    if (!definition?.variants?.length) return undefined
-    const row = await ctx.runQuery(refs.flags.get, { key })
-    const stored: StoredOverride[] = row ? [[key, row.override]] : []
-    const subject = await subjectFor(ctx, undefined, stored)
-    const workspaceId = definition.by === 'workspace' && subject.userId ? await memberWorkspace(ctx, subject.userId, subject.workspaceId) : subject.workspaceId
-    const picked = experimentVariant(key, definition, row?.override, { ...subject, workspaceId })!
-    const identity = await ctx.auth.getUserIdentity()
-    const visiting = typeof (identity as unknown as Record<string, unknown> | null)?.[IMPERSONATED_BY_CLAIM] === 'string'
-    if (!picked.running || !picked.subjectId || !subject.userId || visiting) return picked.variant
-    const exposure = await ctx.runMutation(refs.funnel.expose, {
-      experiment: key,
-      subject: picked.subjectId,
-      userId: subject.userId,
-      variant: picked.variant,
-      variants: [...definition.variants],
-      by: definition.by ?? 'user',
-      ...(definition.goal ? { goal: definition.goal } : {}),
-      guardrails: [...(definition.guardrails ?? [])],
-    })
-    if (exposure.exposed) {
-      await options.audit.recordBackendEvent(ctx, {
-        type: 'experiment.exposed',
-        data: { experiment: key, variant: exposure.variant },
-        ...(definition.by === 'workspace' ? { entityId: picked.subjectId } : {}),
-      })
-    }
-    return exposure.variant
-  }
-
   const getFlags = fn.query('getFlags', {
     policy: { access: 'public' },
     args: {},
@@ -409,7 +240,7 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
       const flags: Record<string, boolean> = {}
       for (const key of BACKEND_FLAG_KEYS) flags[key] = evaluateFlag(key, BACKEND_DEFINITION, rows.get(key), subject)
       for (const [key, definition] of Object.entries(definitions)) flags[key] = evaluateFlag(key, definition, rows.get(key), subject)
-      return { flags, maintenance: flags.maintenance ? { message: rows.get('maintenance')?.message ?? '' } : null, ...variantsFor(rows, subject) }
+      return { flags, maintenance: flags.maintenance ? { message: rows.get('maintenance')?.message ?? '' } : null }
     },
   })
 
@@ -449,37 +280,9 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
       if (stored && isOverrideProblem(stored)) {
         throw backendError('invalid_input', { field: stored.field, reason: stored.reason }, `[nuxt-backend] setFlag: ${stored.field} must be ${stored.reason}.`)
       }
-      const variants = Object.hasOwn(definitions, key) ? definitions[key]!.variants : undefined
-      if (stored?.winner !== undefined && !variants?.includes(stored.winner)) {
-        throw backendError('invalid_input', { field: 'winner', reason: 'a variant of the flag' }, `[nuxt-backend] setFlag: \`${key}\` has no variant ${stored.winner}.`)
-      }
       await ctx.runMutation(refs.flags.set, { key, override: stored })
       await options.audit.recordBackendEvent(ctx, { type: 'flag.changed', data: changeData(key, stored) })
       return null
-    },
-  })
-
-  const exposeExperiment = fn.mutation('exposeExperiment', {
-    policy: { access: 'public' },
-    args: { key: v.string() },
-    returns: v.union(v.null(), v.object({ variant: v.string() })),
-    handler: async (ctx, { key }) => {
-      const picked = await variant(ctx, key as keyof F & string)
-      return picked === undefined ? null : { variant: picked }
-    },
-  })
-
-  const getExperiments = fn.query('getExperiments', {
-    policy: { access: 'admin' },
-    args: {},
-    returns: v.array(vExperimentResult),
-    handler: async (ctx): Promise<ExperimentResult[]> => {
-      const rows = new Map((await ctx.runQuery(refs.flags.list, {})).map(row => [row.key, row.override]))
-      return Promise.all(experiments.map(async ([key, definition]) => {
-        const kinds = [...new Set([...(definition.goal ? [definition.goal] : []), ...(definition.guardrails ?? [])])]
-        const read = await ctx.runQuery(refs.funnel.experimentCounts, { experiment: key, variants: [...definition.variants!], kinds })
-        return experimentResult(key, definition, rows.get(key) ?? null, read)
-      }))
     },
   })
 
@@ -487,12 +290,10 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     definitions,
     isEnabled,
     requireFlag,
-    variant,
-    api: { getFlags, listFlags, setFlag, exposeExperiment, getExperiments } as unknown as FlagsApi,
+    api: { getFlags, listFlags, setFlag } as unknown as FlagsApi,
   }
 }
 
 // After setupFlags, so an export listing names the factory first.
 export { BACKEND_FLAGS, defineFlags, FLAG_TARGETS_MAX, flagBucket, MAINTENANCE_MESSAGE_MAX, ROLLOUT_BUCKETS } from './rules.js'
-export type { ExperimentVerdict, RateInterval } from '../events/funnel.js'
 export type { BackendFlag, FlagDefinition, FlagDefinitions, FlagOverride, FlagRolloutSubject, FlagSubject, PausableService } from './rules.js'

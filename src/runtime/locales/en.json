@@ -519,9 +519,6 @@
         "flag": {
           "changed": "{actor} changed the {flag} flag"
         },
-        "experiment": {
-          "exposed": "{actor} saw the {variant} version of {experiment}"
-        },
         "announcement": {
           "published": "{actor} published an announcement",
           "ended": "{actor} ended an announcement",
@@ -718,8 +715,7 @@
       "views": {
         "label": "Analytics views",
         "revenue": "Revenue",
-        "growth": "Growth",
-        "experiments": "Experiments"
+        "growth": "Growth"
       },
       "growth": {
         "window": "Show",
@@ -754,34 +750,6 @@
         "weekAfter": "Week {count}",
         "retained": "{rate} ({count})",
         "empty": "Nothing has been counted yet: the first sign-up starts the funnel."
-      },
-      "experiments": {
-        "empty": "No flag declares variants yet: add `variants` and a `goal` to one in backend/flags.ts.",
-        "running": "Running",
-        "stopped": "Stopped",
-        "decided": "Showing {variant} to everyone",
-        "started": "Started {date}: {days} days, {weeks} full weeks",
-        "notStarted": "Nobody has seen it yet.",
-        "goal": "Goal: {kind}",
-        "noGoal": "No goal: it counts exposures only.",
-        "variant": "Variant",
-        "control": "{variant} (control)",
-        "share": "Share",
-        "exposed": "Exposed",
-        "converted": "Reached the goal",
-        "rate": "Rate (95% interval)",
-        "interval": "{rate} ({low} to {high})",
-        "guardrail": "Guardrail: {kind}",
-        "worse": "Worse than the control",
-        "discount": "Shows the promotion {discount}",
-        "verdict": {
-          "too_few": "Too few people to tell: wait for at least {count} exposures per variant.",
-          "no_difference": "No clear difference yet: the intervals overlap.",
-          "leading": "{variant} leads: its interval is clear of the control's."
-        },
-        "pick": "Show {variant} to everyone",
-        "picking": "Saving…",
-        "resume": "Run it again"
       },
       "revenue": {
         "window": "Show",
@@ -2059,7 +2027,7 @@
           "kept": "Until an administrator changes the flag."
         },
         "funnel": {
-          "holds": "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \"How did you hear about us?\" (with an \"Other\" answer's own words), the steps it reached and its last active week; and the experiments' variants it saw first.",
+          "holds": "How the growth funnel counts the account: its sign-up week, the invite, first campaign, referral code and promotion it came with, its answer to \"How did you hear about us?\" (with an \"Other\" answer's own words), the steps it reached and its last active week; and, until a 0.7.0 data migration deletes them, the variants of 0.6's A/B experiments it saw first.",
           "kept": "Until the account is erased."
         },
         "email": {

@@ -880,7 +880,7 @@ export const startExport = mutation({
   },
 })
 
-/** The account's funnel row (`null` before the funnel counted it) and the experiment variants it saw first. */
+/** The account's funnel row (`null` before the funnel counted it), and the variants of 0.6's A/B experiments it saw first until a 0.7.0 data migration deletes them. */
 async function exportFunnel(ctx: QueryCtx, userId: string) {
   const person = await ctx.db.query('funnelPeople').withIndex('userId', q => q.eq('userId', userId)).unique()
   const exposures = await ctx.db.query('experimentExposures').withIndex('userId', q => q.eq('userId', userId)).take(MEMBERSHIPS_MAX)
@@ -934,7 +934,8 @@ async function billingRecords(ctx: QueryCtx, entities: readonly string[]) {
  * invitations, the gifts it bought and was sent, the billing
  * cache of its personal workspace (or of the account, billed on its own),
  * its own activity (the newest {@link EXPORT_ACTIVITY_MAX} events), and how
- * the growth funnel counts it (its row and the experiments' variants it saw),
+ * the growth funnel counts it (its row, and the variants of 0.6's A/B
+ * experiments it saw until a 0.7.0 data migration deletes them),
  * with the workspaces it is the only member of (`ownedAlone`), whose
  * provider records the app adds.
  * Never a code, a token or a secret: what those rows hold is left out.

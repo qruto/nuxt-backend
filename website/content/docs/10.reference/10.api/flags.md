@@ -14,59 +14,6 @@ Feature flags: the names of `nuxt-backend/flags`. The flags are the `flags` key 
 
 ## Interfaces
 
-### RateInterval
-
-A rate with its 95% interval.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="rate"></a> `rate` | `number` | Conversions over exposures, 0 to 1; 0 with no exposures. |
-| <a id="low"></a> `low` | `number` | The interval's low end. |
-| <a id="high"></a> `high` | `number` | The interval's high end. |
-
-***
-
-### ExperimentVariantResult
-
-One variant of an experiment, as the Experiments view reads it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="name"></a> `name` | `string` | - |
-| <a id="share"></a> `share` | `number` | Its share of the people, 0 to 1. |
-| <a id="exposed"></a> `exposed` | `number` | The people (or workspaces) exposed to it. |
-| <a id="goal"></a> `goal` | \| \{ `count`: `number`; \} & [`RateInterval`](#rateinterval) \| `null` | How many of them reached the goal, and the rate with its 95% interval; `null` without a goal. |
-| <a id="guardrails"></a> `guardrails` | (\{ `kind`: `string`; `count`: `number`; `worse`: `boolean`; \} & [`RateInterval`](#rateinterval))[] | Each guardrail's count and rate, marked `worse` when it sits above the control's. |
-| <a id="discount"></a> `discount` | `string` \| `null` | The price test's promotion it shows, when it is one. |
-
-***
-
-### ExperimentResult
-
-One experiment's results.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="key"></a> `key` | `string` | - |
-| <a id="description"></a> `description` | `string` | - |
-| <a id="goal-1"></a> `goal` | `string` \| `null` | The goal kind; `null` without one. |
-| <a id="guardrails-1"></a> `guardrails` | `string`[] | - |
-| <a id="by"></a> `by` | [`FlagRolloutSubject`](#flagrolloutsubject) | - |
-| <a id="running"></a> `running` | `boolean` | Whether it runs now: its flag is on (for everyone or some) and no winner is picked. |
-| <a id="winner"></a> `winner` | `string` \| `null` | The variant everyone sees since an administrator picked it; `null` while none is. |
-| <a id="override"></a> `override` | \| [`FlagOverride`](/docs/reference/api/use-flags#flagoverride) \| `null` | The flag's stored override, which picking a winner keeps the rest of; `null` while it holds its default. |
-| <a id="startedat"></a> `startedAt` | `number` \| `null` | When it first exposed someone, epoch ms; `null` before. How long it has run is counted from it where it is shown. |
-| <a id="variants"></a> `variants` | [`ExperimentVariantResult`](#experimentvariantresult)[] | The variants, the control first. |
-| <a id="verdict"></a> `verdict` | [`ExperimentVerdict`](#experimentverdict) | What the results say: too few exposures, no difference, or a variant leading. |
-
-***
-
 ### FlagsApi
 
 The public functions `backend/flags.ts` re-exports.
@@ -78,8 +25,6 @@ The public functions `backend/flags.ts` re-exports.
 | <a id="getflags"></a> `getFlags` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`FlagValues`](/docs/reference/api/use-flags#flagvalues)\>\> | Every flag's value for the caller, and the maintenance banner. Anyone may read it, signed in or not. |
 | <a id="listflags"></a> `listFlags` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AdminFlag`](/docs/reference/api/use-flags#adminflag)[]\>\> | Every flag with its default and its override, the package's own first, then the app's, then overrides of flags the code no longer declares. Refused (`forbidden`) to anyone who is not an administrator now, in person. |
 | <a id="setflag"></a> `setFlag` | `RegisteredMutation`\<`"public"`, \{ `key`: `string`; `override`: \| [`FlagOverride`](/docs/reference/api/use-flags#flagoverride) \| `null`; \}, `Promise`\<`null`\>\> | Store a flag's override, or remove it with `null` so the flag holds its default: any stored override, a flag the code no longer declares included. An administrator's, in person, with a recent sign-in. |
-| <a id="exposeexperiment"></a> `exposeExperiment` | `RegisteredMutation`\<`"public"`, \{ `key`: `string`; \}, `Promise`\< \| \{ `variant`: `string`; \} \| `null`\>\> | The caller's variant of an experiment, recording their exposure the first time a running one shows them a variant: what `useExperiment` calls once its read shows the experiment runs for them. `null` for a key without variants. |
-| <a id="getexperiments"></a> `getExperiments` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ExperimentResult`](#experimentresult)[]\>\> | Every experiment the code declares, with its results per variant. Refused (`forbidden`) to anyone who is not an administrator now, in person. |
 
 ***
 
@@ -87,34 +32,12 @@ The public functions `backend/flags.ts` re-exports.
 
 A context a flag is read in: any query, mutation or action.
 
-#### Extended by
-
-- [`FlagWriteCtx`](#flagwritectx)
-
 #### Properties
 
 | Property | Type |
 | ------ | ------ |
 | <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
 | <a id="auth"></a> `auth` | `Auth` |
-
-***
-
-### FlagWriteCtx
-
-A context that records an exposure: a mutation or an action.
-
-#### Extends
-
-- [`FlagCtx`](#flagctx)
-
-#### Properties
-
-| Property | Type | Inherited from |
-| ------ | ------ | ------ |
-| <a id="runquery-1"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [`FlagCtx`](#flagctx).[`runQuery`](#runquery) |
-| <a id="auth-1"></a> `auth` | `Auth` | [`FlagCtx`](#flagctx).[`auth`](#auth) |
-| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | - |
 
 ***
 
@@ -135,7 +58,6 @@ The app's flags: `backend.flags`, from the `flags` key of `defineBackend`.
 | <a id="definitions"></a> `definitions` | `F` | The flags as declared. |
 | <a id="isenabled"></a> `isEnabled` | (`ctx`, `key`, `subject?`) => `Promise`\<`boolean`\> | Whether a flag is on: for the caller (its account, its active workspace and the plans its billing entity is on), or for the `subject` you name, such as in a webhook or a job. One of the package's own flags reads as on while its switch is. |
 | <a id="requireflag"></a> `requireFlag` | (`ctx`, `key`, `subject?`) => `Promise`\<`void`\> | Refuse the call unless the flag is on for the caller (or `subject`): `forbidden`, reason `flag_off`. |
-| <a id="variant"></a> `variant` | (`ctx`, `key`) => `Promise`\<`string` \| `undefined`\> | The caller's variant of an experiment, in a mutation or an action of yours, recording `experiment.exposed` the first time a running experiment shows them one, exactly as `useExperiment` does in a page: both hash the same key and id. The control for a flag that is off for them and for nobody signed in; `undefined` for a key without variants. An administrator's visit reads the variant and records nothing. |
 | <a id="api"></a> `api` | [`FlagsApi`](#flagsapi) | The public functions `backend/flags.ts` re-exports. |
 
 ***
@@ -144,22 +66,13 @@ The app's flags: `backend.flags`, from the `flags` key of `defineBackend`.
 
 One flag, as the app declares it in code.
 
-#### Extends
-
-- `ExperimentShape`
-
 #### Properties
 
-| Property | Type | Description | Overrides |
-| ------ | ------ | ------ | ------ |
-| <a id="default"></a> `default` | `boolean` | Its value for everyone while no override is stored. | - |
-| <a id="description-1"></a> `description` | `string` | What it turns on, in a sentence: the admin console shows it. | - |
-| <a id="by-1"></a> `by?` | [`FlagRolloutSubject`](#flagrolloutsubject) | Who a percentage rollout picks, and who an experiment's variant belongs to. Default `'user'`. | - |
-| <a id="variants-1"></a> `variants?` | readonly `string`[] | Make the flag an experiment: two to four variant names, the control (the version people see today) first. While the flag is on for someone, they get one variant, the same on every read, and the first read records `experiment.exposed`. Read it with `useExperiment(key)` and `flags.variant(ctx, key)`. | `ExperimentShape.variants` |
-| <a id="weights"></a> `weights?` | readonly `number`[] | Each variant's share, in its order: `[90, 10]` sends one in ten to the second. Default: even. | `ExperimentShape.weights` |
-| <a id="goal-2"></a> `goal?` | `string` | The event kind that counts as a conversion: a package kind (`billing.subscription_created`) or one of yours (`app.strip_published`). | `ExperimentShape.goal` |
-| <a id="guardrails-2"></a> `guardrails?` | readonly `string`[] | Event kinds that must not rise in a variant: a refund, a cancellation. | `ExperimentShape.guardrails` |
-| <a id="discounts"></a> `discounts?` | `Readonly`\<`Record`\<`string`, `string`\>\> | A price test: a variant (not the control) mapped to a public promotion of the billing catalog, shown and applied as that promotion. | `ExperimentShape.discounts` |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="default"></a> `default` | `boolean` | Its value for everyone while no override is stored. |
+| <a id="description"></a> `description` | `string` | What it turns on, in a sentence: the admin console shows it. |
+| <a id="by"></a> `by?` | [`FlagRolloutSubject`](#flagrolloutsubject) | Who a percentage rollout picks. Default `'user'`. |
 
 ***
 
@@ -176,29 +89,6 @@ Who a flag is evaluated for: the caller, or a subject a function names.
 | <a id="plans"></a> `plans?` | readonly `string`[] | The catalog plan keys its billing entity is on. |
 
 ## Type Aliases
-
-### ExperimentVerdict
-
-```ts
-type ExperimentVerdict = 
-  | {
-  kind: "too_few";
-}
-  | {
-  kind: "no_difference";
-}
-  | {
-  kind: "leading";
-  leader: string;
-};
-```
-
-What the results say, for the console:
-- `too_few`: some variant has fewer than 100 exposures, or the experiment has no goal;
-- `no_difference`: every interval overlaps the control's;
-- `leading`: the `leader`'s interval is clear of the control's.
-
-***
 
 ### FlagRolloutSubject
 

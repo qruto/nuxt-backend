@@ -9,6 +9,17 @@ export const vFlagOverride = v.object({
   plans: v.optional(v.array(v.string())),
   rollout: v.optional(v.number()),
   message: v.optional(v.string()),
+})
+
+/**
+ * An override as the table holds it. `winner` is 0.6's experiment winner,
+ * which nothing reads since 0.7: declared only until the 0.7.0 package
+ * migration `flagWinners` has removed it from every row, so a push onto a
+ * deployment that holds one passes. Removed in 0.8.
+ */
+const vStoredFlagOverride = v.object({
+  ...vFlagOverride.fields,
+  /** @deprecated Read by nothing since 0.7; removed by a 0.7.0 package migration. Removed in 0.8. */
   winner: v.optional(v.string()),
 })
 
@@ -22,7 +33,7 @@ export const vFlagOverride = v.object({
 export const flagTables = {
   flagOverrides: defineTable({
     key: v.string(),
-    override: vFlagOverride,
+    override: vStoredFlagOverride,
     updatedAt: v.number(),
     /**
      * What set the override when it was not an administrator: `spend_limit`

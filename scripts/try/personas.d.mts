@@ -35,8 +35,6 @@ export interface TryPersona {
   gift?: { pack: string, to: string, message?: string }
   /** Its strips, in its workspace. */
   strips?: TryStrip[]
-  /** The app's experiments its account is in. */
-  experiments?: string[]
   /** Its answer to "How did you hear about us?". */
   source?: string
 }

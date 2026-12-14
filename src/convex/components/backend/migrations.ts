@@ -5,6 +5,7 @@ import { Migrations } from '@convex-dev/migrations'
 import { PACKAGE_MIGRATIONS, type PackageMigrationName, type PackageMigrationStatus } from '../../core/package-migrations.js'
 import { components, internal } from './_generated/api.js'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server.js'
+import { clearExperimentCounts } from './funnel.js'
 import schema from './schema.js'
 
 /**
@@ -98,6 +99,52 @@ export const adapterSubscriptionStates = migrations.define({
   migrateOne: (_ctx, row) => row.state === undefined ? undefined : { state: undefined },
 })
 
+/**
+ * 0.7.0: A/B experiments are removed. Each experiment's row goes with the
+ * counts the funnel kept for it, then the kinds it counted, who saw which
+ * variant and the trail's `experiment.exposed` rows that said so; a flag's
+ * stored winner is removed from its override.
+ */
+export const experiments = migrations.define({
+  table: 'experiments',
+  migrateOne: async (ctx, row) => {
+    await clearExperimentCounts(ctx, row.key)
+    await ctx.db.delete('experiments', row._id)
+  },
+})
+
+export const experimentKinds = migrations.define({
+  table: 'experimentKinds',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('experimentKinds', row._id)
+  },
+})
+
+export const experimentExposures = migrations.define({
+  table: 'experimentExposures',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('experimentExposures', row._id)
+  },
+})
+
+export const exposureEvents = migrations.define({
+  table: 'auditEvents',
+  // Walks the exposures only, not the whole trail.
+  customRange: q => q.withIndex('type_entityId', r => r.eq('type', 'experiment.exposed')),
+  migrateOne: async (ctx, row) => {
+    if (row.type === 'experiment.exposed') await ctx.db.delete('auditEvents', row._id)
+  },
+})
+
+export const flagWinners = migrations.define({
+  table: 'flagOverrides',
+  migrateOne: (_ctx, row) => {
+    if (row.override.winner === undefined) return undefined
+    const { winner: _winner, ...override } = row.override
+    return { override }
+  },
+})
+
 /** Each package migration's definition, by its registry name. */
 const DEFINED = {
   personalWorkspaces: internal.migrations.personalWorkspaces,
@@ -106,6 +153,11 @@ const DEFINED = {
   adapterOrders: internal.migrations.adapterOrders,
   adapterReversals: internal.migrations.adapterReversals,
   adapterSubscriptionStates: internal.migrations.adapterSubscriptionStates,
+  experiments: internal.migrations.experiments,
+  experimentKinds: internal.migrations.experimentKinds,
+  experimentExposures: internal.migrations.experimentExposures,
+  exposureEvents: internal.migrations.exposureEvents,
+  flagWinners: internal.migrations.flagWinners,
 } satisfies Record<PackageMigrationName, unknown>
 
 const ORDER = PACKAGE_MIGRATIONS.map(migration => DEFINED[migration.name])

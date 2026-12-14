@@ -121,15 +121,6 @@ async function seedStrips(personas, context, accounts) {
   for (const idea of created) context.log(`Strip "${idea}" seeded`)
 }
 
-/** Put each persona in its experiments; one already in an experiment stays on its variant. */
-async function assignExperiments(personas, context, accounts) {
-  for (const persona of personas) {
-    const { userId } = accounts.get(persona.key)
-    const assigned = await context.convexRun('personas:seedExperiments', { userId, keys: persona.experiments })
-    for (const { key, variant } of assigned) context.log(`Persona ${persona.key}: ${key} reads ${variant}`)
-  }
-}
-
 /** Keep each persona's answer to "How did you hear about us?"; an earlier answer stays. */
 async function answerSource(personas, context, accounts) {
   for (const persona of personas) {
@@ -149,7 +140,6 @@ export const SEEDS = [
   { name: 'free plan', fields: [], applies: persona => !persona.joins, run: startFreePlans },
   { name: 'purchases', fields: ['plan', 'pack', 'gift'], applies: persona => Boolean(persona.plan || persona.pack || persona.gift), run: listPurchases },
   { name: 'strips', fields: ['strips'], applies: persona => Boolean(persona.strips?.length), run: seedStrips },
-  { name: 'experiments', fields: ['experiments'], applies: persona => Boolean(persona.experiments?.length), run: assignExperiments },
   { name: 'source', fields: ['source'], applies: persona => Boolean(persona.source), run: answerSource },
 ]
 

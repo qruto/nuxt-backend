@@ -339,6 +339,221 @@
     {
       "release": "0.7.0",
       "kind": "export",
+      "from": "ExperimentResult",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bExperimentResult\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "ExperimentVariantResult",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bExperimentVariantResult\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "ExperimentVerdict",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bExperimentVerdict\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "FlagWriteCtx",
+      "to": "MutationCtx",
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "a helper takes the ctx your function receives, typed by `./_generated/server`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bFlagWriteCtx\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "RateInterval",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bRateInterval\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "flags.variant",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut: a flag is on or off, read with `flags.isEnabled(ctx, key)`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bflags\\.variant\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "FlagDefinition.variants",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut, and with them a flag's `variants`, `weights`, `goal`, `guardrails` and `discounts`: `defineFlags` refuses each one. Ship the variant you chose, or keep a plain flag",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bvariants\\s*:\\s*\\[",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "table",
+      "from": "experiments",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut: a 0.7.0 data migration deletes each experiment and the counts the funnel kept for it",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "table",
+      "from": "experimentKinds",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut: a 0.7.0 data migration deletes the rows",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "table",
+      "from": "experimentExposures",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut: a 0.7.0 data migration deletes who saw which variant, which an account's export and erasure still read until then",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "table",
+      "from": "flagOverrides.override.winner",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut: a 0.7.0 data migration removes the winner from each flag's override, and the flag functions no longer return it",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "experiment.exposed",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "an event kind no longer recorded: a 0.7.0 data migration deletes the trail's rows, and a person's own activity leaves them out until then",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "(['\"])experiment\\.exposed\\1",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.flags.exposeExperiment",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.flags\\.exposeExperiment\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.flags.getExperiments",
+      "to": null,
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "A/B experiments are cut",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.flags\\.getExperiments\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
       "from": "defineBillingCatalog",
       "to": "defineCatalog",
       "change": "renamed",

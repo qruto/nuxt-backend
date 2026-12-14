@@ -290,8 +290,8 @@ same inventory with each function's guard:
   and onboarding; the admin console's reads and the funnel; the activity trail and its activation
   and source questions; notifications, their channels and web push; the gifts' management, save
   offers, withdrawals, the price list and the revenue and Billing tabs; email preferences, their
-  signed links, announcements and suppressions; flags and experiments; sign-in alerts; the AI
-  costs; the webhook log and its replay.
+  signed links, announcements and suppressions; flags; sign-in alerts; the AI costs;
+  the webhook log and its replay.
 - **Public functions of the setups an app turns on.** 41 functions the starter doesn't export:
   content reports and appeals (`setupAdmin({ reports })`), launch phases and invitations
   (`setupAccess`), the waitlist, files and share links (`setupStorage`), referrals, the contact

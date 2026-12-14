@@ -49,7 +49,6 @@ const COMPOSABLES: readonly Composable[] = [
   ...email.contact,
   ...protection.reports,
   ...analytics.activation,
-  ...flags.experiments,
   ...ui.shell,
   ...email.support,
   ...ui.errors,

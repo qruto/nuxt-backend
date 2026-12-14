@@ -60,7 +60,7 @@ export const REQUIRED_FUNCTION_EXPORTS = {
   account: ['exportAccountData', 'getAccountExport', 'eraseAccountData', 'getConsents', 'getConsentTerms', 'grantConsent', 'withdrawConsent', 'chooseStorage', 'getAccountDeletion', 'cancelAccountDeletion', 'getOnboarding', 'completeOnboarding'],
 
   admin: ['listUsers', 'getUser', 'listWorkspaces', 'getWorkspace'],
-  flags: ['getFlags', 'listFlags', 'setFlag', 'exposeExperiment'],
+  flags: ['getFlags', 'listFlags', 'setFlag'],
   webhooks: ['getWebhookDeliveries', 'replayWebhookDelivery'],
 } as const satisfies Record<string, readonly string[]>
 
