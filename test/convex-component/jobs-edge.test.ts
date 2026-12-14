@@ -12,6 +12,7 @@ import { defineJobQueue, type OnJobEnd, retryable, vJobEnd } from 'nuxt-backend/
 import { setupAi } from '#hub/ai'
 import type { Billing } from 'nuxt-backend/billing'
 import { setupRateLimiter } from '#hub/rate-limit'
+import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
 
 // defineJobQueue where it refuses and where a job goes wrong, the way
 // backend/jobs.ts and a strips module use it: a queue it cannot build, a job
@@ -405,14 +406,13 @@ describe('jobs.enqueue', () => {
     await fund(t, ada.workspaceId!, 100)
     vi.stubEnv('AI_GATEWAY_API_KEY', '')
     vi.stubEnv('CONVEX_CLOUD_URL', '')
-    const TEST_MODELS = Symbol.for('nuxt-backend.testModels')
-    const installed = (globalThis as Record<symbol, unknown>)[TEST_MODELS]
-    ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = undefined
+    const installed = testDoubles().model
+    installTestDoubles({ model: undefined })
     try {
       expect(await refusal(ada.mutation(ref.create, { idea: 'A fox', panels: 1 }))).toMatchObject({ code: 'unavailable', data: { service: 'ai', reason: 'not_configured' } })
     }
     finally {
-      ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = installed
+      installTestDoubles({ model: installed })
     }
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
   })

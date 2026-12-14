@@ -13,8 +13,8 @@ import {
   reportedUsd,
   routeId,
   stepSignal,
-  TEST_IMAGE_MODELS,
 } from './models.js'
+import { testDoubles } from './doubles.js'
 
 // Where an image model goes (`ctx.image()` in a job step): the same route as
 // a language model's id, through its `setupAi({ routes })` order or
@@ -38,15 +38,9 @@ export function imageModelId(model: AiImageModel): string {
   return typeof model === 'string' ? model : model.modelId
 }
 
-/** The mock a test installed for an image id, when one did. */
-function testDouble(id: string): ImageModelObject | undefined {
-  const make = (globalThis as Record<symbol, unknown>)[TEST_IMAGE_MODELS]
-  return typeof make === 'function' ? (make as (id: string) => ImageModelObject)(id) : undefined
-}
-
 /** Where an image id goes on this deployment: the language models' resolver, the test's mock last. */
 export function routeImage(id: string, routing: ModelRouting, env: Env = runtimeEnv()): ModelRoute<ImageModelObject> {
-  return routeId(id, env, routing, testDouble)
+  return routeId(id, env, routing, model => testDoubles().image?.(model))
 }
 
 /** How an image model loads from each gateway. */

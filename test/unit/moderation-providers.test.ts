@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getBackendError } from '#hub/errors'
-import { arachnidShield, azureContentSafety, azureReading, imageSize, openAiReading, TEST_MODERATION_PROVIDERS } from '../../src/convex/ai/moderation-providers'
+import { arachnidShield, azureContentSafety, azureReading, imageSize, openAiReading } from '../../src/convex/ai/moderation-providers'
 import { classifierReading, combineReadings, DEFAULT_THRESHOLDS, flaggedCategories, inGrayBand, requireThresholds, thresholdsFor } from '../../src/convex/ai/moderation-taxonomy'
+import { installTestDoubles } from '../../src/convex/ai/doubles'
 
 // The providers' answers in the shared categories: each scale normalised to
 // 0–1, and a category a provider cannot judge kept apart from one it judged
@@ -35,15 +36,15 @@ describe('Azure AI Content Safety\'s severities', () => {
 
   it('calls the endpoint without the slashes it ends in', async () => {
     const urls: string[] = []
-    fakes[TEST_MODERATION_PROVIDERS] = (_provider: string, request: { url: string }) => {
+    installTestDoubles({ moderation: (_provider: string, request: { url: string }) => {
       urls.push(request.url)
       return { categoriesAnalysis: [] }
-    }
+    } })
     try {
       await azureContentSafety({ region: 'francecentral' }).check({ text: 'A fox', images: [] }, { CONTENT_SAFETY_ENDPOINT: 'https://x.cognitiveservices.azure.com///', CONTENT_SAFETY_KEY: 'key' })
     }
     finally {
-      Reflect.deleteProperty(fakes, TEST_MODERATION_PROVIDERS)
+      installTestDoubles({ moderation: undefined })
     }
     expect(urls).toEqual(['https://x.cognitiveservices.azure.com/contentsafety/text:analyze?api-version=2024-09-01'])
   })
@@ -135,7 +136,6 @@ describe('an image\'s size, from its header', () => {
 
 const IMAGE = { bytes: new Uint8Array([0x89, 0x50, 0x4E, 0x47]), mediaType: 'image/png' }
 const KEY = { KNOWN_ABUSE_KEY: 'org:secret' }
-const fakes = globalThis as Record<symbol, unknown>
 
 /** What a check threw, as the backend's refusal reads it. */
 async function refusalOf(check: Promise<unknown>) {
@@ -145,19 +145,19 @@ async function refusalOf(check: Promise<unknown>) {
 
 describe('Project Arachnid Shield', () => {
   afterEach(() => {
-    Reflect.deleteProperty(fakes, TEST_MODERATION_PROVIDERS)
+    installTestDoubles({ moderation: undefined })
   })
 
   it('clears an image on an explicit no-match only, and matches csam and harmful-abusive-material', async () => {
     for (const [classification, result] of [['no-known-match', { matched: false }], ['csam', { matched: true, code: 'csam' }], ['harmful-abusive-material', { matched: true, code: 'harmful-abusive-material' }]] as const) {
-      fakes[TEST_MODERATION_PROVIDERS] = () => ({ classification })
+      installTestDoubles({ moderation: () => ({ classification }) })
       expect(await arachnidShield().match(IMAGE, KEY)).toEqual(result)
     }
   })
 
   it('refuses the content as unchecked on a missing or unknown classification, never as clear', async () => {
     for (const answer of [{}, { classification: 'maybe' }, { data: { classification: 'no-known-match' } }, null]) {
-      fakes[TEST_MODERATION_PROVIDERS] = () => answer
+      installTestDoubles({ moderation: () => answer })
       expect(await refusalOf(arachnidShield().match(IMAGE, KEY))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     }
   })

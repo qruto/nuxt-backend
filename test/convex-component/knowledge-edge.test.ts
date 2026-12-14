@@ -10,6 +10,7 @@ import { setupAi } from '#hub/ai'
 import type { Billing } from 'nuxt-backend/billing'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { testEmbeddingModel } from '../../src/convex/ai/test-models'
+import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
 
 // ai.knowledge at its edges, the way backend/knowledge.ts uses it: what a
 // store's definition refuses, what a document's title and text may be, who
@@ -110,22 +111,22 @@ async function refusal(call: Promise<unknown>) {
   return getBackendError(await call.then(() => null, (error: unknown) => error))
 }
 
-const TEST_EMBEDDING_MODELS = Symbol.for('nuxt-backend.testEmbeddingModels')
-
 /** Run `body` with the mock embedding model's `doEmbed` wrapped, as ai-chat.test.ts does; `null` takes the mock away. */
 async function withEmbedding(wrap: ((options: Parameters<MockEmbeddingModelV4['doEmbed']>[0], doEmbed: MockEmbeddingModelV4['doEmbed']) => ReturnType<MockEmbeddingModelV4['doEmbed']>) | null, body: () => Promise<void>) {
-  const previous = (globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS]
-  ;(globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS] = wrap && ((id: string, dimension: number) => {
-    const model = testEmbeddingModel(id, dimension) as MockEmbeddingModelV4
-    const doEmbed = model.doEmbed.bind(model)
-    model.doEmbed = async options => wrap(options, doEmbed)
-    return model
-  })
+  const previous = testDoubles().embedding
+  installTestDoubles({ embedding: wrap
+    ? (id: string, dimension: number) => {
+        const model = testEmbeddingModel(id, dimension) as MockEmbeddingModelV4
+        const doEmbed = model.doEmbed.bind(model)
+        model.doEmbed = async options => wrap(options, doEmbed)
+        return model
+      }
+    : undefined })
   try {
     await body()
   }
   finally {
-    ;(globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS] = previous
+    installTestDoubles({ embedding: previous })
   }
 }
 

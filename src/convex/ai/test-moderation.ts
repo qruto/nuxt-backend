@@ -1,5 +1,5 @@
 import type { ProviderRequest } from './moderation-providers.js'
-import { TEST_MODERATION_PROVIDERS } from './moderation-providers.js'
+import { installTestDoubles } from './doubles.js'
 
 // The moderation providers' fakes `nuxt-backend/test` installs: each answers
 // as its provider would, shaped like the provider's own response, so a test
@@ -118,5 +118,5 @@ export function testModerationProvider(provider: string, request: ProviderReques
 
 /** Answer every moderation provider with its fake, as `defineBackendTestApp` does. */
 export function installTestModerationProviders(): void {
-  ;(globalThis as Record<symbol, unknown>)[TEST_MODERATION_PROVIDERS] = testModerationProvider
+  installTestDoubles({ moderation: testModerationProvider })
 }

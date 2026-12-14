@@ -7,7 +7,7 @@ import { v } from 'convex/values'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setupAi, type AiComponents } from '#hub/ai'
 import type { Billing, SpendReservation } from 'nuxt-backend/billing'
-import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, TEST_EMBEDDING_MODELS, TEST_IMAGE_MODELS, TEST_MODELS, type ModelCall } from '../../src/convex/ai/models'
+import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, type ModelCall } from '../../src/convex/ai/models'
 import { embeddingReachable } from '../../src/convex/ai/embeddings'
 import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/ai/moderation'
 import { meteredImageModel, routeImage } from '../../src/convex/ai/images'
@@ -15,6 +15,7 @@ import { priceModelCalls } from '../../src/convex/ai/pricing'
 import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_CODE, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/ai/test-models'
 import { classifyStepError } from '../../src/convex/ai/job-errors'
 import { getBackendError } from '#hub/errors'
+import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
 
 // Models by id, through the AI Gateway: where an id goes on each kind of
 // deployment, and the credits a run settles at from the cost each call
@@ -494,22 +495,21 @@ describe('a call pinned to the EU (setupAi({ inferenceRegion: \'eu\' }))', () =>
 
   it('pins the model nuxt-backend/test answers an id with, so a test sees the option', async () => {
     const seen: unknown[] = []
-    const symbol = Symbol.for('nuxt-backend.testModels')
-    const previous = (globalThis as Record<symbol, unknown>)[symbol]
-    ;(globalThis as Record<symbol, unknown>)[symbol] = (id: string) => new MockLanguageModelV4({
+    const previous = testDoubles().model
+    installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
       provider: 'test',
       modelId: id,
       doGenerate: async (options) => {
         seen.push(options.providerOptions)
         return answerFrom('eu') as never
       },
-    })
+    }) })
     try {
       const ai = setupAi(components, { billing: makeBilling(), model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' })
       await invoke(translate(ai), signedIn(), {})
     }
     finally {
-      ;(globalThis as Record<symbol, unknown>)[symbol] = previous
+      installTestDoubles({ model: previous })
     }
     expect(seen).toEqual([{ gateway: { inferenceRegion: { scope: 'zone', geoRegion: 'eu' } } }])
   })
@@ -675,9 +675,8 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
   })
 
   it('lets the model a test installed answer last, whatever the order', () => {
-    const globals = globalThis as Record<symbol, unknown>
-    const previous = globals[TEST_MODELS]
-    globals[TEST_MODELS] = testModel
+    const previous = testDoubles().model
+    installTestDoubles({ model: testModel })
     try {
       for (const gateway of ['convex', 'vercel', ['vercel', 'convex'], undefined] as const) {
         const route = routeModel(ID, { CONVEX_CLOUD_URL: SELF_HOSTED }, routingOf({ gateway }))
@@ -685,7 +684,7 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
       }
     }
     finally {
-      globals[TEST_MODELS] = previous
+      installTestDoubles({ model: previous })
     }
   })
 
@@ -695,14 +694,13 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
     expect(embeddingReachable(embedding, routingOf({ gateway: 'convex' }), keyed(SELF_HOSTED))).toBe(false)
     expect(embeddingReachable(embedding, routingOf({ gateway: 'vercel' }), { CONVEX_CLOUD_URL: CLOUD })).toBe(false)
     expect(embeddingReachable(embedding, routingOf({ gateway: 'vercel' }), keyed(SELF_HOSTED))).toBe(true)
-    const globals = globalThis as Record<symbol, unknown>
-    const previous = globals[TEST_EMBEDDING_MODELS]
-    globals[TEST_EMBEDDING_MODELS] = () => ({ modelId: embedding })
+    const previous = testDoubles().embedding
+    installTestDoubles({ embedding: () => ({ modelId: embedding }) as never })
     try {
       expect(embeddingReachable(embedding, routingOf({ gateway: 'vercel' }), {})).toBe(true)
     }
     finally {
-      globals[TEST_EMBEDDING_MODELS] = previous
+      installTestDoubles({ embedding: previous })
     }
   })
 
@@ -1241,14 +1239,13 @@ describe('a gateway order for some models (setupAi({ routes }))', () => {
     const id = 'openai/gpt-image-2'
     expect(routeImage(id, routing, keyed(CLOUD))).toEqual({ route: 'gateway', id, apiKey: 'k' })
     expect(routeImage(id, routing, { CONVEX_CLOUD_URL: CLOUD })).toEqual({ route: 'convex', id, fallback: { route: 'missing', id, gateways: ['vercel', 'convex'], routedBy: id } })
-    const globals = globalThis as Record<symbol, unknown>
-    const previous = globals[TEST_IMAGE_MODELS]
-    globals[TEST_IMAGE_MODELS] = (model: string) => ({ modelId: model })
+    const previous = testDoubles().image
+    installTestDoubles({ image: (model: string) => ({ modelId: model }) as never })
     try {
       expect(routeImage(id, routing, {})).toMatchObject({ route: 'own', id, double: true })
     }
     finally {
-      globals[TEST_IMAGE_MODELS] = previous
+      installTestDoubles({ image: previous })
     }
   })
 
