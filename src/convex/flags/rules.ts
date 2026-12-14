@@ -11,12 +11,6 @@
 // and a percentage of accounts (or workspaces) picked by a stable hash of the
 // flag's key and the subject's id, so the same subject always lands on the
 // same side of a rollout.
-//
-// A flag with `variants` is an experiment: while it is on for someone, they
-// get one variant, picked by another stable hash of the key and their id,
-// and the first read records their exposure.
-
-import { experimentProblem, type ExperimentShape, variantForBucket } from '../events/funnel.js'
 
 /** The longest flag key. */
 export const FLAG_KEY_MAX = 64
@@ -50,29 +44,13 @@ const FLAG_KEY = /^[a-z]\w*$/
 export type FlagRolloutSubject = 'user' | 'workspace'
 
 /** One flag, as the app declares it in code. */
-export interface FlagDefinition extends ExperimentShape {
+export interface FlagDefinition {
   /** Its value for everyone while no override is stored. */
   default: boolean
   /** What it turns on, in a sentence: the admin console shows it. */
   description: string
-  /** Who a percentage rollout picks, and who an experiment's variant belongs to. Default `'user'`. */
+  /** Who a percentage rollout picks. Default `'user'`. */
   by?: FlagRolloutSubject
-  /**
-   * Make the flag an experiment: two to four variant names, the control
-   * (the version people see today) first. While the flag is on for
-   * someone, they get one variant, the same on every read, and the first
-   * read records `experiment.exposed`. Read it with `useExperiment(key)`
-   * and `flags.variant(ctx, key)`.
-   */
-  variants?: readonly string[]
-  /** Each variant's share, in its order: `[90, 10]` sends one in ten to the second. Default: even. */
-  weights?: readonly number[]
-  /** The event kind that counts as a conversion: a package kind (`billing.subscription_created`) or one of yours (`app.strip_published`). */
-  goal?: string
-  /** Event kinds that must not rise in a variant: a refund, a cancellation. */
-  guardrails?: readonly string[]
-  /** A price test: a variant (not the control) mapped to a public promotion of the billing catalog, shown and applied as that promotion. */
-  discounts?: Readonly<Record<string, string>>
 }
 
 /** The flags an app declares, by key. */
@@ -95,8 +73,6 @@ export interface FlagOverride {
   rollout?: number
   /** The maintenance banner's message: the `maintenance` switch only. */
   message?: string
-  /** An experiment's winner: everyone sees this variant, and nobody is exposed any more. */
-  winner?: string
 }
 
 /** A service a kill switch pauses. */
@@ -176,12 +152,16 @@ function keyProblem(key: string): string | null {
   return null
 }
 
+/** The fields 0.6's experiments added to a flag, which 0.7.0 removed. */
+const EXPERIMENT_FIELDS = ['variants', 'weights', 'goal', 'guardrails', 'discounts'] as const
+
 /** What is wrong with a flag's definition, or `null`. */
 function definitionProblem(definition: FlagDefinition): string | null {
   if (typeof definition?.default !== 'boolean') return 'needs a `default`, true or false'
   if (typeof definition.description !== 'string' || !definition.description.trim()) return 'needs a `description`: the admin console shows it'
   if (definition.by !== undefined && definition.by !== 'user' && definition.by !== 'workspace') return 'rolls out `by` `user` or `workspace`'
-  return experimentProblem(definition)
+  const cut = EXPERIMENT_FIELDS.find(field => Object.hasOwn(definition, field))
+  return cut ? `declares \`${cut}\`: A/B experiments were removed in 0.7.0, so a flag takes \`default\`, \`description\` and \`by\` only. Ship the variant you chose, or keep a plain flag read with \`useFlag(key)\`` : null
 }
 
 /**
@@ -234,24 +214,6 @@ export function evaluateFlag(key: string, definition: Pick<FlagDefinition, 'defa
   return flagBucket(key, rolloutId) < Math.round(override.rollout * (ROLLOUT_BUCKETS / 100))
 }
 
-/**
- * The variant of an experiment a subject sees: the winner once one is
- * picked; the control (the first variant) while the flag is off for them
- * and for a subject with no id; else the variant a stable hash of the key
- * and the subject's id lands in, by the weights. `running` says whether
- * the read is part of the experiment, which is what records an exposure.
- * `undefined` for a flag with no variants.
- */
-export function experimentVariant(key: string, definition: Pick<FlagDefinition, 'default' | 'by' | 'variants' | 'weights'>, override: FlagOverride | null | undefined, subject: FlagSubject = {}): { variant: string, running: boolean, subjectId: string | null } | undefined {
-  const variants = definition.variants
-  if (!variants?.length) return undefined
-  const control = variants[0]!
-  const subjectId = (definition.by === 'workspace' ? subject.workspaceId : subject.userId) ?? null
-  if (override?.winner && variants.includes(override.winner)) return { variant: override.winner, running: false, subjectId }
-  if (!subjectId || !evaluateFlag(key, definition, override, subject)) return { variant: control, running: false, subjectId }
-  return { variant: variantForBucket(variants, definition.weights, flagBucket(`${key}:variant`, subjectId)), running: true, subjectId }
-}
-
 /** Whether an override names anyone a flag turns on for while it is off: targets, or a rollout. */
 export function isTargeted(override: FlagOverride | null | undefined): boolean {
   return Boolean(override?.users?.length || override?.workspaces?.length || override?.plans?.length || override?.rollout)
@@ -298,13 +260,6 @@ function rolloutOf(key: string, rollout: unknown): FieldResult<number> {
   return isBackendFlag(key) ? forEveryone(key, 'rollout') : { value: Math.round(rollout * 100) / 100 }
 }
 
-/** An experiment's winner: a variant's name; none for the package's own flags. Whether the flag has that variant is its setup's to check. */
-function winnerOf(key: string, winner: unknown): FieldResult<string> {
-  if (winner === undefined) return {}
-  if (typeof winner !== 'string' || !/^[a-z][\w-]{0,31}$/.test(winner)) return { field: 'winner', reason: 'a variant\'s name' }
-  return isBackendFlag(key) ? forEveryone(key, 'winner') : { value: winner }
-}
-
 /** The maintenance banner's message, trimmed; nothing when empty. Only the banner's. */
 function messageOf(key: string, message: unknown): FieldResult<string> {
   if (message === undefined) return {}
@@ -328,7 +283,6 @@ export function normalizeOverride(key: string, override: FlagOverride): FlagOver
     ['plans', targetsOf(key, 'plans', override.plans)],
     ['rollout', rolloutOf(key, override.rollout)],
     ['message', messageOf(key, override.message)],
-    ['winner', winnerOf(key, override.winner)],
   ]
   const normalized: Record<string, unknown> = {}
   for (const [field, result] of fields) {

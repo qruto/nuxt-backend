@@ -263,7 +263,6 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `endAnnouncement` | `backend:endAnnouncement`: a public mutation of email. |
 | `eraseAccountData` | `backend:eraseAccountData`: an internal action of account. |
 | `exportAccountData` | `backend:exportAccountData`: a public action of account. |
-| `exposeExperiment` | `backend:exposeExperiment`: a public mutation of flags. |
 | `flagCrime` | `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. |
 | `generateCheckoutLink` | `backend:generateCheckoutLink`: a public action of billing, with the `billing` key. |
 | `generateCustomerPortalUrl` | `backend:generateCustomerPortalUrl`: a public action of billing, with the `billing` key. |
@@ -289,7 +288,6 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `getEmailLink` | `backend:getEmailLink`: a public query of email. |
 | `getEmailPreferences` | `backend:getEmailPreferences`: a public query of email. |
 | `getEmailStatus` | `backend:getEmailStatus`: a public query of email. |
-| `getExperiments` | `backend:getExperiments`: a public query of flags. |
 | `getFeatures` | `backend:getFeatures`: a public query of billing, with the `billing` key. |
 | `getFileUrl` | `backend:getFileUrl`: a public query of storage. |
 | `getFlags` | `backend:getFlags`: a public query of flags. |
@@ -494,7 +492,7 @@ Types: `Access`, `AccessAdmission`, `AccessApi`, `AccessConsole`, `AccessCtx`, `
 | `MAINTENANCE_MESSAGE_MAX` | The longest maintenance message, in characters. |
 | `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
 
-Types: `AdminFlag`, `BackendFlag`, `ExperimentResult`, `ExperimentVariantResult`, `ExperimentVerdict`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `Flags`, `FlagsApi`, `FlagSubject`, `FlagValues`, `FlagWriteCtx`, `RateInterval`.
+Types: `AdminFlag`, `BackendFlag`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `Flags`, `FlagsApi`, `FlagSubject`, `FlagValues`.
 
 ### `nuxt-backend/events`
 
@@ -994,5 +992,5 @@ Names agents guess instead: `api.auth.getAuthUser`, not `api.auth.getCurrentUser
 - `backend/notifications.ts`: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `deliverNotification`
 - `backend/account.ts`: `exportAccountData`, `getAccountExport`, `eraseAccountData`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
 - `backend/admin.ts`: `listUsers`, `getUser`, `listWorkspaces`, `getWorkspace`
-- `backend/flags.ts`: `getFlags`, `listFlags`, `setFlag`, `exposeExperiment`
+- `backend/flags.ts`: `getFlags`, `listFlags`, `setFlag`
 - `backend/webhooks.ts`: `getWebhookDeliveries`, `replayWebhookDelivery`

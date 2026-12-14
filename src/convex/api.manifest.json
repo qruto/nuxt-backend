@@ -330,17 +330,6 @@
       }
     },
     {
-      "name": "exposeExperiment",
-      "domain": "flags",
-      "kind": "mutation",
-      "visibility": "public",
-      "args": "e00eac8d754dbc28",
-      "returns": "747b30d1f4904d56",
-      "policy": {
-        "access": "public"
-      }
-    },
-    {
       "name": "flagCrime",
       "domain": "admin",
       "kind": "mutation",
@@ -616,17 +605,6 @@
       }
     },
     {
-      "name": "getExperiments",
-      "domain": "flags",
-      "kind": "query",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": "5dc5c22a2dca82cb",
-      "policy": {
-        "access": "admin"
-      }
-    },
-    {
       "name": "getFeatures",
       "domain": "billing",
       "kind": "query",
@@ -653,7 +631,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "8d4fa0ac9df164e0",
+      "returns": "3f3940a559ebc6f7",
       "policy": {
         "access": "public"
       }
@@ -1064,7 +1042,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "40056b8b8d517fdc",
+      "returns": "0ec4518581568656",
       "policy": {
         "access": "admin"
       }
@@ -1493,7 +1471,7 @@
       "domain": "flags",
       "kind": "mutation",
       "visibility": "public",
-      "args": "8f94d00fce510c03",
+      "args": "664a8ca51388bd9d",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "admin",

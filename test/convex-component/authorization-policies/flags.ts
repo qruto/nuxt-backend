@@ -12,8 +12,4 @@ export const flagsPolicies: Record<string, Policy> = {
   },
   'backend:listFlags': { access: 'admin', impersonation: 'refused' },
   'backend:setFlag': { access: 'admin', impersonation: 'refused', recentSignIn: true },
-  // An experiment's variant for whoever reads it: the control for a visitor,
-  // signed out, with nothing recorded; a visit reads the variant and records no exposure.
-  'backend:exposeExperiment': { access: 'public', byDesign: 'It answers the caller\'s own variant and records only the caller\'s own exposure: a visitor and a visit record nothing.' },
-  'backend:getExperiments': { access: 'admin', impersonation: 'refused' },
 }

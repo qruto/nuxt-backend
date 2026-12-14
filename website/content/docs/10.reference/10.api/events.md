@@ -90,7 +90,6 @@ One kind of event.
 | <a id="channels"></a> `channels` | readonly [`EventChannel`](#eventchannel)[] | What it derives beside its row, before the channel matrix applies: `in-app` a notification in the app (they arrive with the notifications layer), `email` an email to the account it is about. Empty for the record alone. A billing, gift or referral kind never derives an email, whatever it declares. |
 | <a id="description"></a> `description` | `string` | What happened, for the Events reference. |
 | <a id="recordedby"></a> `recordedBy` | `string` | What records it: the route or the hook, for the Events reference. |
-| <a id="hiddenfromownactivity"></a> `hiddenFromOwnActivity?` | `true` | Left out of the person's own activity view (`listActivity`), which would otherwise tell them something about themselves they should not learn there, such as an experiment's cohort. The workspace's and the administrators' views keep it, and so does the data export. |
 
 ***
 
@@ -623,22 +622,10 @@ const BACKEND_EVENTS: {
         rollout: "number?";
         targets: "number?";
         reset: "boolean?";
-        winner: "string?";
      };
      channels: readonly [];
-     description: "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), `winner` the variant an experiment's flag now shows everyone, and `reset` that its override was removed, so it holds its default from code.";
-     recordedBy: "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab and the Experiments view";
-  };
-  "experiment.exposed": {
-     scope: "entity";
-     data: {
-        experiment: "string";
-        variant: "string";
-     };
-     channels: readonly [];
-     description: "An account saw a variant of an experiment for the first time: `experiment` is the flag's key, `variant` the version it was given. For an experiment `by: 'workspace'`, `entityId` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person's own activity view leaves it out, so nobody is told which version they were given; the workspace's and the administrators' views show it.";
-     recordedBy: "The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment";
-     hiddenFromOwnActivity: true;
+     description: "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), and `reset` that its override was removed, so it holds its default from code.";
+     recordedBy: "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab";
   };
   "announcement.published": {
      scope: "account";
@@ -1349,27 +1336,17 @@ derives and what records it.
 | `admin.user_unbanned.channels` | readonly \[\] | `[]` |
 | `admin.user_unbanned.description` | `"An administrator lifted the account's ban: it can sign in again."` | 'An administrator lifted the account\\'s ban: it can sign in again.' |
 | `admin.user_unbanned.recordedBy` | `` "`/admin/unban-user`" `` | `` '`/admin/unban-user`' `` |
-| <a id="property-flagchanged"></a> `flag.changed` | \{ `scope`: `"account"`; `data`: \{ `flag`: `"string"`; `enabled`: `"boolean?"`; `rollout`: `"number?"`; `targets`: `"number?"`; `reset`: `"boolean?"`; `winner`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), `winner` the variant an experiment's flag now shows everyone, and `reset` that its override was removed, so it holds its default from code." ``; `recordedBy`: `` "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab and the Experiments view" ``; \} | - |
+| <a id="property-flagchanged"></a> `flag.changed` | \{ `scope`: `"account"`; `data`: \{ `flag`: `"string"`; `enabled`: `"boolean?"`; `rollout`: `"number?"`; `targets`: `"number?"`; `reset`: `"boolean?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), and `reset` that its override was removed, so it holds its default from code." ``; `recordedBy`: `` "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab" ``; \} | - |
 | `flag.changed.scope` | `"account"` | `'account'` |
-| `flag.changed.data` | \{ `flag`: `"string"`; `enabled`: `"boolean?"`; `rollout`: `"number?"`; `targets`: `"number?"`; `reset`: `"boolean?"`; `winner`: `"string?"`; \} | - |
+| `flag.changed.data` | \{ `flag`: `"string"`; `enabled`: `"boolean?"`; `rollout`: `"number?"`; `targets`: `"number?"`; `reset`: `"boolean?"`; \} | - |
 | `flag.changed.data.flag` | `"string"` | `STRING` |
 | `flag.changed.data.enabled` | `"boolean?"` | `'boolean?'` |
 | `flag.changed.data.rollout` | `"number?"` | `'number?'` |
 | `flag.changed.data.targets` | `"number?"` | `'number?'` |
 | `flag.changed.data.reset` | `"boolean?"` | `'boolean?'` |
-| `flag.changed.data.winner` | `"string?"` | `OPTIONAL_STRING` |
 | `flag.changed.channels` | readonly \[\] | `[]` |
-| `flag.changed.description` | `` "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), `winner` the variant an experiment's flag now shows everyone, and `reset` that its override was removed, so it holds its default from code." `` | 'An administrator (the actor) changed a feature flag or a kill switch: \`flag\` is its key, \`enabled\` its value for everyone when the change sets one, \`rollout\` the percentage it rolls out to, \`targets\` how many accounts, workspaces and plans it names (never which), \`winner\` the variant an experiment\\'s flag now shows everyone, and \`reset\` that its override was removed, so it holds its default from code.' |
-| `flag.changed.recordedBy` | `` "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab and the Experiments view" `` | '\`flags:setFlag\` (\`setupFlags\`), from the admin console\\'s Flags tab and the Experiments view' |
-| <a id="property-experimentexposed"></a> `experiment.exposed` | \{ `scope`: `"entity"`; `data`: \{ `experiment`: `"string"`; `variant`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An account saw a variant of an experiment for the first time: `experiment` is the flag's key, `variant` the version it was given. For an experiment `by: 'workspace'`, `entityId` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person's own activity view leaves it out, so nobody is told which version they were given; the workspace's and the administrators' views show it." ``; `recordedBy`: `` "The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment" ``; `hiddenFromOwnActivity`: `true`; \} | - |
-| `experiment.exposed.scope` | `"entity"` | `'entity'` |
-| `experiment.exposed.data` | \{ `experiment`: `"string"`; `variant`: `"string"`; \} | - |
-| `experiment.exposed.data.experiment` | `"string"` | `STRING` |
-| `experiment.exposed.data.variant` | `"string"` | `STRING` |
-| `experiment.exposed.channels` | readonly \[\] | `[]` |
-| `experiment.exposed.description` | `` "An account saw a variant of an experiment for the first time: `experiment` is the flag's key, `variant` the version it was given. For an experiment `by: 'workspace'`, `entityId` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person's own activity view leaves it out, so nobody is told which version they were given; the workspace's and the administrators' views show it." `` | 'An account saw a variant of an experiment for the first time: \`experiment\` is the flag\\'s key, \`variant\` the version it was given. For an experiment \`by: \\'workspace\\'\`, \`entityId\` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person\\'s own activity view leaves it out, so nobody is told which version they were given; the workspace\\'s and the administrators\\' views show it.' |
-| `experiment.exposed.recordedBy` | `` "The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment" `` | `` 'The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment' `` |
-| `experiment.exposed.hiddenFromOwnActivity` | `true` | `true` |
+| `flag.changed.description` | `` "An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), and `reset` that its override was removed, so it holds its default from code." `` | `` 'An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), and `reset` that its override was removed, so it holds its default from code.' `` |
+| `flag.changed.recordedBy` | `` "`flags:setFlag` (`setupFlags`), from the admin console's Flags tab" `` | '\`flags:setFlag\` (\`setupFlags\`), from the admin console\\'s Flags tab' |
 | <a id="property-announcementpublished"></a> `announcement.published` | \{ `scope`: `"account"`; `data`: \{ `announcement`: `"string"`; `broadcast`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) published an announcement: `announcement` is its id, and `broadcast` whether an email waits to go with it. Never its words." ``; `recordedBy`: `` "`email:publishAnnouncement` (`setupEmail`), from the admin console's Announcements tab" ``; \} | - |
 | `announcement.published.scope` | `"account"` | `'account'` |
 | `announcement.published.data` | \{ `announcement`: `"string"`; `broadcast`: `"boolean"`; \} | - |

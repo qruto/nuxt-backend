@@ -64,8 +64,6 @@ export const endAnnouncement: PackagedApi['endAnnouncement'] = /* @__PURE__ */ f
 export const eraseAccountData: PackagedApi['eraseAccountData'] = /* @__PURE__ */ forward('account', 'eraseAccountData', 'action', 'internal')
 /** `backend:exportAccountData`: a public action of account. */
 export const exportAccountData: PackagedApi['exportAccountData'] = /* @__PURE__ */ forward('account', 'exportAccountData', 'action', 'public')
-/** `backend:exposeExperiment`: a public mutation of flags. */
-export const exposeExperiment: PackagedApi['exposeExperiment'] = /* @__PURE__ */ forward('flags', 'exposeExperiment', 'mutation', 'public')
 /** `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. */
 export const flagCrime: PackagedApi['flagCrime'] = /* @__PURE__ */ forward('admin', 'flagCrime', 'mutation', 'public', 'admin.reports')
 /** `backend:generateCheckoutLink`: a public action of billing, with the `billing` key. */
@@ -116,8 +114,6 @@ export const getEmailLink: PackagedApi['getEmailLink'] = /* @__PURE__ */ forward
 export const getEmailPreferences: PackagedApi['getEmailPreferences'] = /* @__PURE__ */ forward('email', 'getEmailPreferences', 'query', 'public')
 /** `backend:getEmailStatus`: a public query of email. */
 export const getEmailStatus: PackagedApi['getEmailStatus'] = /* @__PURE__ */ forward('email', 'getEmailStatus', 'query', 'public')
-/** `backend:getExperiments`: a public query of flags. */
-export const getExperiments: PackagedApi['getExperiments'] = /* @__PURE__ */ forward('flags', 'getExperiments', 'query', 'public')
 /** `backend:getFeatures`: a public query of billing, with the `billing` key. */
 export const getFeatures: PackagedApi['getFeatures'] = /* @__PURE__ */ forward('billing', 'getFeatures', 'query', 'public', 'billing')
 /** `backend:getFileUrl`: a public query of storage. */

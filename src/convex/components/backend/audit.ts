@@ -7,7 +7,7 @@ import { administratorActs, ERASED_PREFIX, nameReader, partyOf } from './parties
 import { vEventRow } from './schema.js'
 import { vAuditPage } from '../../events/validators.js'
 import { backendError } from '../../core/errors.js'
-import { deriveDeliveries, eventProblem, HIDDEN_FROM_OWN_ACTIVITY } from '../../events/catalog.js'
+import { deriveDeliveries, eventProblem } from '../../events/catalog.js'
 import { logBackend } from '../../core/log.js'
 import type { NotificationPlan } from '../../email/notifications/rules.js'
 import { notifyEvent } from './notifications.js'
@@ -74,7 +74,7 @@ export const record = mutation({
     if (event.type.startsWith('billing.')) {
       await beside(() => onLifecycleSignal(ctx, { type: event.type, ...(event.entityId ? { entityId: event.entityId } : {}), ...(event.data ? { data: event.data } : {}) }), error => logBackend('warn', 'email.lifecycle_failed', `The lifecycle flows did not hear of ${event.type} ${id}; the event is recorded.`, error))
     }
-    // The growth funnel and the experiments count it.
+    // The growth funnel counts it.
     await beside(() => countEvent(ctx, recorded, { ...(activation ? { activation } : {}), ...(forward ? { forward } : {}) }), error => logBackend('warn', 'funnel.count_failed', `The growth funnel did not count ${event.type} ${id}; the event is recorded.`, error))
     if (forward) {
       await beside(() => ctx.scheduler.runAfter(0, forward as FunctionHandle<'action'>, { event: recorded }), error => logBackend('warn', 'audit.forward_failed', `The app's onEvent action could not be scheduled for ${event.type} ${id}; the event is recorded.`, error))
@@ -133,12 +133,13 @@ function rowsOf(ctx: QueryCtx, view: View, after: Cursor | null) {
     : view.kind === 'workspace'
       ? events.withIndex('entityId_at', q => range(q.eq('entityId', view.workspaceId) as never) as never)
       : events.withIndex('at', q => range(q as never) as never)
-  // A person's own view leaves out what would tell them which test cohort they are in.
-  // No index holds the type beside the subject and the time; the hidden kinds are
-  // rare (an exposure is once per person and experiment), so few rows are skipped.
+  // A person's own view leaves out 0.6's `experiment.exposed` rows, which would tell them
+  // which test cohort they were in, until the 0.7.0 migration `exposureEvents` has deleted
+  // them. No index holds the type beside the subject and the time; they are rare (once per
+  // person and experiment), so few rows are skipped. Removed in 0.8.
   const shown = (query: ReturnType<typeof scoped>) => view.kind === 'subject'
     // eslint-disable-next-line @convex-dev/no-filter-in-query
-    ? query.order('desc').filter(q => q.and(...HIDDEN_FROM_OWN_ACTIVITY.map(type => q.neq(q.field('type'), type))))
+    ? query.order('desc').filter(q => q.neq(q.field('type'), 'experiment.exposed'))
     : query.order('desc')
   if (!after) return [shown(scoped(q => q))]
   return [

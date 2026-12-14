@@ -261,8 +261,6 @@ const ROWS = {
   // switch, which changes the app for everyone.
   'billing:refundOrder': STEP_UP,
   'flags:setFlag': STEP_UP,
-  // An experiment's exposure: recorded for the person on their first read, never for a visit, which reads the variant only.
-  'flags:exposeExperiment': VISIT,
   // The preference center's choices are the account's own; the links in an
   // email carry a signed token instead of a sign-in, and a visit may follow them.
   // Spends `write` joining a topic; leaving one is a way out and spends nothing.

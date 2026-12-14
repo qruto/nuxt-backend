@@ -21,9 +21,6 @@ let backend: BackendMock
 const values = (flags: Record<string, boolean>, maintenance: FlagValues['maintenance'] = null): FlagValues => ({
   flags: { pause_signups: false, pause_checkout: false, pause_ai: false, maintenance: maintenance !== null, ...flags },
   maintenance,
-  variants: {},
-  running: [],
-  discounts: {},
 })
 
 /** A page that shows one thing behind a flag, and another without it. */

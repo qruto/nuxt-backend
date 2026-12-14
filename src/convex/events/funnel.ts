@@ -1,11 +1,10 @@
 import { isBackendEventType } from './catalog.js'
 
-// The growth funnel's and the experiments' rules, runtime-neutral (no Vue,
-// no Convex runtime): the steps and the dimensions a step is broken down
-// by, the week a moment falls in, an answer to "How did you hear about
-// us?", and the arithmetic the admin console reads results with (a 95%
-// interval per rate, and a verdict that names a winner only when the data
-// says so). The component counts with these; the admin views read them.
+// The growth funnel's rules, runtime-neutral (no Vue, no Convex runtime):
+// the steps and the dimensions a step is broken down by, the week a moment
+// falls in, an answer to "How did you hear about us?", and which event kinds
+// the path records. The component counts with these; the admin views read
+// them.
 
 /** One step of the funnel. */
 export type FunnelStep = 'waitlist' | 'admitted' | 'signup' | 'activation' | 'trial' | 'paid'
@@ -102,138 +101,12 @@ export function isSourceAnswer(answer: string): boolean {
   return ANSWER.test(answer)
 }
 
-/** A rate with its 95% interval. */
-export interface RateInterval {
-  /** Conversions over exposures, 0 to 1; 0 with no exposures. */
-  rate: number
-  /** The interval's low end. */
-  low: number
-  /** The interval's high end. */
-  high: number
-}
-
-/** The z score of a two-sided 95% interval. */
-const Z95 = 1.959964
-
-/**
- * A proportion with its 95% Wilson score interval, which stays inside 0 to
- * 1 and behaves for small counts, where the normal approximation does not.
- */
-export function wilsonInterval(successes: number, trials: number): RateInterval {
-  if (trials <= 0) return { rate: 0, low: 0, high: 0 }
-  const rate = Math.min(successes, trials) / trials
-  const z2 = Z95 * Z95
-  const denominator = 1 + z2 / trials
-  const centre = (rate + z2 / (2 * trials)) / denominator
-  const margin = (Z95 * Math.sqrt((rate * (1 - rate)) / trials + z2 / (4 * trials * trials))) / denominator
-  return { rate, low: Math.max(0, centre - margin), high: Math.min(1, centre + margin) }
-}
-
-/** The fewest exposures each variant needs before the console names a leader. */
-export const EXPERIMENT_MIN_EXPOSURES = 100
-
-/**
- * What the results say, for the console:
- * - `too_few`: some variant has fewer than 100 exposures, or the experiment has no goal;
- * - `no_difference`: every interval overlaps the control's;
- * - `leading`: the `leader`'s interval is clear of the control's.
- */
-export type ExperimentVerdict = { kind: 'too_few' } | { kind: 'no_difference' } | { kind: 'leading', leader: string }
-
-/** The verdict over each variant's goal rate, the control first. */
-export function experimentVerdict(variants: ReadonlyArray<{ name: string, exposed: number, goal: RateInterval }>): ExperimentVerdict {
-  if (variants.length < 2 || variants.some(variant => variant.exposed < EXPERIMENT_MIN_EXPOSURES)) return { kind: 'too_few' }
-  const [control, ...rest] = variants
-  const clear = [control!, ...rest].filter(variant => variant === control
-    ? rest.every(other => other.goal.high < control!.goal.low)
-    : variant.goal.low > control!.goal.high)
-  if (clear.length === 0) return { kind: 'no_difference' }
-  const leader = clear.reduce((best, variant) => variant.goal.rate > best.goal.rate ? variant : best)
-  return { kind: 'leading', leader: leader.name }
-}
-
-/** Whether a guardrail is worse in a variant than in the control: its rate's interval sits above the control's rate. */
-export function guardrailWorse(variant: RateInterval, control: RateInterval): boolean {
-  return variant.low > control.rate
-}
-
-/** A variant's name: a lower-case letter, then letters, digits, `-` and `_`, at most 32 characters. */
-const VARIANT = /^[a-z][\w-]{0,31}$/
-
-/** The fewest and the most variants an experiment splits people between. */
-export const EXPERIMENT_VARIANTS_MIN = 2
-export const EXPERIMENT_VARIANTS_MAX = 4
-
-/** The most guardrails one experiment watches. */
-export const EXPERIMENT_GUARDRAILS_MAX = 8
-
 /** An app's own kind, as the event path takes one. */
 const APP_KIND = /^app(?:\.[a-z][a-z0-9_]*)+$/
 
 /** Whether `kind` is an event kind the path can record: one of the package's, or an app's own under `app.`. */
 export function isEventKind(kind: string): boolean {
   return isBackendEventType(kind) || APP_KIND.test(kind)
-}
-
-/** What an experiment declares beside its flag's default. */
-export interface ExperimentShape {
-  variants?: readonly string[]
-  weights?: readonly number[]
-  goal?: string
-  guardrails?: readonly string[]
-  discounts?: Readonly<Record<string, string>>
-}
-
-/** What is wrong with an experiment's variants and their weights, or `null`. */
-function variantsProblem(variants: readonly string[], weights: readonly number[] | undefined): string | null {
-  if (!Array.isArray(variants) || variants.length < EXPERIMENT_VARIANTS_MIN || variants.length > EXPERIMENT_VARIANTS_MAX) return `declares ${EXPERIMENT_VARIANTS_MIN} to ${EXPERIMENT_VARIANTS_MAX} \`variants\`, the control first`
-  if (variants.some(name => typeof name !== 'string' || !VARIANT.test(name))) return 'names each variant with a lower-case letter, then letters, digits, `-` and `_`'
-  if (new Set(variants).size !== variants.length) return 'names each variant once'
-  const badWeight = (weight: unknown) => typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0
-  if (weights !== undefined && (!Array.isArray(weights) || weights.length !== variants.length || weights.some(badWeight))) return 'gives `weights` one positive number per variant'
-  return null
-}
-
-/** What is wrong with the kinds an experiment counts, or `null`. */
-function kindsProblem(goal: string | undefined, guardrails: readonly string[] | undefined): string | null {
-  if (goal !== undefined && !isEventKind(goal)) return `has \`goal\` ${goal}, which is no event kind: one of the package's, or one of yours under \`app.\``
-  if (guardrails === undefined) return null
-  if (!Array.isArray(guardrails) || guardrails.length > EXPERIMENT_GUARDRAILS_MAX) return `watches at most ${EXPERIMENT_GUARDRAILS_MAX} \`guardrails\``
-  const unknown = guardrails.find(kind => typeof kind !== 'string' || !isEventKind(kind))
-  return unknown === undefined ? null : `has guardrail ${String(unknown)}, which is no event kind`
-}
-
-/** What is wrong with a price test's discounts, or `null`: each from a variant that is not the control. */
-function discountsProblem(variants: readonly string[], discounts: Readonly<Record<string, string>> | undefined): string | null {
-  const entry = Object.entries(discounts ?? {}).find(([variant, key]) => !variants.includes(variant) || variant === variants[0] || typeof key !== 'string' || !key.trim())
-  return entry ? `maps \`discounts\` from a variant that is not the control to a catalog discount's key: ${entry[0]} is not one` : null
-}
-
-/** What is wrong with an experiment's fields, or `null`. A flag without `variants` takes none of the others. */
-export function experimentProblem(shape: ExperimentShape): string | null {
-  const { variants, weights, goal, guardrails, discounts } = shape
-  if (variants !== undefined) return variantsProblem(variants, weights) ?? kindsProblem(goal, guardrails) ?? discountsProblem(variants, discounts)
-  const extra = [weights, goal, guardrails, discounts].some(field => field !== undefined)
-  return extra ? 'takes `weights`, `goal`, `guardrails` and `discounts` only with `variants`' : null
-}
-
-/** How finely a variant split is cut: a bucket is one of this many. */
-const VARIANT_BUCKETS = 10_000
-
-/**
- * The variant a bucket (0 to 9 999) lands in, by the weights (equal when
- * none are given): the first variant whose share of the buckets, added up
- * in order, passes the bucket.
- */
-export function variantForBucket(variants: readonly string[], weights: readonly number[] | undefined, bucket: number): string {
-  const shares = weights ?? variants.map(() => 1)
-  const total = shares.reduce((sum, weight) => sum + weight, 0)
-  let edge = 0
-  for (const [index, variant] of variants.entries()) {
-    edge += (shares[index]! / total) * VARIANT_BUCKETS
-    if (bucket < edge) return variant
-  }
-  return variants.at(-1)!
 }
 
 /** One value of a dimension, with the people of each step counted under it. */

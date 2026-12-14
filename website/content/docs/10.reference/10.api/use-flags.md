@@ -22,9 +22,6 @@ Every flag's value for the caller, as `getFlags` answers it.
 | ------ | ------ | ------ |
 | <a id="flags"></a> `flags` | `Record`\<`string`, `boolean`\> | Each flag by key, the app's own and the package's: `true` while it is on for the caller. |
 | <a id="maintenance"></a> `maintenance` | \| \{ `message`: `string`; \} \| `null` | The maintenance banner while it is on, with its message (`''` for the default sentence); `null` while it is off. |
-| <a id="variants"></a> `variants` | `Record`\<`string`, `string`\> | Each experiment's variant for the caller, by key: the control while it is off for them or they are signed out, the winner once one is picked. |
-| <a id="running"></a> `running` | `string`[] | The experiments the caller is in right now (running, signed in, exposure still to be recorded or recorded), by key. |
-| <a id="discounts"></a> `discounts` | `Record`\<`string`, `string`\> | A price test's promotion for the caller, by experiment key: the catalog promotion their variant shows and applies. |
 
 ***
 
@@ -62,7 +59,6 @@ override with none holds the flag at its default.
 | <a id="plans"></a> `plans?` | `string`[] | Plan keys of the catalog it is on for: a billing entity on one of them sees it. |
 | <a id="rollout"></a> `rollout?` | `number` | The percentage of accounts (or workspaces) it is on for, 0 to 100, picked by a stable hash. |
 | <a id="message"></a> `message?` | `string` | The maintenance banner's message: the `maintenance` switch only. |
-| <a id="winner"></a> `winner?` | `string` | An experiment's winner: everyone sees this variant, and nobody is exposed any more. |
 
 ***
 

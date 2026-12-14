@@ -8,7 +8,7 @@
  * account's, never shows there: the admin's code prints in the terminal.
  *
  * What a persona has beyond its account (a plan, a credit pack, a gift, its
- * strips, an experiment, an answer) is given by the seed steps in
+ * strips, an answer) is given by the seed steps in
  * `seeds.mjs`, each claiming the persona fields it reads. A paid state costs
  * a payment, which Polar's sandbox takes at its checkout only: the kit lists
  * the purchase to make. A feature that needs someone new adds the persona
@@ -37,8 +37,6 @@
  *   (`fixtures/`) and announced through Panels' `app.strip_ready`
  *   notification; a `queued` one waits in line; `reportedBy` names the
  *   persona who reported it;
- * - `experiments`: the app's experiments (flags with variants,
- *   `backend/flags.ts`) its account is put in and exposed to;
  * - `source`: its answer to "How did you hear about us?" (`friend`,
  *   `search`, `ai-assistant`, `social`, `podcast` or `other`).
  */
@@ -86,9 +84,8 @@ export const PERSONAS = [
     label: 'Free user',
     name: 'Fern Free',
     email: 'delivered+tryfreeplanpersona@resend.dev',
-    summary: 'A personal workspace on the free plan, with its 30 credits a month: one strip. Its drawn strip has been reported. It is in the example-ideas experiment, and heard of Panels on a podcast.',
+    summary: 'A personal workspace on the free plan, with its 30 credits a month: one strip. Its drawn strip has been reported. It heard of Panels on a podcast.',
     strips: [{ idea: 'A snail enters a marathon', status: 'ready', captions: ['The snail laces up.', 'Everyone else has gone home.', 'A personal best, by a week.'], reportedBy: 'owner' }],
-    experiments: ['ideaExamples'],
     source: 'podcast',
   },
   {

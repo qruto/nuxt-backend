@@ -120,7 +120,6 @@ const ADMIN_LABELS = {
     label: 'Analytics views',
     revenue: 'Revenue',
     growth: 'Growth',
-    experiments: 'Experiments',
   },
   // The Growth view: the funnel, counted inside the deployment from the
   // event path, with each step broken down and each sign-up week's retention.
@@ -161,35 +160,6 @@ const ADMIN_LABELS = {
     // A cell of the retention table: the share still active, and how many that is.
     retained: '{rate} ({count})',
     empty: 'Nothing has been counted yet: the first sign-up starts the funnel.',
-  },
-  // The Experiments view: each flag with variants, compared on its goal.
-  experiments: {
-    empty: 'No flag declares variants yet: add `variants` and a `goal` to one in backend/flags.ts.',
-    running: 'Running',
-    stopped: 'Stopped',
-    decided: 'Showing {variant} to everyone',
-    started: 'Started {date}: {days} days, {weeks} full weeks',
-    notStarted: 'Nobody has seen it yet.',
-    goal: 'Goal: {kind}',
-    noGoal: 'No goal: it counts exposures only.',
-    variant: 'Variant',
-    control: '{variant} (control)',
-    share: 'Share',
-    exposed: 'Exposed',
-    converted: 'Reached the goal',
-    rate: 'Rate (95% interval)',
-    interval: '{rate} ({low} to {high})',
-    guardrail: 'Guardrail: {kind}',
-    worse: 'Worse than the control',
-    discount: 'Shows the promotion {discount}',
-    verdict: {
-      too_few: 'Too few people to tell: wait for at least {count} exposures per variant.',
-      no_difference: 'No clear difference yet: the intervals overlap.',
-      leading: '{variant} leads: its interval is clear of the control\'s.',
-    },
-    pick: 'Show {variant} to everyone',
-    picking: 'Saving…',
-    resume: 'Run it again',
   },
   // The Revenue view: the sums of billing's records. Amounts arrive in
   // cents and show in the reader's locale; a rate shows as a percentage.

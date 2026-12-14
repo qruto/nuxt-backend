@@ -115,7 +115,6 @@
         "endAnnouncement",
         "eraseAccountData",
         "exportAccountData",
-        "exposeExperiment",
         "flagCrime",
         "generateCheckoutLink",
         "generateCustomerPortalUrl",
@@ -141,7 +140,6 @@
         "getEmailLink",
         "getEmailPreferences",
         "getEmailStatus",
-        "getExperiments",
         "getFeatures",
         "getFileUrl",
         "getFlags",
@@ -809,9 +807,6 @@
       "types": [
         "AdminFlag",
         "BackendFlag",
-        "ExperimentResult",
-        "ExperimentVariantResult",
-        "ExperimentVerdict",
         "FlagCtx",
         "FlagDefinition",
         "FlagDefinitions",
@@ -819,10 +814,8 @@
         "FlagRolloutSubject",
         "FlagSubject",
         "FlagValues",
-        "FlagWriteCtx",
         "Flags",
-        "FlagsApi",
-        "RateInterval"
+        "FlagsApi"
       ]
     },
     "nuxt-backend/events": {
@@ -1703,8 +1696,7 @@
     "flags": [
       "getFlags",
       "listFlags",
-      "setFlag",
-      "exposeExperiment"
+      "setFlag"
     ],
     "webhooks": [
       "getWebhookDeliveries",

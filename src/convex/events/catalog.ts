@@ -50,13 +50,6 @@ export interface BackendEventDefinition {
   description: string
   /** What records it: the route or the hook, for the Events reference. */
   recordedBy: string
-  /**
-   * Left out of the person's own activity view (`listActivity`), which
-   * would otherwise tell them something about themselves they should not
-   * learn there, such as an experiment's cohort. The workspace's and the
-   * administrators' views keep it, and so does the data export.
-   */
-  hiddenFromOwnActivity?: true
 }
 
 const STRING = 'string'
@@ -215,18 +208,10 @@ export const BACKEND_EVENTS = {
   // ── Flags ─────────────────────────────────────────────────────────────
   'flag.changed': {
     scope: 'account',
-    data: { flag: STRING, enabled: 'boolean?', rollout: 'number?', targets: 'number?', reset: 'boolean?', winner: OPTIONAL_STRING },
+    data: { flag: STRING, enabled: 'boolean?', rollout: 'number?', targets: 'number?', reset: 'boolean?' },
     channels: [],
-    description: 'An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), `winner` the variant an experiment\'s flag now shows everyone, and `reset` that its override was removed, so it holds its default from code.',
-    recordedBy: '`flags:setFlag` (`setupFlags`), from the admin console\'s Flags tab and the Experiments view',
-  },
-  'experiment.exposed': {
-    scope: 'entity',
-    data: { experiment: STRING, variant: STRING },
-    channels: [],
-    description: 'An account saw a variant of an experiment for the first time: `experiment` is the flag\'s key, `variant` the version it was given. For an experiment `by: \'workspace\'`, `entityId` is the workspace the variant belongs to. Once per account (or workspace) and experiment; only exposed people count in its results. The person\'s own activity view leaves it out, so nobody is told which version they were given; the workspace\'s and the administrators\' views show it.',
-    recordedBy: 'The first `useExperiment` (`flags:exposeExperiment`) or `flags.variant` read of a running experiment',
-    hiddenFromOwnActivity: true,
+    description: 'An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), and `reset` that its override was removed, so it holds its default from code.',
+    recordedBy: '`flags:setFlag` (`setupFlags`), from the admin console\'s Flags tab',
   },
 
   // ── Announcements ─────────────────────────────────────────────────────
@@ -669,11 +654,6 @@ export const BACKEND_EVENTS = {
     recordedBy: 'An erasure (`account.forget`), once a participant used up its retries',
   },
 } as const satisfies Record<string, BackendEventDefinition>
-
-/** The kinds the person's own activity view leaves out: see `hiddenFromOwnActivity`. */
-export const HIDDEN_FROM_OWN_ACTIVITY: readonly string[] = Object.entries(BACKEND_EVENTS as Record<string, BackendEventDefinition>)
-  .filter(([, kind]) => kind.hiddenFromOwnActivity)
-  .map(([type]) => type)
 
 /** A kind the package records. */
 export type BackendEventType = keyof typeof BACKEND_EVENTS

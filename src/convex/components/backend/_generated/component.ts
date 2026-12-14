@@ -4394,7 +4394,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             plans?: Array<string>;
             rollout?: number;
             users?: Array<string>;
-            winner?: string;
             workspaces?: Array<string>;
           };
           updatedAt: number;
@@ -4413,7 +4412,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             plans?: Array<string>;
             rollout?: number;
             users?: Array<string>;
-            winner?: string;
             workspaces?: Array<string>;
           };
           updatedAt: number;
@@ -4431,7 +4429,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             plans?: Array<string>;
             rollout?: number;
             users?: Array<string>;
-            winner?: string;
             workspaces?: Array<string>;
           };
         },
@@ -4440,36 +4437,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       >;
     };
     funnel: {
-      experimentCounts: FunctionReference<
-        "query",
-        "internal",
-        { experiment: string; kinds: Array<string>; variants: Array<string> },
-        {
-          startedAt: number | null;
-          variants: Array<{
-            exposed: number;
-            kinds: Record<string, number>;
-            name: string;
-          }>;
-        },
-        Name
-      >;
-      expose: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          by: "user" | "workspace";
-          experiment: string;
-          goal?: string;
-          guardrails: Array<string>;
-          subject: string;
-          userId: string;
-          variant: string;
-          variants: Array<string>;
-        },
-        { exposed: boolean; variant: string },
-        Name
-      >;
       recordSource: FunctionReference<
         "mutation",
         "internal",

@@ -519,9 +519,6 @@
         "flag": {
           "changed": "{actor} cambió el indicador {flag}"
         },
-        "experiment": {
-          "exposed": "{actor} vio la versión {variant} de {experiment}"
-        },
         "announcement": {
           "published": "{actor} publicó un anuncio",
           "ended": "{actor} finalizó un anuncio",
@@ -718,8 +715,7 @@
       "views": {
         "label": "Vistas de analítica",
         "revenue": "Ingresos",
-        "growth": "Crecimiento",
-        "experiments": "Experimentos"
+        "growth": "Crecimiento"
       },
       "growth": {
         "window": "Mostrar",
@@ -754,34 +750,6 @@
         "weekAfter": "Semana {count}",
         "retained": "{rate} ({count})",
         "empty": "Aún no se ha contado nada: el primer registro inicia el embudo."
-      },
-      "experiments": {
-        "empty": "Ningún indicador declara variantes aún: añade `variants` y un `goal` a uno en backend/flags.ts.",
-        "running": "En curso",
-        "stopped": "Detenido",
-        "decided": "Mostrando {variant} a todo el mundo",
-        "started": "Iniciado el {date}: {days} días, {weeks} semanas completas",
-        "notStarted": "Nadie lo ha visto aún.",
-        "goal": "Objetivo: {kind}",
-        "noGoal": "Sin objetivo: solo cuenta exposiciones.",
-        "variant": "Variante",
-        "control": "{variant} (control)",
-        "share": "Proporción",
-        "exposed": "Expuestos",
-        "converted": "Alcanzaron el objetivo",
-        "rate": "Tasa (intervalo del 95%)",
-        "interval": "{rate} ({low} a {high})",
-        "guardrail": "Métrica de control: {kind}",
-        "worse": "Peor que el control",
-        "discount": "Muestra la promoción {discount}",
-        "verdict": {
-          "too_few": "Muy pocas personas para saberlo: espera al menos {count} exposiciones por variante.",
-          "no_difference": "Aún no hay una diferencia clara: los intervalos se solapan.",
-          "leading": "{variant} va por delante: su intervalo no se solapa con el del control."
-        },
-        "pick": "Mostrar {variant} a todo el mundo",
-        "picking": "Guardando…",
-        "resume": "Volver a ejecutarlo"
       },
       "revenue": {
         "window": "Mostrar",
@@ -2041,7 +2009,7 @@
           "kept": "Hasta que un administrador cambie el indicador."
         },
         "funnel": {
-          "holds": "Cómo cuenta el embudo de crecimiento a la cuenta: su semana de registro, la invitación, la primera campaña, el código de recomendación y la promoción con los que llegó, su respuesta a «¿Cómo nos conociste?» (con las palabras exactas de una respuesta «Otro»), los pasos que alcanzó y su última semana activa; y las variantes de los experimentos que vio primero.",
+          "holds": "Cómo cuenta el embudo de crecimiento a la cuenta: su semana de registro, la invitación, la primera campaña, el código de recomendación y la promoción con los que llegó, su respuesta a «¿Cómo nos conociste?» (con las palabras exactas de una respuesta «Otro»), los pasos que alcanzó y su última semana activa; y, hasta que una migración de datos de 0.7.0 las elimine, las variantes de los experimentos A/B de 0.6 que vio primero.",
           "kept": "Hasta que se suprima la cuenta."
         },
         "email": {

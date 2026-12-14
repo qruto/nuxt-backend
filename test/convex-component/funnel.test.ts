@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { DirectAggregate } from '@convex-dev/aggregate'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { type FunnelReport, weekOf } from '../../src/convex/events/funnel'
@@ -11,45 +11,19 @@ import { setupAdmin } from '#hub/admin'
 import type { AuditPage, SourceView } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
 import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
-import { defineFlags, type ExperimentResult, type FlagOverride, type FlagValues } from 'nuxt-backend/flags'
-import { setupFlags } from '#hub/flags'
 
 // The growth funnel over the mounted component: every event the app's
 // audit instance records is counted inside the deployment (sign-up,
 // activation, trial, paid, the waitlist's joins and admissions), each
 // person step broken down by invite, campaign, referral, promotion and the
-// answer to "How did you hear about us?", each sign-up week's retention,
-// and the experiments: a variant per person, its exposure on first read,
-// and its goal and guardrails counted for the variant it saw. An erasure
-// keeps every count and drops who it was.
+// answer to "How did you hear about us?", and each sign-up week's
+// retention. An erasure keeps every count and drops who it was.
 
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const audit = setupAudit(components as never, { activation: 'app.strip_published' })
 // The same app before it named its activation: an account's first `app.*` event counts.
 const unnamed = setupAudit(components as never)
 const admin = setupAdmin(components as never)
-const flags = setupFlags(components as never, {
-  flags: defineFlags({
-    pricingHeadline: {
-      default: false,
-      description: 'Pricing page headline: the plan list, or a finished strip.',
-      variants: ['plans', 'strip'],
-      goal: 'billing.subscription_created',
-      guardrails: ['billing.order_refunded'],
-    },
-    annualOffer: {
-      default: false,
-      description: 'Yearly plan at 20% off for half of new visitors.',
-      variants: ['list', 'discount20'],
-      discounts: { discount20: 'annual20' },
-      goal: 'billing.subscription_created',
-    },
-    boardsTest: { default: false, description: 'Boards for half the workspaces.', variants: ['off', 'on'], by: 'workspace', goal: 'app.board_made' },
-    tips: { default: true, description: 'The hints.' },
-  }),
-  audit,
-})
-
 /** Record any event as the caller, through the app's audit instance (the named or the unnamed one). */
 const record = mutationGeneric({
   args: { event: v.any(), unnamed: v.optional(v.boolean()) },
@@ -60,8 +34,6 @@ const recordRow = mutationGeneric({
   args: { event: v.any() },
   handler: async (ctx, { event }) => ctx.runMutation(components.backend.audit.record, { event }),
 })
-/** The app's own mutation that reads an experiment's variant on the server. */
-const reminder = mutationGeneric({ args: {}, handler: async ctx => (await flags.variant(ctx, 'pricingHeadline')) ?? null })
 /** An account's erasure, as the auth layer runs it once the account is deleted. */
 const erase = mutationGeneric({ args: { userId: v.string() }, handler: async (ctx, { userId }) => ctx.runMutation(components.backend.account.forget, { userId }) })
 
@@ -69,8 +41,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve(audit.api),
   './admin.js': () => Promise.resolve(admin.api),
-  './flags.js': () => Promise.resolve(flags.api),
-  './app.js': () => Promise.resolve({ record, recordRow, reminder, erase }),
+  './app.js': () => Promise.resolve({ record, recordRow, erase }),
 })
 type App = ReturnType<typeof testApp>
 type Caller = Awaited<ReturnType<typeof asUser>>
@@ -80,11 +51,6 @@ const getFunnel = makeFunctionReference<'query', { weeks: number, until?: number
 const getSource = makeFunctionReference<'query', Record<string, never>, SourceView | null>('audit:getSource')
 const recordSource = makeFunctionReference<'mutation', Record<string, unknown>, SourceView>('audit:recordSource')
 const listActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listActivity')
-const listAllActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listAllActivity')
-const getFlags = makeFunctionReference<'query', Record<string, never>, FlagValues>('flags:getFlags')
-const setFlag = makeFunctionReference<'mutation', { key: string, override: FlagOverride | null }, null>('flags:setFlag')
-const exposeExperiment = makeFunctionReference<'mutation', { key: string }, { variant: string } | null>('flags:exposeExperiment')
-const getExperiments = makeFunctionReference<'query', Record<string, never>, ExperimentResult[]>('flags:getExperiments')
 
 let t: App
 
@@ -316,17 +282,14 @@ describe('how people heard about the app', () => {
     expect(campaign.reduce((sum, row) => sum + row.counts.signup, 0)).toBe(28)
   })
 
-  test('hands the account its funnel row and the variants it saw in its data export', async () => {
-    const root = await asUser(t, { role: 'admin' })
+  test('hands the account its funnel row in its data export', async () => {
     const ada = await asUser(t)
     await ada.mutation(recordSource, { touch: { campaign: 'Autumn' }, answer: 'other', detail: 'A zine at the library' })
     await recordAs(ada, { type: 'app.strip_published' })
-    await root.mutation(setFlag, { key: 'pricingHeadline', override: { enabled: true } })
-    const { variant } = (await ada.mutation(exposeExperiment, { key: 'pricingHeadline' }))!
     const data = await t.query(components.backend.account.exportData, { userId: ada.userId }) as { funnel: Record<string, unknown>, experiments: unknown[] }
     expect(data.funnel).toMatchObject({ userId: ada.userId, campaign: 'autumn', answer: 'other', detail: 'A zine at the library', activatedAt: expect.any(Number), week: expect.any(Number) })
     expect(data.funnel).not.toHaveProperty('_id')
-    expect(data.experiments).toEqual([{ experiment: 'pricingHeadline', variant, at: expect.any(Number) }])
+    expect(data.experiments).toEqual([])
     const grace = await asUser(t)
     expect(await t.query(components.backend.account.exportData, { userId: grace.userId })).toMatchObject({ funnel: null, experiments: [] })
   })
@@ -337,144 +300,6 @@ describe('how people heard about the app', () => {
     const root = await asUser(t, { role: 'admin' })
     const visit = await asUser(t, { impersonatedBy: root.userId })
     expect(await refusalOf(visit.mutation(recordSource, { answer: 'friend' }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
-  })
-})
-
-describe('experiments', () => {
-  test('gives each person one variant, the control while the flag is off and signed out', async () => {
-    const people = await Promise.all(Array.from({ length: 6 }, () => asUser(t)))
-    for (const person of people) expect((await person.query(getFlags, {})).variants.pricingHeadline).toBe('plans')
-    expect((await t.query(getFlags, {})).variants).toMatchObject({ pricingHeadline: 'plans', annualOffer: 'list' })
-    const root = await asUser(t, { role: 'admin' })
-    await root.mutation(setFlag, { key: 'pricingHeadline', override: { enabled: true } })
-    const seen = new Set<string>()
-    for (const person of people) {
-      const first = await person.query(getFlags, {})
-      const second = await person.query(getFlags, {})
-      expect(first.variants.pricingHeadline).toBe(second.variants.pricingHeadline)
-      expect(first.running).toContain('pricingHeadline')
-      seen.add(first.variants.pricingHeadline!)
-    }
-    // Signed out: the control, and nothing runs.
-    expect((await t.query(getFlags, {})).variants.pricingHeadline).toBe('plans')
-    expect((await t.query(getFlags, {})).running).toEqual([])
-    expect([...seen].every(name => ['plans', 'strip'].includes(name))).toBe(true)
-  })
-
-  test('records one exposure per person, on the first read of a running experiment, the same from page and server', async () => {
-    const ada = await asUser(t)
-    const root = await asUser(t, { role: 'admin' })
-    // Off: the control, nothing recorded.
-    expect(await ada.mutation(exposeExperiment, { key: 'pricingHeadline' })).toEqual({ variant: 'plans' })
-    await root.mutation(setFlag, { key: 'pricingHeadline', override: { enabled: true } })
-    const shown = (await ada.query(getFlags, {})).variants.pricingHeadline
-    expect(await ada.mutation(exposeExperiment, { key: 'pricingHeadline' })).toEqual({ variant: shown })
-    expect(await ada.mutation(ref('mutation', 'app:reminder'), {})).toBe(shown)
-    expect(await ada.mutation(exposeExperiment, { key: 'tips' })).toBeNull()
-    // The person's own activity never names their cohort; the administrators' trail does.
-    const own = (await ada.query(listActivity, { paginationOpts: { numItems: 20, cursor: null } }))!.page
-    expect(own.filter(entry => entry.type === 'experiment.exposed')).toEqual([])
-    const all = (await root.query(listAllActivity, { paginationOpts: { numItems: 50, cursor: null } }))!.page
-    expect(all.filter(entry => entry.type === 'experiment.exposed')).toEqual([expect.objectContaining({ data: { experiment: 'pricingHeadline', variant: shown } })])
-    // An administrator's visit reads the variant and records nothing.
-    const visit = await asUser(t, { impersonatedBy: root.userId })
-    await visit.mutation(exposeExperiment, { key: 'pricingHeadline' })
-    const results = (await root.query(getExperiments, {})).find(entry => entry.key === 'pricingHeadline')!
-    expect(results.variants.reduce((sum, variant) => sum + variant.exposed, 0)).toBe(1)
-  })
-
-  test('counts the goal and guardrails for the variant each person saw first, and only after they saw it', async () => {
-    const root = await asUser(t, { role: 'admin' })
-    const ada = await asUser(t)
-    const grace = await asUser(t)
-    // Grace converts before the experiment shows her anything: it never counts.
-    await recordAs(t, { type: 'billing.subscription_created', actor: null, subjectId: null, entityId: grace.workspaceId, targetId: 'sub_g', data: { productId: 'prod_pro' } })
-    await root.mutation(setFlag, { key: 'pricingHeadline', override: { enabled: true } })
-    const { variant } = (await ada.mutation(exposeExperiment, { key: 'pricingHeadline' }))!
-    await grace.mutation(exposeExperiment, { key: 'pricingHeadline' })
-    await recordAs(t, { type: 'billing.subscription_created', actor: null, subjectId: null, entityId: ada.workspaceId, targetId: 'sub_a', data: { productId: 'prod_pro' } })
-    await recordAs(t, { type: 'billing.subscription_created', actor: null, subjectId: null, entityId: ada.workspaceId, targetId: 'sub_a2', data: { productId: 'prod_pro' } })
-    await recordAs(t, { type: 'billing.order_refunded', actor: null, subjectId: null, entityId: ada.workspaceId, targetId: 'ord_a', data: { amount: 900, currency: 'usd' } })
-    const results = (await root.query(getExperiments, {})).find(entry => entry.key === 'pricingHeadline')!
-    expect(results).toMatchObject({ running: true, winner: null, goal: 'billing.subscription_created', guardrails: ['billing.order_refunded'], verdict: { kind: 'too_few' } })
-    expect(results.startedAt).toEqual(expect.any(Number))
-    const counted = Object.fromEntries(results.variants.map(entry => [entry.name, entry]))
-    expect(counted[variant]).toMatchObject({ goal: { count: 1 }, guardrails: [expect.objectContaining({ kind: 'billing.order_refunded', count: 1 })] })
-    expect(results.variants.reduce((sum, entry) => sum + entry.exposed, 0)).toBe(2)
-    expect(results.variants.reduce((sum, entry) => sum + (entry.goal?.count ?? 0), 0)).toBe(1)
-  })
-
-  test('counts no goal for an administrator acting on a person, or visiting them', async () => {
-    const root = await asUser(t, { role: 'admin' })
-    const ada = await asUser(t)
-    await root.mutation(setFlag, { key: 'pricingHeadline', override: { enabled: true } })
-    await ada.mutation(exposeExperiment, { key: 'pricingHeadline' })
-    await recordAs(root, { type: 'billing.subscription_created', subjectId: ada.userId, targetId: 'sub_admin', data: { productId: 'prod_pro' } })
-    await t.mutation(ref('mutation', 'app:recordRow'), { event: { type: 'billing.subscription_created', actorId: ada.userId, impersonatorId: root.userId, subjectId: ada.userId, targetId: 'sub_visit', data: { productId: 'prod_pro' } } })
-    const results = (await root.query(getExperiments, {})).find(entry => entry.key === 'pricingHeadline')!
-    expect(results.variants.reduce((sum, entry) => sum + (entry.goal?.count ?? 0), 0)).toBe(0)
-    await recordAs(t, { type: 'billing.subscription_created', actor: null, subjectId: ada.userId, targetId: 'sub_own', data: { productId: 'prod_pro' } })
-    const after = (await root.query(getExperiments, {})).find(entry => entry.key === 'pricingHeadline')!
-    expect(after.variants.reduce((sum, entry) => sum + (entry.goal?.count ?? 0), 0)).toBe(1)
-  })
-
-  test('shows a winner to everyone once it is picked, and records no more exposures', async () => {
-    const root = await asUser(t, { role: 'admin' })
-    await root.mutation(setFlag, { key: 'pricingHeadline', override: { enabled: true, winner: 'strip' } })
-    const ada = await asUser(t)
-    expect((await ada.query(getFlags, {})).variants.pricingHeadline).toBe('strip')
-    expect((await ada.query(getFlags, {})).running).toEqual([])
-    await ada.mutation(exposeExperiment, { key: 'pricingHeadline' })
-    const results = (await root.query(getExperiments, {})).find(entry => entry.key === 'pricingHeadline')!
-    expect(results).toMatchObject({ running: false, winner: 'strip', override: { enabled: true, winner: 'strip' } })
-    expect(await refusalOf(root.mutation(setFlag, { key: 'pricingHeadline', override: { winner: 'banner' } }))).toMatchObject({ code: 'invalid_input', data: { field: 'winner' } })
-    expect(await refusalOf(root.mutation(setFlag, { key: 'tips', override: { winner: 'plans' } }))).toMatchObject({ code: 'invalid_input', data: { field: 'winner' } })
-  })
-
-  test('runs a price test as the promotion of the variant, for the people in it', async () => {
-    const root = await asUser(t, { role: 'admin' })
-    await root.mutation(setFlag, { key: 'annualOffer', override: { enabled: true } })
-    const people = await Promise.all(Array.from({ length: 8 }, () => asUser(t)))
-    for (const person of people) {
-      const values = await person.query(getFlags, {})
-      expect(values.discounts).toEqual(values.variants.annualOffer === 'discount20' ? { annualOffer: 'annual20' } : {})
-    }
-    const results = (await root.query(getExperiments, {})).find(entry => entry.key === 'annualOffer')!
-    expect(results.variants.map(entry => entry.discount)).toEqual([null, 'annual20'])
-  })
-
-  test('splits a workspace experiment by the workspace, its members seeing one variant', async () => {
-    const root = await asUser(t, { role: 'admin' })
-    await root.mutation(setFlag, { key: 'boardsTest', override: { enabled: true } })
-    const acme = await seedWorkspace(t, { name: 'Acme' })
-    const [ada, bob] = await Promise.all([asUser(t, { workspace: acme }), asUser(t, { workspace: acme })])
-    const variant = (await ada.query(getFlags, {})).variants.boardsTest
-    expect((await bob.query(getFlags, {})).variants.boardsTest).toBe(variant)
-    await ada.mutation(exposeExperiment, { key: 'boardsTest' })
-    await bob.mutation(exposeExperiment, { key: 'boardsTest' })
-    await recordAs(bob, { type: 'app.board_made', entityId: acme })
-    const results = (await root.query(getExperiments, {})).find(entry => entry.key === 'boardsTest')!
-    expect(results.variants.find(entry => entry.name === variant)).toMatchObject({ exposed: 1, goal: { count: 1 } })
-  })
-
-  test('the results are for administrators in person', async () => {
-    const ada = await asUser(t)
-    expect(await refusalOf(ada.query(getExperiments, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
-  })
-
-  test('an erased account\'s exposure goes, and its counts stay', async () => {
-    const root = await asUser(t, { role: 'admin' })
-    await root.mutation(setFlag, { key: 'pricingHeadline', override: { enabled: true } })
-    const ada = await asUser(t)
-    await ada.mutation(exposeExperiment, { key: 'pricingHeadline' })
-    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] })
-    await t.mutation(ref('mutation', 'app:erase'), { userId: ada.userId })
-    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
-    vi.useRealTimers()
-    // Ada's exposure is gone: the same subject is exposed afresh.
-    expect(await t.mutation(components.backend.funnel.expose, { experiment: 'pricingHeadline', subject: ada.userId, userId: ada.userId, variant: 'plans', variants: ['plans', 'strip'], by: 'user', guardrails: [] })).toEqual({ exposed: true, variant: 'plans' })
-    const results = (await root.query(getExperiments, {})).find(entry => entry.key === 'pricingHeadline')!
-    expect(results.variants.reduce((sum, entry) => sum + entry.exposed, 0)).toBe(2)
   })
 })
 

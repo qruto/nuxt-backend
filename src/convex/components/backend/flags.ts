@@ -1,4 +1,4 @@
-import { v } from 'convex/values'
+import { type Infer, v } from 'convex/values'
 import { backendError } from '../../core/errors.js'
 import { FLAG_ROWS_MAX } from '../../flags/rules.js'
 import { mutation, type MutationCtx, query } from './_generated/server.js'
@@ -15,13 +15,16 @@ import { vFlagOverride } from './schema.js'
 
 const vFlagRow = v.object({ key: v.string(), override: vFlagOverride, updatedAt: v.number() })
 
+/** A stored override as the flag functions read it: without the `winner` 0.6's experiments kept, which the `flagWinners` migration removes. */
+const overrideOf = ({ winner: _winner, ...override }: { winner?: string } & Infer<typeof vFlagOverride>): Infer<typeof vFlagOverride> => override
+
 /** Every stored override, by key order. */
 export const list = query({
   args: {},
   returns: v.array(vFlagRow),
   handler: async (ctx) => {
     const rows = await ctx.db.query('flagOverrides').withIndex('key').take(FLAG_ROWS_MAX)
-    return rows.map(({ key, override, updatedAt }) => ({ key, override, updatedAt }))
+    return rows.map(({ key, override, updatedAt }) => ({ key, override: overrideOf(override), updatedAt }))
   },
 })
 
@@ -31,7 +34,7 @@ export const get = query({
   returns: v.union(v.null(), vFlagRow),
   handler: async (ctx, { key }) => {
     const row = await ctx.db.query('flagOverrides').withIndex('key', q => q.eq('key', key)).unique()
-    return row ? { key: row.key, override: row.override, updatedAt: row.updatedAt } : null
+    return row ? { key: row.key, override: overrideOf(row.override), updatedAt: row.updatedAt } : null
   },
 })
 

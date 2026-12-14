@@ -136,7 +136,7 @@ export const LOG_CODES = {
   'notifications.push_failed': 'A push service stayed busy (429 or 5xx) through every retry: the push was not delivered to that device.',
   'notifications.push_refused': 'A push service refused a push (400 or 403): PUSH_PUBLIC_KEY and PUSH_PRIVATE_KEY may not be one pair, or not the pair the device subscribed with. Pushes stop reaching that device until it subscribes again.',
   'audit.forward_failed': 'An event was recorded, but the app\'s onEvent action could not be scheduled with it.',
-  'funnel.count_failed': 'An event was recorded, but the growth funnel or an experiment did not count it: the step, the week of activity or the goal it was is left out of the Analytics tab\'s counts. The event stands.',
+  'funnel.count_failed': 'An event was recorded, but the growth funnel did not count it: the step or the week of activity it was is left out of the Analytics tab\'s counts. The event stands.',
   'account.deletion_postponed': 'An account\'s deletion came due while it was the only owner of a workspace others belong to: it waits a day, and runs once ownership moved or the others left.',
   'account.deletion_email_unsent': 'An account\'s scheduled deletion, or its cancellation, was not announced by email: setupAccount has no email instance, the deployment has no SITE_URL, or the provider refused it. The deletion itself stands; the app shows it and the person can still cancel it.',
   'account.erasure_retried': 'A participant of an account\'s erasure failed and runs again after a wait: five tries, each wait twice the one before.',

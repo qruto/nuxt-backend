@@ -79,9 +79,6 @@ const AUDIT_LABELS = {
     flag: {
       changed: '{actor} changed the {flag} flag',
     },
-    experiment: {
-      exposed: '{actor} saw the {variant} version of {experiment}',
-    },
     announcement: {
       published: '{actor} published an announcement',
       ended: '{actor} ended an announcement',

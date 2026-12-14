@@ -52,7 +52,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `MAINTENANCE_MESSAGE_MAX` | The longest maintenance message, in characters. |
 | `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
 
-Types: `AdminFlag`, `BackendFlag`, `ExperimentResult`, `ExperimentVariantResult`, `ExperimentVerdict`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `Flags`, `FlagsApi`, `FlagSubject`, `FlagValues`, `FlagWriteCtx`, `RateInterval`.
+Types: `AdminFlag`, `BackendFlag`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `Flags`, `FlagsApi`, `FlagSubject`, `FlagValues`.
 
 ### `nuxt-backend/test`
 
@@ -216,5 +216,5 @@ Run the developer MCP server for your coding agent over stdio: the project's sta
 
 The composables call these functions by name; keep them exported from the scaffolded files.
 
-- `backend/flags.ts`: `getFlags`, `listFlags`, `setFlag`, `exposeExperiment`
+- `backend/flags.ts`: `getFlags`, `listFlags`, `setFlag`
 - `backend/webhooks.ts`: `getWebhookDeliveries`, `replayWebhookDelivery`
