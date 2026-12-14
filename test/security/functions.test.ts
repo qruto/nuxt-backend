@@ -213,7 +213,9 @@ describe('the exemptions', () => {
 // The `write` limit is on by default: the scaffold's instance has the rate
 // limiter, so the static mark above is spent, not only declared. Its bucket
 // holds 60 at once (DEFAULT_LIMITS.write): the 61st write in a burst is
-// refused, the same account's next read is not.
+// refused, the same account's next read is not. The clock stands still for
+// the burst: the bucket refills 2 a second, so a slow run would otherwise
+// get a 62nd write in.
 describe('the scaffold\'s `write` limit (S12)', () => {
   const app = defineBackendTestApp(defineSchema({}), {
     ...scaffoldModules,
@@ -228,8 +230,15 @@ describe('the scaffold\'s `write` limit (S12)', () => {
     const update = makeFunctionReference<'mutation'>('backend:updateProfile') as FunctionReference<'mutation'>
     let refusal: ReturnType<typeof getBackendError> = null
     let made = 0
-    for (; made < 70 && !refusal; made++) {
-      refusal = await user.mutation(update, { name: `Burst ${made}` }).then(() => null, (error: unknown) => getBackendError(error))
+    // convex-test reads a transaction's time from the test's clock, fake Date included.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      for (; made < 70 && !refusal; made++) {
+        refusal = await user.mutation(update, { name: `Burst ${made}` }).then(() => null, (error: unknown) => getBackendError(error))
+      }
+    }
+    finally {
+      vi.useRealTimers()
     }
     expect(refusal?.code).toBe('rate_limited')
     expect(made).toBe(61)
