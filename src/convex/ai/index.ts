@@ -90,7 +90,7 @@ export type {
   QueueChange,
   StepJob,
   StepResult,
-} from './jobs.js'
-export { defineJobQueue, vJobEnd } from './jobs.js'
+} from './jobs/api.js'
+export { defineJobQueue, vJobEnd } from './jobs/api.js'
 export { retryable } from './job-errors.js'
 export type { AiImageModel } from './images.js'

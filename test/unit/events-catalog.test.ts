@@ -50,7 +50,7 @@ const WRITE_POINTS = [
   'src/convex/billing/passes.ts',
   'src/convex/billing/lifecycle.ts',
   'src/convex/ai/metering.ts',
-  'src/convex/ai/jobs.ts',
+  'src/convex/ai/jobs/api.ts',
   'src/convex/email/index.ts',
   'src/convex/email/suppressions.ts',
   'src/convex/email/announcements/index.ts',
