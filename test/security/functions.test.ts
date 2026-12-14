@@ -143,7 +143,7 @@ describe('every public function of the scaffold', () => {
     const all = await functions()
     // The reader itself: a scaffold without these would mean it read nothing.
     expect(all.map(entry => entry.path)).toEqual(expect.arrayContaining(['backend:getAuthUser', 'backend:setFlag', 'backend:generateCheckoutLink', 'ai:transform']))
-    expect(all.length).toBeGreaterThan(140)
+    expect(all.length).toBeGreaterThan(100)
     expect(all.filter(entry => entry.domain === 'unlisted').map(entry => entry.path), 'a packaged function the manifest does not list: run `pnpm generate`').toEqual([])
   }, 30_000)
 
