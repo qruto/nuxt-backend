@@ -4,8 +4,9 @@ import { api } from './_generated/api'
 import schema from './schema'
 
 // The strip functions on convex-test, with every component the scaffold
-// mounts and a real session for each caller. No provider is called. A new
-// workspace has no credits yet, so a strip waits for them.
+// mounts and a real session for each caller. No provider is called, and no
+// queued work runs: a new workspace's free plan has not started yet, so a
+// strip waits for its credits.
 const testApp = defineBackendTestApp(schema, import.meta.glob('./**/*.ts'))
 
 test('a strip belongs to the workspace it was made in', async () => {
@@ -20,8 +21,11 @@ test('a strip belongs to the workspace it was made in', async () => {
 test('a strip waits for credits', async () => {
   const ada = await asUser(testApp())
   const id = await ada.mutation(api.strips.create, { idea: 'A cat learns to surf' })
-  // No credits have reached the new workspace: generate is refused, and the
-  // refusal rolled the whole mutation back.
-  await expect(ada.mutation(api.strips.generate, { id })).rejects.toMatchObject({ data: { code: 'not_ready' } })
-  expect(await ada.query(api.strips.get, { id })).toMatchObject({ status: 'draft' })
+  // The new workspace's free-plan credits have not landed yet: its start is
+  // queued, and the test runs no queued work. The strip joins the line
+  // holding nothing, and its job takes the credits when its turn comes.
+  await ada.mutation(api.strips.generate, { id })
+  const strip = await ada.query(api.strips.get, { id })
+  expect(strip).toMatchObject({ status: 'queued', jobId: expect.any(String) })
+  expect(await ada.query(api.jobs.getJob, { jobId: strip!.jobId! })).toMatchObject({ status: 'queued', charged: 0 })
 })
