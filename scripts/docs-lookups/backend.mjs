@@ -325,7 +325,7 @@ const RETENTION = [
   ['src/convex/email/sandbox-inbox.ts', 'SANDBOX_INBOX_LIMIT', 'Dev inbox read', value => `${value} messages`],
   ['src/convex/ai/context.ts', 'DEFAULT_STREAM_TIMEOUT_MS', 'Metered stream reservation', duration],
   ['src/convex/components/backend/billing.ts', 'PENDING_SPEND_TTL_MS', 'Credit reservation', duration],
-  ['src/convex/ai/jobs.ts', 'HOLD_MS', 'Queued job credit hold', value => `until the job starts, ${duration(value)} at most`],
+  ['src/convex/ai/jobs/queue.ts', 'HOLD_MS', 'Queued job credit hold', value => `until the job starts, ${duration(value)} at most`],
   ['src/convex/billing/checkout.ts', 'DISCOUNT_CODE_REFUSALS', 'Refused discount codes', value => `${value.max} per ${duration(value.windowMs).replace(/^1 /, '')}, per billing entity`],
   ['src/convex/billing/customers.ts', 'TRIAL_HOLD_MS', 'Trial hold', duration],
   ['src/convex/billing/purchase.ts', 'MAX_TRIAL_DAYS', 'Longest trial', value => `${value} days`],

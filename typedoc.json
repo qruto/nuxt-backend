@@ -94,7 +94,7 @@
     "src/convex/access/waitlist/index.ts:SetupWaitlistOptions",
     "src/convex/core/policy.ts:PolicyGuards",
     "src/convex/ai/config.ts:SetupAiConfig",
-    "src/convex/ai/jobs.ts:JobQueueComponents",
+    "src/convex/ai/jobs/queue.ts:JobQueueComponents",
     "src/convex/ai/reports/index.ts:ReportsApi",
     "src/convex/auth/account/index.ts:AccountErasurePlan",
     "src/convex/auth/account/index.ts:AccountGate",

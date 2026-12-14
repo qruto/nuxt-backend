@@ -19,7 +19,7 @@ const HOOK_SOURCES = [
   ['access.memberTickets', 'src/convex/access/index.ts', 'MemberTicketsOptions', ''],
   ['storage.shareable', 'src/convex/data/storage.ts', 'ShareableOptions', ''],
   ['storage.acceptUpload', 'src/convex/data/storage.ts', 'AcceptUploadOptions', ''],
-  ['defineJobQueue', 'src/convex/ai/jobs.ts', 'DefineJobQueueOptions', ''],
+  ['defineJobQueue', 'src/convex/ai/jobs/queue.ts', 'DefineJobQueueOptions', ''],
   ['defineBackend', 'src/convex/server.ts', 'BackendHooks', name => `hooks: { '${name}' }`],
 ]
 
