@@ -10,6 +10,8 @@ const nuxtImportsTestAlias = fileURLToPath(new URL('./test/helpers/nuxt-imports.
 const nuxtServerTestAlias = fileURLToPath(new URL('./test/helpers/nuxt-server.ts', import.meta.url))
 // The website's `~~/shared`, for the website modules a unit test runs (its offline middleware).
 const websiteSharedAlias = fileURLToPath(new URL('./website/shared', import.meta.url))
+/** The authorization probes: in the `security` project, out of `convex-component`. */
+const SECURITY_PROBES = ['test/convex-component/authorization-probes.test.ts']
 
 export default defineConfig({
   test: {
@@ -97,6 +99,23 @@ export default defineConfig({
         test: {
           name: 'convex-component',
           include: ['test/convex-component/**/*.test.ts'],
+          // The security project's, run there once.
+          exclude: SECURITY_PROBES,
+          environment: 'edge-runtime',
+        },
+      },
+      {
+        // The security guarantees (src/guidance/invariants.ts): the
+        // enumerating invariant tests under test/security/, and the
+        // authorization probes, which call every public function as every
+        // kind of caller. `pnpm test:security` runs it after fallow's
+        // security candidates, in under a minute; `pnpm test` runs it too.
+        // The scaffold's backend runs on the build, as for convex-component.
+        tsconfig: 'tsconfig.convex.json',
+        plugins: [scaffoldBackend(), testAliases()],
+        test: {
+          name: 'security',
+          include: ['test/security/**/*.test.ts', ...SECURITY_PROBES],
           environment: 'edge-runtime',
         },
       },

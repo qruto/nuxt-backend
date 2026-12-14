@@ -29,7 +29,8 @@ pnpm run test:quality
 
 # `static` job's Security candidates step, for the same reason it is a
 # separate command there: security candidates never surface under the run
-# above.
+# above. It also runs the `security` Vitest project (the guarantees and the
+# authorization probes, ~15 s) on the build `pnpm dev:prepare` left.
 pnpm run test:security
 
 # `static` job's Manifest ranges step. Cheap, and the only check here that can

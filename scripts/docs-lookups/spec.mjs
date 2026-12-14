@@ -1,12 +1,12 @@
 /**
  * The lookups that render the next release's spec rather than today's code:
  * the import paths 0.7.0 promises (test/fixtures/upgrade/0.7.0/surface.next.json)
- * and the security invariants (test/security/invariants.ts). Each is marked
+ * and the security invariants (src/guidance/invariants.ts). Each is marked
  * `next`, so it writes into a page ahead of the code (index.mjs).
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { GROUPS, INVARIANTS, invariantStatus } from '../../test/security/invariants.ts'
+import { GROUPS, INVARIANTS, invariantStatus } from '../../src/guidance/invariants.ts'
 import { blocks, codes, table } from './markdown.mjs'
 import { root } from './source.mjs'
 

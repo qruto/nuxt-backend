@@ -197,7 +197,7 @@
     "test:e2e": "vitest --project e2e --run",
     "test:convex-component": "vitest --project convex-component --run",
     "test:quality": "fallow --fail-on-issues",
-    "test:security": "fallow security --fail-on-issues",
+    "test:security": "fallow security --fail-on-issues && vitest --project security --run",
     "gate": "node scripts/gate.mjs",
     "skills": "npx -y skills@1.7.0",
     "skills:install": "npx -y skills@1.7.0 experimental_install",
