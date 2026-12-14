@@ -4,7 +4,7 @@ import type { BillingProviderName } from './types.js'
 
 /**
  * What each provider's API can do, as values: the one source the runtime,
- * the doctor and the docs read. `getBillingAccess` returns the current
+ * the doctor and the docs read. `getBilling` returns the current
  * provider's column, and the server checks it before it calls the provider
  * (`requireCapability`, inside the package). A capability is `true` (or more than
  * `none`) only once its adapter does it and the conformance suite covers

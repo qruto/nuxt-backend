@@ -3,7 +3,7 @@ import { everyPage, type Listing, listedItems } from '../listing.js'
 import { ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, str } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, MANAGED_BY, type ProviderPage, type ProviderProduct } from '../provider.js'
-import type { Order, Refund, Subscription } from '../records.js'
+import type { Order, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
 import { polarDispute, polarEvent, polarOrder, polarOrderPaid, polarProduct, polarRefund, polarSubscription } from './read.js'
 import { verifyPolarSignature } from './webhook.js'
@@ -83,7 +83,7 @@ function productBody(product: Omit<ProviderProduct, 'id' | 'archived'>): Raw {
 export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS }: BillingProviderOptions): BillingProvider {
   const call = providerClient('polar', BASE_URLS[environment], { authorization: `Bearer ${apiKey}` }, fetchImpl, { timeoutMs })
   const id = pathSegment
-  const patchSubscription = async (operation: string, subscriptionId: string, body: Raw): Promise<Subscription> =>
+  const patchSubscription = async (operation: string, subscriptionId: string, body: Raw): Promise<ProviderSubscription> =>
     readAs(operation, polarSubscription(await call(operation, { method: 'PATCH', path: `subscriptions/${id(subscriptionId)}`, body })))
   const getOrder = async (orderId: string): Promise<Raw> => await call<Raw>('order read', { method: 'GET', path: `orders/${id(orderId)}` }) ?? {}
 

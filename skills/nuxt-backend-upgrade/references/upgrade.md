@@ -30,6 +30,7 @@ agent files and skills.
 | `backendTestAliases` | `backendVitest` |
 | `defineBillingCatalog` | `defineCatalog` |
 | `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` |
+| `NeutralSubscription` | `ProviderSubscription` |
 | `formatBillingAmount()` | `formatMoney` |
 | `useBackendPagePath()` | `usePagePath` |
 | `useAdmin()` | `useAdminDirectory()` |
@@ -108,6 +109,8 @@ agent files and skills.
 | `api.flags.exposeExperiment` | — | removed | A/B experiments are cut |
 | `api.flags.getExperiments` | — | removed | A/B experiments are cut |
 | `defineBillingCatalog` | `defineCatalog` | renamed |  |
+| `Billing` | `Billing` | reshaped | names what `getBilling` reads; the domain object, 0.6's `Billing`, is `Backend['billing']` |
+| `CurrentSubscriptions` | `Billing` | removed | folded into what `getBilling` reads |
 
 ## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
 
@@ -160,6 +163,7 @@ agent files and skills.
 | `a referrer's free months moving a paid renewal date` | — | removed | a reward of `{ months }` is a plan pass on every provider: of the reward's `plan`, or the one plan with `gift`. A referrer holding a pass, or on a paid plan, waits for the pass's end or the paid period's end, and then gets it; no renewal date moves |
 | `the log codes of a pass at the provider` | `billing.pass_cycle_failed` | removed | gone with what wrote them: `billing.pass_period_unaligned`, `billing.pass_claim_unrecorded`, `billing.gift_claim_hosted`, `billing.gift_claim_not_free`, `billing.gift_claimed_after_refund`, `billing.gift_settle_failed` and `referrals.reward_failed`; a pass whose plan and credits could not be written logs `billing.pass_cycle_failed` |
 | `the reverse trial's subscription id as the `billing.trial_pass_started` target` | — | removed | a reverse trial has no subscription at the provider: the event's `targetId` is the workspace (the billing entity) it started for, and `getCurrentSubscription` reads its pass as `pass:<giftId>` |
+| `NeutralSubscription` | `ProviderSubscription` | renamed | the record a provider adapter reads; `Subscription` is what `getBilling` answers, in catalog keys and epoch ms |
 | `settings.files` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
 | `settings.benefitsPortal` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
 | `audit.events.billing.benefit_granted` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
@@ -174,6 +178,22 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
+| `api.billing.getBillingAccess` | `api.backend.getBilling` | removed | folded into `getBilling`, the one live query `useBilling` runs; its `capabilities`, the provider's column of `BILLING_CAPABILITIES`, replace 0.6's `pause` (read `capabilities.pause === 'until-date'`) and `usageHistory` (the usage history is kept on every provider) |
+| `api.billing.getCurrentSubscription` | `api.backend.getBilling` | removed | folded into `getBilling` |
+| `api.billing.listAllSubscriptions` | `api.backend.getBilling` | removed | folded into `getBilling` |
+| `api.billing.getConfiguredProducts` | `api.backend.getBilling` | removed | the catalog is `getPricing`'s, by key; `getBilling` names the plan held by its key, never a provider id |
+| `api.billing.generateCheckoutLink` | `api.backend.createCheckout` | renamed | takes one catalog item, `{ plan, interval }` or `{ pack }`, in place of `productIds`; a second call returns the open checkout |
+| `api.billing.giftCheckout` | `api.backend.createGiftCheckout` | renamed |  |
+| `api.billing.generateCustomerPortalUrl` | `api.backend.createPortal` | renamed |  |
+| `api.billing.updateSubscription` | `api.backend.changePlan` | renamed | takes `{ plan, interval }` in place of `productId` |
+| `api.billing.cancelPendingChange` | `api.backend.cancelPlanChange` | renamed |  |
+| `api.billing.getOrders` | `api.backend.listOrders` | renamed |  |
+| `api.billing.getUsageHistory` | `api.backend.listUsageEvents` | renamed | reads the credit ledger on every provider |
+| `api.billing.getReceivedGifts` | `api.backend.listGifts` | renamed | one list for both directions: `listGifts({ direction: 'received' })` |
+| `api.billing.getSentGifts` | `api.backend.listGifts` | renamed | one list for both directions: `listGifts({ direction: 'sent' })` |
+| `api.billing.getBillingConsole` | `api.backend.getAdminBilling` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.billing.getRevenue` | `api.backend.getAdminRevenue` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `CheckoutOptions.productIds` | `CheckoutOptions.plan` | reshaped | a checkout sells one catalog item: `{ plan, interval }` (the monthly price when `interval` is left out) or `{ pack }`; a provider id is refused |
 | `cancelJob` | `cancelJob` | reshaped | refuses an administrator visiting the account (`forbidden`, reason `impersonating`): cancelling forfeits what a running job was charged |
 | `meteredAction` | `meteredAction` | reshaped | takes `{ args, returns, handler }`: `returns` is required, as on the `user`, `member` and `admin` builders: Convex checks every answer against it |
 | `FunctionDeclaration` | `FunctionDeclaration` | reshaped | drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can. The builders it declares for take `{ args, returns, handler }`, `returns` required by type (`FunctionBuilder`) |

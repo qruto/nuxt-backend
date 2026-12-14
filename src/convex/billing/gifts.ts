@@ -1,4 +1,4 @@
-import { actionGeneric, type Auth, createFunctionHandle, type FunctionReference, makeFunctionReference, queryGeneric, type Scheduler } from 'convex/server'
+import { actionGeneric, type Auth, createFunctionHandle, type FunctionReference, type GenericDataModel, type GenericQueryCtx, makeFunctionReference, queryGeneric, type Scheduler } from 'convex/server'
 import { v } from 'convex/values'
 import { BILLING_MANAGER_ROLES, RUN_GIFT_SWEEP_FUNCTION } from '../core/constants.js'
 import { hasAnyRole } from '../core/policy.js'
@@ -136,7 +136,7 @@ export function createGifts(
     const { count, oldest } = await giftsBought(ctx, purchaserUserId)
     if (count < limit.max) return
     const retryAfter = oldest === null ? undefined : Math.max(0, oldest + windowMs - Date.now())
-    throw backendError('rate_limited', { limit: 'gifts', retryAfter }, `[nuxt-backend] giftCheckout: at most ${limit.max} gifts in ${limit.days} days — try again later.`)
+    throw backendError('rate_limited', { limit: 'gifts', retryAfter }, `[nuxt-backend] createGiftCheckout: at most ${limit.max} gifts in ${limit.days} days — try again later.`)
   }
 
   /**
@@ -183,7 +183,7 @@ export function createGifts(
   const requireRecipient = (typed: string, purchaserEmail: string): string => {
     const recipientEmail = normalizeEmail(typed)
     if (!recipientEmail || !recipientEmail.includes('@')) {
-      throw backendError('invalid_input', { field: 'recipientEmail' }, '[nuxt-backend] giftCheckout: a valid recipient email is required.')
+      throw backendError('invalid_input', { field: 'recipientEmail' }, '[nuxt-backend] createGiftCheckout: a valid recipient email is required.')
     }
     if (recipientEmail === purchaserEmail) {
       throw backendError('forbidden', { reason: 'gift_refused', message: OWN_ADDRESS }, OWN_ADDRESS)
@@ -198,10 +198,10 @@ export function createGifts(
    */
   const requireGiftItem = async (ctx: RunQueryCtx, args: { pack?: string, plan?: string, months?: number }): Promise<{ productId: string, giftProductId: string }> => {
     if ((args.pack === undefined) === (args.plan === undefined)) {
-      throw backendError('invalid_input', { field: args.plan === undefined ? 'pack' : 'plan' }, '[nuxt-backend] giftCheckout: name the gift: a credit pack by `pack`, or a plan by `plan` with its `months`.')
+      throw backendError('invalid_input', { field: args.plan === undefined ? 'pack' : 'plan' }, '[nuxt-backend] createGiftCheckout: name the gift: a credit pack by `pack`, or a plan by `plan` with its `months`.')
     }
     if ((args.months === undefined) !== (args.plan === undefined)) {
-      throw backendError('invalid_input', { field: 'months' }, '[nuxt-backend] giftCheckout: `months` goes with a `plan` (a plan pass), and a plan needs its `months`.')
+      throw backendError('invalid_input', { field: 'months' }, '[nuxt-backend] createGiftCheckout: `months` goes with a `plan` (a plan pass), and a plan needs its `months`.')
     }
     if (args.plan === undefined) {
       const productId = await requirePack(ctx, args.pack!)
@@ -224,7 +224,7 @@ export function createGifts(
    * currency of its pack or plan), else in the catalog's own. `deliverAt`
    * dates the notice for later, at most a year ahead.
    */
-  const giftCheckout = actionGeneric({
+  const createGiftCheckout = actionGeneric({
     args: {
       pack: v.optional(v.string()),
       plan: v.optional(v.string()),
@@ -238,7 +238,7 @@ export function createGifts(
       currency: v.optional(v.string()),
     },
     handler: async (ctx, args) => {
-      const purchaser = await giftCaller(ctx, 'giftCheckout', GIFT_ACCESS.buy, account)
+      const purchaser = await giftCaller(ctx, 'createGiftCheckout', GIFT_ACCESS.buy, account)
       await refusePaused(paused, ctx, 'checkout')
       requireLaunched('gift checkout')
       ledgerGifts.requireSupported(args)
@@ -255,7 +255,7 @@ export function createGifts(
       await throttle(ctx, purchaser.userId, 'gift checkouts')
       const item = await requireGiftItem(ctx, args)
       const currency = await requireCurrency(ctx, args.currency, [item.giftProductId])
-      const entityId = await ownEntity(ctx, purchaser.userId, 'giftCheckout', GIFT_ACCESS.buy)
+      const entityId = await ownEntity(ctx, purchaser.userId, 'createGiftCheckout', GIFT_ACCESS.buy)
       await requireGiftAllowance(ctx, purchaser.userId)
       await askCanGift(ctx, { recipientEmail, purchaserUserId: purchaser.userId, purchaserEntityId: entityId })
       // A gift whose email the deployment cannot deliver is refused before
@@ -264,7 +264,7 @@ export function createGifts(
       const unsendable = undeliverableReason(recipientEmail)
       if (unsendable) {
         logBackend('warn', 'email.undeliverable', `A gift checkout was refused: ${UNDELIVERABLE_CAUSES[unsendable]}`)
-        throw backendError('unavailable', { service: 'email', reason: unsendable === 'test-mode' ? 'test_mode' : 'unconfigured' }, '[nuxt-backend] giftCheckout: the gift email to this recipient would not arrive.')
+        throw backendError('unavailable', { service: 'email', reason: unsendable === 'test-mode' ? 'test_mode' : 'unconfigured' }, '[nuxt-backend] createGiftCheckout: the gift email to this recipient would not arrive.')
       }
       await requireAddressAllowance(ctx, recipientEmail)
       const profile = await profileOf(ctx, entityId)
@@ -338,34 +338,31 @@ export function createGifts(
    * purchaser's email or a billing id. `null` for a caller with no verified
    * email.
    */
-  const getReceivedGifts = queryGeneric({
-    args: {},
-    handler: async (ctx) => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) return null
-      const claims = identity as unknown as Record<string, unknown>
-      const email = typeof claims.email === 'string' && claims.emailVerified === true ? claims.email.toLowerCase() : null
-      if (!email) return null
-      // A banned or deleted account receives nothing, whatever its token says.
-      const stored = await account(ctx, identity.subject)
-      if (!stored || stored.banned) return null
-      const rows = await ctx.runQuery(gifts.listByEmail, { email })
-      return rows.map(gift => ({
-        id: gift.id,
-        purchaserName: giftSenderName(gift.purchaserName),
-        pack: gift.pack,
-        plan: gift.plan,
-        months: gift.months,
-        productIds: gift.productIds,
-        message: gift.message,
-        status: gift.status,
-        createdAt: gift.createdAt,
-        paidAt: gift.paidAt,
-        deliveredAt: gift.deliveredAt,
-        claimedAt: gift.claimedAt,
-      }))
-    },
-  })
+  const receivedGifts = async (ctx: GenericQueryCtx<GenericDataModel>) => {
+    const identity = await ctx.auth.getUserIdentity()
+    if (!identity) return null
+    const claims = identity as unknown as Record<string, unknown>
+    const email = typeof claims.email === 'string' && claims.emailVerified === true ? claims.email.toLowerCase() : null
+    if (!email) return null
+    // A banned or deleted account receives nothing, whatever its token says.
+    const stored = await account(ctx, identity.subject)
+    if (!stored || stored.banned) return null
+    const rows = await ctx.runQuery(gifts.listByEmail, { email })
+    return rows.map(gift => ({
+      id: gift.id,
+      purchaserName: giftSenderName(gift.purchaserName),
+      pack: gift.pack,
+      plan: gift.plan,
+      months: gift.months,
+      productIds: gift.productIds,
+      message: gift.message,
+      status: gift.status,
+      createdAt: gift.createdAt,
+      paidAt: gift.paidAt,
+      deliveredAt: gift.deliveredAt,
+      claimedAt: gift.claimedAt,
+    }))
+  }
 
   /**
    * Whether the recipient may see and claim a gift: its notice went out, or
@@ -525,7 +522,14 @@ export function createGifts(
     await ledgerGifts.refundFailed(ctx, refund)
   }
 
-  return { giftCheckout, ledgerOrderPaid, ledgerOrderReversed, ledgerRefundFailed, claimGift, getReceivedGifts, passes, registerSweep, ...management }
+  const { sentGifts, ...managed } = management
+  /** The caller's gifts: the ones received (`direction: 'received'`), or the ones sent. */
+  const listGifts = queryGeneric({
+    args: { direction: v.union(v.literal('received'), v.literal('sent')) },
+    handler: (ctx, { direction }) => (direction === 'received' ? receivedGifts(ctx) : sentGifts(ctx)),
+  })
+
+  return { createGiftCheckout, ledgerOrderPaid, ledgerOrderReversed, ledgerRefundFailed, claimGift, listGifts, passes, registerSweep, ...managed }
 }
 
 export type BillingGifts = ReturnType<typeof createGifts>

@@ -1,9 +1,11 @@
 import { computed, getCurrentInstance, onMounted, ref, toValue, watch, type Ref } from 'vue'
-import { useAction } from 'nuxt-convex-module/client'
+import { useAction, useConvex } from 'nuxt-convex-module/client'
 import { VISITOR_IP_ROUTE } from '../../../convex/core/constants.js'
 import { openUrl } from '../../core/utils/open-url'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
+import type { Pricing } from '../../../convex/billing/types/records.js'
+import { catalogItemOf } from '../utils/catalog-keys'
 import type { BillingApi, BillingPage, CheckoutOptions, GiftOptions, PageFetcher, ProviderPager, ProviderPagerOptions } from './use-billing'
 
 // The round trips to the billing provider that more than one composable
@@ -55,21 +57,39 @@ async function visitorIp(): Promise<string | undefined> {
 }
 
 /**
+ * The catalog item a product id sells, read from the catalog (`getPricing`):
+ * what `createCheckout` and `changePlan` take. STOPGAP until PR 7, whose
+ * `useBilling` takes catalog keys itself.
+ */
+export function createCatalogItems(billing: BillingApi, pricing?: () => Pricing | null | undefined) {
+  const convex = import.meta.client ? useConvex() : null
+  return async (productId: string) => {
+    const read = pricing?.() ?? (billing.getPricing && convex ? await convex.query(billing.getPricing, {}) : null)
+    const item = catalogItemOf(read, productId)
+    if (!item) throw new Error(`[nuxt-backend] Billing: \`${productId.slice(0, 100)}\` is no product of the catalog.`)
+    return item
+  }
+}
+
+/**
  * Build a `checkout(productIds, options)` action over a billing namespace —
  * shared by {@link useBilling} (subscriptions) and
  * {@link "runtime/billing/composables/use-credits"!useCredits} (top-ups),
  * since a credit-pack top-up is just a checkout for a one-time product. Must be
  * called during component setup (it sets up the underlying action).
  */
-export function createCheckout(billing: BillingApi) {
-  const runCheckout = billing.generateCheckoutLink ? useAction(billing.generateCheckoutLink) : null
+export function createCheckout(billing: BillingApi, pricing?: () => Pricing | null | undefined) {
+  const runCheckout = billing.createCheckout ? useAction(billing.createCheckout) : null
+  const itemOf = createCatalogItems(billing, pricing)
   const origin = usePageOrigin()
   return async (productIds: string | string[], opts: CheckoutOptions = {}): Promise<string> => {
     if (!runCheckout) notConfigured('checkout')
     const successUrl = opts.successUrl ?? (typeof window !== 'undefined' ? window.location.href : '')
     const customerIpAddress = await visitorIp()
+    // The server sells one catalog item: the first product named.
+    const item = await itemOf(Array.isArray(productIds) ? productIds[0] ?? '' : productIds)
     const { url } = await runCheckout({
-      productIds: Array.isArray(productIds) ? productIds : [productIds],
+      ...item,
       origin,
       successUrl,
       subscriptionId: opts.subscriptionId,
@@ -226,7 +246,7 @@ export function createProviderPager<Item>(
  * called during component setup.
  */
 export function createGiftCheckout(billing: BillingApi) {
-  const runGiftCheckout = billing.giftCheckout ? useAction(billing.giftCheckout) : null
+  const runGiftCheckout = billing.createGiftCheckout ? useAction(billing.createGiftCheckout) : null
   const origin = usePageOrigin()
   return async (item: string, opts: GiftOptions & { recipientEmail: string, months?: number, deliverAt?: Date | number }): Promise<string> => {
     if (!runGiftCheckout) notConfigured('gift')

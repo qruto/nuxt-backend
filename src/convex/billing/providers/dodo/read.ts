@@ -1,6 +1,6 @@
 import { ENTITY_METADATA_KEY, loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
-import type { ProviderEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
+import type { ProviderEvent, Order, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Dodo's payloads read into the package's records. A webhook's `data` is
 // the object as the API returns it (plus `payload_type`), so one reader
@@ -73,7 +73,7 @@ function trialOf(data: Raw, createdAt: number, nextBilling: number | null): { tr
 }
 
 /** The plan change Dodo holds for a later date: at its own date, else at the next billing date. */
-function pendingChangeOf(data: Raw, nextBilling: number | null): Subscription['pendingChange'] {
+function pendingChangeOf(data: Raw, nextBilling: number | null): ProviderSubscription['pendingChange'] {
   const change = raw(data.scheduled_change)
   const productId = str(change?.product_id)
   const appliesAt = millis(change?.effective_at) ?? nextBilling
@@ -89,7 +89,7 @@ const endedAtOf = (data: Raw, createdAt: number, nextBilling: number | null): nu
  * `previous_billing_date` to `next_billing_date`; one never billed began
  * when it was made.
  */
-export function readDodoSubscription(value: unknown): Subscription | null {
+export function readDodoSubscription(value: unknown): ProviderSubscription | null {
   const data = raw(value)
   if (!data) return null
   const id = str(data.subscription_id)

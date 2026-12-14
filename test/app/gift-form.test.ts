@@ -19,7 +19,7 @@ const { default: GiftForm } = await import('../../src/runtime/billing/components
 
 // The gift form over the backend mock: a credit pack or a plan pass whose
 // lengths are the plan's gift lengths at their live prices, the recipient,
-// a note and a day, the purchaser's checkout (`giftCheckout`), a visitor
+// a note and a day, the purchaser's checkout (`createGiftCheckout`), a visitor
 // signed in and brought back with the choice kept, and the return from a
 // paid checkout (`?sent=1`).
 
@@ -57,8 +57,8 @@ const PRICING: Pricing = {
 }
 
 function backend(signedIn = true): BackendMock {
-  const mock = createBackendMock({ ...(signedIn ? { user: {} } : {}), queries: { 'billing:getPricing': PRICING, 'billing:getReceivedGifts': [], 'billing:getSentGifts': [] } })
-  mock.stub('billing:giftCheckout', () => ({ url: 'https://checkout.example.com/gift' }))
+  const mock = createBackendMock({ ...(signedIn ? { user: {} } : {}), queries: { 'billing:getPricing': PRICING, 'billing:listGifts': [] } })
+  mock.stub('billing:createGiftCheckout', () => ({ url: 'https://checkout.example.com/gift' }))
   return mock
 }
 
@@ -127,7 +127,7 @@ describe('useGiftForm', () => {
     gift.message.value = '  Happy reading!  '
     gift.deliverOn.value = '2099-12-24'
     await expect(gift.send()).resolves.toBe(true)
-    expect(mock.callsTo('billing:giftCheckout')).toEqual([expect.objectContaining({
+    expect(mock.callsTo('billing:createGiftCheckout')).toEqual([expect.objectContaining({
       plan: 'pro',
       months: 3,
       recipientEmail: 'friend@example.com',
@@ -146,12 +146,12 @@ describe('useGiftForm', () => {
     gift.months.value = 12
     await expect(gift.send()).resolves.toBe(false)
     await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe(`/login?redirect=${encodeURIComponent('/gifts?plan=pro&months=12')}`))
-    expect(mock.callsTo('billing:giftCheckout')).toEqual([])
+    expect(mock.callsTo('billing:createGiftCheckout')).toEqual([])
   })
 
   it('keeps a refusal in `error`, naming its field, and never rejects', async () => {
     const mock = backend()
-    mock.fail('billing:giftCheckout', backendError('invalid_input', { field: 'recipientEmail' }, 'Not that address.'))
+    mock.fail('billing:createGiftCheckout', backendError('invalid_input', { field: 'recipientEmail' }, 'Not that address.'))
     const gift = await form()
     gift.recipientEmail.value = 'me@example.com'
     await expect(gift.send()).resolves.toBe(false)
@@ -219,7 +219,7 @@ describe('useGiftForm', () => {
       gift.deliverOn.value = '2099-01-16'
       await gift.send()
       // 09:00 in Tokyo, later that day.
-      expect(mock.callsTo('billing:giftCheckout')).toEqual([expect.objectContaining({ deliverAt: Date.parse('2099-01-16T00:00:00.000Z') })])
+      expect(mock.callsTo('billing:createGiftCheckout')).toEqual([expect.objectContaining({ deliverAt: Date.parse('2099-01-16T00:00:00.000Z') })])
     })
   })
 
@@ -232,7 +232,7 @@ describe('useGiftForm', () => {
       gift.deliverOn.value = '2099-01-20'
       await gift.send()
       // 09:00 in Honolulu on the 20th, not 09:00 UTC, which is 23:00 there on the 19th.
-      expect(mock.callsTo('billing:giftCheckout')).toEqual([expect.objectContaining({ deliverAt: Date.parse('2099-01-20T19:00:00.000Z') })])
+      expect(mock.callsTo('billing:createGiftCheckout')).toEqual([expect.objectContaining({ deliverAt: Date.parse('2099-01-20T19:00:00.000Z') })])
     })
   })
 
@@ -274,7 +274,7 @@ describe('<GiftForm>', () => {
 
   it('marks the field a refusal names, described by the alert, and tells its listener', async () => {
     const mock = backend()
-    mock.fail('billing:giftCheckout', backendError('invalid_input', { field: 'recipientEmail' }, 'That address cannot receive a gift.'))
+    mock.fail('billing:createGiftCheckout', backendError('invalid_input', { field: 'recipientEmail' }, 'That address cannot receive a gift.'))
     const wrapper = await mounted()
     await part(wrapper, 'input-recipient').setValue('me@example.com')
     await part(wrapper, 'form').trigger('submit')

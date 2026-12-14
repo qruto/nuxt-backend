@@ -1,5 +1,4 @@
-import { queryGeneric } from 'convex/server'
-import { createCheckout } from './checkout.js'
+import { createCheckoutFunctions } from './checkout.js'
 import { BILLING_METERS, BILLING_TO, createBillingContext } from './context.js'
 import { createCredits } from './credits.js'
 import { createCustomers } from './customers.js'
@@ -22,20 +21,19 @@ import { createQuotas } from './quotas.js'
 import { BILLING_REWARDS, createRewards } from './rewards.js'
 import { createSubscriptions } from './subscriptions.js'
 import type { BillingComponents, SetupBillingConfig } from './types/setup.js'
-import type { Billing } from './types/surface.js'
+import type { BillingDomain } from './types/surface.js'
 import { createWelcomeCredits } from './welcome.js'
 
 // The public types live in billing/types/, one file per concern, and are
 // re-exported in declaration order. TypeDoc lists a page's symbols by
 // declaring file, then position, so those files are named to sort in the
 // order the API reference has always listed them in.
-export type { BillingRateLimiter, ProrationBehavior, ClientProrationBehavior, CancellationReason, ProviderDiscount, ProviderSubscription, RefundReason } from './types/base.js'
+export type { BillingRateLimiter, ProrationBehavior, ClientProrationBehavior, CancellationReason, ProviderDiscount, UpdatedSubscription, RefundReason } from './types/base.js'
 export type {
   SubscriptionTarget,
   UpdateSubscriptionOptions,
   CancelSubscriptionOptions,
   PauseSubscriptionOptions,
-  CurrentSubscriptions,
   OrdersOptions,
   BillingOrder,
   BillingPage,
@@ -78,9 +76,15 @@ export type {
   PricedPromotion,
   Pricing,
   QuotaUsage,
+  Billing,
+  Subscription,
+  PlanChange,
+  PlanPass,
+  CreditBalance,
+  OpenCheckout,
 } from './types/records.js'
 export type { SaveOfferTerms, BillingComponents, BillingEmail, BillingEntity, BillingAccessRule, BillingEntityCtx, BillingEventHook, BillingEvent, EntityProfile, SetupBillingConfig } from './types/setup.js'
-export type { AccountBillingErasure, AccountBillingErasureInput, AccountBillingExport, AccountBillingRecord, Billing } from './types/surface.js'
+export type { AccountBillingErasure, AccountBillingErasureInput, AccountBillingExport, AccountBillingRecord } from './types/surface.js'
 export type { BillingAudit } from './activity.js'
 export type { BillingLifecycle, CancelFlowState, CancelOutcome, BillingConsole, SaveOffer, SaveOfferRule, WithdrawalPeriod } from './types/lifecycle.js'
 export type { MeterUsage, RevenueCancellations, RevenueInterval, RevenueMetric, RevenueOptions, RevenuePeriod, RevenueReport, RevenueValues } from './types/revenue.js'
@@ -109,7 +113,7 @@ export type {
   ProviderEnvironment,
 } from './providers/index.js'
 // The records the billing pipeline keeps on every provider, as the `billing:event` hook hears them.
-export type { Order, OrderReason, PendingChange, Refund, Subscription, SubscriptionStatus } from './providers/records.js'
+export type { Order, OrderReason, PendingChange, ProviderSubscription, Refund, SubscriptionStatus } from './providers/records.js'
 export type { BillingLaunch, BillingLaunchReason } from './launch.js'
 
 // The referral program, set up in its own backend file beside billing.
@@ -142,16 +146,16 @@ export type { ReferralCaps, ReferralRewards, ReferralState, ReferralTerms, Refer
  * const billing = setupBilling(components, { email })
  *
  * export const {
- *   generateCheckoutLink, generateCustomerPortalUrl, getConfiguredProducts, getPricing, giftCheckout,
- *   getCurrentSubscription, getFeatures, getCredits, syncEntitlements,
- *   startFreePlan, resyncEntitlements, getReceivedGifts, claimGift,
+ *   getBilling, getPricing, createCheckout, createPortal, createGiftCheckout,
+ *   getFeatures, getCredits, syncEntitlements,
+ *   startFreePlan, resyncEntitlements, listGifts, claimGift,
  * } = billing.api
  * ```
  */
 export function setupBilling(
   components: BillingComponents,
   config: SetupBillingConfig,
-): Billing {
+): BillingDomain {
   // The type makes `email` required, but an import cycle hands it over as
   // `undefined` all the same: when `email.ts` is still evaluating as this
   // module reads it, its export is not set yet. Left unchecked, that
@@ -189,68 +193,59 @@ export function setupBilling(
   freePlan.hooks.queueWelcome = welcome.queue
   freePlan.hooks.reverseTrial = gifts.passes.startReverseTrial
   freePlan.hooks.welcome = welcome.run
-  const { giftCheckout, claimGift, getReceivedGifts, getSentGifts, resendGift, changeGiftRecipient, rescheduleGift, cancelGift, runGiftSweep } = gifts
+  const { createGiftCheckout, claimGift, listGifts, resendGift, changeGiftRecipient, rescheduleGift, cancelGift, runGiftSweep } = gifts
   const referralOrders = createReferralOrders(context, rewards)
   // The pipeline's route, its outbox runner, and the credit cycle the provider does not run.
   const ledgerEvents = createLedgerEvents(context, adapter, { entitlements, customers, freePlan, gifts, lifecycle, referralOrders, hook: config.hooks?.['billing:event'] })
-  const { generateCheckoutLink, checkout } = createCheckout(context, rules, customers, freePlan, catalogDiscounts, lifecycle, ledgerEvents.askCheckout)
+  const { createCheckout, checkout } = createCheckoutFunctions(context, rules, customers, freePlan, catalogDiscounts, lifecycle, ledgerEvents.askCheckout)
   const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, ledgerEvents.finishCheckout)
   freePlan.hooks.localStart = ledgerEvents.cycle
   // A resync reads the subscriptions back from the provider before the plan.
   const { resyncEntitlements } = createResync(context, entitlements, ledgerEvents.rebuildSubscriptions)
-  // The catalog's products by key, as the ids in force name them.
-  const getConfiguredProducts = queryGeneric({
-    args: {},
-    handler: async () => Object.fromEntries(Object.entries(adapter.ids.products ?? {}).map(([key, id]) => [key, adapter.products.find(row => row.id === id)])),
-  }) as unknown as Billing['api']['getConfiguredProducts']
   const { hasFeature, requireFeature, activePlans } = createFeatures(context, pricing)
   // The counts first: they are found by the grants the cache still holds.
-  const forgetBillingEntity: Billing['forgetEntity'] = async (ctx, userId) => {
+  const forgetBillingEntity: BillingDomain['forgetEntity'] = async (ctx, userId) => {
     await forgetQuotas(ctx, userId)
     await forgetEntity(ctx, userId)
   }
   const { forgetAccount, exportAccount } = createBillingErasure(context, forgetBillingEntity)
 
-  const billing: Billing = {
+  const billing: BillingDomain = {
     api: {
-      getConfiguredProducts,
+      getBilling: functions.getBilling,
       getPricing,
-      listAllSubscriptions: functions.listAllSubscriptions,
-      generateCheckoutLink,
-      generateCustomerPortalUrl: functions.generateCustomerPortalUrl,
-      giftCheckout,
-      getCurrentSubscription: functions.getCurrentSubscription,
+      createCheckout,
+      createPortal: functions.createPortal,
+      createGiftCheckout,
       getFeatures: functions.getFeatures,
       getCredits: functions.getCredits,
-      getBillingAccess: functions.getBillingAccess,
       syncEntitlements: functions.syncEntitlements,
       startFreePlan: functions.startFreePlan,
       resyncEntitlements,
-      getReceivedGifts,
+      listGifts,
       claimGift,
-      getSentGifts,
       resendGift,
       changeGiftRecipient,
       rescheduleGift,
       cancelGift,
       runGiftSweep,
       runBillingEffects: ledgerEvents.runBillingEffects,
-      getBillingConsole: functions.getBillingConsole,
-      updateSubscription: functions.updateSubscriptionFn,
+      getAdminBilling: functions.getAdminBilling,
+      changePlan: functions.changePlan,
       cancelSubscription: functions.cancelSubscriptionFn,
       getCancelFlow: functions.getCancelFlow,
       acceptSaveOffer: functions.acceptSaveOfferFn,
       getWithdrawal: functions.getWithdrawal,
       withdraw: functions.withdrawFn,
       uncancelSubscription: functions.uncancelSubscriptionFn,
-      cancelPendingChange: functions.cancelPendingChangeFn,
+      cancelPlanChange: functions.cancelPlanChange,
       pauseSubscription: functions.pauseSubscriptionFn,
       resumeSubscription: functions.resumeSubscriptionFn,
-      getOrders: functions.getOrdersFn,
+      listOrders: functions.listOrders,
       getInvoiceUrl: functions.getInvoiceUrlFn,
-      getUsageHistory: functions.getUsageHistoryFn,
+      listUsageEvents: functions.listUsageEvents,
       refundOrder: functions.refundOrderFn,
-      getRevenue: functions.getRevenueFn,
+      getAdminRevenue: functions.getAdminRevenue,
     },
     webhookHandler: ledgerEvents.webhookHandler,
     getCustomerState,

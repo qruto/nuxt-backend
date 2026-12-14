@@ -110,7 +110,7 @@ export interface WithdrawalPeriod {
 
 /**
  * The billing lifecycle's records as the admin console's Billing tab
- * reads them (`getBillingConsole`), newest first, the latest 50 of each.
+ * reads them (`getAdminBilling`), newest first, the latest 50 of each.
  * Each names the billing entity: a workspace's id, or an account's with
  * `billTo: 'user'`.
  */

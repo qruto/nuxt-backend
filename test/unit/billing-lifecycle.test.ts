@@ -32,7 +32,7 @@ const components = {
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, ref(name)])),
     gifts: Object.fromEntries(['create', 'activePass', 'get', 'trialPassTaken', 'startTrialPass', 'registerSweep'].map(name => [name, ref(`gifts.${name}`)])),
     subscriptions: Object.fromEntries(['recordOffer', 'lastOffer', 'takeOffer', 'releaseOffer', 'recordConsent', 'confirmConsent', 'purchasedAt', 'markOnce', 'recordWithdrawal', 'withdrawalOf', 'lifecycleConsole'].map(name => [name, ref(`lifecycle.${name}`)])),
-    records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
+    records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout'].map(name => [name, ref(`records.${name}`)])),
     ledger: { setPlanState: ref('ledger.setPlanState') },
     consents: { latest: ref('consents.latest') },
   },
@@ -357,7 +357,7 @@ describe('the checkout', () => {
     const billing = make({})
     const ctx = makeCtx({ 'consents.latest': { kind: 'terms', version: '2026-10-01', granted: true, at: 1 } })
 
-    await invoke(billing.api.generateCheckoutLink)(ctx, { productIds: ['prod_pro'], customerIpAddress: '203.0.113.7', ...landing })
+    await invoke(billing.api.createCheckout)(ctx, { plan: 'pro', customerIpAddress: '203.0.113.7', ...landing })
 
     expect(opened()[0]).toMatchObject({ customer_ip_address: '203.0.113.7', metadata: { openedBy: 'u1' } })
     // A location hint for Polar's session, and nothing else: no metadata, no record, no activity, no rate limit reads it.
@@ -368,7 +368,7 @@ describe('the checkout', () => {
   })
 
   it('refuses an address that is no IP, before the provider hears of it', async () => {
-    const refused = await invoke(make({}).api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_pro'], customerIpAddress: 'localhost; drop', ...landing }).catch((error: unknown) => error)
+    const refused = await invoke(make({}).api.createCheckout)(makeCtx(), { plan: 'pro', customerIpAddress: 'localhost; drop', ...landing }).catch((error: unknown) => error)
     expect(getBackendError(refused)).toMatchObject({ code: 'invalid_input', data: { field: 'customerIpAddress' } })
     expect(api.calls).toEqual([])
     expect(['203.0.113.7', '2001:db8::1', '::ffff:192.0.2.1'].every(isIpAddress)).toBe(true)
@@ -454,17 +454,17 @@ describe('the soft opt-in at checkout', () => {
   })
 
   it('tells the page to show the box while a topic takes it', async () => {
-    const access = (billing: ReturnType<typeof make>) => invoke(billing.api.getBillingAccess)(makeCtx(), {}) as Promise<{ softOptIn: boolean }>
+    const access = (billing: ReturnType<typeof make>) => invoke(billing.api.getBilling)(makeCtx(), {}) as Promise<{ softOptIn: boolean }>
     expect(await access(withTopics())).toMatchObject({ softOptIn: true })
     expect(await access(make({}))).toMatchObject({ softOptIn: false })
   })
 
   it('carries the box in the checkout\'s metadata, only where it showed, and a client may not write the key', async () => {
-    await invoke(withTopics().api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_pro'], emailOptOut: true, ...landing })
+    await invoke(withTopics().api.createCheckout)(makeCtx(), { plan: 'pro', emailOptOut: true, ...landing })
     expect(opened()[0]).toMatchObject({ metadata: { openedBy: 'u1', emailOptOut: 'true' } })
-    await invoke(withTopics().api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_pro'], ...landing })
+    await invoke(withTopics().api.createCheckout)(makeCtx(), { plan: 'pro', ...landing })
     expect(opened()[1]!.metadata).not.toHaveProperty('emailOptOut')
-    const forged = await invoke(withTopics().api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_pro'], metadata: { emailOptOut: 'false' }, ...landing }).catch((error: unknown) => error)
+    const forged = await invoke(withTopics().api.createCheckout)(makeCtx(), { plan: 'pro', metadata: { emailOptOut: 'false' }, ...landing }).catch((error: unknown) => error)
     expect(getBackendError(forged)).toMatchObject({ code: 'invalid_input' })
   })
 
@@ -499,7 +499,7 @@ describe('the Billing tab', () => {
       consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', productId: 'prod_starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, userId: 'u1', consentedAt: 30 }],
     }
     const admin = makeCtx({ 'lifecycle.lifecycleConsole': rows, 'findOne': { role: 'admin', banned: false, email: 'root@example.com' } })
-    const read = await invoke(make({}).api.getBillingConsole)(admin, { entityId: ' org_1 ' })
+    const read = await invoke(make({}).api.getAdminBilling)(admin, { entityId: ' org_1 ' })
     expect(admin.calls).toContainEqual(['ref:lifecycle.lifecycleConsole', { entityId: 'org_1' }])
     expect(read).toEqual({
       saveOffers: [{ id: 'off_1', entityId: 'org_1', subscriptionId: 'sub_1', reason: 'too_expensive', kind: 'pause', months: 2, plan: null, discount: null, madeAt: 10, acceptedAt: null }],
@@ -507,7 +507,7 @@ describe('the Billing tab', () => {
       consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, termsVersion: null, consentedAt: 30 }],
     })
     const member = makeCtx({ 'lifecycle.lifecycleConsole': rows })
-    expect(await invoke(make({}).api.getBillingConsole)(member, {})).toBeNull()
+    expect(await invoke(make({}).api.getAdminBilling)(member, {})).toBeNull()
     expect(member.calls.some(([name]) => name.includes('lifecycleConsole'))).toBe(false)
   })
 })

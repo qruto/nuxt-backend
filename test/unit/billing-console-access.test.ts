@@ -36,7 +36,7 @@ function read(claims: Record<string, unknown> | null, config: Partial<SetupBilli
     auth: { getUserIdentity: vi.fn(async () => claims) },
     runQuery: vi.fn(async (ref: unknown, _args?: unknown) => ref === lifecycleConsole ? empty : ref === 'ref:findOne' ? stored : null),
   }
-  const handler = (billing.api.getBillingConsole as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler
+  const handler = (billing.api.getAdminBilling as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<unknown> })._handler
   return { ctx, result: handler(ctx, args) }
 }
 

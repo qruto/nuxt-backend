@@ -8,7 +8,7 @@ import { everyPage } from '../../src/convex/billing/providers/listing'
 import { stripeCancellationDetails, stripeChangePhases } from '../../src/convex/billing/providers/stripe/forms'
 import { stripeDisputeOf, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from '../../src/convex/billing/providers/stripe/read'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
-import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { signingSecret } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
 import type { DeliveryStamp, EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
@@ -59,10 +59,10 @@ const list = (...data: Json[]): Json => ({ object: 'list', data, has_more: false
 const event = (type: string, object: Json, { id, at }: DeliveryStamp, from: Recorded = base.subscription): string => JSON.stringify({ ...from, id, created: seconds(at), type, data: { object } })
 
 /** The package's statuses in Stripe's words. */
-const STRIPE_WORD: Record<Subscription['status'], string> = { incomplete: 'incomplete', trialing: 'trialing', active: 'active', past_due: 'past_due', paused: 'paused', ended: 'canceled' }
+const STRIPE_WORD: Record<ProviderSubscription['status'], string> = { incomplete: 'incomplete', trialing: 'trialing', active: 'active', past_due: 'past_due', paused: 'paused', ended: 'canceled' }
 
 /** The recorded schedule holding `state`'s pending change: the running price until the period ends, then the next one. */
-function scheduleObject(state: Subscription, periodEnd: number): Json {
+function scheduleObject(state: ProviderSubscription, periodEnd: number): Json {
   const data = base.schedule.data.object
   const [running, next] = data.phases as [Json, Json]
   const phase = (from: Json, price: string, start: number, end: number): Json => ({ ...from, start_date: seconds(start), end_date: seconds(end), items: [{ ...(from.items as Json[])[0], price, plan: price }] })
@@ -81,7 +81,7 @@ function scheduleObject(state: Subscription, periodEnd: number): Json {
  * A recorded subscription in another state. `expanded`: as the API answers
  * a read that asks for the schedule; a webhook names it by id.
  */
-function subscriptionObject(state: Subscription, { status = STRIPE_WORD[state.status], expanded = false }: { status?: string, expanded?: boolean } = {}): Json {
+function subscriptionObject(state: ProviderSubscription, { status = STRIPE_WORD[state.status], expanded = false }: { status?: string, expanded?: boolean } = {}): Json {
   const data = base.subscription.data.object
   const item = ((data.items as Json).data as Json[])[0]!
   // Stripe keeps the last period on a subscription that is over.

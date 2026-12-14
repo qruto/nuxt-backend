@@ -8,7 +8,7 @@ import type { BillingPricing } from './pricing.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { FeatureCheckOptions } from './types/options.js'
 import type { QuotaUsage } from './types/records.js'
-import type { Billing } from './types/surface.js'
+import type { BillingDomain } from './types/surface.js'
 
 /** A granted benefit as a quota read takes it: its metadata, live where the cache has a snapshot. */
 type QuotaBenefit = { metadata?: Readonly<Record<string, unknown>> | null }
@@ -137,7 +137,7 @@ export function createQuotas(
     }
   }
 
-  const getQuota: Billing['getQuota'] = async (ctx, quota, options = {}) => {
+  const getQuota: BillingDomain['getQuota'] = async (ctx, quota, options = {}) => {
     const key = checkedQuota(quota, 'getQuota')
     const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.userId
     if (key === '' || !entityId) return usageOf(key, 0, 0)
@@ -145,7 +145,7 @@ export function createQuotas(
     return usageOf(key, limit, await usedOf(ctx, entityId, key))
   }
 
-  const requireQuota: Billing['requireQuota'] = async (ctx, quota, amount = 1, options = {}) => {
+  const requireQuota: BillingDomain['requireQuota'] = async (ctx, quota, amount = 1, options = {}) => {
     refuseAction(ctx, 'requireQuota')
     const key = checkedQuota(quota, 'requireQuota')
     if (key === '') throw backendError('invalid_input', { field: 'quota' }, '[nuxt-backend] requireQuota: name the quota, by its catalog key.')
@@ -171,7 +171,7 @@ export function createQuotas(
     return usageOf(key, limit, used + count)
   }
 
-  const releaseQuota: Billing['releaseQuota'] = async (ctx, quota, amount = 1, options = {}) => {
+  const releaseQuota: BillingDomain['releaseQuota'] = async (ctx, quota, amount = 1, options = {}) => {
     refuseAction(ctx, 'releaseQuota')
     const key = checkedQuota(quota, 'releaseQuota')
     if (key === '') throw backendError('invalid_input', { field: 'quota' }, '[nuxt-backend] releaseQuota: name the quota, by its catalog key.')

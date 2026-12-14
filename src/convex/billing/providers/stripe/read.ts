@@ -1,6 +1,6 @@
 import { ENTITY_METADATA_KEY, idOf, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
-import type { Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
+import type { Order, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Stripe's objects read into the package's records. The same readers serve
 // a webhook's `data.object` and an API answer. Every reader answers `null`
@@ -69,7 +69,7 @@ function billedAmount(item: Raw | undefined, currency: string | null): number | 
  * is not running, and one named by id only (a webhook's): the read of the
  * subscription, which expands it, is what says.
  */
-function pendingChangeOf(schedule: unknown, price: string, periodEnd: number | null): Subscription['pendingChange'] {
+function pendingChangeOf(schedule: unknown, price: string, periodEnd: number | null): ProviderSubscription['pendingChange'] {
   const held = raw(schedule)
   if (held?.status !== 'active') return null
   const runningEnd = num(raw(held.current_phase)?.end_date) ?? (periodEnd === null ? null : periodEnd / 1000)
@@ -83,7 +83,7 @@ function pendingChangeOf(schedule: unknown, price: string, periodEnd: number | n
 }
 
 /** What a subscription's status says of its dates. */
-function termsOf(data: Raw, item: Raw | undefined, status: SubscriptionStatus, price: string): Pick<Subscription, 'cancelAtPeriodEnd' | 'currentPeriodEnd' | 'endedAt' | 'pendingChange'> {
+function termsOf(data: Raw, item: Raw | undefined, status: SubscriptionStatus, price: string): Pick<ProviderSubscription, 'cancelAtPeriodEnd' | 'currentPeriodEnd' | 'endedAt' | 'pendingChange'> {
   const periodEnd = seconds(item?.current_period_end ?? data.current_period_end)
   if (status === 'ended') return { cancelAtPeriodEnd: false, currentPeriodEnd: null, endedAt: seconds(data.ended_at) ?? seconds(data.canceled_at), pendingChange: null }
   return {
@@ -103,7 +103,7 @@ function termsOf(data: Raw, item: Raw | undefined, status: SubscriptionStatus, p
  * `entity_id` metadata key, and no other. `deleted`: the object of
  * `customer.subscription.deleted`, which is over whatever its status says.
  */
-export function stripeSubscriptionOf(value: unknown, deleted = false): Subscription | null {
+export function stripeSubscriptionOf(value: unknown, deleted = false): ProviderSubscription | null {
   const data = raw(value)
   if (!data) return null
   const item = listed(data.items)[0]

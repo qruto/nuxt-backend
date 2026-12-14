@@ -7,11 +7,12 @@ import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
-import type { Billing } from '../../src/convex/billing/types/surface'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import type { Pricing } from '#hub/billing-records'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { registrationBackend } from '../helpers/registration-backend'
+import { catalogItem } from '../helpers/catalog-item'
 
 // Promotions end to end on the fake provider: the catalog's discounts
 // synced by `billing sync`, then applied by key at checkout (a client names
@@ -103,7 +104,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
       products,
       checkoutDiscount: (_ctx, { plan }) => (plan === 'pro' ? 'founder' : plan === 'team' ? 'unknown' : null),
     })
-    return { generateCheckoutLink: cohort.api.generateCheckoutLink }
+    return { createCheckout: cohort.api.createCheckout }
   },
 })
 
@@ -145,7 +146,7 @@ afterEach(async () => {
 
 type Caller = Awaited<ReturnType<typeof asUser>>
 
-const checkout = (productId: string, extra: Record<string, unknown> = {}) => ({ productIds: [productId], origin: SITE, successUrl: `${SITE}/billing?checkout_id={CHECKOUT_ID}`, ...extra })
+const checkout = (key: string, extra: Record<string, unknown> = {}) => ({ ...catalogItem(key), origin: SITE, successUrl: `${SITE}/billing?checkout_id={CHECKOUT_ID}`, ...extra })
 
 /** The fake provider's checkout behind a checkout URL. */
 const checkoutAt = (url: string) => Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!
@@ -173,7 +174,7 @@ describe('promotions at checkout, on the fake provider', () => {
 
   test('a client checks out with a public promotion by its key: applied up front, and taken off the order', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(ids.products.pro!, { discount: 'launch', utm: { source: 'newsletter', campaign: 'launch' } }))
+    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), checkout('pro', { discount: 'launch', utm: { source: 'newsletter', campaign: 'launch' } }))
     expect(checkoutAt(url)).toMatchObject({ discountId: ids.discounts!.launch!.id, allowDiscountCodes: true })
     await pay(url)
     const order = Object.values(fake.state.orders)[0]!
@@ -182,12 +183,12 @@ describe('promotions at checkout, on the fake provider', () => {
 
   test('a client may name only a public promotion, for a product it applies to, and one discount at a time', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const link = (extra: Record<string, unknown>, productId = ids.products.pro!) => refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(productId, extra)))
+    const link = (extra: Record<string, unknown>, key = 'pro') => refusal(ada.action(fn<'action'>('backend:createCheckout'), checkout(key, extra)))
     // The server's own, and a key that is no discount, are refused alike.
     expect(await link({ discount: 'founder' })).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
     expect(await link({ discount: 'nope' })).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
     // Pro's yearly price is no product the launch offer is for.
-    expect(await link({ discount: 'launch' }, ids.products['pro:year'])).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
+    expect(await link({ discount: 'launch' }, 'pro:year')).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
     expect(await link({ discount: 'launch', discountCode: 'PACK5' })).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
     expect(Object.values(fake.state.checkouts)).toEqual([])
   })
@@ -195,8 +196,8 @@ describe('promotions at checkout, on the fake provider', () => {
   test('a promotion the provider no longer redeems is refused by name, so the page can sell without it', async () => {
     fake.state.discounts[ids.discounts!.launch!.id]!.endsAt = Date.now() - 1000
     const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(ids.products.pro!, { discount: 'launch' })))).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
-    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(ids.products.pro!))
+    expect(await refusal(ada.action(fn<'action'>('backend:createCheckout'), checkout('pro', { discount: 'launch' })))).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
+    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), checkout('pro'))
     expect(checkoutAt(url).discountId).toBeNull()
   })
 
@@ -210,13 +211,13 @@ describe('promotions at checkout, on the fake provider', () => {
 describe('the checkoutDiscount hook, on the fake provider', () => {
   test('picks a cohort\'s discount for a plan checkout that names none', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(fn<'action'>('cohort:generateCheckoutLink'), checkout(ids.products.pro!))
+    const { url } = await ada.action(fn<'action'>('cohort:createCheckout'), checkout('pro'))
     expect(checkoutAt(url)).toMatchObject({ discountId: ids.discounts!.founder!.id, allowDiscountCodes: false })
     // A pack is no plan: the hook is not asked.
-    const pack = await ada.action(fn<'action'>('cohort:generateCheckoutLink'), checkout(ids.products.credits500!))
+    const pack = await ada.action(fn<'action'>('cohort:createCheckout'), checkout('credits500'))
     expect(checkoutAt(pack.url).discountId).toBeNull()
     // A promotion the checkout names wins over the hook.
-    const named = await ada.action(fn<'action'>('cohort:generateCheckoutLink'), checkout(ids.products.pro!, { discount: 'launch' }))
+    const named = await ada.action(fn<'action'>('cohort:createCheckout'), checkout('pro', { discount: 'launch' }))
     expect(checkoutAt(named.url).discountId).toBe(ids.discounts!.launch!.id)
   })
 
@@ -225,21 +226,21 @@ describe('the checkoutDiscount hook, on the fake provider', () => {
     const warn = vi.mocked(console.warn)
     warn.mockClear()
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(fn<'action'>('cohort:generateCheckoutLink'), checkout(ids.products.pro!))
+    const { url } = await ada.action(fn<'action'>('cohort:createCheckout'), checkout('pro'))
     expect(checkoutAt(url).discountId).toBeNull()
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('billing.checkout_discount_dropped'))
   })
 
   test('throws on a key the catalog does not have: the app\'s mistake, named', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await expect(ada.action(fn<'action'>('cohort:generateCheckoutLink'), checkout(ids.products.team!))).rejects.toThrow(/checkoutDiscount picked 'unknown'/)
+    await expect(ada.action(fn<'action'>('cohort:createCheckout'), checkout('team'))).rejects.toThrow(/checkoutDiscount picked 'unknown'/)
   })
 })
 
 describe('applyDiscount, on the fake provider', () => {
   async function subscribed(): Promise<{ ada: Caller, entityId: string, subscriptionId: string }> {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), checkout(ids.products.pro!))
+    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), checkout('pro'))
     await pay(url)
     const subscription = Object.values(fake.state.subscriptions)[0]!
     const entityId = fake.state.customers[subscription.customerId]!.externalId!

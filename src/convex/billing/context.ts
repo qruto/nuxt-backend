@@ -127,7 +127,7 @@ export interface BillingContext {
   adapter: BillingAdapter
   /** The entity's subscriptions, products and customer, on every provider. */
   reads: BillingReads
-  /** The provider's column of `BILLING_CAPABILITIES`: what `getBillingAccess` returns and the server checks. */
+  /** The provider's column of `BILLING_CAPABILITIES`: what `getBilling` returns and the server checks. */
   capabilities: BillingCapabilities
   /** Refuse `operation` where the provider's `name` capability is none of `accepts` (any but `none`/`false` without them): `unavailable`, reason `provider_unsupported`. */
   requireCapability: <Name extends Exclude<keyof BillingCapabilities, 'checkedAt'>>(name: Name, operation: string, accepts?: ReadonlyArray<BillingCapabilities[Name]>) => void

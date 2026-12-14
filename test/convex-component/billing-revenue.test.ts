@@ -36,7 +36,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   '../fixtures/registration/backend/_generated/api.js': () => Promise.resolve({}),
 })
 
-const getRevenue = makeFunctionReference<'action'>('backend:getRevenue') as FunctionReference<'action', 'public', { since: number, until?: number, interval?: 'day' | 'week' | 'month' }, RevenueReport>
+const getRevenue = makeFunctionReference<'action'>('backend:getAdminRevenue') as FunctionReference<'action', 'public', { since: number, until?: number, interval?: 'day' | 'week' | 'month' }, RevenueReport>
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 
 beforeAll(() => {

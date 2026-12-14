@@ -3,7 +3,7 @@ import { constantTimeEqual, ENTITY_METADATA_KEY, idOf, loggableId, num, pathSegm
 import type { ProviderCall } from '../http.js'
 import { everyPage } from '../listing.js'
 import type { BillingProvider, BillingProviderOptions, ProviderPage } from '../provider.js'
-import type { Refund, Subscription } from '../records.js'
+import type { Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
 import { creemEvents, creemOrder, creemProduct, creemRefundStatus, readCreemSubscription, creemTransactionKept } from './read.js'
 import { verifyCreemDelivery } from './webhook.js'
@@ -154,12 +154,12 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
   const get = (operation: string, path: string, query: Record<string, string>): Promise<Raw | undefined> => call<Raw | undefined>(operation, { method: 'GET', path, query })
   const subscriptionOf = (operation: string, subscriptionId: string): Promise<Raw | undefined> => get(operation, 'subscriptions', { subscription_id: queryId(subscriptionId) })
   const transactionOf = (operation: string, orderId: string): Promise<Raw | undefined> => get(operation, 'transactions', { transaction_id: queryId(orderId) })
-  const getSubscription = async (subscriptionId: string): Promise<Subscription> => readAs('subscription read', readCreemSubscription(await subscriptionOf('subscription read', subscriptionId)))
+  const getSubscription = async (subscriptionId: string): Promise<ProviderSubscription> => readAs('subscription read', readCreemSubscription(await subscriptionOf('subscription read', subscriptionId)))
   /**
    * One of Creem's subscription actions, then the subscription as it is
    * after it: read, so the answer has the shape every other read has.
    */
-  const act = async (operation: string, subscriptionId: string, action: string, body?: Raw): Promise<Subscription> => {
+  const act = async (operation: string, subscriptionId: string, action: string, body?: Raw): Promise<ProviderSubscription> => {
     await call(operation, { method: 'POST', path: `subscriptions/${pathSegment(subscriptionId)}/${action}`, body })
     return getSubscription(subscriptionId)
   }

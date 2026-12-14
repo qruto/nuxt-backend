@@ -14,7 +14,12 @@ afterEach(() => resetBackendMock())
 test('the table passes axe-core\'s WCAG A and AA rules', async () => {
   createBackendMock({
     user: {},
-    queries: { 'billing:getConfiguredProducts': { pro: { id: 'prod_pro', name: 'Pro', prices: [{ priceAmount: 900, priceCurrency: 'EUR' }] } } },
+    queries: {
+      'billing:getPricing': {
+        plans: [{ key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: [], prices: { month: { productId: 'prod_pro', amount: 900, currency: 'eur', monthly: 900 } } }],
+        packs: [],
+      },
+    },
   })
   const table = await mountSuspended(PricingTable, { props: { plans: [{ key: 'pro' }] }, attachTo: document.body })
   const { violations } = await axe.run(table.element, {

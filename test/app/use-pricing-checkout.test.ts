@@ -4,7 +4,8 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
-import type { PricedPack, PricedPlan, Pricing } from '#hub/billing-records'
+import type { PricedPack, PricedPlan, Pricing, Subscription } from '#hub/billing-records'
+import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 import { createBackendMock, resetBackendMock, type BackendMock, unawaited } from 'nuxt-backend/test-utils'
 import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 
@@ -43,16 +44,15 @@ const PROMOTED: Pricing = {
 }
 
 /** A billing manager on no plan yet, or on `subscription`, the pricing answered with `pricing`. */
-function buyer(pricing: Pricing = PRICING, subscription: unknown = null): BackendMock {
+function buyer(pricing: Pricing = PRICING, subscription: Subscription | null = null): BackendMock {
   const backend = createBackendMock({
     user: {},
     queries: {
       'billing:getPricing': pricing,
-      'billing:getCurrentSubscription': subscription,
-      'billing:getBillingAccess': { canManage: true },
+      'billing:getBilling': billingRead({ subscription }),
     },
   })
-  backend.stub('billing:generateCheckoutLink', () => ({ url: 'https://checkout.example.com/1' }))
+  backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
   return backend
 }
 
@@ -68,10 +68,10 @@ async function read(options: UsePricingOptions = {}, route = '/pricing'): Promis
   return unawaited(pricing)
 }
 
-/** The checkouts started, as the deployment received them, with what each carried. */
-const checkouts = (backend: BackendMock) => backend.callsTo('billing:generateCheckoutLink').map((call) => {
-  const { productIds, discount, discountCode, utm, currency } = call as Record<string, unknown>
-  return { productIds, ...(discount ? { discount } : {}), ...(discountCode ? { discountCode } : {}), ...(utm ? { utm } : {}), ...(currency ? { currency } : {}) }
+/** The checkouts started, as the deployment received them: the catalog item, and what each carried. */
+const checkouts = (backend: BackendMock) => backend.callsTo('billing:createCheckout').map((call) => {
+  const { plan, interval, pack, discount, discountCode, utm, currency } = call as Record<string, unknown>
+  return { ...(pack ? { pack } : { plan, interval }), ...(discount ? { discount } : {}), ...(discountCode ? { discountCode } : {}), ...(utm ? { utm } : {}), ...(currency ? { currency } : {}) }
 })
 
 describe('usePricing().checkout', () => {
@@ -80,8 +80,8 @@ describe('usePricing().checkout', () => {
     const pricing = await read({ successUrl: { plan: chosen => `/welcome?plan=${chosen.key}` } }, '/pricing?discount=PARTNER5&utm_source=newsletter')
     pricing.setInterval('year')
     await expect(pricing.checkout('plan', 'pro')).resolves.toBe('https://checkout.example.com/1')
-    expect(checkouts(backend)).toEqual([{ productIds: ['prod_pro_year'], discountCode: 'PARTNER5', utm: { source: 'newsletter' } }])
-    expect(backend.callsTo('billing:generateCheckoutLink')[0]).toMatchObject({ successUrl: `${window.location.origin}/welcome?plan=pro` })
+    expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'year', discountCode: 'PARTNER5', utm: { source: 'newsletter' } }])
+    expect(backend.callsTo('billing:createCheckout')[0]).toMatchObject({ successUrl: `${window.location.origin}/welcome?plan=pro` })
   })
 
   it('puts the page\'s promotion in the code\'s place on a price it is offered on, and keeps the code elsewhere', async () => {
@@ -91,9 +91,9 @@ describe('usePricing().checkout', () => {
     await pricing.checkout('plan', 'starter')
     await pricing.checkout('pack', 'small')
     expect(checkouts(backend)).toEqual([
-      { productIds: ['prod_pro'], discount: 'launch' },
-      { productIds: ['prod_starter'], discountCode: 'PARTNER5' },
-      { productIds: ['prod_small'], discount: 'launch' },
+      { plan: 'pro', interval: 'month', discount: 'launch' },
+      { plan: 'starter', interval: 'month', discountCode: 'PARTNER5' },
+      { pack: 'small', discount: 'launch' },
     ])
   })
 
@@ -101,64 +101,64 @@ describe('usePricing().checkout', () => {
     const backend = buyer(PROMOTED)
     const pricing = await read({ discount: 'LAUNCH20' }, '/pricing?discount=LAUNCH20')
     await pricing.checkout('plan', 'pro')
-    expect(checkouts(backend)).toEqual([{ productIds: ['prod_pro'], discountCode: 'LAUNCH20' }])
+    expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'month', discountCode: 'LAUNCH20' }])
   })
 
   it('checks out again without a discount the server refuses, the attribution kept, and rejects on any other refusal', async () => {
     const backend = buyer(PROMOTED)
     let refusals = 1
-    backend.stub('billing:generateCheckoutLink', (args: { discount?: string }) => {
+    backend.stub('billing:createCheckout', (args: { discount?: string }) => {
       if (args.discount && refusals-- > 0) throw backendError('invalid_input', { field: 'discount' })
       return { url: 'https://checkout.example.com/2' }
     })
     const pricing = await read({ discount: 'launch' }, '/pricing?utm_source=newsletter')
     await expect(pricing.checkout('plan', 'pro')).resolves.toBe('https://checkout.example.com/2')
     expect(checkouts(backend)).toEqual([
-      { productIds: ['prod_pro'], discount: 'launch', utm: { source: 'newsletter' } },
-      { productIds: ['prod_pro'], utm: { source: 'newsletter' } },
+      { plan: 'pro', interval: 'month', discount: 'launch', utm: { source: 'newsletter' } },
+      { plan: 'pro', interval: 'month', utm: { source: 'newsletter' } },
     ])
-    backend.fail('billing:generateCheckoutLink', backendError('invalid_input', { field: 'productIds' }))
+    backend.fail('billing:createCheckout', backendError('invalid_input', { field: 'plan' }))
     await expect(pricing.checkout('plan', 'starter')).rejects.toThrow()
   })
 
   it('pays in the price\'s currency only where the catalog prices more than one', async () => {
     const single = buyer()
     await (await read()).checkout('pack', 'small')
-    expect(checkouts(single)).toEqual([{ productIds: ['prod_small'] }])
+    expect(checkouts(single)).toEqual([{ pack: 'small' }])
     clearNuxtData()
     const many = buyer({ ...PRICING, currencies: ['usd', 'eur'] })
     await (await read()).checkout('pack', 'small')
-    expect(checkouts(many)).toEqual([{ productIds: ['prod_small'], currency: 'eur' }])
+    expect(checkouts(many)).toEqual([{ pack: 'small', currency: 'eur' }])
   })
 
   it('offers a gifted plan\'s holder, who checks out, no plan promotion: theirs is a held plan', async () => {
-    const backend = buyer(PROMOTED, { id: 'sub_pass', status: 'active', productId: 'prod_pass', pass: { plan: 'starter', months: 3, startedAt: 0, endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
+    const backend = buyer(PROMOTED, subscriptionRead('starter', { id: 'pass:sub_pass', interval: null, pass: { plan: 'starter', months: 3, startedAt: 0, endsAt: Date.parse('2099-04-15T00:00:00.000Z') } }))
     const pricing = await read({ discount: 'launch' })
     await pricing.checkout('plan', 'pro')
     // `bind.planAction`'s button checks a gifted plan's holder out by the same rule.
     const button = pricing.bind.planAction({ key: 'pro', name: 'Pro' }) as { onClick?: () => unknown }
     await button.onClick?.()
     await flushPromises()
-    expect(checkouts(backend)).toEqual([{ productIds: ['prod_pro'] }, { productIds: ['prod_pro'] }])
+    expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'month' }, { plan: 'pro', interval: 'month' }])
   })
 
   it('takes a discount of the caller\'s own in the campaign\'s place, and the caller\'s other options over its own', async () => {
     const backend = buyer(PROMOTED)
     const pricing = await read({ discount: 'launch' }, '/pricing?discount=PARTNER5&utm_source=newsletter')
     await pricing.checkout('plan', 'pro', { discountCode: 'FRIEND10', redirect: false, successUrl: 'https://app.example.com/thanks' })
-    expect(checkouts(backend)).toEqual([{ productIds: ['prod_pro'], discountCode: 'FRIEND10', utm: { source: 'newsletter' } }])
-    expect(backend.callsTo('billing:generateCheckoutLink')[0]).toMatchObject({ successUrl: 'https://app.example.com/thanks' })
+    expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'month', discountCode: 'FRIEND10', utm: { source: 'newsletter' } }])
+    expect(backend.callsTo('billing:createCheckout')[0]).toMatchObject({ successUrl: 'https://app.example.com/thanks' })
   })
 
   it('leaves a refusal of the caller\'s own discount to the caller, with no second checkout', async () => {
     const backend = buyer(PROMOTED)
-    backend.stub('billing:generateCheckoutLink', (args: { discount?: string }) => {
+    backend.stub('billing:createCheckout', (args: { discount?: string }) => {
       if (args.discount) throw backendError('invalid_input', { field: 'discount' })
       return { url: 'https://checkout.example.com/3' }
     })
     const pricing = await read({}, '/pricing?discount=PARTNER5&utm_source=newsletter')
     await expect(pricing.checkout('plan', 'pro', { discount: 'expired' })).rejects.toMatchObject({ data: { code: 'invalid_input', field: 'discount' } })
-    expect(checkouts(backend)).toEqual([{ productIds: ['prod_pro'], discount: 'expired', utm: { source: 'newsletter' } }])
+    expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'month', discount: 'expired', utm: { source: 'newsletter' } }])
   })
 
   it('refuses a key nothing on sale has', async () => {
@@ -166,7 +166,7 @@ describe('usePricing().checkout', () => {
     const pricing = await read()
     await expect(pricing.checkout('plan', 'enterprise')).rejects.toMatchObject({ data: { code: 'invalid_input', field: 'plan' } })
     await expect(pricing.checkout('pack', 'huge')).rejects.toMatchObject({ data: { code: 'invalid_input', field: 'pack' } })
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([])
   })
 })
 

@@ -1,6 +1,9 @@
 // The entitlement, credit and gift records the billing modules pass around.
 
 import type { CatalogInterval, MeterUnit } from '../catalog.js'
+import type { BillingCapabilities } from '../providers/provider.js'
+import type { SubscriptionStatus } from '../providers/records.js'
+import type { BillingProviderName } from '../providers/types.js'
 
 /**
  * What a granted benefit gives, in the package's own words rather than the
@@ -586,4 +589,125 @@ export interface Pricing {
    * it; a backend older than 0.3 leaves it out, which reads as launched.
    */
   launched?: boolean
+  /**
+   * What the provider can do, as `getBilling` returns it: a pricing page
+   * read without a session hides what the provider cannot do, a pause
+   * say. `getPricing` always answers it.
+   */
+  capabilities?: BillingCapabilities
+}
+
+/** A plan change scheduled for a later date, by catalog key: a downgrade at the period's end. */
+export interface PlanChange {
+  /** The plan's catalog key. */
+  plan: string
+  /** The interval of the price it moves to; `null` for a product the catalog no longer names. */
+  interval: CatalogInterval | null
+  /** When it applies, epoch ms. */
+  appliesAt: number
+}
+
+/** A plan pass the billing entity holds: the plan, gifted until its end, with no card and no renewal. */
+export interface PlanPass {
+  /** The plan's catalog key. */
+  plan: string
+  /** The months it was gifted for; absent for a reverse trial. */
+  months?: number
+  /** Epoch ms. */
+  startedAt: number
+  /** Epoch ms. */
+  endsAt: number
+  /** The reverse trial's pass, not a gift. */
+  trial?: true
+}
+
+/**
+ * A subscription as `getBilling` reads it, the same on every provider:
+ * its plan by catalog key, times in epoch ms. Built from the
+ * `billingSubscriptions` records, never from a provider's own shape.
+ */
+export interface Subscription {
+  /** The provider's subscription id: what a lifecycle call's `subscriptionId` names. A plan pass reads as `pass:<giftId>`. */
+  id: string
+  /** The plan's catalog key. A product the catalog no longer names reads as its provider product id. */
+  plan: string
+  /** The interval its price bills at; `null` for a product the catalog does not name. */
+  interval: CatalogInterval | null
+  /** `ended` is final. */
+  status: SubscriptionStatus
+  /** It ends at the period's end instead of renewing. */
+  cancelAtPeriodEnd: boolean
+  /** When it started, epoch ms. */
+  startedAt: number
+  currentPeriodStart: number
+  /** When the period ends and the next charge falls; `null` once ended. */
+  currentPeriodEnd: number | null
+  /** When the trial ends, while one runs or after it did; `null` for none. */
+  trialEnd: number | null
+  /** When it ended; `null` while it runs. */
+  endedAt: number | null
+  /** When a paused subscription resumes; `null` for none. */
+  resumesAt: number | null
+  /** What each renewal charges before tax, in the currency's smallest unit; `null` where the provider does not say. */
+  amount: number | null
+  currency: string | null
+  /** The plan change scheduled for a later date; `null` for none. */
+  pendingChange: PlanChange | null
+  /** The catalog's free plan, or a retired plan at nothing. */
+  free?: true
+  /** A plan pass, read as the plan it holds. */
+  pass?: PlanPass
+}
+
+/** One credit balance of the billing entity, on a meter the catalog names. */
+export interface CreditBalance {
+  /** The meter's catalog name (`meters.<key>`). */
+  meter: string
+  balance: number
+  /** What the meter counts, when the catalog names its unit. */
+  unit?: MeterUnit
+  /** When the granting plan's period ends, epoch ms; absent for credits from packs alone. */
+  cycleEnd?: number
+  /** Whether any of the balance carries into the next cycle. */
+  rollover?: boolean
+}
+
+/** The checkout the billing entity has open: what a second `createCheckout` returns. */
+export interface OpenCheckout {
+  /** The plan's catalog key, for a plan; absent for a pack. */
+  plan?: string
+  interval?: CatalogInterval
+  /** The pack's catalog key, for a pack. */
+  pack?: string
+  url: string
+  /** Epoch ms. */
+  expiresAt: number
+}
+
+/**
+ * What `getBilling` reads: the billing entity's plan, its subscriptions,
+ * credits and open checkout, what the caller may do, and what the provider
+ * can. `null` from `getBilling` for a caller who may not read it.
+ */
+export interface Billing {
+  provider: BillingProviderName
+  /** What the provider can do: a pause or a refund shows only where it can. */
+  capabilities: BillingCapabilities
+  /** The caller may buy and manage the billing: check out, change, cancel, pause or resume the plan, open the portal. */
+  canManage: boolean
+  /** The cancel flow has a save offer for some reason. */
+  saveOffers: boolean
+  /** A paid checkout joins email topics with `softOptIn`, so a checkout shows the notice and its box. */
+  softOptIn: boolean
+  /** The current plan's catalog key: the free plan's key on the free plan; `null` with no plan at all. */
+  plan: string | null
+  /** The current subscription, a plan pass read as one; `null` on the free plan with no record of it. */
+  subscription: Subscription | null
+  /** Every live subscription: more than one only with `multipleSubscriptions`. */
+  subscriptions: Subscription[]
+  /** The plan pass the entity holds, `null` for none. */
+  pass: PlanPass | null
+  credits: CreditBalance[]
+  /** The newest checkout still open, `null` for none. */
+  checkout: OpenCheckout | null
 }

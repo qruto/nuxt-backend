@@ -1,6 +1,6 @@
 import type { actionGeneric, Auth, internalActionGeneric, queryGeneric, RegisteredAction, RegisteredQuery, Scheduler } from 'convex/server'
-import type { CancellationReason, ProviderSubscription, RunQueryCtx, RunWriteCtx } from './base.js'
-import type { ProductView } from '../reads.js'
+import type { CancellationReason, ClientProrationBehavior, UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './base.js'
+import type { CatalogInterval } from '../catalog.js'
 import type { BillingLaunch } from '../launch.js'
 import type { RecordBillingEvent } from '../activity.js'
 import type { CancelFlowState, CancelOutcome, BillingConsole, WithdrawalPeriod } from './lifecycle.js'
@@ -23,7 +23,7 @@ import type {
   UsageEvent,
   UsageHistoryOptions,
 } from './options.js'
-import type { CustomerEntitlements, Pricing, QuotaUsage, RefundCreditsEvent, SpendCreditsEvent, SpendReservation } from './records.js'
+import type { Billing, CustomerEntitlements, Pricing, QuotaUsage, RefundCreditsEvent, SpendCreditsEvent, SpendReservation } from './records.js'
 import type { BillingAccessRule, BillingEntity, BillingEntityCtx } from './setup.js'
 
 // What `setupBilling` returns.
@@ -37,7 +37,7 @@ export interface AccountBillingErasureInput {
   left: readonly string[]
 }
 
-/** See {@link Billing.forgetAccount}. */
+/** See `billing.forgetAccount`. */
 export type AccountBillingErasure = (ctx: RunWriteCtx, erasure: AccountBillingErasureInput) => Promise<void>
 
 /** One billing entity's part of an account's export. */
@@ -49,57 +49,50 @@ export interface AccountBillingRecord {
   orders: Array<{ id: string, createdAt: string, status: string, productId: string | null, amount: number, currency: string, billingReason: string }> | null
 }
 
-/** See {@link Billing.exportAccount}. */
+/** See `billing.exportAccount`. */
 export type AccountBillingExport = (ctx: RunQueryCtx, account: Pick<AccountBillingErasureInput, 'userId' | 'deleted'>) => Promise<AccountBillingRecord[]>
 
-export interface Billing {
+export interface BillingDomain {
   /**
-   * Every client-callable function billing gives your app, the one bag to
-   * re-export from `backend/billing.ts`: the composables call each by name.
-   * The checkout, portal, price-list and gift functions first. Of the provider's own `api()` only
-   * `getConfiguredProducts` (the product of each catalog key) is kept; the
-   * rest are this package's, and refuse with catalog codes (see `backendError`):
+   * Every client-callable function billing gives your app: the
+   * composables call each by name. Each takes and answers catalog keys,
+   * never a provider's product ids, and refuses with catalog codes (see
+   * `backendError`):
    *
+   * - `getBilling` is the one read of the entity's billing: its plan and
+   *   subscriptions, credits, open checkout, what the caller may do and
+   *   what the provider can. `null` for a caller who may not read it.
    * - `getPricing` is the catalog as a pricing page shows it — plans with
    *   their monthly and yearly prices, packs with their price per credit,
    *   and a public promotion when asked for one (`discount`, its key or
    *   code) — public, so `/pricing` renders on the server for any visitor.
-   * - `generateCheckoutLink` sells only the app's catalog, returns only to
-   *   the site (`SITE_URL` or `trustedOrigins`), refuses the metadata keys
-   *   the package reads back, and takes a discount code, a public promotion
-   *   by key and campaign attribution; the trial, a promotion without a code
-   *   and a discount by id are {@link Billing.checkout}'s.
-   * - `generateCustomerPortalUrl` returns only to the site.
-   * - `giftCheckout` gifts a catalog credit pack by its key, or a plan as
-   *   a pass by its key and a length in months; `deliverAt` dates it.
-   * - `getSentGifts`, `resendGift`, `changeGiftRecipient`,
-   *   `rescheduleGift` and `cancelGift` are the purchaser's side of a gift
-   *   until it is claimed (a cancel refunds the purchase, behind a recent
-   *   sign-in); `runGiftSweep` is internal, woken by the component's cron.
-   * - `listAllSubscriptions` resolves the billing entity like the reactive
-   *   reads do: `null` instead of a throw for claimless callers.
+   * - `createCheckout` sells one item of the catalog, a plan by `plan`
+   *   and `interval` or a pack by `pack`, returns only to the site
+   *   (`SITE_URL` or `trustedOrigins`), refuses the metadata keys the
+   *   package reads back, and takes a discount code, a public promotion by
+   *   key and campaign attribution; the trial, a promotion without a code
+   *   and a discount by id are `billing.checkout`'s.
+   * - `createPortal` returns only to the site.
+   * - `createGiftCheckout` gifts a catalog credit pack by its key, or a
+   *   plan as a pass by its key and a length in months; `deliverAt` dates it.
+   * - `listGifts` lists the caller's gifts, received or sent;
+   *   `resendGift`, `changeGiftRecipient`, `rescheduleGift` and
+   *   `cancelGift` are the purchaser's side of a gift until it is claimed
+   *   (a cancel refunds the purchase, behind a recent sign-in);
+   *   `runGiftSweep` is internal, woken by the component's cron.
    */
   api: {
-    /** The catalog's products by their key in `products`, as the code serves them. */
-    getConfiguredProducts: RegisteredQuery<'public', Record<string, never>, Promise<Record<string, ProductView | undefined>>>
+    /** The entity's billing in one read; `null` for a caller who may not read it. */
+    getBilling: RegisteredQuery<'public', Record<string, never>, Promise<Billing | null>>
     getPricing: RegisteredQuery<'public', { currency?: string, discount?: string }, Promise<Pricing>>
-    listAllSubscriptions: ReturnType<typeof queryGeneric>
-    giftCheckout: ReturnType<typeof actionGeneric>
-    generateCheckoutLink: RegisteredAction<'public', CheckoutOptions, Promise<{ url: string }>>
-    generateCustomerPortalUrl: RegisteredAction<'public', { returnUrl?: string }, Promise<{ url: string }>>
-    // Then the reactive current-subscription, feature-gating and
-    // credit-balance queries, `syncEntitlements` to refresh the cache after
-    // checkout or a top-up, the gifts, the lifecycle and the history.
-    getCurrentSubscription: ReturnType<typeof queryGeneric>
+    createGiftCheckout: ReturnType<typeof actionGeneric>
+    createCheckout: RegisteredAction<'public', CheckoutOptions, Promise<{ url: string }>>
+    createPortal: RegisteredAction<'public', { returnUrl?: string }, Promise<{ url: string }>>
+    // Then the feature-gating and credit-balance queries,
+    // `syncEntitlements` to refresh the cache after checkout or a top-up,
+    // the gifts, the lifecycle and the history.
     getFeatures: ReturnType<typeof queryGeneric>
     getCredits: ReturnType<typeof queryGeneric>
-    /**
-     * Whether the caller may buy and manage the billing entity's billing,
-     * `{ canManage }`, decided as checkout, the portal and the plan's
-     * lifecycle decide it: behind `useBilling().canManage`. `null` for a
-     * caller who may not read the entity's billing.
-     */
-    getBillingAccess: ReturnType<typeof queryGeneric>
     syncEntitlements: ReturnType<typeof actionGeneric>
     /**
      * Internal: put one billing entity on the catalog's free plan
@@ -123,9 +116,9 @@ export interface Billing {
      * each page finds it by name.
      */
     resyncEntitlements: ReturnType<typeof internalActionGeneric>
-    getReceivedGifts: ReturnType<typeof queryGeneric>
+    /** The caller's gifts, `{ direction: 'received' | 'sent' }`; `null` for a caller with none to see. */
+    listGifts: ReturnType<typeof queryGeneric>
     claimGift: ReturnType<typeof actionGeneric>
-    getSentGifts: ReturnType<typeof queryGeneric>
     resendGift: ReturnType<typeof actionGeneric>
     changeGiftRecipient: ReturnType<typeof actionGeneric>
     rescheduleGift: ReturnType<typeof actionGeneric>
@@ -153,9 +146,9 @@ export interface Billing {
      * {@link SetupBillingConfig}): `null` for
      * anyone else.
      */
-    getBillingConsole: RegisteredQuery<'public', { entityId?: string }, Promise<BillingConsole | null>>
-    /** Switch the caller's subscription to another product. */
-    updateSubscription: ReturnType<typeof actionGeneric>
+    getAdminBilling: RegisteredQuery<'public', { entityId?: string }, Promise<BillingConsole | null>>
+    /** Switch the caller's subscription to another plan of the catalog, by its key and interval. */
+    changePlan: RegisteredAction<'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval, proration?: ClientProrationBehavior }, Promise<null>>
     /**
      * Cancel at period end (default) or revoke immediately — or answer with
      * the save offer for the reason first, where `lifecycle.saveOffers`
@@ -173,17 +166,17 @@ export interface Billing {
     /** Undo a scheduled cancellation. */
     uncancelSubscription: ReturnType<typeof actionGeneric>
     /** Undo a plan change scheduled for the next period. */
-    cancelPendingChange: ReturnType<typeof actionGeneric>
+    cancelPlanChange: ReturnType<typeof actionGeneric>
     /** Pause at period end. */
     pauseSubscription: ReturnType<typeof actionGeneric>
     /** Resume a paused subscription immediately. */
     resumeSubscription: ReturnType<typeof actionGeneric>
     /** The caller's order history, from the orders the backend records. */
-    getOrders: ReturnType<typeof actionGeneric>
+    listOrders: ReturnType<typeof actionGeneric>
     /** A signed invoice URL for one of the caller's orders. */
     getInvoiceUrl: ReturnType<typeof actionGeneric>
     /** The caller's metered consumption history, from the backend's credit ledger. */
-    getUsageHistory: ReturnType<typeof actionGeneric>
+    listUsageEvents: ReturnType<typeof actionGeneric>
     /** Refund an order — admin-tier (see `requireAdmin` on {@link SetupBillingConfig}). */
     refundOrder: ReturnType<typeof actionGeneric>
     /**
@@ -194,7 +187,7 @@ export interface Billing {
      * hold (lifetime value, costs, margin) reads `null`, and cancellations
      * per reason read zero. Administrators in person only, the role read fresh.
      */
-    getRevenue: RegisteredAction<'public', { since: number, until?: number, interval?: RevenueInterval }, Promise<RevenueReport>>
+    getAdminRevenue: RegisteredAction<'public', { since: number, until?: number, interval?: RevenueInterval }, Promise<RevenueReport>>
   }
   /**
    * The guarded `/billing/events` endpoint `registerBackendRoutes` mounts:
@@ -212,7 +205,7 @@ export interface Billing {
   getCustomerState: (ctx: RunQueryCtx, args: { userId: string }) => Promise<CustomerEntitlements>
   /**
    * A checkout for the caller's billing entity, from server code — the
-   * `generateCheckoutLink` checks, plus what only the server chooses: a
+   * `createCheckout` checks, plus what only the server chooses: a
    * `trial` of at most 30 days (or `false` to remove the product's own), a
    * `discount` of the catalog by key (one without a code included) and a
    * `discountId`. Call it from your own action, after deciding the caller
@@ -236,7 +229,7 @@ export interface Billing {
   checkout: (ctx: RunWriteCtx & { auth?: Auth }, options: ServerCheckoutOptions) => Promise<{ url: string }>
   /**
    * A customer-portal session for the caller's billing entity, from server
-   * code — what `generateCustomerPortalUrl` returns. With workspaces the
+   * code — what `createPortal` returns. With workspaces the
    * session is the caller's own member of the workspace's billing customer,
    * and only its owner or a billing manager gets one: anyone else is
    * `forbidden` (reason `not_billing_manager`). An entity that never paid
@@ -277,8 +270,8 @@ export interface Billing {
    * The reserve step of a spend, alone — for flows that run work between the
    * guard and the charge (`setupAi().meteredAction` / streaming). Atomically
    * reserves against the cached balance (throws when insufficient) and
-   * returns serializable addressing data for {@link Billing.settleSpend} /
-   * {@link Billing.releaseSpend}. `allowRefresh: false` skips the cold-cache
+   * returns serializable addressing data for `billing.settleSpend` /
+   * `billing.releaseSpend`. `allowRefresh: false` skips the cold-cache
    * self-heal (required from mutation contexts — the refresh fetches).
    * `hold`, in ms, keeps the reservation that long instead of ten minutes
    * (a week at most): a queued job's credits, held until it starts.
@@ -300,7 +293,7 @@ export interface Billing {
    * active workspace (`billTo: 'workspace'`) or the signed-in user.
    * `null` when signed out. Any query, mutation or action context will do.
    * It checks nobody: to act for the entity, check the caller with
-   * {@link Billing.requireEntity}.
+   * `billing.requireEntity`.
    */
   resolveEntity: (ctx: BillingEntityCtx) => Promise<BillingEntity | null>
   /**
@@ -411,7 +404,7 @@ export interface Billing {
   hasFeature: (ctx: RunQueryCtx & { auth?: Auth }, feature: string, options?: FeatureCheckOptions) => Promise<boolean>
   /**
    * Refuse the call unless the billing entity's plan grants `feature`
-   * (matched as {@link Billing.hasFeature} matches it): `feature_required`,
+   * (matched as `billing.hasFeature` matches it): `feature_required`,
    * whose `plans` names the catalog plans on sale that include it, in
    * pricing order, for `<UpgradePrompt :plans>` to offer. Without
    * `userId` the caller is checked first, as `requireEntity` checks a
@@ -497,7 +490,7 @@ export interface Billing {
   /**
    * Give back `amount` (default 1) of the billing entity's `quota`, in the
    * mutation that removes the thing: the count never goes below zero.
-   * Checked like {@link Billing.requireQuota}; resolves with the quota as it
+   * Checked like `billing.requireQuota`; resolves with the quota as it
    * now stands.
    *
    * @experimental
@@ -577,7 +570,7 @@ export interface Billing {
    * })
    * ```
    */
-  applyDiscount: (ctx: RunWriteCtx, options: ApplyDiscountOptions) => Promise<ProviderSubscription>
+  applyDiscount: (ctx: RunWriteCtx, options: ApplyDiscountOptions) => Promise<UpdatedSubscription>
   /**
    * Switch a subscription to another product (upgrade / downgrade), optionally
    * choosing how the mid-period difference is settled. A switch from a
@@ -587,7 +580,7 @@ export interface Billing {
    * year while those credits stay spent. Call from an **action**; the
    * ready-made `updateSubscription` function does it for the caller.
    */
-  updateSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: UpdateSubscriptionOptions) => Promise<ProviderSubscription>
+  updateSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: UpdateSubscriptionOptions) => Promise<UpdatedSubscription>
   /**
    * Cancel a subscription — at period end by default, immediately with
    * `atPeriodEnd: false`. The reason and comment are the customer's own words
@@ -597,19 +590,19 @@ export interface Billing {
    * (`subscriptionId`, reason `cancel_scheduled`) before the provider,
    * which takes one cancellation per period, is asked.
    */
-  cancelSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: CancelSubscriptionOptions) => Promise<ProviderSubscription>
+  cancelSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: CancelSubscriptionOptions) => Promise<UpdatedSubscription>
   /**
    * Undo a scheduled cancellation, putting the subscription back on renewal.
    * Refused as `invalid_input` (`subscriptionId`, reason
    * `no_cancel_scheduled`) when none is scheduled.
    */
-  uncancelSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: SubscriptionTarget) => Promise<ProviderSubscription>
+  uncancelSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: SubscriptionTarget) => Promise<UpdatedSubscription>
   /**
    * Undo a plan change scheduled for the start of the next period, so the
    * subscription renews on the plan it has. Refused as `invalid_input`
    * (`subscriptionId`, reason `no_change_scheduled`) when none is scheduled.
    */
-  cancelPendingChange: (ctx: RunWriteCtx & { auth?: Auth }, options?: SubscriptionTarget) => Promise<ProviderSubscription>
+  cancelPendingChange: (ctx: RunWriteCtx & { auth?: Auth }, options?: SubscriptionTarget) => Promise<UpdatedSubscription>
   /**
    * Pause a subscription at the end of the current period, optionally with an
    * automatic resume date.
@@ -620,9 +613,9 @@ export interface Billing {
    * paused subscription as still live rather than assuming an event will
    * arrive to say so.
    */
-  pauseSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: PauseSubscriptionOptions) => Promise<ProviderSubscription>
+  pauseSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: PauseSubscriptionOptions) => Promise<UpdatedSubscription>
   /** Resume a paused subscription immediately, starting a new billing period. */
-  resumeSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: SubscriptionTarget) => Promise<ProviderSubscription>
+  resumeSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: SubscriptionTarget) => Promise<UpdatedSubscription>
   /**
    * The billing entity's order history, read **live** from the provider — this
    * package keeps no local order table (that would be a ledger, and the

@@ -6,9 +6,9 @@ import { logBackend } from '../core/log.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { PurchaseRules } from './purchase.js'
-import type { ProviderSubscription, RunQueryCtx, RunWriteCtx } from './types/base.js'
+import type { UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingDiscounts, SubscriptionTarget } from './types/options.js'
-import type { Billing } from './types/surface.js'
+import type { BillingDomain } from './types/surface.js'
 import { backendError } from '../core/errors.js'
 import { pauseCheck, refusePaused } from '../flags/pauses.js'
 
@@ -249,7 +249,7 @@ export function createSubscriptions(
    * caller's check.
    */
   /** The provider's change, and its read back: what the provider holds now, a scheduled plan change included. */
-  const adapterUpdated = async (subscription: SyncedSubscription, payload: LifecycleUpdate, operation: string): Promise<ProviderSubscription> =>
+  const adapterUpdated = async (subscription: SyncedSubscription, payload: LifecycleUpdate, operation: string): Promise<UpdatedSubscription> =>
     await applyAdapterUpdate(adapter, subscription.id, payload, operation, subscription.currentPeriodEnd)
 
   const applySubscriptionUpdate = async (
@@ -259,7 +259,7 @@ export function createSubscriptions(
     update: LifecycleUpdate | ((subscription: SyncedSubscription) => LifecycleUpdate),
     refuse?: (subscription: SyncedSubscription) => void | Promise<void>,
     purchase = false,
-  ): Promise<ProviderSubscription> => {
+  ): Promise<UpdatedSubscription> => {
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.change)
     if (purchase) await refusePaused(paused, ctx, 'checkout')
     // A switch to a paid plan is a sale: refused until billing is launched.
@@ -307,7 +307,7 @@ export function createSubscriptions(
     return { userId, subscription }
   }
 
-  const updateSubscription: Billing['updateSubscription'] = async (ctx, options = {}) => {
+  const updateSubscription: BillingDomain['updateSubscription'] = async (ctx, options = {}) => {
     if (!options.productId && !options.proration) {
       throw backendError('invalid_input', { field: 'productId' }, '[nuxt-backend] updateSubscription: pass `productId` (the plan to switch to) and/or `proration`.')
     }
@@ -328,7 +328,7 @@ export function createSubscriptions(
     }, Boolean(options.productId))
   }
 
-  const cancelSubscription: Billing['cancelSubscription'] = (ctx, options = {}) => {
+  const cancelSubscription: BillingDomain['cancelSubscription'] = (ctx, options = {}) => {
     // The provider's cancel and revoke arms carry the same customer-supplied
     // churn fields; only the timing differs.
     const comment = options.comment?.trim() || undefined
@@ -359,7 +359,7 @@ export function createSubscriptions(
   // The provider models "undo the scheduled cancellation" as the cancel arm
   // with the flag flipped off — there is no separate uncancel endpoint. It
   // refuses one with nothing to undo, and so does this, before it is asked.
-  const uncancelSubscription: Billing['uncancelSubscription'] = (ctx, options = {}) =>
+  const uncancelSubscription: BillingDomain['uncancelSubscription'] = (ctx, options = {}) =>
     applySubscriptionUpdate(ctx, 'uncancellation', options, { cancelAtPeriodEnd: false }, (subscription) => {
       if (!subscription.cancelAtPeriodEnd) {
         throw backendError('invalid_input', { field: 'subscriptionId', reason: 'no_cancel_scheduled' }, '[nuxt-backend] uncancelSubscription: this subscription is not set to cancel.')
@@ -369,7 +369,7 @@ export function createSubscriptions(
   // The provider clears a scheduled plan change with an update arm of its
   // own, `pendingUpdate: null`, and refuses it with nothing scheduled: say so
   // before it is asked, from the change this package keeps for the row.
-  const cancelPendingChange: Billing['cancelPendingChange'] = (ctx, options = {}) =>
+  const cancelPendingChange: BillingDomain['cancelPendingChange'] = (ctx, options = {}) =>
     applySubscriptionUpdate(ctx, 'plan change cancellation', options, { pendingUpdate: null }, async (subscription) => {
       const [current] = await withChanges(ctx, [subscription])
       if (!current?.pendingChange) {
@@ -377,7 +377,7 @@ export function createSubscriptions(
       }
     })
 
-  const pauseSubscription: Billing['pauseSubscription'] = async (ctx, options = {}) => {
+  const pauseSubscription: BillingDomain['pauseSubscription'] = async (ctx, options = {}) => {
     // Before anything is read: a pause the provider cannot make, or one until a date where it pauses only until resumed.
     requireCapability('pause', 'pause a subscription')
     if (options.resumesAt !== undefined) requireCapability('pause', 'pause a subscription until a date', ['until-date'])
@@ -387,7 +387,7 @@ export function createSubscriptions(
     })
   }
 
-  const resumeSubscription: Billing['resumeSubscription'] = (ctx, options = {}) =>
+  const resumeSubscription: BillingDomain['resumeSubscription'] = (ctx, options = {}) =>
     applySubscriptionUpdate(ctx, 'resume', options, { resume: true })
 
   /**
@@ -398,7 +398,7 @@ export function createSubscriptions(
    * its dates, its total cap and the subscription's product, but not its
    * per-customer limit: that guard is the caller's.
    */
-  const applyDiscount: Billing['applyDiscount'] = async (ctx, { entityId, discount, subscriptionId }) => {
+  const applyDiscount: BillingDomain['applyDiscount'] = async (ctx, { entityId, discount, subscriptionId }) => {
     requireProviderAccess('discount change')
     const found = discount === null ? null : catalogDiscounts.discountOf(discount)
     if (discount !== null && !found) {

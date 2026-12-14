@@ -15,6 +15,7 @@ import { setupEmail } from '#hub/email'
 import type { ReferralConsole, ReferralProgram, ReferralsView } from '../../src/convex/billing/referrals/index'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { catalogItem } from '../helpers/catalog-item'
 
 // The referral program's own code, as an app builds it from the package's
 // sources: the hold an order starts or does not start (a gift's order, a
@@ -173,8 +174,8 @@ async function pay(url: string): Promise<void> {
   await settle()
 }
 
-const link = (caller: Caller, productId: string, extra: Record<string, unknown> = {}) =>
-  caller.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [productId], origin: SITE, successUrl: `${SITE}/billing`, ...extra }) as Promise<{ url: string }>
+const link = (caller: Caller, key: string, extra: Record<string, unknown> = {}) =>
+  caller.action(fn<'action'>('billing:createCheckout'), { ...catalogItem(key), origin: SITE, successUrl: `${SITE}/billing`, ...extra }) as Promise<{ url: string }>
 
 /** The order a paid checkout left at the provider. */
 const orderOf = (url: string) => Object.values(fake.state.orders).find(order => url.endsWith(order.checkoutId ?? '-'))!
@@ -188,7 +189,7 @@ async function friendOf(code: string, address: string, program = 'referrals') {
 
 /** The friend's first paid checkout of Pro, and the order it left. */
 async function payPro(friend: Caller) {
-  const { url } = await link(friend, product('pro'))
+  const { url } = await link(friend, 'pro')
   await pay(url)
   return orderOf(url)
 }
@@ -212,17 +213,17 @@ describe('the hold', () => {
     const code = await codeOf(ada)
     // The friend paid for a pack before following the link, the same day: no referral yet, nothing to hold.
     const friend = await asUser(t, { email: 'delivered+friend@resend.dev' })
-    await pay((await link(friend, product('credits500'))).url)
+    await pay((await link(friend, 'credits500')).url)
     expect(await claim(friend, code)).toEqual({ claimed: true })
     // A gift from someone else, claimed at no cost.
     const giver = await asUser(t, { email: 'giver@example.com' })
-    await pay((await link(giver, product('credits500'))).url)
-    await pay((await giver.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+friend@resend.dev', origin: SITE, successUrl: SITE }) as { url: string }).url)
-    const [received] = await friend.query(fn<'query'>('billing:getReceivedGifts'), {}) as Array<{ id: string }>
+    await pay((await link(giver, 'credits500')).url)
+    await pay((await giver.action(fn<'action'>('billing:createGiftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+friend@resend.dev', origin: SITE, successUrl: SITE }) as { url: string }).url)
+    const [received] = await friend.query(fn<'query'>('billing:listGifts'), { direction: 'received' }) as Array<{ id: string }>
     expect(await friend.action(fn<'action'>('billing:claimGift'), { giftId: received!.id })).toEqual({ url: null })
     await settle()
     // A gift the friend buys for another: paid, but a gift's order.
-    await pay((await friend.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+other@resend.dev', origin: SITE, successUrl: SITE }) as { url: string }).url)
+    await pay((await friend.action(fn<'action'>('billing:createGiftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+other@resend.dev', origin: SITE, successUrl: SITE }) as { url: string }).url)
     expect(await mine(ada)).toMatchObject({ claimed: 1, held: 0 })
     // Their own plan is the purchase that counts.
     await payPro(friend)
@@ -233,11 +234,11 @@ describe('the hold', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const friend = await friendOf(await codeOf(ada), 'grace@example.com')
     for (const metadata of [{ referralId: 'ref_1' }, { ReferralId: 'ref_1' }, { giftId: 'gift_1' }, { phase: 'reward' }]) {
-      expect(await refusal(link(friend, product('pro'), { metadata }))).toMatchObject({ code: 'invalid_input', data: { field: 'metadata' } })
+      expect(await refusal(link(friend, 'pro', { metadata }))).toMatchObject({ code: 'invalid_input', data: { field: 'metadata' } })
     }
     expect(Object.values(fake.state.checkouts).filter(checkout => checkout.productId === product('pro'))).toEqual([])
     // Metadata of the app's own still goes through, and the payment holds the referral.
-    const { url } = await link(friend, product('pro'), { metadata: { campaign: 'spring' } })
+    const { url } = await link(friend, 'pro', { metadata: { campaign: 'spring' } })
     await pay(url)
     expect(orderOf(url).metadata).toMatchObject({ campaign: 'spring' })
     expect(await mine(ada)).toMatchObject({ claimed: 0, held: 1 })
@@ -357,7 +358,7 @@ describe('a program without a reward to give', () => {
     expect(await t.query(fn<'query'>('unbacked:previewReferral'), { code: view.code })).toMatchObject({ program: { referred: null, referrer: null } })
     const friend = await friendOf(view.code, 'grace@example.com', 'unbacked')
     // The promotion's code is never put on the friend's checkout.
-    const { url } = await link(friend, product('pro'))
+    const { url } = await link(friend, 'pro')
     await pay(url)
     expect(orderOf(url)).toMatchObject({ discountId: null, discountAmount: 0, subtotalAmount: 1200 })
     expect(await mine(ada)).toMatchObject({ held: 1 })

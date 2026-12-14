@@ -6,6 +6,7 @@ import { ConvexError } from 'convex/values'
 import { clearNuxtData } from '#app'
 import type { PricedPlan } from '#hub/billing-records'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { billingRead } from '../helpers/billing-reads'
 import Gate from '../../src/runtime/shell/components/Gate.vue'
 import { registerComponents } from '../helpers/register-components'
 
@@ -14,7 +15,7 @@ await registerComponents('Gate')
 // <Gate quota> over the backend mock (nuxt-backend/test-utils), the way
 // an app tests a page that makes things a plan limits: the real useFeatures
 // reads the quotas from `getFeatures`, the real usePricing the plans that
-// allow more from `getPricing`, and who may buy is `getBillingAccess`.
+// allow more from `getPricing`, and who may buy is `getBilling`.
 
 let backend: BackendMock
 
@@ -49,7 +50,7 @@ beforeEach(() => {
     user: {},
     queries: {
       'billing:getPricing': { plans: PLANS, packs: [] },
-      'billing:getBillingAccess': { canManage: true },
+      'billing:getBilling': billingRead(),
     },
   })
 })
@@ -120,7 +121,7 @@ describe('<Gate quota>, on the backend mock', () => {
 
   it('asks a member who manages no billing to ask an owner or admin, with no link', async () => {
     backend.state.queries['billing:getFeatures'] = features(3)
-    backend.state.queries['billing:getBillingAccess'] = { canManage: false }
+    backend.state.queries['billing:getBilling'] = billingRead({ canManage: false })
     const wrapper = await mountBoundary({ quota: 'projects' })
     expect(action(wrapper).exists()).toBe(false)
     expect(wrapper.find('[data-quota="note"]').text()).toBe('Ask the workspace\'s owner or an admin to upgrade.')

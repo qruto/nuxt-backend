@@ -65,7 +65,7 @@ export const RESERVED_CLAIMS: readonly string[] = [
  * The workspace roles that manage its billing: buy, change or cancel the
  * plan, open the portal, read orders and invoices. Any other member reads
  * the plan and spends the credits. The server checks it on every billing
- * call, and `getBillingAccess` reports it for `useBilling().canManage`.
+ * call, and `getBilling` reports it for `useBilling().canManage`.
  */
 export const BILLING_MANAGER_ROLES: readonly string[] = ['owner', 'admin']
 /**

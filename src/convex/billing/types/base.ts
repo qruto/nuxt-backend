@@ -26,7 +26,7 @@ export interface BillingRateLimiter {
 }
 
 /** A subscription as a lifecycle change left it at the provider, read back. */
-export interface ProviderSubscription {
+export interface UpdatedSubscription {
   id: string
   productId: string
   status: string

@@ -11,6 +11,7 @@ import { MAINTENANCE_TASKS, RENEWAL_CONSENT_RETENTION_MS } from '../../src/conve
 import { SAVE_OFFER_OPEN_MS } from '../../src/convex/components/backend/subscriptions'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import type { Billing, Subscription } from '#hub/billing-records'
 
 // The billing lifecycle (LIFECYCLE): the component's own records, taken once
 // each, and the reverse trial on the fake provider: billing sync makes
@@ -194,8 +195,8 @@ describe('the reverse trial', () => {
     vi.unstubAllGlobals()
   })
 
-  type Current = { productId: string, pass?: { plan: string, trial?: true, startedAt: number, endsAt: number } } | null
-  const current = (caller: Awaited<ReturnType<typeof asUser>>) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+  type Current = Subscription | null
+  const current = async (caller: Awaited<ReturnType<typeof asUser>>): Promise<Current> => ((await caller.query(fn<'query'>('backend:getBilling'), {})) as Billing | null)?.subscription ?? null
   const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
   const drain = async () => {
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
@@ -213,7 +214,7 @@ describe('the reverse trial', () => {
     const ana = await asUser(t, { email: 'delivered@resend.dev' })
     await startFree(ana.workspaceId!)
     const held = (await current(ana))!
-    expect(held).toMatchObject({ productId: ids.products.pro, pass: { plan: 'pro', trial: true } })
+    expect(held).toMatchObject({ plan: 'pro', pass: { plan: 'pro', trial: true } })
     expect(held.pass!.endsAt - held.pass!.startedAt).toBeLessThanOrEqual(14 * DAY)
     expect(held.pass!.endsAt - held.pass!.startedAt).toBeGreaterThan(14 * DAY - 1000)
     expect(await t.query(components.backend.gifts.activePass, { entityId: ana.workspaceId! })).toMatchObject({ plan: 'pro', trial: true, endsAt: held.pass!.endsAt })

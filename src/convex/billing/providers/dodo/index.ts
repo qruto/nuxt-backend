@@ -2,7 +2,7 @@ import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, str } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, ProviderPage } from '../provider.js'
-import type { Order, Refund, Subscription } from '../records.js'
+import type { Order, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
 import { dodoCardUpdate, dodoEvent, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
 import { verifyDodoSignature } from './webhook.js'
@@ -119,10 +119,10 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
   const base = BASE_URLS[environment]
   const call = providerClient('dodo', base, { authorization: `Bearer ${apiKey}` }, fetchImpl, { timeoutMs })
   const id = pathSegment
-  const getSubscription = async (operation: string, subscriptionId: string): Promise<Subscription> =>
+  const getSubscription = async (operation: string, subscriptionId: string): Promise<ProviderSubscription> =>
     readAs(operation, readDodoSubscription(await call(operation, { method: 'GET', path: `subscriptions/${id(subscriptionId)}` })))
   // A `PATCH` answers the subscription as it is after it.
-  const patchSubscription = async (operation: string, subscriptionId: string, body: Raw): Promise<Subscription> =>
+  const patchSubscription = async (operation: string, subscriptionId: string, body: Raw): Promise<ProviderSubscription> =>
     readAs(operation, readDodoSubscription(await call(operation, { method: 'PATCH', path: `subscriptions/${id(subscriptionId)}`, body })))
   const getPayment = async (operation: string, paymentId: string): Promise<Raw> => await call<Raw>(operation, { method: 'GET', path: `payments/${id(paymentId)}` }) ?? {}
   const getLines = (paymentId: string, currency?: string): Promise<Raw | undefined> => call<Raw | undefined>('payment line items read', { method: 'GET', path: `payments/${id(paymentId)}/line-items`, query: { currency } })

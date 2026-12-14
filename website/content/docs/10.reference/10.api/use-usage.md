@@ -60,7 +60,7 @@ the record (`useCredits()` reads its balance; this reads its spends), and
 the provider's meter gets a one-way mirror of it.
 
 Degrades all the way down: signed-out visitors and backends without
-`getUsageHistory` get an empty list rather than an error, and a failed load
+`listUsageEvents` get an empty list rather than an error, and a failed load
 lands in `error` instead of rejecting. Loads happen in the browser only;
 changing `meter` or `limit` reloads from the first page.
 

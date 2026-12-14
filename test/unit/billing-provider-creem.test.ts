@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createCreemProvider, CREEM_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/creem/index'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { ProviderAnswerError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
-import type { ProviderEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { ProviderEvent, Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { fakeCredential } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
 import type { DeliveryStamp, EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
@@ -56,14 +56,14 @@ const iso = (time: number | null): string | null => time === null ? null : new D
 const envelope = (eventType: string, object: Json, stamp: DeliveryStamp): string => JSON.stringify({ id: stamp.id, eventType, created_at: stamp.at, object })
 
 /** The package's statuses in Creem's words; one set to end with its period is `scheduled_cancel`. */
-const CREEM_WORD: Record<Subscription['status'], string> = { incomplete: 'incomplete', trialing: 'trialing', active: 'active', past_due: 'past_due', paused: 'paused', ended: 'canceled' }
+const CREEM_WORD: Record<ProviderSubscription['status'], string> = { incomplete: 'incomplete', trialing: 'trialing', active: 'active', past_due: 'past_due', paused: 'paused', ended: 'canceled' }
 
 /**
  * A recorded subscription in another state. The customer keeps the
  * metadata Creem copied to it from its first checkout, another entity's
  * `entity_id` included: the entity of a subscription is its own.
  */
-function subscriptionData(state: Subscription, from: Json = store.plain): Json {
+function subscriptionData(state: ProviderSubscription, from: Json = store.plain): Json {
   const trialing = state.status === 'trialing'
   return {
     ...from,
@@ -154,7 +154,7 @@ const refundEvent = (refund: Refund, stamp: DeliveryStamp): string => envelope(r
 /** An object the API returned, as Creem would deliver it under `eventType`. */
 const delivered = (eventType: string, object: Json) => (stamp: DeliveryStamp): string => envelope(eventType, object, stamp)
 /** The recorded subscription in another state, under an event the store never sent. */
-const built = (eventType: string, state: Partial<Subscription>, over: Json = {}) => (stamp: DeliveryStamp): string => envelope(eventType, { ...subscriptionData(subscriptionState(state)), ...over }, stamp)
+const built = (eventType: string, state: Partial<ProviderSubscription>, over: Json = {}) => (stamp: DeliveryStamp): string => envelope(eventType, { ...subscriptionData(subscriptionState(state)), ...over }, stamp)
 
 const STUDIO = 'prod_Kc2Rv4LqnBePEpA52VWzR'
 /** The trial of the store's trial subscription, as its 0.00 transaction dates it: one day. */
@@ -164,7 +164,7 @@ const TRIAL = { start: 1796748772575, end: 1796835172575 }
 const READ = {
   plain: { id: 'sub_1ybqpxUh508PU05rBBEbLC', customerId: 'cust_6dq6NT7sQAAkhxNpQjcPXy', entityId: 'kn71s5q20y5gbwf8zayxqgqc098kqfa0', productId: STUDIO, status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: at('2026-12-08T16:42:23.871Z'), currentPeriodEnd: at('2027-01-08T16:42:23.871Z'), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, updatedAt: at('2026-12-08T16:42:25.361Z') },
   trial: { id: 'sub_4ccfcOvYXmfgoUnGD7Qfsp', customerId: 'cust_2rL8HSEisf07pGhBkAAEkU', entityId: 'kn7edxqn3e49090g0r00f0mdjn8kpr03', productId: STUDIO, status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: at('2026-12-08T16:53:31.789Z'), currentPeriodEnd: at('2027-01-08T16:53:31.375Z'), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null, updatedAt: at('2026-12-08T16:53:33.873Z') },
-} satisfies Record<string, Subscription>
+} satisfies Record<string, ProviderSubscription>
 
 /** The first charge after the trial: 12.00 and 2.40 of tax, for the period its transaction names. */
 const TRIAL_CHARGE: Order = { id: 'tran_6mKOtXHWbAcjtio8ff6nPK', customerId: READ.trial.customerId, entityId: READ.trial.entityId, productId: STUDIO, subscriptionId: READ.trial.id, checkoutId: null, reason: 'subscription_cycle', amount: 1440, taxAmount: 240, currency: 'usd', periodStart: 1796748811789, periodEnd: 1799427211375, paidAt: 1796748812153, metadata: { openedBy: 'm97aqyp8tr3zkm3y3sa8kqgmf18kpwn8', entity_id: READ.trial.entityId }, updatedAt: null }

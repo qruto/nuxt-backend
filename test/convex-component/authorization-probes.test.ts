@@ -96,7 +96,8 @@ const FOREIGN = 'https://attacker.example/landing'
 const PRODUCT = 'prod_probe'
 // The plan a plan change switches to: the subscription is already on PRODUCT.
 const OTHER_PLAN = 'prod_probe_starter'
-const OFF_CATALOG = 'prod_off_catalog'
+// A catalog key the app's catalog does not have.
+const OFF_CATALOG = 'off-catalog'
 const CUSTOMER = 'cus_probe'
 
 /** What the principal owns, for the probes that pass someone else's ids. */
@@ -305,32 +306,33 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:revokeSession': owned => ({ sessionId: owned.sessionId }),
   // The credit pack: the principal already holds a plan, and a second plan
   // is refused for that, past every gate.
-  'backend:generateCheckoutLink': (_, input) => ({
-    productIds: [input === 'catalog' ? OFF_CATALOG : 'prod_probe_pack'],
+  'backend:createCheckout': (_, input) => ({
+    pack: input === 'catalog' ? OFF_CATALOG : PACK,
     ...landing(input),
     ...(input === 'trial' ? { trialInterval: 'year', trialIntervalCount: 5 } : {}),
     ...(input === 'discount' ? { discount: 'founder' } : {}),
   }),
-  'backend:generateCustomerPortalUrl': (_, input) => ({ returnUrl: input === 'redirect' ? FOREIGN : `${SITE}/billing` }),
+  'backend:createPortal': (_, input) => ({ returnUrl: input === 'redirect' ? FOREIGN : `${SITE}/billing` }),
   // A plan's catalog key is off the gift catalog too: gifts are packs only.
-  'backend:giftCheckout': (_, input) => ({ pack: input === 'catalog' ? 'pro' : PACK, ...landing(input), recipientEmail: 'friend@example.com' }),
+  'backend:createGiftCheckout': (_, input) => ({ pack: input === 'catalog' ? 'pro' : PACK, ...landing(input), recipientEmail: 'friend@example.com' }),
+  'backend:listGifts': () => ({ direction: 'received' }),
   'backend:claimGift': owned => ({ giftId: owned.giftId }),
   'backend:resendGift': owned => ({ giftId: owned.sentGiftId }),
   'backend:changeGiftRecipient': owned => ({ giftId: owned.sentGiftId, recipientEmail: 'another@example.com' }),
   'backend:rescheduleGift': owned => ({ giftId: owned.sentGiftId, deliverAt: Date.now() + 5 * 86_400_000 }),
   'backend:cancelGift': owned => ({ giftId: owned.sentGiftId }),
-  'backend:updateSubscription': (owned, input) => ({ subscriptionId: owned.subscriptionId, productId: input === 'catalog' ? OFF_CATALOG : OTHER_PLAN }),
+  'backend:changePlan': (owned, input) => ({ subscriptionId: owned.subscriptionId, plan: input === 'catalog' ? OFF_CATALOG : 'starter' }),
   // At once: the seeded subscription is already set to end, which refuses a second period-end cancel.
   'backend:cancelSubscription': owned => ({ subscriptionId: owned.subscriptionId, atPeriodEnd: false }),
   'backend:acceptSaveOffer': () => ({ offerId: 'offer_probe' }),
   'backend:withdraw': owned => ({ subscriptionId: owned.subscriptionId }),
   'backend:uncancelSubscription': owned => ({ subscriptionId: owned.subscriptionId }),
-  'backend:cancelPendingChange': owned => ({ subscriptionId: owned.subscriptionId }),
+  'backend:cancelPlanChange': owned => ({ subscriptionId: owned.subscriptionId }),
   'backend:pauseSubscription': owned => ({ subscriptionId: owned.subscriptionId }),
   'backend:resumeSubscription': owned => ({ subscriptionId: owned.subscriptionId }),
   'backend:getInvoiceUrl': owned => ({ orderId: owned.orderId }),
   'backend:refundOrder': owned => ({ orderId: owned.orderId, reason: 'customer_request' }),
-  'backend:getRevenue': () => ({ since: Date.now() - 7 * 24 * 60 * 60 * 1000 }),
+  'backend:getAdminRevenue': () => ({ since: Date.now() - 7 * 24 * 60 * 60 * 1000 }),
   'backend:getEmailStatus': owned => ({ emailId: owned.emailId }),
   // The scaffold declares no topics: one it doesn't know is refused past every gate.
   'backend:setEmailTopic': () => ({ topic: 'probe', subscribed: false }),
@@ -393,7 +395,7 @@ const CALLER_REFUSALS = new Set<BackendErrorCode>(['unauthenticated', 'forbidden
 
 /** The fields an `input:<rule>` probe must be refused on, as `invalid_input`. */
 const INPUT_FIELDS: Record<InputRule, readonly string[]> = {
-  catalog: ['productIds', 'productId', 'pack'],
+  catalog: ['plan', 'interval', 'pack'],
   redirect: ['successUrl', 'origin', 'returnUrl'],
   metadata: ['metadata'],
   trial: ['trialInterval', 'trialIntervalCount'],
@@ -521,7 +523,7 @@ describe('the authorization policy registry', () => {
   test('gives every public function of the scaffold a policy, and no other', async () => {
     const exported = [...(await publicFunctions()).keys()].sort()
     // The enumeration itself: a scaffold without these would mean the glob read nothing.
-    expect(exported).toEqual(expect.arrayContaining(['backend:getAuthUser', 'backend:generateCheckoutLink', 'backend:setFlag', 'backend:reportContent', 'backend:joinWaitlist', 'ai:transform']))
+    expect(exported).toEqual(expect.arrayContaining(['backend:getAuthUser', 'backend:createCheckout', 'backend:setFlag', 'backend:reportContent', 'backend:joinWaitlist', 'ai:transform']))
     expect(Object.keys(POLICIES).filter(path => Object.hasOwn(OPT_IN_POLICIES, path)), 'a function in both registries').toEqual([])
     expect(exported, 'a public function without a policy, or a policy without its function').toEqual(Object.keys({ ...POLICIES, ...OPT_IN_POLICIES }).sort())
   }, 30_000)
@@ -794,7 +796,7 @@ describe('a gift\'s workspace', () => {
     const caller = kind === 'member'
       ? await asUser(t, { workspace: principal.workspaceId, workspaceRole: 'member' })
       : await formerMember(t as unknown as App, principal, undefined)
-    const refusal = await caller.action(makeFunctionReference<'action'>('billing:giftCheckout'), ARGS['backend:giftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))
+    const refusal = await caller.action(makeFunctionReference<'action'>('billing:createGiftCheckout'), ARGS['backend:createGiftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))
     expect(refusal).toMatchObject({ code: 'forbidden', data: { reason } })
   })
 
@@ -804,7 +806,7 @@ describe('a gift\'s workspace', () => {
     const principal = await asUser(t)
     await seedOwned(t, principal)
     const caller = await formerMember(t, principal, undefined)
-    const refusal = await caller.action(makeFunctionReference<'action'>('backend:giftCheckout'), ARGS['backend:giftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))
+    const refusal = await caller.action(makeFunctionReference<'action'>('backend:createGiftCheckout'), ARGS['backend:createGiftCheckout']!({} as Owned)).catch((error: unknown) => getBackendError(error))
     expect(refusal).toMatchObject({ code: 'forbidden', data: { reason: 'not_member' } })
   })
 })

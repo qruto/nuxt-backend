@@ -1,6 +1,6 @@
 import { ENTITY_METADATA_KEY, idOf, loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
-import type { ProviderEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
+import type { ProviderEvent, Order, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Creem's payloads read into the package's records. A webhook's `object`
 // and an API answer are one shape, so one reader serves both. Every reader
@@ -50,7 +50,7 @@ const entityOf = (metadata: unknown): string | null => str(stringMetadata(metada
  * the product it embeds, and is `null` where the payload names the product
  * by id alone.
  */
-function priceOf(data: Raw): Pick<Subscription, 'amount' | 'currency'> {
+function priceOf(data: Raw): Pick<ProviderSubscription, 'amount' | 'currency'> {
   const product = raw(data.product)
   const price = num(product?.price)
   const units = num(raw(Array.isArray(data.items) ? data.items[0] : null)?.units) ?? 1
@@ -64,7 +64,7 @@ function priceOf(data: Raw): Pick<Subscription, 'amount' | 'currency'> {
  * while the status is `trialing`. It schedules no plan change and a pause
  * has no date.
  */
-export function readCreemSubscription(value: unknown): Subscription | null {
+export function readCreemSubscription(value: unknown): ProviderSubscription | null {
   const data = raw(value)
   if (!data) return null
   const id = str(data.id)

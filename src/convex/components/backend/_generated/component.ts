@@ -6772,6 +6772,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         | { kind: "open" },
         Name
       >;
+      openCheckoutOf: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        null | { expiresAt: number; productId: string; url: string },
+        Name
+      >;
       orderOf: FunctionReference<
         "query",
         "internal",

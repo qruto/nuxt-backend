@@ -27,7 +27,7 @@ import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuditOptio
 import { setupBilling } from './billing/index.js'
 import { type ReferralComponents, type Referrals, setupReferrals, type SetupReferralsOptions } from './billing/referrals/index.js'
 import type { BillingComponents, BillingEvent, SetupBillingConfig } from './billing/types/setup.js'
-import type { Billing } from './billing/types/surface.js'
+import type { BillingDomain } from './billing/types/surface.js'
 import { DEFAULT_ADMIN_ROLES } from './core/constants.js'
 import { dormant, DORMANT_ROUTES } from './core/dormant.js'
 import { nameFunctionsUnderBackend } from './core/function-names.js'
@@ -243,7 +243,7 @@ export interface Backend {
   flags: Flags<FlagDefinitions>
   storage: Storage<RegisteredDataModel>
   webhooks: Webhooks
-  billing: Billing
+  billing: BillingDomain
   ai: Ai
   referrals: Referrals
 }
@@ -262,7 +262,7 @@ export type PackagedApi
     & Pick<ReturnType<typeof createFunctions<GenericDataModel>>, 'setUserRole'>
     & Account['api'] & Admin['api'] & ReportsApi & Webhooks['api'] & Email['api'] & Notifications['api'] & Audit['api']
     & Access['api'] & Waitlist['api'] & Flags<FlagDefinitions>['api'] & Storage<GenericDataModel>['api']
-    & Billing['api'] & Ai['api'] & Referrals['api']
+    & BillingDomain['api'] & Ai['api'] & Referrals['api']
 
 /**
  * Collect one domain's functions under the one namespace. A name two
@@ -514,7 +514,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     flags,
     storage,
     webhooks,
-    billing: billing ?? dormant<Billing>('billing'),
+    billing: billing ?? dormant<BillingDomain>('billing'),
     ai: ai ?? dormant<Ai>('ai'),
     referrals: referrals ?? dormant<Referrals>('referrals'),
   }

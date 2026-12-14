@@ -1,6 +1,6 @@
 import { loggableId, millis, num, str, stringMetadata } from '../http.js'
 import { MANAGED_BY, type ProviderProduct } from '../provider.js'
-import type { ProviderEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
+import type { ProviderEvent, Order, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Polar's payloads read into the package's records. The same readers serve
 // a webhook's `data` and an API answer: Polar sends one shape for both.
@@ -32,7 +32,7 @@ export const POLAR_STATUSES: Readonly<Record<string, SubscriptionStatus>> = {
 const versionOf = (data: Raw): number | null => millis(data.modified_at) ?? millis(data.created_at)
 
 /** The plan change Polar holds for the period's end, when it names a product. */
-function pendingChangeOf(value: unknown): Subscription['pendingChange'] {
+function pendingChangeOf(value: unknown): ProviderSubscription['pendingChange'] {
   const pending = raw(value)
   const productId = str(pending?.product_id)
   const appliesAt = millis(pending?.applies_at)
@@ -43,7 +43,7 @@ function pendingChangeOf(value: unknown): Subscription['pendingChange'] {
  * A subscription. The entity it claims is its customer's `external_id`,
  * the id the checkout was opened with, and no other key.
  */
-export function polarSubscription(value: unknown): Subscription | null {
+export function polarSubscription(value: unknown): ProviderSubscription | null {
   const data = raw(value)
   if (!data) return null
   const id = str(data.id)

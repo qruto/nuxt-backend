@@ -12,7 +12,7 @@ export const referralsOptInPolicies: Record<string, Policy> = {
     byDesign: 'A referral link\'s landing page names who invited the visitor, by first name only, and the program\'s terms before sign-up; a code is 40 random bits.',
   },
   'backend:setReferralSharing': { access: 'authed', impersonation: 'refused' },
-  // The Referrals tab reads with the Billing tab's rule (`getBillingConsole`): an administrator's visit may read it.
+  // The Referrals tab reads with the Billing tab's rule (`getAdminBilling`): an administrator's visit may read it.
   'backend:getReferralConsole': { access: 'admin' },
   'backend:resolveReferral': { access: 'admin', impersonation: 'refused', recentSignIn: true },
 }

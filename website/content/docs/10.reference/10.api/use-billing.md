@@ -171,40 +171,36 @@ characters.
 ### BillingApi
 
 The billing function references — the result of `setupBilling().api` re-exported
-from your `backend/billing.ts` (plus the optional `getCurrentSubscription`
-query). Supplied automatically from the injected `api.billing` namespace;
+from your `backend/billing.ts`. Supplied automatically from the injected `api.billing` namespace;
 pass `options.api` to override.
 
 #### Properties
 
 | Property | Type |
 | ------ | ------ |
-| <a id="getconfiguredproducts"></a> `getConfiguredProducts?` | `Query`\<`Record`\<`string`, [`BillingProduct`](#billingproduct) \| `undefined`\>\> |
-| <a id="listallsubscriptions"></a> `listAllSubscriptions?` | `Query`\<[`BillingSubscription`](#billingsubscription)[] \| `null`\> |
-| <a id="getcurrentsubscription"></a> `getCurrentSubscription?` | `Query`\<[`BillingSubscription`](#billingsubscription) \| `null`\> |
-| <a id="generatecheckoutlink"></a> `generateCheckoutLink?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`CheckoutArgs`](#checkoutargs), \{ `url`: `string`; \}\> |
-| <a id="generatecustomerportalurl"></a> `generateCustomerPortalUrl?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `returnUrl?`: `string`; \}, \{ `url`: `string`; \}\> |
-| <a id="updatesubscription"></a> `updateSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `productId?`: `string`; `proration?`: [`ClientProrationBehavior`](#clientprorationbehavior); \}, `null`\> |
+| <a id="getbilling"></a> `getBilling?` | `Query`\<[`Billing`](/docs/reference/api/billing#billing-1) \| `null`\> |
+| <a id="getpricing"></a> `getPricing?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](/docs/reference/api/use-pricing#pricing)\> |
+| <a id="createcheckout-3"></a> `createCheckout?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`CheckoutArgs`](#checkoutargs), \{ `url`: `string`; \}\> |
+| <a id="createportal"></a> `createPortal?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `returnUrl?`: `string`; \}, \{ `url`: `string`; \}\> |
+| <a id="changeplan"></a> `changePlan?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `plan`: `string`; `interval?`: [`CatalogInterval`](/docs/reference/api/billing#cataloginterval); `proration?`: [`ClientProrationBehavior`](#clientprorationbehavior); \}, `null`\> |
 | <a id="cancelsubscription"></a> `cancelSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `atPeriodEnd?`: `boolean`; `reason?`: [`CancellationReason`](#cancellationreason); `comment?`: `string`; `offer?`: `false`; \}, [`CancelOutcome`](#canceloutcome) \| `null`\> |
 | <a id="getcancelflow"></a> `getCancelFlow?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `subscriptionId?`: `string`; \}, [`CancelFlowState`](#cancelflowstate) \| `null`\> |
 | <a id="acceptsaveoffer"></a> `acceptSaveOffer?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `offerId`: `string`; \}, `null`\> |
 | <a id="getwithdrawal"></a> `getWithdrawal?` | `Query`\< \| \{ `period`: [`WithdrawalPeriod`](#withdrawalperiod) \| `null`; \} \| `null`\> |
 | <a id="withdraw"></a> `withdraw?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, \{ `withdrawnAt`: `number`; \}\> |
 | <a id="uncancelsubscription"></a> `uncancelSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> |
-| <a id="cancelpendingchange"></a> `cancelPendingChange?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> |
+| <a id="cancelplanchange"></a> `cancelPlanChange?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> |
 | <a id="pausesubscription"></a> `pauseSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `resumesAt?`: `number`; \}, `null`\> |
 | <a id="resumesubscription"></a> `resumeSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> |
-| <a id="getorders"></a> `getOrders?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`OrdersArgs`](#ordersargs), \| [`BillingPage`](#billingpage)\<[`BillingOrder`](#billingorder)\> \| [`BillingOrder`](#billingorder)[] \| `null`\> |
+| <a id="listorders"></a> `listOrders?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`OrdersArgs`](#ordersargs), \| [`BillingPage`](#billingpage)\<[`BillingOrder`](#billingorder)\> \| [`BillingOrder`](#billingorder)[] \| `null`\> |
 | <a id="getinvoiceurl"></a> `getInvoiceUrl?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `orderId`: `string`; \}, \| \{ `url`: `string`; \} \| `null`\> |
-| <a id="getusagehistory"></a> `getUsageHistory?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`UsageArgs`](#usageargs), \| [`BillingPage`](#billingpage)\<[`UsageEvent`](#usageevent)\> \| [`UsageEvent`](#usageevent)[] \| `null`\> |
+| <a id="listusageevents"></a> `listUsageEvents?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`UsageArgs`](#usageargs), \| [`BillingPage`](#billingpage)\<[`UsageEvent`](#usageevent)\> \| [`UsageEvent`](#usageevent)[] \| `null`\> |
 | <a id="getfeatures"></a> `getFeatures?` | `Query`\<[`Features`](#features) \| `null`\> |
 | <a id="getcredits"></a> `getCredits?` | `Query`\<[`Credits`](#credits) \| `null`\> |
-| <a id="getbillingaccess"></a> `getBillingAccess?` | `Query`\< \| \{ `canManage`: `boolean`; \} \| `null`\> |
 | <a id="syncentitlements"></a> `syncEntitlements?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `checkoutId?`: `string`; \}, `null`\> |
-| <a id="giftcheckout"></a> `giftCheckout?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`GiftCheckoutArgs`](#giftcheckoutargs), \{ `url`: `string`; \}\> |
-| <a id="getreceivedgifts"></a> `getReceivedGifts?` | `Query`\<[`ReceivedGift`](#receivedgift)[] \| `null`\> |
+| <a id="creategiftcheckout"></a> `createGiftCheckout?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`GiftCheckoutArgs`](#giftcheckoutargs), \{ `url`: `string`; \}\> |
+| <a id="listgifts"></a> `listGifts?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `direction`: `"received"` \| `"sent"`; \}, [`ReceivedGift`](#receivedgift)[] \| [`SentGift`](#sentgift)[] \| `null`\> |
 | <a id="claimgift"></a> `claimGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; `successUrl?`: `string`; `workspaceId?`: `string`; \}, \{ `url`: `string` \| `null`; \}\> |
-| <a id="getsentgifts"></a> `getSentGifts?` | `Query`\<[`SentGift`](#sentgift)[] \| `null`\> |
 | <a id="resendgift"></a> `resendGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; \}, `null`\> |
 | <a id="changegiftrecipient"></a> `changeGiftRecipient?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `null`\> |
 | <a id="reschedulegift"></a> `rescheduleGift?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `null`\> |
@@ -214,7 +210,7 @@ pass `options.api` to override.
 
 ### ReceivedGift
 
-A gift addressed to the current user (`getReceivedGifts` shape): paid and
+A gift addressed to the current user (`listGifts({ direction: 'received' })`): paid and
 claimed ones only, with the sender's name but never their email or a
 billing id.
 
@@ -224,10 +220,10 @@ billing id.
 | ------ | ------ | ------ |
 | <a id="id"></a> `id` | `string` | - |
 | <a id="purchasername"></a> `purchaserName?` | `string` | The sender's name, at most 40 characters with no links. |
-| <a id="pack-1"></a> `pack?` | `string` | The credit pack's catalog key. |
-| <a id="plan-3"></a> `plan?` | `string` | For a plan pass, the plan's catalog key and how many months it lasts. |
+| <a id="pack-2"></a> `pack?` | `string` | The credit pack's catalog key. |
+| <a id="plan-4"></a> `plan?` | `string` | For a plan pass, the plan's catalog key and how many months it lasts. |
 | <a id="months-1"></a> `months?` | `number` | - |
-| <a id="productids-1"></a> `productIds` | `string`[] | - |
+| <a id="productids"></a> `productIds` | `string`[] | - |
 | <a id="message-1"></a> `message?` | `string` | The sender's plain-text message, shown only inside the app. |
 | <a id="status"></a> `status` | `string` | `'paid'` (claimable) → `'claimed'`. |
 | <a id="createdat"></a> `createdAt` | `number` | - |
@@ -245,7 +241,7 @@ A plan pass a workspace holds: gifted until `endsAt`, with no card and no renewa
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plan-4"></a> `plan` | `string` | The plan's catalog key. |
+| <a id="plan-5"></a> `plan` | `string` | The plan's catalog key. |
 | <a id="months-2"></a> `months?` | `number` | How many months it was given for. |
 | <a id="startedat-1"></a> `startedAt` | `Date` | - |
 | <a id="endsat-1"></a> `endsAt` | `Date` | - |
@@ -255,7 +251,7 @@ A plan pass a workspace holds: gifted until `endsAt`, with no card and no renewa
 
 ### SentGift
 
-A gift the current user sent (`getSentGifts` shape): what it is, who it
+A gift the current user sent (`listGifts({ direction: 'sent' })`): what it is, who it
 goes to, and where it stands. Never a billing id.
 
 #### Properties
@@ -264,7 +260,7 @@ goes to, and where it stands. Never a billing id.
 | ------ | ------ | ------ |
 | <a id="id-1"></a> `id` | `string` | - |
 | <a id="item"></a> `item` | `string` | The gift's catalog key: the pack's, or the plan's for a pass. |
-| <a id="plan-5"></a> `plan?` | `string` | For a plan pass, the plan and its length in months. |
+| <a id="plan-6"></a> `plan?` | `string` | For a plan pass, the plan and its length in months. |
 | <a id="months-3"></a> `months?` | `number` | - |
 | <a id="recipientemail-1"></a> `recipientEmail` | `string` | - |
 | <a id="message-2"></a> `message?` | `string` | - |
@@ -336,7 +332,7 @@ are on [UseBillingReturn.subscriptions](#subscriptions)).
 
 ### ChangePlanOptions
 
-Per-call options for [UseBillingReturn.changePlan](#changeplan).
+Per-call options for [UseBillingReturn.changePlan](#changeplan-1).
 
 #### Extends
 
@@ -394,18 +390,18 @@ Per-call options for [UseBillingReturn.pause](#pause).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="products"></a> `products` | `ComputedRef`\< \| `Record`\<`string`, [`BillingProduct`](#billingproduct) \| `undefined`\> \| `undefined`\> | Configured products keyed by your product map: `undefined` while they load and after a failed read (`productsError` says why), `{}` on a backend that exports no `getConfiguredProducts`. |
+| <a id="products"></a> `products` | `ComputedRef`\< \| `Record`\<`string`, [`BillingProduct`](#billingproduct) \| `undefined`\> \| `undefined`\> | Configured products keyed by your product map: `undefined` while they load and after a failed read (`productsError` says why), `{}` on a backend that exports no `getPricing`. |
 | <a id="productserror"></a> `productsError` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the products could not be read, or `null`: the products read's own part of `error`. |
 | <a id="subscription"></a> `subscription` | `ComputedRef`\<[`BillingSubscription`](#billingsubscription) \| `null` \| `undefined`\> | The current active subscription, `undefined` while loading. With a free plan in the catalog, the free plan is a subscription too, marked `free: true`; `null` when there is none at all (no free plan, or not started yet). |
 | <a id="subscriptions"></a> `subscriptions` | `ComputedRef`\<[`BillingSubscription`](#billingsubscription)[] \| `undefined`\> | Every subscription for the user (incl. ended/expired trials), or `undefined` while loading. |
-| <a id="plan-6"></a> `plan` | `ComputedRef`\<`string` \| `null` \| `undefined`\> | The catalog key of the current plan (`'free'`, `'pro'` — a yearly price reads as its plan's key), `null` without one, `undefined` while loading or for a product the catalog does not name. |
+| <a id="plan-7"></a> `plan` | `ComputedRef`\<`string` \| `null` \| `undefined`\> | The catalog key of the current plan (`'free'`, `'pro'` — a yearly price reads as its plan's key), `null` without one, `undefined` while loading or for a product the catalog does not name. |
 | <a id="issubscribed"></a> `isSubscribed` | `ComputedRef`\<`boolean`\> | `true` once a paid subscription is known: one that is not the free plan. |
 | <a id="isfree"></a> `isFree` | `ComputedRef`\<`boolean`\> | `true` once it's known the user is on the free plan, or on no subscription at all. |
 | <a id="pass"></a> `pass` | `ComputedRef`\<[`GiftedPass`](#giftedpass) \| `null`\> | The plan pass the workspace holds, gifted for a time: the plan's catalog key, how many months it was given for, and when it started and ends. `null` when there is none. A pass reads as a plan held, not as the free plan: `isSubscribed` is `true` and `isFree` `false` while it runs. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the subscription state has loaded (always `false` when signed out, and once a read failed). |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action (checkout, portal, a lifecycle change, …) runs. |
-| <a id="canmanage"></a> `canManage` | `ComputedRef`\<`boolean`\> | Whether the caller may buy and manage the billing — check out, change, cancel, pause or resume the plan, open the portal — as the server decides it (the scaffolded `getBillingAccess`), with the same fresh reads: a workspace's owner and admins may, its other members read the plan and spend the credits, an administrator impersonating someone may not, and with `billTo: 'user'` every account manages its own. `true` while that is not known (signed out, loading), so a pricing page still shows its plans to a visitor; the server refuses whoever it must either way (`forbidden`, reason `not_billing_manager`). |
+| <a id="canmanage"></a> `canManage` | `ComputedRef`\<`boolean`\> | Whether the caller may buy and manage the billing — check out, change, cancel, pause or resume the plan, open the portal — as the server decides it (`getBilling`), with the same fresh reads: a workspace's owner and admins may, its other members read the plan and spend the credits, an administrator impersonating someone may not, and with `billTo: 'user'` every account manages its own. `true` while that is not known (signed out, loading), so a pricing page still shows its plans to a visitor; the server refuses whoever it must either way (`forbidden`, reason `not_billing_manager`). |
 | <a id="saveoffers"></a> `saveOffers` | `ComputedRef`\<`boolean`\> | Whether the cancel flow has a save offer for some reason (`setupBilling({ lifecycle: { saveOffers } })`): the billing section of `/settings` then opens `<CancelFlow>` for "Cancel plan". `false` until known. |
 | <a id="softoptin"></a> `softOptIn` | `ComputedRef`\<`boolean`\> | Whether a paid checkout joins the topics with `softOptIn` (the EU soft opt-in, `setupEmail({ topics })`): `<PricingTable>` and `<BillingCheckoutLink>` then show the notice and its "Don't email me" box, and a checkout of yours should too (`checkout(id, { emailOptOut })`). `false` until known. |
 | <a id="canpause"></a> `canPause` | `ComputedRef`\<`boolean`\> | Whether the provider pauses a plan until a date (`pause({ resumesAt })`), so the billing section of `/settings` offers its pause: Polar does. Stripe Managed Payments pauses nothing, and Dodo and Creem pause only until `resume()`, so it is `false` there. `true` until known. |
@@ -422,11 +418,11 @@ Per-call options for [UseBillingReturn.pause](#pause).
 | <a id="changeof"></a> `changeOf` | (`productId`) => [`PlanChangePreview`](#planchangepreview) \| `null` | What switching the subscription to `productId` would do — when it takes effect, how the period's difference is settled, and why — before `changePlan(productId, { proration: 'invoice' })` makes it: what a confirmation step says. A yearly price left for a monthly one waits for the paid year's end; any other change applies at once, settling the period's difference then, or during a trial carrying the trial over when the new plan has one. `null` without a paid subscription to change (none, the free plan, a gifted pass, still loading), and for the product it is already on. Reactive: call it inside a `computed` or the template. |
 | <a id="checkout"></a> `checkout` | (`productIds`, `options?`) => `Promise`\<`string`\> | Generate a checkout for the given product(s) and open it (returns the URL). |
 | <a id="portal"></a> `portal` | (`options?`) => `Promise`\<`string`\> | Open the billing customer portal (returns the URL). |
-| <a id="changeplan"></a> `changePlan` | (`productId`, `options?`) => `Promise`\<`void`\> | Switch the active subscription to another product (upgrade/downgrade). From a yearly price to a monthly one the switch waits for the paid year's end, whatever `proration` says: it reads back as `pendingChange`. Without `proration` the organization's default settles it; `changeOf` describes the switch made with `proration: 'invoice'`, as the packaged confirmations make it. |
+| <a id="changeplan-1"></a> `changePlan` | (`productId`, `options?`) => `Promise`\<`void`\> | Switch the active subscription to another product (upgrade/downgrade). From a yearly price to a monthly one the switch waits for the paid year's end, whatever `proration` says: it reads back as `pendingChange`. Without `proration` the organization's default settles it; `changeOf` describes the switch made with `proration: 'invoice'`, as the packaged confirmations make it. |
 | <a id="cancel"></a> `cancel` | (`options?`) => `Promise`\<[`CancelOutcome`](#canceloutcome)\> | Cancel the active subscription — at period end by default, with the customer's optional reason and comment, which go with the cancellation itself. Where the reason has a save offer (`setupBilling({ lifecycle: { saveOffers } })`) and nothing bars one, it answers `{ offer }` instead, and cancels nothing: the next call, or one with `offer: false`, cancels. Otherwise `{ canceled: true, endsAt }` (epoch ms, when the plan ends). Rejects as `invalid_input` (reason `cancel_scheduled`) when it is already set to cancel: the provider takes one cancellation per period. |
 | <a id="acceptoffer"></a> `acceptOffer` | (`offer`) => `Promise`\<`void`\> | Accept the save offer `cancel` answered with: the server applies what it made (a pause, a downgrade at the period's end, a discount), once. Rejects as `invalid_input` (`offer`) for an offer it did not make, one already taken, or one no longer open. |
 | <a id="uncancel"></a> `uncancel` | (`options?`) => `Promise`\<`void`\> | Undo a pending cancellation, putting the subscription back on renewal. Rejects as `invalid_input` (reason `no_cancel_scheduled`) when none is set. |
-| <a id="cancelpendingchange-1"></a> `cancelPendingChange` | (`options?`) => `Promise`\<`void`\> | Undo the plan change scheduled for the next period (`pendingChange`), so the subscription renews on the plan it has. Rejects as `invalid_input` (reason `no_change_scheduled`) when none is scheduled. |
+| <a id="cancelpendingchange"></a> `cancelPendingChange` | (`options?`) => `Promise`\<`void`\> | Undo the plan change scheduled for the next period (`pendingChange`), so the subscription renews on the plan it has. Rejects as `invalid_input` (reason `no_change_scheduled`) when none is scheduled. |
 | <a id="pause"></a> `pause` | (`options?`) => `Promise`\<`void`\> | Pause the subscription at the end of the current period. |
 | <a id="resume"></a> `resume` | (`options?`) => `Promise`\<`void`\> | Resume a paused subscription immediately (starts a new billing period). |
 
@@ -812,7 +808,9 @@ A billing interval a plan is priced at, as a plan change reads it.
 
 ```ts
 type CheckoutArgs = {
-  productIds: string[];
+  plan?: string;
+  interval?: CatalogInterval;
+  pack?: string;
   origin: string;
   successUrl: string;
   subscriptionId?: string;
@@ -828,15 +826,18 @@ type CheckoutArgs = {
 };
 ```
 
-Args of the generated `generateCheckoutLink` action. The server sells
-only the app's catalog and returns only to the site; the trial is the
-product's own, and a discount by id is the server's to apply.
+Args of the `createCheckout` action: one catalog item, a plan by
+`plan` and `interval` or a pack by `pack`. The server sells only the
+app's catalog and returns only to the site; the trial is the product's
+own, and a discount by id is the server's to apply.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="productids"></a> `productIds` | `string`[] | - |
+| <a id="plan-2"></a> `plan?` | `string` | - |
+| <a id="interval-1"></a> `interval?` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) | - |
+| <a id="pack"></a> `pack?` | `string` | - |
 | <a id="origin"></a> `origin` | `string` | - |
 | <a id="successurl"></a> `successUrl` | `string` | - |
 | <a id="subscriptionid-1"></a> `subscriptionId?` | `string` | - |
@@ -861,7 +862,7 @@ type OrdersArgs = {
 };
 ```
 
-Args of the `getOrders` action — provider page numbers start at 1.
+Args of the `listOrders` action — provider page numbers start at 1.
 
 #### Properties
 
@@ -884,7 +885,7 @@ type UsageArgs = {
 };
 ```
 
-Args of the `getUsageHistory` action (provider event history for one meter).
+Args of the `listUsageEvents` action (provider event history for one meter).
 
 #### Properties
 
@@ -915,7 +916,7 @@ type GiftCheckoutArgs = {
 };
 ```
 
-Args of the `giftCheckout` action: the purchaser's own checkout of a gift
+Args of the `createGiftCheckout` action: the purchaser's own checkout of a gift
 for someone else: a credit pack by its catalog key, or a plan as a pass by
 its key and a length in months.
 
@@ -923,8 +924,8 @@ its key and a length in months.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="pack"></a> `pack?` | `string` | The credit pack's catalog key (`credits500`). |
-| <a id="plan-2"></a> `plan?` | `string` | A plan's catalog key, with its `months`: a plan pass. |
+| <a id="pack-1"></a> `pack?` | `string` | The credit pack's catalog key (`credits500`). |
+| <a id="plan-3"></a> `plan?` | `string` | A plan's catalog key, with its `months`: a plan pass. |
 | <a id="months"></a> `months?` | `number` | - |
 | <a id="recipientemail"></a> `recipientEmail` | `string` | - |
 | <a id="message"></a> `message?` | `string` | - |
@@ -977,7 +978,7 @@ Fetches one page from a provider-history action.
 ### createCheckout()
 
 ```ts
-function createCheckout(billing): (productIds, opts) => Promise<string>;
+function createCheckout(billing, pricing?): (productIds, opts) => Promise<string>;
 ```
 
 Build a `checkout(productIds, options)` action over a billing namespace —
@@ -991,6 +992,7 @@ called during component setup (it sets up the underlying action).
 | Parameter | Type |
 | ------ | ------ |
 | `billing` | [`BillingApi`](#billingapi) |
+| `pricing?` | () => [`Pricing`](/docs/reference/api/use-pricing#pricing) \| `null` \| `undefined` |
 
 #### Returns
 

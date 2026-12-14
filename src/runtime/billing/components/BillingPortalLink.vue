@@ -6,7 +6,7 @@ import type { BillingLinkSlots } from './billing-links'
 
 /**
  * A link that opens the billing customer portal for the caller's billing
- * entity, through the app's `generateCustomerPortalUrl`, on click. With
+ * entity, through the app's `createPortal`, on click. With
  * workspaces the portal is the caller's own member of the workspace's
  * billing customer: anyone but its owner or an admin is refused
  * (`forbidden`, reason `not_billing_manager`), and an entity that never

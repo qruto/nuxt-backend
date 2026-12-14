@@ -14,6 +14,7 @@ import type { BillingCatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { catalogItem } from '../helpers/catalog-item'
 
 // A gift after it is paid, as an app builds billing from the package's
 // sources, on the fake provider: what its purchaser sees and may still do
@@ -133,7 +134,7 @@ type Caller = Awaited<ReturnType<typeof asUser>>
 type Sent = { id: string, status: string, item: string, recipientEmail: string, deliverAt?: number, deliveredAt?: number } & Record<string, unknown>
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
-const sent = (caller: Pick<Caller, 'query'>) => caller.query(fn<'query'>('billing:getSentGifts'), {}) as Promise<Sent[] | null>
+const sent = (caller: Pick<Caller, 'query'>) => caller.query(fn<'query'>('billing:listGifts'), { direction: 'sent' }) as Promise<Sent[] | null>
 const sweep = (args: Record<string, unknown> = { op: 'sweep' }) => t.action(internalFn('billing:runGiftSweep'), args)
 const stored = (giftId: string) => t.query(components.backend.gifts.get, { giftId })
 /** A billing entity's credit balance, as the entitlement cache holds it. */
@@ -161,13 +162,13 @@ const signedInAgo = (caller: Caller, ago: number) => t.withIdentity({ subject: c
 /** A purchaser who has paid for a pack already, as a gift needs. */
 async function purchaser(address = 'ada@example.com') {
   const ada = await asUser(t, { email: address })
-  await pay((await ada.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [PACK], origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }).url)
+  await pay((await ada.action(fn<'action'>('billing:createCheckout'), { ...catalogItem('credits500'), origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }).url)
   return ada
 }
 
 /** Open a gift's checkout. */
 const giftCheckout = (ada: Caller, recipientEmail: string, extra: Record<string, unknown> = {}) =>
-  ada.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits500', recipientEmail, origin: SITE, successUrl: `${SITE}/gifts`, ...extra }) as Promise<{ url: string }>
+  ada.action(fn<'action'>('billing:createGiftCheckout'), { pack: 'credits500', recipientEmail, origin: SITE, successUrl: `${SITE}/gifts`, ...extra }) as Promise<{ url: string }>
 
 /** Send a gift and pay for it: the gift as the purchaser's list shows it. */
 async function send(ada: Caller, recipientEmail: string, extra: Record<string, unknown> = {}): Promise<Sent> {
@@ -538,8 +539,8 @@ describe('claiming into a workspace', () => {
     const ada = await purchaser()
     await send(ada, 'delivered+rita@resend.dev')
     const rita = await asUser(t, { email: 'delivered+rita@resend.dev' })
-    expect(await rita.query(fn<'query'>('billing:getReceivedGifts'), {})).toHaveLength(1)
+    expect(await rita.query(fn<'query'>('billing:listGifts'), { direction: 'received' })).toHaveLength(1)
     await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: rita.userId }], update: { banned: true } } } as never)
-    expect(await rita.query(fn<'query'>('billing:getReceivedGifts'), {})).toBeNull()
+    expect(await rita.query(fn<'query'>('billing:listGifts'), { direction: 'received' })).toBeNull()
   })
 })

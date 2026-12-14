@@ -16,7 +16,7 @@ import type { BillingLifecycleOps } from './lifecycle.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
 import { resyncReads } from './pipeline/deliver.js'
 import { handleBillingDelivery, readAndApply } from './pipeline/route.js'
-import type { Order, Refund, Subscription } from './providers/records.js'
+import type { Order, Refund, ProviderSubscription } from './providers/records.js'
 import { ProviderHttpError } from './providers/types.js'
 import type { RewardOrders } from './referral-orders.js'
 import type { SyncedSubscription } from './subscriptions.js'
@@ -53,7 +53,7 @@ function trialOf(subscription: EffectRecords['subscription']): { trialEndsAt?: n
 }
 
 /** A stored subscription in the provider interface's shape. */
-function subscriptionOfRecord(row: NonNullable<EffectRecords['subscription']>): Subscription {
+function subscriptionOfRecord(row: NonNullable<EffectRecords['subscription']>): ProviderSubscription {
   return { id: row.subscriptionId, customerId: row.customerId, entityId: row.entityId, productId: row.productId, status: row.status, cancelAtPeriodEnd: row.cancelAtPeriodEnd, currentPeriodStart: row.currentPeriodStart, currentPeriodEnd: row.currentPeriodEnd, trialEnd: row.trialEnd, endedAt: row.endedAt, amount: row.amount, currency: row.currency, pendingChange: row.pendingChange, resumesAt: row.resumesAt, updatedAt: row.providerUpdatedAt }
 }
 
@@ -487,7 +487,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const sold = new Set(catalogProductsById(adapter.catalog, adapter.ids).map(([productId]) => productId))
 
   /** A running subscription that charges nothing, on a product the catalog does not sell: one 0.6 may have held for its free plan or a pass. */
-  const unsoldFree = (subscription: Subscription): boolean => ['trialing', 'active', 'past_due', 'paused'].includes(subscription.status) && !sold.has(subscription.productId) && (subscription.amount ?? 0) === 0
+  const unsoldFree = (subscription: ProviderSubscription): boolean => ['trialing', 'active', 'past_due', 'paused'].includes(subscription.status) && !sold.has(subscription.productId) && (subscription.amount ?? 0) === 0
 
   /** The ids of the provider's products `billing sync` made, archived ones included, read once per isolate: no product made later matters to 0.6's subscriptions. */
   let packageProducts: Promise<Set<string>> | null = null
@@ -519,7 +519,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * the merchant's own is never touched, only logged. Whether any was
    * revoked.
    */
-  const revokeLegacy = async (listed: Subscription[], passHeld: ReadonlySet<string>, entityId: string): Promise<{ subscriptions: Subscription[], revoked: boolean }> => {
+  const revokeLegacy = async (listed: ProviderSubscription[], passHeld: ReadonlySet<string>, entityId: string): Promise<{ subscriptions: ProviderSubscription[], revoked: boolean }> => {
     const client = adapter.client()
     const candidates = listed.filter(found => unsoldFree(found) && !passHeld.has(found.id))
     const ours = candidates.length > 0 ? await packageProductIds() : new Set<string>()
@@ -539,7 +539,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   }
 
   /** Make each 0.6 plan pass the backend's own record, until the end of the period its subscription was held for, and have the sweep end it. */
-  const adoptLegacyPasses = async (ctx: RunWriteCtx, passes: LegacyPass[], listed: Subscription[]): Promise<void> => {
+  const adoptLegacyPasses = async (ctx: RunWriteCtx, passes: LegacyPass[], listed: ProviderSubscription[]): Promise<void> => {
     for (const pass of passes) {
       const held = listed.find(subscription => subscription.id === pass.subscriptionId)
       const endsAt = pass.endsAt ?? held?.currentPeriodEnd ?? addMonths(pass.startedAt, pass.months ?? 1)

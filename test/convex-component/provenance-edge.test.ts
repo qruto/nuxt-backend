@@ -8,7 +8,7 @@ import { backendError } from '#hub/errors'
 import { DIGITAL_SOURCE_TYPES, FORMAT_WRITERS } from '../../src/convex/ai/provenance/formats'
 import { readCredentials, type SigningCredentials, writeManifest } from '../../src/convex/ai/provenance/manifest'
 import { setupAi } from '#hub/ai'
-import type { Billing } from 'nuxt-backend/billing'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { generateProvenanceCredentials } from '../../src/provenance-keys'
 

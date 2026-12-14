@@ -32,25 +32,25 @@ function dayOf(at: number): number {
  */
 function revenueWindow(options: RevenueOptions, now: number): { first: number, last: number, interval: RevenueInterval } {
   const interval = options.interval ?? 'day'
-  if (!REVENUE_INTERVALS.includes(interval)) throw backendError('invalid_input', { field: 'interval' }, `[nuxt-backend] getRevenue: interval is one of ${REVENUE_INTERVALS.join(', ')}.`)
-  if (!Number.isFinite(options.since)) throw backendError('invalid_input', { field: 'since' }, '[nuxt-backend] getRevenue: since is a time in epoch milliseconds.')
+  if (!REVENUE_INTERVALS.includes(interval)) throw backendError('invalid_input', { field: 'interval' }, `[nuxt-backend] getAdminRevenue: interval is one of ${REVENUE_INTERVALS.join(', ')}.`)
+  if (!Number.isFinite(options.since)) throw backendError('invalid_input', { field: 'since' }, '[nuxt-backend] getAdminRevenue: since is a time in epoch milliseconds.')
   const until = options.until ?? now
-  if (!Number.isFinite(until)) throw backendError('invalid_input', { field: 'until' }, '[nuxt-backend] getRevenue: until is a time in epoch milliseconds.')
+  if (!Number.isFinite(until)) throw backendError('invalid_input', { field: 'until' }, '[nuxt-backend] getAdminRevenue: until is a time in epoch milliseconds.')
   const first = dayOf(options.since)
   const last = dayOf(Math.min(until, now))
-  if (last < first) throw backendError('invalid_input', { field: 'until' }, '[nuxt-backend] getRevenue: the window ends before it starts.')
-  if ((last - first) / DAY_MS + 1 > REVENUE_MAX_DAYS) throw backendError('invalid_input', { field: 'since', reason: 'too_long' }, `[nuxt-backend] getRevenue: a window covers at most ${REVENUE_MAX_DAYS} days.`)
+  if (last < first) throw backendError('invalid_input', { field: 'until' }, '[nuxt-backend] getAdminRevenue: the window ends before it starts.')
+  if ((last - first) / DAY_MS + 1 > REVENUE_MAX_DAYS) throw backendError('invalid_input', { field: 'since', reason: 'too_long' }, `[nuxt-backend] getAdminRevenue: a window covers at most ${REVENUE_MAX_DAYS} days.`)
   return { first, last, interval }
 }
 
-/** The Revenue view's read: `getRevenue`, for administrators. */
+/** The Revenue view's read: `getAdminRevenue`, for administrators. */
 export function createRevenue(context: BillingContext) {
   const { requireAdmin, requireProviderAccess } = context
   const ledgerRevenue = createLedgerRevenue(context, context.adapter)
 
   const getRevenue = async (ctx: RunWriteCtx & { auth?: Auth }, options: RevenueOptions): Promise<RevenueReport> => {
     // Who is asking first: an administrator in person, the role read fresh.
-    await requireAdmin(ctx, 'getRevenue', ADMIN_VIEW)
+    await requireAdmin(ctx, 'getAdminRevenue', ADMIN_VIEW)
     requireProviderAccess('revenue read')
     const window = revenueWindow(options, Date.now())
     const until = window.last + DAY_MS

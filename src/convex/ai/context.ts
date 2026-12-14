@@ -1,6 +1,6 @@
 import type { PropertyValidators } from 'convex/values'
 import { PersistentTextStreaming } from '@convex-dev/persistent-text-streaming'
-import type { Billing } from '../billing/index.js'
+import type { BillingDomain } from '../billing/types/surface.js'
 import type { AiComponents, AiRateLimiter, MeteredStreamConfig, SetupAiConfig } from './config.js'
 import { costRecorder, type RecordCost } from './costs.js'
 import { type ModelRouting, requireModelId, routingOf } from './models.js'
@@ -29,7 +29,7 @@ const DEFAULT_STREAM_TIMEOUT_MS = 5 * 60 * 1000
  */
 export interface AiContext {
   config: SetupAiConfig
-  billing: Billing
+  billing: BillingDomain
   rateLimiter: AiRateLimiter | undefined
   pts: PersistentTextStreaming
   requests: AiComponents['backend']['ai']

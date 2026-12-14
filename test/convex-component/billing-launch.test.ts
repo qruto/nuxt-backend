@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import { getBackendError } from '#hub/errors'
 import type { Pricing } from '#hub/billing-records'
-import type { Billing } from '../../src/convex/billing/types/surface'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { registrationBackend } from '../helpers/registration-backend'
 
@@ -70,19 +70,19 @@ describe('billing not launched on production', () => {
 
   test('a checkout is refused as not launched, before the provider is asked', async () => {
     const ada = await asUser(testApp(), { email: 'ada@example.com' })
-    expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: ['prod_live_pro'], origin: SITE, successUrl: `${SITE}/pricing` })))
+    expect(await refusal(ada.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/pricing` })))
       .toMatchObject(notLaunched)
   })
 
   test('a gift checkout is refused as not launched too', async () => {
     const ada = await asUser(testApp(), { email: 'ada@example.com' })
-    expect(await refusal(ada.action(fn<'action'>('backend:giftCheckout'), { pack: 'credits500', recipientEmail: 'grace@example.org', origin: SITE, successUrl: `${SITE}/gifts` })))
+    expect(await refusal(ada.action(fn<'action'>('backend:createGiftCheckout'), { pack: 'credits500', recipientEmail: 'grace@example.org', origin: SITE, successUrl: `${SITE}/gifts` })))
       .toMatchObject(notLaunched)
   })
 
   test('a signed-out caller is still asked to sign in first', async () => {
     const t = testApp()
-    expect(await refusal(t.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: ['prod_live_pro'], origin: SITE, successUrl: `${SITE}/pricing` })))
+    expect(await refusal(t.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/pricing` })))
       .toMatchObject({ code: 'unauthenticated' })
   })
 })

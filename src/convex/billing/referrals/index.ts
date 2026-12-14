@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import { RECENT_SIGN_IN_TTL, RUN_REFERRAL_SWEEP_FUNCTION } from '../../core/constants.js'
 import { logBackend } from '../../core/log.js'
 import { checkedReferralTerms, codeFromInput, type ReferralCaps, type ReferralRewards, type ReferralState, type ReferralTerms } from './rules.js'
-import type { Billing } from '../types/surface.js'
+import type { BillingDomain } from '../types/surface.js'
 import type { RunWriteCtx } from '../types/base.js'
 import { signInRefusal } from '../../core/policy.js'
 import { ADMIN_WRITE } from '../context.js'
@@ -180,7 +180,7 @@ export interface ReferralsApi {
 /** What `setupReferrals` takes. */
 export interface SetupReferralsOptions {
   /** The app's `setupBilling` instance: it grants the rewards and reports the payments and refunds. */
-  billing: Billing
+  billing: BillingDomain
   /** What each side gets. With none, the program still attributes sign-ups. */
   rewards?: ReferralRewards
   /** How long a reward waits after the first payment (milliseconds). 30 days by default, 14 at the least. */
@@ -224,7 +224,7 @@ const SWEEP_PASSES = 20
 const RETRY_AFTER_MS = 60 * 60 * 1000
 
 /** What the app asks of the billing instance, found where `setupBilling` registered it. */
-function rewardsOf(billing: Billing | undefined): BillingRewards {
+function rewardsOf(billing: BillingDomain | undefined): BillingRewards {
   const found = billing ? BILLING_REWARDS.get(billing) : undefined
   if (!found) {
     throw new TypeError('[nuxt-backend] setupReferrals: `billing` is not a setupBilling instance. Pass the app\'s, from billing.ts: `setupReferrals(components, { billing })`.')

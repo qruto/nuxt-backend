@@ -10,6 +10,7 @@ import type { ReferralsView } from '../../src/convex/billing/referrals/index'
 import { addMonths } from '../../src/convex/billing/passes'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { catalogItem } from '../helpers/catalog-item'
 
 // A program that pays in time: trial days for the person referred and free
 // months for the referrer, as a pass of the one plan the catalog offers as a
@@ -130,17 +131,17 @@ async function pay(url: string): Promise<void> {
   await fake.idle()
 }
 
-const link = (caller: Caller, productId: string) => caller.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [productId], origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
+const link = (caller: Caller, key: string) => caller.action(fn<'action'>('backend:createCheckout'), { ...catalogItem(key), origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
 
 /** A friend who signs up through the code and pays for a pack: a paid order, which starts the hold. */
 async function friendWhoPays(code: string, email: string) {
   const friend = await asUser(t, { email })
   expect(await friend.mutation(fn<'mutation'>('backend:claimReferral'), { code })).toEqual({ claimed: true })
-  await pay((await link(friend, ids.products.credits500!)).url)
+  await pay((await link(friend, 'credits500')).url)
 }
 
 type Pass = { plan: string, months?: number, startedAt: number, endsAt: number }
-const passOf = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as { pass?: Pass } | null)?.pass
+const passOf = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getBilling'), {}) as { pass: Pass | null } | null)?.pass ?? undefined
 /** The products the entitlement cache holds for a workspace, by catalog key. */
 const planOf = async (caller: Caller) => (await t.query(components.backend.billing.getByUser, { userId: caller.workspaceId! }))?.activeProductIds
   .map(id => Object.entries(ids.products).find(([, product]) => product === id)?.[0] ?? id.replace(/^local:plan:/, ''))
@@ -162,9 +163,9 @@ describe('the person referred', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const grace = await asUser(t, { email: 'grace@example.com' })
     await grace.mutation(fn<'mutation'>('backend:claimReferral'), { code: await codeOf(ada) })
-    const plan = checkoutAt((await link(grace, ids.products.pro!)).url)
+    const plan = checkoutAt((await link(grace, 'pro')).url)
     expect(plan).toMatchObject({ trialInterval: 'day', trialIntervalCount: 14 })
-    const pack = checkoutAt((await link(grace, ids.products.credits500!)).url)
+    const pack = checkoutAt((await link(grace, 'credits500')).url)
     expect(pack.trialInterval ?? null).toBeNull()
   })
 })
@@ -213,7 +214,7 @@ describe('free months for the referrer', () => {
 
   test('on a paid plan wait until its period ends, its renewal date where it was', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await pay((await link(ada, ids.products.team!)).url)
+    await pay((await link(ada, 'team')).url)
     const subscription = Object.values(fake.state.subscriptions).find(entry => entry.productId === ids.products.team)!
     const renewal = subscription.currentPeriodEnd
     await friendWhoPays(await codeOf(ada), 'grace@example.com')

@@ -91,7 +91,7 @@
       "needs": "billing"
     },
     {
-      "name": "cancelPendingChange",
+      "name": "cancelPlanChange",
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
@@ -116,6 +116,16 @@
       "kind": "action",
       "visibility": "public",
       "args": "d55a6afb07289b63",
+      "returns": null,
+      "policy": null,
+      "needs": "billing"
+    },
+    {
+      "name": "changePlan",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "2b3cfa15b8d476be",
       "returns": null,
       "policy": null,
       "needs": "billing"
@@ -187,6 +197,26 @@
       }
     },
     {
+      "name": "createCheckout",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "f9bf1f6878c35460",
+      "returns": "54a27eed635f2569",
+      "policy": null,
+      "needs": "billing"
+    },
+    {
+      "name": "createGiftCheckout",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "609b9dcc624b871a",
+      "returns": null,
+      "policy": null,
+      "needs": "billing"
+    },
+    {
       "name": "createInvite",
       "domain": "access",
       "kind": "mutation",
@@ -197,6 +227,16 @@
         "access": "admin",
         "recentSignIn": true
       }
+    },
+    {
+      "name": "createPortal",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "b59d01022c4862cc",
+      "returns": "54a27eed635f2569",
+      "policy": null,
+      "needs": "billing"
     },
     {
       "name": "decideAppeal",
@@ -343,26 +383,6 @@
       "needs": "admin.reports"
     },
     {
-      "name": "generateCheckoutLink",
-      "domain": "billing",
-      "kind": "action",
-      "visibility": "public",
-      "args": "dd276555a3107bc9",
-      "returns": "54a27eed635f2569",
-      "policy": null,
-      "needs": "billing"
-    },
-    {
-      "name": "generateCustomerPortalUrl",
-      "domain": "billing",
-      "kind": "action",
-      "visibility": "public",
-      "args": "b59d01022c4862cc",
-      "returns": "54a27eed635f2569",
-      "policy": null,
-      "needs": "billing"
-    },
-    {
       "name": "generateUploadUrl",
       "domain": "storage",
       "kind": "mutation",
@@ -431,6 +451,26 @@
       }
     },
     {
+      "name": "getAdminBilling",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "8d49614b92e13c35",
+      "returns": null,
+      "policy": null,
+      "needs": "billing"
+    },
+    {
+      "name": "getAdminRevenue",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "e3b79b6fbc1909d2",
+      "returns": null,
+      "policy": null,
+      "needs": "billing"
+    },
+    {
       "name": "getAnnouncements",
       "domain": "email",
       "kind": "query",
@@ -476,21 +516,11 @@
       }
     },
     {
-      "name": "getBillingAccess",
+      "name": "getBilling",
       "domain": "billing",
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
-    },
-    {
-      "name": "getBillingConsole",
-      "domain": "billing",
-      "kind": "query",
-      "visibility": "public",
-      "args": "8d49614b92e13c35",
       "returns": null,
       "policy": null,
       "needs": "billing"
@@ -502,16 +532,6 @@
       "visibility": "public",
       "args": "cf4f59da78824b17",
       "returns": "e8b31a5bdc1e4fc6",
-      "policy": null,
-      "needs": "billing"
-    },
-    {
-      "name": "getConfiguredProducts",
-      "domain": "billing",
-      "kind": "query",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": null,
       "policy": null,
       "needs": "billing"
     },
@@ -552,16 +572,6 @@
     },
     {
       "name": "getCredits",
-      "domain": "billing",
-      "kind": "query",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
-    },
-    {
-      "name": "getCurrentSubscription",
       "domain": "billing",
       "kind": "query",
       "visibility": "public",
@@ -704,16 +714,6 @@
       }
     },
     {
-      "name": "getOrders",
-      "domain": "billing",
-      "kind": "action",
-      "visibility": "public",
-      "args": "aec95d7e75640c37",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
-    },
-    {
       "name": "getPricing",
       "domain": "billing",
       "kind": "query",
@@ -733,16 +733,6 @@
       "policy": {
         "access": "public"
       }
-    },
-    {
-      "name": "getReceivedGifts",
-      "domain": "billing",
-      "kind": "query",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
     },
     {
       "name": "getReferralCode",
@@ -787,16 +777,6 @@
       "needs": "admin.reports"
     },
     {
-      "name": "getRevenue",
-      "domain": "billing",
-      "kind": "action",
-      "visibility": "public",
-      "args": "e3b79b6fbc1909d2",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
-    },
-    {
       "name": "getSandboxInbox",
       "domain": "email",
       "kind": "action",
@@ -806,16 +786,6 @@
       "policy": {
         "access": "public"
       }
-    },
-    {
-      "name": "getSentGifts",
-      "domain": "billing",
-      "kind": "query",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
     },
     {
       "name": "getShareLink",
@@ -861,16 +831,6 @@
         "access": "user",
         "sensitive": true
       }
-    },
-    {
-      "name": "getUsageHistory",
-      "domain": "billing",
-      "kind": "action",
-      "visibility": "public",
-      "args": "ee3f2b62a9910048",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
     },
     {
       "name": "getUser",
@@ -949,16 +909,6 @@
       }
     },
     {
-      "name": "giftCheckout",
-      "domain": "billing",
-      "kind": "action",
-      "visibility": "public",
-      "args": "609b9dcc624b871a",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
-    },
-    {
       "name": "grantConsent",
       "domain": "account",
       "kind": "mutation",
@@ -1027,16 +977,6 @@
       }
     },
     {
-      "name": "listAllSubscriptions",
-      "domain": "billing",
-      "kind": "query",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
-    },
-    {
       "name": "listFlags",
       "domain": "flags",
       "kind": "query",
@@ -1046,6 +986,16 @@
       "policy": {
         "access": "admin"
       }
+    },
+    {
+      "name": "listGifts",
+      "domain": "billing",
+      "kind": "query",
+      "visibility": "public",
+      "args": "065a435131b7951f",
+      "returns": null,
+      "policy": null,
+      "needs": "billing"
     },
     {
       "name": "listModerationFlags",
@@ -1072,6 +1022,16 @@
       }
     },
     {
+      "name": "listOrders",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "aec95d7e75640c37",
+      "returns": null,
+      "policy": null,
+      "needs": "billing"
+    },
+    {
       "name": "listSessions",
       "domain": "auth",
       "kind": "query",
@@ -1092,6 +1052,16 @@
       "policy": {
         "access": "user"
       }
+    },
+    {
+      "name": "listUsageEvents",
+      "domain": "billing",
+      "kind": "action",
+      "visibility": "public",
+      "args": "ee3f2b62a9910048",
+      "returns": null,
+      "policy": null,
+      "needs": "billing"
     },
     {
       "name": "listUsers",
@@ -1632,16 +1602,6 @@
       "policy": {
         "access": "user"
       }
-    },
-    {
-      "name": "updateSubscription",
-      "domain": "billing",
-      "kind": "action",
-      "visibility": "public",
-      "args": "a8999ef5bcc7372a",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
     },
     {
       "name": "waitlistStatus",

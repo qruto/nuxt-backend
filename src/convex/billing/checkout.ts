@@ -5,6 +5,7 @@ import { adapterCall, adapterFailure, type CatalogProduct, catalogProductOf, pri
 import type { CheckoutInput } from './providers/provider.js'
 import { sha256Hex } from './providers/http.js'
 import { ProviderHttpError } from './providers/types.js'
+import { productOfItem } from './catalog-keys.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { CatalogDiscounts, KeyedDiscount } from './discounts.js'
@@ -136,7 +137,7 @@ class RefusedOffer extends Error {}
 const REUSE_READS = 3
 
 /** The checkout link: the entity's own provider customer, then a checkout session by its external id. */
-export function createCheckout(
+export function createCheckoutFunctions(
   { components, config, adapter, capabilities, reads, billTo, cache, catalogIds, requireEntity, requireLaunched, requireCapability, throttle, recordEvent }: BillingContext,
   { requireTrustedUrl, requireCatalogProducts, requireClientMetadata, requireCurrency }: PurchaseRules,
   { profileOf, trialAllowed }: BillingCustomers,
@@ -415,7 +416,7 @@ export function createCheckout(
    * no reserved metadata, a trial of at most 30 days, the entity's own
    * subscription, one discount at most (a catalog one for a product it
    * applies to). With none named, `checkoutDiscount` may pick one.
-   * `billing.checkout` from server code, and the `generateCheckoutLink`
+   * `billing.checkout` from server code, and the `createCheckout`
    * action without the server-only fields.
    */
   const checkout = async (ctx: RunWriteCtx & { auth?: Auth }, options: ServerCheckoutOptions): Promise<{ url: string }> => {
@@ -451,18 +452,21 @@ export function createCheckout(
   }
 
   /**
-   * Replaces the provider api()'s `generateCheckoutLink`: the same
-   * arguments plus the buyer's name and email to prefill, a discount code, a public promotion of the catalog by key and campaign
-   * attribution, every one checked by {@link checkout}. Upstream appends
-   * `locale` as a URL query parameter; the payload has a real `locale`
-   * field, so it is passed properly here. The trial, a discount by id and a
-   * promotion without a code are the server's: a client that sends them is
-   * refused with the field named, so an older client fails clearly instead
-   * of silently getting the product's defaults.
+   * The client's checkout, of one catalog item: a plan by its key and
+   * interval, or a credit pack by its key. The server finds the provider's
+   * product. It takes the buyer's name and email to prefill, a discount
+   * code, a public promotion of the catalog by key and campaign
+   * attribution, every one checked by {@link checkout}. The trial, a
+   * discount by id and a promotion without a code are the server's: a
+   * client that sends them is refused with the field named, so an older
+   * client fails clearly instead of silently getting the product's
+   * defaults. A second call for the same item gets the open checkout back.
    */
-  const generateCheckoutLink = actionGeneric({
+  const createCheckout = actionGeneric({
     args: {
-      productIds: v.array(v.string()),
+      plan: v.optional(v.string()),
+      interval: v.optional(v.union(v.literal('month'), v.literal('year'))),
+      pack: v.optional(v.string()),
       origin: v.string(),
       successUrl: v.string(),
       subscriptionId: v.optional(v.string()),
@@ -491,15 +495,16 @@ export function createCheckout(
       discountId: v.optional(v.string()),
     },
     returns: v.object({ url: v.string() }),
-    handler: async (ctx, { trialInterval, trialIntervalCount, discountId, ...options }) => {
+    handler: async (ctx, { trialInterval, trialIntervalCount, discountId, plan, interval, pack, ...sent }) => {
       // Who is asking comes first: a signed-out caller is `unauthenticated`,
       // and a member who manages no billing `forbidden`, whatever it sent.
       await requireEntity(ctx, BILLING_ACCESS.checkout)
-      const sent = Object.entries({ trialInterval, trialIntervalCount, discountId }).find(([, value]) => value != null)
-      if (sent) {
-        const field = sent[0] as keyof typeof SERVER_ONLY
-        throw backendError('invalid_input', { field }, `[nuxt-backend] generateCheckoutLink: \`${field}\` is refused from a client — ${SERVER_ONLY[field]}.`)
+      const refused = Object.entries({ trialInterval, trialIntervalCount, discountId }).find(([, value]) => value != null)
+      if (refused) {
+        const field = refused[0] as keyof typeof SERVER_ONLY
+        throw backendError('invalid_input', { field }, `[nuxt-backend] createCheckout: \`${field}\` is refused from a client — ${SERVER_ONLY[field]}.`)
       }
+      const options = { ...sent, productIds: [productOfItem(catalogIds, { plan, interval, pack })] }
       // A client names only a public promotion: one with a code, which anyone may type anyway.
       if (options.discount !== undefined) {
         requireCatalogDiscounts()
@@ -509,5 +514,5 @@ export function createCheckout(
     },
   })
 
-  return { generateCheckoutLink, checkout }
+  return { createCheckout, checkout }
 }

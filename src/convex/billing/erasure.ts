@@ -2,7 +2,7 @@ import { logBackend } from '../core/log.js'
 import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
 import { everyPage } from './providers/listing.js'
 import type { BillingProvider } from './providers/provider.js'
-import type { Subscription } from './providers/records.js'
+import type { ProviderSubscription } from './providers/records.js'
 import { ProviderAnswerError, ProviderHttpError } from './providers/types.js'
 import type { BillingContext } from './context.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
@@ -77,7 +77,7 @@ export function createBillingErasure(
    * reason the provider gave for refusing one that never charged, which is
    * left. Any other failure throws.
    */
-  const cancelOrLeave = async (client: BillingProvider, subscription: Subscription, charged: ReadonlySet<string>): Promise<string | null> => {
+  const cancelOrLeave = async (client: BillingProvider, subscription: ProviderSubscription, charged: ReadonlySet<string>): Promise<string | null> => {
     try {
       await client.cancelSubscription(subscription.id, { immediately: true })
       return null

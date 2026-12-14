@@ -1,7 +1,7 @@
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { BillingCatalog, CatalogInterval } from '../catalog.js'
-import type { Order, Refund, Subscription } from '../providers/records.js'
+import type { Order, Refund, ProviderSubscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 import type { CallerRule } from '../../core/policy.js'
 import type { ShardedCounter } from '@convex-dev/sharded-counter'
@@ -350,7 +350,7 @@ export interface BillingEntityCtx {
  * key what the hook starts on `event.id`.
  */
 export type BillingEvent = (
-  | { type: 'subscription.updated', subscription: Subscription }
+  | { type: 'subscription.updated', subscription: ProviderSubscription }
   | { type: 'order.paid', order: Order }
   | { type: 'order.refunded' | 'order.disputed', refund: Refund, order: Order | null }
 ) & {
@@ -421,7 +421,7 @@ export interface SetupBillingConfig {
   /**
    * Resolve the billing entity yourself, in place of the identity claims
    * `billTo` reads. One resolver for every context: the reactive reads
-   * (`getCurrentSubscription`, `getFeatures`, `getCredits`), checkout and
+   * (`getBilling`, `getFeatures`, `getCredits`), checkout and
    * the portal, spends and the subscription lifecycle. It is called with
    * every context, signed in or not, so it must return `null` when
    * `ctx.auth.getUserIdentity()` does: reads then answer `null`, and
@@ -451,16 +451,15 @@ export interface SetupBillingConfig {
    * actions, order history and invoices. Pass your `setupRateLimiter(...)`
    * limiter and each authenticated call is checked against the `billingSync`
    * limit (10/min, keyed by the workspace/user), so a caller can't loop one to
-   * amplify the provider fan-out. `giftCheckout` burns the same limit keyed by
+   * amplify the provider fan-out. `createGiftCheckout` burns the same limit keyed by
    * the purchaser. Omit to leave them unthrottled.
    */
   rateLimiter?: BillingRateLimiter
   /**
    * Let one billing entity hold several live subscriptions at once (a plan
-   * plus add-ons, say). The upstream single-subscription read throws the
-   * moment a second one exists, so this switches `getCurrentSubscription` to
-   * the subscriptions-array-first shape ({@link CurrentSubscriptions}) and
-   * makes `subscriptionId` the way lifecycle actions pick their target.
+   * plus add-ons, say): `getBilling` then lists every live one in
+   * `subscriptions`, the current one first, and `subscriptionId` is the
+   * way lifecycle actions pick their target.
    */
   multipleSubscriptions?: boolean
   /**
@@ -481,12 +480,12 @@ export interface SetupBillingConfig {
    */
   requireAdmin?: (ctx: { auth?: Auth }) => Promise<void>
   /**
-   * Decide who may receive a gift, before `giftCheckout` opens the
+   * Decide who may receive a gift, before `createGiftCheckout` opens the
    * purchaser's checkout — only addresses on your own domain, say, or only
    * sandbox addresses on a public demo. It adds to the package's own rules,
    * which always hold: no gift to the purchaser's own address, an earlier
    * paid order of the purchaser's first, and {@link SetupBillingConfig.giftLimit}.
-   * Return `true` to allow, or a refusal whose `message` `giftCheckout`
+   * Return `true` to allow, or a refusal whose `message` `createGiftCheckout`
    * throws as a `ConvexError`, so it reaches the purchaser even where
    * production redacts other errors (default: "This address can't receive
    * gifts."). Called with the action ctx, so it can read your own tables;
@@ -494,7 +493,7 @@ export interface SetupBillingConfig {
    * entity that pays.
    *
    * @guarantee
-   * - Runs: in `giftCheckout`'s action ctx, after the package's own gift rules
+   * - Runs: in `createGiftCheckout`'s action ctx, after the package's own gift rules
    * - Delivery: once per gift checkout
    * - Order: before the purchaser's checkout opens
    * - When it throws: the error fails the gift checkout; return a refusal instead, whose message reaches the purchaser as `forbidden`, reason `gift_refused`

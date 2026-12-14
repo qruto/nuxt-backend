@@ -211,6 +211,19 @@ export const checkoutOf = query({
   },
 })
 
+/** The entity's newest checkout at `provider` still open, with its link: what `getBilling` reads as the open checkout; `null` for none. */
+export const openCheckoutOf = query({
+  args: { entityId: v.string(), provider: vBillingProvider },
+  returns: v.union(v.null(), v.object({ productId: v.string(), url: v.string(), expiresAt: v.number() })),
+  handler: async (ctx, { entityId, provider }) => {
+    const now = Date.now()
+    const rows = await ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', entityId)).take(50)
+    const open = rows.filter(row => row.provider === provider && row.status === 'open' && row.url !== undefined && row.expiresAt > now)
+    const newest = open.reduce<typeof open[number] | undefined>((found, row) => (found && found.createdAt >= row.createdAt ? found : row), undefined)
+    return newest?.url ? { productId: newest.productId, url: newest.url, expiresAt: newest.expiresAt } : null
+  },
+})
+
 /** Take back the `opening` row of a checkout the provider did not open. */
 export const dropCheckout = mutation({
   args: { key: v.string() },

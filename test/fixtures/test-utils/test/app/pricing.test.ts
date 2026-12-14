@@ -18,7 +18,7 @@ test('a subscriber cancels the plan they are on', async () => {
         plans: [{ key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: [], prices: { month: { productId: 'prod_pro', amount: 900, currency: 'eur', monthly: 900 } } }],
         packs: [],
       },
-      'billing:getCurrentSubscription': { id: 'sub_1', status: 'active', productId: 'prod_pro' },
+      'billing:getBilling': { canManage: true, subscription: { id: 'sub_1', plan: 'pro', interval: 'month', status: 'active', cancelAtPeriodEnd: false } },
     },
   })
   backend.stub('billing:cancelSubscription', () => null)

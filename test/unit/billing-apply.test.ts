@@ -3,7 +3,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { billingOrderFields, billingReversalFields, billingSubscriptionFields } from '#hub/component-schema'
 import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, keepsPlan, subscriptionChanges, wakeAtOf } from '../../src/convex/billing/pipeline/apply'
 import type { IncomingOrder, IncomingRefund, IncomingSubscription, OrderRow, RefundRow, SubscriptionRow } from '../../src/convex/billing/pipeline/apply'
-import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 
 // The billing pipeline's state machine (pipeline/apply.ts), with no Convex
 // and no provider: what a delivery does to a stored row, in every order the
@@ -16,7 +16,7 @@ import type { Order, Refund, Subscription } from '../../src/convex/billing/provi
 const DAY = 86_400_000
 const T0 = Date.UTC(2026, 11, 1)
 
-const subscription = (over: Partial<Subscription> = {}): Subscription => ({
+const subscription = (over: Partial<ProviderSubscription> = {}): ProviderSubscription => ({
   id: 'sub_1',
   customerId: 'cus_1',
   entityId: 'entity_1',
@@ -36,9 +36,9 @@ const subscription = (over: Partial<Subscription> = {}): Subscription => ({
 })
 
 /** A state a webhook delivered. */
-const delivered = (version: number, over: Partial<Subscription> = {}): IncomingSubscription => ({ subscription: subscription(over), entityId: 'entity_1', provider: 'dodo', version, source: 'delivery' })
+const delivered = (version: number, over: Partial<ProviderSubscription> = {}): IncomingSubscription => ({ subscription: subscription(over), entityId: 'entity_1', provider: 'dodo', version, source: 'delivery' })
 /** The provider's own answer: a refetch, a resync. */
-const read = (version: number, over: Partial<Subscription> = {}): IncomingSubscription => ({ ...delivered(version, over), source: 'read' })
+const read = (version: number, over: Partial<ProviderSubscription> = {}): IncomingSubscription => ({ ...delivered(version, over), source: 'read' })
 /** A state of the catalog's free product. */
 const free = (state: IncomingSubscription): IncomingSubscription => ({ ...state, subscription: { ...state.subscription, productId: 'prod_free', amount: 0 }, free: true })
 

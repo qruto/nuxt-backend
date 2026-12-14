@@ -57,8 +57,6 @@ const PRICING = {
 const stub = await startConvexStub({
   handlers: {
     'backend:getPricing': () => PRICING,
-    // `useBilling()` still reads the products by key.
-    'backend:getConfiguredProducts': () => ({ pro: { id: 'prod_pro', name: 'Pro plan' }, credits500: { id: 'prod_credits500', name: '500 credits' } }),
     // `useCredits()` subscribes unconditionally; signed out there is no balance.
     'backend:getCredits': () => null,
     // The page a referral link opens reads this on the server too.

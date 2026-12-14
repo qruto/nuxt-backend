@@ -8,7 +8,7 @@ import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
 import { hookEventOf } from '../../src/convex/billing/ledger-events'
-import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { readUnreadableDeliveries, type RunComponentQuery } from '../../src/convex/billing/pipeline/unreadable'
 
 // The one mutation of the billing pipeline (components/backend/pipeline.ts)
@@ -41,7 +41,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const subscription = (patch: Partial<Subscription> = {}): Subscription => ({
+const subscription = (patch: Partial<ProviderSubscription> = {}): ProviderSubscription => ({
   id: 'sub_1',
   customerId: 'cus_1',
   entityId: null,
@@ -93,7 +93,7 @@ const refund = (patch: Partial<Refund> = {}): Refund => ({
 })
 
 type Event = Args['events'][number]
-const updated = (state: Subscription, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'subscription.updated', subscription: state, entityId: entity, provider, version, source: 'delivery' })
+const updated = (state: ProviderSubscription, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'subscription.updated', subscription: state, entityId: entity, provider, version, source: 'delivery' })
 const paid = (state: Order, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'order.paid', order: state, entityId: entity, provider, version, source: 'delivery' })
 const refunded = (state: Refund, version: number): Event => ({ type: 'order.refunded', refund: state, provider: 'polar', version, source: 'delivery' })
 
@@ -104,7 +104,7 @@ const apply = (deliveryId: string, events: Event[], rest: Partial<Args> = {}) =>
 const asRead = (event: Event): never => ({ ...event, source: 'read' }) as never
 
 /** A subscription's first sight: never inserted from a delivery alone, so the delivery asks for a read and the second call carries it. */
-async function known(deliveryId: string, state: Subscription, version: number, events: Event[] = [], provider: Args['provider'] = 'polar') {
+async function known(deliveryId: string, state: ProviderSubscription, version: number, events: Event[] = [], provider: Args['provider'] = 'polar') {
   const delivered = [updated(state, version, provider), ...events]
   const asked = await apply(deliveryId, delivered, { provider })
   expect(asked).toMatchObject({ outcomes: expect.arrayContaining(['refetch']), claimed: false, refetch: [{ kind: 'subscription', id: state.id }] })

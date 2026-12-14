@@ -6,7 +6,7 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { setupAi } from '#hub/ai'
-import type { Billing } from 'nuxt-backend/billing'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { setupRateLimiter } from '#hub/rate-limit'
 
 // `setupAi({ budget })` on the real rate limiter and the component's real

@@ -393,14 +393,14 @@ export const BACKEND_EVENTS = {
     data: { productId: STRING },
     channels: [],
     description: 'A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`.',
-    recordedBy: '`billing:generateCheckoutLink` and `billing.checkout`',
+    recordedBy: '`createCheckout` and `billing.checkout`',
   },
   'billing.plan_changed': {
     scope: 'entity',
     data: { change: STRING, productId: OPTIONAL_STRING },
     channels: ['in-app'],
     description: 'A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription.',
-    recordedBy: '`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`',
+    recordedBy: '`changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription` and `resumeSubscription`',
   },
   'billing.subscription_created': {
     scope: 'entity',

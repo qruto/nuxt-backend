@@ -1,4 +1,4 @@
-import { actionGeneric, type Auth, type FunctionReference, internalActionGeneric, queryGeneric, type Scheduler } from 'convex/server'
+import { actionGeneric, type Auth, type FunctionReference, type GenericDataModel, type GenericQueryCtx, internalActionGeneric, type Scheduler } from 'convex/server'
 import { v } from 'convex/values'
 import { RECENT_SIGN_IN_TTL } from '../core/constants.js'
 import { UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
@@ -109,17 +109,14 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
   }
 
   /** The gifts the caller sent, newest first. `null` for whoever is not signed in. */
-  const getSentGifts = queryGeneric({
-    args: {},
-    handler: async (ctx) => {
-      const identity = await ctx.auth.getUserIdentity()
-      if (!identity) return null
-      // A banned or deleted account lists nothing, whatever its token says.
-      const stored = await account(ctx, identity.subject)
-      if (!stored || stored.banned) return null
-      return (await ctx.runQuery(gifts.listByPurchaser, { purchaserUserId: identity.subject })).map(gift => sentOf(gift, kit.delivered))
-    },
-  })
+  const sentGifts = async (ctx: GenericQueryCtx<GenericDataModel>) => {
+    const identity = await ctx.auth.getUserIdentity()
+    if (!identity) return null
+    // A banned or deleted account lists nothing, whatever its token says.
+    const stored = await account(ctx, identity.subject)
+    if (!stored || stored.banned) return null
+    return (await ctx.runQuery(gifts.listByPurchaser, { purchaserUserId: identity.subject })).map(gift => sentOf(gift, kit.delivered))
+  }
 
   /**
    * Send a delivered gift's notice again, for a recipient who lost it: at
@@ -271,5 +268,5 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
     },
   })
 
-  return { getSentGifts, resendGift, changeGiftRecipient, rescheduleGift, cancelGift, runGiftSweep }
+  return { sentGifts, resendGift, changeGiftRecipient, rescheduleGift, cancelGift, runGiftSweep }
 }

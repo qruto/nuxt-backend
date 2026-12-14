@@ -3,7 +3,7 @@ import type { BillingContext } from './context.js'
 import { heldPass } from './passes.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { CustomerEntitlements } from './types/records.js'
-import type { Billing } from './types/surface.js'
+import type { BillingDomain } from './types/surface.js'
 
 // The entitlement cache where the backend keeps the records (Stripe, Dodo,
 // Creem): the plan is the entity's live subscriptions in
@@ -52,7 +52,7 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
     return [...seen.values()]
   }
 
-  const getCustomerState: Billing['getCustomerState'] = async (ctx, { userId }): Promise<CustomerEntitlements> => {
+  const getCustomerState: BillingDomain['getCustomerState'] = async (ctx, { userId }): Promise<CustomerEntitlements> => {
     const customerId = await reads.customerId(ctx, userId)
     const activeProductIds = await activeProducts(ctx, userId)
     const meters = (await ctx.runQuery(cache.getByUser, { userId }))?.meters ?? []
@@ -84,7 +84,7 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
     })
   }
 
-  const forgetEntity: Billing['forgetEntity'] = async (ctx, userId) => {
+  const forgetEntity: BillingDomain['forgetEntity'] = async (ctx, userId) => {
     // The invoice PDFs the app's file storage keeps of its orders first: the orders that name them go next.
     const storage = (ctx as { storage?: { delete: (id: string) => Promise<void> } }).storage
     if (storage) for (const file of await ctx.runQuery(components.backend.records.invoiceFilesOf, { entityId: userId })) await storage.delete(file).catch(() => {})

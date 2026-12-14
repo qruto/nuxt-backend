@@ -4,7 +4,9 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
-import type { PricedPlan, Pricing } from '#hub/billing-records'
+import type { PricedPlan, Pricing, Subscription } from '#hub/billing-records'
+import type { CatalogInterval } from '#hub/catalog'
+import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import { usePlanChange, type UsePlanChangeOptions, type UsePlanChangeReturn } from '../../src/runtime/billing/composables/use-plan-change'
 import { usePricing, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
@@ -25,11 +27,6 @@ beforeEach(() => {
 })
 afterEach(() => resetBackendMock())
 
-const PRODUCTS = {
-  'pro': { id: 'prod_pro', name: 'Pro', recurringInterval: 'month' },
-  'pro:year': { id: 'prod_pro_year', name: 'Pro', recurringInterval: 'year' },
-  'team': { id: 'prod_team', name: 'Team', recurringInterval: 'month' },
-}
 const PERIOD_END = '2099-03-15T00:00:00.000Z'
 const DAY = 24 * 60 * 60 * 1000
 
@@ -55,15 +52,27 @@ const inEuros = (teamIn: 'eur' | 'usd' = 'eur'): Pricing => ({
     : { ...entry, prices: Object.fromEntries(Object.entries(entry.prices).map(([interval, at]) => [interval, { ...at, currency: 'eur', amount: Math.max(0, at!.amount - 200) }])) }),
 })
 
-/** A billing manager on `productId`, its period ending on PERIOD_END, the pricing answered by currency. */
-function subscribedTo(productId: string, fields: Record<string, unknown> = {}): BackendMock {
-  const key = Object.entries(PRODUCTS).find(([, product]) => product.id === productId)?.[0]
+/** The plan and interval PRICING sells `productId` at. */
+function itemOf(productId: string): { plan: string, interval: CatalogInterval } | undefined {
+  for (const entry of PRICING.plans) {
+    for (const [interval, at] of Object.entries(entry.prices)) if (at?.productId === productId) return { plan: entry.key, interval: interval as CatalogInterval }
+  }
+  return undefined
+}
+
+/** A billing manager on `productId` (a pass's on its plan), its period ending on PERIOD_END, the pricing answered by currency. */
+function subscribedTo(productId: string, fields: Partial<Subscription> = {}): BackendMock {
+  const item = itemOf(productId)
+  const subscription = subscriptionRead(item?.plan ?? fields.pass?.plan ?? productId, {
+    id: fields.pass ? 'pass:gift_1' : 'sub_1',
+    interval: fields.free || fields.pass ? null : item?.interval ?? null,
+    currentPeriodEnd: Date.parse(PERIOD_END),
+    ...fields,
+  })
   return createBackendMock({
     user: {},
     queries: {
-      'billing:getConfiguredProducts': PRODUCTS,
-      'billing:getBillingAccess': { canManage: true },
-      'billing:getCurrentSubscription': { id: 'sub_1', status: 'active', productId, ...(key ? { productKey: key } : {}), currentPeriodEnd: PERIOD_END, cancelAtPeriodEnd: false, pendingChange: null, resumesAt: null, ...fields },
+      'billing:getBilling': billingRead({ subscription }),
       'billing:getFeatures': { plans: [productId], benefits: [] },
       'billing:getPricing': (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : PRICING),
     },
@@ -112,7 +121,9 @@ describe('usePlanChange: what a subscription can switch to', () => {
     const backend = subscribedTo('prod_pro', { currency: 'usd' })
     const asked: Array<{ currency?: string }> = []
     backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => {
-      asked.push(args)
+      // useBilling's own catalog read, which names the subscription's
+      // product, asks for no currency: only the prices are counted here.
+      if (args.currency !== undefined) asked.push(args)
       return args.currency === 'eur' ? inEuros() : PRICING
     }
     let page!: UsePricingReturn
@@ -139,7 +150,7 @@ describe('usePlanChange: what a subscription can switch to', () => {
   })
 
   it('offers no switch to the price a scheduled change moves to, and says when it starts instead', async () => {
-    subscribedTo('prod_pro_year', { pendingChange: { productId: 'prod_team', appliesAt: PERIOD_END } })
+    subscribedTo('prod_pro_year', { pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse(PERIOD_END) } })
     const change = await planChange()
     expect(change.targetFor('team', 'month')).toBeUndefined()
     expect(change.targets.value?.map(target => target.productId)).toEqual(['prod_pro'])
@@ -150,7 +161,7 @@ describe('usePlanChange: what a subscription can switch to', () => {
   it('has nothing to switch from on the free plan, without a plan, or while it is not enabled', async () => {
     const backend = subscribedTo('prod_free', { free: true })
     expect((await planChange()).targets.value).toEqual([])
-    backend.state.queries['billing:getCurrentSubscription'] = null
+    backend.state.queries['billing:getBilling'] = billingRead()
     const none = await planChange()
     expect(none.targets.value).toEqual([])
     expect(none.targetFor('team', 'month')).toBeUndefined()
@@ -174,17 +185,17 @@ describe('usePlanChange: what a subscription can switch to', () => {
 describe('usePlanChange: the confirmation', () => {
   it('says the switch happens at once and settles the period now, then switches settling it at once', async () => {
     const backend = subscribedTo('prod_pro')
-    backend.stub('billing:updateSubscription', () => null)
+    backend.stub('billing:changePlan', () => null)
     const change = await planChange()
     expect(change.title.value).toBe('')
     change.open(change.targetFor('team', 'month')!)
     expect(change.applies.value).toBe('now')
     expect(change.title.value).toBe('Switch to Team?')
     expect(change.when.value).toBe('$29/mo from now on. The switch happens at once, and the difference for this period is settled now.')
-    expect(backend.callsTo('billing:updateSubscription')).toEqual([])
+    expect(backend.callsTo('billing:changePlan')).toEqual([])
     await change.confirm()
     // The difference is charged now, as the words say, whatever the organization's default.
-    expect(backend.callsTo('billing:updateSubscription')).toEqual([{ productId: 'prod_team', proration: 'invoice' }])
+    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
     expect(change.target.value).toBeNull()
   })
 
@@ -199,13 +210,15 @@ describe('usePlanChange: the confirmation', () => {
 
   it('says what becomes of a trial: it carries over, or ends with a first payment', async () => {
     const start = Date.now() - 3 * DAY
-    const trial = { status: 'trialing', trialStart: new Date(start).toISOString(), trialEnd: new Date(start + 14 * DAY).toISOString() }
+    const trial = { status: 'trialing' as const, startedAt: start, trialEnd: start + 14 * DAY }
     const backend = subscribedTo('prod_pro', trial)
-    backend.state.queries['billing:getConfiguredProducts'] = { ...PRODUCTS, team: { ...PRODUCTS.team, trialInterval: 'day', trialIntervalCount: 14 } }
+    // Team grants a trial of its own: 14 days.
+    const withTrial: Pricing = { ...PRICING, plans: PRICING.plans.map(entry => (entry.key === 'team' ? { ...entry, prices: { month: { ...entry.prices.month!, trial: { interval: 'day', count: 14 } } } } : entry)) }
+    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : withTrial)
     const carries = await planChange()
     carries.open(carries.targetFor('team', 'month')!)
     expect(carries.when.value).toBe('$29/mo from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.')
-    backend.state.queries['billing:getConfiguredProducts'] = PRODUCTS
+    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : PRICING)
     const ends = await planChange()
     ends.open(ends.targetFor('team', 'month')!)
     expect(ends.when.value).toBe('$29/mo from now on. The switch happens at once and ends your trial, so the first payment is charged now.')
@@ -213,7 +226,7 @@ describe('usePlanChange: the confirmation', () => {
 
   it('asks a gifted plan\'s holder too, saying the checkout ends the gift, then checks the plan out', async () => {
     const backend = subscribedTo('prod_pass', { pass: { plan: 'pro', months: 3, startedAt: Date.parse('2099-01-15T00:00:00.000Z'), endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
-    backend.stub('billing:generateCheckoutLink', () => ({ url: 'https://checkout.example.com/team' }))
+    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/team' }))
     const change = await planChange()
     // Every paid plan is a checkout away, theirs included.
     expect(change.targets.value?.map(target => target.productId)).toEqual(['prod_pro', 'prod_pro_year', 'prod_team'])
@@ -222,24 +235,24 @@ describe('usePlanChange: the confirmation', () => {
     expect(change.preview.value).toBeNull()
     expect(change.when.value).toBe('$29/mo from checkout on. Your gifted plan stops once you check out, and the time left on it does not carry over.')
     await change.confirm({ redirect: false })
-    expect(backend.callsTo('billing:updateSubscription')).toEqual([])
+    expect(backend.callsTo('billing:changePlan')).toEqual([])
     // In the currency its card shows, as the catalog prices more than one.
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({ productIds: ['prod_team'], currency: 'usd' })])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'team', interval: 'month', currency: 'usd' })])
   })
 
   it('checks a gifted plan out with the address\'s campaign, as the pricing table does, and drops a refused code', async () => {
     const backend = subscribedTo('prod_pass', { pass: { plan: 'pro', months: 3, startedAt: Date.parse('2099-01-15T00:00:00.000Z'), endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
     let refusals = 1
-    backend.stub('billing:generateCheckoutLink', (args: { discountCode?: string }) => {
+    backend.stub('billing:createCheckout', (args: { discountCode?: string }) => {
       if (args.discountCode && refusals-- > 0) throw backendError('invalid_input', { field: 'discountCode' })
       return { url: 'https://checkout.example.com/team' }
     })
     const change = await planChange({}, '/pricing?discount=FRIEND10&utm_source=newsletter')
     change.open(change.targetFor('team', 'month')!)
     await change.confirm({ redirect: false })
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([
-      expect.objectContaining({ productIds: ['prod_team'], discountCode: 'FRIEND10', utm: { source: 'newsletter' } }),
-      expect.objectContaining({ productIds: ['prod_team'], discountCode: undefined, utm: { source: 'newsletter' } }),
+    expect(backend.callsTo('billing:createCheckout')).toEqual([
+      expect.objectContaining({ plan: 'team', interval: 'month', discountCode: 'FRIEND10', utm: { source: 'newsletter' } }),
+      expect.objectContaining({ plan: 'team', interval: 'month', discountCode: undefined, utm: { source: 'newsletter' } }),
     ])
   })
 
@@ -254,7 +267,7 @@ describe('usePlanChange: the confirmation', () => {
 
   it('keeps the confirmation open and says why when the switch is refused', async () => {
     const backend = subscribedTo('prod_pro')
-    backend.fail('billing:updateSubscription', backendError('unavailable', { service: 'checkout', reason: 'checkout_paused' }))
+    backend.fail('billing:changePlan', backendError('unavailable', { service: 'checkout', reason: 'checkout_paused' }))
     const change = await planChange()
     change.open({ productId: 'prod_team', plan: 'Team', price: '$29/mo' })
     // A target opened by hand is told apart by its product.
@@ -269,9 +282,9 @@ describe('usePlanChange: the confirmation', () => {
 
   it('switches past the confirmation, settling the period at once', async () => {
     const backend = subscribedTo('prod_pro')
-    backend.stub('billing:updateSubscription', () => null)
+    backend.stub('billing:changePlan', () => null)
     await (await planChange()).switchTo('prod_pro_year')
-    expect(backend.callsTo('billing:updateSubscription')).toEqual([{ productId: 'prod_pro_year', proration: 'invoice' }])
+    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'pro', interval: 'year', proration: 'invoice' }])
   })
 
   it('takes its words from the labels it is given', async () => {

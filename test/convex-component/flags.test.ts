@@ -75,7 +75,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   './flags.js': () => Promise.resolve({ ...flags.api, readFlag, readFor, guarded }),
   './next.js': () => Promise.resolve(nextRelease.api),
   './audit.js': () => Promise.resolve(audit.api),
-  './billing.js': () => Promise.resolve({ checkout, changePlan, cancelPlan, giftCheckout: billing.api.giftCheckout }),
+  './billing.js': () => Promise.resolve({ checkout, changePlan, cancelPlan, createGiftCheckout: billing.api.createGiftCheckout }),
   './ai.js': () => Promise.resolve({ generate, generateCapped }),
 })
 type App = ReturnType<typeof testApp>
@@ -92,7 +92,7 @@ const nextSetFlag = makeFunctionReference<'mutation', { key: string, override: F
 const checkoutRef = makeFunctionReference<'action', Record<string, never>, { url: string }>('billing:checkout')
 const changePlanRef = makeFunctionReference<'action'>('billing:changePlan')
 const cancelPlanRef = makeFunctionReference<'action'>('billing:cancelPlan')
-const giftCheckoutRef = makeFunctionReference<'action'>('billing:giftCheckout')
+const giftCheckoutRef = makeFunctionReference<'action'>('billing:createGiftCheckout')
 const generateRef = makeFunctionReference<'action', Record<string, never>, string>('ai:generate')
 
 let t: App

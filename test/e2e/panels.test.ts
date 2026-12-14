@@ -43,7 +43,6 @@ const PRICING = {
 const stub = await startConvexStub({
   handlers: {
     'backend:getPricing': () => PRICING,
-    'backend:getConfiguredProducts': () => ({ studio: { id: 'prod_studio', name: 'Studio' }, credits100: { id: 'prod_credits100', name: '100 credits' } }),
     'backend:getCredits': () => null,
     // A token that opens nothing: revoked, rotated or never made.
     'strips:shared': () => null,

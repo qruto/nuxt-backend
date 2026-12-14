@@ -17,7 +17,7 @@ const products = ref<Record<string, { id: string, name: string, prices?: unknown
   credits100: { id: 'prod_pack', name: '100 credits', prices: [{ priceAmount: 500, priceCurrency: 'EUR' }] },
 })
 const subscription = ref<{ id: string, status: string, productId: string, currentPeriodEnd?: string, cancelAtPeriodEnd?: boolean, endsAt?: string, free?: true } | null | undefined>(null)
-/** What useBilling().error holds: here, a failed getCurrentSubscription read. */
+/** What useBilling().error holds: here, a failed getBilling read. */
 const billingError = ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null)
 const productsFailure = ref<{ code: string, data: Record<string, unknown>, message: string } | null | undefined>(undefined)
 // Whether the caller manages the workspace's billing (its owner or an admin).
@@ -494,7 +494,7 @@ describe('PricingTable', () => {
 
   it('offers no first subscription or trial while the subscription could not be read, and says why', async () => {
     pricingPlans.value = [planOf('starter', 'Starter', 0, { trial: { interval: 'day', count: 7 } }), planOf('pro', 'Pro', 900)]
-    // A failed getCurrentSubscription: no subscription known, the reason in error.
+    // A failed getBilling: no subscription known, the reason in error.
     subscription.value = undefined
     billingError.value = { code: 'unavailable', data: { service: 'backend', reason: 'unexpected' }, message: 'Something went wrong.' }
     const wrapper = mount(PricingTable)
@@ -624,7 +624,7 @@ describe('PricingTable', () => {
     const message = 'Your email already pays for another workspace.'
     billing.checkout.mockRejectedValueOnce(Object.assign(
       new ConvexError({ code: 'forbidden', reason: 'customer_taken', message }),
-      { message: '[CONVEX A(billing:generateCheckoutLink)] Server Error' },
+      { message: '[CONVEX A(billing:createCheckout)] Server Error' },
     ))
     const wrapper = mount(PricingTable)
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
@@ -643,7 +643,7 @@ describe('PricingTable', () => {
     expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: 'Card declined' })]])
 
     // A crash's own message is not for the person.
-    billing.checkout.mockRejectedValueOnce(new Error('[CONVEX A(billing:generateCheckoutLink)] Server Error'))
+    billing.checkout.mockRejectedValueOnce(new Error('[CONVEX A(billing:createCheckout)] Server Error'))
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-pricing="error"]').text()).toBe('Something went wrong.')
@@ -971,7 +971,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
     expect(billing.checkout).toHaveBeenNthCalledWith(2, 'prod_starter', { redirect: true, utm: { source: 'newsletter' } })
     expect(wrapper.find('[data-pricing="error"]').exists()).toBe(false)
     // Any other refusal is still the table's to show, and opens nothing again.
-    billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'productIds', message: 'Not in the catalog.' }))
+    billing.checkout.mockRejectedValueOnce(new ConvexError({ code: 'invalid_input', field: 'plan', message: 'Not in the catalog.' }))
     await wrapper.find('[data-pricing="plan-action"][data-intent="subscribe"]').trigger('click')
     await flushPromises()
     expect(billing.checkout).toHaveBeenCalledTimes(3)

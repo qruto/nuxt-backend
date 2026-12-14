@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { makeFunctionReference, type FunctionReference } from 'convex/server'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import schema from '../../templates/panels/backend/schema'
+import { catalogItem } from '../helpers/catalog-item'
 
 // templates/panels/backend on another merchant of record: the template's own
 // backend.ts with `BILLING_PROVIDER=stripe` and the ids `billing sync` writes
@@ -67,7 +68,7 @@ describe('templates/panels/backend on BILLING_PROVIDER=stripe', { timeout: 30_00
     const pricing = await ada.query(fn<'query'>('backend:getPricing'), {}) as { currencies: string[], plans: Array<{ key: string, prices: Record<string, { currency?: string }> }> }
     expect(pricing.currencies).toEqual(['usd'])
     expect(pricing.plans.find(plan => plan.key === 'studio')?.prices.month?.currency).toBe('usd')
-    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [PRICES.studio], origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/billing', currency: 'usd' }) as { url: string }
+    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), { ...catalogItem('studio'), origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/billing', currency: 'usd' }) as { url: string }
     expect(url).toBe('https://checkout.stripe.com/c/pay/cs_test_1')
     expect(checkouts.at(-1)?.get('line_items[0][price]')).toBe(PRICES.studio)
   })
