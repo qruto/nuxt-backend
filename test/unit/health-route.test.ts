@@ -153,7 +153,7 @@ describe('the health route', () => {
       email: { webhookHandler: vi.fn() },
       ai: { httpHandler: vi.fn(), corsOrigin: 'https://app.test' },
     }
-    registerBackendRoutes(http as never, { ...options, adminRoles: ['owner'] })
+    registerBackendRoutes(http as never, { ...options, administrators: { roles: ['owner'], userIds: [] } })
     const routes = http.route.mock.calls.map(([spec]) => `${(spec as { method: string }).method} ${(spec as { path: string }).path}`)
     expect(routes).toContain('GET /backend/health')
   })

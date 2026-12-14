@@ -63,6 +63,14 @@ describe('an impersonation', () => {
     expect(lasts).toBeGreaterThan((IMPERSONATION_SESSION_SECONDS - 60) * 1000)
   })
 
+  it('takes an administrator role Better Auth\'s roles leave undefined, and lets it use the admin routes', async () => {
+    const flow = await authFlow({ build: { admin: { adminRoles: ['admin', 'operator'] } } })
+    const operator = await flow.signedIn('operator@example.com', { role: 'operator' })
+    const member = await flow.signedIn('member@example.com')
+    expect((await flow.get('/admin/list-users', { cookie: operator.cookie })).status).toBe(200)
+    expect((await flow.get('/admin/list-users', { cookie: member.cookie })).status).toBe(403)
+  })
+
   it('keeps an app\'s shorter duration, and holds a longer or missing one to the package\'s', () => {
     expect(impersonationSeconds({ impersonationSessionDuration: 600 })).toBe(600)
     expect(impersonationSeconds({ impersonationSessionDuration: 86_400 })).toBe(IMPERSONATION_SESSION_SECONDS)

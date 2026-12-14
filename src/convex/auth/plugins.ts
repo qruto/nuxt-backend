@@ -1,6 +1,7 @@
 import { passkey } from '@better-auth/passkey'
 import type { BetterAuthOptions } from 'better-auth/minimal'
 import { admin, lastLoginMethod } from 'better-auth/plugins'
+import { adminAc, defaultRoles } from 'better-auth/plugins/admin/access'
 import { storageAllows, storageFromCookieHeader } from './account/consent.js'
 import { bannedSentence } from '../core/errors.js'
 import { DEFAULT_ADMIN_ROLES, IMPERSONATION_SESSION_SECONDS, LAST_SIGN_IN_COOKIE, type SignInMethod } from '../core/constants.js'
@@ -205,13 +206,28 @@ export function impersonationSeconds(options: AdminPluginOptions | undefined): n
  * `errors.forbidden_banned` and `errors.forbidden_banned_until`. An app's
  * own `bannedUserMessage` only loses `until`.
  *
+ * An administrator role the app's `roles` (default: Better Auth's `admin` and
+ * `user`) leave undefined gets Better Auth's `admin` permissions: the plugin
+ * accepts only defined roles, and its routes read permissions from them, so
+ * one list of administrators means the same people may use those routes.
+ *
  * Override by passing your own `admin(...)` in `authOptions.plugins`: the
  * hook still refuses an administrator's account (by your plugin's
  * `adminRoles` and `adminUserIds`), and the duration is then yours to keep
  * short.
  */
 export function defaultAdmin(options: AdminPluginOptions | undefined) {
-  return admin({ bannedUserMessage: bannedSentence, ...options, impersonationSessionDuration: impersonationSeconds(options) })
+  return admin({ bannedUserMessage: bannedSentence, ...options, roles: administratorRoles(options), impersonationSessionDuration: impersonationSeconds(options) })
+}
+
+/** The app's access-control roles, each administrator role they leave undefined holding Better Auth's `admin` permissions. */
+function administratorRoles(options: AdminPluginOptions | undefined): NonNullable<AdminPluginOptions>['roles'] {
+  const roles: Record<string, unknown> = { ...(options?.roles ?? defaultRoles) }
+  const defined = new Set(Object.keys(roles).map(role => role.toLowerCase()))
+  for (const role of options?.adminRoles ? administratorsOf(options).roles : []) {
+    if (!defined.has(role.toLowerCase())) roles[role] = adminAc
+  }
+  return roles as NonNullable<AdminPluginOptions>['roles']
 }
 
 /** The administrators an app's admin options name: `adminRoles` (default `DEFAULT_ADMIN_ROLES`) and `adminUserIds`. */
