@@ -1,3 +1,5 @@
+import { globSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 import { openUrl } from '../../src/runtime/core/utils/open-url'
@@ -156,5 +158,18 @@ describe('openUrl', () => {
     }
     expect(win.open).not.toHaveBeenCalled()
     expect(win.location.href).toBe('https://app.test/billing')
+  })
+})
+
+describe('the one opener', () => {
+  // A provider link is https and cut from its opener only if nothing else in
+  // the browser runtime opens a page: every link goes through openUrl.
+  it('is the only code in the runtime that opens a tab or sends the page elsewhere', () => {
+    const runtime = fileURLToPath(new URL('../../src/runtime/', import.meta.url))
+    const opens = /\bwindow\.open\(|\blocation\.(?:href\s*=(?!=)|assign\(|replace\()/
+    const found = globSync('**/*.{ts,vue}', { cwd: runtime })
+      .filter(file => !file.endsWith('core/utils/open-url.ts') && !file.startsWith('server/'))
+      .filter(file => opens.test(readFileSync(runtime + file, 'utf8')))
+    expect(found).toEqual([])
   })
 })
