@@ -22,6 +22,7 @@ import { runConvex } from './convex-cli'
 import { ACCESS_INVITATION_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, START_FREE_PLAN_FUNCTION } from './convex/core/function-names'
 import { deploymentFlags } from './env-push'
 import { finding, type PreflightFinding } from './findings'
+import type { MeterIngested } from './cli/billing/doctor'
 import { resolveFunctionsDir } from './functions-dir'
 import { managedFilesFinding } from './managed-files'
 import { MANAGED_FILE_TEMPLATES } from './templates'
@@ -198,23 +199,98 @@ export async function backendLayoutFindings(rootDir: string): Promise<PreflightF
   ]
 }
 
-/** What the doctor reads of billing on the deployment: the sweep handles and the meter mirror's lag. */
-export async function billingDeploymentFindings(rootDir: string, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
-  const [handles, mirror] = await Promise.all([sweepHandleFindings(rootDir, { prod }), meterMirrorFindings(rootDir, { prod })])
+/** What the doctor reads of billing on the deployment: the sweep handles, and the meter mirror's lag and totals. */
+export async function billingDeploymentFindings(rootDir: string, { prod, readIngested }: { prod: boolean, readIngested?: ReadIngested }): Promise<PreflightFinding[]> {
+  const [handles, mirror] = await Promise.all([sweepHandleFindings(rootDir, { prod }), meterMirrorFindings(rootDir, { prod, ...(readIngested ? { readIngested } : {}) })])
   return [...handles, ...mirror]
 }
 
 /** How long a spend may wait for the provider's meter before the doctor says the mirror lags: its runner retries every ten minutes. */
 const MIRROR_LAG_MS = 60 * 60 * 1000
 
+/** The provider's meter totals from each meter's `since` to `until`, by meter id (`readMeterUsage`); `null` when the provider cannot be read. */
+export type ReadIngested = (since: Record<string, number>, until: number) => Promise<Record<string, MeterIngested> | null>
+
+/** What the ledger mirrored to one meter: the units of its sent spends, how many there are, and when the first one was spent. */
+interface Mirrored { units: number, count: number, firstAt: number }
+
+/** How many pages of sent spends the doctor totals before it gives up on the totals: 400,000 spends. */
+const MIRRORED_PAGES = 100
+
+/**
+ * One page of the spends the mirror sent, totalled per meter. An inline
+ * query: the doctor reads the component's usage records as they are, a
+ * page at a time.
+ */
+const mirroredPage = (cursor: string | null) => `const read = await ctx.db.query("billingUsage").withIndex("mirror_at", q => q.eq("mirror", "sent")).paginate({ numItems: 4000, cursor: ${JSON.stringify(cursor)} })
+const meters = {}
+for (const row of read.page) {
+  const meter = meters[row.meterId] ??= { units: 0, count: 0, firstAt: row.at }
+  meter.units += row.amount
+  meter.count += 1
+  if (row.at < meter.firstAt) meter.firstAt = row.at
+}
+return { meters, isDone: read.isDone, cursor: read.continueCursor }`
+
+/** Every spend the mirror sent, totalled per meter; `null` when the deployment cannot be read, or holds too many to total. */
+async function mirroredTotals(rootDir: string, prod: boolean): Promise<Record<string, Mirrored> | null> {
+  const totals: Record<string, Mirrored> = {}
+  let cursor: string | null = null
+  for (let page = 0; page < MIRRORED_PAGES; page++) {
+    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', '--inline-query', mirroredPage(cursor)])
+    const read = JSON.parse(stdout) as { meters?: Record<string, Mirrored>, isDone?: boolean, cursor?: string }
+    if (!read?.meters || typeof read.isDone !== 'boolean') return null
+    for (const [meterId, meter] of Object.entries(read.meters)) {
+      const total = totals[meterId] ??= { units: 0, count: 0, firstAt: meter.firstAt }
+      total.units += meter.units
+      total.count += meter.count
+      total.firstAt = Math.min(total.firstAt, meter.firstAt)
+    }
+    if (read.isDone) return totals
+    cursor = read.cursor ?? null
+  }
+  return null
+}
+
+/**
+ * Where the provider's meter took more or less than the ledger sent it,
+ * since the first spend the ledger sent there: each such meter, with both
+ * figures. A meter that counts events compares the number of spends, one
+ * that sums a property their units. Nothing when either side cannot be read.
+ */
+async function meterTotalProblems(rootDir: string, prod: boolean, now: number, readIngested: ReadIngested): Promise<string[]> {
+  let mirrored: Record<string, Mirrored> | null
+  try {
+    mirrored = await mirroredTotals(rootDir, prod)
+  }
+  catch {
+    return []
+  }
+  if (!mirrored || Object.keys(mirrored).length === 0) return []
+  const ingested = await readIngested(Object.fromEntries(Object.entries(mirrored).map(([meterId, meter]) => [meterId, meter.firstAt])), now)
+  if (!ingested) return []
+  return Object.entries(mirrored).flatMap(([meterId, meter]) => {
+    const taken = ingested[meterId]
+    if (!taken) return [`the ledger sent meter ${meterId} ${meter.units} units, and the provider no longer has that meter`]
+    const sent = taken.counts ? meter.count : meter.units
+    // Units may be fractions: a sum the provider rounds differently is no drift.
+    return Math.abs(taken.total - sent) > 1e-6 * Math.max(1, Math.abs(sent))
+      ? [`meter ${meterId} ingested ${taken.total} ${taken.counts ? 'events' : 'units'}, the ledger sent ${sent}`]
+      : []
+  })
+}
+
 /**
  * `billing-meter-mirror`: the spends the credit ledger recorded that the
  * provider's meter has not taken after an hour (`usage.ingest`, retried
- * every ten minutes). The ledger is the balance either way; the provider's
- * meter, its usage reports and its usage-based prices lag behind it until
- * the mirror catches up. Nothing when the deployment cannot be read.
+ * every ten minutes), and with `readIngested` (Polar, with its token here)
+ * whether the meter's ingested usage totals what the ledger sent it. The
+ * ledger grants and keeps the balance either way, so no balance is
+ * compared: the provider's meter, its usage reports and its usage-based
+ * prices follow the ledger's consumption. Nothing when the deployment
+ * cannot be read.
  */
-export async function meterMirrorFindings(rootDir: string, { prod, now = Date.now() }: { prod: boolean, now?: number }): Promise<PreflightFinding[]> {
+export async function meterMirrorFindings(rootDir: string, { prod, now = Date.now(), readIngested }: { prod: boolean, now?: number, readIngested?: ReadIngested }): Promise<PreflightFinding[]> {
   let drift: { pending: number, oldestAt: number | null, mirrored?: boolean }
   try {
     const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', 'records:mirrorDrift', JSON.stringify({ before: now - MIRROR_LAG_MS })])
@@ -225,14 +301,23 @@ export async function meterMirrorFindings(rootDir: string, { prod, now = Date.no
     return []
   }
   if (drift.mirrored === false) return [finding('billing-meter-mirror', 'pass', 'Not applicable: no spend here goes to a provider meter (Stripe, Dodo and Creem keep none, and nothing was spent on one yet), so the credit ledger is the only usage record.')]
-  if (drift.pending === 0) return [finding('billing-meter-mirror', 'pass', 'The provider\'s meter has every spend the credit ledger recorded over an hour ago.')]
-  const since = drift.oldestAt === null ? '' : ` (the oldest from ${new Date(drift.oldestAt).toISOString()})`
   const flag = prod ? ' --prod' : ''
+  if (drift.pending > 0) {
+    const since = drift.oldestAt === null ? '' : ` (the oldest from ${new Date(drift.oldestAt).toISOString()})`
+    return [finding(
+      'billing-meter-mirror',
+      'warn',
+      `${drift.pending >= 1000 ? '1,000 or more' : drift.pending} ${drift.pending === 1 ? 'spend' : 'spends'} the credit ledger recorded over an hour ago ${drift.pending === 1 ? 'has' : 'have'} not reached the provider's meter${since}. Balances stay right (the ledger keeps them); the provider's usage reports and any usage-based price lag behind.`,
+      `Read the \`billing.meter_mirror_failed\` lines in the deployment's logs (npx convex logs${flag}) for the provider's answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own.`,
+    )]
+  }
+  const totals = readIngested ? await meterTotalProblems(rootDir, prod, now, readIngested) : []
+  if (totals.length === 0) return [finding('billing-meter-mirror', 'pass', 'The provider\'s meter has every spend the credit ledger recorded over an hour ago.')]
   return [finding(
     'billing-meter-mirror',
     'warn',
-    `${drift.pending >= 1000 ? '1,000 or more' : drift.pending} ${drift.pending === 1 ? 'spend' : 'spends'} the credit ledger recorded over an hour ago ${drift.pending === 1 ? 'has' : 'have'} not reached the provider's meter${since}. Balances stay right (the ledger keeps them); the provider's usage reports and any usage-based price lag behind.`,
-    `Read the \`billing.meter_mirror_failed\` lines in the deployment's logs (npx convex logs${flag}) for the provider's answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own.`,
+    `The provider's meters total other usage than the credit ledger sent them since its first spend there: ${totals.join('; ')}. Balances stay right (the ledger grants and keeps them); the provider's usage reports and any usage-based price count the provider's figure.`,
+    'Look for events your own code ingests under the meter\'s event name, outside the ledger: the meter counts them too. An erased account\'s spends stay at the provider and leave the ledger, so a small surplus there is expected.',
   )]
 }
 

@@ -316,6 +316,69 @@ describe('meterMirrorFindings', () => {
     expect(await meterMirrorFindings(rootDir, { prod: false, now })).toEqual([])
   })
 
+  /** A deployment with nothing waiting, whose sent spends come back in the pages given, one per inline query. */
+  const sent = (...pages: Array<Record<string, { units: number, count: number, firstAt: number }>>) => {
+    let page = 0
+    vi.mocked(runConvex).mockImplementation((async (_root: string, args: string[]) => {
+      if (args.includes('records:mirrorDrift')) return { stdout: JSON.stringify({ pending: 0, oldestAt: null, mirrored: true }), stderr: '' }
+      const meters = pages[page] ?? {}
+      page += 1
+      return { stdout: JSON.stringify({ meters, isDone: page >= pages.length, cursor: `c${page}` }), stderr: '' }
+    }) as never)
+  }
+
+  it('compares the usage each provider meter ingested with what the ledger sent it, since its first spend there, never a balance', async () => {
+    sent(
+      { mtr_sum: { units: 30, count: 3, firstAt: Date.UTC(2026, 11, 2) }, mtr_count: { units: 9, count: 2, firstAt: Date.UTC(2026, 11, 5) } },
+      { mtr_sum: { units: 12.5, count: 1, firstAt: Date.UTC(2026, 11, 1) } },
+    )
+    const readIngested = vi.fn(async () => ({ mtr_sum: { total: 50, counts: false }, mtr_count: { total: 2, counts: true } }))
+    const [found] = await meterMirrorFindings(rootDir, { prod: true, now, readIngested })
+
+    // Each meter from its own first sent spend, across every page, up to now.
+    expect(readIngested).toHaveBeenCalledWith({ mtr_sum: Date.UTC(2026, 11, 1), mtr_count: Date.UTC(2026, 11, 5) }, now)
+    // The summing meter took 50 units where the ledger sent 42.5; the counting one took the ledger's two spends.
+    expect(found).toMatchObject({ id: 'billing-meter-mirror', status: 'warn', message: expect.stringContaining('meter mtr_sum ingested 50 units, the ledger sent 42.5') })
+    expect(found!.message).not.toContain('mtr_count')
+    expect(found!.message).not.toMatch(/balance \d/)
+    // The second page was asked for by the first one's cursor.
+    const queries = vi.mocked(runConvex).mock.calls.map(([, args]) => args as string[]).filter(args => args.includes('--inline-query'))
+    expect(queries).toHaveLength(2)
+    expect(queries[1]!.at(-1)).toContain('cursor: "c1"')
+    expect(queries[0]).toEqual(expect.arrayContaining(['--prod', '--component', 'backend']))
+  })
+
+  it('passes when the totals match, counts spends on a meter that counts events, and names a meter the provider lost', async () => {
+    sent({ mtr_sum: { units: 7.25, count: 2, firstAt: 1 }, mtr_count: { units: 40, count: 4, firstAt: 1 } })
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({ mtr_sum: { total: 7.25, counts: false }, mtr_count: { total: 4, counts: true } }) }))[0])
+      .toMatchObject({ status: 'pass', message: expect.stringMatching(/has every spend/) })
+    // A count meter compared by units would be drift: 40 against 4.
+    sent({ mtr_count: { units: 40, count: 4, firstAt: 1 } })
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({ mtr_count: { total: 40, counts: true } }) }))[0])
+      .toMatchObject({ status: 'warn', message: expect.stringContaining('meter mtr_count ingested 40 events, the ledger sent 4') })
+    sent({ mtr_gone: { units: 5, count: 1, firstAt: 1 } })
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({}) }))[0])
+      .toMatchObject({ status: 'warn', message: expect.stringContaining('the ledger sent meter mtr_gone 5 units, and the provider no longer has that meter') })
+  })
+
+  it('leaves the totals out when the provider or the deployment cannot be read, or nothing was sent yet', async () => {
+    sent({ mtr_sum: { units: 3, count: 1, firstAt: 1 } })
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => null }))[0]).toMatchObject({ status: 'pass' })
+    sent({})
+    const readIngested = vi.fn(async () => ({}))
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested }))[0]).toMatchObject({ status: 'pass' })
+    expect(readIngested).not.toHaveBeenCalled()
+    vi.mocked(runConvex).mockImplementation((async (_root: string, args: string[]) => {
+      if (args.includes('records:mirrorDrift')) return { stdout: JSON.stringify({ pending: 0, oldestAt: null, mirrored: true }), stderr: '' }
+      throw new Error('offline')
+    }) as never)
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested }))[0]).toMatchObject({ status: 'pass' })
+    // Spends still waiting are the finding: no totals are read past them.
+    drift({ pending: 2, oldestAt: null, mirrored: true })
+    expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested }))[0]).toMatchObject({ status: 'warn', message: expect.stringContaining('2 spends') })
+    expect(readIngested).not.toHaveBeenCalled()
+  })
+
   it('says it does not apply where no spend goes to a provider meter, rather than that the meter has them all', async () => {
     drift({ pending: 0, oldestAt: null, mirrored: false })
     const [found] = await meterMirrorFindings(rootDir, { prod: false, now })

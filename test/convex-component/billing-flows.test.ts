@@ -60,7 +60,6 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         products: { pro: product('pro'), team: product('team'), starter: product('starter'), credits500: product('credits500') },
         plans: { pro: { month: product('pro') }, team: { month: product('team') }, starter: { month: product('starter') } },
         packs: ['credits500'],
-        gifts: { credits500: product('credits500-gift') },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
         quotas: { projects: 'projects', exports: 'exports' },
       } },
@@ -250,7 +249,8 @@ describe('billing on the fake provider, end to end', () => {
     // A refresh reads the provider's truth back: the same balance.
     await ada.action(fn<'action'>('backend:syncEntitlements'), {})
     expect(await balance(ada)).toBe(493)
-    expect(meter.credited).toBe(500)
+    // The ledger alone granted the plan's credits: the provider's meter was credited nothing, only told of the spend.
+    expect(meter.credited).toBe(0)
     // More than the balance is refused before anything reaches the provider.
     const refused = await ada.action(fn<'action'>('metered:spend'), { value: 1000 }).catch((error: unknown) => getBackendError(error))
     expect(refused).toMatchObject({ code: 'insufficient_credits' })

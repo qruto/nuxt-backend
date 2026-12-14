@@ -5,17 +5,16 @@
  * with `metadata.managedBy`), writing the resulting id map to
  * `backend/billing.generated.ts` — the only place provider UUIDs live.
  *
- * Granting stays fully provider-native: "the Pro plan includes 500
- * credits/month" is a meter-credit benefit attached to the subscription
- * product, granted by the provider every billing cycle (once at purchase for
- * one-time packs). This package only pushes the catalog and reads the
- * balances.
+ * The credit ledger grants what the catalog says: "the Pro plan includes 500
+ * credits/month" is a ledger grant on each month of the plan's period (once
+ * per order for one-time packs), on every provider. The provider sells the
+ * products and its meter is told of each spend; it grants no credits.
  *
  * Pure types and helpers — no runtime dependencies, importable from
  * both Convex code and the CLI.
  */
 
-/** A credit grant a plan or pack carries (a provider meter-credit benefit). */
+/** A credit grant a plan or pack carries, which the credit ledger grants. */
 export interface CatalogCreditGrant {
   /** The catalog meter key the credits land on. */
   meter: string
@@ -712,6 +711,30 @@ export function planPricesByCurrency(plan: Pick<CatalogPlan, 'prices'>, currency
   if (!plan.prices) return []
   if (isIntervalPrices(plan.prices)) return [[currency, plan.prices]]
   return Object.entries(plan.prices).map(([code, prices]) => [code.toLowerCase(), prices ?? {}])
+}
+
+/**
+ * The catalog key of a plan's gift product for one length: what a purchaser
+ * buys to give the plan for `months`.
+ *
+ * @internal
+ */
+export function passPurchaseKey(plan: string, months: number): string {
+  return `${plan}-gift-${months}`
+}
+
+/**
+ * What a plan's gift product costs for one length, per currency: the
+ * months at the monthly price, and 12 months at the yearly price when the
+ * plan has one (else twelve monthly prices).
+ *
+ * @internal
+ */
+export function passPurchaseAmounts(plan: Pick<CatalogPlan, 'prices'>, months: number, currency: string | undefined): Array<[string | undefined, number]> {
+  return planPricesByCurrency(plan, currency).flatMap(([code, prices]) => {
+    const amount = months === 12 && typeof prices.year === 'number' ? prices.year : typeof prices.month === 'number' ? prices.month * months : undefined
+    return amount === undefined ? [] : [[code, amount] as [string | undefined, number]]
+  })
 }
 
 /**

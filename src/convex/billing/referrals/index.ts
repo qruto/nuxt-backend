@@ -413,8 +413,8 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   /**
    * Grant the referrer's reward, resuming from what an earlier try got
    * through. Answers when to try again instead, for free months a workspace
-   * can't take yet: it holds a pass, and the months wait for its end rather
-   * than being stacked on it or lost.
+   * can't take yet: it holds a pass or a paid plan, and the months wait for
+   * its end rather than being stacked on it or lost.
    */
   const grantReward = async (ctx: RunWriteCtx, id: string, referral: DueReferral, reward: NonNullable<StoredTerms['referrer']>, to: RewardRecipient): Promise<{ waitUntil: number } | null> => {
     if ('pack' in reward) {
@@ -430,8 +430,6 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
         to,
         months: reward.months,
         ...(reward.plan ? { plan: reward.plan } : {}),
-        ...(referral.grant?.endsAt === undefined ? {} : { target: referral.grant.endsAt }),
-        remember: async endsAt => void await ctx.runMutation(refs.noteGrant, { id, grant: { endsAt } }),
       })
       if (typeof granted === 'object') return granted
     }

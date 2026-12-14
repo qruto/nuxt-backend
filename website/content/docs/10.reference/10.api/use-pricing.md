@@ -14,7 +14,7 @@ navigation:
 
 ### PricedCredits
 
-Credits a price grants, from the live product's meter-credit benefit.
+Credits a price grants, as the catalog declares them.
 
 #### Properties
 

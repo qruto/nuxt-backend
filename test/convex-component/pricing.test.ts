@@ -2,8 +2,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import { PolarCore } from '@polar-sh/sdk/core.js'
-import { benefitsUpdate } from '@polar-sh/sdk/funcs/benefitsUpdate.js'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { BillingCatalog } from '#hub/catalog'
@@ -59,7 +57,6 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         plans: { pro: { month: product('pro'), year: product('pro:year') }, legacy: { month: product('legacy') } },
         retired: ['legacy'],
         packs: ['credits100', 'credits500'],
-        gifts: { credits100: product('credits100-gift'), credits500: product('credits500-gift') },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
       } },
     },
@@ -208,16 +205,11 @@ describe('pricing on the fake provider, end to end', () => {
     expect(await current(ada)).toMatchObject({ productId: year!.productId, pendingChange: null })
   })
 
-  test('reads the catalog in code: a benefit edited at the provider changes nothing', async () => {
-    const { packs } = await pricing()
-    const benefitId = Object.values(fake.state.benefits).find(benefit => benefit.metadata.key === 'credits500-credits')!.id
-    const core = new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' })
-    const updated = await benefitsUpdate(core, { id: benefitId, requestBody: { type: 'meter_credit', properties: { units: 600, rollover: true, meterId: fake.state.meters[Object.keys(fake.state.meters)[0]!]!.id } } })
-    expect(updated.ok).toBe(true)
-    await fake.idle()
-    expect(packs[1]!.credits!.units).toBe(500)
-    const after = (await pricing()).packs.find(pack => pack.key === 'credits500')!
-    expect(after.credits!.units).toBe(500)
-    expect(after.perCredit).toBe(8)
+  test('reads the catalog in code: the credits come from it, with no credit benefit at the provider to edit', async () => {
+    // The ledger alone grants credits: `billing sync` puts none on the provider's products.
+    expect(Object.values(fake.state.benefits).filter(benefit => benefit.type === 'meter_credit')).toEqual([])
+    const pack = (await pricing()).packs.find(pack => pack.key === 'credits500')!
+    expect(pack.credits!.units).toBe(500)
+    expect(pack.perCredit).toBe(8)
   })
 })

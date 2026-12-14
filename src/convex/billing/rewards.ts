@@ -48,7 +48,7 @@ export interface BillingRewards {
   /** Grant a credit pack's credits at no cost, from the ledger, once per referral. */
   grantPack: (ctx: RunWriteCtx, input: { referralId: string, to: RewardRecipient, pack: string }) => Promise<void>
   /** Grant free months of a plan (see `passes.rewardMonths`); `waitUntil` when the workspace can't take them yet. */
-  grantMonths: (ctx: RunWriteCtx, input: { referralId: string, to: RewardRecipient, months: number, plan?: string, target?: number, remember: (endsAt: number) => Promise<void> }) => Promise<'extended' | 'pass' | { waitUntil: number }>
+  grantMonths: (ctx: RunWriteCtx, input: { referralId: string, to: RewardRecipient, months: number, plan?: string }) => Promise<'pass' | { waitUntil: number }>
 }
 
 /** The billing instances' reward kits, by instance. */
@@ -136,8 +136,8 @@ export function createRewards(
     recipientOf,
     orderIsSound,
     grantPack,
-    grantMonths: (ctx, { referralId, to, months, plan, target, remember }) => {
-      return passes.rewardMonths(ctx, { rewardId: referralId, userId: to.userId, entityId: to.entityId, email: to.email, months, plan, target, remember })
+    grantMonths: (ctx, { referralId, to, months, plan }) => {
+      return passes.rewardMonths(ctx, { rewardId: referralId, userId: to.userId, entityId: to.entityId, months, ...(plan ? { plan } : {}) })
     },
   }
 }

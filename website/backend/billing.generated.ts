@@ -28,10 +28,6 @@ export const products: Partial<Record<'sandbox' | 'production', Partial<Record<B
         },
       },
       free: 'free',
-      gifts: {
-        credits100: '8e5f820c-e9da-4953-9660-abd9c3e5378a',
-        credits500: 'a4aafa73-bf57-4e44-bc4a-23790ceb6e7b',
-      },
       packs: ['credits100', 'credits500'],
     },
   },

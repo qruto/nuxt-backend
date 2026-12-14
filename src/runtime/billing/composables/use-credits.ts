@@ -80,10 +80,10 @@ export interface UseCreditsReturn {
 
 /**
  * Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout
- * and a `refresh()` re-sync. Credits are the provider's native model: a credit pack is a
- * one-time product whose Credits benefit tops up a meter balance, drawn down by
- * server-side consumption (`setupBilling().spendCredits`). Reads the component's
- * webhook-synced cache via `getCredits`. Zero-arg via the auto-provided
+ * and a `refresh()` re-sync. Credits live in the credit ledger: a plan grants its
+ * month of credits, a credit pack is a one-time product whose order tops the
+ * balance up, and server-side consumption draws it down. Reads the ledger's
+ * balance via `getCredits`. Zero-arg via the auto-provided
  * `api.billing` namespace; pass `{ api }` to override.
  *
  * Alongside the balance it exposes what a credits UI actually needs to say:

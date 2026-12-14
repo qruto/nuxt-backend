@@ -192,11 +192,6 @@ export function findPlanProduct<T extends ListedProduct>(products: T[], key: str
     ?? products.find(product => tagged(product)?.managedBy === MANAGED_BY && tagged(product)?.key === key && tagged(product)?.interval === undefined && product.recurringInterval === interval)
 }
 
-/** A plan product made before plans had intervals: tagged with the plan's key alone. */
-export function isUntaggedPlanProduct(product: ListedProduct | undefined): boolean {
-  return product !== undefined && (product.metadata as Record<string, unknown> | undefined)?.interval === undefined
-}
-
 /** A product's live trial as the log shows it. */
 function showTrial(trial: { interval?: string | null, count?: number | null } | undefined): string {
   return trial?.interval ? `${trial.count ?? 1} ${trial.interval}` : 'none'

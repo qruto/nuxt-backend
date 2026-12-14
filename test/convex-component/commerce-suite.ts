@@ -29,7 +29,7 @@ export const CATALOG: BillingCatalog = {
   meters: { credits: {} },
   plans: {
     free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 30 } },
-    pro: { name: 'Pro', prices: { month: 1200, year: 12000 }, meterCycle: 'month', credits: { meter: 'credits', units: 400 }, features: ['priority_queue'], quotas: { projects: 10 } },
+    pro: { name: 'Pro', prices: { month: 1200, year: 12000 }, meterCycle: 'month', credits: { meter: 'credits', units: 400 }, features: ['priority_queue'], quotas: { projects: 10 }, gift: { months: [1] } },
     basic: { name: 'Basic', prices: { year: 6000 }, meterCycle: 'month', credits: { meter: 'credits', units: 100 }, trial: { interval: 'day', count: 7 } },
   },
   packs: {
@@ -98,6 +98,12 @@ export interface ProviderFixture {
   invoices: boolean
   /** What an admin's refund of `order_plan_1` asks the provider's API for, `false` where it has none. */
   refunds: false | Record<string, unknown>
+  /**
+   * A month of Pro as a gift, where the suite's billing holds its purchase
+   * product (`billing sync` writes it as `passes`): the product, and the
+   * paid order of it for the gift's purchaser.
+   */
+  passGift?: { productId: string, paid: (entityId: string, orderId: string, giftId: string) => FakeEvent }
 }
 
 const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeFunctionReference<Kind>(path) as FunctionReference<Kind, 'public'>
@@ -873,6 +879,44 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       // Dodo's and Polar's pages drop the buyer's code field for it: a gift is bought at its price.
       if (fixture.name === 'dodo') expect(opened().at(-1)?.body.feature_flags).toEqual({ allow_discount_code: false })
       if (fixture.name === 'polar') expect(opened().at(-1)?.body.allow_discount_codes).toBe(false)
+    })
+
+    test('sells a month of a plan as a gift where its product was synced, claimed as a pass with no subscription, and refuses one on Creem', async () => {
+      vi.stubEnv('EMAIL_API_KEY', 're_test_key')
+      onTestFinished(() => {
+        vi.stubEnv('EMAIL_API_KEY', '')
+      })
+      const RECIPIENT = 'delivered+pass@resend.dev'
+      const ada = await freeAda()
+      await deliver(events.pack(ada.workspaceId!, 'pi_before_pass'))
+      const opening = await refusal(ada.action(fn<'action'>('backend:giftCheckout'), { plan: 'pro', months: 1, recipientEmail: RECIPIENT, origin: SITE, successUrl: `${SITE}/gifts` }))
+      if (fixture.name === 'creem') {
+        expect(opening).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
+        return
+      }
+      // A catalog synced with no purchase product for the length sells none.
+      if (!fixture.passGift) {
+        expect(opening).toMatchObject({ code: 'invalid_input', data: { field: 'plan' } })
+        return
+      }
+      expect(opening).toBeNull()
+      // The purchase product's checkout, on the purchaser's workspace, naming the gift its order pays.
+      expect(fixture.checkoutOf(opened().at(-1)!)).toEqual({ productId: fixture.passGift.productId, entityId: ada.workspaceId })
+      const giftId = String((opened().at(-1)!.body.metadata as Record<string, string>).giftId)
+      expect((await deliver(fixture.passGift.paid(ada.workspaceId!, 'pi_pass', giftId))).status).toBe(200)
+      const recipient = await asUser(t, { email: RECIPIENT })
+      expect(await t.action(internalFn('backend:startFreePlan'), { entityId: recipient.workspaceId! })).toBe('started')
+      expect(await recipient.query(fn<'query'>('backend:getReceivedGifts'), {})).toMatchObject([{ id: giftId, plan: 'pro', months: 1, status: 'paid' }])
+      const writes = api.calls.filter(call => call.method !== 'GET').length
+
+      expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId, workspaceId: recipient.workspaceId })).toEqual({ url: null })
+
+      // Pro, held by the pass: its features and its month of credits, and no call to the provider.
+      expect(await current(recipient)).toMatchObject({ id: `pass:${giftId}`, productId: fixture.ids.pro, status: 'active' })
+      expect((await features(recipient))?.plans).toEqual([fixture.ids.pro])
+      expect(await credits(recipient)).toBe(400)
+      expect(api.calls.filter(call => call.method !== 'GET')).toHaveLength(writes)
+      expect(await t.query(components.backend.gifts.activePass, { entityId: recipient.workspaceId! })).toMatchObject({ id: giftId, plan: 'pro', months: 1 })
     })
 
     if (fixture.name !== 'creem') {

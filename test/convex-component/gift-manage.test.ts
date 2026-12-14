@@ -38,11 +38,9 @@ const CATALOG: BillingCatalog = {
 }
 
 const PACK = stableId('product', 'credits500')
-const GIFT = stableId('product', 'credits500-gift')
 const GENERATED: BillingCatalogIds = {
   products: { credits500: PACK },
   packs: ['credits500'],
-  gifts: { credits500: GIFT },
   meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
 }
 

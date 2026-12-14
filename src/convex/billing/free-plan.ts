@@ -86,7 +86,7 @@ interface FoundEntity { entity: BillingEntity, profile: EntityProfile | null, ac
 
 /** The free plan of one `setupBilling` call: started, recognised, and restarted when a paid plan ends. */
 export function createFreePlan(
-  { freePlan, billTo, reads, components, entityDeleting: deleting, catalogIds }: BillingContext,
+  { freePlan, billTo, reads, components, entityDeleting: deleting }: BillingContext,
   { profileOf }: Pick<BillingCustomers, 'profileOf'>,
 ) {
   // The scaffold's `startFreePlan` (`billing.api.startFreePlan`), by the
@@ -115,6 +115,8 @@ export function createFreePlan(
     welcome?: (ctx: RunWriteCtx, entityId: string, run: WelcomeRun) => Promise<WelcomeGrant>
     /** Queue an entity's welcome credits for its owner, once per person. */
     queueWelcome?: (ctx: RunWriteCtx, entityId: string, owner: { userId: string, email: string }) => Promise<void>
+    /** Start a new entity's reverse trial, when the catalog runs one: once per person, never failing the start. */
+    reverseTrial?: (ctx: RunWriteCtx, entityId: string, owner: { userId: string, email: string }) => Promise<void>
     /**
      * The start, which no provider holds: the app's own credit cycle,
      * `first` run for an entity that never had billing.
@@ -127,10 +129,8 @@ export function createFreePlan(
    * price is $0 — a retired free plan, say, which its subscribers keep and
    * which reads as free through the subscription's product.
    */
-  // A plan pass's product is free too (it holds a plan for a time, with no card), and is known without a sync.
-  const passProductIds = new Set(Object.values(catalogIds?.passes ?? {}).map(entry => entry.pass))
   const isFreeProduct = async (ctx: RunQueryCtx, productId: string): Promise<boolean> => {
-    if (freePlan?.productId === productId || passProductIds.has(productId)) return true
+    if (freePlan?.productId === productId) return true
     const product = await reads.product(ctx, productId)
     const prices = (product?.prices ?? []).filter(price => !price.isArchived && (price.amountType === 'fixed' || price.amountType === 'free'))
     return Boolean(product?.isRecurring) && prices.length > 0 && prices.every(price => price.amountType === 'free' || price.priceAmount === 0)
@@ -206,8 +206,9 @@ export function createFreePlan(
    * Start one entity's free plan, and the credit cycle of whatever plan it
    * holds: nothing for an entity that no longer exists, or that another
    * kind of entity is billed for. The free plan is the app's own, never a
-   * subscription at the provider: its credits are a cycle of grants, and
-   * the welcome credits are queued the first time.
+   * subscription at the provider: its credits are a cycle of grants. The
+   * first time, a reverse trial starts where the catalog runs one, and the
+   * welcome credits are queued.
    */
   const start = async (ctx: RunWriteCtx, entityId: string, kind?: CreatedEntityKind): Promise<FreePlanStart> => {
     // A workspace with `billTo: 'user'`, an account without: queued by name, never billed.
@@ -217,7 +218,9 @@ export function createFreePlan(
     if (!hooks.localStart) return 'no_plan'
     const owner = found.profile?.owner ?? found.account
     return await hooks.localStart(ctx, entityId, async () => {
-      if (owner && hooks.queueWelcome) await hooks.queueWelcome(ctx, entityId, { userId: owner.userId, email: owner.email })
+      if (!owner) return
+      if (hooks.reverseTrial) await hooks.reverseTrial(ctx, entityId, { userId: owner.userId, email: owner.email })
+      if (hooks.queueWelcome) await hooks.queueWelcome(ctx, entityId, { userId: owner.userId, email: owner.email })
     })
   }
 

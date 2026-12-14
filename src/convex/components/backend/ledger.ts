@@ -59,6 +59,9 @@ function pick<T extends Record<string, unknown>>(values: T): Partial<T> {
 /** How many of a meter's latest plan grants a lapse reads: years of monthly grants. */
 const PLAN_GRANTS_READ = 200
 
+/** The key prefix of a plan pass's months, as the app's credit cycle grants them: `pass:<giftId>:<month start>`. */
+const PASS_GRANT_PREFIX = 'pass:'
+
 /**
  * Close the meter's open plan grants that do not roll over, each with what
  * is left of it, as far as the balance still holds it, but those `keep`
@@ -325,12 +328,17 @@ export async function restore(ctx: MutationCtx, grant: Doc<'billingCreditGrants'
 /** End a subscription's plan credits: what is left of each open plan grant it or one of its orders made lapses. Again, nothing more. */
 export async function lapseSubscriptionIn(ctx: MutationCtx, provider: string, entityId: string, subscriptionId: string): Promise<void> {
   const orders = new Set((await ctx.db.query('billingOrders').withIndex('subscriptionId_paidAt', q => q.eq('subscriptionId', subscriptionId)).collect()).filter(order => order.provider === provider).map(order => order.orderId))
+  await lapseWhere(ctx, entityId, grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orders.has(grant.orderId)))
+}
+
+/** Lapse what is left of each open plan grant of the entity that `match` picks; a second call lapses nothing more. */
+async function lapseWhere(ctx: MutationCtx, entityId: string, match: (grant: Doc<'billingCreditGrants'>) => boolean): Promise<void> {
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', entityId)).unique()
   if (!row) return
   const meters: Doc<'billingEntitlements'>['meters'] = []
   let total = 0
   for (const meter of row.meters) {
-    const lapsed = await lapsePlanGrants(ctx, entityId, meter, [], grant => grant.subscriptionId === subscriptionId || (grant.orderId !== undefined && orders.has(grant.orderId)))
+    const lapsed = await lapsePlanGrants(ctx, entityId, meter, [], match)
     total += lapsed
     meters.push(lapsed > 0 ? { ...meter, balance: meter.balance - lapsed, creditedUnits: meter.creditedUnits - lapsed } : meter)
   }
@@ -348,6 +356,22 @@ export const lapseSubscription = mutation({
   returns: v.null(),
   handler: async (ctx, { provider, entityId, subscriptionId }) => {
     await lapseSubscriptionIn(ctx, provider, entityId, subscriptionId)
+    return null
+  },
+})
+
+/**
+ * Lapse a plan pass's credits once it is over: what is left of each month
+ * it granted (keyed `pass:<giftId>:`), whatever the free plan grants in
+ * their place; with no `giftId`, every pass's, for an entity that holds
+ * none any more. A second call lapses nothing more.
+ */
+export const lapsePass = mutation({
+  args: { entityId: v.string(), giftId: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { entityId, giftId }) => {
+    const prefix = giftId === undefined ? PASS_GRANT_PREFIX : `${PASS_GRANT_PREFIX}${giftId}:`
+    await lapseWhere(ctx, entityId, grant => grant.externalId.startsWith(prefix))
     return null
   },
 })

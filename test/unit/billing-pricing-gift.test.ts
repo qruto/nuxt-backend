@@ -18,7 +18,7 @@ const sources = (extra: Partial<PricingSources> = {}): PricingSources => ({
   hidden: new Set(),
   meterNames: new Map(),
   free: 'free',
-  passes: { pro: { pass: 'p_pass', months: { 1: 'p_g1', 3: 'p_g3', 12: 'p_g12' } } },
+  passes: { pro: { months: { 1: 'p_g1', 3: 'p_g3', 12: 'p_g12' } } },
   ...extra,
 })
 

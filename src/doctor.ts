@@ -25,7 +25,7 @@ import { GATEWAY_KEY_FIX, GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from './cap
 import { capabilityOfGroup, type CapabilityName } from './capabilities'
 import { billingWebhookSecretHint, collectPreflightFindings } from './preflight'
 import { resolveFunctionsDir } from './functions-dir'
-import { backendLayoutFindings, billingDeploymentFindings } from './api-doctor'
+import { backendLayoutFindings, billingDeploymentFindings, type ReadIngested } from './api-doctor'
 import { lockLocation, readLock } from './api-lock'
 import { BACKEND_MODULE, type BackendFile, backendFileName, backendFileOf, setsOption } from './backend-file'
 import { configFileFinding, configPartsOf } from './config-file'
@@ -37,7 +37,7 @@ import { appBrandOf } from './brand-file'
 import { envExampleFinding } from './env-example'
 import { installableFinding, type InstallableOptions } from './installable'
 import type { BillingCatalog } from './convex/billing/catalog'
-import { collectBillingFindings, loadCatalog, readBillingOrganizationState } from './cli/billing'
+import { collectBillingFindings, loadCatalog, readBillingOrganizationState, readMeterUsage } from './cli/billing'
 import { productionCatalogFindings, providerSdkFindings } from './cli/billing/doctor'
 import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, polarIdFindings } from './cli/billing/adapter-doctor'
 import { productionBillingLaunch, withBillingLaunch } from './cli/billing/launch'
@@ -359,6 +359,12 @@ async function customerMappingCheck(rootDir: string, env: Record<string, string 
   const ids = await readMappedCustomers(rootDir, { prod })
   if (!ids) return []
   return customerMappingFindings(await checkMappedCustomers(providerClient(target.accessToken, target.environment), ids), { prod })
+}
+
+/** Polar's meter totals, for the meter mirror's check: none on Stripe, Dodo or Creem, or without a token to read them with. */
+function meterUsageReader(env: Record<string, string | undefined>, prod: boolean): { readIngested?: ReadIngested } {
+  const target = adapterProviderOf(env) ? null : billingProviderTarget(env, prod)
+  return target ? { readIngested: (since, until) => readMeterUsage(target, since, until) } : {}
 }
 
 /**
@@ -1006,8 +1012,8 @@ async function deployedSurfaceFindings(rootDir: string, { prod, deployed, env, l
     // The topics, the webhook's events and the key's reach, as the deployment's own email sync reads them (a dry run).
     emailSetupFindings(rootDir, { prod, reachable: reachable && wants('email'), identifiers }),
     wants('billing') ? billingProviderFindings(rootDir, env, { prod, reachable, siteUrl: probeSiteUrl }) : [],
-    // A sweep the component still wakes for a domain backend.ts dropped, and the spends the provider's meter has not taken an hour on.
-    reachable && wants('billing') ? billingDeploymentFindings(rootDir, { prod }) : [],
+    // A sweep the component still wakes for a domain backend.ts dropped, the spends the provider's meter has not taken an hour on, and on Polar its totals against the ledger's.
+    reachable && wants('billing') ? billingDeploymentFindings(rootDir, { prod, ...meterUsageReader(env, prod) }) : [],
   ])
   return [
     ...routes,

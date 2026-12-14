@@ -118,14 +118,10 @@ export interface BillingCatalogDiscount {
   productIds: string[]
 }
 
-/** A plan's pass products in the generated map, and the length of its reverse trial when it has one. */
+/** A plan's gift products in the generated map: what a purchaser buys to give the plan for some months. */
 export interface CatalogPassIds {
-  /** The free pass product that carries the plan's benefits. */
-  pass: string
   /** The private purchase product per gift length in months, keyed `'3'`. */
   months: Record<string, string>
-  /** Days of the reverse trial every new workspace starts on this pass for. */
-  trialDays?: number
 }
 
 /** The environment-keyed id map `nuxt-backend billing sync` generates. */
@@ -152,17 +148,10 @@ export interface BillingCatalogIds {
   /** The catalog keys of `products` that are credit packs: what a gift may buy. */
   packs?: string[]
   /**
-   * Pack key → the provider id of its private gift product: the same prices,
-   * no benefits, bought by a purchaser for someone else. Never sold on its
-   * own, so it is outside `products` and the checkout allow-list.
-   */
-  gifts?: Record<string, string>
-  /**
-   * Plan key → its gift as a plan pass: the private purchase product per
-   * length in months (`months`, keyed `'3'`) and the one free pass product
-   * that carries the plan's benefits (`pass`). Neither is sold on its own.
-   * `trialDays` marks the plan whose trial is a reverse trial: every new
-   * workspace starts on its pass for that many days.
+   * Plan key → its gift: the private purchase product per length in months
+   * (`months`, keyed `'3'`), never sold on its own. The claim holds the
+   * plan in the backend's own records, so the pass needs no product, and
+   * neither does a reverse trial.
    */
   passes?: Record<string, CatalogPassIds>
   /** Catalog key → credit meter config. */
@@ -342,11 +331,9 @@ export interface GiftRecord {
   recipientChanges?: number
   /** The one reminder, a week after delivery. */
   remindedAt?: number
-  /** A claimed pass: the subscription it switched, its start and end, and the steps taken toward the end. */
-  passSubscriptionId?: string
+  /** A claimed pass: its start and end, and the steps taken toward the end. */
   passStartedAt?: number
   passEndsAt?: number
-  passReturnScheduledAt?: number
   passNoticedAt?: number
   passEndedAt?: number
   /** A reverse trial's pass, which nobody bought: the workspace started on it. */
@@ -355,11 +342,11 @@ export interface GiftRecord {
 
 /** A task the gift sweep found due. */
 export interface GiftTask {
-  kind: 'deliver' | 'remind' | 'schedule_return' | 'end_pass' | 'pass_notice'
+  kind: 'deliver' | 'remind' | 'end_pass' | 'pass_notice'
   giftId: string
 }
 
-/** Credits a price grants, from the live product's meter-credit benefit. */
+/** Credits a price grants, as the catalog declares them. */
 export interface PricedCredits {
   /** The catalog meter they land on; absent for a meter the catalog does not name. */
   meter?: string

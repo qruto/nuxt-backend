@@ -14,12 +14,14 @@ import { signingSecret } from '../helpers/secrets'
 // the scaffold an app gets: `billing sync` pushes no benefit for them and
 // writes them to the generated ids; a new workspace's first start on the
 // free plan, the app's own, grants them once on the credit ledger, however
-// often the grant runs and however many starts race, and asks the provider
-// nothing; the pricing shows them on the free plan.
+// often the grant runs and however many starts race, beside the reverse
+// trial Pro's `trial: { pass: true }` starts, and asks the provider
+// nothing; the pricing shows them on the free plan, and Pro's gift lengths.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4771'
+// https: a checkout's page is refused on any other scheme.
+const FAKE = 'https://127.0.0.1:4771'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 
@@ -50,7 +52,7 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         products: { 'free': product('free'), 'pro': product('pro'), 'pro:year': product('pro:year') },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount', unit: { one: 'credit', other: 'credits' } } },
         plans: { free: { month: product('free') }, pro: { month: product('pro'), year: product('pro:year') } },
-        passes: { pro: { pass: product('pro-pass'), months: { 1: product('pro-gift-1'), 3: product('pro-gift-3'), 12: product('pro-gift-12') }, trialDays: 14 } },
+        passes: { pro: { months: { 1: product('pro-gift-1'), 3: product('pro-gift-3'), 12: product('pro-gift-12') } } },
         free: 'free',
         welcome: { meter: 'credits', units: 8 },
       } },
@@ -131,6 +133,9 @@ async function runQueue(): Promise<void> {
   await fake.idle()
 }
 
+/** The welcome credits and the month of Pro the reverse trial grants beside them. */
+const WELCOME_AND_TRIAL = 8 + 500
+
 /** Run the queue (the workpool and the scheduler) until nothing is left, then let the deliveries land. */
 async function drain(): Promise<void> {
   await t.finishAllScheduledFunctions(() => vi.runAllTimers())
@@ -144,40 +149,53 @@ describe('welcome credits', () => {
     expect(free.benefitIds.map(id => fake.state.benefits[id]!.type)).not.toContain('meter_credit')
   })
 
-  test('are granted once as the free plan first starts, on the ledger, asking the provider nothing', async () => {
+  test('are granted once as the free plan first starts, on the ledger, beside the reverse trial, asking the provider nothing', async () => {
     const ada = await asUser(t, { email: 'delivered@resend.dev' })
     expect(await start(ada.workspaceId!)).toBe('started')
-    await drain()
-    expect(await current(ada)).toBeNull()
-    // One grant of 8, keyed by the workspace; the provider hears of no subscription and no usage event.
+    await runQueue()
+    // The reverse trial is a pass on the app's own records: Pro for its 14 days.
+    expect(await current(ada)).toMatchObject({ productId: ids.products.pro, pass: { plan: 'pro', trial: true } })
+    // One grant of 8, keyed by the workspace, beside the trial's month; the provider hears of no subscription and no usage event.
     expect(await welcomed(ada.workspaceId!)).toBe(true)
-    expect(await balance(ada)).toBe(8)
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
     expect(fake.state.events).toEqual([])
     expect(Object.keys(fake.state.subscriptions)).toEqual([])
+  })
+
+  test('stay as the reverse trial ends: its month of Pro lapses on its end date, before the gift sweep records the end', async () => {
+    const ada = await asUser(t, { email: 'delivered+ends@resend.dev' })
+    expect(await start(ada.workspaceId!)).toBe('started')
+    await runQueue()
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
+    // The cycle wakes on the trial's last day: no sweep has run, and the free plan grants no month of its own.
+    vi.setSystemTime(Date.now() + 15 * 24 * 60 * 60 * 1000)
+    expect(await start(ada.workspaceId!)).toBe('subscribed')
+    expect(await current(ada)).toBeNull()
+    expect(await balance(ada)).toBe(8)
   })
 
   test('are granted once under retries of the grant', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await start(ada.workspaceId!)
-    await drain()
-    expect(await balance(ada)).toBe(8)
+    await runQueue()
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
     // The workpool runs the grant again (a retry after a lost answer, say): the ledger takes one grant per key.
     expect(await grantWelcome(ada.workspaceId!)).toBe('granted_before')
     expect(await grantWelcome(ada.workspaceId!)).toBe('granted_before')
-    await drain()
-    expect(await balance(ada)).toBe(8)
+    await runQueue()
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
     // A later start of a workspace that has billing grants nothing either.
     expect(await start(ada.workspaceId!)).toBe('subscribed')
-    await drain()
-    expect(await balance(ada)).toBe(8)
+    await runQueue()
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
   })
 
   test('are granted once when two first starts race', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const outcomes = await Promise.all([start(ada.workspaceId!), start(ada.workspaceId!)])
     expect(outcomes).toContain('started')
-    await drain()
-    expect(await balance(ada)).toBe(8)
+    await runQueue()
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
   })
 
   test('are once per person: a second workspace of the owner, and an account made again with the address, get none', async () => {
@@ -233,12 +251,12 @@ describe('welcome credits', () => {
     await start(ada.workspaceId!)
     await runQueue()
     expect(await welcomed(ada.workspaceId!)).toBe(true)
-    expect(await balance(ada)).toBe(8)
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
     await ada.action(fn<'action'>('backend:syncEntitlements'), {})
-    expect(await balance(ada)).toBe(8)
-    // The check, past the cache's window, reads the same.
-    await drain()
-    expect(await balance(ada)).toBe(8)
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
+    // The check, past the cache's window (and well inside the trial), reads the same.
+    for (let step = 0; step < 10; step++) await runQueue()
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
   })
 
   test('an entity that no longer exists is not granted', async () => {
@@ -257,10 +275,18 @@ describe('the pricing', () => {
     expect(pricing.launched).toBe(true)
   })
 
-  // Plan gifts are refused until they return on the records (A3c2): no plan shows a gift length.
-  test('shows no gift length while plan gifts are refused', async () => {
+  test('shows Pro\'s gift lengths at their purchase products\' prices, and none on the free plan', async () => {
     const pricing = await t.query(fn<'query'>('backend:getPricing'), {}) as Pricing
-    expect(pricing.plans.find(plan => plan.key === 'pro')).not.toHaveProperty('gift')
+    const gift = pricing.plans.find(plan => plan.key === 'pro')!.gift!
+    // Twelve months at the yearly price: what it saves against twelve monthly ones.
+    expect(gift.lengths).toEqual([
+      { months: 1, amount: 1200, currency: 'usd', monthly: 1200 },
+      { months: 3, amount: 3600, currency: 'usd', monthly: 1200 },
+      { months: 12, amount: 12000, currency: 'usd', monthly: 1000, savings: 16 },
+    ])
     expect(pricing.plans.find(plan => plan.key === 'free')).not.toHaveProperty('gift')
+    // The purchase products are sold only as gifts: never a plan or a pack of the page.
+    const listed = pricing.plans.flatMap(plan => Object.values(plan.prices).map(price => price?.productId))
+    expect(listed).not.toEqual(expect.arrayContaining([ids.passes!.pro!.months[1]]))
   })
 })

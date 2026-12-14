@@ -182,13 +182,15 @@ const vGiftRow = v.object({
   recipientChanges: v.optional(v.number()),
   // The one reminder, a week after delivery.
   remindedAt: v.optional(v.number()),
-  // A pass once claimed: the free subscription it switched, when it began
-  // and ends (the package keeps the end date), the scheduled return to the
-  // free plan, the ending notice and the end itself.
-  passSubscriptionId: v.optional(v.string()),
+  // A pass once claimed: when it began and ends, the ending notice and the
+  // end itself. The plan is the backend's own record, held by no
+  // subscription.
   passStartedAt: v.optional(v.number()),
   passEndsAt: v.optional(v.number()),
-  // From when the return may be booked: once the pass's last billing cycle began.
+  // 0.6's pass on a Polar subscription: the subscription it switched, from
+  // when its return to the free plan could be booked, and when it was. Kept
+  // on the rows 0.6 wrote; nothing writes or reads them now.
+  passSubscriptionId: v.optional(v.string()),
   passReturnFrom: v.optional(v.number()),
   passReturnScheduledAt: v.optional(v.number()),
   passNoticedAt: v.optional(v.number()),
@@ -205,7 +207,7 @@ const vGiftRow = v.object({
 })
 
 /** A gift as the component's reads return it: its id, without the claim and cancel holds or the reward it came from. */
-export const vGift = vGiftRow.omit('claimingUntil', 'cancelingUntil', 'passReturnFrom', 'rewardId').extend({ id: v.string() })
+export const vGift = vGiftRow.omit('claimingUntil', 'cancelingUntil', 'passSubscriptionId', 'passReturnFrom', 'passReturnScheduledAt', 'rewardId').extend({ id: v.string() })
 
 /** A save offer's terms, as the cancel flow made it. */
 export const vSaveOfferTerms = v.object({
@@ -556,7 +558,6 @@ export const billingTables = {
     .index('status_deliveredAt_deliverAt', ['status', 'deliveredAt', 'deliverAt'])
     .index('status_remindedAt_deliveredAt', ['status', 'remindedAt', 'deliveredAt'])
     .index('passEndedAt_passEndsAt', ['passEndedAt', 'passEndsAt'])
-    .index('passEndedAt_passReturnScheduledAt_passReturnFrom', ['passEndedAt', 'passReturnScheduledAt', 'passReturnFrom'])
     .index('passEndedAt_passNoticedAt_reverseTrial_passEndsAt', ['passEndedAt', 'passNoticedAt', 'reverseTrial', 'passEndsAt'])
     .index('claimedEntityId_passEndedAt', ['claimedEntityId', 'passEndedAt'])
     // The pass a workspace holds: a claimed pack has no end date, so it is out of the range.

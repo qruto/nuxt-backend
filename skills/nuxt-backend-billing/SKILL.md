@@ -74,8 +74,8 @@ credits and gifts.
 - A gift is a credit pack on every provider but Creem: the purchaser buys the pack itself (codes
   off), and the claim grants it from the ledger, with no checkout. Creem's page always takes a
   code, so gifts refuse there. Plan passes (`gift: { months }` and a pass claim), the reverse
-  trial, referral free months and plan gifts refuse on every provider until their local versions
-  land: `unavailable` (reason `provider_unsupported`), and the reverse trial does not start.
+  trial and referral free months are the backend's own records on every provider: no
+  subscription at the provider, the plan's features and a month of its credits from the ledger.
   Catalog discounts and save offers need `capabilities.discounts === 'catalog'` (Polar's). Usage
   history and revenue read the backend's records on every provider. The abandoned-checkout event, the soft opt-in (no box on the checkout), the auto-renew
   consent record and the annual reminder run on Polar's deliveries alone: elsewhere they are skipped, with no error. Pause is until `resume()` on Dodo and Creem and absent on Stripe, so
@@ -187,8 +187,8 @@ credits and gifts.
 - Gifts are credit packs by catalog key: `useGifts().send('credits500', { recipientEmail })`
   buys the pack itself on the purchaser's own account (after an earlier paid order, never for
   their own address, five a day to one address), and the claim grants its credits from the
-  ledger. A plan as a gift (`send('pro', { months: 3, recipientEmail })`) refuses until plan
-  passes land, though `billing sync` still makes the pass products. `deliverAt` dates a gift. The
+  ledger. A plan as a gift (`send('pro', { months: 3, recipientEmail })`) buys its gift product
+  for the length, and the claim gives a free workspace a plan pass. `deliverAt` dates a gift. The
   recipient claims it with `useGifts().claim(giftId, { workspaceId })`; the purchaser resends,
   readdresses, redates or cancels (refund, behind a recent sign-in) until then.
 

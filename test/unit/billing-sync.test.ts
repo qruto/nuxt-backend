@@ -62,7 +62,7 @@ beforeEach(() => {
 })
 
 describe('syncBillingCatalog', () => {
-  it('creates meters, benefits, and products with managed tags and attaches benefits', async () => {
+  it('creates meters, feature benefits and products with managed tags, and no credit benefit: the credit ledger grants credits', async () => {
     vi.mocked(metersCreate).mockResolvedValue({ ok: true, value: { id: 'mtr_1' } } as never)
     let benefitCount = 0
     vi.mocked(benefitsCreate).mockImplementation((async () => ({ ok: true, value: { id: `ben_${++benefitCount}` } })) as never)
@@ -79,16 +79,8 @@ describe('syncBillingCatalog', () => {
       filter: { conjunction: 'and', clauses: [{ property: 'name', operator: 'eq', value: 'credits' }] },
       metadata: { managedBy: 'nuxt-backend', key: 'credits' },
     }))
-    // Plan credits: per-cycle grant, no rollover by default; pack: rollover.
-    expect(benefitsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({
-      type: 'meter_credit',
-      properties: { units: 500, rollover: false, meterId: 'mtr_1' },
-      metadata: { managedBy: 'nuxt-backend', key: 'pro-credits' },
-    }))
-    expect(benefitsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({
-      properties: { units: 500, rollover: true, meterId: 'mtr_1' },
-      metadata: { managedBy: 'nuxt-backend', key: 'credits500-credits' },
-    }))
+    // The feature, and no credit grant: a plan's and a pack's credits are the ledger's.
+    expect(vi.mocked(benefitsCreate).mock.calls.map(([, payload]) => payload.type)).toEqual(['feature_flag'])
     expect(productsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({
       name: 'Pro',
       recurringInterval: 'month',
@@ -98,98 +90,16 @@ describe('syncBillingCatalog', () => {
       name: '500 credits',
       recurringInterval: null,
     }))
-    // The plan carries its credit benefit + the feature benefit.
-    expect(productsUpdateBenefits).toHaveBeenCalledWith(fakeClient, expect.objectContaining({
-      id: 'prod_1',
-      productBenefitsUpdate: { benefits: expect.arrayContaining(['ben_2']) },
-    }))
+    // The plan carries its feature alone, and the pack nothing.
+    expect(productsUpdateBenefits).toHaveBeenCalledTimes(1)
+    expect(productsUpdateBenefits).toHaveBeenCalledWith(fakeClient, { id: 'prod_1', productBenefitsUpdate: { benefits: ['ben_1'] } })
     expect(result.ids.meters.credits).toEqual({ meterId: 'mtr_1', eventName: 'credits', property: 'amount' })
     expect(Object.keys(result.ids.products)).toEqual(['pro', 'credits500'])
     // The packs, by key: what a gift may buy.
     expect(result.ids.packs).toEqual(['credits500'])
   })
 
-  it('refuses a catalog key that is a pack\'s gift product key, before anything is created', async () => {
-    const clashing = { ...catalog, features: { ...catalog.features, 'credits500-gift': { description: 'Clash' } } }
-    await expect(syncBillingCatalog(clashing, options, fakeClient)).rejects.toThrow(/credits500-gift is the key of a pack's gift product/)
-    expect(metersList).not.toHaveBeenCalled()
-  })
-
-  it('moves a gift twin to its pack\'s live price', async () => {
-    vi.mocked(metersList).mockResolvedValue(page([{ id: 'mtr_1', metadata: { managedBy: 'nuxt-backend', key: 'credits' } }]) as never)
-    vi.mocked(benefitsCreate).mockResolvedValue({ ok: true, value: { id: 'ben_x' } } as never)
-    vi.mocked(productsCreate).mockResolvedValue({ ok: true, value: { id: 'prod_new' } } as never)
-    vi.mocked(productsUpdateBenefits).mockResolvedValue({ ok: true, value: {} } as never)
-    vi.mocked(productsUpdate).mockResolvedValue({ ok: true, value: {} } as never)
-    vi.mocked(productsList).mockResolvedValue(page([
-      { id: 'prod_pack', name: '500 credits', prices: [{ amountType: 'fixed', priceAmount: 2500, priceCurrency: 'usd' }], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
-      { id: 'prod_twin', name: '500 credits (gift)', prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }], metadata: { managedBy: 'nuxt-backend', key: 'credits500-gift' } },
-    ]) as never)
-
-    const result = await syncBillingCatalog(catalog, options, fakeClient)
-
-    expect(productsUpdate).toHaveBeenCalledWith(fakeClient, { id: 'prod_twin', productUpdate: { prices: [{ amountType: 'fixed', priceAmount: 2500, priceCurrency: 'usd' }] } })
-    expect(result.log).toContainEqual(expect.objectContaining({ action: 'updated', key: 'credits500-gift' }))
-  })
-
-  it('moves a gift twin to its pack\'s currency when only the currency differs', async () => {
-    vi.mocked(metersList).mockResolvedValue(page([{ id: 'mtr_1', metadata: { managedBy: 'nuxt-backend', key: 'credits' } }]) as never)
-    vi.mocked(benefitsCreate).mockResolvedValue({ ok: true, value: { id: 'ben_x' } } as never)
-    vi.mocked(productsCreate).mockResolvedValue({ ok: true, value: { id: 'prod_new' } } as never)
-    vi.mocked(productsUpdateBenefits).mockResolvedValue({ ok: true, value: {} } as never)
-    vi.mocked(productsUpdate).mockResolvedValue({ ok: true, value: {} } as never)
-    vi.mocked(productsList).mockResolvedValue(page([
-      { id: 'prod_pack', name: '500 credits', prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
-      { id: 'prod_twin', name: '500 credits (gift)', prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'eur' }], metadata: { managedBy: 'nuxt-backend', key: 'credits500-gift' } },
-    ]) as never)
-
-    const result = await syncBillingCatalog(catalog, options, fakeClient)
-
-    expect(productsUpdate).toHaveBeenCalledWith(fakeClient, { id: 'prod_twin', productUpdate: { prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }] } })
-    expect(result.log).toContainEqual(expect.objectContaining({ action: 'updated', key: 'credits500-gift', note: 'priced 2000 eur, the pack is 2000 usd' }))
-  })
-
-  it('detaches benefits attached to an existing gift twin, and only says so on a dry run', async () => {
-    vi.mocked(metersList).mockResolvedValue(page([{ id: 'mtr_1', metadata: { managedBy: 'nuxt-backend', key: 'credits' } }]) as never)
-    vi.mocked(benefitsCreate).mockResolvedValue({ ok: true, value: { id: 'ben_x' } } as never)
-    vi.mocked(productsCreate).mockResolvedValue({ ok: true, value: { id: 'prod_new' } } as never)
-    vi.mocked(productsUpdateBenefits).mockResolvedValue({ ok: true, value: {} } as never)
-    const price = [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }]
-    vi.mocked(productsList).mockResolvedValue(page([
-      { id: 'prod_pack', name: '500 credits', prices: price, metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
-      { id: 'prod_twin', name: '500 credits (gift)', prices: price, benefits: [{ id: 'ben_credits' }], metadata: { managedBy: 'nuxt-backend', key: 'credits500-gift' } },
-    ]) as never)
-
-    const preview = await syncBillingCatalog(catalog, { ...options, dryRun: true }, fakeClient)
-    expect(productsUpdateBenefits).not.toHaveBeenCalled()
-    expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', key: 'credits500-gift', note: expect.stringContaining('1 benefit') }))
-
-    const result = await syncBillingCatalog(catalog, options, fakeClient)
-    // A twin grants nothing: the purchaser would otherwise receive credits too.
-    expect(productsUpdateBenefits).toHaveBeenCalledWith(fakeClient, { id: 'prod_twin', productBenefitsUpdate: { benefits: [] } })
-    expect(result.log).toContainEqual(expect.objectContaining({ action: 'updated', key: 'credits500-gift' }))
-  })
-
-  it('creates a missing gift twin at its existing pack\'s live price, not the catalog\'s', async () => {
-    vi.mocked(metersList).mockResolvedValue(page([{ id: 'mtr_1', metadata: { managedBy: 'nuxt-backend', key: 'credits' } }]) as never)
-    vi.mocked(benefitsCreate).mockResolvedValue({ ok: true, value: { id: 'ben_x' } } as never)
-    vi.mocked(productsCreate).mockImplementation((async (_client: unknown, payload: { metadata: { key: string } }) => ({ ok: true, value: { id: `prod_${payload.metadata.key}` } })) as never)
-    vi.mocked(productsUpdateBenefits).mockResolvedValue({ ok: true, value: {} } as never)
-    vi.mocked(productsList).mockResolvedValue(page([
-      { id: 'prod_pack', name: '500 credits', prices: [{ amountType: 'fixed', priceAmount: 2500, priceCurrency: 'eur' }], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
-    ]) as never)
-
-    await syncBillingCatalog(catalog, options, fakeClient)
-
-    // The catalog still says 2000; the pack was priced again in the dashboard.
-    expect(productsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({
-      metadata: expect.objectContaining({ key: 'credits500-gift' }),
-      prices: [{ amountType: 'fixed', priceAmount: 2500, priceCurrency: 'eur' }],
-    }))
-    expect(productsUpdate).not.toHaveBeenCalled()
-  })
-
-  it('creates each pack\'s private gift twin: its prices, no benefits, outside the products', async () => {
+  it('makes no gift twin beside a pack: a gift buys the pack itself', async () => {
     vi.mocked(metersCreate).mockResolvedValue({ ok: true, value: { id: 'mtr_1' } } as never)
     vi.mocked(benefitsCreate).mockResolvedValue({ ok: true, value: { id: 'ben_x' } } as never)
     vi.mocked(productsCreate).mockImplementation((async (_client: unknown, payload: { metadata: { key: string } }) => ({ ok: true, value: { id: `prod_${payload.metadata.key}` } })) as never)
@@ -197,19 +107,58 @@ describe('syncBillingCatalog', () => {
 
     const result = await syncBillingCatalog(catalog, options, fakeClient)
 
-    expect(productsCreate).toHaveBeenCalledWith(fakeClient, {
-      name: '500 credits (gift)',
-      description: undefined,
+    expect(vi.mocked(productsCreate).mock.calls.map(([, payload]) => (payload.metadata as { key: string }).key)).toEqual(['pro', 'credits500'])
+    expect(result.ids).not.toHaveProperty('gifts')
+    // A catalog key that was a twin's is no longer refused: nothing derives it.
+    await expect(syncBillingCatalog({ ...catalog, features: { ...catalog.features, 'credits500-gift': { description: 'Free key' } } }, { ...options, dryRun: true }, fakeClient)).resolves.toBeDefined()
+  })
+
+  it('makes a plan\'s gift products per length and no pass product, and lists them under passes', async () => {
+    vi.mocked(metersCreate).mockResolvedValue({ ok: true, value: { id: 'mtr_1' } } as never)
+    vi.mocked(benefitsCreate).mockResolvedValue({ ok: true, value: { id: 'ben_x' } } as never)
+    vi.mocked(productsCreate).mockImplementation((async (_client: unknown, payload: { metadata: { key: string } }) => ({ ok: true, value: { id: `prod_${payload.metadata.key}` } })) as never)
+    vi.mocked(productsUpdateBenefits).mockResolvedValue({ ok: true, value: {} } as never)
+    const gifted: BillingCatalog = {
+      ...catalog,
+      plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { ...catalog.plans!.pro!, gift: { months: [3] }, trial: { count: 14, pass: true } } },
+    }
+
+    const result = await syncBillingCatalog(gifted, options, fakeClient)
+
+    const keys = vi.mocked(productsCreate).mock.calls.map(([, payload]) => (payload.metadata as { key: string }).key)
+    expect(keys).toContain('pro-gift-3')
+    expect(keys).not.toContain('pro-pass')
+    expect(productsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({
+      name: 'Pro (3 months, gift)',
       recurringInterval: null,
-      prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }],
+      prices: [{ amountType: 'fixed', priceAmount: 8700, priceCurrency: 'usd' }],
       visibility: 'private',
-      metadata: { managedBy: 'nuxt-backend', key: 'credits500-gift', giftOf: 'credits500' },
-    })
-    // A twin grants nothing: the purchaser pays, the recipient's claim of the pack grants.
-    expect(vi.mocked(productsUpdateBenefits).mock.calls.some(([, args]) => (args as { id: string }).id === 'prod_credits500-gift')).toBe(false)
-    // Never sold on its own: not in the checkout allow-list, only in `gifts`.
-    expect(result.ids.products).not.toHaveProperty('credits500-gift')
-    expect(result.ids.gifts).toEqual({ credits500: 'prod_credits500-gift' })
+      metadata: { managedBy: 'nuxt-backend', key: 'pro-gift-3', giftOf: 'pro', giftMonths: 3 },
+    }))
+    // A reverse trial needs no product, and none carries the trial.
+    expect(result.ids.passes).toEqual({ pro: { months: { 3: 'prod_pro-gift-3' } } })
+    expect(result.ids.products).not.toHaveProperty('pro-gift-3')
+  })
+
+  it('reports a pack\'s gift twin and a plan\'s pass product the package made before as drift that sells nothing, archiving neither', async () => {
+    vi.mocked(metersList).mockResolvedValue(page([{ id: 'mtr_1', metadata: { managedBy: 'nuxt-backend', key: 'credits' } }]) as never)
+    vi.mocked(benefitsList).mockResolvedValue(page([{ id: 'ben_f', metadata: { managedBy: 'nuxt-backend', key: 'priority_support' } }]) as never)
+    vi.mocked(productsList).mockResolvedValue(page([
+      { id: 'prod_pro', recurringInterval: 'month', benefits: [{ id: 'ben_f' }], metadata: { managedBy: 'nuxt-backend', key: 'pro', interval: 'month' } },
+      { id: 'prod_pack', benefits: [], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
+      { id: 'prod_pack_gift', metadata: { managedBy: 'nuxt-backend', key: 'credits500-gift', giftOf: 'credits500' } },
+      { id: 'prod_pro_pass', recurringInterval: 'month', metadata: { managedBy: 'nuxt-backend', key: 'pro-pass', passOf: 'pro' } },
+    ]) as never)
+
+    const result = await syncBillingCatalog(catalog, options, fakeClient)
+
+    const note = 'a plan pass and a gift are the backend\'s own records now, so this product sells nothing: archive it in the provider dashboard (never archived automatically)'
+    expect(result.log.filter(entry => entry.action === 'drift')).toEqual([
+      { action: 'drift', kind: 'product', key: 'credits500-gift', id: 'prod_pack_gift', note },
+      { action: 'drift', kind: 'product', key: 'pro-pass', id: 'prod_pro_pass', note },
+    ])
+    expect(productsUpdate).not.toHaveBeenCalled()
+    expect(productsCreate).not.toHaveBeenCalled()
   })
 
   it('a failed list request surfaces as an Error with the provider\'s detail', async () => {
@@ -237,13 +186,10 @@ describe('syncBillingCatalog', () => {
     vi.mocked(metersList).mockResolvedValue(page([{ id: 'mtr_1', metadata: { managedBy: 'nuxt-backend', key: 'credits' } }]) as never)
     vi.mocked(benefitsList).mockResolvedValue(page([
       { id: 'ben_f', metadata: { managedBy: 'nuxt-backend', key: 'priority_support' } },
-      { id: 'ben_p', metadata: { managedBy: 'nuxt-backend', key: 'pro-credits' } },
-      { id: 'ben_c', metadata: { managedBy: 'nuxt-backend', key: 'credits500-credits' } },
     ]) as never)
     vi.mocked(productsList).mockResolvedValue(page([
-      { id: 'prod_pro', recurringInterval: 'month', benefits: [{ id: 'ben_p' }, { id: 'ben_f' }], metadata: { managedBy: 'nuxt-backend', key: 'pro', interval: 'month' } },
-      { id: 'prod_pack', benefits: [{ id: 'ben_c' }], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
-      { id: 'prod_pack_gift', metadata: { managedBy: 'nuxt-backend', key: 'credits500-gift', giftOf: 'credits500' } },
+      { id: 'prod_pro', recurringInterval: 'month', benefits: [{ id: 'ben_f' }], metadata: { managedBy: 'nuxt-backend', key: 'pro', interval: 'month' } },
+      { id: 'prod_pack', benefits: [], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
     ]) as never)
 
     const result = await syncBillingCatalog(catalog, options, fakeClient)
@@ -253,8 +199,65 @@ describe('syncBillingCatalog', () => {
     expect(productsCreate).not.toHaveBeenCalled()
     expect(result.ids.products).toEqual({ pro: 'prod_pro', credits500: 'prod_pack' })
     expect(result.ids.plans).toEqual({ pro: { month: 'prod_pro' } })
-    expect(result.ids.gifts).toEqual({ credits500: 'prod_pack_gift' })
     expect(result.log.every(entry => entry.action === 'exists')).toBe(true)
+  })
+
+  /** A store a sync before the credit ledger made: each product carries the package's credit grant, and the pro plan a merchant's own credit benefit too. */
+  const creditedStore = () => {
+    const credit = (id: string, key: string) => ({ id, type: 'meter_credit', properties: { units: 500, rollover: false, meterId: 'mtr_1' }, metadata: { managedBy: 'nuxt-backend', key } })
+    const own = { id: 'ben_own', type: 'meter_credit', properties: { units: 50, rollover: true, meterId: 'mtr_1' }, metadata: { campaign: 'launch' } }
+    vi.mocked(metersList).mockResolvedValue(page([{ id: 'mtr_1', metadata: { managedBy: 'nuxt-backend', key: 'credits' } }]) as never)
+    vi.mocked(benefitsList).mockResolvedValue(page([
+      { id: 'ben_f', type: 'feature_flag', metadata: { managedBy: 'nuxt-backend', key: 'priority_support' } },
+      credit('ben_p', 'pro-credits'),
+      credit('ben_c', 'credits500-credits'),
+      own,
+    ]) as never)
+    vi.mocked(productsList).mockResolvedValue(page([
+      { id: 'prod_pro', recurringInterval: 'month', benefits: [credit('ben_p', 'pro-credits'), { id: 'ben_f', type: 'feature_flag', metadata: { managedBy: 'nuxt-backend', key: 'priority_support' } }, own], metadata: { managedBy: 'nuxt-backend', key: 'pro', interval: 'month' } },
+      { id: 'prod_pack', benefits: [credit('ben_c', 'credits500-credits')], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
+    ]) as never)
+    vi.mocked(productsUpdateBenefits).mockResolvedValue({ ok: true, value: {} } as never)
+  }
+
+  it('detaches the credit benefits the package attached, from each product, and lists each: a merchant\'s own stays', async () => {
+    creditedStore()
+    const result = await syncBillingCatalog(catalog, options, fakeClient)
+
+    // Each product keeps everything but the package's credit grant, the merchant's own credit benefit included.
+    expect(productsUpdateBenefits).toHaveBeenCalledWith(fakeClient, { id: 'prod_pro', productBenefitsUpdate: { benefits: ['ben_f', 'ben_own'] } })
+    expect(productsUpdateBenefits).toHaveBeenCalledWith(fakeClient, { id: 'prod_pack', productBenefitsUpdate: { benefits: [] } })
+    expect(productsUpdateBenefits).toHaveBeenCalledTimes(2)
+    expect(result.log.filter(entry => entry.action === 'detached')).toEqual([
+      { action: 'detached', kind: 'benefit', key: 'pro-credits', id: 'ben_p', note: 'from product pro: the credit ledger grants these credits' },
+      { action: 'detached', kind: 'benefit', key: 'credits500-credits', id: 'ben_c', note: 'from product credits500: the credit ledger grants these credits' },
+    ])
+    // Nothing is created, and the detached benefits stay at the provider, said to grant nothing.
+    expect(benefitsCreate).not.toHaveBeenCalled()
+    expect(result.log.filter(entry => entry.action === 'drift').map(entry => [entry.key, entry.note])).toEqual([
+      ['pro-credits', expect.stringMatching(/^a credit benefit of the package's, detached from its products/)],
+      ['credits500-credits', expect.stringMatching(/^a credit benefit of the package's, detached from its products/)],
+    ])
+    // A second run finds nothing left to detach.
+    vi.mocked(productsList).mockResolvedValue(page([
+      { id: 'prod_pro', recurringInterval: 'month', benefits: [{ id: 'ben_f', type: 'feature_flag', metadata: { managedBy: 'nuxt-backend', key: 'priority_support' } }, { id: 'ben_own', type: 'meter_credit', metadata: { campaign: 'launch' } }], metadata: { managedBy: 'nuxt-backend', key: 'pro', interval: 'month' } },
+      { id: 'prod_pack', benefits: [], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
+    ]) as never)
+    vi.mocked(productsUpdateBenefits).mockClear()
+    const again = await syncBillingCatalog(catalog, options, fakeClient)
+    expect(productsUpdateBenefits).not.toHaveBeenCalled()
+    expect(again.log.some(entry => entry.action === 'detached')).toBe(false)
+  })
+
+  it('lists each credit benefit it would detach on a dry run, and changes nothing', async () => {
+    creditedStore()
+    const result = await syncBillingCatalog(catalog, { ...options, dryRun: true }, fakeClient)
+
+    expect(productsUpdateBenefits).not.toHaveBeenCalled()
+    expect(result.log.filter(entry => entry.action === 'would-detach').map(entry => [entry.key, entry.id, entry.note])).toEqual([
+      ['pro-credits', 'ben_p', 'from product pro: the credit ledger grants these credits'],
+      ['credits500-credits', 'ben_c', 'from product credits500: the credit ledger grants these credits'],
+    ])
   })
 
   it('reports an existing meter whose aggregation or event name no longer matches', async () => {
@@ -348,8 +351,8 @@ describe('syncBillingCatalog', () => {
     const result = await syncBillingCatalog(catalog, { ...options, adopt: { pro: 'prod_existing' } }, fakeClient)
 
     expect(result.ids.products.pro).toBe('prod_existing')
-    // Only the pack and its gift twin were created; the adopted plan got no benefit attachment.
-    expect(productsCreate).toHaveBeenCalledTimes(2)
+    // Only the pack was created; the adopted plan got no benefit attachment.
+    expect(productsCreate).toHaveBeenCalledTimes(1)
     expect(vi.mocked(productsUpdateBenefits).mock.calls.every(([, args]) => (args as { id: string }).id !== 'prod_existing')).toBe(true)
   })
 
@@ -687,7 +690,7 @@ const healthyState: BillingOrganizationState = {
   portal: { updatePlan: true, pause: false },
   benefitTypeByKey: { priority_support: 'feature_flag' },
   defaultCurrency: 'usd',
-  productByKey: { 'pro': { visibility: 'public', prices: { usd: 2900 }, benefits: 2, benefitKeys: ['pro-credits', 'priority_support'] }, 'credits500': { visibility: 'public', prices: { usd: 2000 }, benefits: 1 }, 'credits500-gift': { visibility: 'private', prices: { usd: 2000 }, benefits: 0 } },
+  productByKey: { 'pro': { visibility: 'public', prices: { usd: 2900 }, benefits: 1, benefitKeys: ['priority_support'] }, 'credits500': { visibility: 'public', prices: { usd: 2000 }, benefits: 0 }, 'credits500-gift': { visibility: 'private', prices: { usd: 2000 }, benefits: 0 } },
   checkoutLinks: [],
 }
 
@@ -767,7 +770,7 @@ describe('readBillingOrganizationState', () => {
     expect(state?.customerEmailsOff).toEqual(['subscriptionCycled', 'subscriptionPastDue', 'subscriptionCancellation', 'subscriptionRenewalReminder', 'subscriptionTrialConversionReminder'])
   })
 
-  it('reads each managed product\'s visibility, one live fixed price and benefit count', async () => {
+  it('reads each managed product\'s visibility, one live fixed price, benefit count and the package\'s credit benefits it still carries', async () => {
     vi.mocked(organizationsListOrganizations).mockResolvedValue(page([organizationPayload]) as never)
     vi.mocked(productsList).mockResolvedValue(page([
       { id: 'p1', visibility: 'public', benefits: [{ id: 'b', type: 'meter_credit', properties: { units: 500 }, metadata: { managedBy: 'nuxt-backend', key: 'credits500-credits' } }], prices: [{ amountType: 'fixed', priceAmount: 2000, priceCurrency: 'usd' }, { amountType: 'fixed', priceAmount: 1, isArchived: true }], metadata: { managedBy: 'nuxt-backend', key: 'credits500' } },
@@ -776,9 +779,9 @@ describe('readBillingOrganizationState', () => {
 
     const state = await readBillingOrganizationState({ accessToken: 'tok', environment: 'sandbox' }, fakeClient)
 
-    // Every live fixed price, by its currency; an archived one never. The managed credit grant's units, for the drift check.
+    // Every live fixed price, by its currency; an archived one never. The package's credit benefits still attached, for billing sync to detach.
     expect(state?.productByKey).toEqual({
-      'credits500': { visibility: 'public', prices: { usd: 2000 }, benefits: 1, benefitKeys: ['credits500-credits'], creditUnits: 500 },
+      'credits500': { visibility: 'public', prices: { usd: 2000 }, benefits: 1, benefitKeys: ['credits500-credits'], creditBenefits: 1 },
       'credits500-gift': { visibility: 'private', prices: { usd: 2000, eur: 1800 }, benefits: 0, benefitKeys: [] },
     })
   })
@@ -860,40 +863,45 @@ describe('collectBillingFindings', () => {
       'billing-currency',
       'billing-plan-benefits',
       'billing-catalog-drift',
-      'billing-gift-twins',
       'billing-feature-benefits',
     ])
   })
 
-  it('warns about a product priced or granting otherwise than the catalog says, in a currency both name', () => {
+  it('warns about a product priced otherwise than the catalog says, in a currency both name', () => {
     const drift = (productByKey: BillingOrganizationState['productByKey']) => collectBillingFindings(catalog, { ...healthyState, productByKey: { ...healthyState.productByKey, ...productByKey } }, { tokenPresent: true })
       .find(entry => entry.id === 'billing-catalog-drift')
     expect(drift({})).toMatchObject({ status: 'pass' })
     expect(drift({
-      pro: { visibility: 'public', prices: { usd: 2900 }, benefits: 2, benefitKeys: ['pro-credits', 'priority_support'], creditUnits: 100 },
-      credits500: { visibility: 'public', prices: { usd: 4000, eur: 1800 }, benefits: 1, creditUnits: 500 },
-    })).toMatchObject({ status: 'warn', message: expect.stringMatching(/^pro grants 100 credits, the catalog 500; credits500 is priced 4000 usd, the catalog 2000 usd \(/) })
-    // A product not made yet, or one whose grant can't be read, is no drift.
+      credits500: { visibility: 'public', prices: { usd: 4000, eur: 1800 }, benefits: 0 },
+    })).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits500 is priced 4000 usd, the catalog 2000 usd \(/) })
+    // A product not made yet, or one with no price to read, is no drift.
     expect(drift({ pro: { visibility: 'public', prices: { usd: 2900 }, benefits: 0 } })).toMatchObject({ status: 'pass' })
     const { pro: _pro, ...withoutPro } = healthyState.productByKey
     expect(collectBillingFindings(catalog, { ...healthyState, productByKey: withoutPro }, { tokenPresent: true }).find(entry => entry.id === 'billing-catalog-drift')).toMatchObject({ status: 'pass' })
   })
 
-  it('warns about a plan product that lacks its credits or a feature, by the key each cycle grants under', () => {
+  it('warns about a plan product that lacks a feature, and never of credits: the credit ledger grants them', () => {
     const yearly: BillingCatalog = { ...catalog, plans: { pro: { ...catalog.plans!.pro!, prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: { month: 500, year: 6000 } } } } }
     const lacking = collectBillingFindings(yearly, {
       ...healthyState,
       productByKey: { ...healthyState.productByKey, 'pro': { benefits: 0, benefitKeys: [] }, 'pro:year': { benefits: 1, benefitKeys: ['priority_support'] } },
     }, { tokenPresent: true }).find(entry => entry.id === 'billing-plan-benefits')
-    expect(lacking).toMatchObject({ status: 'warn', message: 'product pro lacks pro-credits, priority_support; product pro:year lacks pro-credits-year: their subscribers are granted none of it.' })
-    // A yearly product made before plans had intervals grants `<plan>-credits`, which counts as its grant.
-    const legacy = collectBillingFindings(yearly, {
-      ...healthyState,
-      productByKey: { ...healthyState.productByKey, 'pro:year': { benefits: 2, benefitKeys: ['pro-credits', 'priority_support'] } },
-    }, { tokenPresent: true }).find(entry => entry.id === 'billing-plan-benefits')
-    expect(legacy).toMatchObject({ status: 'pass' })
+    expect(lacking).toMatchObject({ status: 'warn', message: 'product pro lacks priority_support: its subscribers are granted none of it.' })
+    // A catalog whose plans grant credits and no feature gets no finding: no product carries credits.
+    const creditsOnly: BillingCatalog = { meters: { credits: {} }, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 500 } } } }
+    expect(collectBillingFindings(creditsOnly, { ...healthyState, productByKey: { pro: { benefits: 0, benefitKeys: [] } } }, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-benefits')).toBe(false)
     // Welcome credits are no benefit, and a catalog with no grant and no feature gets no finding.
     expect(collectBillingFindings({ meters: { credits: { property: 'amount' } }, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 5, once: true } } } }, healthyState, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-benefits')).toBe(false)
+  })
+
+  it('warns about a product that still carries a credit benefit the package attached, which billing sync detaches', () => {
+    const carrying = collectBillingFindings(catalog, {
+      ...healthyState,
+      productByKey: { ...healthyState.productByKey, pro: { benefits: 2, benefitKeys: ['pro-credits', 'priority_support'], creditBenefits: 1 }, credits500: { benefits: 1, benefitKeys: ['credits500-credits'], creditBenefits: 1 } },
+    }, { tokenPresent: true }).find(entry => entry.id === 'billing-credit-benefits')
+    expect(carrying).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits500, pro still carry a credit benefit the package attached/), fixHint: expect.stringContaining('npx nuxt-backend billing sync') })
+    // None left: no finding.
+    expect(collectBillingFindings(catalog, healthyState, { tokenPresent: true }).some(entry => entry.id === 'billing-credit-benefits')).toBe(false)
   })
 
   it('warns about catalog products the provider sells through its own checkout links, and skips links it can\'t read', () => {
@@ -904,21 +912,6 @@ describe('collectBillingFindings', () => {
 
     const { checkoutLinks: _unread, ...unreadable } = healthyState
     expect(collectBillingFindings(catalog, unreadable, { tokenPresent: true }).some(entry => entry.id === 'billing-checkout-links')).toBe(false)
-  })
-
-  it.each([
-    ['missing', {}, 'has no gift product'],
-    ['public', { 'credits500-gift': { visibility: 'public', prices: { usd: 2000 } } }, 'is not private'],
-    ['granting benefits', { 'credits500-gift': { visibility: 'private', prices: { usd: 2000 }, benefits: 1 } }, 'carries benefits'],
-    ['at an old price', { 'credits500-gift': { visibility: 'private', prices: { usd: 1500 } } }, 'priced 1500 usd, the pack 2000 usd'],
-    ['in another currency', { 'credits500-gift': { visibility: 'private', prices: { eur: 2000 } } }, 'priced 2000 eur, the pack 2000 usd'],
-    ['missing a currency the pack has', { 'credits500': { visibility: 'public', prices: { usd: 2000, eur: 1800 } }, 'credits500-gift': { visibility: 'private', prices: { usd: 2000 } } }, 'priced 2000 usd, the pack 2000 usd, 1800 eur'],
-    ['priced unreadably', { 'credits500-gift': { visibility: 'private' } }, 'can\'t be checked'],
-    ['beside a pack priced unreadably', { 'credits500': { visibility: 'public' }, 'credits500-gift': { visibility: 'private', prices: { usd: 2000 } } }, 'can\'t be checked'],
-  ])('warns about a pack whose gift product is %s', (_name, twins, message) => {
-    const state = { ...healthyState, productByKey: { credits500: { visibility: 'public', prices: { usd: 2000 } }, ...twins } }
-    const found = collectBillingFindings(catalog, state, { tokenPresent: true }).find(entry => entry.id === 'billing-gift-twins')
-    expect(found).toMatchObject({ status: 'warn', message: expect.stringContaining(message) })
   })
 
   it('warns when several plans meet an organization that allows stacked subscriptions', () => {
@@ -1022,7 +1015,7 @@ describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
     vi.mocked(productsUpdate).mockResolvedValue({ ok: true, value: {} } as never)
   })
 
-  it('creates one product per priced interval, tagged with the plan and the interval, and a year\'s worth of credits on the yearly one', async () => {
+  it('creates one product per priced interval, tagged with the plan and the interval, and no credit benefit on either', async () => {
     const result = await syncBillingCatalog(yearly, options, fakeClient)
 
     expect(productsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({
@@ -1038,20 +1031,11 @@ describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
       trialInterval: 'day',
       metadata: { managedBy: 'nuxt-backend', key: 'pro', interval: 'year' },
     }))
-    expect(benefitsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({
-      properties: { units: 6000, rollover: false, meterId: 'mtr_1' },
-      metadata: { managedBy: 'nuxt-backend', key: 'pro-credits-year' },
-    }))
+    // The year's credits are the ledger's to grant.
+    expect(benefitsCreate).not.toHaveBeenCalled()
     expect(result.ids.products).toEqual({ 'pro': 'prod_1', 'pro:year': 'prod_2' })
     expect(result.ids.plans).toEqual({ pro: { month: 'prod_1', year: 'prod_2' } })
     expect(result.ids.retired).toBeUndefined()
-  })
-
-  it('grants each interval\'s own units when the catalog names them', async () => {
-    await syncBillingCatalog({ ...yearly, plans: { pro: { ...yearly.plans!.pro!, credits: { meter: 'credits', units: { month: 500, year: 5000 } } } } }, options, fakeClient)
-
-    expect(benefitsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({ properties: expect.objectContaining({ units: 500 }), metadata: expect.objectContaining({ key: 'pro-credits' }) }))
-    expect(benefitsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({ properties: expect.objectContaining({ units: 5000 }), metadata: expect.objectContaining({ key: 'pro-credits-year' }) }))
   })
 
   it('archives a retired plan\'s products, keeps their ids, and creates nothing for it', async () => {
@@ -1095,30 +1079,18 @@ describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
     expect(result.log).toContainEqual(expect.objectContaining({ action: 'adopted', key: 'pro:year', note: expect.stringContaining('archive it in the provider dashboard') }))
   })
 
-  it('keeps the credit benefit a yearly product from before intervals carries, and gives a new monthly price its own', async () => {
+  it('detaches the credit benefit a yearly product from before intervals carries, and finds the product by its key and interval', async () => {
     // A 0.1 yearly plan: tagged with its key alone, granting `pro-credits` once a year.
-    vi.mocked(benefitsList).mockResolvedValue(page([
-      { id: 'ben_legacy', type: 'meter_credit', properties: { units: 6000, rollover: false, meterId: 'mtr_1' }, metadata: { managedBy: 'nuxt-backend', key: 'pro-credits' } },
-    ]) as never)
-    vi.mocked(productsList).mockResolvedValue(page([{ ...planProduct('prod_y', 'pro', 'year'), metadata: { managedBy: 'nuxt-backend', key: 'pro' } }]) as never)
+    const legacy = { id: 'ben_legacy', type: 'meter_credit', properties: { units: 6000, rollover: false, meterId: 'mtr_1' }, metadata: { managedBy: 'nuxt-backend', key: 'pro-credits' } }
+    vi.mocked(benefitsList).mockResolvedValue(page([legacy]) as never)
+    vi.mocked(productsList).mockResolvedValue(page([{ ...planProduct('prod_y', 'pro', 'year'), benefits: [legacy], metadata: { managedBy: 'nuxt-backend', key: 'pro' } }]) as never)
 
     const kept = await syncBillingCatalog({ ...yearly, plans: { pro: { ...yearly.plans!.pro!, prices: { year: 29000 }, credits: { meter: 'credits', units: { year: 6000 } } } } }, options, fakeClient)
 
-    // Found by its key and interval, checked against the year's grant: no second benefit, no drift.
     expect(benefitsCreate).not.toHaveBeenCalled()
     expect(kept.ids.products).toEqual({ 'pro:year': 'prod_y' })
-    expect(kept.log).toContainEqual(expect.objectContaining({ action: 'exists', kind: 'benefit', key: 'pro-credits' }))
-    expect(kept.log.filter(entry => entry.action === 'drift')).toEqual([])
-
-    // The same `units` as a number now means a month's: twelve times that is drift, still no new benefit.
-    const drifted = await syncBillingCatalog({ ...yearly, plans: { pro: { ...yearly.plans!.pro!, prices: { year: 29000 }, credits: { meter: 'credits', units: 6000 } } } }, options, fakeClient)
-    expect(benefitsCreate).not.toHaveBeenCalled()
-    expect(drifted.log).toContainEqual(expect.objectContaining({ action: 'drift', kind: 'benefit', key: 'pro-credits', note: expect.stringContaining('grants 6000 units, catalog says 72000') }))
-
-    // A monthly price added beside it grants a benefit of its own.
-    await syncBillingCatalog(yearly, options, fakeClient)
-    expect(benefitsCreate).toHaveBeenCalledTimes(1)
-    expect(benefitsCreate).toHaveBeenCalledWith(fakeClient, expect.objectContaining({ properties: expect.objectContaining({ units: 500 }), metadata: expect.objectContaining({ key: 'pro-credits-month' }) }))
+    expect(productsUpdateBenefits).toHaveBeenCalledWith(fakeClient, { id: 'prod_y', productBenefitsUpdate: { benefits: [] } })
+    expect(kept.log).toContainEqual(expect.objectContaining({ action: 'detached', kind: 'benefit', key: 'pro-credits', id: 'ben_legacy', note: 'from product pro: the credit ledger grants these credits' }))
   })
 
   it('only says it would archive on a dry run, and warns about a plan retired before its first sync', async () => {
@@ -1150,15 +1122,11 @@ describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
     expect(productsUpdate).toHaveBeenCalledWith(fakeClient, { id: 'prod_y', productUpdate: { trialInterval: null, trialIntervalCount: null } })
   })
 
-  it('reports a credit grant whose units or rollover moved, and a priced interval the catalog dropped', async () => {
-    vi.mocked(benefitsList).mockResolvedValue(page([
-      { id: 'ben_m', type: 'meter_credit', properties: { units: 400, rollover: true, meterId: 'mtr_1' }, metadata: { managedBy: 'nuxt-backend', key: 'pro-credits' } },
-    ]) as never)
+  it('reports a priced interval the catalog dropped', async () => {
     vi.mocked(productsList).mockResolvedValue(page([planProduct('prod_m', 'pro', 'month', { trialInterval: 'day', trialIntervalCount: 14 }), planProduct('prod_y', 'pro', 'year')]) as never)
 
     const result = await syncBillingCatalog({ ...yearly, plans: { pro: { ...yearly.plans!.pro!, prices: { month: 2900 } } } }, options, fakeClient)
 
-    expect(result.log).toContainEqual(expect.objectContaining({ action: 'drift', kind: 'benefit', key: 'pro-credits', note: expect.stringContaining('grants 400 units, catalog says 500; rollover on, catalog says off') }))
     expect(result.log).toContainEqual(expect.objectContaining({ action: 'drift', kind: 'product', key: 'pro:year', id: 'prod_y' }))
     expect(productsUpdate).not.toHaveBeenCalledWith(fakeClient, expect.objectContaining({ id: 'prod_y' }))
   })
@@ -1186,7 +1154,7 @@ describe('the billing lifecycle in the catalog (LIFECYCLE)', () => {
 
   const created = (name: string) => vi.mocked(productsCreate).mock.calls.map(([, args]) => args as Record<string, unknown>).find(args => args.name === name)
 
-  it('sets a monthly meter cycle on the yearly product, which grants a month\'s credits', async () => {
+  it('sets a monthly meter cycle on the yearly product, and grants no credits there: the ledger grants a month at a time', async () => {
     await syncBillingCatalog({
       meters: { credits: {} },
       plans: { creator: { name: 'Creator', prices: { month: 1200, year: 12000 }, credits: { meter: 'credits', units: 500 }, meterCycle: 'month' } },
@@ -1195,9 +1163,8 @@ describe('the billing lifecycle in the catalog (LIFECYCLE)', () => {
     const monthly = vi.mocked(productsCreate).mock.calls.map(([, args]) => args as Record<string, unknown>).find(args => args.recurringInterval === 'month')!
     expect(yearly).toMatchObject({ meterInterval: 'month', meterIntervalCount: 1 })
     expect(monthly).not.toHaveProperty('meterInterval')
-    // One benefit of 500 a month, on both products: no year's grant of 6000.
-    const grants = vi.mocked(benefitsCreate).mock.calls.map(([, args]) => (args as { properties?: { units?: number } }).properties?.units).filter(Boolean)
-    expect(grants).toEqual([500])
+    // No credit benefit on either product.
+    expect(benefitsCreate).not.toHaveBeenCalled()
   })
 
   it('reports a yearly product made without the meter cycle, which the provider never changes', async () => {
@@ -1208,7 +1175,7 @@ describe('the billing lifecycle in the catalog (LIFECYCLE)', () => {
     expect(result.log.find(entry => entry.id === 'prod_y')?.note).toContain('meter cycle none, catalog says month')
   })
 
-  it('makes a reverse trial a pass: no trial on the plan\'s products, a pass product and its length in the map', async () => {
+  it('makes a reverse trial no product at all: no trial on the plan\'s products, no pass product, nothing in the map', async () => {
     const result = await syncBillingCatalog({
       plans: {
         free: { name: 'Free', prices: { month: 0 } },
@@ -1216,8 +1183,8 @@ describe('the billing lifecycle in the catalog (LIFECYCLE)', () => {
       },
     }, options, fakeClient)
     expect(created('Pro')).not.toHaveProperty('trialInterval')
-    expect(created('Pro (pass)')).toMatchObject({ visibility: 'private', recurringInterval: 'month' })
-    expect(result.ids.passes?.pro).toEqual({ pass: 'prod_pro-pass', months: {}, trialDays: 14 })
+    expect(created('Pro (pass)')).toBeUndefined()
+    expect(result.ids).not.toHaveProperty('passes')
   })
 
   it('refuses a reverse trial with no free plan to return to, and two of them', async () => {

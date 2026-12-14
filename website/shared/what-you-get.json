@@ -825,16 +825,16 @@
           "to": "/docs/reference/cli/diagnostics#billing-catalog-drift"
         },
         {
+          "name": "billing-credit-benefits",
+          "to": "/docs/reference/cli/diagnostics#billing-credit-benefits"
+        },
+        {
           "name": "billing-catalog-missing",
           "to": "/docs/reference/cli/diagnostics#billing-catalog-missing"
         },
         {
-          "name": "billing-gift-twins",
-          "to": "/docs/reference/cli/diagnostics#billing-gift-twins"
-        },
-        {
-          "name": "billing-pass-products",
-          "to": "/docs/reference/cli/diagnostics#billing-pass-products"
+          "name": "billing-gift-products",
+          "to": "/docs/reference/cli/diagnostics#billing-gift-products"
         },
         {
           "name": "billing-feature-benefits",

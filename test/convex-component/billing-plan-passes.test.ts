@@ -1,7 +1,5 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { PolarCore } from '@polar-sh/sdk/core.js'
-import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
@@ -14,31 +12,45 @@ import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { registrationBackend, REGISTRATION_BACKEND } from '../helpers/registration-backend'
 
-// Plan passes from the package's sources, on the fake provider: the claims a
-// pass refuses or survives (a workspace that holds one, two at once, one on
-// no subscription, a provider that keeps its own period, a hold that lapsed
-// mid-way), how the sweep follows one the provider ended or the workspace
-// paid for, who hears that it ends, and the reverse trial's races and
-// refusals. The scaffold runs as an app runs it, its `nuxt-backend/billing`
-// resolved to src/ (see the mock below), so every line here counts against
-// the sources.
+// Plan passes from the package's sources, on the fake provider. A pass is
+// the backend's own record, held by no subscription: the claims it refuses
+// or survives (a workspace that holds a plan, two at once, a hold that
+// lapsed), what the workspace holds while it runs (the plan, its features,
+// a month of its credits on each month of the pass), how the sweep ends it
+// on its day or a paid checkout ends it as kept, who hears that it ends,
+// and the reverse trial a catalog's `trial: { pass: true }` starts. The
+// scaffold runs as an app runs it, its `nuxt-backend/billing` resolved to
+// src/ (see the mock below), so every line here counts against the sources.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4762'
+const FAKE = 'https://127.0.0.1:4762'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
 
-const CATALOG: BillingCatalog = {
-  meters: { credits: { eventName: 'credits', property: 'amount' } },
-  plans: {
-    free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 20 } },
-    pro: { name: 'Pro', prices: { month: 1200 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], gift: { months: [1, 3] } },
-  },
-  packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
-  features: { priority: { description: 'Priority support' } },
-}
+// The scaffold's catalog in this suite, and the two others it builds billing on: hoisted for their mocks.
+const { CATALOG, TRIAL, NO_FREE } = vi.hoisted(() => {
+  const CATALOG = {
+    meters: { credits: { eventName: 'credits', property: 'amount' } },
+    plans: {
+      free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 20 } },
+      pro: { name: 'Pro', prices: { month: 1200 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], gift: { months: [1, 3] } },
+    },
+    packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
+    features: { priority: { description: 'Priority support' } },
+  } satisfies BillingCatalog
+  const { free: _free, ...paid } = CATALOG.plans
+  return {
+    CATALOG,
+    // Pro's trial as a reverse trial: every new workspace holds Pro for 14 days.
+    TRIAL: { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans.pro, trial: { pass: true as const } } } } satisfies BillingCatalog,
+    // No free plan for a pass to return to.
+    NO_FREE: { ...CATALOG, plans: paid } satisfies BillingCatalog,
+  }
+})
+
+vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 /**
  * What the scaffold's backend.ts built: the instances below, and every email
@@ -51,8 +63,8 @@ const built = vi.hoisted(() => ({
 
 // The scaffold's `nuxt-backend/billing` (the built package) is the
 // sources' here, so every line this suite runs counts against src/. Its
-// setupBilling also builds, beside the scaffold's own billing, the same
-// catalog with the plan's pass as a reverse trial and one with no free plan
+// setupBilling also builds, beside the scaffold's own billing, the same ids
+// on a catalog whose Pro runs a reverse trial and on one with no free plan
 // (what `trial:` and `noFree:` below run on), and an email that records
 // what it is asked to send.
 vi.mock('#dist/billing', async () => {
@@ -68,14 +80,8 @@ vi.mock('#dist/billing', async () => {
     },
   } as unknown as Parameters<typeof source.setupBilling>[1]['email']
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    const ids = config.products!.sandbox!.polar!
-    const { free: _free, ...noFree } = ids
-    const make = (catalog: typeof ids) => source.setupBilling(components, { ...config, email, products: { sandbox: { polar: catalog } } })
-    built.instances = {
-      billing: make(ids),
-      trial: make({ ...ids, passes: { pro: { ...ids.passes!.pro!, trialDays: 14 } } }),
-      noFree: make(noFree),
-    }
+    const make = (catalog: BillingCatalog) => source.setupBilling(components, { ...config, email, catalog })
+    built.instances = { billing: make(CATALOG), trial: make(TRIAL), noFree: make(NO_FREE) }
     return built.instances.billing as ReturnType<typeof source.setupBilling>
   }
   return { ...source, setupBilling }
@@ -92,8 +98,7 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
         packs: ['credits500'],
-        gifts: { credits500: product('credits500-gift') },
-        passes: { pro: { pass: product('pro-pass'), months: { 1: product('pro-gift-1'), 3: product('pro-gift-3') } } },
+        passes: { pro: { months: { 1: product('pro-gift-1'), 3: product('pro-gift-3') } } },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
       } },
     },
@@ -127,15 +132,6 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 let t: TestConvex<ReturnType<typeof defineSchema>>
 let fake: PolarFake
 let ids: Awaited<ReturnType<typeof syncBillingCatalog>>['ids']
-/**
- * Answers one provider request in the fake provider's place, or lets it
- * through with `undefined`: what the fake does not model, a refusal or a
- * call slow enough for something else to happen meanwhile.
- */
-let intercept: ((request: Request, body: Record<string, unknown>) => Promise<Response | undefined> | Response | undefined) | null = null
-
-/** A refusal in the provider's validation shape: the SDK reads it as a failed call, and retries nothing. */
-const refused = (field: string) => Response.json({ detail: [{ loc: ['body', field], msg: 'refused by the test', type: 'value_error' }] }, { status: 422 })
 
 beforeAll(async () => {
   // The clock too: a pass is followed through months, and the fake provider reads the same clock.
@@ -161,16 +157,7 @@ beforeEach(async () => {
     baseUrl: FAKE,
     fetcher: (url, init) => app.fetch(new URL(url).pathname, { method: 'POST', headers: init.headers, body: init.body as string }),
   })
-  const routed = routeToFake(fake, FAKE)
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    if (intercept) {
-      const body = request.method === 'GET' ? {} : await request.clone().json().catch(() => ({})) as Record<string, unknown>
-      const answer = await intercept(request, body)
-      if (answer) return answer
-    }
-    return routed(request)
-  })
+  vi.stubGlobal('fetch', routeToFake(fake, FAKE))
   fake.ensureEndpoint(ENDPOINT, SECRET)
   ids = (await syncBillingCatalog(CATALOG, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
   const { products: catalog } = await import('../fixtures/registration/backend/billing.generated') as { products: { sandbox: { polar: unknown } } }
@@ -179,7 +166,6 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  intercept = null
   await fake.idle()
   fake.close()
   vi.unstubAllGlobals()
@@ -189,40 +175,59 @@ afterEach(async () => {
 
 type Caller = Awaited<ReturnType<typeof asUser>>
 type Gift = { id: string, status: string, recipientEmail?: string }
-type Current = { id: string, productId: string, status: string, free?: true, pass?: { plan: string, endsAt: number, trial?: true } } | null
+type Current = { id: string, productId: string, status: string, amount?: number, free?: true, pass?: { plan: string, months?: number, startedAt: number, endsAt: number, trial?: true } } | null
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
 const sentGifts = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getSentGifts'), {}) as Gift[] | null) ?? []
 const received = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getReceivedGifts'), {}) as Gift[] | null) ?? []
 const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
+/** The catalog features the caller holds, its credit grants left out. */
+const features = async (caller: Caller): Promise<string[]> => {
+  const read = await caller.query(fn<'query'>('backend:getFeatures'), {}) as { benefits: Array<{ metadata: { key?: string } }> } | null
+  return (read?.benefits ?? []).flatMap(benefit => benefit.metadata.key ?? []).filter(key => key in CATALOG.features).sort()
+}
 const sweep = () => t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
 const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
+const startTrial = (entityId: string) => t.action(internalFn('trial:startFreePlan'), { entityId })
 const claim = (caller: Caller, giftId: string) => caller.action(fn<'action'>('backend:claimGift'), { giftId, workspaceId: caller.workspaceId })
-/** Another claim's hold on a pass gift, into `entityId`, as a claim takes it from the component. */
-const reserve = (giftId: string, userId: string, entityId: string) => t.mutation(components.backend.gifts.reservePass, { giftId, userId, entityId, until: Date.now() + 60_000 })
+const granted = (externalId: string) => t.query(components.backend.ledger.grantedTo, { externalId })
+/** A claim's hold on a pass gift, into `entityId`, as a claim takes it from the component. */
+const hold = (giftId: string, userId: string, entityId: string) => ({ giftId, userId, entityId, until: Date.now() + 60_000 })
+const reserve = (held: ReturnType<typeof hold>) => t.mutation(components.backend.gifts.reservePass, held)
+/** The reverse trials recorded, every address's. */
+const trials = async () => (await t.query(components.backend.gifts.listByPurchaser, { purchaserUserId: '' })).filter(entry => entry.reverseTrial)
 
-/** The workspace's subscriptions at the provider, as the fake keeps them. */
-function subscriptionsOf(entityId: string) {
-  const customer = Object.values(fake.state.customers).find(entry => entry.externalId === entityId)
-  return Object.values(fake.state.subscriptions).filter(subscription => subscription.customerId === customer?.id)
-}
-
-/** What the workspace's trail recorded of its passes, oldest first. */
-async function passEvents(caller: Caller) {
+/** What the workspace's trail recorded under `prefix`, oldest first. */
+async function trail(caller: Caller, prefix = 'gift.pass_') {
   const { page } = await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: caller.workspaceId!, viewerId: caller.userId }, paginationOpts: { numItems: 100, cursor: null } })
-  return page.filter(entry => entry.type.startsWith('gift.pass_')).map(entry => ({ type: entry.type, data: entry.data })).reverse()
+  return page.filter(entry => entry.type.startsWith(prefix)).map(entry => ({ type: entry.type, data: entry.data })).reverse()
 }
 
-/** Pay a checkout on its page, then let its events land. */
+/** Pay a checkout on its page, then let its events land and run. */
 async function pay(url: string): Promise<void> {
   await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
+  await settle()
+}
+
+/** Run what the deployment scheduled for now, a few seconds' worth, and let the provider's events land. The credit cycle schedules each month's next, so nothing ever runs dry. */
+async function settle(): Promise<void> {
+  for (let step = 0; step < 5; step++) {
+    vi.advanceTimersByTime(1000)
+    await t.finishInProgressScheduledFunctions()
+  }
   await fake.idle()
 }
 
-/** Run what the deployment scheduled and let the provider's events land. */
-async function drain(): Promise<void> {
-  await t.finishAllScheduledFunctions(() => vi.runAllTimers())
-  await fake.idle()
+/**
+ * The credit cycle's run at `at`, as the deployment schedules it at each
+ * month's end. Run by hand: a test timer more than 24.8 days out overflows
+ * and fires at once, so the scheduled one never waits for its day here.
+ */
+async function cycleAt(entityId: string, at: number): Promise<void> {
+  vi.setSystemTime(at)
+  await startFree(entityId)
+  await settle()
 }
 
 /** A purchaser who has paid for something already, as a gift needs. */
@@ -245,26 +250,52 @@ async function sendPass(ada: Caller, email: string, months = 1): Promise<Gift> {
 async function onFree(email: string): Promise<Caller> {
   const recipient = await asUser(t, { email })
   expect(await startFree(recipient.workspaceId!)).toBe('started')
-  await drain()
+  await settle()
   return recipient
 }
 
-// Held until A3c2 makes plan passes, plan gifts, reward months and the free plan's start local: the calls are refused (`provider_unsupported`) until then.
-describe.skip('claiming a plan pass', { timeout: 30_000 }, () => {
+/** A recipient on the free plan who claimed a pass of `months`: the gift and the pass's end. */
+async function claimed(email: string, months = 1) {
+  const ada = await purchaser()
+  const gift = await sendPass(ada, email, months)
+  const recipient = await onFree(email)
+  expect(await claim(recipient, gift.id)).toEqual({ url: null })
+  await settle()
+  const endsAt = (await current(recipient))!.pass!.endsAt
+  return { ada, gift, recipient, endsAt }
+}
+
+describe('claiming a plan pass', { timeout: 30_000 }, () => {
   test('is refused to a workspace that holds a pass already, which keeps the one it has', async () => {
     const ada = await purchaser()
     const first = await sendPass(ada, 'delivered+twice@resend.dev', 3)
     const second = await sendPass(ada, 'delivered+twice@resend.dev', 1)
     const recipient = await onFree('delivered+twice@resend.dev')
     await claim(recipient, first.id)
-    await fake.idle()
+    await settle()
     const before = await current(recipient)
 
     expect(await refusal(claim(recipient, second.id))).toMatchObject({ code: 'forbidden', data: { reason: 'already_subscribed' } })
 
     expect(await current(recipient)).toEqual(before)
+    expect(before).toMatchObject({ id: `pass:${first.id}`, pass: { plan: 'pro', months: 3 } })
     expect((await received(recipient)).find(entry => entry.id === second.id)).toMatchObject({ status: 'paid' })
-    expect(subscriptionsOf(recipient.workspaceId!).map(subscription => subscription.productId)).toEqual([ids.passes!.pro!.pass])
+    // A pass is the backend's own: the provider holds no subscription for it.
+    expect(Object.values(fake.state.subscriptions)).toEqual([])
+  })
+
+  test('is refused to a workspace on a paid plan, and the gift stays the recipient\'s', async () => {
+    const ada = await purchaser()
+    const gift = await sendPass(ada, 'delivered+paid@resend.dev', 3)
+    const recipient = await onFree('delivered+paid@resend.dev')
+    const { url } = await recipient.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` })
+    await pay(url)
+
+    expect(await refusal(claim(recipient, gift.id))).toMatchObject({ code: 'forbidden', data: { reason: 'already_subscribed' } })
+
+    expect(await current(recipient)).toMatchObject({ productId: ids.products.pro })
+    expect((await received(recipient)).find(entry => entry.id === gift.id)).toMatchObject({ status: 'paid' })
+    expect(await trail(recipient)).toEqual([])
   })
 
   test('twice into one workspace at once, takes one gift: the other is refused, still the recipient\'s to claim elsewhere', async () => {
@@ -273,180 +304,62 @@ describe.skip('claiming a plan pass', { timeout: 30_000 }, () => {
     const recipient = await onFree('delivered+race@resend.dev')
 
     const outcomes = await Promise.all(gifts.map(gift => refusal(claim(recipient, gift.id))))
-    await fake.idle()
+    await settle()
 
     expect(outcomes.filter(outcome => outcome === null)).toHaveLength(1)
     expect(outcomes.filter(outcome => outcome !== null)).toEqual([expect.objectContaining({ code: 'forbidden', data: { reason: 'already_subscribed' } })])
     expect((await received(recipient)).map(entry => entry.status).sort()).toEqual(['claimed', 'paid'])
-    // One subscription, switched once: no pass the package does not follow.
-    expect(subscriptionsOf(recipient.workspaceId!).map(subscription => subscription.productId)).toEqual([ids.passes!.pro!.pass])
+    expect((await trail(recipient)).map(entry => entry.type)).toEqual(['gift.pass_started'])
+    // The one left over goes to another workspace of the recipient's.
+    const left = gifts[outcomes.indexOf(null) === 0 ? 1 : 0]!
+    const other = await seedWorkspace(t)
+    await t.mutation(components.backend.adapter.create, { input: { model: 'member', data: { organizationId: other, userId: recipient.userId, role: 'owner', createdAt: Date.now() } } } as never)
+    expect(await startFree(other)).toBe('started')
+    expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId: left.id, workspaceId: other })).toEqual({ url: null })
+    expect(await t.query(components.backend.gifts.activePass, { entityId: other })).toMatchObject({ id: left.id, plan: 'pro' })
   })
 
-  test('gives a workspace that holds no subscription at all the pass as a new one', async () => {
-    const ada = await purchaser()
-    const gift = await sendPass(ada, 'delivered+none@resend.dev', 3)
-    const recipient = await asUser(t, { email: 'delivered+none@resend.dev' })
-    expect(subscriptionsOf(recipient.workspaceId!)).toEqual([])
-    const claimedAt = Date.now()
-
-    await claim(recipient, gift.id)
-    await fake.idle()
-
-    const [pass] = subscriptionsOf(recipient.workspaceId!)
-    expect(pass).toMatchObject({ productId: ids.passes!.pro!.pass, status: 'active' })
-    expect(Math.abs(pass!.currentPeriodEnd - addMonths(claimedAt, 1))).toBeLessThan(5000)
-    expect(await current(recipient)).toMatchObject({ id: pass!.id, pass: { plan: 'pro' } })
-  })
-
-  test('goes through when the provider will not move the billing period, and the sweep still ends it on its end date', async () => {
-    const ada = await purchaser()
-    const gift = await sendPass(ada, 'delivered+unaligned@resend.dev', 1)
-    const recipient = await onFree('delivered+unaligned@resend.dev')
-    intercept = (request, body) => request.method === 'PATCH' && 'current_billing_period_end' in body ? refused('current_billing_period_end') : undefined
-    const claimedAt = Date.now()
-
-    await claim(recipient, gift.id)
-    await fake.idle()
-
-    expect(vi.mocked(console.warn).mock.calls.flat().join('\n')).toContain('billing.pass_period_unaligned')
-    const row = (await current(recipient))!
-    expect(row.pass).toMatchObject({ plan: 'pro' })
-    expect(Math.abs(row.pass!.endsAt - addMonths(claimedAt, 1))).toBeLessThan(5000)
-    intercept = null
-    vi.setSystemTime(row.pass!.endsAt + 1000)
-    await sweep()
-    await fake.idle()
-    expect(await current(recipient)).toMatchObject({ productId: ids.products.free, free: true })
-    expect(await passEvents(recipient)).toEqual([
-      { type: 'gift.pass_started', data: { plan: 'pro', months: 1, endsAt: row.pass!.endsAt } },
-      { type: 'gift.pass_ended', data: { plan: 'pro', outcome: 'returned' } },
-    ])
-  })
-
-  test('kept on a billing period that ends before it does, still runs to its own end date', async () => {
-    const ada = await purchaser()
-    const gift = await sendPass(ada, 'delivered+midcycle@resend.dev', 1)
-    const recipient = await onFree('delivered+midcycle@resend.dev')
-    // Ten days into the free plan's cycle, which the provider will not move: it ends three weeks on, the pass in a month.
-    vi.setSystemTime(Date.now() + 10 * DAY)
-    intercept = (request, body) => request.method === 'PATCH' && 'current_billing_period_end' in body ? refused('current_billing_period_end') : undefined
-    await claim(recipient, gift.id)
-    await fake.idle()
-    intercept = null
-    const { endsAt } = (await current(recipient))!.pass!
-    const [subscription] = subscriptionsOf(recipient.workspaceId!)
-    const periodEnd = subscription!.currentPeriodEnd
-    expect(endsAt - periodEnd).toBeGreaterThan(9 * DAY)
-
-    // Its one month is its last: no return is booked for a period that ends first, which would end the pass early.
-    await sweep()
-    await fake.idle()
-    expect(fake.state.subscriptions[subscription!.id]!.pendingUpdate).toBeNull()
-    // The period turns over, and the pass runs on.
-    vi.setSystemTime(periodEnd + 1000)
-    await fake.handle(new Request(`${FAKE}/_fake/clock`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE }, body: `action=renew&subscription=${subscription!.id}` }))
-    await fake.idle()
-    await sweep()
-    await fake.idle()
-    expect(await current(recipient)).toMatchObject({ productId: ids.passes!.pro!.pass, pass: { plan: 'pro', endsAt } })
-    // Its end date: the sweep switches it back to the free plan.
-    vi.setSystemTime(endsAt + 1000)
-    await sweep()
-    await fake.idle()
-    expect(await current(recipient)).toMatchObject({ productId: ids.products.free, free: true })
-    expect(await passEvents(recipient)).toEqual([
-      { type: 'gift.pass_started', data: { plan: 'pro', months: 1, endsAt } },
-      { type: 'gift.pass_ended', data: { plan: 'pro', outcome: 'returned' } },
-    ])
-  })
-
-  /** Let the claim's switch through, but only after its hold lapsed and a claim into another workspace took the gift. */
-  const takeOverAtSwitch = (giftId: string, recipient: Caller) => async (request: Request, body: Record<string, unknown>) => {
-    if (request.method !== 'PATCH' || body.product_id !== ids.passes!.pro!.pass) return undefined
-    vi.setSystemTime(Date.now() + 6 * 60 * 1000)
-    expect(await reserve(giftId, recipient.userId, await seedWorkspace(t))).toBe('reserved')
-    return undefined
-  }
-
-  test('whose hold lapsed and another claim took, switches its workspace back to the free plan and is refused', async () => {
+  test('waits for a claim that holds the gift, and goes through once that claim\'s hold lapsed', async () => {
     const ada = await purchaser()
     const gift = await sendPass(ada, 'delivered+lapsed@resend.dev', 3)
     const recipient = await onFree('delivered+lapsed@resend.dev')
-    const free = (await current(recipient))!
-    intercept = takeOverAtSwitch(gift.id, recipient)
+    // A claim into another workspace held the gift, and stopped before it started the pass.
+    expect(await reserve(hold(gift.id, recipient.userId, await seedWorkspace(t)))).toBe('reserved')
 
     expect(await refusal(claim(recipient, gift.id))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
-    await fake.idle()
+    expect(await current(recipient)).toBeNull()
 
-    // The subscription the claim switched is the free plan's again, at the provider and as the app reads it.
-    expect(subscriptionsOf(recipient.workspaceId!)).toEqual([expect.objectContaining({ id: free.id, productId: ids.products.free, status: 'active' })])
-    expect(await current(recipient)).toMatchObject({ id: free.id, free: true })
-    expect((await received(recipient)).find(entry => entry.id === gift.id)).toMatchObject({ status: 'paid' })
-    expect(await passEvents(recipient)).toEqual([])
+    // A minute on, its hold lapsed: the retry takes the gift.
+    vi.setSystemTime(Date.now() + 61_000)
+    expect(await claim(recipient, gift.id)).toEqual({ url: null })
+    expect(await current(recipient)).toMatchObject({ id: `pass:${gift.id}`, pass: { plan: 'pro', months: 3 } })
+    expect((await received(recipient)).find(entry => entry.id === gift.id)).toMatchObject({ status: 'claimed' })
   })
 
-  test('whose hold lapsed and another claim took, leaves that claim its hold', async () => {
+  test('whose hold lapsed and another claim took, records nothing and leaves that claim its hold', async () => {
     const ada = await purchaser()
     const gift = await sendPass(ada, 'delivered+overtaken@resend.dev', 3)
     const recipient = await onFree('delivered+overtaken@resend.dev')
-    intercept = takeOverAtSwitch(gift.id, recipient)
+    const late = hold(gift.id, recipient.userId, recipient.workspaceId!)
+    expect(await reserve(late)).toBe('reserved')
+    // The first claim's hold lapsed, and a claim into another workspace took the gift.
+    vi.setSystemTime(Date.now() + 61_000)
+    const taker = hold(gift.id, recipient.userId, await seedWorkspace(t))
+    expect(await reserve(taker)).toBe('reserved')
 
-    expect(await refusal(claim(recipient, gift.id))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
-    await fake.idle()
-    intercept = null
-
-    // The claim that took the gift still holds it, so a third one waits for it.
-    const held = (await t.query(components.backend.gifts.get, { giftId: gift.id }))!
-    expect(held).toMatchObject({ status: 'paid', claimingUserId: recipient.userId, claimingEntityId: expect.any(String) })
-    expect(held.claimingEntityId).not.toBe(recipient.workspaceId)
-    expect(await reserve(gift.id, recipient.userId, await seedWorkspace(t))).toBe('busy')
-  })
-
-  test('whose hold lapsed and a retry into the same workspace took, leaves the switch to that retry', async () => {
-    const ada = await purchaser()
-    const gift = await sendPass(ada, 'delivered+retried@resend.dev', 3)
-    const recipient = await onFree('delivered+retried@resend.dev')
-    const free = (await current(recipient))!
-    // The claim's switch comes back after its hold lapsed and the same person's retry took the gift.
-    let retry = 0
-    intercept = async (request, body) => {
-      if (request.method !== 'PATCH' || body.product_id !== ids.passes!.pro!.pass) return undefined
-      vi.setSystemTime(Date.now() + 6 * 60 * 1000)
-      retry = Date.now() + 60_000
-      expect(await t.mutation(components.backend.gifts.reservePass, { giftId: gift.id, userId: recipient.userId, entityId: recipient.workspaceId!, until: retry })).toBe('reserved')
-      return undefined
-    }
-
-    expect(await refusal(claim(recipient, gift.id))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
-    await fake.idle()
-    intercept = null
-
-    // The late claim records nothing and undoes nothing: the subscription stays
-    // on the pass for the retry, which still holds the gift.
-    expect(subscriptionsOf(recipient.workspaceId!)).toEqual([expect.objectContaining({ id: free.id, productId: ids.passes!.pro!.pass })])
-    expect(await t.query(components.backend.gifts.get, { giftId: gift.id })).toMatchObject({ status: 'paid', claimingEntityId: recipient.workspaceId })
+    // The late claim starts nothing, and its release lets go of nothing but its own hold.
     const endsAt = addMonths(Date.now(), 3)
-    expect(await t.mutation(components.backend.gifts.startPass, { giftId: gift.id, userId: recipient.userId, entityId: recipient.workspaceId!, until: retry, subscriptionId: free.id, endsAt, returnFrom: endsAt - 28 * DAY })).toBe(true)
-    expect(await t.query(components.backend.gifts.activePass, { entityId: recipient.workspaceId! })).toMatchObject({ id: gift.id, subscriptionId: free.id })
+    expect(await t.mutation(components.backend.gifts.startPass, { ...late, endsAt })).toBe(false)
+    await t.mutation(components.backend.gifts.releasePass, late)
+    expect(await t.query(components.backend.gifts.get, { giftId: gift.id })).toMatchObject({ status: 'paid', claimingEntityId: taker.entityId })
+    expect(await reserve(hold(gift.id, recipient.userId, recipient.workspaceId!))).toBe('busy')
+    expect(await t.query(components.backend.gifts.activePass, { entityId: recipient.workspaceId! })).toBeNull()
+    // The claim that holds it starts the pass.
+    expect(await t.mutation(components.backend.gifts.startPass, { ...taker, endsAt })).toBe(true)
+    expect(await t.query(components.backend.gifts.activePass, { entityId: taker.entityId })).toMatchObject({ id: gift.id, plan: 'pro', months: 3, endsAt })
   })
 
-  test('that can\'t switch back is logged for a hand fix, and still refused', async () => {
-    const ada = await purchaser()
-    const gift = await sendPass(ada, 'delivered+stuck@resend.dev', 3)
-    const recipient = await onFree('delivered+stuck@resend.dev')
-    const takeOver = takeOverAtSwitch(gift.id, recipient)
-    intercept = async (request, body) => {
-      if (request.method === 'PATCH' && body.product_id === ids.products.free) return refused('product_id')
-      return takeOver(request, body)
-    }
-
-    expect(await refusal(claim(recipient, gift.id))).toMatchObject({ code: 'forbidden', data: { reason: 'gift_claimed' } })
-
-    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('billing.pass_claim_unrecorded')
-    expect(subscriptionsOf(recipient.workspaceId!).map(subscription => subscription.productId)).toEqual([ids.passes!.pro!.pass])
-  })
-
-  test('is refused by a billing setup whose catalog has no free plan for the pass to return to, before anything switches', async () => {
+  test('is refused by a billing setup whose catalog has no free plan for the pass to return to', async () => {
     const ada = await purchaser()
     const gift = await sendPass(ada, 'delivered+nofree@resend.dev', 3)
     const recipient = await onFree('delivered+nofree@resend.dev')
@@ -454,54 +367,79 @@ describe.skip('claiming a plan pass', { timeout: 30_000 }, () => {
     expect(await refusal(recipient.action(fn<'action'>('noFree:claimGift'), { giftId: gift.id })))
       .toMatchObject({ code: 'not_ready', data: { reason: 'no_catalog' } })
 
-    expect(await current(recipient)).toMatchObject({ productId: ids.products.free, free: true })
+    expect(await current(recipient)).toBeNull()
     expect((await received(recipient)).find(entry => entry.id === gift.id)).toMatchObject({ status: 'paid' })
   })
 })
 
-describe.skip('following a pass', { timeout: 30_000 }, () => {
-  test('is over at the next sweep once the provider ended its subscription, and the workspace is back on the free plan', async () => {
-    const ada = await purchaser()
-    const gift = await sendPass(ada, 'delivered+revoked@resend.dev', 3)
-    const recipient = await onFree('delivered+revoked@resend.dev')
-    await claim(recipient, gift.id)
-    await fake.idle()
-    const pass = (await current(recipient))!
+describe('a running pass', { timeout: 60_000 }, () => {
+  test('reads as the plan held, with its features and a month of its credits on each month of the pass, and none past its end', async () => {
+    const { gift, recipient, endsAt } = await claimed('delivered+months@resend.dev', 3)
+    const row = (await current(recipient))!
+    expect(row).toMatchObject({ id: `pass:${gift.id}`, productId: ids.products.pro, status: 'active', amount: 0, pass: { plan: 'pro', months: 3, endsAt } })
+    expect(row.free).toBeUndefined()
+    const startedAt = row.pass!.startedAt
+    expect(endsAt).toBe(addMonths(startedAt, 3))
+    expect(await features(recipient)).toEqual(['priority'])
+    // The pass's first month in place of the free plan's.
+    expect(await granted(`pass:${gift.id}:${startedAt}`)).toBe(recipient.workspaceId)
+    expect(await balance(recipient)).toBe(500)
 
-    // Revoked at the provider, by hand in its dashboard, say.
-    const ended = await subscriptionsUpdate(new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' }), { id: pass.id, subscriptionUpdate: { revoke: true } })
-    expect(ended.ok).toBe(true)
-    await fake.idle()
-    await drain()
-    vi.setSystemTime(addMonths(Date.now(), 2) + 2 * 60 * 60 * 1000)
+    // Its second and third months, each on its day.
+    await cycleAt(recipient.workspaceId!, addMonths(startedAt, 1) + 1000)
+    expect(await granted(`pass:${gift.id}:${addMonths(startedAt, 1)}`)).toBe(recipient.workspaceId)
+    expect(await balance(recipient)).toBe(500)
+    await cycleAt(recipient.workspaceId!, addMonths(startedAt, 2) + 1000)
+    expect(await granted(`pass:${gift.id}:${addMonths(startedAt, 2)}`)).toBe(recipient.workspaceId)
+
+    // Past its end, no fourth month: the free plan's month again.
+    await cycleAt(recipient.workspaceId!, endsAt + 1000)
+    expect(await granted(`pass:${gift.id}:${endsAt}`)).toBeNull()
+    expect(await granted(`cycle:${recipient.workspaceId}:free:2027-04`)).toBe(recipient.workspaceId)
+  })
+
+  test('is over at the sweep on its day: its credits lapse, and the workspace is back on the free plan', async () => {
+    const { gift, recipient, endsAt } = await claimed('delivered+over@resend.dev', 1)
+    // The day before, still running.
+    vi.setSystemTime(endsAt - DAY)
     await sweep()
-    await fake.idle()
+    expect(await current(recipient)).toMatchObject({ pass: { plan: 'pro' } })
 
-    expect(await passEvents(recipient)).toEqual([
-      expect.objectContaining({ type: 'gift.pass_started' }),
+    vi.setSystemTime(endsAt + 1000)
+    await sweep()
+    await settle()
+
+    expect(await current(recipient)).toBeNull()
+    expect(await features(recipient)).toEqual([])
+    expect(await balance(recipient)).toBe(20)
+    expect(await trail(recipient)).toEqual([
+      { type: 'gift.pass_started', data: { plan: 'pro', months: 1, endsAt } },
+      { type: 'gift.pass_ending', data: { plan: 'pro', endsAt } },
       { type: 'gift.pass_ended', data: { plan: 'pro', outcome: 'returned' } },
     ])
-    const back = await current(recipient)
-    expect(back).toMatchObject({ productId: ids.products.free, free: true })
-    expect(back?.pass).toBeUndefined()
-    // Nothing is booked on the revoked one, and nothing is switched on the new one.
-    expect(fake.state.subscriptions[pass.id]).toMatchObject({ status: 'canceled', productId: ids.passes!.pro!.pass, pendingUpdate: null })
+    expect(await t.query(components.backend.gifts.get, { giftId: gift.id })).toMatchObject({ passEndedAt: expect.any(Number) })
+    // A second sweep finds nothing more to end.
+    await sweep()
+    expect((await trail(recipient)).filter(entry => entry.type === 'gift.pass_ended')).toHaveLength(1)
   })
 
   test('kept by paying for the plan is over at once, recorded as kept', async () => {
-    const ada = await purchaser()
-    const gift = await sendPass(ada, 'delivered+kept@resend.dev', 1)
-    const recipient = await onFree('delivered+kept@resend.dev')
-    await claim(recipient, gift.id)
-    await fake.idle()
+    const { gift, recipient } = await claimed('delivered+kept@resend.dev', 1)
 
     const { url } = await recipient.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` })
     await pay(url)
+    await settle()
 
-    expect((await passEvents(recipient)).at(-1)).toEqual({ type: 'gift.pass_ended', data: { plan: 'pro', outcome: 'kept' } })
+    expect((await trail(recipient)).at(-1)).toEqual({ type: 'gift.pass_ended', data: { plan: 'pro', outcome: 'kept' } })
     const row = await current(recipient)
     expect(row).toMatchObject({ productId: ids.products.pro })
+    expect(row?.id).not.toBe(`pass:${gift.id}`)
     expect(row?.pass).toBeUndefined()
+    expect(await features(recipient)).toEqual(['priority'])
+    // Ended as kept, the sweep on its day ends nothing more.
+    vi.setSystemTime(Date.now() + 40 * DAY)
+    await sweep()
+    expect((await trail(recipient)).filter(entry => entry.type === 'gift.pass_ended')).toHaveLength(1)
   })
 
   test('tells the workspace\'s billing managers a week before it ends, each once, and no member who can\'t manage billing', async () => {
@@ -513,9 +451,12 @@ describe.skip('following a pass', { timeout: 30_000 }, () => {
     const banned = await asUser(t, { email: 'delivered+banned@resend.dev', workspace: recipient.workspaceId, workspaceRole: 'admin' })
     await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: banned.userId }], update: { banned: true } } } as never)
     await claim(recipient, gift.id)
-    await fake.idle()
     const endsAt = (await current(recipient))!.pass!.endsAt
 
+    // Eight days before, too early.
+    vi.setSystemTime(endsAt - 8 * DAY)
+    await sweep()
+    expect(built.outbox.filter(entry => entry.name === 'giftPassEnding')).toEqual([])
     vi.setSystemTime(endsAt - 6 * DAY)
     await sweep()
     await sweep()
@@ -525,16 +466,11 @@ describe.skip('following a pass', { timeout: 30_000 }, () => {
     expect(notices[0]!.data).toMatchObject({ plan: 'Pro', endsAt, keepUrl: `${SITE}/settings`, workspace: expect.any(String) })
     expect(notices[0]!.data).not.toHaveProperty('trial')
     expect(new Set(notices.map(entry => entry.options?.idempotencyKey)).size).toBe(2)
-    expect((await passEvents(recipient)).map(entry => entry.type)).toEqual(['gift.pass_started', 'gift.pass_ending'])
+    expect((await trail(recipient)).map(entry => entry.type)).toEqual(['gift.pass_started', 'gift.pass_ending'])
   })
 
   test('without a site to link to, sends no notice but still marks it, so none goes out late', async () => {
-    const ada = await purchaser()
-    const gift = await sendPass(ada, 'delivered+nosite@resend.dev', 1)
-    const recipient = await onFree('delivered+nosite@resend.dev')
-    await claim(recipient, gift.id)
-    await fake.idle()
-    const endsAt = (await current(recipient))!.pass!.endsAt
+    const { recipient, endsAt } = await claimed('delivered+nosite@resend.dev', 1)
 
     vi.stubEnv('SITE_URL', '')
     try {
@@ -547,47 +483,79 @@ describe.skip('following a pass', { timeout: 30_000 }, () => {
     await sweep()
 
     expect(built.outbox.filter(entry => entry.name === 'giftPassEnding')).toEqual([])
-    expect((await passEvents(recipient)).map(entry => entry.type)).toEqual(['gift.pass_started', 'gift.pass_ending'])
+    expect((await trail(recipient)).map(entry => entry.type)).toEqual(['gift.pass_started', 'gift.pass_ending'])
   })
 })
 
-describe.skip('the reverse trial', { timeout: 30_000 }, () => {
-  const startTrial = (entityId: string) => t.action(internalFn('trial:startFreePlan'), { entityId })
-
-  test('starts once when two workspaces of one address start at the same time: the other is back on the free plan', async () => {
+describe('the reverse trial', { timeout: 30_000 }, () => {
+  test('holds the plan on a new workspace for the catalog\'s trial, told three days before it ends, then the free plan', async () => {
     const owner = await asUser(t, { email: 'delivered+trial@resend.dev' })
+
+    expect(await startTrial(owner.workspaceId!)).toBe('started')
+    await settle()
+
+    const row = (await current(owner))!
+    expect(row).toMatchObject({ productId: ids.products.pro, pass: { plan: 'pro', trial: true } })
+    expect(Math.abs(row.pass!.endsAt - row.pass!.startedAt - 14 * DAY)).toBeLessThan(1000)
+    expect(await features(owner)).toEqual(['priority'])
+    expect(await balance(owner)).toBe(500)
+    expect(await trail(owner, 'billing.trial_pass_started')).toEqual([{ type: 'billing.trial_pass_started', data: { plan: 'pro', endsAt: row.pass!.endsAt } }])
+
+    vi.setSystemTime(row.pass!.endsAt - 2 * DAY)
+    await sweep()
+    expect(built.outbox.filter(entry => entry.name === 'giftPassEnding').map(entry => entry.data)).toEqual([expect.objectContaining({ email: 'delivered+trial@resend.dev', trial: true })])
+    vi.setSystemTime(row.pass!.endsAt + 1000)
+    await sweep()
+    await settle()
+    expect(await current(owner)).toBeNull()
+    expect(await balance(owner)).toBe(20)
+  })
+
+  test('starts once when two workspaces of one address start at the same time: the other is on the free plan', async () => {
+    // An address of no test domain, whose plus tags and dots count as the same person.
+    const owner = await asUser(t, { email: 'grace.hopper@example.com' })
     const second = await seedWorkspace(t)
     await t.mutation(components.backend.adapter.create, { input: { model: 'member', data: { organizationId: second, userId: owner.userId, role: 'owner', createdAt: Date.now() } } } as never)
     const workspaces = [owner.workspaceId!, second]
-    // Both switch before either records its trial: the race the record settles.
-    let first: (() => void) | null = null
-    intercept = async (request, body) => {
-      if (request.method !== 'PATCH' || body.product_id !== ids.passes!.pro!.pass) return undefined
-      if (first) first()
-      else await new Promise<void>((resolve) => {
-        first = resolve
-      })
-      return undefined
-    }
 
     expect(await Promise.all(workspaces.map(startTrial))).toEqual(['started', 'started'])
-    await drain()
+    await settle()
 
-    const products = workspaces.map(workspace => subscriptionsOf(workspace).map(subscription => subscription.productId))
-    expect(products.flat().sort()).toEqual([ids.passes!.pro!.pass, ids.products.free].sort())
-    const trials = (await t.query(components.backend.gifts.listByPurchaser, { purchaserUserId: '' })).filter(entry => entry.reverseTrial)
-    expect(trials).toHaveLength(1)
+    const held = await Promise.all(workspaces.map(entityId => t.query(components.backend.gifts.activePass, { entityId })))
+    expect(held.filter(pass => pass !== null)).toEqual([expect.objectContaining({ plan: 'pro', trial: true })])
+    expect(await trials()).toHaveLength(1)
+    // The same address under a plus tag starts none either.
+    const tagged = await asUser(t, { email: 'gracehopper+again@example.com' })
+    await startTrial(tagged.workspaceId!)
+    expect(await trials()).toHaveLength(1)
   })
 
-  test('leaves a new workspace on the free plan when the provider refuses the switch, and says so', async () => {
-    const owner = await asUser(t, { email: 'delivered+refused@resend.dev' })
-    intercept = (request, body) => request.method === 'PATCH' && body.product_id === ids.passes!.pro!.pass ? refused('product_id') : undefined
+  test('starts none on a catalog whose plans run none', async () => {
+    const owner = await asUser(t, { email: 'delivered+notrial@resend.dev' })
 
-    expect(await startTrial(owner.workspaceId!)).toBe('started')
-    await drain()
+    expect(await startFree(owner.workspaceId!)).toBe('started')
+    await settle()
+
+    expect(await current(owner)).toBeNull()
+    expect(await balance(owner)).toBe(20)
+    expect(await trials()).toEqual([])
+  })
+
+  test('leaves a new workspace on the free plan when its start throws, and says so', async () => {
+    const owner = await asUser(t, { email: 'delivered+refused@resend.dev' })
+    // The address's hash, the trial's first step, fails.
+    const digest = vi.spyOn(crypto.subtle, 'digest').mockRejectedValueOnce(new Error('digest failed'))
+    try {
+      expect(await startTrial(owner.workspaceId!)).toBe('started')
+    }
+    finally {
+      digest.mockRestore()
+    }
+    await settle()
 
     expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('billing.reverse_trial_failed')
-    expect(await current(owner)).toMatchObject({ productId: ids.products.free, free: true })
-    expect((await t.query(components.backend.gifts.listByPurchaser, { purchaserUserId: '' })).filter(entry => entry.reverseTrial)).toEqual([])
+    expect(await current(owner)).toBeNull()
+    expect(await balance(owner)).toBe(20)
+    expect(await trials()).toEqual([])
   })
 })

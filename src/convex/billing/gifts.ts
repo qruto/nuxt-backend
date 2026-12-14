@@ -10,6 +10,7 @@ import { GIFT_ACCESS, giftCaller } from './gift-access.js'
 import { createLedgerGifts, type GiftPaidOrder, type GiftOrder, type LedgerGifts } from './ledger-gifts.js'
 import { createGiftManagement } from './gift-manage.js'
 import { createPasses } from './passes.js'
+import type { BillingFreePlan } from './free-plan.js'
 import type { PurchaseRules } from './purchase.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { GiftRecord } from './types/records.js'
@@ -19,22 +20,18 @@ import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
 import { pauseCheck, refusePaused } from '../flags/pauses.js'
 
-// Gifts, native to the provider: a credit pack, or a plan as a pass. The purchaser buys the pack's
-// private gift product on their own billing entity's customer, so the receipt
-// and the invoice are theirs and nothing is created for the recipient. Once
-// that order is paid, a single-use, code-free 100% discount on the pack is
-// minted for the gift. The recipient signs in — which proves the address —
-// and claims it through a $0 checkout of the pack on their own entity, so the
-// provider grants the credits to their customer. A refund of the purchase
-// before the claim deletes the discount. Gifts are service units, never money.
-//
-// A plan pass has no discount and no checkout: the claim switches the
-// recipient's free workspace to the plan's pass product (passes.ts). A gift
-// may be dated for later: it is paid at once and delivered (the recipient is
-// told, and may see and claim it) on its date, by a scheduled function and,
-// should that be missed, the component's sweep (gift-manage.ts). Where the
-// backend keeps the records a gift is a pack bought and claimed through the
-// credit ledger instead (ledger-gifts.ts).
+// Gifts: a credit pack, or a plan as a pass, on every provider. The
+// purchaser buys it on their own billing entity, so the receipt and the
+// invoice are theirs and nothing is created for the recipient: the pack
+// itself, or a plan's private gift product for the length (ledger-gifts.ts).
+// The recipient signs in — which proves the address — and claims it with no
+// checkout: the credit ledger grants a pack's credits to the entity they
+// claim into, and a plan pass is the backend's own record of the plan held
+// until its end date (passes.ts). A refund of the purchase before the claim
+// voids the gift. Gifts are service units, never money. A gift may be dated
+// for later: it is paid at once and delivered (the recipient is told, and
+// may see and claim it) on its date, by a scheduled function and, should
+// that be missed, the component's sweep (gift-manage.ts).
 
 export { giftSenderName } from './gift-rules.js'
 
@@ -61,10 +58,11 @@ export function createGifts(
   context: BillingContext,
   customers: BillingCustomers,
   { requireTrustedUrl, requirePack, requirePassGift, requireClientMetadata, requireCurrency }: PurchaseRules,
+  freePlan: Pick<BillingFreePlan, 'start' | 'queue' | 'isFreeProduct'>,
 ) {
   const { components, config, billTo, reads, requireEntity, account, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent } = context
   const { profileOf } = customers
-  const passes = createPasses(context, customers)
+  const passes = createPasses(context, customers, freePlan)
   const gifts = components.backend.gifts
   // The gift sweep, by the name every billing function goes by: scheduled for a gift dated later, woken by the component's cron.
   const sweepReference = makeFunctionReference<'action'>(RUN_GIFT_SWEEP_FUNCTION) as unknown as FunctionReference<'action', 'internal', { op?: 'sweep', giftId?: string }>
@@ -210,8 +208,8 @@ export function createGifts(
       // The provider sells the pack itself: the order names the gift, and grants the purchaser nothing.
       return { productId, giftProductId: productId }
     }
-    const { passProductId, purchaseProductId } = requirePassGift(args.plan, args.months!)
-    return { productId: passProductId, giftProductId: purchaseProductId }
+    const { planProductId, purchaseProductId } = requirePassGift(args.plan, args.months!)
+    return { productId: planProductId, giftProductId: purchaseProductId }
   }
 
   /**
@@ -293,15 +291,10 @@ export function createGifts(
 
   /**
    * Claim one gift addressed to the caller's verified email, into a billing
-   * entity they manage (`workspaceId`, else their own): a checkout of the
-   * pack with the gift's single-use 100% discount locked on, which the server
-   * confirms itself when the pack asks for no checkout fields — the provider
-   * then grants the credits on the order. A pack that needs fields returns
-   * the provider's $0 checkout to finish. `url` is `null` when the server
-   * confirmed it; either way the gift counts as claimed once the provider says
-   * the claim order is paid. A plan pass has no checkout: the workspace's
-   * free subscription is switched to the pass, and the gift is claimed then.
-   * A gift dated for later can't be claimed before its date.
+   * entity they manage (`workspaceId`, else their own), with no checkout: a
+   * pack's credits are granted to it once, and a plan pass starts there,
+   * for an entity on the free plan. `url` is always `null`. A gift dated
+   * for later can't be claimed before its date.
    */
   const claimGift = actionGeneric({
     args: { giftId: v.string(), successUrl: v.optional(v.string()), workspaceId: v.optional(v.string()) },
@@ -331,7 +324,7 @@ export function createGifts(
       await throttle(ctx, recipient.userId, 'gift claims')
       const entityId = await claimEntity(ctx, recipient.userId, workspaceId, 'claimGift')
       if (gift.plan) {
-        await passes.claimPass()
+        await passes.claimPass(ctx, gift, recipient, entityId)
         await recordClaimed(ctx, gift, entityId, recipient.userId)
         return { url: null }
       }

@@ -58,7 +58,6 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         products: { 'pro': product('pro'), 'pro:year': product('pro:year'), 'team': product('team'), 'credits500': product('credits500') },
         plans: { pro: { month: product('pro'), year: product('pro:year') }, team: { month: product('team') } },
         packs: ['credits500'],
-        gifts: { credits500: product('credits500-gift') },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
         discounts: {
           launch: { id: stableId('discount', 'launch'), name: 'Launch offer', code: 'LAUNCH20', percentOff: 20, duration: 'repeating', months: 3, endsAt: '2099-12-31T23:59:59.000Z', productIds: [product('pro')] },

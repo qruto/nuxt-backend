@@ -13,13 +13,14 @@ import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // The billing lifecycle (LIFECYCLE): the component's own records, taken once
-// each, and the reverse trial on the fake provider: billing sync records
-// the trial's pass, and while reverse trials are refused a new workspace
-// starts on the free plan.
+// each, and the reverse trial on the fake provider: billing sync makes
+// nothing for it, and a new workspace holds the plan for the trial's days on
+// the app's own records, then is on the free plan.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4752'
+// https: a checkout's page is refused on any other scheme.
+const FAKE = 'https://127.0.0.1:4752'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
@@ -45,7 +46,6 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         products: { free: product('free'), pro: product('pro') },
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
-        passes: { pro: { pass: product('pro-pass'), months: {}, trialDays: 14 } },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
       } },
     },
@@ -194,7 +194,7 @@ describe('the reverse trial', () => {
     vi.unstubAllGlobals()
   })
 
-  type Current = { productId: string } | null
+  type Current = { productId: string, pass?: { plan: string, trial?: true, startedAt: number, endsAt: number } } | null
   const current = (caller: Awaited<ReturnType<typeof asUser>>) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
   const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
   const drain = async () => {
@@ -202,24 +202,30 @@ describe('the reverse trial', () => {
     await fake.idle()
   }
 
-  test('billing sync records the trial\'s pass and its length, and the plan sells with no trial of its own', async () => {
-    expect(ids.passes?.pro).toEqual({ pass: expect.any(String), months: {}, trialDays: 14 })
+  test('billing sync makes nothing for the trial, and the plan sells with no trial of its own', async () => {
+    expect(ids.passes).toBeUndefined()
+    expect(Object.keys(fake.state.products).length).toBe(2)
     const pro = Object.values(fake.state.products).find(product => product.id === ids.products.pro)!
     expect(pro.trialInterval ?? null).toBeNull()
   })
 
-  // The reverse trial is refused until plan passes return on the records
-  // (A3c2): a new workspace starts on the free plan (no current
-  // subscription) with its credits, no pass and no gift, and the provider
-  // hears of no subscription.
-  test('starts a new workspace on the free plan, with no pass, while reverse trials are refused', async () => {
+  test('holds the plan on a new workspace for the trial\'s days, asking the provider nothing, then the free plan', async () => {
     const ana = await asUser(t, { email: 'delivered@resend.dev' })
-    const subscriptionsBefore = Object.keys(fake.state.subscriptions).length
     await startFree(ana.workspaceId!)
+    const held = (await current(ana))!
+    expect(held).toMatchObject({ productId: ids.products.pro, pass: { plan: 'pro', trial: true } })
+    expect(held.pass!.endsAt - held.pass!.startedAt).toBeLessThanOrEqual(14 * DAY)
+    expect(held.pass!.endsAt - held.pass!.startedAt).toBeGreaterThan(14 * DAY - 1000)
+    expect(await t.query(components.backend.gifts.activePass, { entityId: ana.workspaceId! })).toMatchObject({ plan: 'pro', trial: true, endsAt: held.pass!.endsAt })
+    expect(await ana.query(fn<'query'>('backend:getCredits'), {})).toEqual({ meters: [expect.objectContaining({ name: 'credits', balance: 500 })] })
+    expect(Object.keys(fake.state.subscriptions)).toEqual([])
+    // Its day: the gift sweep ends it, and the workspace is on the free plan.
+    vi.setSystemTime(held.pass!.endsAt + 1000)
+    await t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
     await drain()
     expect(await current(ana)).toBeNull()
+    expect(await t.query(components.backend.gifts.activePass, { entityId: ana.workspaceId! })).toBeNull()
     expect(await ana.query(fn<'query'>('backend:getCredits'), {})).toEqual({ meters: [expect.objectContaining({ name: 'credits', balance: 20 })] })
-    expect(Object.keys(fake.state.subscriptions)).toHaveLength(subscriptionsBefore)
-    expect(await t.query(components.backend.gifts.listByPurchaser, { purchaserUserId: '' })).toEqual([])
+    expect(Object.keys(fake.state.subscriptions)).toEqual([])
   })
 })

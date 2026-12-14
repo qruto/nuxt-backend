@@ -107,51 +107,6 @@ export function missingCurrencyPrices<Price extends { amountType: string }>(
 }
 
 /**
- * What an existing managed credit benefit no longer matches in the catalog:
- * the units it grants, or whether unspent ones roll over. A grant is the
- * provider's to change (new grants follow it), so a change is reported, not
- * pushed. Returns `undefined` when they agree, or for a benefit that grants
- * no credits.
- */
-export function describeBenefitDrift(
-  existing: { type?: string, properties?: unknown },
-  wanted: { type?: string, properties?: unknown },
-): string | undefined {
-  if (existing.type !== 'meter_credit' || wanted.type !== 'meter_credit') return undefined
-  const live = (existing.properties ?? {}) as { units?: unknown, rollover?: unknown }
-  const catalog = (wanted.properties ?? {}) as { units?: unknown, rollover?: unknown }
-  const parts: string[] = []
-  if (typeof live.units === 'number' && live.units !== catalog.units) parts.push(`grants ${live.units} units, catalog says ${String(catalog.units)}`)
-  if (typeof live.rollover === 'boolean' && live.rollover !== catalog.rollover) parts.push(`rollover ${live.rollover ? 'on' : 'off'}, catalog says ${catalog.rollover ? 'on' : 'off'}`)
-  return parts.length > 0 ? parts.join('; ') : undefined
-}
-
-/** A benefit as a listed product carries it: what it grants, and its catalog key. */
-export interface CarriedBenefit { id: string, type?: string, properties?: { meterId?: unknown }, metadata?: Record<string, unknown> }
-
-/** A benefit the catalog gives a product: its id, its catalog key, and the meter a credit grant credits. */
-export interface WantedBenefit { id: string, key: string, meterId?: string }
-
-/**
- * The catalog's benefits a product lacks (`missing`, by id), and the credit
- * grants among them it can't take (`doubled`): one on a meter the product
- * grants on already, with the benefit it grants there instead, by key.
- */
-export function missingBenefits(carried: CarriedBenefit[], wanted: WantedBenefit[]): { missing: string[], doubled: Array<{ key: string, granted: string }> } {
-  const carriedIds = new Set(carried.map(benefit => benefit.id))
-  const onMeter = (meterId: string | undefined) => meterId === undefined ? undefined : carried.find(benefit => benefit.type === 'meter_credit' && benefit.properties?.meterId === meterId)
-  const missing: string[] = []
-  const doubled: Array<{ key: string, granted: string }> = []
-  for (const benefit of wanted) {
-    if (carriedIds.has(benefit.id) || missing.includes(benefit.id)) continue
-    const rival = onMeter(benefit.meterId)
-    if (rival) doubled.push({ key: benefit.key, granted: typeof rival.metadata?.key === 'string' ? rival.metadata.key : rival.id })
-    else missing.push(benefit.id)
-  }
-  return { missing, doubled }
-}
-
-/**
  * The log entry for an object that already exists at the provider: plain
  * `exists`, or `drift` carrying what no longer matches the catalog and what
  * to do about it. Created objects are never rewritten — the provider forbids

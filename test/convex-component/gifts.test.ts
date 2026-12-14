@@ -296,42 +296,48 @@ describe('delivery dates, notices and the purchaser\'s changes (component)', () 
     expect((await tasksAt(now() + 8 * DAY)).filter(task => task.startsWith('remind:'))).toEqual([])
   })
 
-  test('a plan pass keeps its end date: claimed once, followed to its return, its notice and its end', async () => {
+  test('a plan pass keeps its end date: claimed once, told a week before, ended on its day, and read as held only until then', async () => {
     const giftId = await paidGift({ plan: 'pro', months: 3, pack: undefined, productIds: ['prod_pass'] })
     await t.mutation(api.gifts.markDelivered, { giftId })
     const endsAt = now() + 90 * DAY
-    // Its last billing cycle begins 28 days before the end.
-    const returnFrom = endsAt - 28 * DAY
     // A claim is recorded only by the one that holds the gift.
     const until = now() + 60_000
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, subscriptionId: 'sub_1', endsAt, returnFrom })).toBe(false)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, endsAt })).toBe(false)
     expect(await t.mutation(api.gifts.reservePass, { giftId, userId: 'u', entityId: 'org-r', until })).toBe('reserved')
     // A second claim waits while the first holds it, and the purchaser's refund is refused meanwhile.
     expect(await t.mutation(api.gifts.reservePass, { giftId, userId: 'u2', entityId: 'org-2', until: now() + 60_000 })).toBe('busy')
     expect(await t.mutation(api.gifts.markRefunded, { giftId })).toBe(false)
     expect(await t.mutation(api.gifts.beginCancel, { giftId, until: now() + 60_000 })).toBe(false)
     // Only with the hold it took: a claim that held it once, with another `until`, records nothing.
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until: until - 1, subscriptionId: 'sub_1', endsAt, returnFrom })).toBe(false)
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, subscriptionId: 'sub_1', endsAt, returnFrom })).toBe(true)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until: until - 1, endsAt })).toBe(false)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, endsAt })).toBe(true)
     // A second claim finds it claimed already, and the workspace takes no other pass meanwhile.
     expect(await t.mutation(api.gifts.reservePass, { giftId, userId: 'u2', entityId: 'org-2', until: now() + 60_000 })).toBe('closed')
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u2', entityId: 'org-2', until, subscriptionId: 'sub_2', endsAt, returnFrom })).toBe(false)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u2', entityId: 'org-2', until, endsAt })).toBe(false)
     const other = await paidGift({ plan: 'pro', months: 1, pack: undefined, productIds: ['prod_pass'] })
     expect(await t.mutation(api.gifts.reservePass, { giftId: other, userId: 'u', entityId: 'org-r', until: now() + 60_000 })).toBe('taken')
     await t.mutation(api.gifts.markRefunded, { giftId: other })
-    expect(await t.query(api.gifts.activePass, { entityId: 'org-r' })).toMatchObject({ id: giftId, plan: 'pro', months: 3, endsAt, subscriptionId: 'sub_1' })
+    const held = await t.query(api.gifts.activePass, { entityId: 'org-r' })
+    expect(held).toMatchObject({ id: giftId, plan: 'pro', months: 3, endsAt })
+    // No provider subscription behind it: the pass is the app's own record.
+    expect(held).not.toHaveProperty('subscriptionId')
     expect(await t.query(api.gifts.activePass, { entityId: 'org-other' })).toBeNull()
     const kinds = async (at: number) => (await t.query(api.gifts.due, { now: at })).tasks.map(task => task.kind).sort()
     expect(await kinds(now() + 10 * DAY)).toEqual([])
-    // Not in the cycle before the last, however close the end: the return would land a cycle early.
-    expect(await kinds(returnFrom - 1000)).toEqual([])
-    // The last cycle: the return is scheduled; a week before the end, the workspace is told.
-    expect(await kinds(endsAt - 20 * DAY)).toEqual(['schedule_return'])
-    expect(await kinds(endsAt - 6 * DAY)).toEqual(['pass_notice', 'schedule_return'])
-    await t.mutation(api.gifts.notePass, { giftId, step: 'return_scheduled' })
+    // Nothing to book at a provider before the end: only the notice a week before, then the end.
+    expect(await kinds(endsAt - 20 * DAY)).toEqual([])
+    expect(await kinds(endsAt - 6 * DAY)).toEqual(['pass_notice'])
     await t.mutation(api.gifts.notePass, { giftId, step: 'noticed' })
     expect(await kinds(endsAt - 6 * DAY)).toEqual([])
     expect(await kinds(endsAt + 1000)).toEqual(['end_pass'])
+    // Past its end date it no longer reads as held, though the sweep has not recorded the end yet.
+    vi.useFakeTimers({ now: endsAt + 1000 })
+    try {
+      expect(await t.query(api.gifts.activePass, { entityId: 'org-r' })).toBeNull()
+    }
+    finally {
+      vi.useRealTimers()
+    }
     await t.mutation(api.gifts.notePass, { giftId, step: 'ended' })
     expect(await kinds(endsAt + 1000)).toEqual([])
     expect(await t.query(api.gifts.activePass, { entityId: 'org-r' })).toBeNull()

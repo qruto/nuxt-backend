@@ -235,7 +235,7 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
     if (!gift) return
     if (kind === 'deliver') await kit.deliver(ctx, gift)
     else if (kind === 'remind') await kit.remind(ctx, gift)
-    else if (kind === 'schedule_return' || kind === 'end_pass') await kit.passes.follow(ctx, gift, kind)
+    else if (kind === 'end_pass') await kit.passes.follow(ctx, gift)
     else if (kind === 'pass_notice' && gift.passNoticedAt === undefined && gift.passEndedAt === undefined) await kit.passes.noticeEnding(ctx, gift)
   }
 

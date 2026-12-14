@@ -182,11 +182,12 @@ export function setupBilling(
   const { getPricing } = pricing
   const quotas = createQuotas(context, pricing)
   const { getQuota, requireQuota, releaseQuota, forgetQuotas, plansAllowing } = quotas
-  const gifts = createGifts(context, customers, rules)
+  const gifts = createGifts(context, customers, rules, freePlan)
   const lifecycle = createLifecycle(context, subscriptions, catalogDiscounts, gifts.passes, freePlan)
   const rewards = createRewards(context, customers, rules, catalogDiscounts, gifts.passes)
   const welcome = createWelcomeCredits(context, credits, entitlements, freePlan)
   freePlan.hooks.queueWelcome = welcome.queue
+  freePlan.hooks.reverseTrial = gifts.passes.startReverseTrial
   freePlan.hooks.welcome = welcome.run
   const { giftCheckout, claimGift, getReceivedGifts, getSentGifts, resendGift, changeGiftRecipient, rescheduleGift, cancelGift, runGiftSweep } = gifts
   const referralOrders = createReferralOrders(context, rewards)

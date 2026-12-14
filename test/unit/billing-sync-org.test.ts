@@ -1,18 +1,20 @@
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncBillingCatalog } from '../../src/cli/billing'
-import { collectBillingFindings, readBillingOrganizationState } from '../../src/cli/billing/doctor'
+import { collectBillingFindings, readBillingOrganizationState, readMeterUsage } from '../../src/cli/billing/doctor'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
 import type { BillingCatalog } from '#hub/catalog'
 
 // `billing sync` against what the organization already holds, on the fake
 // provider through the provider SDK: a plan product found by its key gets
-// the catalog's benefits it lacks attached (and the doctor says which ones
-// are missing), never a second credit grant on one meter; and a catalog with
-// no price in the organization's default currency is refused before
-// anything is created (and the doctor says so), while the free plan and a
-// plan's pass are priced at nothing in that currency by the sync itself.
+// the catalog's features it lacks attached (and the doctor says which ones
+// are missing); the credit benefits an earlier sync attached are detached,
+// and a merchant's own never (and the doctor says which products still
+// carry one); and a catalog with no price in the organization's default
+// currency is refused before anything is created (and the doctor says so),
+// while the free plan and a plan's pass are priced at nothing in that
+// currency by the sync itself.
 
 const BASE = 'http://127.0.0.1:4749'
 const root = join(import.meta.dirname, '../..')
@@ -42,80 +44,106 @@ const findingOf = async (catalog: BillingCatalog, id: string) => (await findings
 
 const METERED = { meters: { credits: { eventName: 'credits', property: 'amount' } } } satisfies BillingCatalog
 
+/** A credit benefit on the products of `plan`'s catalog, as a sync before the credit ledger attached it (`managedBy`), or as a merchant made one of their own. */
+function creditBenefit(key: string, units: number, own = false) {
+  const meterId = Object.values(fake.state.meters)[0]!.id
+  const id = stableId('benefit', key)
+  fake.state.benefits[id] = { id, type: 'meter_credit', description: `${units} credits`, properties: { units, rollover: false, meterId }, metadata: own ? { campaign: key } : { managedBy: 'nuxt-backend', key }, createdAt: Date.now(), modifiedAt: null }
+  return id
+}
+
 describe('billing sync, with a plan product that exists already', () => {
-  it('attaches a credit benefit made this run to the product it found, and says so', async () => {
-    // Another app's catalog on the organization made `free`, with no credits.
-    await sync({ ...METERED, plans: { free: { name: 'Free', prices: { month: 0 } } } })
-    expect(productOf('free').benefitIds).toEqual([])
-    const before = await findingOf({ ...METERED, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 30 } } } }, 'billing-plan-benefits')
-    expect(before).toMatchObject({ status: 'warn', message: expect.stringContaining('product free lacks free-credits') })
-
-    const { log } = await sync({ ...METERED, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 30 } } } })
-    const credits = benefitOf('free-credits')!
-    expect(log).toContainEqual(expect.objectContaining({ action: 'created', kind: 'benefit', key: 'free-credits' }))
-    expect(log).toContainEqual(expect.objectContaining({ action: 'exists', kind: 'product', key: 'free' }))
-    expect(log).toContainEqual({ action: 'attached', kind: 'benefit', key: 'free-credits', id: credits.id, note: 'to product free' })
-    expect(productOf('free').benefitIds).toEqual([credits.id])
-    expect(await findingOf({ ...METERED, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 30 } } } }, 'billing-plan-benefits')).toMatchObject({ status: 'pass' })
-
-    // Attached once: the next run finds it there.
-    const again = await sync({ ...METERED, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 30 } } } })
-    expect(again.log.filter(entry => entry.action === 'attached')).toEqual([])
-  })
-
   it('attaches a feature a plan gained later, beside its quotas, keeping what the product carried', async () => {
     const before: BillingCatalog = { ...METERED, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 100 } } } }
     await sync(before)
-    const credits = benefitOf('pro-credits')!.id
+    // Credits are no benefit: the product starts with none.
+    expect(productOf('pro').benefitIds).toEqual([])
     const after: BillingCatalog = {
       ...METERED,
       plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 100 }, features: ['priority'], quotas: { projects: 10 } } },
       features: { priority: { description: 'Priority support' } },
       quotas: { projects: { description: 'Projects' } },
     }
+    expect(await findingOf(after, 'billing-plan-benefits')).toMatchObject({ status: 'warn', message: expect.stringContaining('product pro lacks priority') })
     const preview = await sync(after, { dryRun: true })
     // A feature not made yet has no id to name: the dry run lists it as a benefit it would create.
     expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-create', kind: 'benefit', key: 'priority' }))
     const { log } = await sync(after)
     expect(log).toContainEqual(expect.objectContaining({ action: 'attached', kind: 'benefit', key: 'priority', note: 'to product pro' }))
     expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'product', key: 'pro', note: expect.stringContaining('quotas') }))
-    expect(productOf('pro').benefitIds.sort()).toEqual([credits, benefitOf('priority')!.id, benefitOf('pro-quotas')!.id].sort())
+    expect(productOf('pro').benefitIds.sort()).toEqual([benefitOf('priority')!.id, benefitOf('pro-quotas')!.id].sort())
+    expect(await findingOf(after, 'billing-plan-benefits')).toMatchObject({ status: 'pass' })
+    // Attached once: the next run finds it there.
+    const again = await sync(after)
+    expect(again.log.filter(entry => entry.action === 'attached')).toEqual([])
   })
 
-  it('names a benefit it would attach on a dry run, and attaches nothing', async () => {
-    await sync({ ...METERED, plans: { free: { name: 'Free', prices: { month: 0 } } } })
-    // The grant exists, and the product lost it in the dashboard since.
-    await sync({ ...METERED, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 30 } } } })
-    productOf('free').benefitIds = []
-    const { log } = await sync({ ...METERED, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 30 } } } }, { dryRun: true })
-    expect(log).toContainEqual(expect.objectContaining({ action: 'would-attach', kind: 'benefit', key: 'free-credits', note: 'to product free' }))
-    expect(productOf('free').benefitIds).toEqual([])
-  })
-
-  it('never attaches a second credit grant on a meter the product already grants on: that is drift', async () => {
-    const catalog: BillingCatalog = { ...METERED, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 100 } } } }
+  it('names a feature it would attach on a dry run, and attaches nothing', async () => {
+    const catalog: BillingCatalog = { ...METERED, plans: { pro: { name: 'Pro', prices: { month: 2900 }, features: ['priority'] } }, features: { priority: { description: 'Priority support' } } }
     await sync(catalog)
-    // The product grants another managed benefit on the same meter instead.
-    const grant = benefitOf('pro-credits')!
-    const legacy = { ...grant, id: stableId('benefit', 'legacy-credits'), metadata: { ...grant.metadata, key: 'legacy-credits' } }
-    fake.state.benefits[legacy.id] = legacy
-    productOf('pro').benefitIds = [legacy.id]
-
-    const { log } = await sync(catalog)
-    expect(log).toContainEqual(expect.objectContaining({ action: 'drift', kind: 'product', key: 'pro', note: expect.stringContaining('grants legacy-credits on the meter where the catalog says pro-credits') }))
-    expect(log.filter(entry => entry.action === 'attached')).toEqual([])
-    expect(productOf('pro').benefitIds).toEqual([legacy.id])
+    // The feature exists, and the product lost it in the dashboard since.
+    productOf('pro').benefitIds = []
+    const { log } = await sync(catalog, { dryRun: true })
+    expect(log).toContainEqual(expect.objectContaining({ action: 'would-attach', kind: 'benefit', key: 'priority', note: 'to product pro' }))
+    expect(productOf('pro').benefitIds).toEqual([])
   })
 })
 
-describe('billing sync, with a pack product that exists already', () => {
-  it('reports the credits it lacks as drift, and attaches nothing: the provider would credit everyone who bought it before', async () => {
-    await sync({ ...METERED, packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } } })
-    productOf('credits100').benefitIds = []
-    const { log } = await sync({ ...METERED, packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } } })
-    expect(log).toContainEqual(expect.objectContaining({ action: 'drift', kind: 'product', key: 'credits100', note: expect.stringContaining('lacks benefit credits100-credits: attaching it would grant it to everyone who bought the product before') }))
-    expect(log.filter(entry => entry.action === 'attached')).toEqual([])
+describe('billing sync, with credit benefits an earlier sync attached', () => {
+  const CATALOG: BillingCatalog = {
+    ...METERED,
+    plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 100 } } },
+    packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } },
+  }
+
+  it('detaches the package\'s from each product, lists each, and leaves a merchant\'s own where it is', async () => {
+    await sync(CATALOG)
+    const planCredits = creditBenefit('pro-credits', 100)
+    const packCredits = creditBenefit('credits100-credits', 100)
+    const own = creditBenefit('launch-bonus', 25, true)
+    productOf('pro').benefitIds = [planCredits, own]
+    productOf('credits100').benefitIds = [packCredits]
+    expect(await findingOf(CATALOG, 'billing-credit-benefits')).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits100, pro still carry a credit benefit the package attached/) })
+
+    // A dry run lists each, and changes nothing.
+    const preview = await sync(CATALOG, { dryRun: true })
+    expect(preview.log.filter(entry => entry.action === 'would-detach').map(entry => [entry.key, entry.id]).sort()).toEqual([['credits100-credits', packCredits], ['pro-credits', planCredits]])
+    expect(productOf('pro').benefitIds).toEqual([planCredits, own])
+    expect(productOf('credits100').benefitIds).toEqual([packCredits])
+
+    const { log } = await sync(CATALOG)
+    expect(log.filter(entry => entry.action === 'detached')).toEqual(expect.arrayContaining([
+      { action: 'detached', kind: 'benefit', key: 'pro-credits', id: planCredits, note: 'from product pro: the credit ledger grants these credits' },
+      { action: 'detached', kind: 'benefit', key: 'credits100-credits', id: packCredits, note: 'from product credits100: the credit ledger grants these credits' },
+    ]))
+    expect(log.filter(entry => entry.action === 'detached')).toHaveLength(2)
+    expect(productOf('pro').benefitIds).toEqual([own])
     expect(productOf('credits100').benefitIds).toEqual([])
+    // The package's benefits stay at the provider, granting nothing: never deleted.
+    expect(fake.state.benefits[planCredits]).toBeDefined()
+    expect(await findingOf(CATALOG, 'billing-credit-benefits')).toBeUndefined()
+    // Nothing left to detach on the next run.
+    expect((await sync(CATALOG)).log.filter(entry => entry.action === 'detached')).toEqual([])
+  })
+})
+
+describe('the meter mirror\'s provider side (readMeterUsage)', () => {
+  it('totals each meter\'s ingested usage from its own start, summed or counted as the meter aggregates, and leaves out a meter it was not asked for', async () => {
+    const { ids } = await sync({ meters: { credits: { eventName: 'credits', property: 'amount' }, calls: { eventName: 'calls', aggregation: 'count' }, other: { eventName: 'other' } } })
+    const sum = ids.meters.credits!.meterId
+    const count = ids.meters.calls!.meterId
+    const at = (day: number) => Date.UTC(2026, 11, day)
+    const event = (name: string, day: number, amount: number) => ({ id: `evt_${name}_${day}`, name, customerId: null, externalCustomerId: 'org_1', externalId: null, metadata: { amount }, timestamp: at(day) })
+    fake.state.events.push(event('credits', 1, 4), event('credits', 3, 2.5), event('credits', 5, 1), event('calls', 2, 9), event('calls', 4, 9), event('other', 3, 1))
+
+    const read = await readMeterUsage({ accessToken: 'polar_oat_fake', environment: 'sandbox' }, { [sum]: at(2), [count]: at(1) }, at(6))
+    // Only the credits from Dec 2 on (2.5 + 1); every call event, counted, not summed.
+    expect(read).toEqual({ [sum]: { total: 3.5, counts: false }, [count]: { total: 2, counts: true } })
+  })
+
+  it('reads nothing when the provider refuses the token', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: 'invalid_token' }), { status: 401, headers: { 'content-type': 'application/json' } }))
+    expect(await readMeterUsage({ accessToken: 'polar_oat_revoked', environment: 'sandbox' }, { mtr: 0 }, Date.now())).toBeNull()
   })
 })
 
@@ -144,7 +172,7 @@ describe('billing sync, against the organization\'s default currency', () => {
     expect(await findingOf(PINNED, 'billing-currency')).toMatchObject({ status: 'warn', message: expect.stringContaining('plans.studio, packs.credits100 have no price in it') })
   })
 
-  it('makes every product once the catalog prices it too, the free plan and the pass at nothing in it', async () => {
+  it('makes every product once the catalog prices it too, the free plan at nothing in it', async () => {
     const both: BillingCatalog = {
       ...PINNED,
       plans: { ...PINNED.plans, studio: { ...PINNED.plans!.studio!, prices: { usd: { month: 1200 }, eur: { month: 1100 } } } },
@@ -153,10 +181,9 @@ describe('billing sync, against the organization\'s default currency', () => {
     const { ids } = await sync(both)
     expect(currencies('free')).toEqual(['eur 0', 'usd 0'])
     expect(currencies('studio')).toEqual(['eur 1100', 'usd 1200'])
-    expect(currencies('studio-pass')).toEqual(['eur 0', 'usd 0'])
     expect(currencies('studio-gift-1')).toEqual(['eur 1100', 'usd 1200'])
     expect(currencies('credits100')).toEqual(['eur 450', 'usd 500'])
-    expect(currencies('credits100-gift')).toEqual(['eur 450', 'usd 500'])
+    expect(productOf('credits100-gift')).toBeUndefined()
     expect(ids).toMatchObject({ free: 'free', currency: 'usd' })
     expect(await findingOf(both, 'billing-currency')).toMatchObject({ status: 'pass' })
   })

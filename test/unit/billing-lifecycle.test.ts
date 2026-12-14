@@ -3,7 +3,8 @@ import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
 import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { isIpAddress } from '../../src/convex/billing/checkout'
-import { type BillingLifecycleOps, refuseInvalidLifecycle, remindsItself, trialAddress, WITHDRAWAL_PERIOD_MS } from '../../src/convex/billing/lifecycle'
+import { type BillingLifecycleOps, refuseInvalidLifecycle, remindsItself, WITHDRAWAL_PERIOD_MS } from '../../src/convex/billing/lifecycle'
+import { trialAddress } from '../../src/convex/billing/welcome'
 
 // The subscription lifecycle against a mocked component and a fake of
 // Polar's API: the save offers of the cancel flow, the withdrawal button,
