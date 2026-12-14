@@ -7,6 +7,7 @@ import type { SyncDeployment } from '../../src/cli/billing/deployment'
 import type { BackendEnvironment } from '../../src/convex/core/environment'
 import type { BillingSyncOptions, BillingSyncResult } from '#hub/billing-sync'
 import { syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
+import { polarClient, productsCreate } from '../../src/cli/billing/polar-api'
 import type { BillingProvider, ProviderProduct } from '../../src/convex/billing/providers/provider'
 import { COMMAND_CONTRACTS } from '../../src/cli/contract'
 import { signingSecret } from '../helpers/secrets'
@@ -41,6 +42,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
   rmSync(rootDir, { recursive: true, force: true })
 })
@@ -186,6 +188,16 @@ describe('billing sync — a run the provider stops', () => {
 
     expect(result.exitCode).toBe(1)
     expect(lines).toContain('[nuxt-backend] billing sync: the provider refused a request as invalid: The organization\'s default presentment currency must be present in the prices.')
+  })
+
+  it('reads those reasons from the provider client\'s own refusal, as the provider wrote them', async () => {
+    const reason = 'The organization\'s default presentment currency must be present in the prices.'
+    vi.stubGlobal('fetch', async () => Response.json({ detail: [{ loc: ['body', 'prices'], msg: reason, type: 'value_error' }] }, { status: 422 }))
+    const created = await productsCreate(polarClient({ accessToken: 'polar_oat_test', environment: 'sandbox' }), { name: 'Pro', recurringInterval: 'month', prices: [], metadata: {} })
+    const result = await runBillingSync(rootDir, {}, deps({ sync: vi.fn(() => Promise.reject(created.error)) }))
+
+    expect(result.exitCode).toBe(1)
+    expect(lines).toContain(`[nuxt-backend] billing sync: the provider refused a request as invalid: ${reason}`)
   })
 
   it('keeps any other refusal of the provider as it was: its body may echo the token', async () => {

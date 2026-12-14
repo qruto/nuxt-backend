@@ -1,5 +1,5 @@
 import { loggableId, millis, num, str, stringMetadata } from '../http.js'
-import type { ProviderProduct } from '../provider.js'
+import { MANAGED_BY, type ProviderProduct } from '../provider.js'
 import type { ProviderEvent, Order, OrderReason, Refund, Subscription, SubscriptionStatus } from '../records.js'
 
 // Polar's payloads read into the package's records. The same readers serve
@@ -228,6 +228,7 @@ export function polarProduct(value: unknown): ProviderProduct | null {
   return {
     id,
     key: stringMetadata(data.metadata).key ?? null,
+    managed: stringMetadata(data.metadata).managedBy === MANAGED_BY,
     name,
     archived: data.is_archived === true,
     interval: data.recurring_interval === 'month' || data.recurring_interval === 'year' ? data.recurring_interval : null,

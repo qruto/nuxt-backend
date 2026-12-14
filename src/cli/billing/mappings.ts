@@ -1,32 +1,28 @@
-import type { Polar } from '@polar-sh/sdk'
-import { customersGet } from '@polar-sh/sdk/funcs/customersGet.js'
 import { runConvex } from '../../convex-cli'
 import { isProviderNotFound } from '../../convex/billing/context'
 import { deploymentFlags } from '../../env-push'
 import { finding, type PreflightFinding } from '../../findings'
+import { customersGet, type PolarClient } from './polar-api'
 
 // Whether the deployment's billing data is the organization's that
-// BILLING_ACCESS_TOKEN names. The billing provider's component maps each
-// billing entity onto a customer id once and never forgets it, so after the
-// token moves to another organization (a new sandbox, say) every mapped
-// customer is one the provider does not know, and the provider refuses the
-// calls that name one (the portal, a plan change). doctor samples the
-// mapped customers and asks the provider for each; `billing reset` clears
-// them on a dev deployment.
-
-/** The billing provider's component, as the scaffold mounts it (`app.use(polar)`). */
-export const PROVIDER_COMPONENT = 'polar'
+// BILLING_ACCESS_TOKEN names. The backend links each billing entity to its
+// Polar customer once (`billingCustomers`), so after the token moves to
+// another organization (a new sandbox, say) every linked customer is one
+// the provider does not know, and the provider refuses the calls that name
+// one (the portal, a plan change). doctor samples the linked customers and
+// asks the provider for each; `billing reset` clears them on a dev
+// deployment, and `billing resync` drops each one it finds.
 
 /** How many mapped customers doctor asks the provider about: the first ones mapped, which a token that moved left behind first. */
 const SAMPLE_SIZE = 10
 
-/** The read of the mapped customer ids, never anything else of the rows: the first {@link SAMPLE_SIZE}. */
-export const MAPPED_CUSTOMERS_QUERY = `return (await ctx.db.query("customers").take(${SAMPLE_SIZE})).map(customer => customer.id)`
+/** The read of the linked Polar customer ids, never anything else of the rows: the first {@link SAMPLE_SIZE}. */
+export const MAPPED_CUSTOMERS_QUERY = `return (await ctx.db.query("billingCustomers").withIndex("provider_customerId", q => q.eq("provider", "polar")).take(${SAMPLE_SIZE})).map(customer => customer.customerId)`
 
-/** The customer ids the provider's component maps billing entities onto, a page of them; `null` when the deployment can't be read or has no such component. */
+/** The Polar customer ids the backend links billing entities to, a page of them; `null` when the deployment can't be read. */
 export async function readMappedCustomers(rootDir: string, { prod }: { prod: boolean }): Promise<string[] | null> {
   try {
-    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', PROVIDER_COMPONENT, '--inline-query', MAPPED_CUSTOMERS_QUERY])
+    const { stdout } = await runConvex(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', '--inline-query', MAPPED_CUSTOMERS_QUERY])
     const ids = JSON.parse(stdout) as unknown
     return Array.isArray(ids) && ids.every(id => typeof id === 'string') ? ids : null
   }
@@ -46,7 +42,7 @@ export interface MappedCustomers {
  * neither the customer nor a "not found" (a refused token, no network): the
  * `billing-organization` finding reports a token that is refused.
  */
-export async function checkMappedCustomers(client: Polar, ids: readonly string[]): Promise<MappedCustomers | null> {
+export async function checkMappedCustomers(client: PolarClient, ids: readonly string[]): Promise<MappedCustomers | null> {
   try {
     const answers = await Promise.all(ids.map(async (id) => {
       const found = await customersGet(client, { id })

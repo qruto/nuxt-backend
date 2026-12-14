@@ -6,7 +6,7 @@ import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
 
 // More of `billing sync`'s promotions, against the fake provider through the
-// provider SDK, as billing-promotions.test.ts runs them: a fixed amount in
+// package's fetch client, as billing-promotions.test.ts runs them: a fixed amount in
 // several currencies, a change of months, a discount made by hand and
 // adopted under a key, what a dry run says of each change, and a
 // per-customer limit the provider will not take.

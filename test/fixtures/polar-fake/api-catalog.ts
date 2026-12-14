@@ -278,6 +278,12 @@ export function catalogRoutes(context: ApiContext): Route[] {
     return reply(200, 'webhook-endpoints', { ...page, items: page.items.map(models.endpoint) })
   }
 
+  /** The deliveries the fake attempted, newest first, as the provider's delivery log lists them. */
+  const listDeliveries: Route[2] = ({ query }) => {
+    const page = paginate(state.deliveries, query)
+    return reply(200, 'webhook-deliveries', { ...page, items: page.items.map(models.delivery) })
+  }
+
   const createEndpoint: Route[2] = ({ body }) => {
     const endpoint: EndpointRecord = { id: newId(), url: requiredText(body, 'url'), secret: newWebhookSecret(), format: (text(body, 'format') ?? 'raw') as EndpointRecord['format'], events: strings(body.events), enabled: true, createdAt: now() }
     state.endpoints[endpoint.id] = endpoint
@@ -306,6 +312,7 @@ export function catalogRoutes(context: ApiContext): Route[] {
     ['POST', '/v1/webhooks/endpoints', createEndpoint],
     ['PATCH', '/v1/webhooks/endpoints/{id}', updateEndpoint],
     ['PATCH', '/v1/webhooks/endpoints/{id}/secret', resetEndpointSecret],
+    ['GET', '/v1/webhooks/deliveries', listDeliveries],
     // The provider schedules the redelivery and answers before it goes.
     ['POST', '/v1/webhooks/events/{id}/redeliver', ({ params }) => {
       if (!params.id || !deliveries.redeliver(params.id)) throw notFound('WebhookEvent')

@@ -4,7 +4,7 @@
  * when a pull request needs it (the playground deploy rule in CONTRIBUTING.md).
  *
  * The tables come from the schemas themselves — the app's, the backend
- * component's, and the ones the Resend and Polar components ship — so a new
+ * component's, and the one the Resend component ships — so a new
  * table is covered the day it is declared. Each is emptied with an empty
  * `convex import --replace`, Convex's own way to clear a table. Uploads are
  * the backend component's (`setupStorage`): the `backend` scope empties their
@@ -13,7 +13,7 @@
  *
  * Usage:
  *   pnpm db:reset                          every scope, on the dev deployment
- *   pnpm db:reset backend polar            only these scopes
+ *   pnpm db:reset backend email            only these scopes
  *   pnpm db:reset --prod --yes backend     production — `--yes` is required
  *
  * Scopes:
@@ -22,9 +22,6 @@
  *            OAuth, the billing cache, gifts, AI requests, uploads, webhook
  *            log, inbox
  *   email    the email provider's component (sent emails and their events)
- *   polar    the billing provider's component (customers, products and
- *            subscriptions); nothing reads it since 0.7, which sells from
- *            the catalog and billing.generated.ts
  */
 
 import { execFileSync } from 'node:child_process'
@@ -42,7 +39,6 @@ export const SCOPES = {
   },
   backend: { component: 'backend', schema: 'src/convex/components/backend/schema.ts' },
   email: { component: 'backend/resend', schema: 'node_modules/@convex-dev/resend/dist/component/schema.js' },
-  polar: { component: 'polar', schema: 'node_modules/@convex-dev/polar/dist/component/schema.js' },
 }
 
 /** The tables a schema module declares, read from the module itself. */

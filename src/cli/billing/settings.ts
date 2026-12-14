@@ -1,12 +1,7 @@
-import { Polar } from '@polar-sh/sdk'
-import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
-import { organizationsUpdate } from '@polar-sh/sdk/funcs/organizationsUpdate.js'
-import { webhooksListWebhookEndpoints } from '@polar-sh/sdk/funcs/webhooksListWebhookEndpoints.js'
-import { webhooksUpdateWebhookEndpoint } from '@polar-sh/sdk/funcs/webhooksUpdateWebhookEndpoint.js'
 import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '../../convex/billing/catalog'
 import { billingEnvironment, parseBackendEnvironment } from '../../convex/core/environment'
-import { providerClientOptions } from '../../convex/billing/provider-client'
 import { finding, type FindingId, type PreflightFinding } from '../../findings'
+import { organizationsListOrganizations, organizationsUpdate, polarClient, webhooksListWebhookEndpoints, webhooksUpdateWebhookEndpoint, type PolarClient } from './polar-api'
 import { listAllPages, type Environment } from './provider'
 
 // `doctor --fix`'s half at the billing provider: the organization settings
@@ -129,12 +124,12 @@ export function billingEndpointFindings(endpoint: ProviderEndpoint | null, url: 
 }
 
 /** A client for the provider's environment. */
-export function providerClient(accessToken: string, environment: Environment): Polar {
-  return new Polar(providerClientOptions({ accessToken, environment }))
+export function providerClient(accessToken: string, environment: Environment): PolarClient {
+  return polarClient({ accessToken, environment })
 }
 
 /** The organization the token belongs to, with its settings; `null` when the provider cannot be read. */
-export async function readProviderOrganization(client: Polar): Promise<ProviderOrganization | null> {
+export async function readProviderOrganization(client: PolarClient): Promise<ProviderOrganization | null> {
   try {
     const listed = await organizationsListOrganizations(client, { limit: 1 })
     const organization = listed.ok ? listed.value?.result.items[0] : undefined
@@ -142,7 +137,7 @@ export async function readProviderOrganization(client: Polar): Promise<ProviderO
     return {
       id: organization.id,
       subscriptionSettings: { ...organization.subscriptionSettings },
-      customerEmailSettings: { ...organization.customerEmailSettings as unknown as Record<string, unknown> },
+      customerEmailSettings: { ...organization.customerEmailSettings },
     }
   }
   catch {
@@ -151,7 +146,7 @@ export async function readProviderOrganization(client: Polar): Promise<ProviderO
 }
 
 /** The endpoint at `url`; `null` when there is none, or the provider cannot be read. */
-export async function readProviderEndpoint(client: Polar, url: string): Promise<ProviderEndpoint | null> {
+export async function readProviderEndpoint(client: PolarClient, url: string): Promise<ProviderEndpoint | null> {
   try {
     const endpoints = await listAllPages(page => webhooksListWebhookEndpoints(client, { limit: 100, page }))
     const endpoint = endpoints.find(entry => entry.url.replace(/\/+$/, '') === url.replace(/\/+$/, ''))
@@ -168,16 +163,16 @@ export async function readProviderEndpoint(client: Polar, url: string): Promise<
  * (sending each settings object whole, as the provider asks, with only the
  * recommended switches turned on), one endpoint update for the endpoint.
  */
-export async function applyProviderChanges(client: Polar, { organization, endpoint }: { organization: ProviderOrganization | null, endpoint: ProviderEndpoint | null }, changes: readonly ProviderChange[]): Promise<void> {
+export async function applyProviderChanges(client: PolarClient, { organization, endpoint }: { organization: ProviderOrganization | null, endpoint: ProviderEndpoint | null }, changes: readonly ProviderChange[]): Promise<void> {
   const keys = new Set(changes.map(change => change.key))
   const settings = organization ? organizationUpdate(organization, keys) : null
   if (organization && settings) {
-    const updated = await organizationsUpdate(client, { id: organization.id, organizationUpdate: settings as never })
+    const updated = await organizationsUpdate(client, { id: organization.id, organizationUpdate: settings })
     if (!updated.ok) throw updated.error
   }
   const hook = endpoint ? endpointUpdate(endpoint, keys) : null
   if (endpoint && hook) {
-    const updated = await webhooksUpdateWebhookEndpoint(client, { id: endpoint.id, webhookEndpointUpdate: hook as never })
+    const updated = await webhooksUpdateWebhookEndpoint(client, { id: endpoint.id, webhookEndpointUpdate: hook })
     if (!updated.ok) throw updated.error
   }
 }

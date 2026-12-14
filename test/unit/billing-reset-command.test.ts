@@ -7,7 +7,7 @@ import type { BillingSyncReport } from '../../src/cli/billing'
 // `billing reset` (#173): start a dev deployment's billing over in the
 // organization BILLING_ACCESS_TOKEN names now. It refuses anything but a dev
 // deployment that bills in the sandbox, syncs the catalog before it clears
-// anything, empties the provider component's customers and subscriptions and
+// anything, empties the customer links and subscriptions the backend keeps and
 // the backend's entitlement cache, and queues the free plan again.
 
 const deployment = vi.hoisted(() => ({ calls: [] as string[][], imported: [] as string[], failing: null as string | null }))
@@ -109,8 +109,8 @@ describe('billing reset — the reset', () => {
     expect(exitCode).toBe(0)
     expect(options.sync).toHaveBeenCalledWith(rootDir, { environment: 'sandbox' }, expect.objectContaining({ print: options.print }))
     expect(deployment.calls.map(args => args.slice(0, -1))).toEqual([
-      ['import', '--component', 'polar', '--table', 'customers', '--replace', '--yes', '--format', 'jsonArray'],
-      ['import', '--component', 'polar', '--table', 'subscriptions', '--replace', '--yes', '--format', 'jsonArray'],
+      ['import', '--component', 'backend', '--table', 'billingCustomers', '--replace', '--yes', '--format', 'jsonArray'],
+      ['import', '--component', 'backend', '--table', 'billingSubscriptions', '--replace', '--yes', '--format', 'jsonArray'],
       ['run', '--component', 'backend', 'billing:clear'],
       ['run', 'backend:startFreePlan'],
     ])
@@ -120,13 +120,13 @@ describe('billing reset — the reset', () => {
     expect(report).toEqual({
       sync: syncReport(),
       cleared: [
-        { component: 'polar', table: 'customers', status: 'cleared' },
-        { component: 'polar', table: 'subscriptions', status: 'cleared' },
+        { component: 'backend', table: 'billingCustomers', status: 'cleared' },
+        { component: 'backend', table: 'billingSubscriptions', status: 'cleared' },
         { component: 'backend', table: 'billingEntitlements', status: 'cleared' },
       ],
       freePlan: { status: 'queued' },
     })
-    expect(lines).toContain('[nuxt-backend] Cleared polar:customers.')
+    expect(lines).toContain('[nuxt-backend] Cleared backend:billingCustomers.')
   })
 
   it('pushes a rewritten id map before the free plan starts, so the new organization\'s free product is subscribed', async () => {
@@ -144,11 +144,11 @@ describe('billing reset — the reset', () => {
   })
 
   it('stops at a table it cannot clear, and starts no free plan over half-cleared data', async () => {
-    deployment.failing = 'subscriptions'
+    deployment.failing = 'billingSubscriptions'
     const { exitCode, report } = await runBillingReset(rootDir, deps())
     expect(exitCode).toBe(1)
     expect(report!.cleared.map(entry => entry.status)).toEqual(['cleared', 'failed', 'skipped'])
-    expect(report!.cleared[1]!.note).toContain('polar:subscriptions could not be cleared')
+    expect(report!.cleared[1]!.note).toContain('backend:billingSubscriptions could not be cleared')
     expect(report!.freePlan).toEqual({ status: 'skipped', note: 'the billing data was not cleared' })
     expect(deployment.calls.some(args => args.includes('billing:clear') || args.includes('backend:startFreePlan'))).toBe(false)
   })

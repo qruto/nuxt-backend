@@ -70,7 +70,7 @@ const OPTIONAL_MOUNTS = [
  * `components` object has a row, with each mount its components type reads.
  */
 const HELPER_MOUNTS: Record<string, readonly string[]> = {
-  'nuxt-backend/billing:setupBilling': ['backend', 'polar'],
+  'nuxt-backend/billing:setupBilling': ['backend'],
 }
 
 /**

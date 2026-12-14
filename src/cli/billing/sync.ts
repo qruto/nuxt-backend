@@ -1,25 +1,13 @@
-import { Polar } from '@polar-sh/sdk'
-import { metersCreate } from '@polar-sh/sdk/funcs/metersCreate.js'
-import { metersList } from '@polar-sh/sdk/funcs/metersList.js'
-import { benefitsCreate } from '@polar-sh/sdk/funcs/benefitsCreate.js'
-import { benefitsList } from '@polar-sh/sdk/funcs/benefitsList.js'
-import { customFieldsCreate } from '@polar-sh/sdk/funcs/customFieldsCreate.js'
-import { customFieldsList } from '@polar-sh/sdk/funcs/customFieldsList.js'
-import { productsCreate } from '@polar-sh/sdk/funcs/productsCreate.js'
-import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
-import { productsUpdateBenefits } from '@polar-sh/sdk/funcs/productsUpdateBenefits.js'
-import { webhooksCreateWebhookEndpoint } from '@polar-sh/sdk/funcs/webhooksCreateWebhookEndpoint.js'
-import { webhooksListWebhookEndpoints } from '@polar-sh/sdk/funcs/webhooksListWebhookEndpoints.js'
-import type { WebhookEventType } from '@polar-sh/sdk/models/components/webhookeventtype.js'
 import type { BillingCatalog, CatalogInterval, CatalogPack, CatalogPlan } from '../../convex/billing/catalog'
-import { providerClientOptions } from '../../convex/billing/provider-client'
 import { BILLING_WEBHOOK_PROVISION_EVENTS, isFreePlan, providerTrialOf, packPricesByCurrency, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
 import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from './discounts'
 import { addCurrencyPrices } from './prices'
 import { derivedPassKeys, refuseInvalidGifts, syncPassProducts } from './passes'
+import { benefitsCreate, benefitsList, customFieldsCreate, customFieldsList, metersCreate, metersList, polarClient, productsCreate, productsList, productsUpdateBenefits, webhooksCreateWebhookEndpoint, webhooksListWebhookEndpoints, type BenefitCreate, type PolarClient, type ProductCreate } from './polar-api'
 import { customFieldCreatePayload, describeMeterDrift, describeProductDrift, existsOrDrift, resolvePriceCurrency } from './objects'
 import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
-import { isManaged, listAllPages, MANAGED_BY, type CatalogIds, type Environment, type SyncLogEntry } from './provider'
+import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import { isManaged, listAllPages, type CatalogIds, type Environment, type SyncLogEntry } from './provider'
 import { attachPlanQuotas, attachRetiredPlanQuotas, droppedQuotasKeys, ensurePlanQuotas, planQuotasBenefits, planQuotasKeys, recordQuotaKeys, refuseInvalidQuotas } from './quotas'
 
 // The provider reconciliation behind `nuxt-backend billing sync` — its
@@ -134,7 +122,7 @@ export interface BillingSyncResult {
  * metadata), never one of the merchant's own, and each detach is listed,
  * as `would-detach` on a dry run, which changes nothing.
  */
-async function detachCreditBenefits(client: Polar, product: { id: string, benefits?: unknown, metadata?: Record<string, unknown> | null }, { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] }): Promise<void> {
+async function detachCreditBenefits(client: PolarClient, product: { id: string, benefits?: unknown, metadata?: Record<string, unknown> | null }, { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] }): Promise<void> {
   const carried = (product.benefits ?? []) as unknown as Array<{ id: string, type?: string, metadata?: Record<string, unknown> | null }>
   const credits = carried.filter(isPackageCreditBenefit)
   if (credits.length === 0) return
@@ -168,10 +156,7 @@ function orphanNote(kind: 'meter' | 'product' | 'benefit' | 'custom-field', item
 export async function syncBillingCatalog(
   catalog: BillingCatalog,
   options: BillingSyncOptions,
-  client: Polar = new Polar(providerClientOptions({
-    accessToken: options.accessToken,
-    environment: options.environment,
-  })),
+  client: PolarClient = polarClient(options),
 ): Promise<BillingSyncResult> {
   const log: SyncLogEntry[] = []
   const ids: CatalogIds = { products: {}, meters: {} }
@@ -288,9 +273,9 @@ export async function syncBillingCatalog(
   const benefitKeyById = new Map<string, string>()
   const ensureBenefit = async (
     key: string,
-    create: () => Parameters<typeof benefitsCreate>[1],
+    create: () => BenefitCreate,
     /** Retried once with this payload when the provider rejects `create`. */
-    fallback: { payload: () => Parameters<typeof benefitsCreate>[1], note: string },
+    fallback: { payload: () => BenefitCreate, note: string },
   ): Promise<string | null> => {
     const existing = managedBenefits.find(item => isManaged((item as { metadata?: Record<string, unknown> }).metadata, key))
     if (existing) {
@@ -381,7 +366,7 @@ export async function syncBillingCatalog(
   const ensureProduct = async (
     key: string,
     benefits: Array<string | null>,
-    create: () => Parameters<typeof productsCreate>[1],
+    create: () => ProductCreate,
     existing: (typeof managedProducts)[number] | undefined,
     record: (id: string) => void = (id) => { ids.products[key] = id },
   ): Promise<(typeof managedProducts)[number] | undefined> => {
@@ -430,7 +415,7 @@ export async function syncBillingCatalog(
    * same product — plus one metered price per `usage` entry (plans only,
    * which are priced in one currency when they have any).
    */
-  const pricesFor = (key: string, product: CatalogPlan | CatalogPack, amounts: Array<[string | undefined, number]>): Parameters<typeof productsCreate>[1]['prices'] => {
+  const pricesFor = (key: string, product: CatalogPlan | CatalogPack, amounts: Array<[string | undefined, number]>): ProductCreate['prices'] => {
     const taxBehavior = product.taxBehavior ? { taxBehavior: product.taxBehavior } : {}
     const priceCurrency = currency ? { priceCurrency: currency as never } : {}
     const usage = 'usage' in product ? product.usage ?? [] : []
@@ -597,7 +582,7 @@ export async function syncBillingCatalog(
  * `webhookBlocked` says why not.
  */
 async function ensureWebhookEndpoint(
-  client: Polar,
+  client: PolarClient,
   url: string,
   { dryRun, webhookBlocked }: Pick<BillingSyncOptions, 'dryRun' | 'webhookBlocked'>,
   log: SyncLogEntry[],
@@ -617,8 +602,7 @@ async function ensureWebhookEndpoint(
     log.push({ action: 'would-create', kind: 'webhook', key: url })
     return undefined
   }
-  // The installed SDK's type names no `dispute.*` event yet; its schema passes any event through (an open enum), and Polar takes them.
-  const created = await webhooksCreateWebhookEndpoint(client, { url, format: 'raw', events: [...BILLING_WEBHOOK_PROVISION_EVENTS] as WebhookEventType[] })
+  const created = await webhooksCreateWebhookEndpoint(client, { url, format: 'raw', events: [...BILLING_WEBHOOK_PROVISION_EVENTS] })
   if (!created.ok) throw created.error
   log.push({ action: 'created', kind: 'webhook', key: url, id: created.value.id })
   return { id: created.value.id, secret: created.value.secret, created: true }

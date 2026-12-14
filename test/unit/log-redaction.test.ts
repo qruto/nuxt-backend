@@ -46,15 +46,6 @@ function calls() {
 
 const PERSONAL = /\$\{[^}]*\b(?:email|emails|to|name|subject|otp|code|address|recipient|user)\b[^}]*\}/
 
-/**
- * Codes registered with no write point: `billing.customer_mapping_stale`,
- * whose adoption of a customer the provider does not know is not written
- * yet.
- */
-const HELD = new Set([
-  'billing.customer_mapping_stale',
-])
-
 describe('the deployment log', () => {
   it('is written through logBackend only', () => {
     const raw = files.filter(({ path, text }) => path !== 'src/convex/core/log.ts' && /\bconsole\.(?:log|info|warn|error|debug)\(/.test(text)).map(({ path }) => path)
@@ -74,7 +65,7 @@ describe('the deployment log', () => {
   })
 
   it.each(Object.keys(LOG_CODES))('%s is used and explained in Troubleshooting', (code) => {
-    if (!HELD.has(code)) expect(calls().some(call => call.code === code), 'used').toBe(true)
+    expect(calls().some(call => call.code === code), 'used').toBe(true)
     expect(readFileSync(join(root, 'website/content/docs/05.ship/5.operate/5.troubleshooting.md'), 'utf8')).toContain(`\`${code}\``)
   })
 })

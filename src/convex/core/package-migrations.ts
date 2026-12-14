@@ -87,6 +87,20 @@ export const PACKAGE_MIGRATIONS = [
     since: '0.7.0',
     does: 'removes the experiment winner 0.6 stored on a flag\'s override, which nothing reads since 0.7',
   },
+  // 0.7.0: Polar runs on the billing pipeline, and the Polar component is no
+  // longer mounted. `billing resync` then checks each link at Polar.
+  {
+    name: 'polarCustomers',
+    table: 'billingEntitlements',
+    since: '0.7.0',
+    does: 'links each billing entity to the Polar customer 0.6 cached for it, so its next delivery and billing resync find it; an id that is not a Polar customer\'s is skipped',
+  },
+  {
+    name: 'jobHolds',
+    table: 'jobs',
+    since: '0.7.0',
+    does: 'hands back the credits a 0.6 job held while its owed charge was tried again, uncharged, and removes the owed charge, which 0.7 no longer tries',
+  },
 ] as const
 
 /** A package migration's name, the export that defines it. */

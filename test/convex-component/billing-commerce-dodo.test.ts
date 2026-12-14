@@ -129,6 +129,8 @@ commerceSuite({
       if (call.path === 'customers' && call.method === 'GET') {
         return json({ items: holding.map(subscription => ({ ...subscription.customer as object, email: call.query.get('email'), metadata: subscription.metadata })) })
       }
+      // Its paid orders: none the provider holds outside the tests that deliver them.
+      if (call.path === 'payments' && call.method === 'GET') return json({ items: [] })
       if (call.path === 'subscriptions' && call.method === 'GET') {
         return json({ items: holding.filter(subscription => (subscription.customer as { customer_id: string }).customer_id === call.query.get('customer_id')) })
       }

@@ -28,8 +28,7 @@ import {
 // The edge owns every row: the 503 / 413 / 200 rows before a route runs, and
 // the 403 / 202 / 500 rows from the verdict a route's signature check hands
 // back. The routes on it are exercised through `setupEmail`'s `/email/events`
-// handler with the component call faked (and `/billing/events` against the
-// real provider SDK in billing-webhook-edge.test.ts).
+// handler with the component call faked.
 
 const refs = {
   record: 'ref:webhooks.record',

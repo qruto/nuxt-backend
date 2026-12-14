@@ -8,22 +8,20 @@ import { deployKeyType, deploymentBackendEnvironment } from '../../env-push'
 import { readEnvFiles } from '../../deployment'
 import type { BillingSyncCommandOptions, BillingSyncDeps, BillingSyncReport } from '../billing'
 import { loadCatalog } from './doctor'
-import { PROVIDER_COMPONENT } from './mappings'
 
 // `billing reset`: start a dev deployment's billing over in the organization
-// BILLING_ACCESS_TOKEN names now. The provider's component maps each billing
-// entity onto a customer once and has no way to forget one, so after the
-// token moves to another organization (a new sandbox) the provider refuses
-// every call that names a mapped customer until its rows are gone. The reset syncs
-// the catalog first, so a sync that is refused leaves everything as it was;
-// then it clears the component's customers and subscriptions and the
-// backend's entitlement cache, and puts every billing entity back on the
-// free plan, in the new organization.
+// BILLING_ACCESS_TOKEN names now. The backend links each billing entity to
+// its customer once, so after the token moves to another organization (a new
+// sandbox) the provider refuses every call that names a linked customer until
+// its link is gone. The reset syncs the catalog first, so a sync that is
+// refused leaves everything as it was; then it clears the customer links,
+// the subscriptions and the entitlement cache, and puts every billing entity
+// back on the free plan, in the new organization.
 
-/** What the reset clears: the provider component's mappings and synced subscriptions, then the backend's cache derived from them. */
+/** What the reset clears: the customer links and the subscriptions the backend keeps, then the cache derived from them. */
 export const RESET_TABLES = [
-  { component: PROVIDER_COMPONENT, table: 'customers' },
-  { component: PROVIDER_COMPONENT, table: 'subscriptions' },
+  { component: 'backend', table: 'billingCustomers' },
+  { component: 'backend', table: 'billingSubscriptions' },
   { component: 'backend', table: 'billingEntitlements' },
 ] as const
 
@@ -60,9 +58,9 @@ function resetRefusal(keyType: string | null, environment: BackendEnvironment | 
   return null
 }
 
-/** Empty one table through `convex import --replace` of an empty file: the provider's component has no mutation that deletes its rows. */
+/** Empty one table: the entitlement cache through its own mutation, a record table through `convex import --replace` of an empty file. */
 async function clearTable(rootDir: string, empty: string, { component, table }: { component: string, table: string }): Promise<void> {
-  if (component === 'backend') {
+  if (table === 'billingEntitlements') {
     await runConvex(rootDir, ['run', '--component', 'backend', 'billing:clear', '{}'])
     return
   }

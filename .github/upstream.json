@@ -11,16 +11,6 @@
       "unblocks": "lift the @convex-dev/eslint-plugin hold in dependabot.yml (5.0.1 pins @typescript-eslint ~8.58, whose copy crashes no-misused-promises under the hoisted linker)"
     },
     {
-      "id": "polar-sdk-1",
-      "title": "@convex-dev/polar develops against Polar SDK 1",
-      "package": "@convex-dev/polar",
-      "field": "devDependencies",
-      "dependency": "@polar-sh/sdk",
-      "version": "1.0.0",
-      "pr": "get-convex/polar#100",
-      "unblocks": "UP2 — Polar SDK 1.0 (lift the @polar-sh/sdk hold), and with it per-customer discount limits through the SDK (deletes src/cli/billing/discount-limit.ts, the one raw call billing sync makes)"
-    },
-    {
       "id": "typescript-7",
       "title": "TypeDoc accepts TypeScript 7",
       "package": "typedoc",
@@ -96,30 +86,6 @@
       "fallback": "The package's own middleware resolves the localized path"
     },
     {
-      "ask": "A webhook handler factory with per-event hooks: an exported (ctx, request) => Response, not only registerRoutes",
-      "owner": "get-convex/polar",
-      "blocks": "C6 (one webhook edge); dropping the _handler capture in src/convex/billing/webhooks.ts",
-      "fallback": "Capture the registered handlers through a shim router, pinned by test/unit/billing-webhook-edge.test.ts"
-    },
-    {
-      "ask": "Trial and cancellation columns on the subscriptions table",
-      "owner": "get-convex/polar",
-      "blocks": "A12 (subscription panel)",
-      "fallback": "Read them from the provider API on demand"
-    },
-    {
-      "ask": "Customers keyed by external id: team customers, and checkouts and portal sessions by external customer id, with no lookup by email",
-      "owner": "get-convex/polar",
-      "blocks": "A4 (one customer per billing entity)",
-      "fallback": "The package creates, keys and maps each entity's customer itself, outside the component's client"
-    },
-    {
-      "ask": "Polar SDK 1.x support: the 1.0 rewrite breaks the client, validateEvent and syncProducts (get-convex/polar#95)",
-      "owner": "get-convex/polar",
-      "blocks": "UP2",
-      "fallback": "Stay on @polar-sh/sdk ^0.49.0, pinned in the website and the playground; doctor's billing-provider-sdk finding warns an app that resolves 1.x"
-    },
-    {
       "ask": "Forward the client IP to Better Auth (rate limits, session ipAddress)",
       "owner": "get-convex/better-auth",
       "blocks": "A3, F5 (the passkeySignIn bucket per client address), F6",
@@ -178,12 +144,6 @@
       "owner": "polarsource/polar",
       "blocks": "A7a",
       "fallback": "The package sends its own reminder"
-    },
-    {
-      "ask": "Refresh a synced product row when one of its benefits changes (handle benefit.updated in the component's webhook handler, or have the provider send product.updated)",
-      "owner": "get-convex/polar",
-      "blocks": "A7a (pricing reads a pack's or plan's credits off the product row's embedded benefits)",
-      "fallback": "The package re-syncs the products table on every benefit.updated delivery, best-effort, logged as billing.product_resync_failed when it fails"
     },
     {
       "ask": "One subscription product with a price per billing interval (monthly and yearly), switchable without a product change",
@@ -298,12 +258,6 @@
       "owner": "get-convex/better-auth",
       "blocks": "F7 (the admin console's user list through Better Auth's own admin route)",
       "fallback": "setupAdmin (src/convex/auth/admin/index.ts) reads accounts and workspaces through the component adapter's `findMany` by cursor, and the console's writes stay Better Auth's admin routes"
-    },
-    {
-      "ask": "Delete a customer and its subscriptions: a mutation that removes the synced rows of one user id, for an account erasure",
-      "owner": "get-convex/polar",
-      "blocks": "F8 (complete erasure: the synced customers and subscriptions of a deleted account's billing entities)",
-      "fallback": "The erasure deletes and anonymizes the customer at the provider and leaves the synced rows, which name the billing entity's id and never an address or a name; the Privacy and data inventory page lists them as kept"
     }
   ]
 }

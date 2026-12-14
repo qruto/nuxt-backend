@@ -1,37 +1,27 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { metersCreate } from '@polar-sh/sdk/funcs/metersCreate.js'
-import { metersList } from '@polar-sh/sdk/funcs/metersList.js'
-import { benefitsCreate } from '@polar-sh/sdk/funcs/benefitsCreate.js'
-import { benefitsList } from '@polar-sh/sdk/funcs/benefitsList.js'
-import { checkoutLinksList } from '@polar-sh/sdk/funcs/checkoutLinksList.js'
-import { customFieldsCreate } from '@polar-sh/sdk/funcs/customFieldsCreate.js'
-import { customFieldsList } from '@polar-sh/sdk/funcs/customFieldsList.js'
-import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
-import { productsCreate } from '@polar-sh/sdk/funcs/productsCreate.js'
-import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
-import { productsUpdate } from '@polar-sh/sdk/funcs/productsUpdate.js'
-import { productsUpdateBenefits } from '@polar-sh/sdk/funcs/productsUpdateBenefits.js'
-import { webhooksCreateWebhookEndpoint } from '@polar-sh/sdk/funcs/webhooksCreateWebhookEndpoint.js'
-import { webhooksListWebhookEndpoints } from '@polar-sh/sdk/funcs/webhooksListWebhookEndpoints.js'
 import { collectBillingFindings, readBillingOrganizationState, syncBillingCatalog, type BillingOrganizationState } from '../../src/cli/billing'
 import { BILLING_WEBHOOK_PROVISION_EVENTS } from '#hub/catalog'
 import { POLAR_READ_EVENTS } from '../../src/convex/billing/providers/polar/read'
 import type { BillingCatalog } from '#hub/catalog'
+import { benefitsCreate, benefitsList, checkoutLinksList, customFieldsCreate, customFieldsList, metersCreate, metersList, organizationsListOrganizations, productsCreate, productsList, productsUpdate, productsUpdateBenefits, webhooksCreateWebhookEndpoint, webhooksListWebhookEndpoints } from '../../src/cli/billing/polar-api'
 
-vi.mock('@polar-sh/sdk/funcs/metersCreate.js', () => ({ metersCreate: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/metersList.js', () => ({ metersList: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/benefitsCreate.js', () => ({ benefitsCreate: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/benefitsList.js', () => ({ benefitsList: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/checkoutLinksList.js', () => ({ checkoutLinksList: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/customFieldsCreate.js', () => ({ customFieldsCreate: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/customFieldsList.js', () => ({ customFieldsList: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/organizationsListOrganizations.js', () => ({ organizationsListOrganizations: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/productsCreate.js', () => ({ productsCreate: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/productsList.js', () => ({ productsList: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/productsUpdate.js', () => ({ productsUpdate: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/productsUpdateBenefits.js', () => ({ productsUpdateBenefits: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/webhooksCreateWebhookEndpoint.js', () => ({ webhooksCreateWebhookEndpoint: vi.fn() }))
-vi.mock('@polar-sh/sdk/funcs/webhooksListWebhookEndpoints.js', () => ({ webhooksListWebhookEndpoints: vi.fn() }))
+vi.mock('../../src/cli/billing/polar-api', async importOriginal => ({
+  ...await importOriginal<typeof import('../../src/cli/billing/polar-api')>(),
+  metersCreate: vi.fn(),
+  metersList: vi.fn(),
+  benefitsCreate: vi.fn(),
+  benefitsList: vi.fn(),
+  checkoutLinksList: vi.fn(),
+  customFieldsCreate: vi.fn(),
+  customFieldsList: vi.fn(),
+  organizationsListOrganizations: vi.fn(),
+  productsCreate: vi.fn(),
+  productsList: vi.fn(),
+  productsUpdate: vi.fn(),
+  productsUpdateBenefits: vi.fn(),
+  webhooksCreateWebhookEndpoint: vi.fn(),
+  webhooksListWebhookEndpoints: vi.fn(),
+}))
 
 const emptyPage = { ok: true, value: { result: { items: [], pagination: { maxPage: 1 } } } }
 const page = (items: unknown[]) => ({ ok: true, value: { result: { items, pagination: { maxPage: 1 } } } })
@@ -1152,15 +1142,15 @@ describe('the billing lifecycle in the catalog (LIFECYCLE)', () => {
     vi.mocked(productsCreate).mockImplementation((async (_client: unknown, args: { metadata: { key: string } }) => ({ ok: true, value: { id: `prod_${args.metadata.key}` } })) as never)
   })
 
-  const created = (name: string) => vi.mocked(productsCreate).mock.calls.map(([, args]) => args as Record<string, unknown>).find(args => args.name === name)
+  const created = (name: string) => vi.mocked(productsCreate).mock.calls.map(([, args]) => args as unknown as Record<string, unknown>).find(args => args.name === name)
 
   it('sets a monthly meter cycle on the yearly product, and grants no credits there: the ledger grants a month at a time', async () => {
     await syncBillingCatalog({
       meters: { credits: {} },
       plans: { creator: { name: 'Creator', prices: { month: 1200, year: 12000 }, credits: { meter: 'credits', units: 500 }, meterCycle: 'month' } },
     }, options, fakeClient)
-    const yearly = vi.mocked(productsCreate).mock.calls.map(([, args]) => args as Record<string, unknown>).find(args => args.recurringInterval === 'year')!
-    const monthly = vi.mocked(productsCreate).mock.calls.map(([, args]) => args as Record<string, unknown>).find(args => args.recurringInterval === 'month')!
+    const yearly = vi.mocked(productsCreate).mock.calls.map(([, args]) => args as unknown as Record<string, unknown>).find(args => args.recurringInterval === 'year')!
+    const monthly = vi.mocked(productsCreate).mock.calls.map(([, args]) => args as unknown as Record<string, unknown>).find(args => args.recurringInterval === 'month')!
     expect(yearly).toMatchObject({ meterInterval: 'month', meterIntervalCount: 1 })
     expect(monthly).not.toHaveProperty('meterInterval')
     // No credit benefit on either product.

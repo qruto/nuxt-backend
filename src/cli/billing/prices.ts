@@ -1,6 +1,5 @@
-import type { Polar } from '@polar-sh/sdk'
-import { productsUpdate } from '@polar-sh/sdk/funcs/productsUpdate.js'
 import { missingCurrencyPrices } from './objects'
+import { productsUpdate, type PolarClient, type PriceCreate } from './polar-api'
 import type { SyncLogEntry } from './provider'
 
 // The presentment prices a product that exists already gains in `billing
@@ -18,7 +17,7 @@ interface ListedProduct { id: string, prices?: unknown[] }
  * run sees them.
  */
 export async function addCurrencyPrices<Price extends { amountType: string }>(
-  client: Polar,
+  client: PolarClient,
   product: ListedProduct | undefined,
   wanted: Price[],
   key: string,
@@ -33,7 +32,7 @@ export async function addCurrencyPrices<Price extends { amountType: string }>(
     return
   }
   const kept = ((product.prices ?? []) as Array<{ id?: string, isArchived?: boolean }>).filter(price => price.id && !price.isArchived).map(price => ({ id: price.id! }))
-  const updated = await productsUpdate(client, { id: product.id, productUpdate: { prices: [...kept, ...missing] as never } })
+  const updated = await productsUpdate(client, { id: product.id, productUpdate: { prices: [...kept, ...missing as unknown as PriceCreate[]] } })
   if (!updated.ok) throw updated.error
   product.prices = updated.value.prices
   log.push({ action: 'updated', kind: 'product', key, id: product.id, note })

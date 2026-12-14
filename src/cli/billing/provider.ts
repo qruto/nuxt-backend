@@ -3,9 +3,8 @@
 // drain over the provider's paginated list endpoints.
 
 import type { CatalogInterval } from '../../convex/billing/catalog'
+import { MANAGED_BY } from '../../convex/billing/providers/provider'
 import type { BillingCatalogDiscount, CatalogPassIds } from '../../convex/billing/types/records'
-
-export const MANAGED_BY = 'nuxt-backend'
 
 export type Environment = 'sandbox' | 'production'
 

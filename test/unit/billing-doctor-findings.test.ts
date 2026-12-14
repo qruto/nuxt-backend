@@ -2,14 +2,13 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { collectBillingFindings, productionCatalogFindings, providerSdkFindings, type BillingOrganizationState } from '../../src/cli/billing/doctor'
+import { collectBillingFindings, productionCatalogFindings, type BillingOrganizationState } from '../../src/cli/billing/doctor'
 import type { BillingCatalog } from '#hub/catalog'
 
-// Three of `doctor`'s billing findings, from what a person reads in them:
-// the plan gift products the provider holds, the provider SDK the billing
-// component resolves in the app's install, and whether production has an id
-// for everything the catalog sells. The install and the id map are real
-// files in a throwaway project.
+// Two of `doctor`'s billing findings, from what a person reads in them:
+// the plan gift products the provider holds, and whether production has an
+// id for everything the catalog sells. The id map is a real file in a
+// throwaway project.
 
 let root: string
 beforeEach(() => {
@@ -85,40 +84,6 @@ describe('doctor\'s plan gift products', () => {
     const ids = collectBillingFindings(catalog, organization({ 'pro-gift-3': purchase, 'pro-gift-12': purchase }), { tokenPresent: true }).map(entry => entry.id as string)
     expect(ids).not.toContain('billing-gift-twins')
     expect(ids).not.toContain('billing-pass-products')
-  })
-})
-
-describe('doctor\'s provider SDK check', () => {
-  /** A package in the app's install, with a manifest and an entry point; `exportsManifest: false` keeps `<name>/package.json` out of its exports. */
-  function install(at: string, name: string, version: string, { exportsManifest = true } = {}) {
-    const dir = join(root, at, 'node_modules', name)
-    mkdirSync(join(dir, 'dist'), { recursive: true })
-    writeFileSync(join(dir, 'dist/index.js'), 'module.exports = {}\n')
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, main: './dist/index.js', ...exportsManifest ? {} : { exports: { '.': { require: './dist/index.js', default: './dist/index.js' } } } }))
-  }
-
-  it('warns when the billing component resolves the 1.x SDK it was not built on', () => {
-    install('.', '@convex-dev/polar', '0.9.1')
-    install('.', '@polar-sh/sdk', '1.2.0')
-    const [found] = providerSdkFindings(root)
-    expect(found).toMatchObject({ id: 'billing-provider-sdk', status: 'warn', fixHint: expect.stringContaining('"@polar-sh/sdk": "^0.49.0"') })
-    expect(found!.message).toContain('resolves @polar-sh/sdk 1.2.0')
-  })
-
-  it('reads the SDK the component resolves, its own copy before the app\'s', () => {
-    install('.', '@convex-dev/polar', '0.9.1')
-    install('.', '@polar-sh/sdk', '1.2.0')
-    install('node_modules/@convex-dev/polar', '@polar-sh/sdk', '0.49.2')
-    expect(providerSdkFindings(root)).toEqual([expect.objectContaining({ status: 'pass', message: 'The billing component resolves @polar-sh/sdk 0.49.2, the line it is built on.' })])
-  })
-
-  it('finds a package whose exports hide its manifest through its entry point', () => {
-    install('.', '@polar-sh/sdk', '0.49.2', { exportsManifest: false })
-    expect(providerSdkFindings(root)).toEqual([expect.objectContaining({ status: 'pass', message: expect.stringContaining('0.49.2') })])
-  })
-
-  it('says nothing when the app resolves no SDK', () => {
-    expect(providerSdkFindings(root)).toEqual([])
   })
 })
 

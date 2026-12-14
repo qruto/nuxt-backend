@@ -9,7 +9,7 @@ import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 
 // `doctor --fix` at the billing provider, end to end: the catalog read from
 // the project, the token from .env.local, the deployment's endpoint found by
-// its URL, and each confirmed change made through the provider SDK against
+// its URL, and each confirmed change made through the CLI's fetch client against
 // the fake provider. provider-fix.test.ts holds the planning and the email
 // half; here the email half is only asked whether its webhook is off.
 

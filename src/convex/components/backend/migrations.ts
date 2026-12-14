@@ -2,8 +2,11 @@ import { getFunctionName } from 'convex/server'
 import { v } from 'convex/values'
 import { userWorkspace, type WorkspaceStore } from '../../auth/workspaces.js'
 import { Migrations } from '@convex-dev/migrations'
+import { logBackend } from '../../core/log.js'
 import { PACKAGE_MIGRATIONS, type PackageMigrationName, type PackageMigrationStatus } from '../../core/package-migrations.js'
 import { components, internal } from './_generated/api.js'
+import { releaseReservation } from './billing.js'
+import { entityKind } from './pipeline.js'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server.js'
 import { clearExperimentCounts } from './funnel.js'
 import schema from './schema.js'
@@ -145,6 +148,51 @@ export const flagWinners = migrations.define({
   },
 })
 
+/** Polar's customer ids: UUIDs, where Stripe's and Dodo's start `cus_` and Creem's `cust_`. */
+const POLAR_CUSTOMER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * 0.7.0: 0.6 kept a Polar entity's customer in the Polar component, which
+ * 0.7 no longer mounts, and wrote its id on the entity's cached
+ * entitlements. This links each entity to that customer in the records the
+ * billing pipeline keeps, as provider `polar`, so its next delivery and
+ * `billing resync` find it. An id of another shape (a 0.6 adapter's
+ * Stripe, Dodo or Creem customer) is skipped and logged, so an app that
+ * moves to Polar later never inherits it. A link already there, or a
+ * customer already linked to another entity, is left as it is. Nothing is
+ * asked of Polar here: `billing resync` checks each link there.
+ */
+export const polarCustomers = migrations.define({
+  table: 'billingEntitlements',
+  migrateOne: async (ctx, row) => {
+    const customerId = row.customerId
+    if (!customerId) return
+    if (!POLAR_CUSTOMER_ID.test(customerId)) {
+      logBackend('info', 'billing.customer_link_skipped', `Billing entity ${row.userId}'s cached customer id is not a Polar customer's, so it was not linked as one.`)
+      return
+    }
+    const linked = await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', row.userId).eq('provider', 'polar')).first()
+      ?? await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', 'polar').eq('customerId', customerId)).first()
+    if (linked) return
+    await ctx.db.insert('billingCustomers', { provider: 'polar', customerId, entityId: row.userId, kind: await entityKind(ctx, row.userId) ?? 'user', createdAt: Date.now(), carried: true })
+  },
+})
+
+/**
+ * 0.7.0: a 0.6 job that ended owing its charge (`chargeOwed`) kept its
+ * credits held while the charge was tried again, and 0.7 tries it no more.
+ * A pending one's hold goes back to the balance, uncharged; the owed
+ * charge's fields go from every row.
+ */
+export const jobHolds = migrations.define({
+  table: 'jobs',
+  migrateOne: async (ctx, job) => {
+    if (job.chargeOwed === undefined && job.chargeAt === undefined && job.chargeMetadata === undefined) return
+    if (job.chargeOwed === 'pending' && job.hold?.reserved && !job.charged) await releaseReservation(ctx, job.owner, job.hold.externalId)
+    return { chargeOwed: undefined, chargeAt: undefined, chargeMetadata: undefined }
+  },
+})
+
 /** Each package migration's definition, by its registry name. */
 const DEFINED = {
   personalWorkspaces: internal.migrations.personalWorkspaces,
@@ -158,6 +206,8 @@ const DEFINED = {
   experimentExposures: internal.migrations.experimentExposures,
   exposureEvents: internal.migrations.exposureEvents,
   flagWinners: internal.migrations.flagWinners,
+  polarCustomers: internal.migrations.polarCustomers,
+  jobHolds: internal.migrations.jobHolds,
 } satisfies Record<PackageMigrationName, unknown>
 
 const ORDER = PACKAGE_MIGRATIONS.map(migration => DEFINED[migration.name])

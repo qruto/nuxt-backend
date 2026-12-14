@@ -110,7 +110,7 @@ describe('convex-config of an app\'s own', () => {
 
   // The one helper still public that reads mounts off `components`; the rest are defineBackend's own since 0.7.0.
   it.each([
-    ['setupBilling', 'nuxt-backend/billing', 'polar'],
+    ['setupBilling', 'nuxt-backend/billing', 'backend'],
   ])('fails when a backend file calls %s without the mount it reads', async (helper, from, mount) => {
     write('convex.config.ts', withoutMount(CONFIG, mount))
     write('http.ts', HTTP)
@@ -150,12 +150,12 @@ describe('convex-config of an app\'s own', () => {
 
   it('keeps a comment on the line it annotates', async () => {
     write('convex.config.ts', withoutMount(CONFIG, 'shardedCounter')
-      .replace('app.use(polar)', 'app.use(polar) // counts')
+      .replace('app.use(persistentTextStreaming)', 'app.use(persistentTextStreaming) // counts')
       .replace('import workpool from \'@convex-dev/workpool/convex.config\'', 'import workpool from \'@convex-dev/workpool/convex.config\' // counts'))
     write('http.ts', HTTP)
     await fixConvexConfig(root)
     const fixed = read('convex.config.ts')
-    expect(fixed).toContain('app.use(polar) // counts\napp.use(shardedCounter)\n')
+    expect(fixed).toContain('app.use(persistentTextStreaming) // counts\napp.use(shardedCounter)\n')
     expect(fixed).toContain('import workpool from \'@convex-dev/workpool/convex.config\' // counts\nimport shardedCounter from \'@convex-dev/sharded-counter/convex.config\'\n')
   })
 

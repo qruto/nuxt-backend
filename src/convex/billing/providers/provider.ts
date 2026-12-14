@@ -129,10 +129,15 @@ export interface ProviderPage<T> {
 }
 
 /** A product as the provider holds it, as far as `billing sync` and `billing check` compare it with the catalog. */
+/** The tag `billing sync` writes on every provider object it makes (`metadata.managedBy`): what tells the package's own objects from the merchant's. */
+export const MANAGED_BY = 'nuxt-backend'
+
 export interface ProviderProduct {
   id: string
   /** The catalog key the product carries in its metadata, `null` for one the catalog did not make. */
   key: string | null
+  /** Whether `billing sync` made it ({@link MANAGED_BY}), where the adapter reads the tag: Polar. */
+  managed?: boolean
   name: string
   archived: boolean
   /** `null` for a one-time product. */
@@ -240,6 +245,12 @@ export interface BillingProvider {
      * does not know is already gone.
      */
     deleteByEntity?: (entityId: string) => Promise<void>
+    /**
+     * Whether the provider knows a customer by its id: Polar
+     * `GET /v1/customers/{id}`, `false` on a 404. What `billing resync`
+     * checks a link 0.6's cache carried over with. Absent elsewhere.
+     */
+    known?: (customerId: string) => Promise<boolean>
   }
 
   /** A subscription as the provider holds it now: what the pipeline refetches. On Stripe the adapter reads its schedule with it, so `pendingChange` is whole. */

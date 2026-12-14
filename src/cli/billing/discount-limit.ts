@@ -1,13 +1,9 @@
-import { ServerList } from '@polar-sh/sdk/lib/config.js'
+import { POLAR_API_URLS } from './polar-api'
 import type { Environment } from './provider'
 
-// The one raw provider call the catalog's promotions make: a discount's
-// per-customer redemption limit (`max_redemptions_per_customer`). The live
-// API has it on create, update and read; the installed SDK (0.49) has no
-// trace of it, and its schemas strip unknown keys both ways, so `billing
-// sync` can neither send it nor read it back through the SDK. Every request
-// pins an API version that has the field. Moving to the 1.x SDK (UP2)
-// deletes this file: the SDK's own discount calls then carry the limit.
+// A discount's per-customer redemption limit (`max_redemptions_per_customer`),
+// read and set on its own: every request pins an API version that has the
+// field, which the discount calls of polar-api.ts do not pin.
 
 /** The API version the raw calls pin: one that has the per-customer limit. */
 export const DISCOUNT_LIMIT_API_VERSION = '2026-10'
@@ -20,12 +16,12 @@ export interface DiscountLimitTarget {
 
 /** The discount's own URL at the target: the provider's server for its environment. */
 function discountUrl({ environment }: DiscountLimitTarget, id: string): string {
-  return `${ServerList[environment]}/v1/discounts/${encodeURIComponent(id)}`
+  return `${POLAR_API_URLS[environment]}discounts/${encodeURIComponent(id)}`
 }
 
 /** One raw request, with the token and the pinned version. */
 async function request(target: DiscountLimitTarget, id: string, init: { method: 'GET' | 'PATCH', body?: unknown }): Promise<Record<string, unknown>> {
-  // fallow-ignore-next-line security-sink -- the billing provider's own API host for the environment (the SDK's ServerList); verified 2026-10-19
+  // fallow-ignore-next-line security-sink -- the billing provider's own API host for the environment (POLAR_API_URLS); verified 2026-10-19
   const response = await fetch(discountUrl(target, id), {
     method: init.method,
     headers: {
@@ -53,7 +49,7 @@ function limitOf(discount: Record<string, unknown>): number | null {
  * @internal
  */
 export async function readPerCustomerLimit(target: DiscountLimitTarget, id: string): Promise<number | null> {
-  // fallow-ignore-next-line security-sink -- the provider's own API host for the environment (the SDK's ServerList), and an id the provider listed; verified 2026-10-19
+  // fallow-ignore-next-line security-sink -- the provider's own API host for the environment (POLAR_API_URLS), and an id the provider listed; verified 2026-10-19
   return limitOf(await request(target, id, { method: 'GET' }))
 }
 
@@ -64,6 +60,6 @@ export async function readPerCustomerLimit(target: DiscountLimitTarget, id: stri
  * @internal
  */
 export async function writePerCustomerLimit(target: DiscountLimitTarget, id: string, limit: number | null): Promise<number | null> {
-  // fallow-ignore-next-line security-sink -- the provider's own API host for the environment (the SDK's ServerList), and an id the provider listed; verified 2026-10-19
+  // fallow-ignore-next-line security-sink -- the provider's own API host for the environment (POLAR_API_URLS), and an id the provider listed; verified 2026-10-19
   return limitOf(await request(target, id, { method: 'PATCH', body: { max_redemptions_per_customer: limit } }))
 }

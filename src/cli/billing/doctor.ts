@@ -1,23 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { Polar } from '@polar-sh/sdk'
-import { benefitsList } from '@polar-sh/sdk/funcs/benefitsList.js'
-import { checkoutLinksList } from '@polar-sh/sdk/funcs/checkoutLinksList.js'
-import { metersList } from '@polar-sh/sdk/funcs/metersList.js'
-import { metersQuantities } from '@polar-sh/sdk/funcs/metersQuantities.js'
-import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
-import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
 import { type BillingCatalog, type CatalogPlan, freePlanOf, packPricesByCurrency, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
-import { providerClientOptions } from '../../convex/billing/provider-client'
 import { finding, type PreflightFinding } from '../../findings'
 import { resolveFunctionsDir } from '../../functions-dir'
 import { scopedForeverDiscounts } from './discounts'
 import { loadGenerated } from './generated'
 import { giftablePlans } from './passes'
 import { missingOrganizationCurrency, organizationCurrencyProblem } from './plans'
-import { listAllPages, MANAGED_BY, type CatalogIds, type Environment } from './provider'
+import { benefitsList, checkoutLinksList, metersList, metersQuantities, organizationsListOrganizations, polarClient, productsList, type PolarClient } from './polar-api'
+import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import { listAllPages, type CatalogIds, type Environment } from './provider'
 
 // --- doctor: catalog ↔ provider cross-checks ---
 
@@ -115,7 +108,7 @@ function managedProductKey(key: string, interval: unknown, recurringInterval: un
  * fixed prices, its benefit count and the package's credit benefits it still
  * carries; and each one's catalog key by its id.
  */
-async function readManagedProducts(polar: Polar): Promise<{ productByKey: BillingOrganizationState['productByKey'], keyById: Map<string, string> }> {
+async function readManagedProducts(polar: PolarClient): Promise<{ productByKey: BillingOrganizationState['productByKey'], keyById: Map<string, string> }> {
   const productByKey: BillingOrganizationState['productByKey'] = {}
   const keyById = new Map<string, string>()
   for (const product of await listAllPages(page => productsList(polar, { metadata: { managedBy: MANAGED_BY }, limit: 100, page }))) {
@@ -149,7 +142,7 @@ async function readManagedProducts(polar: Polar): Promise<{ productByKey: Billin
  * keys they sell (an archived product sells nothing). `undefined` when the
  * links can't be read: a token without the checkout links scope.
  */
-async function readCheckoutLinks(polar: Polar, keyById: ReadonlyMap<string, string>): Promise<BillingOrganizationState['checkoutLinks']> {
+async function readCheckoutLinks(polar: PolarClient, keyById: ReadonlyMap<string, string>): Promise<BillingOrganizationState['checkoutLinks']> {
   try {
     const links = await listAllPages(page => checkoutLinksList(polar, { limit: 100, page }))
     return links.flatMap((link) => {
@@ -173,10 +166,10 @@ async function readCheckoutLinks(polar: Polar, keyById: ReadonlyMap<string, stri
  */
 export async function readBillingOrganizationState(
   options: { accessToken: string, environment: Environment },
-  client?: Polar,
+  client?: PolarClient,
 ): Promise<BillingOrganizationState | null> {
   try {
-    const polar = client ?? new Polar(providerClientOptions(options))
+    const polar = client ?? polarClient(options)
     // An organization access token scopes the list to its own organization.
     const organizations = await organizationsListOrganizations(polar, { limit: 1 })
     const organization = organizations.ok ? organizations.value?.result.items[0] : undefined
@@ -198,7 +191,7 @@ export async function readBillingOrganizationState(
       prorationBehavior: String(subscription.prorationBehavior),
       benefitRevocationGracePeriod: subscription.benefitRevocationGracePeriod,
       preventTrialAbuse: subscription.preventTrialAbuse,
-      customerEmailsOff: customerEmailsOff(organization.customerEmailSettings as unknown as Record<string, unknown> | undefined),
+      customerEmailsOff: customerEmailsOff(organization.customerEmailSettings),
       portal: { updatePlan: portal.subscription.updatePlan, pause: portal.subscription.pause ?? false },
       ...(typeof organization.defaultPresentmentCurrency === 'string' ? { defaultCurrency: organization.defaultPresentmentCurrency.toLowerCase() } : {}),
       benefitTypeByKey,
@@ -226,10 +219,10 @@ export async function readMeterUsage(
   options: { accessToken: string, environment: Environment },
   since: Readonly<Record<string, number>>,
   until: number,
-  client?: Polar,
+  client?: PolarClient,
 ): Promise<Record<string, MeterIngested> | null> {
   try {
-    const polar = client ?? new Polar(providerClientOptions(options))
+    const polar = client ?? polarClient(options)
     const meters = await listAllPages(page => metersList(polar, { limit: 100, page }))
     const ingested: Record<string, MeterIngested> = {}
     for (const meter of meters) {
@@ -465,51 +458,6 @@ function giftFindings(catalog: BillingCatalog, state: BillingOrganizationState):
   const trials = Object.entries(catalog.plans ?? {}).filter(([key, plan]) => plan.trial?.pass && !plan.retired && !giftable.some(([gifted]) => gifted === key)).map(([key, plan]): [string, CatalogPlan, readonly number[]] => [key, plan, []])
   const plans = [...giftable, ...trials]
   return plans.length > 0 ? [giftProductsFinding(plans, state)] : []
-}
-
-/**
- * A package as `require` resolves it: its directory and version, read off its
- * own manifest — through `<name>/package.json` where the package exports it,
- * else its entry point and up to the nearest manifest of that name. `null`
- * when it does not resolve.
- */
-function resolvePackage(require: NodeJS.Require, name: string): { dir: string, version: string } | null {
-  for (const request of [`${name}/package.json`, name]) {
-    try {
-      let dir = dirname(require.resolve(request))
-      while (dir !== dirname(dir)) {
-        const manifest = join(dir, 'package.json')
-        // Read, not required: a require is cached for the life of the process.
-        const parsed = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) as { name?: string, version?: string } : null
-        if (parsed?.name === name && parsed.version) return { dir, version: parsed.version }
-        dir = dirname(dir)
-      }
-    }
-    catch {
-      // Not resolvable this way (an exports map without it, no entry for require): try the next.
-    }
-  }
-  return null
-}
-
-/**
- * Whether the provider SDK the billing component runs on is the line it is
- * built on: `@convex-dev/polar` 0.9 needs the 0.x SDK, which 1.0 rewrote.
- * The SDK is resolved where the component resolves it (its peer, from the
- * component's own location, reached through the app or through
- * nuxt-backend), else from the app. No finding when it does not resolve.
- */
-export function providerSdkFindings(rootDir: string): PreflightFinding[] {
-  const requireFrom = (dir: string) => createRequire(join(dir, 'package.json'))
-  const app = requireFrom(rootDir)
-  const backend = resolvePackage(app, 'nuxt-backend')
-  const component = resolvePackage(app, '@convex-dev/polar') ?? (backend ? resolvePackage(requireFrom(backend.dir), '@convex-dev/polar') : null)
-  const sdk = resolvePackage(component ? requireFrom(component.dir) : app, '@polar-sh/sdk') ?? (component ? resolvePackage(app, '@polar-sh/sdk') : null)
-  if (!sdk) return []
-  const { version } = sdk
-  return [Number.parseInt(version, 10) >= 1
-    ? finding('billing-provider-sdk', 'warn', `The billing component (@convex-dev/polar 0.9) resolves @polar-sh/sdk ${version}, but it is built on the 0.x SDK, which 1.0 rewrote: checkout, the portal and webhook parsing break on it.`, 'Pin "@polar-sh/sdk": "^0.49.0" in package.json and reinstall, until nuxt-backend supports the 1.x SDK.')
-    : finding('billing-provider-sdk', 'pass', `The billing component resolves @polar-sh/sdk ${version}, the line it is built on.`)]
 }
 
 /**

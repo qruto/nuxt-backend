@@ -1,16 +1,11 @@
-import type { Polar } from '@polar-sh/sdk'
-import type { customFieldsCreate } from '@polar-sh/sdk/funcs/customFieldsCreate.js'
-import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
-import type { productsCreate } from '@polar-sh/sdk/funcs/productsCreate.js'
 import type { BillingCatalog, CatalogCustomField } from '../../convex/billing/catalog'
-import { MANAGED_BY, type SyncLogEntry } from './provider'
+import { organizationsListOrganizations, type CustomFieldCreate, type PolarClient, type ProductCreate } from './polar-api'
+import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import type { SyncLogEntry } from './provider'
 
 // A catalog entry against its provider object, for `billing sync`: the
 // currency and create payload it is created with, and what an existing
 // managed object no longer matches (drift).
-
-type ProductPrice = NonNullable<Parameters<typeof productsCreate>[1]['prices']>[number]
-type PriceCurrency = NonNullable<Extract<ProductPrice, { amountType: 'fixed' }>['priceCurrency']>
 
 /**
  * What an existing managed meter no longer matches in the catalog: its
@@ -68,7 +63,7 @@ function meterCycleDrift(existing: { meterInterval?: string | null }, wanted: { 
  */
 export function describeProductDrift(
   existing: { name?: string, prices?: Array<Record<string, unknown>>, meterInterval?: string | null },
-  wanted: Parameters<typeof productsCreate>[1],
+  wanted: ProductCreate,
 ): string | undefined {
   const parts: string[] = meterCycleDrift(existing, wanted as { meterInterval?: string | null })
   if (typeof existing.name === 'string' && existing.name !== wanted.name) {
@@ -124,7 +119,7 @@ export function existsOrDrift(
 }
 
 /** The organization's default presentment currency, lower-cased, or `undefined` when it cannot be read (a token without the organizations scope). */
-async function readOrganizationCurrency(client: Polar): Promise<string | undefined> {
+async function readOrganizationCurrency(client: PolarClient): Promise<string | undefined> {
   try {
     const organizations = await organizationsListOrganizations(client, { limit: 1 })
     const currency = organizations.ok ? organizations.value?.result.items[0]?.defaultPresentmentCurrency : undefined
@@ -143,8 +138,8 @@ async function readOrganizationCurrency(client: Polar): Promise<string | undefin
  * only when the organization cannot be read (a token without the
  * organizations scope): the log calls that out for a catalog that pins none.
  */
-export async function resolvePriceCurrency(catalog: BillingCatalog, client: Polar, log: SyncLogEntry[]): Promise<{ currency: PriceCurrency | undefined, organizationCurrency: string | undefined }> {
-  const pinned = catalog.currency ? catalog.currency.toLowerCase() as PriceCurrency : undefined
+export async function resolvePriceCurrency(catalog: BillingCatalog, client: PolarClient, log: SyncLogEntry[]): Promise<{ currency: string | undefined, organizationCurrency: string | undefined }> {
+  const pinned = catalog.currency ? catalog.currency.toLowerCase() : undefined
   if (!catalog.plans && !catalog.packs) return { currency: pinned, organizationCurrency: undefined }
   const organizationCurrency = await readOrganizationCurrency(client)
   if (pinned) return { currency: pinned, organizationCurrency }
@@ -153,7 +148,7 @@ export async function resolvePriceCurrency(catalog: BillingCatalog, client: Pola
     return { currency: undefined, organizationCurrency }
   }
   log.push({ action: 'exists', kind: 'currency', key: organizationCurrency, note: 'organization default — set `currency` in the catalog to pin one' })
-  return { currency: organizationCurrency as PriceCurrency, organizationCurrency }
+  return { currency: organizationCurrency, organizationCurrency }
 }
 
 /**
@@ -161,7 +156,7 @@ export async function resolvePriceCurrency(catalog: BillingCatalog, client: Pola
  * discriminated union — one member per field type — so the switch is what
  * makes `type` narrow rather than a cast.
  */
-export function customFieldCreatePayload(key: string, field: CatalogCustomField): Parameters<typeof customFieldsCreate>[1] {
+export function customFieldCreatePayload(key: string, field: CatalogCustomField): CustomFieldCreate {
   const base = {
     slug: field.slug ?? key,
     name: field.name ?? key,

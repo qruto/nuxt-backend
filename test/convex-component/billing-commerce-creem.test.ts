@@ -78,6 +78,8 @@ commerceSuite({
       if (call.path === 'subscriptions/search') {
         return json({ items: Object.values(state.subscriptions).filter(subscription => (subscription.customer as { id: string }).id === call.query.get('customer_id')), pagination: { next_page: null } })
       }
+      // Its paid orders: none the provider holds outside the tests that deliver them.
+      if (call.path === 'transactions/search') return json({ items: [], pagination: { next_page: null } })
       if (call.path === 'transactions') return state.objects[call.query.get('transaction_id') ?? ''] ? json(state.objects[call.query.get('transaction_id')!]) : undefined
       const [, id, action] = /^subscriptions\/([^/]+)\/(.+)$/.exec(call.path) ?? []
       const held = id ? state.subscriptions[id] : undefined

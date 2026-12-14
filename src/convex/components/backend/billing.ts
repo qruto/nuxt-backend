@@ -402,6 +402,34 @@ export const attachReleaseJob = mutation({
  * again, keeps what it would charge without a moment in which another
  * spend could take it.
  */
+/**
+ * Hand a reservation's credits back to the balance, all but `keep` of
+ * them: nothing when the entity or the reservation is gone. What
+ * {@link release} does, and the 0.7 migration of a 0.6 job's owed charge.
+ */
+export async function releaseReservation(ctx: MutationCtx, userId: string, externalId: string, keep?: number): Promise<void> {
+  const row = await entitlementOf(ctx, userId)
+  if (!row) return
+  const now = Date.now()
+  const pending = activePendings(row.pendingSpends, now)
+  const entry = pending.find(candidate => candidate.externalId === externalId)
+  if (!entry) return
+  const kept = Math.min(keep ?? 0, entry.amount)
+  const back = entry.amount - kept
+  const meters = row.meters.map(meter => meter.meterId === entry.meterId
+    ? {
+        ...meter,
+        balance: meter.balance + back,
+        consumedUnits: Math.max(0, meter.consumedUnits - back),
+      }
+    : meter)
+  await ctx.db.patch('billingEntitlements', row._id, {
+    meters,
+    pendingSpends: pending.flatMap(candidate => candidate.externalId !== externalId ? [candidate] : kept > 0 ? [{ ...candidate, amount: kept }] : []),
+    updatedAt: now,
+  })
+}
+
 export const release = mutation({
   args: {
     userId: v.string(),
@@ -412,26 +440,7 @@ export const release = mutation({
   returns: v.null(),
   handler: async (ctx, { userId, externalId, keep }) => {
     if (keep !== undefined) assertAmount(keep, 'release: `keep`', { orZero: true })
-    const row = await entitlementOf(ctx, userId)
-    if (!row) return null
-    const now = Date.now()
-    const pending = activePendings(row.pendingSpends, now)
-    const entry = pending.find(candidate => candidate.externalId === externalId)
-    if (!entry) return null
-    const kept = Math.min(keep ?? 0, entry.amount)
-    const back = entry.amount - kept
-    const meters = row.meters.map(meter => meter.meterId === entry.meterId
-      ? {
-          ...meter,
-          balance: meter.balance + back,
-          consumedUnits: Math.max(0, meter.consumedUnits - back),
-        }
-      : meter)
-    await ctx.db.patch('billingEntitlements', row._id, {
-      meters,
-      pendingSpends: pending.flatMap(candidate => candidate.externalId !== externalId ? [candidate] : kept > 0 ? [{ ...candidate, amount: kept }] : []),
-      updatedAt: now,
-    })
+    await releaseReservation(ctx, userId, externalId, keep)
     return null
   },
 })

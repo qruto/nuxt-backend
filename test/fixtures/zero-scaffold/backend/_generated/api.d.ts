@@ -56,6 +56,5 @@ export declare const components: {
   workflow: import("@convex-dev/workflow/_generated/component.js").ComponentApi<"workflow">;
   workpool: import("@convex-dev/workpool/_generated/component.js").ComponentApi<"workpool">;
   persistentTextStreaming: import("@convex-dev/persistent-text-streaming/_generated/component.js").ComponentApi<"persistentTextStreaming">;
-  polar: import("@convex-dev/polar/_generated/component.js").ComponentApi<"polar">;
   shardedCounter: import("@convex-dev/sharded-counter/_generated/component.js").ComponentApi<"shardedCounter">;
 };

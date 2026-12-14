@@ -629,7 +629,7 @@ describe('brand-neutral names', () => {
   it('the generated reference names no provider type: no identifier in code says Polar or Resend', () => {
     // Every signature, table cell and code block TypeDoc writes is code: an
     // identifier there with a provider in it is a type an app would have to
-    // name. Lower-case spellings are component keys (`components.polar`),
+    // name. Lower-case spellings are component keys (`components.resend`),
     // which the app's own `convex.config.ts` chooses.
     const pages = walk(GENERATED_REFERENCE, '.md')
     expect(pages.length).toBeGreaterThan(10)

@@ -1120,6 +1120,16 @@
     {
       "release": "0.7.0",
       "kind": "cli",
+      "from": "billing-provider-sdk",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the `doctor` finding is gone with the Polar SDK it checked: billing calls Polar over `fetch`",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
       "from": "billing-gift-twins",
       "to": null,
       "change": "removed",
