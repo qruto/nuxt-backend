@@ -4,8 +4,10 @@ import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderGenerated } from '../../src/cli/billing/generated'
+import { loadCommandTree } from '../../src/cli/contract'
 import { main } from '../../src/cli/main'
-import { collectStatus, formatCapabilities, terminalShowsColor, type StatusReport } from '../../src/diagnostics/status'
+import { diagnose } from '../../src/diagnostics/engine'
+import { formatCapabilities, terminalShowsColor, type StatusReport } from '../../src/diagnostics/status'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 import { runConvex } from '#hub/convex-cli'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
@@ -78,7 +80,7 @@ async function doctor(args: string[] = []): Promise<string[]> {
 
 /** Each capability's state, as `doctor` reads it and the developer MCP's `status` tool answers it. */
 async function capabilities(args: string[] = []): Promise<StatusReport> {
-  return await collectStatus(rootDir, { prod: args.includes('--prod') })
+  return (await diagnose(rootDir, { prod: args.includes('--prod') })).report
 }
 
 describe('the capabilities nuxt-backend doctor opens with', () => {
@@ -225,12 +227,15 @@ describe('the capabilities nuxt-backend doctor opens with', () => {
     expect(report.status).not.toBe('ok')
   })
 
-  it('keeps the deprecated `status` printing the same states, as one JSON document with --json', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-    await runCommand(main, { rawArgs: ['status', '--json', '--cwd', rootDir] })
-    const printed = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as StatusReport
-    expect(printed).toEqual(await capabilities())
-    expect(error.mock.calls.flat().join('\n')).toContain('`status` is deprecated')
+  it('prints the same states in doctor --json, where status --json printed them', async () => {
+    await runCommand(main, { rawArgs: ['doctor', '--json', '--cwd', rootDir] })
+    const printed = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { deployment: StatusReport['deployment'], data: { status: string, summary: string, capabilities: Array<Record<string, unknown>> } }
+    const report = await capabilities()
+    expect(printed.deployment).toEqual(report.deployment)
+    expect(printed.data.status).toBe(report.status)
+    expect(printed.data.capabilities.map(({ name, state, providers, missingEnv }) => ({ name, state, providers, missingEnv }))).toEqual(report.capabilities.map(({ name, state, providers, missingEnv }) => ({ name, state, providers, missingEnv })))
+    // `status` is gone: `doctor` absorbed it.
+    expect(Object.keys((await loadCommandTree(main)).subCommands!)).not.toContain('status')
   })
 
   it('refuses --prod with a deploy key for another deployment', async () => {

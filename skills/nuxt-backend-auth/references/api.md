@@ -126,7 +126,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|

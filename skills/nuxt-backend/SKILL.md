@@ -90,7 +90,7 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 | `npx nuxt-backend doctor` | Each capability as live, test, missing or failing, then checks env, codegen, routes, the function contract, webhooks, the catalog and agent files. `--fix` repairs what it can, `--prod` checks production, `--only <capability>` one capability |
 | `npx nuxt-backend env push` | Syncs `.env` and `.env.local` to the deployment |
 | `npx nuxt-backend billing sync` | Turns `backend/billing.catalog.ts` into products and `backend/billing.generated.ts` |
-| `npx nuxt-backend inbox [address]` | Prints the codes a dev deployment sent to a test address |
+| `npx nuxt-backend email inbox [address]` | Prints the codes a dev deployment sent to a test address |
 | `npx nuxt-backend mcp` | The MCP server `.mcp.json` runs: project state, docs, provider consoles; writes ask first |
 
 No command prompts. `--json` prints one JSON document (progress on stderr), exit code `1`

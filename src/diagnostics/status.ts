@@ -1,13 +1,8 @@
 import { styleText } from 'node:util'
-import { computeDeployment, readEnvFiles } from '../deployment'
 import { DEPLOYMENT_KIND_LABEL } from '../devtools/rpc-types'
-import { runDoctorChecks } from './engine'
-import { deploymentBackendEnvironment, deploymentEnvNames, type DeploymentTarget } from '../env-push'
-import { detectCapabilities, healthStatus, CAPABILITY_NAMES, capabilitySummary, type HealthStatus, type CapabilityDeployment, type CapabilityState, type CapabilityStatus, type CapabilitySwitch } from '../capabilities'
-import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
-import { readProductionPosture, type ProductionPosture } from '../cli/posture'
+import { CAPABILITY_NAMES, type CapabilityDeployment, type CapabilityState, type CapabilityStatus, type HealthStatus } from '../capabilities'
 
-/** Each capability's state: what `doctor` opens with, and what the developer MCP's `status` tool answers. */
+/** Each capability's state: what `doctor` opens with. */
 export interface StatusReport {
   /** The deployment checked: its kind, and its id when `.env.local` names it. */
   deployment: { kind: CapabilityDeployment, id?: string }
@@ -17,60 +12,6 @@ export interface StatusReport {
   capabilities: CapabilityStatus[]
   /** One line: how many capabilities are in each state. */
   summary: string
-}
-
-/** doctor's findings, and each capability's state read from them, from one run. */
-export interface Diagnosis {
-  findings: Awaited<ReturnType<typeof runDoctorChecks>>
-  report: StatusReport
-}
-
-/**
- * Run doctor's checks on the project in `rootDir` (production's with
- * `prod`) once, against the deployment's env names, read once, then detect
- * each capability over them. No probe of its own beyond the deployment's
- * `BACKEND_ENVIRONMENT`, read off it where it sets one; under `--prod` it
- * comes from production's posture, which doctor's checks read with it (and
- * the live site with it), once. `deployedNames` are the deployment's env
- * names when the caller read them already (`doctor --fix`).
- */
-export async function diagnose(rootDir: string, { prod, deployedNames: read }: { prod: boolean, deployedNames?: string[] | null }): Promise<Diagnosis> {
-  const env = { ...readEnvFiles(rootDir), ...process.env } as Record<string, string | undefined>
-  const deployedNames = read !== undefined ? read : await deploymentEnvNames(rootDir, { prod })
-  const posture = prod && deployedNames ? readProductionPosture(rootDir, deployedNames, () => true) : null
-  const [findings, switches] = await Promise.all([
-    runDoctorChecks(rootDir, { prod, deployedNames, ...posture ? { posture } : {} }),
-    posture ? posture.then(switchesOf) : readSwitches(rootDir, { prod }, deployedNames ?? []),
-  ])
-  const local = computeDeployment(rootDir, env)
-  const deployment: StatusReport['deployment'] = prod ? { kind: 'production' } : { kind: local.kind, ...(local.id ? { id: local.id } : {}) }
-  // The app reports errors once the SDK is wired: installed, with a DSN.
-  // Under --prod the env here is not production's: the app's side is unknown.
-  const app = { monitoring: !prod && Boolean(appMonitoringDsn(env)) && monitoringSdkInstalled(rootDir) }
-  const capabilities = detectCapabilities({ env, deployed: deployedNames ? new Set(deployedNames) : null, switches, deployment: deployment.kind, findings, prod, app })
-  const states = capabilities.map(capability => capability.state)
-  return { findings, report: { deployment, status: healthStatus(states), capabilities, summary: capabilitySummary(states) } }
-}
-
-/** Every capability's state, with doctor's checks run for it: what the developer MCP's `status` tool answers. */
-export async function collectStatus(rootDir: string, { prod }: { prod: boolean }): Promise<StatusReport> {
-  return (await diagnose(rootDir, { prod })).report
-}
-
-/** The switch production's posture read, as detection takes it: one unset or unread is left out. */
-function switchesOf(posture: ProductionPosture): Partial<Record<CapabilitySwitch, string>> {
-  const { environment } = posture
-  return environment === 'unset' || environment === 'unread' ? {} : { BACKEND_ENVIRONMENT: environment }
-}
-
-/**
- * The switch the deployment sets, with the value it was read as. One that
- * could not be read is left out, so detection takes its safe mode.
- */
-async function readSwitches(rootDir: string, target: DeploymentTarget, names: readonly string[]): Promise<Partial<Record<CapabilitySwitch, string>>> {
-  if (!names.includes('BACKEND_ENVIRONMENT')) return {}
-  const environment = await deploymentBackendEnvironment(rootDir, target)
-  return environment === null ? {} : { BACKEND_ENVIRONMENT: environment }
 }
 
 /** Each state's light: on, half lit, off, and the failure mark doctor prints. */

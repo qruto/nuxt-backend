@@ -237,17 +237,18 @@
     // bigger function fails the build.
     "thresholdOverrides": [
       {
-        "files": ["src/cli/main.ts"],
+        "files": ["src/cli/doctor.ts"],
         "functions": ["run"],
-        "maxCyclomatic": 36,
-        "maxCognitive": 74,
-        "reason": "`doctor` — one command, one report: every finding collector runs in sequence and formats into the same table. Splitting per finding group is the planned refactor; until then the shape is the report's."
+        "maxCyclomatic": 17,
+        "maxCognitive": 16,
+        "reason": "`doctor` — the engine runs the checks and the repairs; what is left is the command's own flags: a refusal, `--fix` or its dry run, and `--json` or the terminal. Each flag is one branch."
       },
       {
-        "files": ["src/cli/main.ts"],
-        "functions": ["reportEnvPush"],
-        "maxCognitive": 23,
-        "reason": "Renders one env-push plan in both json and text with per-outcome wording; a decision table, not a flow."
+        "files": ["src/cli/env.ts"],
+        "functions": ["run"],
+        "maxCyclomatic": 21,
+        "maxCognitive": 25,
+        "reason": "`env push` — one target among dev, production, a preview and the project defaults, each refused on its own terms before anything is written: the branching is the targets' contract."
       },
       {
         "files": ["src/cli/billing/sync.ts"],

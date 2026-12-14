@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand, type ArgsDef, type CommandDef } from 'citty'
 import { main } from '../../src/cli/main'
-import { COMMAND_CONTRACTS, describeSideEffects } from '../../src/cli/contract'
+import { COMMAND_CONTRACTS, describeSideEffects, loadCommandTree } from '../../src/cli/contract'
 import { aheadOfCode, contentFile } from '../docs/helpers'
 
 // Every command keeps a contract with whoever runs it — a coding agent above
@@ -19,6 +19,9 @@ function commands(command: CommandDef, path: string[] = []): Array<[string, Comm
   return Object.entries(subCommands).flatMap(([name, sub]) => commands(sub, [...path, name]))
 }
 
+/** The CLI with every subcommand loaded: each registers its contract as it loads. */
+const cli = await loadCommandTree(main)
+
 const page = readFileSync(new URL('../../website/content/docs/10.reference/09.cli/index.md', import.meta.url), 'utf8')
 
 /** The page's section for a command, up to the next one. */
@@ -29,18 +32,32 @@ function section(path: string): string {
   return page.slice(start, next === -1 ? undefined : next)
 }
 
-describe('the command contracts', () => {
-  it('cover every command', () => {
-    expect(commands(main).map(([path]) => path).sort()).toEqual([...COMMAND_CONTRACTS.keys()].sort())
+describe('the command tree', () => {
+  it('loads each subcommand only when it runs', () => {
+    const subCommands = main.subCommands as Record<string, unknown>
+    for (const [name, sub] of Object.entries(subCommands)) expect(typeof sub, name).toBe('function')
+    expect(readFileSync(new URL('../../src/cli/main.ts', import.meta.url), 'utf8')).not.toMatch(/^import .* from '\.\//m)
   })
 
-  it.each(commands(main))('%s ends its --help description with what it may change', (path, command) => {
+  it('has doctor absorb status, and email take inbox', () => {
+    expect(Object.keys(cli.subCommands as object)).not.toContain('status')
+    expect(Object.keys(cli.subCommands as object)).not.toContain('inbox')
+    expect(Object.keys((cli.subCommands as Record<string, CommandDef>).email!.subCommands as object)).toEqual(['sync', 'inbox'])
+  })
+})
+
+describe('the command contracts', () => {
+  it('cover every command', () => {
+    expect(commands(cli).map(([path]) => path).sort()).toEqual([...COMMAND_CONTRACTS.keys()].sort())
+  })
+
+  it.each(commands(cli))('%s ends its --help description with what it may change', (path, command) => {
     const contract = COMMAND_CONTRACTS.get(path)!
     expect((command.meta as { description: string }).description.endsWith(`[${describeSideEffects(contract)}]`)).toBe(true)
   })
 
   // Not while the CLI page describes the next release's commands: its lane restates each contract.
-  it.skipIf(aheadOfCode(contentFile('/docs/reference/cli'))).each(commands(main))('%s is stated on the CLI page: side effects, --json, every exit code and every flag', (path, command) => {
+  it.skipIf(aheadOfCode(contentFile('/docs/reference/cli'))).each(commands(cli))('%s is stated on the CLI page: side effects, --json, every exit code and every flag', (path, command) => {
     const text = section(path)
     const contract = COMMAND_CONTRACTS.get(path)!
     expect(text).toContain('**Side effects:**')
@@ -58,7 +75,7 @@ describe('the command contracts', () => {
   it('names what a flag changes instead', () => {
     expect(describeSideEffects(COMMAND_CONTRACTS.get('doctor')!)).toBe('reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod: writes project files, writes production, writes provider accounts')
     expect(describeSideEffects(COMMAND_CONTRACTS.get('env push')!)).toContain('--defaults: writes project env defaults')
-    expect(describeSideEffects(COMMAND_CONTRACTS.get('inbox')!)).toBe('reads only')
+    expect(describeSideEffects(COMMAND_CONTRACTS.get('email inbox')!)).toBe('reads only')
   })
 })
 

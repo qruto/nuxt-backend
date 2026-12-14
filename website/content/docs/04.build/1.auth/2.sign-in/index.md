@@ -288,7 +288,7 @@ import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 
 const latestCode = (address: string) =>
-  JSON.parse(execFileSync('npx', ['nuxt-backend', 'inbox', address, '--json'], { encoding: 'utf8' })).code
+  JSON.parse(execFileSync('npx', ['nuxt-backend', 'email', 'inbox', address, '--json'], { encoding: 'utf8' })).code
 
 test('signs in with a code', async ({ page }) => {
   const address = `delivered+e2e-${Date.now()}@resend.dev`

@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { main } from '../../src/cli/main.ts'
-import { COMMAND_CONTRACTS, describeSideEffects } from '../../src/cli/contract.ts'
+import { COMMAND_CONTRACTS, describeSideEffects, loadCommandTree } from '../../src/cli/contract.ts'
 import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { CAPABILITY_NAMES } from '../../src/capabilities/index.ts'
 import { PROPER_NOUNS } from '../docs-style.mjs'
@@ -17,8 +17,11 @@ import { root } from './source.mjs'
 
 // --- Command contracts -------------------------------------------------------
 
+/** The CLI with every subcommand loaded, so each one has registered its contract. */
+export const CLI = await loadCommandTree(main)
+
 /** Every command of the CLI by its path (`env push`), however deep. */
-export function commandPaths(command = main, path = []) {
+export function commandPaths(command = CLI, path = []) {
   const subCommands = command.subCommands ?? {}
   if (Object.keys(subCommands).length === 0) return [path.join(' ')]
   return Object.entries(subCommands).flatMap(([name, sub]) => commandPaths(sub, [...path, name]))
@@ -750,11 +753,17 @@ export function diagnostics() {
   }))
 }
 
-/** The report's fields, from its published JSON Schema. */
+/** The envelope's fields, `data` and its lists included, from its published JSON Schema. */
 export function reportSchema() {
   const schema = JSON.parse(readFileSync(join(root, 'website/public/schemas/doctor.json'), 'utf8'))
   const rows = (properties, prefix) => Object.entries(properties).map(([name, property]) => [code(`${prefix}${name}`), property.description])
-  return table(['Field', 'What it is'], [...rows(schema.properties, ''), ...rows(schema.$defs.finding.properties, 'findings[].')])
+  return table(['Field', 'What it is'], [
+    ...rows(schema.properties, ''),
+    ...rows(schema.$defs.data.properties, 'data.'),
+    ...rows(schema.$defs.capability.properties, 'data.capabilities[].'),
+    ...rows(schema.$defs.finding.properties, 'data.findings[].'),
+    ...rows(schema.$defs.error.properties, 'errors[].'),
+  ])
 }
 
 /** The finding ids as the docs route table spells them, one per line, for its `/d/<id>` short links. */

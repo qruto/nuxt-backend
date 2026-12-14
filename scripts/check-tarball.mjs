@@ -186,7 +186,7 @@ try {
   // written. The backend's health route reaches beyond `dist/convex` into
   // the layer and env registries the Convex build emits beside it
   // (scripts/build-convex-component.mjs), so those are held to it too.
-  for (const file of files.filter(f => /^package\/dist\/(?:(?:convex|capabilities|devtools|findings)\/.+|env-registry)\.js$/.test(f))) {
+  for (const file of files.filter(f => /^package\/dist\/(?:(?:convex|capabilities|devtools|diagnostics\/findings)\/.+|env-registry)\.js$/.test(f))) {
     const code = readFileSync(join(extracted, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     for (const [, specifier] of code.matchAll(/(?:\bfrom|\bimport\s*\(|\bimport)\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
       if (!files.includes(join(dirname(file), specifier).split('\\').join('/'))) problems.push(`${file.slice('package/'.length)} imports ${specifier}, which the tarball does not carry as written (Node loads no other)`)

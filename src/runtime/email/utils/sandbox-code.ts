@@ -19,7 +19,7 @@ function visibleText(html: string | undefined): string | undefined {
 
 /**
  * The first six-digit code in a sandbox message: its text, then its subject,
- * then its visible HTML text. Shared by `useSandboxInbox` and `nuxt-backend inbox`.
+ * then its visible HTML text. Shared by `useSandboxInbox` and `nuxt-backend email inbox`.
  */
 export function findCode(message: { subject: string, text?: string, html?: string } | undefined): string | undefined {
   if (!message) return undefined

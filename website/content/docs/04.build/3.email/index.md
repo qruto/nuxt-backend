@@ -21,7 +21,7 @@ Two [capabilities](/docs/start/concepts/capabilities) do the work:
 - **`email`**, powered by Resend, nested inside the `backend` component. Every message renders in one branded layout, in its reader's language, and is tracked until it is delivered or bounces. Topics, broadcasts, automations, receiving and Inboxes are Resend's own; the package adds the code around them.
 - **`notifications`**, the package's own component in your deployment. It turns what happens in the backend into an in-app inbox, an email or a web push notification, on the channels each person allows.
 
-Start in three steps: put a Resend key in `.env.local` as `EMAIL_API_KEY` and run `npx nuxt-backend env push`, [send one email](/docs/build/email/sending#check-it-works) to `delivered@resend.dev`, and read it back with `npx nuxt-backend inbox`.
+Start in three steps: put a Resend key in `.env.local` as `EMAIL_API_KEY` and run `npx nuxt-backend env push`, [send one email](/docs/build/email/sending#check-it-works) to `delivered@resend.dev`, and read it back with `npx nuxt-backend email inbox`.
 
 In development, email runs on Resend's test addresses, which send real delivery events, and the [dev inbox](/docs/develop/dev-inbox) reads them back. Without a key, sign-in codes print in your terminal ([Develop on real sandboxes](/docs/develop/sandboxes#email-on-resends-test-addresses)).
 

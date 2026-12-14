@@ -8,7 +8,7 @@ const address = `delivered+e2e-${Date.now()}@resend.dev`
 
 /** The latest sign-in code the address received, read from the dev inbox as JSON. */
 function latestCode(to: string): string | null {
-  return JSON.parse(execFileSync('npx', ['nuxt-backend', 'inbox', to, '--json'], { encoding: 'utf8' })).code
+  return JSON.parse(execFileSync('npx', ['nuxt-backend', 'email', 'inbox', to, '--json'], { encoding: 'utf8' })).code
 }
 
 test('sign in, buy credits and draw a strip', async ({ page }) => {

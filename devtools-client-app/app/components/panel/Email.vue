@@ -244,7 +244,7 @@ const lookupSignal = computed<Signal>(() => {
           <span
             v-if="sent"
             class="op65"
-          >{{ sent.status === 'sent' ? `Sent to ${sent.to}${sent.emailId ? ` (${sent.emailId})` : ''}: read it with npx nuxt-backend inbox, or in the provider's dashboard.` : sent.reason }}</span>
+          >{{ sent.status === 'sent' ? `Sent to ${sent.to}${sent.emailId ? ` (${sent.emailId})` : ''}: read it with npx nuxt-backend email inbox, or in the provider's dashboard.` : sent.reason }}</span>
         </div>
       </template>
     </template>

@@ -1,0 +1,63 @@
+import { firstAdministratorOnFix } from '../cli/admin'
+import { askOnTerminal } from '../cli/ask'
+import { fixProviderSettings, syncEmailOnFix } from '../cli/provider-fix'
+import { repairProjectFiles } from '../cli/repair'
+import { envPushLines, runEnvPush } from '../env-push'
+import type { Repair } from './types'
+
+// What `doctor --fix` repairs, each a check's `fix`, in the order a run
+// makes them: the files first, then the env the rest reads, then what needs
+// the deployment's own answers.
+
+/** The managed files, `config.generated.ts` and the mounts, as `init` writes them. */
+export const REPAIR_FILES: Repair = {
+  name: 'project files',
+  run: async ({ rootDir, print }) => {
+    await repairProjectFiles(rootDir, print)
+  },
+}
+
+/** The env, as `env push` syncs it: what the checks after it read, so it hands them the names it set. */
+export const PUSH_DEPLOYMENT_ENV: Repair = {
+  name: 'env push',
+  run: async ({ rootDir, prod, print }) => {
+    const run = await runEnvPush(rootDir, { prod })
+    if (!run) {
+      print('[nuxt-backend] doctor --fix: no deployment reachable — env not pushed.')
+      return { deployedNames: null }
+    }
+    print(`[nuxt-backend] doctor --fix: env push → ${run.deployment ?? 'deployment'}`)
+    for (const line of envPushLines(run, { dryRun: false })) print(line)
+    const set = run.results.filter(result => result.outcome === 'set').map(result => result.action.name)
+    return { deployedNames: [...new Set([...run.deployedNames, ...set])] }
+  },
+}
+
+/** The first administrator, when the deployment has none: asked only of a person at a terminal, and a script is told how. */
+export const FIRST_ADMINISTRATOR: Repair = {
+  name: 'first administrator',
+  run: async ({ rootDir, prod, interactive, print }) => {
+    await firstAdministratorOnFix(rootDir, { prod, interactive, ask: askOnTerminal, print })
+  },
+}
+
+/** The email topics, the accounts' segment and the webhook's events, as `email sync` makes them: planned, then made once confirmed. */
+export const SYNC_EMAIL: Repair = {
+  name: 'email sync',
+  run: async ({ rootDir, prod, confirm, print }) => {
+    print('[nuxt-backend] doctor --fix: email sync')
+    return await syncEmailOnFix(rootDir, { prod, confirm, print }) === 'failed' ? { failed: true } : undefined
+  },
+}
+
+/** The settings the billing findings recommend, and both providers' webhook endpoints: each change confirmed first. */
+export const PROVIDER_SETTINGS: Repair = {
+  name: 'provider settings',
+  run: async ({ rootDir, prod, confirm, print, wants }) => {
+    print('[nuxt-backend] doctor --fix: provider settings')
+    await fixProviderSettings(rootDir, { prod, confirm, print, billing: wants('billing'), email: wants('email') })
+  },
+}
+
+/** Every repair, in the order a run makes them. */
+export const REPAIRS: readonly Repair[] = [REPAIR_FILES, PUSH_DEPLOYMENT_ENV, FIRST_ADMINISTRATOR, SYNC_EMAIL, PROVIDER_SETTINGS]

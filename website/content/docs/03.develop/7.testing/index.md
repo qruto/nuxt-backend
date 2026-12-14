@@ -15,7 +15,7 @@ navigation:
 Test each change at the lowest level that can catch its bug. Most tests run with no deployment and no provider, in milliseconds. A few drive the real app on the providers' test modes.
 
 - **What powers it natively:** Vitest, Convex's `convex-test`, `@nuxt/test-utils`, Playwright, and the providers' test modes: Resend's test addresses and Polar's sandbox.
-- **What the package adds:** `nuxt-backend/test` signs callers in for `convex-test`, `nuxt-backend/test-utils` puts a mock backend under your pages, and `npx nuxt-backend inbox --json` hands an end-to-end test its sign-in code.
+- **What the package adds:** `nuxt-backend/test` signs callers in for `convex-test`, `nuxt-backend/test-utils` puts a mock backend under your pages, and `npx nuxt-backend email inbox --json` hands an end-to-end test its sign-in code.
 
 ## Pick the level
 

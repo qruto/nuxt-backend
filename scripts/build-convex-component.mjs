@@ -83,7 +83,7 @@ catch (error) {
 // The files emitted outside dist/convex: the build's include reaches them
 // only through imports, so they are the ones beside dist/convex here.
 dropMaps([
-  ...['analyze', 'capabilities', 'devtools', 'findings'].flatMap(dir => filesUnder(join(dist, dir))),
+  ...['analyze', 'capabilities', 'devtools', join('diagnostics', 'findings')].flatMap(dir => filesUnder(join(dist, dir))),
   ...['env-registry.js', 'env-registry.d.ts', 'env-registry.js.map', 'env-registry.d.ts.map'].map(file => join(dist, file)).filter(file => existsSync(file)),
 ], { declarations: true })
 

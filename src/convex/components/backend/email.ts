@@ -417,7 +417,7 @@ const inboxCache = createSandboxInboxCache()
  * emails and a retrieval of the newest one's body, and the answer is shared
  * for five seconds by everyone who asks for the address.
  * Exposed to the app as `components.backend.email.inbox`, and to the CLI as
- * `nuxt-backend inbox`; the app decides whether to publish it
+ * `nuxt-backend email inbox`; the app decides whether to publish it
  * (`setupEmail(…).api.getSandboxInbox`).
  */
 export const inbox = action({

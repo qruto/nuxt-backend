@@ -3039,6 +3039,122 @@
     },
     {
       "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend status",
+      "to": "npx nuxt-backend doctor",
+      "change": "removed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "`doctor` prints each capability's state above its findings",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "*.md"
+      ],
+      "match": "nuxt-backend status\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend status --json",
+      "to": "npx nuxt-backend doctor --json",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the capabilities are `data.capabilities` of the envelope `doctor --json` prints, and `status` is `data.status`",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "match": "nuxt-backend status --json",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend inbox",
+      "to": "npx nuxt-backend email inbox",
+      "change": "renamed",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "scope": [
+        "package.json",
+        "tests/**",
+        "test/**",
+        "*.md"
+      ],
+      "match": "nuxt-backend inbox\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend doctor --json",
+      "to": "npx nuxt-backend doctor --json",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "the report is the envelope's `data`, which gains `project` (the versions), `status` and `capabilities` beside `findings` and `summary`; each finding gains `fixable`, a failing one is in `errors` too, and `$schema` becomes the envelope's `schema`",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "match": "nuxt-backend doctor[^\\n]*--json",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend doctor --fix",
+      "to": "npx nuxt-backend doctor --fix",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "without a TTY, in CI or under a coding agent `--yes` is implied on the dev deployment, so the provider changes and `email sync` are applied where 0.6 listed and skipped them; production still takes them only with `--yes`, and `--only` makes only the repairs of the capabilities it names",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "match": "nuxt-backend doctor[^\\n]*--fix",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "fixHint",
+      "to": "fix",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, and on an entry of the envelope's `errors`: one command to run, or `null`",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "match": "\\bfixHint\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "docsUrl",
+      "to": "docs",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, and on an entry of the envelope's `errors`: the page that explains it",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "match": "\\bdocsUrl\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
       "kind": "export",
       "from": "AuthProvider",
       "to": null,

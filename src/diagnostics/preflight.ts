@@ -16,7 +16,8 @@
  */
 import { localSiteUrl } from '../deployment'
 import { OPTIONAL_DEPLOYMENT_ENV } from '../env-registry'
-import { DOCTOR_SCHEMA_URL, finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './findings'
+import type { Check } from './types'
 
 export type { PreflightFinding } from './findings'
 export { OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from '../env-registry'
@@ -163,15 +164,38 @@ function optionalGateFinding(gate: (typeof OPTIONAL_GATES)[number], env: Preflig
     : finding(gate.id, 'warn', `${gate.name} is not set (optional): ${OPTIONAL_DEPLOYMENT_ENV[gate.name]}.`, gate.fixHint)
 }
 
-export function collectPreflightFindings({ env, siteUrlConfigured, deployedNames }: PreflightInput): PreflightFinding[] {
-  const onDeployment: OnDeployment = name => env[name] === undefined && deployedNames?.has(name) === true
-  const findings: PreflightFinding[] = [
-    backendSiteUrlFinding(siteUrlConfigured, env),
-    authSecretFinding(env.AUTH_SECRET, onDeployment),
-    siteUrlFinding(localSiteUrl(env), onDeployment),
-    ...OPTIONAL_GATES.map(gate => optionalGateFinding(gate, env, onDeployment)),
-  ]
-  return findings
+/** A check whose findings the env alone answers, which the dev server runs too: synchronous, and reading nothing else. */
+export type PreflightCheck = Omit<Check<PreflightInput>, 'run'> & { run: (input: PreflightInput) => PreflightFinding[] }
+
+/** Each optional gate of one capability, as findings. */
+function gateFindings(prefix: 'email-' | 'billing-', { env, deployedNames }: PreflightInput): PreflightFinding[] {
+  const onDeployment = deploymentSide(env, deployedNames)
+  return OPTIONAL_GATES.filter(gate => gate.id.startsWith(prefix)).map(gate => optionalGateFinding(gate, env, onDeployment))
+}
+
+/** Whether a name is set on the deployment and not visible here. */
+function deploymentSide(env: PreflightInput['env'], deployedNames: ReadonlySet<string> | undefined): OnDeployment {
+  return name => env[name] === undefined && deployedNames?.has(name) === true
+}
+
+/** The env checks, per capability: what the dev server says at startup, and `doctor` opens its checks with. */
+export const PREFLIGHT_CHECKS: readonly PreflightCheck[] = [
+  { id: 'data.backend-url', capability: 'data', run: ({ env, siteUrlConfigured }) => [backendSiteUrlFinding(siteUrlConfigured, env)] },
+  {
+    id: 'auth.env',
+    capability: 'auth',
+    run: ({ env, deployedNames }) => {
+      const onDeployment = deploymentSide(env, deployedNames)
+      return [authSecretFinding(env.AUTH_SECRET, onDeployment), siteUrlFinding(localSiteUrl(env), onDeployment)]
+    },
+  },
+  { id: 'email.env', capability: 'email', run: input => gateFindings('email-', input) },
+  { id: 'billing.env', capability: 'billing', run: input => gateFindings('billing-', input) },
+]
+
+/** The dev preflight: every env check's findings, in order. */
+export function collectPreflightFindings(input: PreflightInput): PreflightFinding[] {
+  return PREFLIGHT_CHECKS.flatMap(check => check.run(input))
 }
 
 /** Whether `value` parses as an absolute http(s) URL. */
@@ -183,14 +207,6 @@ export function isHttpUrl(value: string): boolean {
   catch {
     return false
   }
-}
-
-/**
- * What `nuxt-backend doctor --json` prints, and the DevTools panel copies:
- * the findings, their summary, and the schema that describes them.
- */
-export function doctorReport<F extends Pick<PreflightFinding, 'id' | 'status'>>(findings: F[]): { $schema: string, findings: F[], summary: string } {
-  return { $schema: DOCTOR_SCHEMA_URL, findings, summary: formatPreflightSummary(findings) }
 }
 
 /** One line under the findings: `6 checks ✓` when all pass, `2 findings: auth-secret, site-url` when not, `no checks ran` for none. */

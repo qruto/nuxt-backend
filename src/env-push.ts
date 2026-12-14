@@ -651,3 +651,14 @@ export function writeLocalEnv(rootDir: string, values: Readonly<Record<string, s
     : [...lines.slice(0, platform), block, ...lines.slice(platform)].join('\n')
   writeFileSync(path, next)
 }
+
+/** An env-push run as the table `env push` and `doctor --fix` print: a line per name, values never printed, then what is missing. */
+export function envPushLines(run: EnvPushRunResult, { dryRun }: { dryRun: boolean }): string[] {
+  const label = { set: dryRun ? 'would set' : 'set', planned: 'would set', skipped: '·', failed: '✗' } as const
+  const lines = run.results.map(({ action, outcome, error }) => {
+    const verb = action.action === 'skip' ? 'skipped' : action.action === 'unset' ? 'unset' : action.action === 'missing' ? 'MISSING' : label[outcome]
+    return `  ${verb.padEnd(9)} ${action.name.padEnd(24)} ${error ?? action.detail}`
+  })
+  if (run.missingRequired.length > 0) lines.push(`\nRequired env missing: ${run.missingRequired.join(', ')} — see the line above for where each comes from, then push again.`)
+  return lines
+}

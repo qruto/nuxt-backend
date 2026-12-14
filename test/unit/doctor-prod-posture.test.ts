@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { main } from '../../src/cli/main'
-import { collectStatus } from '../../src/diagnostics/status'
+import { diagnose } from '../../src/diagnostics/engine'
 import type { EmailPosture } from '../../src/convex/email/posture'
 import { runConvex } from '#hub/convex-cli'
 
@@ -102,8 +102,8 @@ afterEach(() => {
 
 async function doctor(args: string[] = []) {
   await runCommand(main, { rawArgs: ['doctor', '--json', '--prod', ...args, '--cwd', rootDir] })
-  const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, capability: string, status: string, message: string, fixHint: string }> }
-  return Object.fromEntries(report.findings.map(finding => [finding.id, finding]))
+  const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, capability: string, status: string, message: string, fix: string }> } }
+  return Object.fromEntries(report.data.findings.map(finding => [finding.id, finding]))
 }
 
 const gets = () => vi.mocked(runConvex).mock.calls.map(([, args]) => args).filter(args => args[0] === 'env' && args[1] === 'get')
@@ -158,7 +158,8 @@ describe('production\'s environment and sender', () => {
 
   it('reads the dev deployment\'s switches outside --prod no more than before', async () => {
     await runCommand(main, { rawArgs: ['doctor', '--json', '--cwd', rootDir] })
-    expect(gets()).toEqual([])
+    // The one value read is the one the capability states read: the deployment's kind, once.
+    expect(gets().map(args => args.at(-1))).toEqual(['BACKEND_ENVIRONMENT'])
     expect(vi.mocked(runConvex).mock.calls.some(([, args]) => args.includes('posture:email'))).toBe(false)
     expect(site.asked).toEqual([])
   })
@@ -246,7 +247,7 @@ describe('production\'s site', () => {
     const findings = await doctor(['--only', 'monitoring'])
     expect(findings['monitoring-uptime']).toMatchObject({ status: 'pass', capability: 'monitoring', message: expect.stringContaining('Not checked') })
     expect(findings['monitoring-uptime']!.message).toContain(`${PUBLIC}/api/backend/health`)
-    expect(findings['monitoring-uptime']!.fixHint).toContain('Add Monitor, Uptime')
+    expect(findings['monitoring-uptime']!.fix).toContain('Add Monitor, Uptime')
     vi.mocked(console.log).mockClear()
     // A health endpoint that is not served is monitoring-health's to fix: no uptime finding beside it.
     site.health = false
@@ -263,7 +264,7 @@ describe('production\'s site', () => {
 
   it('shows the same in production\'s capabilities', async () => {
     site.open = true
-    const report = await collectStatus(rootDir, { prod: true })
+    const report = (await diagnose(rootDir, { prod: true })).report
     expect(report.capabilities.find(capability => capability.name === 'monitoring')).toMatchObject({ state: 'failing', top: { id: 'monitoring-health', status: 'fail' } })
     expect(report.status).toBe('failing')
   })
@@ -346,9 +347,9 @@ describe('billing\'s launch on production', () => {
     const findings = await doctor(['--only', 'billing'])
     expect(findings['billing-launch']).toMatchObject({ status: 'warn', capability: 'billing', message: expect.stringContaining('holds no BILLING_ACCESS_TOKEN') })
     expect(findings['billing-launch']!.message).toContain('Plans open soon')
-    expect(findings['billing-launch']!.fixHint).toContain('env push --prod')
-    expect(findings['billing-launch']!.fixHint).toContain('billing sync --env production')
-    expect(findings['billing-launch']!.fixHint).toContain('npx convex run --prod backend:startFreePlan')
+    expect(findings['billing-launch']!.fix).toContain('env push --prod')
+    expect(findings['billing-launch']!.fix).toContain('billing sync --env production')
+    expect(findings['billing-launch']!.fix).toContain('npx convex run --prod backend:startFreePlan')
     for (const id of ['deployment-billing-access-token', 'deployment-billing-webhook-secret', 'billing-access']) {
       expect(findings[id], id).toMatchObject({ status: 'warn', message: expect.stringContaining('billing is not launched yet') })
     }
@@ -361,7 +362,7 @@ describe('billing\'s launch on production', () => {
     catalog('{}')
     const findings = await doctor(['--only', 'billing'])
     expect(findings['billing-launch']).toMatchObject({ status: 'warn', message: expect.stringContaining('no production products') })
-    expect(findings['billing-launch']!.fixHint).not.toContain('env push --prod')
+    expect(findings['billing-launch']!.fix).not.toContain('env push --prod')
     expect(findings['billing-catalog-production']).toMatchObject({ status: 'warn', message: expect.stringContaining('not launched') })
   })
 
@@ -393,7 +394,7 @@ describe('billing\'s launch on production', () => {
   it('shows billing as not launched in production\'s capabilities: missing, not failing', async () => {
     catalog()
     deployed.names = BEFORE_TOKEN
-    const report = await collectStatus(rootDir, { prod: true })
+    const report = (await diagnose(rootDir, { prod: true })).report
     const billing = report.capabilities.find(capability => capability.name === 'billing')
     expect(billing).toMatchObject({ state: 'missing', reason: expect.stringContaining('not launched on production yet'), top: { id: 'billing-launch', status: 'warn' } })
     expect(report.capabilities.find(capability => capability.name === 'ai')!.state).not.toBe('failing')

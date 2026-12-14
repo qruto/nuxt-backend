@@ -8,15 +8,13 @@
 import { z } from 'zod'
 import { capabilityOfEnv, CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
 import { runBillingSync } from '../cli/billing'
-import { collectStatus } from '../diagnostics/status'
 import { lockOf, packagedFunctions, readLock } from '../api-lock'
 import { BACKEND_MODULE } from '../backend-file'
 import { SENSITIVE_ACTIONS } from '../convex/core/sensitive-actions'
-import { runDoctorChecks } from '../diagnostics/engine'
+import { diagnose, doctorEnvelope } from '../diagnostics/engine'
 import { BACKEND_ENV, REMOVED_DEPLOYMENT_ENV } from '../env-registry'
 import { deploymentEnvNames, deploymentFunctionSpec } from '../env-push'
 import { readEnvFiles } from '../deployment'
-import { doctorReport } from '../diagnostics/preflight'
 import { defineTool, ToolRefusal, type DevTool } from './tools'
 
 /** One env name as the `env` tool answers it: never a value. */
@@ -115,16 +113,16 @@ export function projectTools(): DevTool[] {
     defineTool({
       name: 'doctor',
       title: 'Doctor findings',
-      description: 'Every `doctor` finding with its status and its fix, for the capabilities named or all of them: what `npx nuxt-backend doctor --json` prints. Read it before changing setup, and again after, to see what the change fixed. Production\'s findings when the server runs with --prod.',
+      description: 'Every `doctor` finding with its status and its fix, for the capabilities named or all of them: what `npx nuxt-backend doctor --json` prints, the envelope with the run as `data`. Read it before changing setup, and again after, to see what the change fixed. Production\'s findings when the server runs with --prod.',
       input: z.object({ only: z.array(capability).optional().describe('Check only these capabilities') }),
-      run: async ({ only }, { rootDir, prod }) => doctorReport(await runDoctorChecks(rootDir, { prod, ...(only?.length ? { only: only as CapabilityName[] } : {}) })),
+      run: async ({ only }, { rootDir, prod }) => doctorEnvelope(await diagnose(rootDir, { prod, ...(only?.length ? { only: only as CapabilityName[] } : {}) }), { prod, dryRun: false }),
     }),
     defineTool({
       name: 'status',
       title: 'Capability status',
       description: 'Each capability\'s state, `live`, `test`, `missing` or `failing`, with its providers, its unset env and its most pressing finding: the lines `npx nuxt-backend doctor` opens with, as JSON.',
       input: z.object({}),
-      run: async (_args, { rootDir, prod }) => collectStatus(rootDir, { prod }),
+      run: async (_args, { rootDir, prod }) => (await diagnose(rootDir, { prod })).report,
     }),
     defineTool({
       name: 'env',

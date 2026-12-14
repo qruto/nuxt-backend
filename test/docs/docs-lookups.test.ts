@@ -119,8 +119,8 @@ describe('the hand-kept maps beside the generated rows', () => {
   })
 
   it('says a finding fails exactly where a check can fail it', () => {
-    const doctor = read('src/diagnostics/engine.ts')
-    // The checks live in doctor and the preflight, and the convex-config, bot protection and
+    const doctor = walk('src/diagnostics/checks', ['.ts']).map(file => read(file.slice(file.indexOf('src/diagnostics/')))).join('\n')
+    // The checks live in the engine's checks and the preflight, and the convex-config, bot protection and
     // production posture checks, the live probes and the catalog's production ids in files of their own.
     const sources = [doctor, ...['src/diagnostics/preflight.ts', 'src/api-doctor.ts', 'src/convex-config.ts', 'src/cli/protection.ts', 'src/cli/posture.ts', 'src/cli/probes.ts', 'src/cli/billing/doctor.ts', 'src/cli/billing/adapter-doctor.ts'].map(read)].join('\n')
     const failing = new Set([...sources.matchAll(/finding\(\s*'([a-z0-9-]+)',\s*'fail'/g)].map(([, id]) => id))

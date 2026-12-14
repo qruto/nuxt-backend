@@ -1,7 +1,7 @@
 /**
  * The `email-*` tools: the email provider's API (Resend), read with
  * `EMAIL_API_KEY` from the process env or `.env.local`, plus the dev inbox's
- * sign-in codes, which `nuxt-backend inbox` reads through the deployment.
+ * sign-in codes, which `nuxt-backend email inbox` reads through the deployment.
  * Sending is the one write, and only to the provider's test addresses.
  *
  * One key usually serves development and production alike, so the account

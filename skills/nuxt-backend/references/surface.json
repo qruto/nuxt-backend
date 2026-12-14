@@ -1274,13 +1274,9 @@
       "--json",
       "--fix",
       "--yes",
+      "--dry-run",
       "--prod",
       "--only"
-    ],
-    "status": [
-      "--cwd",
-      "--json",
-      "--prod"
     ],
     "env push": [
       "--cwd",
@@ -1334,7 +1330,7 @@
       "--webhook",
       "--json"
     ],
-    "inbox": [
+    "email inbox": [
       "<address>",
       "--cwd",
       "--json",

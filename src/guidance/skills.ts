@@ -97,7 +97,7 @@ export const TASK_SKILLS = [
     entrypoints: ['nuxt-backend/email'],
     composables: ['useEmailStatus', 'useSandboxInbox', 'useNotifications', 'useNotificationInbox', 'useEmailPreferences', 'useEmailLink', 'usePushSubscription', 'useInstallPrompt', 'useAnnouncements', 'useAdminAnnouncements', 'useContactForm', 'useAdminInbox'],
     components: ['NotificationInbox', 'ContactForm'],
-    commands: ['inbox', 'email sync'],
+    commands: ['email inbox', 'email sync'],
 
     findings: ['email', 'notifications'],
     functions: ['email', 'notifications'],
@@ -134,7 +134,7 @@ export const TASK_SKILLS = [
     entrypoints: ['nuxt-backend/http', 'nuxt-backend/flags', 'nuxt-backend/test', 'nuxt-backend/test-utils', 'nuxt-backend/eslint'],
     composables: ['useFlag', 'useAdminFlags', 'useReportForm', 'useReportAppeal', 'useLegalProcessors', 'useLegalStorage', 'useLegalDetail', 'useLegalVersion', 'useLegalContactPoints', 'useLegalModeration'],
     components: ['LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration'],
-    commands: ['doctor', 'status', 'env push', 'env rotate', 'deploy', 'analyze', 'mcp'],
+    commands: ['doctor', 'env push', 'env rotate', 'deploy', 'analyze', 'mcp'],
     findings: ['monitoring', 'site'],
     functions: ['flags', 'webhooks'],
   },

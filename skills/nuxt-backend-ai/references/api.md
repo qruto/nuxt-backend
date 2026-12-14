@@ -42,7 +42,7 @@ Types: `AdminJobView`, `Ai`, `AiApi`, `AiBudget`, `AiCosts`, `AiCreditsConfig`, 
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|

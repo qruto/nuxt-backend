@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deploy } from '../../src/cli/deploy'
 import { PACKAGE_MIGRATIONS } from '../../src/convex/core/package-migrations'
 import { createPolarFake } from '../fixtures/polar-fake/server'
+import { asPerson } from '../helpers/person'
 
 // `nuxt-backend deploy` as a person or a host's build runs it: the flags,
 // the refusals, what reaches production through the project's Convex CLI
@@ -218,7 +219,7 @@ describe('nuxt-backend deploy, the command', () => {
 
   it('at a terminal, creates the production deployment only after a person says yes, and asks for each key it lacks', async () => {
     production.exists = false
-    vi.stubEnv('CI', '')
+    asPerson()
     vi.stubEnv('SITE_URL', 'https://panels.example')
     const terminal = Object.assign(new PassThrough(), { isTTY: true })
     vi.spyOn(process, 'stdin', 'get').mockReturnValue(terminal as unknown as typeof process.stdin)
@@ -237,6 +238,17 @@ describe('nuxt-backend deploy, the command', () => {
     expect(production.env.get('BACKEND_ENVIRONMENT')).toBe('production')
     expect(production.spawned).toEqual([['deploy']])
   }, 60_000)
+
+  it('under a coding agent, asks nothing at a terminal, and creates no production deployment', async () => {
+    production.exists = false
+    asPerson()
+    vi.stubEnv('CLAUDECODE', '1')
+    vi.spyOn(process, 'stdin', 'get').mockReturnValue(Object.assign(new PassThrough(), { isTTY: true }) as unknown as typeof process.stdin)
+    await run()
+    expect(process.exitCode).toBe(1)
+    expect(production.calls.some(call => call.args[0] === 'deployment')).toBe(false)
+    expect(stdout.join('\n')).toContain('npx convex deployment create --type prod --default')
+  })
 
   it('in CI, asks nothing, and creates no production deployment', async () => {
     production.exists = false

@@ -608,26 +608,17 @@ Run Convex and Nuxt together: set up the dev deployment on the first run, provis
 
 ### `npx nuxt-backend doctor`
 
-Show each capability's state — live, test, missing or failing — then check the project + deployment configuration.
+Show each capability's state — live, test, missing or failing — and the versions, then check the project, the deployment and the providers.
 
 - `--cwd`: Project directory
-- `--json`: Machine-readable output
-- `--fix`: Repair what doctor can: restore missing scaffold files, add missing mounts and routes, push env (`env push`), at a terminal make the first administrator, then, each after you confirm it, run `email sync`, apply the provider settings the billing findings recommend and turn a webhook endpoint back on
-- `--yes`: With --fix: run `email sync` and apply the provider changes without asking (for a script or CI; without it and without a terminal, they are listed and skipped)
+- `--json`: Print one JSON document: the envelope, with the run as `data`
+- `--fix`: Repair what the checks can: the scaffold files, mounts and routes, the env (`env push`), at a terminal the first administrator, then `email sync`, the provider settings the billing findings recommend and a webhook endpoint turned back on, each confirmed at a terminal
+- `--yes`: With --fix: make the changes without asking; implied without a terminal, in CI and under a coding agent, except on production, where it is spelled out
+- `--dry-run`: With --fix: name the repairs it would make, and make none
 - `--prod`: Check the production deployment: missing email/billing config becomes a failure, its switches and email are read, and its live site is probed
 - `--only`: Check only these capabilities, comma-separated: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting
 
-`--json`: `{ $schema, findings, summary }`, described by https://nuxt-backend.dev/schemas/doctor.json; with `--fix`, the repair's progress goes to stderr.
-
-### `npx nuxt-backend status`
-
-Deprecated: `doctor` opens with each capability's state. Prints those lines alone, or with --json as one document.
-
-- `--cwd`: Project directory
-- `--json`: Machine-readable output
-- `--prod`: The production deployment's capabilities, under doctor's production posture and its live probes
-
-`--json`: `{ deployment, status, capabilities: [{ name, title, state, reason, providers, missingEnv, findings, top, docsUrl, devtools }], summary }`: `state` is `live`, `test`, `missing` or `failing`, `status` is `ok`, `degraded` or `failing`.
+`--json`: `{ schema, ok, command, version, dryRun, deployment, data: { project, status, capabilities, findings, summary, repairs? }, errors: [{ code, message, fix, docs }], next }`, described by https://nuxt-backend.dev/schemas/doctor.json; each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `data.repairs` names the repairs made, and their progress goes to stderr.
 
 ### `npx nuxt-backend env push`
 
@@ -716,7 +707,7 @@ Create the email topics, the accounts' segment and the contact properties backen
 
 `--json`: `{ deployment, dryRun, log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret: "stored" | "not-stored" | "none" }, senders, region, inbound: { support, inbox, domain, webhook, todo } | null }`, the secret never in it.
 
-### `npx nuxt-backend inbox`
+### `npx nuxt-backend email inbox`
 
 Print the sign-in codes a dev deployment sent to a sandbox address (default delivered@resend.dev).
 
@@ -825,7 +816,7 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|

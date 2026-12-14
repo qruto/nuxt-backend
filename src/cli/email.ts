@@ -320,5 +320,5 @@ export const emailSync = withContract('email sync', {
 
 export const email = defineCommand({
   meta: { name: 'email', description: 'Email helpers' },
-  subCommands: { sync: emailSync },
+  subCommands: { sync: emailSync, inbox: () => import('./inbox').then(module => module.inbox) },
 })

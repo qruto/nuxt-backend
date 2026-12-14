@@ -7,6 +7,8 @@ import { lastRunPath } from '../../src/analyze/report'
 import type { AnalyzeReport, BundleReport } from '../../src/analyze/types'
 import { COMMAND_CONTRACTS } from '../../src/cli/contract'
 import { main } from '../../src/cli/main'
+// Registers the command's contract, as running it would.
+import '../../src/cli/analyze'
 
 // The analyzer and the Nuxt build, which the command runs: nothing here bundles or builds.
 const measured = vi.hoisted(() => ({ convex: vi.fn(), nuxt: vi.fn() }))
