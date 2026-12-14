@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { main } from '../../src/cli/main'
-import { collectStatus } from '../../src/cli/status'
+import { collectStatus } from '../../src/diagnostics/status'
 import type { EmailPosture } from '../../src/convex/email/posture'
 import { runConvex } from '#hub/convex-cli'
 

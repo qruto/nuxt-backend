@@ -6,7 +6,7 @@
  */
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { finding, type FindingId, type PreflightFinding } from './findings'
+import { finding, type FindingId, type PreflightFinding } from './diagnostics/findings'
 import { resolveFunctionsDir } from './functions-dir'
 import { readTextIfPresent } from './source-text'
 

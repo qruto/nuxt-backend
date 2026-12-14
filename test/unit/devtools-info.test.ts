@@ -10,7 +10,7 @@ import {
   resolveBackendSource,
   type BuildDevtoolsInfoInput,
 } from '../../src/devtools/info'
-import { finding } from '../../src/findings'
+import { finding } from '../../src/diagnostics/findings'
 import { collectExistingPagePaths, resolvedBackendPages } from '../../src/pages'
 
 describe('computeDevtoolsPages', () => {

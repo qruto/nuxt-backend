@@ -9,7 +9,7 @@ import * as rpcTypes from '../../src/devtools/rpc-types'
 import type { DevtoolsServerInfo } from '../../src/devtools/rpc-types'
 import * as health from '../../src/capabilities/health'
 import { detectCapabilities, CAPABILITY_NAMES, type CapabilityName, type CapabilityState } from '../../src/capabilities'
-import { finding } from '../../src/findings'
+import { finding } from '../../src/diagnostics/findings'
 import { websiteComponent } from '../helpers/website-sfc'
 
 // The Overview's capability console as a person meets it: a channel per capability,

@@ -3,9 +3,9 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { BACKEND_ENV, CONTRACT_ENV_NAMES } from '../../src/env-registry'
-import { applyProductionPosture, deploymentEnvId, DOCTOR_SCHEMA_URL, finding, FINDINGS, type FindingId } from '../../src/findings'
+import { applyProductionPosture, deploymentEnvId, DOCTOR_SCHEMA_URL, finding, FINDINGS, type FindingId } from '../../src/diagnostics/findings'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
-import { doctorReport } from '../../src/preflight'
+import { doctorReport } from '../../src/diagnostics/preflight'
 
 // The findings registry against everything that names a finding: the checks
 // that emit them, the env registry, the production posture, the docs pages,
@@ -25,7 +25,7 @@ function walk(dir: string): string[] {
 }
 
 /** The checks' sources: everything that can emit a finding, the registry itself left out. */
-const checks = walk('src').filter(path => !path.startsWith('src/findings/') && path !== 'src/env-registry.ts').map(read).join('\n')
+const checks = walk('src').filter(path => !path.startsWith('src/diagnostics/findings/') && path !== 'src/env-registry.ts').map(read).join('\n')
 
 /** The backticked names between two markers of a page. */
 function namesBetween(text: string, from: string, to: string): Set<string> {
@@ -141,7 +141,7 @@ describe('the JSON Schema', () => {
 describe('the sources', () => {
   it('build no finding by hand: every one goes through finding()', () => {
     // A literal `{ id: …, title: … }` would skip the registry's capability and docs link.
-    const literal = walk('src').filter(path => !path.startsWith('src/findings/')).filter(path => /\{\s*id: '[a-z-]+',\s*title:/.test(read(path)))
+    const literal = walk('src').filter(path => !path.startsWith('src/diagnostics/findings/')).filter(path => /\{\s*id: '[a-z-]+',\s*title:/.test(read(path)))
     expect(literal.map(path => relative(root, join(root, path)).split(sep).join('/'))).toEqual([])
   })
 })

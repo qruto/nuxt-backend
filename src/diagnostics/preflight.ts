@@ -11,15 +11,15 @@
  *
  * Pure and injectable for tests. URL-shape validation of `url`/`siteUrl`
  * belongs to `nuxt-convex-module` — not duplicated here. Every id comes from
- * the findings registry (src/findings/), every env name from
+ * the findings registry (src/diagnostics/findings/), every env name from
  * src/env-registry.ts.
  */
-import { localSiteUrl } from './deployment'
-import { OPTIONAL_DEPLOYMENT_ENV } from './env-registry'
+import { localSiteUrl } from '../deployment'
+import { OPTIONAL_DEPLOYMENT_ENV } from '../env-registry'
 import { DOCTOR_SCHEMA_URL, finding, type PreflightFinding } from './findings'
 
 export type { PreflightFinding } from './findings'
-export { OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './env-registry'
+export { OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from '../env-registry'
 
 export interface PreflightInput {
   /** Environment to inspect (inject `process.env` in real runs). */

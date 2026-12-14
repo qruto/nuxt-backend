@@ -1,5 +1,5 @@
 import { billingLaunch, type BillingLaunch } from '../../convex/billing/launch'
-import { finding, type FindingId, type PreflightFinding } from '../../findings'
+import { finding, type FindingId, type PreflightFinding } from '../../diagnostics/findings'
 import { loadCatalog } from './doctor'
 import { loadGenerated } from './generated'
 import type { BillingProviderName } from '../../convex/billing/providers/types'

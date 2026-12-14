@@ -96,9 +96,9 @@ const ALL = [
   { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'browser-storage', source: 'src/convex/auth/account/legal.ts', render: browserStorageTable },
   // CLI
   ...commandPaths().map(path => ({ file: `${CLI}/index.md`, region: contractRegion(path), source: 'src/cli/contract.ts', render: () => contractLine(path) })),
-  { file: `${CLI}/1.diagnostics.md`, region: 'diagnostics', source: 'src/findings/', render: diagnostics },
+  { file: `${CLI}/1.diagnostics.md`, region: 'diagnostics', source: 'src/diagnostics/findings/', render: diagnostics },
   { file: `${CLI}/1.diagnostics.md`, region: 'doctor-report', source: 'website/public/schemas/doctor.json', render: reportSchema },
-  { file: 'website/shared/docs-routes.ts', region: 'finding-ids', source: 'src/findings/index.ts', render: findingIdsSource },
+  { file: 'website/shared/docs-routes.ts', region: 'finding-ids', source: 'src/diagnostics/findings/index.ts', render: findingIdsSource },
   { file: 'website/shared/docs-routes.ts', region: 'generated-sections', source: 'scripts/docs-lookups/sections.mjs', render: () => generatedSectionsSource() },
   // Agents
   { file: 'website/content/docs/03.develop/8.agents/1.skills.md', region: 'agent-skills', source: 'src/guidance/skills.ts', render: agentSkillsTable },

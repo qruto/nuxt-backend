@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { defineCommand } from 'citty'
 import { runConvex, spawnConvex } from '../convex-cli'
-import { runDoctorChecks } from '../doctor'
+import { runDoctorChecks } from '../diagnostics/engine'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec, nonProductionDeployKey, setDeploymentEnv } from '../env-push'
 import { readEnvFiles } from '../deployment'
 import { keepManagedFiles } from '../scaffold'

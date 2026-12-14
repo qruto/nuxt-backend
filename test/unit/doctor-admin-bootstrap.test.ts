@@ -28,7 +28,7 @@ vi.mock('#hub/convex-cli', () => ({
 }))
 
 const { adminBootstrapFindings, bootstrapAdmin, deploymentHasAdmin, firstAdministratorOnFix } = await import('../../src/cli/admin')
-const { runDoctorChecks } = await import('../../src/doctor')
+const { runDoctorChecks } = await import('../../src/diagnostics/engine')
 
 let rootDir: string
 

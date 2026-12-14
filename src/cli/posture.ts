@@ -3,7 +3,7 @@ import type { EmailPosture, EmailProviderReadout } from '../convex/email/posture
 import { isLoopbackUrl } from '../convex/core/loopback'
 import type { BackendEnvironment } from '../convex/core/environment'
 import { deploymentBackendEnvironment, deploymentFlags, deploymentSiteOrigin } from '../env-push'
-import { finding, type FindingGroup, type PreflightFinding } from '../findings'
+import { finding, type FindingGroup, type PreflightFinding } from '../diagnostics/findings'
 
 // doctor --prod's posture half: what production's env names alone cannot
 // say. Three values read off the deployment, none of them secret:

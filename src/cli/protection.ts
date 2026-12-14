@@ -1,6 +1,6 @@
 import { DEFAULT_AUTH_ROUTE } from '../convex/core/constants'
 import { PROOF_HEADER, proofAudience, proofKeys, PROTECTED_AUTH_ROUTES, signProof, TEST_CHALLENGE_SECRET_KEYS, TEST_CHALLENGE_SITE_KEYS } from '../convex/core/proof'
-import { deploymentEnvId, finding, type PreflightFinding } from '../findings'
+import { deploymentEnvId, finding, type PreflightFinding } from '../diagnostics/findings'
 import { protectionTakes } from '../capabilities/detect'
 
 // doctor's bot protection half: what the deployment checks, whether the app

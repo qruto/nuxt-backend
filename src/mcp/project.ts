@@ -8,15 +8,15 @@
 import { z } from 'zod'
 import { capabilityOfEnv, CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
 import { runBillingSync } from '../cli/billing'
-import { collectStatus } from '../cli/status'
+import { collectStatus } from '../diagnostics/status'
 import { lockOf, packagedFunctions, readLock } from '../api-lock'
 import { BACKEND_MODULE } from '../backend-file'
 import { SENSITIVE_ACTIONS } from '../convex/core/sensitive-actions'
-import { runDoctorChecks } from '../doctor'
+import { runDoctorChecks } from '../diagnostics/engine'
 import { BACKEND_ENV, REMOVED_DEPLOYMENT_ENV } from '../env-registry'
 import { deploymentEnvNames, deploymentFunctionSpec } from '../env-push'
 import { readEnvFiles } from '../deployment'
-import { doctorReport } from '../preflight'
+import { doctorReport } from '../diagnostics/preflight'
 import { defineTool, ToolRefusal, type DevTool } from './tools'
 
 /** One env name as the `env` tool answers it: never a value. */

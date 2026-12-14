@@ -2,7 +2,7 @@ import { type BillingCatalog, isFreePlan, planProductKey, pricedIntervals } from
 import { meterUsageFindings } from './doctor'
 import { billingProviderName } from '../../convex/billing/providers/index'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
-import { finding, type PreflightFinding } from '../../findings'
+import { finding, type PreflightFinding } from '../../diagnostics/findings'
 import { loadGenerated } from './generated'
 
 // --- doctor on Stripe, Dodo and Creem: the catalog against billing.generated.ts ---

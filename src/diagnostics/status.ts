@@ -1,11 +1,11 @@
 import { styleText } from 'node:util'
 import { computeDeployment, readEnvFiles } from '../deployment'
 import { DEPLOYMENT_KIND_LABEL } from '../devtools/rpc-types'
-import { runDoctorChecks } from '../doctor'
+import { runDoctorChecks } from './engine'
 import { deploymentBackendEnvironment, deploymentEnvNames, type DeploymentTarget } from '../env-push'
 import { detectCapabilities, healthStatus, CAPABILITY_NAMES, capabilitySummary, type HealthStatus, type CapabilityDeployment, type CapabilityState, type CapabilityStatus, type CapabilitySwitch } from '../capabilities'
 import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
-import { readProductionPosture, type ProductionPosture } from './posture'
+import { readProductionPosture, type ProductionPosture } from '../cli/posture'
 
 /** Each capability's state: what `doctor` opens with, and what the developer MCP's `status` tool answers. */
 export interface StatusReport {

@@ -1,5 +1,5 @@
 import { BACKEND_ENV, type BackendEnvEntry, type BackendEnvName } from '../env-registry.js'
-import type { FindingGroup } from '../findings/types.js'
+import type { FindingGroup } from '../diagnostics/findings/types.js'
 import { isSet } from './detect.js'
 import { CAPABILITY_NAMES, CAPABILITIES } from './registry.js'
 import { CAPABILITY_SWITCHES, type CapabilityContext, type CapabilityFinding, type CapabilityName, type CapabilityStatus } from './types.js'

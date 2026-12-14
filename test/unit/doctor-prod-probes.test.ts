@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { cspAllows, deploymentOrigins, hstsMaxAge, parseCsp, parseCspList, siteProbeFindings, type SiteProbeInput } from '../../src/cli/probes'
-import type { FindingGroup, PreflightFinding } from '../../src/findings'
+import type { FindingGroup, PreflightFinding } from '../../src/diagnostics/findings'
 
 // doctor --prod's live probes against a local test server (Node http) that
 // answers the way a healthy production site does, or the way a broken one

@@ -1,5 +1,5 @@
 import { readEnvFiles } from '../deployment'
-import { probeWebhookRoute } from '../doctor'
+import { probeWebhookRoute } from '../diagnostics/engine'
 import { loadCatalog } from './billing/doctor'
 import { readSyncDeployment, planWebhook } from './billing/deployment'
 import {

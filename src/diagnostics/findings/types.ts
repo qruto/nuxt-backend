@@ -1,7 +1,7 @@
-import type { CapabilityName } from '../capabilities/types.js'
+import type { CapabilityName } from '../../capabilities/types.js'
 
 /**
- * A group of findings, one file of src/findings/ each. Every group belongs to
+ * A group of findings, one file of src/diagnostics/findings/ each. Every group belongs to
  * one app capability (src/capabilities/registry.ts), the name `doctor --only` selects.
  */
 export type FindingGroup = 'deployment' | 'auth' | 'email' | 'notifications' | 'billing' | 'ai' | 'scaffold' | 'site' | 'protection' | 'monitoring' | 'analytics'

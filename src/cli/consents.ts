@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { finding, type PreflightFinding } from '../findings'
+import { finding, type PreflightFinding } from '../diagnostics/findings'
 import type { Node } from '../source-text'
 import { BACKEND_FILE, backendFileName } from '../backend-file'
 import { resolveFunctionsDir } from '../functions-dir'

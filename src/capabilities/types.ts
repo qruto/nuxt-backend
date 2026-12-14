@@ -1,6 +1,6 @@
 import type { DevtoolsDeploymentKind, DevtoolsPanelId } from '../devtools/rpc-types.js'
 import type { BackendEnvName } from '../env-registry.js'
-import type { FindingGroup, PreflightFinding } from '../findings/types.js'
+import type { FindingGroup, PreflightFinding } from '../diagnostics/findings/types.js'
 
 /**
  * The app capabilities: the package's services composed into parts with neutral
@@ -132,7 +132,7 @@ export interface CapabilityDefinition {
   development: string
   /** The env names it owns (src/env-registry.ts): each name belongs to one capability. */
   env: readonly BackendEnvName[]
-  /** The finding groups it owns (src/findings/): each group, and so each finding, belongs to one capability. */
+  /** The finding groups it owns (src/diagnostics/findings/): each group, and so each finding, belongs to one capability. */
   findings: readonly FindingGroup[]
   /** The title of its group in `.env.example`, when it differs from `title` (the data capability's is `Backend`). */
   dotenvTitle?: string

@@ -36,7 +36,7 @@ export interface AgentSkill {
   /** The `npx nuxt-backend` commands it lists, by path (`env push`). */
   commands?: readonly string[]
   /**
-   * The doctor findings it lists: by group, a file of src/findings/
+   * The doctor findings it lists: by group, a file of src/diagnostics/findings/
    * (`billing`), or by id (`agent-files`) for one whose group another skill
    * lists. A finding belongs to the skill that names its id, else to the one
    * that names its group.

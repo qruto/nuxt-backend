@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { capabilityOfEnv, renderEnvExample, type CapabilityName } from './capabilities'
 import { BACKEND_ENV } from './env-registry'
 import { readEnvFiles } from './deployment'
-import { finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './diagnostics/findings'
 import { readTextIfPresent } from './source-text'
 
 // doctor's `env-example`: the app's `.env.example` against the names the

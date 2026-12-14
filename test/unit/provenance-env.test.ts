@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readCredentials } from '../../src/convex/ai/provenance/manifest'
 import { parseEnvFile } from '../../src/deployment'
-import { runDoctorChecks } from '../../src/doctor'
+import { runDoctorChecks } from '../../src/diagnostics/engine'
 import { planEnvPush, provenanceToGenerate, writeLocalEnv } from '../../src/env-push'
 import { usesProvenance } from '../../src/named-models'
 

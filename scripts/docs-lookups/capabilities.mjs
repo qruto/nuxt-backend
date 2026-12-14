@@ -7,7 +7,7 @@
  * registry.
  */
 import { PANEL_TABS } from '../../devtools-client-app/app/nav.ts'
-import { FINDINGS } from '../../src/findings/index.ts'
+import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { CAPABILITY_NAMES, CAPABILITY_STATE_MEANING, CAPABILITY_STATES, CAPABILITIES } from '../../src/capabilities/index.ts'
 import { blocks, code, link, list, table } from './markdown.mjs'
 import { diagnosticsLink, PAGES } from './paths.mjs'

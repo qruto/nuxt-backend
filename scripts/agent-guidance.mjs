@@ -43,7 +43,7 @@ import { COMMAND_CONTRACTS } from '../src/cli/contract.ts'
 import { REQUIRED_FUNCTION_EXPORTS } from '../src/contract.ts'
 import { BACKEND_ERRORS } from '../src/convex/core/errors.ts'
 import { BACKEND_ENV } from '../src/env-registry.ts'
-import { FINDINGS } from '../src/findings/index.ts'
+import { FINDINGS } from '../src/diagnostics/findings/index.ts'
 import { CAPABILITY_NAMES, capabilityOfEnv, CAPABILITIES } from '../src/capabilities/index.ts'
 import { ARCHIVED_UPGRADE_PAGE, headingAnchor, PREVIEW_UPGRADE_PAGE, RENAMES, sectionUrl } from '../src/guidance/renames/index.ts'
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../src/guidance/skills.ts'
@@ -562,7 +562,7 @@ ${contractList(Object.entries(data.functions))}
 
 /**
  * The skill a doctor finding belongs to: the one whose `findings` names its
- * id, else the one that names its group (a file of src/findings/).
+ * id, else the one that names its group (a file of src/diagnostics/findings/).
  */
 export function findingSkill(item) {
   return AGENT_SKILLS.find(skill => skill.findings?.includes(item.id)) ?? AGENT_SKILLS.find(skill => skill.findings?.includes(item.group))

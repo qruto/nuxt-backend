@@ -1,7 +1,7 @@
 import { runConvex } from '../convex-cli'
 import { ADMISSION_TTL_MS, ADMIT_BATCH_MAX, cleanAddresses, INVITE_LABEL_MAX } from '../convex/access/tickets'
 import { deploymentFlags } from '../env-push'
-import { finding, type PreflightFinding } from '../findings'
+import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { BACKEND_MODULE } from '../backend-file'
 
 // The first administrator. A fresh deployment has none: nobody can open the

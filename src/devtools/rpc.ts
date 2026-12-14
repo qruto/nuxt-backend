@@ -1,6 +1,6 @@
 import { configuredDeployment, deploymentEnvNames, isDevDeployment } from '../env-push'
 import { CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
-import { doctorReport, type PreflightFinding } from '../preflight'
+import { doctorReport, type PreflightFinding } from '../diagnostics/preflight'
 import { envTier, resolveBackendSource, type DevtoolsLastDoctorRun } from './info'
 import type { AnalyzeReport } from '../analyze/types'
 import type { DevtoolsBackendHealth, DevtoolsBundles, DevtoolsCatalogSummary, DevtoolsDeploymentEnv, DevtoolsDoctorRun, DevtoolsEmailPreviews, DevtoolsEmailPreviewSend, DevtoolsServerInfo, ServerFunctions } from './rpc-types'
@@ -59,7 +59,7 @@ export function createDevtoolsRpc(context: DevtoolsRpcContext): DevtoolsRpc {
   // Loaded on first use: the checks pull in the billing SDK, and the catalog
   // reader imports the app's own modules.
   const runChecks = context.runDoctorChecks
-    ?? (async (rootDir: string, only?: string[]) => (await import('../doctor')).runDoctorChecks(rootDir, { prod: false, ...(only ? { only: only as CapabilityName[] } : {}) }))
+    ?? (async (rootDir: string, only?: string[]) => (await import('../diagnostics/engine')).runDoctorChecks(rootDir, { prod: false, ...(only ? { only: only as CapabilityName[] } : {}) }))
   const readCatalog = context.readCatalogSummary
     ?? (async (rootDir: string) => (await import('./catalog')).readCatalogSummary(rootDir))
   // Loaded on first use too: it parses the app's files and spawns the CLI.

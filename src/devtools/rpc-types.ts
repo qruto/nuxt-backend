@@ -21,7 +21,7 @@ export const DEVTOOLS_PANELS = ['overview', 'account', 'billing', 'email', 'webh
 
 export type DevtoolsPanelId = (typeof DEVTOOLS_PANELS)[number]
 
-/** A preflight finding as shown in the panel (same shape as `src/findings/types.ts`). */
+/** A preflight finding as shown in the panel (same shape as `src/diagnostics/findings/types.ts`). */
 export interface DevtoolsPreflightFinding {
   id: string
   /** The app capability `doctor --only` selects it by. */

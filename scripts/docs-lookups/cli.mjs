@@ -1,7 +1,7 @@
 /**
  * Reference › CLI: each command's contract line (COMMAND_CONTRACTS, which
  * every command declares beside itself in src/cli/), and Diagnostics: one
- * entry per `doctor` finding (src/findings/), under its app capability, at the
+ * entry per `doctor` finding (src/diagnostics/findings/), under its app capability, at the
  * anchor `/d/<id>` lands on, with the report's JSON Schema. The finding ids also go into the docs
  * route table, which turns each into a short link.
  */
@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { main } from '../../src/cli/main.ts'
 import { COMMAND_CONTRACTS, describeSideEffects } from '../../src/cli/contract.ts'
-import { FINDINGS } from '../../src/findings/index.ts'
+import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { CAPABILITY_NAMES } from '../../src/capabilities/index.ts'
 import { PROPER_NOUNS } from '../docs-style.mjs'
 import { blocks, code, table } from './markdown.mjs'
@@ -761,7 +761,7 @@ export function reportSchema() {
 export function findingIdsSource() {
   return [
     '/**',
-    ' * The ids of the findings registry (src/findings/), in report order,',
+    ' * The ids of the findings registry (src/diagnostics/findings/), in report order,',
     ' * written here by `pnpm docs:lookups` because this file imports nothing.',
     ' */',
     'export const FINDING_IDS = [',

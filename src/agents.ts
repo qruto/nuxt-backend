@@ -10,7 +10,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { packageDir, packageVersion } from './dirs'
-import { finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './diagnostics/findings'
 import { CORE_SKILL, TASK_SKILLS } from './guidance/skills'
 
 /** The markers around the section `init` owns in AGENTS.md. Text outside them is never touched. */
