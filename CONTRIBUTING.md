@@ -351,7 +351,8 @@ with a written justification.
 
 The repository sits at zero: `pnpm test:quality` (dead code, duplication, complexity) and
 `pnpm test:security` (the security-candidate scan, a separate command because fallow keeps those
-findings out of the default run) both pass, and both gate every pull request and every push to
+findings out of the default run, then the `security` Vitest project: the guarantees of
+[`src/guidance/invariants.ts`](./src/guidance/invariants.ts) and the authorization probes) both pass, and both gate every pull request and every push to
 `main`. The library functions still above the complexity thresholds hold per-function ceilings
 in the policy at their current values, each with the reason it is where it is — so the gate
 fails on growth, not on history; shrinking one is always welcome.

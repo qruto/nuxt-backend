@@ -88,7 +88,7 @@ const ALL = [
   { file: `${BACKEND}/7.limits.md`, region: 'rate-limits', source: 'src/convex/core/rate-limit.ts', render: limitsTable },
   { file: `${BACKEND}/7.limits.md`, region: 'retention', source: 'the constants it names', render: retentionTable },
   // Ship
-  { file: 'website/content/docs/05.ship/3.security/6.invariants.md', region: 'invariants', source: 'test/security/invariants.ts', render: invariantsTable, next: true },
+  { file: 'website/content/docs/05.ship/3.security/6.invariants.md', region: 'invariants', source: 'src/guidance/invariants.ts', render: invariantsTable, next: true },
   { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventoryTable },
   { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
   { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'subprocessors', source: 'src/convex/auth/account/legal.ts', render: subprocessorsTable },

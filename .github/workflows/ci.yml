@@ -330,6 +330,10 @@ jobs:
       # A separate command, because fallow keeps security candidates out of
       # both the default run and the audit gate, so neither would ever report
       # one. Over every file, so a candidate in an untouched one still fails.
+      # Then the `security` Vitest project: the guarantees of
+      # src/guidance/invariants.ts and the authorization probes, on the
+      # Convex component the setup step's `lib` prepare built. Here, so a
+      # docs-only pull request that skips the `test` job still runs it.
       - name: Security candidates (fallow)
         if: ${{ !cancelled() }}
         run: pnpm run test:security
