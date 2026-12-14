@@ -29,9 +29,11 @@ export interface AiRateLimiter {
   // A method signature, not a function-typed property: methods are compared
   // bivariantly, so a limiter whose `ctx` is upstream's own union of
   // mutation and action contexts still assigns to this shape.
+  // `write` is the shared limit AI's own writes spend (removing a chat or a
+  // document, cancelling a job), as every `user` or `member` write does.
   limit(
     ctx: RunCtx,
-    name: 'ai' | 'aiBudget' | 'aiGlobal',
+    name: 'ai' | 'aiBudget' | 'aiGlobal' | 'write',
     options?: { key?: string, throws?: boolean, count?: number, config?: RateLimitConfig },
   ): Promise<{ ok: boolean, retryAfter?: number }>
   /**

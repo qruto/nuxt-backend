@@ -115,11 +115,13 @@ describe('the health route', () => {
     expect(await backendHealth(ctxOf(passkey), request(), authWith({ role: 'admin', passkeyOnly: true }))).toHaveProperty('detail')
   })
 
-  it('reads an admin by the roles the app counts as admin', async () => {
+  it('reads an administrator by the roles and the ids the app names', async () => {
     deploymentEnv({ CONVEX_CLOUD_URL: CLOUD })
     const session = { subject: 'user-1', sessionId: 's1' }
     expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'owner' }))).not.toHaveProperty('detail')
-    expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'owner' }), ['owner', 'admin'])).toHaveProperty('detail')
+    expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'owner' }), { roles: ['owner', 'admin'], userIds: [] })).toHaveProperty('detail')
+    expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'user' }), { roles: ['admin'], userIds: ['user-1'] })).toHaveProperty('detail')
+    expect(await backendHealth(ctxOf(session), request(), authWith({ role: 'user' }), { roles: ['admin'], userIds: ['user-2'] })).not.toHaveProperty('detail')
   })
 
   it('gives anyone the detail on a deployment named development, a cloud one too, and a loopback URL alone is no proof', async () => {

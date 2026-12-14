@@ -68,13 +68,13 @@ agent files and skills.
 | `setupAccount` | `defineBackend({ account })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupAdmin` | `defineBackend({ admin })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupWebhooks` | — | removed | the webhook delivery log needs no setup: `listAdminWebhooks` and `replayWebhook` arrive through the star |
-| `adminRoles` | `admin: { adminRoles, adminUserIds }` | renamed | and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue and the `admin` builder all read; `email`, `events`, `access` and `ai` take neither key |
+| `adminRoles` | `admin: { adminRoles, adminUserIds }` | renamed | and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue, the health detail, Better Auth's admin plugin and the `admin` builder all read; `email`, `events`, `access`, `ai` and `auth.admin` take neither key. Billing's console keeps the `admin` role, or `billing.requireAdmin`, for now |
 
 ## [Nineteen import paths, one per domain](https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
-| `registerBackendRoutes` | `nuxt-backend/http` | removed | the managed `http.ts` re-exports the package's router, `export { default } from 'nuxt-backend/http'`; custom route paths are the `routes` option |
+| `registerBackendRoutes` | `nuxt-backend/http` | removed | the managed `http.ts` re-exports the package's router, `export { default } from 'nuxt-backend/http'`; custom route paths are the `routes` option, and who reads the health detail is the `admin` key's `adminRoles` and `adminUserIds`, where it took its own `adminRoles` |
 | `nuxt-backend/http` | `nuxt-backend/http` | reshaped | exports the router as its default, for the managed `http.ts`; `registerBackendRoutes` is gone |
 | `nuxt-backend/rate-limit` | `nuxt-backend/server` | renamed |  |
 | `nuxt-backend/monitoring` | `nuxt-backend/server` | renamed |  |
@@ -132,6 +132,7 @@ agent files and skills.
 
 | Was | Now | Change | Note |
 |---|---|---|---|
+| `cancelJob` | `cancelJob` | reshaped | refuses an administrator visiting the account (`forbidden`, reason `impersonating`): cancelling forfeits what a running job was charged |
 | `meteredAction` | `meteredAction` | reshaped | takes `{ args, returns, handler }`: `returns` is required, as on the `user`, `member` and `admin` builders: Convex checks every answer against it |
 | `FunctionDeclaration` | `FunctionDeclaration` | reshaped | drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can. The builders it declares for take `{ args, returns, handler }`, `returns` required by type (`FunctionBuilder`) |
 | `impersonation: 'refused'` | `sensitive: true` | renamed | beside a function's `args`; `impersonation: 'allowed'` goes, as every function not `admin`, `sensitive` or `recentSignIn` lets a visit in. `billing.requireEntity` keeps its own `impersonation` |

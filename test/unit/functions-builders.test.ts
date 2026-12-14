@@ -58,7 +58,7 @@ describe('createFunctions tiers', () => {
   })
 
   it('admin honors adminRoles; a member function narrows to workspace roles', async () => {
-    const { admin, workspace } = createFunctions(fakeBuilders(), { components, adminRoles: ['owner'] })
+    const { admin, workspace } = createFunctions(fakeBuilders(), { components, administrators: { roles: ['owner'], userIds: [] } })
 
     await expect(invoke(admin, 'query', ctxWith(claims, { user: { role: 'admin' } }), () => 'x')).rejects.toThrow(/role/)
     await invoke(admin, 'query', ctxWith({ ...claims, role: 'owner' }, { user: { role: 'owner' } }), () => 'ok')
@@ -66,6 +66,13 @@ describe('createFunctions tiers', () => {
     const workspaceRows = (role: string) => ({ member: { role }, organization: { slug: 'acme', name: 'Acme' } })
     expect(await invoke(workspace, 'query', ctxWith(claims, workspaceRows('owner')), () => 'ok', { roles: ['owner', 'admin'] })).toBe('ok')
     await expect(invoke(workspace, 'query', ctxWith(claims, workspaceRows('member')), () => 'x', { roles: ['owner', 'admin'] })).rejects.toThrow(/role/)
+  })
+
+  it('admin lets in an account adminUserIds names, whatever its role, and nobody else on that ground', async () => {
+    const { admin } = createFunctions(fakeBuilders(), { components, administrators: { roles: ['admin'], userIds: ['user-1'] } })
+    const plain = { ...claims, role: 'user' }
+    expect(await invoke(admin, 'query', ctxWith(plain, { user: { role: 'user' } }), () => 'ok')).toBe('ok')
+    await expect(invoke(admin, 'query', ctxWith({ ...plain, subject: 'user-2' }, { user: { role: 'user' } }), () => 'x')).rejects.toThrow(/role/)
   })
 
   it('admin reads the role fresh: a demoted admin is refused, a promoted one admitted', async () => {

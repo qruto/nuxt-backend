@@ -130,6 +130,21 @@ describe('setupAi().meteredAction', () => {
     expect(billing.reserveCredits).not.toHaveBeenCalled()
   })
 
+  it('releases the reservation when the result does not match `returns` — nothing charged', async () => {
+    const billing = makeBilling()
+    const ai = setupAi(components, { billing })
+    const action = ai.meteredAction({
+      meter: 'credits',
+      args: {},
+      returns: v.string(),
+      handler: async () => 42 as unknown as string,
+    })
+
+    await expect(invoke(action, identityCtx(), {})).rejects.toThrow(/does not match its `returns`/)
+    expect(billing.releaseSpend).toHaveBeenCalled()
+    expect(billing.settleSpend).not.toHaveBeenCalled()
+  })
+
   it('releases the reservation when the handler throws — nothing charged', async () => {
     const billing = makeBilling()
     const ai = setupAi(components, { billing })

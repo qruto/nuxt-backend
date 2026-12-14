@@ -1496,7 +1496,8 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
 
   // Stopping a job is a way out: it spends no `write`, so a drained bucket never keeps a spend running.
   const cancelJob = fn.mutation('jobs.cancelJob', {
-    policy: { access: 'user' },
+    // Cancelling forfeits what a running job was charged: the person's own act, never a visit's.
+    policy: { access: 'user', sensitive: true },
     limit: false,
     args: { jobId: v.string(), refund: v.optional(v.boolean()) },
     returns: v.null(),

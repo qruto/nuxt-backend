@@ -72,7 +72,8 @@ const FAILED_REPLY = { code: 'unavailable', service: 'ai', reason: 'provider_ref
 export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseChatReturn {
   if (!chat?.messages || !chat.send) throw new Error('[nuxt-backend] useChat() takes the functions ai.chat returns: pass your chat\'s module, such as `useChat(api.chat)`.')
   const auth = inject(ConvexAuthStateKey, null)
-  const signedIn = () => auth == null || auth.isAuthenticated.value
+  // No auth state is no session: the reads refuse a caller signed out.
+  const signedIn = () => auth?.isAuthenticated.value === true
   const threadId = ref<string | undefined>(toValue(options.threadId) || undefined)
   if (options.threadId !== undefined) {
     watch(() => toValue(options.threadId), (id) => {

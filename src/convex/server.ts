@@ -154,7 +154,7 @@ export interface BackendOptions extends BackendConfig {
   /**
    * The admin console. With `reports`, the content duties: the report functions exist once it is set.
    * Its `adminRoles` and `adminUserIds` name the administrators of every domain: the console's tabs,
-   * the event trail, flags, the webhook log, AI's costs and job queue, and the `admin` builder's roles.
+   * the event trail, flags, the webhook log, AI's costs and job queue, and who passes the `admin` builder.
    */
   admin?: AdminOptions
   /** Email: templates, topics, the theme. */
@@ -443,6 +443,8 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
   const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
     ...options.auth,
+    // Ban, impersonation and the session hook know the same administrators.
+    admin: { ...options.auth?.admin, ...administrators },
     paths,
     email,
     rateLimiter: limiter,
@@ -452,7 +454,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     ...authHooks(options.hooks ?? {}),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
-  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, adminRoles: administrators.adminRoles, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }) })
+  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }) })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
   const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, paths, rateLimiter: limiter })
   const webhooks = setupWebhooks(components, administrators)
@@ -489,6 +491,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
         email,
         ai: ai ?? DORMANT_ROUTES.ai,
         storage,
+        administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds },
         ...routePaths(options.routes),
       })
     },

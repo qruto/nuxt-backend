@@ -195,13 +195,13 @@ export interface Admin {
 export interface SetupAdminOptions<DM extends GenericDataModel = GenericDataModel> {
   /**
    * The app-wide roles that read the console, read fresh on every call.
-   * Default `['admin']`. Keep it equal to the admin plugin's `adminRoles`
-   * (`setupAuth({ admin })`), which decides who may use its routes.
+   * Default `['admin']`. Under `defineBackend` it is the one list every
+   * domain reads, Better Auth's admin plugin (who may use its routes) included.
    */
   adminRoles?: string[]
   /**
-   * The accounts that read the console by id, whatever their role. Keep it
-   * equal to the admin plugin's `adminUserIds`: the console then marks
+   * The accounts that read the console by id, whatever their role. Under
+   * `defineBackend` the admin plugin takes the same ids, so the console marks
    * them as administrators, whom no one impersonates.
    */
   adminUserIds?: string[]

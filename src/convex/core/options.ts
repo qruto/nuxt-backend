@@ -7,7 +7,7 @@ import type { SetupWaitlistOptions } from '../access/waitlist/index.js'
 import type { SetupAiConfig } from '../ai/config.js'
 import type { SetupAccountOptions } from '../auth/account/index.js'
 import type { SetupAdminOptions } from '../auth/admin/index.js'
-import type { SetupAuthOptions } from '../auth/types.js'
+import type { AdminPluginOptions, SetupAuthOptions } from '../auth/types.js'
 import type { SetupStorageOptions } from '../data/storage.js'
 import type { SetupEmailOptions } from '../email/index.js'
 import type { SetupNotificationsOptions } from '../email/notifications/index.js'
@@ -15,7 +15,10 @@ import type { SetupAuditOptions } from '../events/index.js'
 import type { RegisteredDataModel } from '../server.js'
 
 /** Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces. */
-export type AuthOptions = Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted'>
+export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted' | 'admin'> {
+  /** Better Auth's admin plugin: ban, impersonation, access control. Its administrators are the `admin` key's `adminRoles` and `adminUserIds`. */
+  admin?: Omit<NonNullable<AdminPluginOptions>, 'adminRoles' | 'adminUserIds'>
+}
 
 /** Account data, the `account` key of `defineBackend`: export, erasure, consents. */
 export type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter'>

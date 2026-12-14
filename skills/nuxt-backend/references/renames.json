@@ -32,7 +32,7 @@
       "to": "nuxt-backend/http",
       "change": "removed",
       "section": "Nineteen import paths, one per domain",
-      "note": "the managed `http.ts` re-exports the package's router, `export { default } from 'nuxt-backend/http'`; custom route paths are the `routes` option",
+      "note": "the managed `http.ts` re-exports the package's router, `export { default } from 'nuxt-backend/http'`; custom route paths are the `routes` option, and who reads the health detail is the `admin` key's `adminRoles` and `adminUserIds`, where it took its own `adminRoles`",
       "scope": [
         "backend/**/*.ts",
         "convex/**/*.ts"
@@ -926,8 +926,23 @@
       "to": "admin: { adminRoles, adminUserIds }",
       "change": "renamed",
       "section": "One file, `backend.ts`, wires the backend",
-      "note": "and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue and the `admin` builder all read; `email`, `events`, `access` and `ai` take neither key",
+      "note": "and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue, the health detail, Better Auth's admin plugin and the `admin` builder all read; `email`, `events`, `access`, `ai` and `auth.admin` take neither key. Billing's console keeps the `admin` role, or `billing.requireAdmin`, for now",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\b(?:email|events|access|ai|auth)\\s*:\\s*\\{[^}]*\\badmin(?:Roles|UserIds)\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "cancelJob",
+      "to": "cancelJob",
+      "change": "reshaped",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "refuses an administrator visiting the account (`forbidden`, reason `impersonating`): cancelling forfeits what a running job was charged",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
     },
     {
       "release": "0.7.0",

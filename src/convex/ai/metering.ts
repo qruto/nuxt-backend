@@ -1,5 +1,6 @@
 import type { Auth, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { GenericId } from 'convex/values'
+import { validate } from 'convex-helpers/validators'
 import type { SpendReservation } from '../billing/index.js'
 import { BILLING_ACCESS } from '../billing/context.js'
 import { requireCreditAmount } from '../billing/credits.js'
@@ -446,6 +447,9 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
           // swallowed stream error) failed all the same.
           const failure = failedRun(calls)
           if (failure) throw failure
+          // Convex checks `returns` only once the action ends, after the
+          // spend settled: a result it would refuse releases the hold here.
+          if (!validate(definition.returns, result)) throw new TypeError('[nuxt-backend] meteredAction: the handler\'s result does not match its `returns` validator. Nothing was charged.')
         }
         catch (error) {
           if (metered) await releaseMetered(ctx as never, reservation)

@@ -507,6 +507,35 @@ One of the caller's device sessions, as `listSessions` returns it.
 
 ***
 
+### AuthOptions
+
+Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces.
+
+#### Extends
+
+- `Omit`\<`SetupAuthOptions`\<[`RegisteredDataModel`](/docs/reference/api/server#registereddatamodel)\>, 
+  \| `"paths"`
+  \| `"email"`
+  \| `"rateLimiter"`
+  \| `"audit"`
+  \| `"account"`
+  \| `"access"`
+  \| `"onUserCreated"`
+  \| `"onUserDeleted"`
+  \| `"admin"`\>
+
+#### Properties
+
+| Property | Type | Description | Inherited from |
+| ------ | ------ | ------ | ------ |
+| <a id="cansignin-1"></a> `canSignIn?` | [`CanSignIn`](#cansignin)\<`GenericDataModel`\> | Gate sign-in / sign-up (invite-only, allow-list, closed beta). See [CanSignIn](#cansignin). **Guarantee** - Runs: in the auth request (a mutation or action ctx), before the write it guards - Delivery: every time the gate is asked: a code request, an account creation, each new session, and twice for an email change - Order: before any write, so a refusal leaves nothing behind - When it throws: the error propagates as thrown and fails the request; return `{ allowed: false }` to refuse with `forbidden`, reason `sign_in_refused` - Idempotency: a read only: it runs several times for one sign-in | `Omit.canSignIn` |
+| <a id="authconfig"></a> `authConfig?` | `AuthConfig` | Override the default auth config (e.g. to add custom providers) | `Omit.authConfig` |
+| <a id="authoptions-1"></a> `authOptions?` | `BetterAuthOptions` | Override Better Auth options (merged with defaults) | `Omit.authOptions` |
+| <a id="workspaces"></a> `workspaces?` | [`WorkspaceOptions`](#workspaceoptions)\<`GenericDataModel`\> | Workspace options: where invitation emails link, how long an invitation lasts, and the workspace hooks. | `Omit.workspaces` |
+| <a id="admin"></a> `admin?` | `Omit`\<`AdminOptions`, `"adminRoles"` \| `"adminUserIds"`\> | Better Auth's admin plugin: ban, impersonation, access control. Its administrators are the `admin` key's `adminRoles` and `adminUserIds`. | - |
+
+***
+
 ### BackendPaths
 
 The app paths the backend links to or serves on, as nuxt.config declares
@@ -889,24 +918,6 @@ A workspace hook: the request's Convex ctx (a mutation or action ctx), and the e
 #### Returns
 
 `Promise`\<`void`\>
-
-***
-
-### AuthOptions
-
-```ts
-type AuthOptions = Omit<SetupAuthOptions<RegisteredDataModel>, 
-  | "paths"
-  | "email"
-  | "rateLimiter"
-  | "audit"
-  | "account"
-  | "access"
-  | "onUserCreated"
-| "onUserDeleted">;
-```
-
-Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces.
 
 ***
 

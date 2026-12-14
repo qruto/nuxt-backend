@@ -424,6 +424,20 @@ describe('the line', () => {
     expect(await refusal(stranger.mutation(ref.cancelJob, { jobId }))).toMatchObject({ code: 'forbidden' })
     expect(await stranger.query(ref.getJob, { jobId })).toBeNull()
   })
+
+  test('an administrator visiting the account cannot cancel its job', async () => {
+    const t = testApp()
+    const ada = await asUser(t)
+    const admin = await asUser(t, { role: 'admin' })
+    await fund(t, ada.workspaceId!, 100)
+    await t.mutation(backend.jobs.setQueue as unknown as FunctionReference<'mutation'>, { paused: true })
+    const { jobId } = await ada.mutation(ref.create, { idea: 'kept', panels: 4 })
+
+    const visit = t.withIdentity({ subject: ada.userId, issuer: process.env.CONVEX_SITE_URL ?? 'https://convex.test', impersonatedBy: admin.userId })
+    expect(await refusal(visit.mutation(ref.cancelJob, { jobId }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
+    expect((await ada.query(ref.getJob, { jobId }))?.status).toBe('queued')
+    expect(await balanceOf(t, ada.workspaceId!)).toBe(80)
+  })
 })
 
 describe('refunds', () => {
