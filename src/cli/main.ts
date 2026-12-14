@@ -5,6 +5,18 @@ import { packageVersion } from '../dirs'
 // what `deploy` or `mcp` need. The docs scripts and the tests load the whole
 // tree through `loadCommandTree` (./contract).
 
+/** The commands a release took away, each with the one line that says what runs instead. */
+const REMOVED_COMMANDS: Record<string, string> = {
+  status: 'nuxt-backend status is gone since 0.7.0: run npx nuxt-backend doctor, which prints each capability\'s state above its findings (doctor --json has them as data.capabilities).',
+  inbox: 'nuxt-backend inbox moved in 0.7.0: run npx nuxt-backend email inbox, with the same address and flags.',
+}
+
+/** The pointer for a command a release took away, when `rawArgs` runs one; citty would only say it is unknown. */
+export function removedCommand(rawArgs: readonly string[]): string | undefined {
+  const name = rawArgs.find(arg => !arg.startsWith('-'))
+  return name && Object.hasOwn(REMOVED_COMMANDS, name) ? REMOVED_COMMANDS[name] : undefined
+}
+
 export const main = defineCommand({
   meta: {
     name: 'nuxt-backend',

@@ -93,7 +93,7 @@ export const deploy = withContract('deploy', {
     const { exitCode, report } = await runDeploy({ dryRun: args['dry-run'], sandbox: args.sandbox }, {
       backend: convexBackend(rootDir, { json: args.json }),
       host,
-      ...(canPrompt(args.json) ? { ask: askOnTerminal } : {}),
+      ...(!args.json && canPrompt() ? { ask: askOnTerminal } : {}),
       env: process.env,
       billingSync: options => runBillingSync(rootDir, options, { print }),
       emailWebhook: (apiKey, url, options) => ensureEmailWebhook(apiKey, url, options),

@@ -19,7 +19,7 @@ description: End-to-end verification playbook for the nuxt-backend playground �
 
 The sections below are the live-provider path: run them once the local pass is green, for what only the real services show (the provider's own checkout and emails, webhooks over the internet).
 
-Everything runs against **testing environments only**: Polar **sandbox** and Resend **test mode** (both follow the deployment's `BACKEND_ENVIRONMENT`, `development` on a dev deployment; only `*@resend.dev` inboxes, read back with `nuxt-backend inbox`), Convex **dev** deployment (the `CONVEX_DEPLOYMENT` in the root `.env.local`). The dev server is `pnpm dev` from the repo root → **https://nuxt-backend.localhost** (portless proxy, Nuxt serves `website/`); `pnpm dev:lan` serves the same stack at **https://nuxt-backend.local** for phones on the network. Watch for origin drift: the deployment's `SITE_URL` must equal the origin you test through (`npx convex env get SITE_URL`) — emailed links and sign-in break until they match. Always test through the portless origin, not `127.0.0.1:<port>` (client auth state needs the canonical origin).
+Everything runs against **testing environments only**: Polar **sandbox** and Resend **test mode** (both follow the deployment's `BACKEND_ENVIRONMENT`, `development` on a dev deployment; only `*@resend.dev` inboxes, read back with `nuxt-backend email inbox`), Convex **dev** deployment (the `CONVEX_DEPLOYMENT` in the root `.env.local`). The dev server is `pnpm dev` from the repo root → **https://nuxt-backend.localhost** (portless proxy, Nuxt serves `website/`); `pnpm dev:lan` serves the same stack at **https://nuxt-backend.local** for phones on the network. Watch for origin drift: the deployment's `SITE_URL` must equal the origin you test through (`npx convex env get SITE_URL`) — emailed links and sign-in break until they match. Always test through the portless origin, not `127.0.0.1:<port>` (client auth state needs the canonical origin).
 
 ## Environment cheatsheet
 
@@ -49,7 +49,7 @@ On `/login`, "Create a sandbox identity" generates one (remembered in localStora
 From a shell, the same inbox, read back from Resend's own log of sent email:
 
 ```sh
-npx nuxt-backend inbox delivered+LABEL@resend.dev --json   # { address, deployment, messages, code }, newest first; never a body
+npx nuxt-backend email inbox delivered+LABEL@resend.dev --json   # { address, deployment, messages, code }, newest first; never a body
 npx convex run email:getSandboxInbox '{"address":"delivered+LABEL@resend.dev"}'   # an action: code or links in .text of the newest three
 ```
 
@@ -120,7 +120,7 @@ The live playground runs on the production deployment `determined-horse-300`, de
 - **Default pages**: `/playground/vanilla/{pricing,settings,profile,security}` show the untouched `ui.css` look; `/playground/saas/*` are the same components site-styled. `/login` is the app page shadowing the module page (`<AuthForm>` inside); `/accept-invitation` stays module-mounted.
 - **Counter**: `/playground/client/mutations` — +1, +5, +10 and Reset move the gauge, optimistic or not, and a burst of clicks never errors: the counter is a `setupCounter` count over the sharded counter component (`npx convex data counters --component shardedCounter`, one row per shard). `/playground/client/ssr` bumps the separate `server` counter. Clearing an account's data (or the idle sweep) resets both.
 - **Migrations**: `/playground/platform/migrations` — run + dry-run both backfills, watch the live status table and the two aggregate metric cards.
-- **Monitoring**: `/playground/platform/monitoring` — the health card reads `GET /api/backend/health`: states only when signed in as a plain user, with each layer's reason as an admin or on a dev deployment (`env push` names it `development`; `curl` it signed out on production: no env names). **Fail the action** errors with "Action failed (simulated)"; in dev without a DSN, DevTools › Monitoring lists it (browser, `demo:echo`); with `MONITORING_DSN` pushed, the backend's report lands in Sentry too, tagged `backend.source: backend`. `npx nuxt-backend status` shows `monitoring` simulated locally.
+- **Monitoring**: `/playground/platform/monitoring` — the health card reads `GET /api/backend/health`: states only when signed in as a plain user, with each layer's reason as an admin or on a dev deployment (`env push` names it `development`; `curl` it signed out on production: no env names). **Fail the action** errors with "Action failed (simulated)"; in dev without a DSN, DevTools › Monitoring lists it (browser, `demo:echo`); with `MONITORING_DSN` pushed, the backend's report lands in Sentry too, tagged `backend.source: backend`. `npx nuxt-backend doctor` shows `monitoring` simulated locally.
 - **Webhooks**: `/playground/platform/webhooks` — send a test email, expect an `email.delivered` row in the unified feed (billing rows come from checkout flows). The feed is for signed-in visitors, and its rows name ids, never addresses.
 - **Gifts**: `/playground/platform/credits` — the "Received gifts" panel lists and manually claims (`useGifts({ autoClaim: false })`).
 - **Server guards**: `/playground/platform/authorization` — the four guard buttons show real allow/deny per role; the admin panel bans/unbans (admin role required).

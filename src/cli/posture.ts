@@ -86,7 +86,8 @@ export async function readProductionPosture(rootDir: string, names: readonly str
   const target = { prod: true }
   const probes = (['auth', 'site', 'monitoring'] as const).some(wants)
   const [environment, siteOrigin, email, billingProvider] = await Promise.all([
-    readListed(names, 'BACKEND_ENVIRONMENT', (['deployment', 'email', 'billing'] as const).some(wants), () => deploymentBackendEnvironment(rootDir, target)),
+    // Always: it settles each capability's state, whatever `--only` names, so a sandbox production never reads as live.
+    readListed(names, 'BACKEND_ENVIRONMENT', true, () => deploymentBackendEnvironment(rootDir, target)),
     readListed(names, 'SITE_URL', probes, () => deploymentSiteOrigin(rootDir, target)),
     wants('email') ? readEmailPosture(rootDir) : 'unset' as const,
     readListed(names, 'BILLING_PROVIDER', wants('billing'), () => productionValue(rootDir, 'BILLING_PROVIDER')),

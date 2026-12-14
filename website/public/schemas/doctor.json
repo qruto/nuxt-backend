@@ -37,7 +37,7 @@
       "type": "boolean"
     },
     "deployment": {
-      "description": "The deployment checked: its kind, and its id when `.env.local` names it.",
+      "description": "The deployment checked: its kind (`none` when no deployment is configured), and its id when `.env.local` names it.",
       "type": "object",
       "required": [
         "kind"
@@ -50,7 +50,8 @@
             "anonymous",
             "preview",
             "production",
-            "self-hosted"
+            "self-hosted",
+            "none"
           ]
         },
         "id": {

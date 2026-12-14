@@ -6,6 +6,7 @@ import { BACKEND_ENV, CONTRACT_ENV_NAMES } from '../../src/env-registry'
 import { applyProductionPosture, deploymentEnvId, DOCTOR_SCHEMA_URL, finding, FINDINGS, type FindingId } from '../../src/diagnostics/findings'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
 import { doctorEnvelope } from '../../src/diagnostics/engine'
+import { schemaErrors } from '../helpers/json-schema'
 
 // The findings registry against everything that names a finding: the checks
 // that emit them, the env registry, the production posture, the docs pages,
@@ -139,6 +140,29 @@ describe('the JSON Schema', () => {
     expect(Object.keys(report.data.findings[0]!).sort()).toEqual([...item.required].sort())
     expect(Object.keys(item.properties).sort()).toEqual([...item.required].sort())
     expect(report).toMatchObject({ ok: false, command: 'doctor', errors: [{ code: 'auth-secret', fix: 'Set it again.', docs: 'https://nuxt-backend.dev/d/auth-secret' }] })
+  })
+
+  it('admits a run with no deployment configured, and a failed repair', () => {
+    const pending = finding('convex-codegen', 'warn', 'No codegen yet.', 'Run: npx convex dev')
+    const report = doctorEnvelope({
+      findings: [pending],
+      report: { deployment: { kind: 'none' }, status: 'degraded', capabilities: [], summary: '0 live' },
+      project: { package: '^0.7.0', installed: '0.7.0', backend: null },
+    }, { prod: false, dryRun: false, repairs: ['project files', 'email sync'], failedRepairs: ['email sync'] })
+    expect(schemaErrors(schema as unknown as Record<string, unknown>, JSON.parse(JSON.stringify(report)))).toEqual([])
+    expect(report).toMatchObject({ ok: false, deployment: { kind: 'none' }, errors: [{ code: 'repair-failed' }] })
+  })
+
+  it('names --fix next only for a finding it repairs, and the push for the function contract', () => {
+    const envelope = (...findings: ReturnType<typeof finding>[]) => doctorEnvelope({
+      findings,
+      report: { deployment: { kind: 'cloud-dev' }, status: 'failing', capabilities: [], summary: '' },
+      project: { package: '^0.7.0', installed: '0.7.0', backend: null },
+    }, { prod: false, dryRun: false })
+    const contract = finding('function-contract', 'fail', 'Deployed functions missing: backend:getPricing.')
+    expect(envelope(contract).next).toEqual(['npx nuxt-backend dev'])
+    expect(envelope(contract, finding('auth-secret', 'fail', 'Too short.')).next).toEqual(['npx nuxt-backend doctor --fix', 'npx nuxt-backend dev'])
+    expect(envelope(finding('convex-codegen', 'fail', 'No codegen.')).next).toEqual([])
   })
 
   it('names the capabilities and statuses the code has, and admits every id', () => {

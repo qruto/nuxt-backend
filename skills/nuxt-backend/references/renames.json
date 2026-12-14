@@ -3061,7 +3061,7 @@
       "to": "npx nuxt-backend doctor --json",
       "change": "reshaped",
       "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
-      "note": "the capabilities are `data.capabilities` of the envelope `doctor --json` prints, and `status` is `data.status`",
+      "note": "the capabilities are `data.capabilities` of the envelope `doctor --json` prints, and `status` is `data.status`; each capability's `docsUrl` is `docs`, and its `top` finding's `fixHint` and `docsUrl` are `fix` and `docs`; `data.summary` is the findings' summary, not the count of capabilities by state",
       "scope": [
         "package.json",
         ".github/workflows/*.yml",
@@ -3110,7 +3110,7 @@
       "to": "npx nuxt-backend doctor --fix",
       "change": "reshaped",
       "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
-      "note": "without a TTY, in CI or under a coding agent `--yes` is implied on the dev deployment, so the provider changes and `email sync` are applied where 0.6 listed and skipped them; production still takes them only with `--yes`, and `--only` makes only the repairs of the capabilities it names",
+      "note": "without a TTY, in CI or under a coding agent `--yes` is implied on the dev deployment, so the provider changes and `email sync` are applied where 0.6 listed and skipped them; `--json` does not imply it, so at a terminal `doctor --fix --json` without `--yes` lists those changes and makes none, as 0.6 did; production still takes them only with `--yes`, and `--only` makes only the repairs of the capabilities it names",
       "scope": [
         "package.json",
         ".github/workflows/*.yml",
@@ -3126,7 +3126,7 @@
       "to": "fix",
       "change": "reshaped",
       "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
-      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, and on an entry of the envelope's `errors`: one command to run, or `null`",
+      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability's `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: one command to run, or `null`",
       "scope": [
         "package.json",
         ".github/workflows/*.yml",
@@ -3143,7 +3143,7 @@
       "to": "docs",
       "change": "reshaped",
       "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
-      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, and on an entry of the envelope's `errors`: the page that explains it",
+      "note": "on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability and its `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: the page that explains it",
       "scope": [
         "package.json",
         ".github/workflows/*.yml",

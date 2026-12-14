@@ -11,7 +11,7 @@ import { runBillingSync } from '../cli/billing'
 import { lockOf, packagedFunctions, readLock } from '../api-lock'
 import { BACKEND_MODULE } from '../backend-file'
 import { SENSITIVE_ACTIONS } from '../convex/core/sensitive-actions'
-import { diagnose, doctorEnvelope } from '../diagnostics/engine'
+import { diagnose, doctorEnvelope, reportedCapabilities } from '../diagnostics/engine'
 import { BACKEND_ENV, REMOVED_DEPLOYMENT_ENV } from '../env-registry'
 import { deploymentEnvNames, deploymentFunctionSpec } from '../env-push'
 import { readEnvFiles } from '../deployment'
@@ -122,7 +122,10 @@ export function projectTools(): DevTool[] {
       title: 'Capability status',
       description: 'Each capability\'s state, `live`, `test`, `missing` or `failing`, with its providers, its unset env and its most pressing finding: the lines `npx nuxt-backend doctor` opens with, as JSON.',
       input: z.object({}),
-      run: async (_args, { rootDir, prod }) => (await diagnose(rootDir, { prod })).report,
+      run: async (_args, { rootDir, prod }) => {
+        const { report } = await diagnose(rootDir, { prod })
+        return { ...report, capabilities: reportedCapabilities(report.capabilities) }
+      },
     }),
     defineTool({
       name: 'env',

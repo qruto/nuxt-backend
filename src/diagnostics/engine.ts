@@ -140,19 +140,19 @@ export async function diagnose(rootDir: string, scope: DoctorScope): Promise<Dia
   }
 }
 
-/** How `doctor --fix` runs: where it prints, whether a person answers, and whether `--yes` was given. */
+/** How `doctor --fix` runs: where it prints, whether a person answers, and whether its changes are made without asking (`--yes`, given or implied). */
 export interface RepairOptions extends Pick<DoctorScope, 'prod' | 'only'> {
   print: (line: string) => void
   interactive: boolean
   yes: boolean
 }
 
-/** What `doctor --fix` did: the repairs it made, the env names it left on the deployment, and whether one failed. */
+/** What `doctor --fix` did: the repairs it made, the env names it left on the deployment, and the repairs that failed. */
 export interface RepairReport {
   repairs: string[]
   /** The deployment's env names after the env push; `null` when no deployment was reached, left out when no push ran. */
   deployedNames?: string[] | null
-  failed: boolean
+  failed: string[]
 }
 
 /** The repairs the checks of a run name, each once, in the order they run. */
@@ -164,18 +164,17 @@ export function repairsFor(only?: readonly CapabilityName[]): Repair[] {
 /**
  * `doctor --fix`: each repair the run's checks name, once, in order. One
  * that reached no deployment ends the run, since every repair after it
- * needs one. A change nobody spelled out is confirmed at a terminal, and
- * made without asking with `--yes`, or where nobody can answer, except on
- * production, where only `--yes` makes it.
+ * needs one. A change nobody spelled out is made with `yes`, confirmed
+ * when `interactive`, and otherwise listed and left.
  */
 export async function repair(rootDir: string, { prod, only, print, interactive, yes }: RepairOptions): Promise<RepairReport> {
-  const report: RepairReport = { repairs: [], failed: false }
-  const confirm = changeConfirmation({ yes: yes || (!interactive && !prod), interactive, ask: askOnTerminal, print })
+  const report: RepairReport = { repairs: [], failed: [] }
+  const confirm = changeConfirmation({ yes, interactive, ask: askOnTerminal, print })
   const context = { rootDir, prod, print, interactive, confirm, wants: (capability: CapabilityName) => wantsCapability(only, capability) }
   for (const next of repairsFor(only)) {
     const outcome = await next.run(context) ?? {}
     report.repairs.push(next.name)
-    if (outcome.failed) report.failed = true
+    if (outcome.failed) report.failed.push(next.name)
     if (outcome.deployedNames !== undefined) report.deployedNames = outcome.deployedNames
     if (outcome.deployedNames === null) break
   }
@@ -226,16 +225,21 @@ export interface DoctorData {
   summary: string
 }
 
+/** Each capability as it is reported, by `doctor --json` and the MCP server's `status` tool alike. */
+export function reportedCapabilities(capabilities: readonly CapabilityStatus[]): ReportedCapability[] {
+  return capabilities.map(({ docsUrl, top, ...capability }) => ({
+    ...capability,
+    docs: docsUrl,
+    top: top ? { id: top.id, status: top.status, title: top.title, message: top.message, fix: top.fixHint || null, docs: top.docsUrl } : null,
+  }))
+}
+
 /** A run of the engine as `doctor --json` reports it. */
 export function doctorData({ findings, report, project }: Diagnosis): DoctorData {
   return {
     project,
     status: report.status,
-    capabilities: report.capabilities.map(({ docsUrl, top, ...capability }) => ({
-      ...capability,
-      docs: docsUrl,
-      top: top ? { id: top.id, status: top.status, title: top.title, message: top.message, fix: top.fixHint || null, docs: top.docsUrl } : null,
-    })),
+    capabilities: reportedCapabilities(report.capabilities),
     findings: findings.map(reportedFinding),
     summary: formatPreflightSummary(findings),
   }
@@ -244,20 +248,42 @@ export function doctorData({ findings, report, project }: Diagnosis): DoctorData
 /** What `doctor --json` prints: the envelope, with the run as `data`, and the repairs `--fix` made, or would make under `--dry-run`. */
 export type DoctorEnvelope = Envelope<DoctorData & { repairs?: string[] }>
 
-/** A run as the envelope reports it: each failing finding is an error too, and a fixable one makes `doctor --fix` the next command. */
-export function doctorEnvelope(diagnosis: Diagnosis, { prod, dryRun, repairs }: { prod: boolean, dryRun: boolean, repairs?: string[] }): DoctorEnvelope {
+/** Where `doctor --fix` is explained, which a failed repair's error links. */
+const FIX_DOCS = 'https://nuxt-backend.dev/docs/reference/cli#doctor'
+
+/**
+ * The commands that fix a run's failing findings: `doctor --fix` when it
+ * repairs one of them, and the push the function contract waits for.
+ */
+function nextCommands(failing: readonly Finding[], prod: boolean): string[] {
+  return [
+    ...failing.some(finding => finding.fixable) ? [`npx nuxt-backend doctor --fix${prod ? ' --prod --yes' : ''}`] : [],
+    ...failing.some(finding => finding.id === 'function-contract') ? [prod ? 'npx nuxt-backend deploy' : 'npx nuxt-backend dev'] : [],
+  ]
+}
+
+/**
+ * A run as the envelope reports it: each failing finding is an error, and
+ * so is each repair `--fix` made that failed, so `ok` is true exactly when
+ * `doctor` exits 0.
+ */
+export function doctorEnvelope(diagnosis: Diagnosis, { prod, dryRun, repairs, failedRepairs = [] }: { prod: boolean, dryRun: boolean, repairs?: string[] | undefined, failedRepairs?: readonly string[] | undefined }): DoctorEnvelope {
   const data = doctorData(diagnosis)
   const failing = data.findings.filter(finding => finding.status === 'fail')
+  const errors = [
+    ...failing.map(finding => ({ code: finding.id, message: finding.message, fix: finding.fix, docs: finding.docs })),
+    ...failedRepairs.map(name => ({ code: 'repair-failed', message: `doctor --fix: the ${name} repair failed; its progress lines say why`, fix: null, docs: FIX_DOCS })),
+  ]
   return {
     schema: DOCTOR_SCHEMA_URL,
-    ok: failing.length === 0,
+    ok: errors.length === 0,
     command: 'doctor',
     version: packageVersion(),
     dryRun,
     deployment: diagnosis.report.deployment,
     data: { ...data, ...(repairs ? { repairs } : {}) },
-    errors: failing.map(finding => ({ code: finding.id, message: finding.message, fix: finding.fix, docs: finding.docs })),
-    next: failing.some(finding => finding.fixable) ? [`npx nuxt-backend doctor --fix${prod ? ' --prod --yes' : ''}`] : [],
+    errors,
+    next: nextCommands(failing, prod),
   }
 }
 

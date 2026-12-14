@@ -262,6 +262,13 @@ describe('production\'s site', () => {
     expect(gets().map(args => args.at(-1))).toEqual(['BACKEND_ENVIRONMENT'])
   })
 
+  it('reads BACKEND_ENVIRONMENT whatever --only names, so a sandbox production never reads as live', async () => {
+    deployed.values.BACKEND_ENVIRONMENT = 'sandbox'
+    const report = (await diagnose(rootDir, { prod: true, only: ['hosting'] })).report
+    expect(gets().map(args => args.at(-1))).toContain('BACKEND_ENVIRONMENT')
+    expect(report.capabilities).toEqual([expect.objectContaining({ name: 'hosting', state: 'test' })])
+  })
+
   it('shows the same in production\'s capabilities', async () => {
     site.open = true
     const report = (await diagnose(rootDir, { prod: true })).report

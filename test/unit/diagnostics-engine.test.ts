@@ -56,20 +56,19 @@ describe('whether a command may ask', () => {
   it('asks a person at a terminal', () => {
     asPerson()
     terminal(true)
-    expect(canPrompt(false)).toBe(true)
+    expect(canPrompt()).toBe(true)
   })
 
-  it('asks nobody under --json, without a terminal, in CI or under a coding agent', () => {
+  it('asks nobody without a terminal, in CI or under a coding agent', () => {
     asPerson()
     terminal(true)
-    expect(canPrompt(true)).toBe(false)
     vi.stubEnv('CLAUDECODE', '1')
-    expect(canPrompt(false)).toBe(false)
+    expect(canPrompt()).toBe(false)
     asPerson()
     vi.stubEnv('CI', 'true')
-    expect(canPrompt(false)).toBe(false)
+    expect(canPrompt()).toBe(false)
     asPerson()
     terminal(false)
-    expect(canPrompt(false)).toBe(false)
+    expect(canPrompt()).toBe(false)
   })
 })

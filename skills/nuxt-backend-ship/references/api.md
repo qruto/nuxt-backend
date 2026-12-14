@@ -110,7 +110,7 @@ Show each capability's state — live, test, missing or failing — and the vers
 - `--cwd`: Project directory
 - `--json`: Print one JSON document: the envelope, with the run as `data`
 - `--fix`: Repair what the checks can: the scaffold files, mounts and routes, the env (`env push`), at a terminal the first administrator, then `email sync`, the provider settings the billing findings recommend and a webhook endpoint turned back on, each confirmed at a terminal
-- `--yes`: With --fix: make the changes without asking; implied without a terminal, in CI and under a coding agent, except on production, where it is spelled out
+- `--yes`: With --fix: make the changes without asking; implied without a terminal, in CI and under a coding agent, except on production, where it is spelled out. --json does not imply it: at a terminal, doctor --fix --json lists the changes and makes none
 - `--dry-run`: With --fix: name the repairs it would make, and make none
 - `--prod`: Check the production deployment: missing email/billing config becomes a failure, its switches and email are read, and its live site is probed
 - `--only`: Check only these capabilities, comma-separated: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting

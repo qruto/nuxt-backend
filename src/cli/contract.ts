@@ -69,13 +69,15 @@ function underCi(): boolean {
 }
 
 /**
- * Whether a command may ask a person: a terminal on stdin, no `--json`, not
- * CI and not a coding agent (`std-env`'s `detectAgent`). Where it may not,
- * no command prompts and `--yes` is implied, except for a write to
- * production, which needs `--prod --yes` spelled out.
+ * Whether a person is there to answer: a terminal on stdin, not CI and not
+ * a coding agent (`std-env`'s `detectAgent`). Where nobody is, no command
+ * prompts and `--yes` is implied, except for a write to production, which
+ * needs `--prod --yes` spelled out. `--json` changes neither: a command
+ * under it asks nothing, and without `--yes` makes no change a person
+ * would have confirmed.
  */
-export function canPrompt(json: boolean): boolean {
-  return !json && Boolean(process.stdin.isTTY) && !underCi() && !detectAgent().name
+export function canPrompt(): boolean {
+  return Boolean(process.stdin.isTTY) && !underCi() && !detectAgent().name
 }
 
 /** A command, or a promise or loader of one, as citty takes a subcommand. */

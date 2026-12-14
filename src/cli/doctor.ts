@@ -1,6 +1,6 @@
 import { defineCommand } from 'citty'
 import { CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
-import { diagnose, doctorEnvelope, repair, repairsFor, type Diagnosis } from '../diagnostics/engine'
+import { diagnose, doctorEnvelope, repair, repairsFor, type Diagnosis, type RepairReport } from '../diagnostics/engine'
 import { formatPreflightSummary } from '../diagnostics/preflight'
 import { formatCapabilities, terminalShowsColor } from '../diagnostics/status'
 import { devPushRefusal } from '../env-push'
@@ -66,6 +66,17 @@ function formatDoctor({ findings, report, project }: Diagnosis, { only, planned 
   ]
 }
 
+/**
+ * `--fix` without `--dry-run`: the repairs, asking at a terminal, and with
+ * `--yes` implied where nobody can answer, except on production. `--json`
+ * asks nothing and implies nothing, so without `--yes` its changes are
+ * listed and left.
+ */
+function runRepairs(rootDir: string, scope: { prod: boolean, only?: CapabilityName[] }, args: { json: boolean, yes: boolean }): Promise<RepairReport> {
+  const person = canPrompt()
+  return repair(rootDir, { ...scope, print: progress(args.json), interactive: person && !args.json, yes: args.yes || (!person && !scope.prod) })
+}
+
 export const doctor = withContract('doctor', {
   sideEffects: ['reads only'],
   byFlag: {
@@ -83,7 +94,7 @@ export const doctor = withContract('doctor', {
     ...cwdArg,
     'json': { type: 'boolean', description: 'Print one JSON document: the envelope, with the run as `data`', default: false },
     'fix': { type: 'boolean', description: 'Repair what the checks can: the scaffold files, mounts and routes, the env (`env push`), at a terminal the first administrator, then `email sync`, the provider settings the billing findings recommend and a webhook endpoint turned back on, each confirmed at a terminal', default: false },
-    'yes': { type: 'boolean', description: 'With --fix: make the changes without asking; implied without a terminal, in CI and under a coding agent, except on production, where it is spelled out', default: false },
+    'yes': { type: 'boolean', description: 'With --fix: make the changes without asking; implied without a terminal, in CI and under a coding agent, except on production, where it is spelled out. --json does not imply it: at a terminal, doctor --fix --json lists the changes and makes none', default: false },
     'dry-run': { type: 'boolean', description: 'With --fix: name the repairs it would make, and make none', default: false },
     'prod': { type: 'boolean', description: 'Check the production deployment: missing email/billing config becomes a failure, its switches and email are read, and its live site is probed', default: false },
     'only': { type: 'string', description: `Check only these capabilities, comma-separated: ${CAPABILITY_NAMES.join(', ')}` },
@@ -93,13 +104,11 @@ export const doctor = withContract('doctor', {
     const only = parseOnly(args.only)
     if (only === null || refused(rootDir, args)) return
     const scope = { prod: args.prod, ...(only ? { only } : {}) }
-    const repaired = args.fix && !args['dry-run']
-      ? await repair(rootDir, { ...scope, print: progress(args.json), interactive: canPrompt(args.json), yes: args.yes })
-      : undefined
+    const repaired = args.fix && !args['dry-run'] ? await runRepairs(rootDir, scope, args) : undefined
     const repairs = args.fix ? repaired?.repairs ?? repairsFor(only).map(planned => planned.name) : undefined
     const diagnosis = await diagnose(rootDir, repaired?.deployedNames === undefined ? scope : { ...scope, deployedNames: repaired.deployedNames })
-    if (args.json) console.log(JSON.stringify(doctorEnvelope(diagnosis, { prod: args.prod, dryRun: args['dry-run'], ...(repairs ? { repairs } : {}) }), null, 2))
+    if (args.json) console.log(JSON.stringify(doctorEnvelope(diagnosis, { prod: args.prod, dryRun: args['dry-run'], repairs, failedRepairs: repaired?.failed }), null, 2))
     else console.log(formatDoctor(diagnosis, { only, planned: repaired ? undefined : repairs }).join('\n'))
-    if (repaired?.failed || diagnosis.findings.some(finding => finding.status === 'fail')) process.exitCode = 1
+    if (repaired?.failed.length || diagnosis.findings.some(finding => finding.status === 'fail')) process.exitCode = 1
   },
 }))
