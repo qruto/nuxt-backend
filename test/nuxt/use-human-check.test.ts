@@ -25,6 +25,7 @@ async function start({ authRoute = '/api/auth', botDetection = false, challengeS
   config.backend = { ...(config.backend as object), pages: { auth: authRoute }, botDetection, challengeSiteKey }
   const nuxtApp = useNuxtApp()
   await nuxtApp.runWithContext(() => (plugin as unknown as (app: typeof nuxtApp) => unknown)(nuxtApp))
+  await vi.dynamicImportSettled()
 }
 
 /** The auth client plugin's request hook, as Better Auth's fetch runs it. */
@@ -57,6 +58,34 @@ describe('the protection plugin', () => {
       { path: '/api/auth/sign-in/email', method: 'POST' },
       { path: '/api/human-proof', method: 'POST' },
     ])
+  })
+
+  it('holds no start for BotID: a protected request waits for its client instead, and another request does not', async () => {
+    let loaded!: () => void
+    initBotId.mockImplementation(() => undefined)
+    const config = useRuntimeConfig().public as Record<string, unknown>
+    config.backend = { ...(config.backend as object), pages: { auth: '/api/auth' }, botDetection: true, challengeSiteKey: '' }
+    const nuxtApp = useNuxtApp()
+    const gate = new Promise<void>(resolve => (loaded = resolve))
+    vi.doMock('botid/client/core', async () => {
+      await gate
+      return { initBotId }
+    })
+    try {
+      // The plugin's setup returns at once: nothing to await before the app starts.
+      expect(nuxtApp.runWithContext(() => (plugin as unknown as (app: typeof nuxtApp) => unknown)(nuxtApp))).not.toBeInstanceOf(Promise)
+      let sent = false
+      const protectedRequest = authRequest('/api/auth/email-otp/send-verification-otp').then(() => (sent = true))
+      await authRequest('/api/auth/get-session')
+      await new Promise(resolve => setTimeout(resolve, 10))
+      expect(sent).toBe(false)
+      loaded()
+      await protectedRequest
+      expect(initBotId).toHaveBeenCalledOnce()
+    }
+    finally {
+      vi.doMock('botid/client/core', () => ({ initBotId }))
+    }
   })
 
   it('loads nothing of BotID elsewhere, and starts it beside a challenge on Vercel', async () => {
