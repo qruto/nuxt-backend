@@ -1,11 +1,9 @@
-import type { Polar } from '@polar-sh/sdk'
-import { discountsCreate } from '@polar-sh/sdk/funcs/discountsCreate.js'
-import { discountsList } from '@polar-sh/sdk/funcs/discountsList.js'
-import { discountsUpdate } from '@polar-sh/sdk/funcs/discountsUpdate.js'
 import { type BillingCatalog, type CatalogDiscount, DISCOUNT_CODE, discountMonths, discountProductKeys, freePlanOf, packPricesByCurrency, planPricesByCurrency, pricedIntervals } from '../../convex/billing/catalog'
 import type { BillingCatalogDiscount } from '../../convex/billing/types/records'
 import { type DiscountLimitTarget, readPerCustomerLimit, writePerCustomerLimit } from './discount-limit'
-import { listAllPages, MANAGED_BY, type CatalogIds, type SyncLogEntry } from './provider'
+import { discountsCreate, discountsList, discountsUpdate, type DiscountWrite, type PolarClient } from './polar-api'
+import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import { listAllPages, type CatalogIds, type SyncLogEntry } from './provider'
 
 // The catalog's promotions against the provider's discounts, for `billing
 // sync`. Each discount is found by its managed tag, reading the whole list
@@ -16,8 +14,8 @@ import { listAllPages, MANAGED_BY, type CatalogIds, type SyncLogEntry } from './
 // any (the type, the duration) is drift: retire the key and declare the new
 // terms under another. Nothing is ended unless the catalog retires it.
 
-type DiscountPayload = Parameters<typeof discountsCreate>[1]
-type DiscountPatch = Parameters<typeof discountsUpdate>[1]['discountUpdate']
+type DiscountPayload = DiscountWrite
+type DiscountPatch = DiscountWrite
 
 /** A discount as the provider lists it, with the fields the sync reads. */
 interface LiveDiscount {
@@ -29,13 +27,13 @@ interface LiveDiscount {
   amounts?: Record<string, number>
   duration: string
   durationInMonths?: number
-  startsAt: Date | null
-  endsAt: Date | null
+  startsAt: string | Date | null
+  endsAt: string | Date | null
   maxRedemptions: number | null
   redemptionsCount: number
   products: Array<{ id: string }>
   metadata: Record<string, unknown>
-  createdAt: Date
+  createdAt: string | Date
 }
 
 /** What one catalog discount asks of the provider, in its terms. */
@@ -234,7 +232,7 @@ function createPayload(key: string, wanted: WantedDiscount): DiscountPayload {
     : { ...base, type: 'fixed', amounts: wanted.amounts! }
 }
 
-const time = (date: Date | null | undefined) => (date ? new Date(date).getTime() : null)
+const time = (date: string | Date | null | undefined) => (date ? new Date(date).getTime() : null)
 const sameAmounts = (a: Record<string, number> | undefined, b: Record<string, number> | undefined) =>
   JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort())
 
@@ -307,7 +305,7 @@ function compare(live: LiveDiscount, wanted: WantedDiscount): { patch: DiscountP
  * @internal
  */
 export function discountTerms(live: LiveDiscount): BillingCatalogDiscount {
-  const iso = (date: Date | null) => (date ? new Date(date).toISOString() : undefined)
+  const iso = (date: string | Date | null) => (date ? new Date(date).toISOString() : undefined)
   const startsAt = iso(live.startsAt)
   const endsAt = iso(live.endsAt)
   return {
@@ -336,7 +334,7 @@ function openEnded(discount: CatalogDiscount): string[] {
 }
 
 export interface DiscountSyncContext {
-  client: Polar
+  client: PolarClient
   /** Where the per-customer limit's raw calls go. */
   limitTarget: DiscountLimitTarget
   /** The products' ids, written by the sync before the discounts. */

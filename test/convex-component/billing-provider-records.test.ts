@@ -1,6 +1,5 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import type { Subscription } from '@polar-sh/sdk/models/components/subscription.js'
 import { componentsGeneric, defineSchema, httpActionGeneric, httpRouter, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
@@ -8,7 +7,7 @@ import { signDelivery } from '../fixtures/polar-fake/deliver'
 import { createModels } from '../fixtures/polar-fake/models'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { newId, stableId } from '../fixtures/polar-fake/state'
-import { toWire } from '../fixtures/polar-fake/wire'
+import { toWire, type WireInput } from '../fixtures/polar-fake/wire'
 import type { BillingCatalog } from '#hub/catalog'
 import { setupBilling } from 'nuxt-backend/billing'
 import type { BillingCatalogIds } from '#hub/billing-records'
@@ -99,11 +98,11 @@ afterEach(async () => {
 const stored = async (entityId: string, subscriptionId: string) =>
   (await t.query(components.backend.records.subscriptionsOf, { entityId })).find(row => row.subscriptionId === subscriptionId) ?? null
 
-/** A delivery of the provider's, signed with the deployment's secret, of an SDK model: what the provider would send. */
-async function deliver(type: string, wire: 'subscription', data: Subscription): Promise<number> {
+/** A delivery of the provider's, signed with the deployment's secret, of one of the fake's models: what the provider would send. */
+async function deliver(type: string, wire: 'subscription', data: WireInput<'subscription'>): Promise<number> {
   const id = `msg_${newId().replaceAll('-', '')}`
   const at = new Date()
-  const body = JSON.stringify({ type, timestamp: at.toISOString(), data: toWire(wire, data as never) })
+  const body = JSON.stringify({ type, timestamp: at.toISOString(), data: toWire(wire, data) })
   const response = await t.fetch('/billing/events', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'webhook-id': id, 'webhook-timestamp': String(Math.floor(at.getTime() / 1000)), 'webhook-signature': signDelivery(SECRET, id, at, body) },

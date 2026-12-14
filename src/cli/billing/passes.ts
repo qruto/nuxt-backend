@@ -1,7 +1,7 @@
-import type { productsCreate } from '@polar-sh/sdk/funcs/productsCreate.js'
-import type { Product } from '@polar-sh/sdk/models/components/product.js'
 import { type BillingCatalog, type CatalogPlan, freePlanOf, PASS_LENGTHS, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, TRIAL_PASS_MAX_DAYS, trialPassDays } from '../../convex/billing/catalog'
-import { isManaged, MANAGED_BY, type CatalogIds } from './provider'
+import type { Product, ProductCreate } from './polar-api'
+import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import { isManaged, type CatalogIds } from './provider'
 
 // A plan's gift in `billing sync`: one private purchase product per length,
 // a one-time product at the months' price with none of the plan's benefits.
@@ -73,9 +73,9 @@ function giftProblem(key: string, plan: CatalogPlan, gift: NonNullable<CatalogPl
 export interface PassSyncContext {
   ids: CatalogIds
   managedProducts: Product[]
-  ensureProduct: (key: string, benefits: Array<string | null>, create: () => Parameters<typeof productsCreate>[1], existing: Product | undefined, record?: (id: string) => void) => Promise<Product | undefined>
+  ensureProduct: (key: string, benefits: Array<string | null>, create: () => ProductCreate, existing: Product | undefined, record?: (id: string) => void) => Promise<Product | undefined>
   /** A plan's fixed prices, one per currency, as a create payload takes them. */
-  price: (amounts: Array<[string | undefined, number]>, plan: CatalogPlan) => Parameters<typeof productsCreate>[1]['prices']
+  price: (amounts: Array<[string | undefined, number]>, plan: CatalogPlan) => ProductCreate['prices']
   currency: string | undefined
 }
 

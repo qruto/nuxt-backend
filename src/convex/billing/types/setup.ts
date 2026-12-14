@@ -200,6 +200,8 @@ export interface BillingComponents {
       startTrialPass: FunctionReference<'mutation', 'internal', { address: string, userId: string, entityId: string, plan: string, productId: string, endsAt: number }, boolean>
       startRewardPass: FunctionReference<'mutation', 'internal', { rewardId: string, userId: string, entityId: string, plan: string, months: number, productId: string, endsAt: number }, boolean>
       trialPassTaken: FunctionReference<'query', 'internal', { address: string }, boolean>
+      legacyPasses: FunctionReference<'query', 'internal', { entityId: string }, Array<{ giftId: string, subscriptionId: string, startedAt: number, months?: number, endsAt?: number }>>
+      adoptLegacyPass: FunctionReference<'mutation', 'internal', { giftId: string, startedAt: number, endsAt: number }, boolean>
       due: FunctionReference<'query', 'internal', { now: number, limit?: number }, { tasks: GiftTask[], more: boolean }>
       registerSweep: FunctionReference<'mutation', 'internal', { wake: string }, null>
     }

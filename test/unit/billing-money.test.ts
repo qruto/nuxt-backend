@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { PresentmentCurrency } from '@polar-sh/sdk/models/components/presentmentcurrency.js'
 import { minorUnitDigits, toMajorUnits } from '../../src/convex/core/money'
 import { formatMoney, formatDate, formatUnitPrice } from '../../src/runtime/core/utils/format'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
 import { renewalReminder } from '../../src/convex/email/emails/renewal-reminder'
 import type { EmailRenderContext } from '../../src/convex/email/templates'
+
+/** The currencies Polar sells in: its presentment currencies, as its API schema lists them. */
+const PROVIDER_CURRENCIES = [
+  'aed', 'all', 'amd', 'aoa', 'ars', 'aud', 'awg', 'azn', 'bam', 'bbd', 'bdt', 'bif', 'bmd', 'bnd', 'bob', 'brl', 'bsd', 'bwp', 'bzd', 'cad',
+  'cdf', 'chf', 'clp', 'cny', 'cop', 'crc', 'cve', 'czk', 'djf', 'dkk', 'dop', 'dzd', 'egp', 'etb', 'eur', 'fjd', 'fkp', 'gbp', 'gel', 'gip',
+  'gmd', 'gnf', 'gtq', 'gyd', 'hkd', 'hnl', 'htg', 'huf', 'idr', 'ils', 'inr', 'isk', 'jmd', 'jpy', 'kes', 'kgs', 'khr', 'kmf', 'krw', 'kyd',
+  'kzt', 'lak', 'lkr', 'lrd', 'lsl', 'mad', 'mdl', 'mga', 'mkd', 'mnt', 'mop', 'mur', 'mvr', 'mwk', 'mxn', 'myr', 'mzn', 'nad', 'ngn', 'nio',
+  'nok', 'npr', 'nzd', 'pab', 'pen', 'pgk', 'php', 'pkr', 'pln', 'pyg', 'qar', 'ron', 'rsd', 'rwf', 'sar', 'sbd', 'scr', 'sek', 'sgd', 'shp',
+  'sos', 'srd', 'szl', 'thb', 'tjs', 'top', 'try', 'ttd', 'twd', 'tzs', 'uah', 'ugx', 'usd', 'uyu', 'uzs', 'vnd', 'vuv', 'wst', 'xaf', 'xcd',
+  'xcg', 'xof', 'xpf', 'yer', 'zar', 'zmw',
+]
 
 // Money the provider states as an integer in the currency's smallest unit:
 // cents for USD and EUR, hundredths for HUF and ISK too, the yen itself for
@@ -134,7 +144,7 @@ describe('the renewal reminder\'s price', () => {
   // knows, so a code added to one list and not the other is caught, the
   // two read an amount alike.
   it('reads every currency as money.ts does', () => {
-    const codes = [...new Set([...Object.values(PresentmentCurrency), 'bhd', 'jod', 'kwd', 'omr', 'tnd', ...Intl.supportedValuesOf('currency').map(code => code.toLowerCase())])]
+    const codes = [...new Set([...PROVIDER_CURRENCIES, 'bhd', 'jod', 'kwd', 'omr', 'tnd', ...Intl.supportedValuesOf('currency').map(code => code.toLowerCase())])]
     expect(codes).toEqual(expect.arrayContaining(['usd', 'huf', 'isk', 'jpy', 'ugx', 'bif', 'xpf']))
     for (const code of codes) {
       // Whole here (123400 in every table), so written with no decimals, from money.ts's digits.

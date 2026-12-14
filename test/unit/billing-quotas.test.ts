@@ -1,15 +1,13 @@
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PolarCore } from '@polar-sh/sdk/core.js'
-import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
-import { customersGetStateExternal } from '@polar-sh/sdk/funcs/customersGetStateExternal.js'
 import { syncBillingCatalog } from '../../src/cli/billing'
+import { polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
 import { type BillingCatalog, grantedQuotas, isSeatLikeQuota, planQuotasKey, SEAT_WORDS } from '#hub/catalog'
 
 // Plan quotas in `billing sync`, on the fake provider through the
-// provider SDK: refused before anything is written when they count people
+// package's fetch client: refused before anything is written when they count people
 // or are malformed, carried by one `<plan>-quotas` feature-flag benefit
 // with `quota_<key>` metadata, pushed when they change, attached to the
 // plan's products that exist already, and granted by the provider to the
@@ -160,8 +158,7 @@ describe('billing sync, with plan quotas', () => {
   it('attaches quotas a plan gains later to the products that exist, and the provider grants them to the people subscribed then', async () => {
     const before: BillingCatalog = { plans: { pro: { name: 'Pro', prices: { month: 2900 } } } }
     const { ids } = await sync(before)
-    const polar = new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' })
-    const checkout = await checkoutsCreate(polar, { products: [ids.products.pro!], externalCustomerId: 'org_1' })
+    const checkout = await polarCall<{ url: string }>('POST', 'checkouts/', { products: [ids.products.pro!], externalCustomerId: 'org_1' })
     if (!checkout.ok) throw checkout.error
     await fake.handle(new Request(`${checkout.value.url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': BASE } }))
 
@@ -169,7 +166,7 @@ describe('billing sync, with plan quotas', () => {
     expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'product', key: 'pro', note: expect.stringContaining('grants its current subscribers too') }))
     const { log } = await sync({ ...CATALOG, plans: { pro: { ...CATALOG.plans!.pro!, prices: { month: 2900 } } } })
     expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'product', key: 'pro', id: ids.products.pro }))
-    const state = await customersGetStateExternal(polar, { externalId: 'org_1' })
+    const state = await polarCall<{ grantedBenefits: Array<{ benefitId: string }> }>('GET', 'customers/external/org_1/state')
     if (!state.ok) throw state.error
     expect(state.value.grantedBenefits.map(grant => grant.benefitId)).toEqual([benefitOf('pro-quotas')!.id])
     await fake.idle()

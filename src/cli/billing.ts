@@ -477,7 +477,7 @@ export const billingReset = withContract('billing reset', {
     1: 'Refused or failed: a deploy key for any deployment but a dev one, a deployment that bills in production, a refused billing sync (nothing is cleared then), a table that could not be cleared, or a free plan that could not be queued',
   },
 }, defineCommand({
-  meta: { name: 'reset', description: 'Start the dev deployment\'s billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the billing provider component\'s customers and subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only' },
+  meta: { name: 'reset', description: 'Start the dev deployment\'s billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the customer links, the subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only' },
   args: {
     cwd: { type: 'string', description: 'Project directory', default: '.' },
     json: { type: 'boolean', description: 'Print the outcome as one JSON document; progress goes to stderr', default: false },

@@ -4,14 +4,22 @@
  * sync` reads it. The sandbox by default; production with `--prod`. Each
  * answers the first page, trimmed to the fields an agent needs.
  */
-import { Polar } from '@polar-sh/sdk'
 import { z } from 'zod'
-import { providerClientOptions } from '../convex/billing/provider-client'
+import { customersList, eventsList, polarClient, productsList, subscriptionsList, webhooksListWebhookDeliveries, type Customer, type ListRequest, type PolarPage, type PolarResult, type Product, type Subscription, type UsageEvent, type PolarWebhookDelivery } from '../cli/billing/polar-api'
 import { readEnvFiles } from '../deployment'
 import { defineTool, limit, messageOf, ToolRefusal, type DevTool, type ToolContext } from './tools'
 
+/** One list of the provider's: its first page, or a throw. */
+type List<Request, Item> = (request: Request & { limit: number }) => Promise<{ result: { items: Item[] } }>
+
 /** The provider client the tools use: tests pass a fake. */
-export type BillingClient = Pick<Polar, 'products' | 'customers' | 'subscriptions' | 'events' | 'webhooks'>
+export interface BillingClient {
+  products: { list: List<{ isArchived: boolean }, Product> }
+  customers: { list: List<{ query?: string }, Customer> }
+  subscriptions: { list: List<{ customerId?: string, active?: boolean }, Subscription> }
+  events: { list: List<{ customerId?: string, name?: string }, UsageEvent> }
+  webhooks: { listWebhookDeliveries: List<object, PolarWebhookDelivery> }
+}
 
 /** The provider's environment the server reads. */
 export const billingEnvironment = (prod: boolean) => (prod ? 'production' : 'sandbox')
@@ -29,9 +37,9 @@ function client({ rootDir, prod }: ToolContext, create: (token: string, prod: bo
   return create(token, prod)
 }
 
-/** The items of a list answer: a paged one's first page, or a plain one's. */
-function itemsOf<T>(page: { result?: { items?: T[] }, items?: T[] }): T[] {
-  return page.result?.items ?? page.items ?? []
+/** The items of a list answer's first page. */
+function itemsOf<T>(page: { result?: { items?: T[] } }): T[] {
+  return page.result?.items ?? []
 }
 
 /** A provider call, its failure said in words. */
@@ -48,7 +56,25 @@ async function read<T>(prod: boolean, call: () => Promise<T>): Promise<T> {
   }
 }
 
-const createClient = (token: string, prod: boolean): BillingClient => new Polar(providerClientOptions({ accessToken: token, environment: billingEnvironment(prod) }))
+/** A list call's answer, its refusal thrown. */
+async function firstPage<T>(answer: Promise<PolarResult<PolarPage<T>>>): Promise<PolarPage<T>> {
+  const read = await answer
+  if (!read.ok) throw read.error
+  return read.value
+}
+
+function createClient(token: string, prod: boolean): BillingClient {
+  const client = polarClient({ accessToken: token, environment: billingEnvironment(prod) })
+  const list = <Request extends object, T>(call: (client: ReturnType<typeof polarClient>, request: ListRequest & Request) => Promise<PolarResult<PolarPage<T>>>) =>
+    (request: Request & { limit: number }) => firstPage(call(client, request))
+  return {
+    products: { list: list(productsList) },
+    customers: { list: list(customersList) },
+    subscriptions: { list: list(subscriptionsList) },
+    events: { list: list(eventsList) },
+    webhooks: { listWebhookDeliveries: list(webhooksListWebhookDeliveries) },
+  }
+}
 
 export function billingTools(create: (token: string, prod: boolean) => BillingClient = createClient): DevTool[] {
   const where = 'Polar\'s sandbox, or production with --prod'
@@ -109,7 +135,7 @@ export function billingTools(create: (token: string, prod: boolean) => BillingCl
       provider: true,
       run: async ({ customerId, name, limit }, context) => {
         const page = await read(context.prod, () => client(context, create).events.list({ ...(customerId ? { customerId } : {}), ...(name ? { name } : {}), limit }))
-        return itemsOf(page as { items?: Array<Record<string, unknown>> }).map(event => ({ id: event.id, name: event.name, timestamp: event.timestamp, customerId: event.customerId ?? null, externalCustomerId: event.externalCustomerId ?? null, metadata: event.metadata ?? {} }))
+        return itemsOf(page).map(event => ({ id: event.id, name: event.name, timestamp: event.timestamp, customerId: event.customerId ?? null, externalCustomerId: event.externalCustomerId ?? null, metadata: event.metadata ?? {} }))
       },
     }),
     defineTool({

@@ -61,6 +61,30 @@ export const customerOf = query({
   },
 })
 
+/** The entity's customer at `provider` as the 0.7.0 data migration linked it from 0.6's cache, while the provider has not been asked about it: `billing resync` asks. */
+export const carriedCustomer = query({
+  args: { entityId: v.string(), provider: vBillingProvider },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { entityId, provider }) => {
+    const rows = await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId).eq('provider', provider)).take(10)
+    return rows.find(row => row.carried && row.deletedAt === undefined)?.customerId ?? null
+  },
+})
+
+/** What the provider said of a {@link carriedCustomer}: a customer it knows keeps its link, now checked; one it does not is unlinked. */
+export const settleCustomer = mutation({
+  args: { entityId: v.string(), provider: vBillingProvider, customerId: v.string(), known: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { entityId, provider, customerId, known }) => {
+    const rows = await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId).eq('provider', provider)).take(10)
+    for (const row of rows.filter(row => row.customerId === customerId && row.carried)) {
+      if (known) await ctx.db.patch('billingCustomers', row._id, { carried: undefined })
+      else await ctx.db.delete('billingCustomers', row._id)
+    }
+    return null
+  },
+})
+
 /** The entity's orders, newest paid first. */
 export const ordersOf = query({
   args: { entityId: v.string(), paginationOpts: paginationOptsValidator },

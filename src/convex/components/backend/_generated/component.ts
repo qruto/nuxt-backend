@@ -4558,6 +4558,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         } | null,
         Name
       >;
+      adoptLegacyPass: FunctionReference<
+        "mutation",
+        "internal",
+        { endsAt: number; giftId: string; startedAt: number },
+        boolean,
+        Name
+      >;
       beginCancel: FunctionReference<
         "mutation",
         "internal",
@@ -4725,6 +4732,19 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           reverseTrial?: boolean;
           status: string;
         } | null,
+        Name
+      >;
+      legacyPasses: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string },
+        Array<{
+          endsAt?: number;
+          giftId: string;
+          months?: number;
+          startedAt: number;
+          subscriptionId: string;
+        }>,
         Name
       >;
       listByEmail: FunctionReference<
@@ -6574,6 +6594,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       >;
     };
     records: {
+      carriedCustomer: FunctionReference<
+        "query",
+        "internal",
+        { entityId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        string | null,
+        Name
+      >;
       checkoutOf: FunctionReference<
         "query",
         "internal",
@@ -6888,6 +6915,18 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           truncated: Array<string>;
           usage: Array<{ amount: number; at: number; meterId: string }>;
         },
+        Name
+      >;
+      settleCustomer: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          customerId: string;
+          entityId: string;
+          known: boolean;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
+        null,
         Name
       >;
       subscriptionsOf: FunctionReference<

@@ -1,7 +1,7 @@
-import type { Polar } from '@polar-sh/sdk'
-import { productsUpdate } from '@polar-sh/sdk/funcs/productsUpdate.js'
 import { type BillingCatalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
-import { MANAGED_BY, type CatalogIds, type SyncLogEntry } from './provider'
+import { productsUpdate, type PolarClient } from './polar-api'
+import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import type { CatalogIds, SyncLogEntry } from './provider'
 
 // A plan's products in `billing sync`: one per priced interval, found by the
 // plan's key and the interval, the trial pushed to the ones that exist, and
@@ -203,7 +203,7 @@ function showTrial(trial: { interval?: string | null, count?: number | null } | 
  * reported. A subscriber already trialing keeps the one they started.
  */
 export async function pushPlanTrial(
-  client: Polar,
+  client: PolarClient,
   product: ListedProduct,
   productKey: string,
   trial: { interval: 'day' | 'week' | 'month' | 'year', count?: number } | undefined,
@@ -234,7 +234,7 @@ export async function pushPlanTrial(
  * retired before its first sync.
  */
 export async function retirePlan(
-  client: Polar,
+  client: PolarClient,
   products: ListedProduct[],
   key: string,
   priced: CatalogInterval[],
@@ -262,7 +262,7 @@ export async function retirePlan(
 
 /** Archive one product of a retired plan, unless it is already. */
 async function archivePlanProduct(
-  client: Polar,
+  client: PolarClient,
   product: ListedProduct,
   productKey: string,
   { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] },

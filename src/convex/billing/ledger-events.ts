@@ -3,13 +3,14 @@ import { v } from 'convex/values'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
 import { parseSecretList } from '../core/webhook-guard.js'
-import type { BillingAdapter } from './adapter.js'
 import type { BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingEntitlements } from './entitlements.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import type { BillingGifts } from './gifts.js'
+import { addMonths } from './catalog.js'
 import { createLedgerCycle, deliveryCatalogOf } from './ledger-cycle.js'
+import { type BillingAdapter, catalogProductsById } from './adapter.js'
 import { createLedgerMirror } from './ledger-mirror.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
@@ -90,7 +91,7 @@ export interface LedgerEventKit {
   entitlements: Pick<BillingEntitlements, 'refreshEntitlements'>
   customers: Pick<BillingCustomers, 'recordTrial'>
   freePlan: BillingFreePlan
-  gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed' | 'passes'>
+  gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed' | 'passes' | 'registerSweep'>
   lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout'>
   referralOrders: RewardOrders
   hook: BillingEventHook | undefined
@@ -98,6 +99,9 @@ export interface LedgerEventKit {
 
 /** An open checkout of the app's, as {@link createLedgerEvents}'s `askCheckout` asks the provider about it: its key, its id there, whose and of what, and when it opened. */
 export interface CheckoutAsked { key: string, checkoutId: string, entityId: string, productId: string, createdAt: number }
+
+/** A plan pass 0.6 ran on a provider subscription it switched, as `billing resync` adopts it: its gift, that subscription, when it began, and its length or end where the gift says. */
+interface LegacyPass { giftId: string, subscriptionId: string, startedAt: number, months?: number, endsAt?: number }
 
 /** How far a provider's clock may run behind the deployment's: a checkout's own charge is never paid before it opened by more. */
 const CLOCK_SKEW_MS = 5 * 60_000
@@ -164,7 +168,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       if (Number.isFinite(periodEnd)) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, periodEnd + 1000)
     }
     if (effect.kind === 'subscription.ended') {
-      await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, { id: effect.subscriptionId ?? '', customerDeleted: false })
+      await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, effect.subscriptionId ?? '')
       return
     }
     if (['subscription.created', 'subscription.activated', 'subscription.renewed', 'subscription.plan_changed', 'subscription.recovered', 'subscription.resumed'].includes(effect.kind) && typeof effect.data.productId === 'string') {
@@ -455,33 +459,123 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   }
 
   /**
-   * `billing resync`'s first read of an entity: its subscriptions as the
-   * provider holds them now, applied to the records as reads under a
-   * delivery id of their own, quietly (nothing goes into the outbox: the app
-   * heard of them when they happened), then the monthly cycle of the one
-   * that runs. The customer is the one a delivery linked, else the one the
-   * provider finds for the entity. What rebuilds the records 0.6's adapters
-   * kept, which 0.7 does not carry over.
+   * The entity's customer for a resync: the one a delivery or the 0.7 data
+   * migration linked, else the one the provider finds for the entity. A
+   * link the migration carried over from 0.6's cache is checked with the
+   * provider once, where it can say (Polar): one it does not know was made
+   * under another organization, so the link is dropped and logged, and
+   * nothing is linked in its place.
+   */
+  const resyncCustomer = async (ctx: RunWriteCtx, entityId: string): Promise<string | null> => {
+    const client = adapter.client()
+    const carried = client.customers.known ? await ctx.runQuery(records.carriedCustomer, { entityId, provider: adapter.name }) : null
+    if (carried) {
+      const known = await client.customers.known!(carried)
+      await ctx.runMutation(records.settleCustomer, { entityId, provider: adapter.name, customerId: carried, known })
+      if (!known) {
+        logBackend('error', 'billing.customer_mapping_stale', `Billing entity ${entityId} was linked to a customer the provider does not know (BILLING_ACCESS_TOKEN names another organization than the one it was made in): the link was dropped, and its next checkout makes its customer again.`)
+        return null
+      }
+    }
+    const linked = await ctx.runQuery(records.customerOf, { entityId, provider: adapter.name })
+    if (linked) return linked
+    const contact = await ctx.runQuery(records.entityContact, { entityId })
+    return contact ? (await client.customers.find({ id: entityId, ...contact }))?.id ?? null : null
+  }
+
+  /** The products the catalog sells at the provider. */
+  const sold = new Set(catalogProductsById(adapter.catalog, adapter.ids).map(([productId]) => productId))
+
+  /** A running subscription that charges nothing, on a product the catalog does not sell: one 0.6 may have held for its free plan or a pass. */
+  const unsoldFree = (subscription: Subscription): boolean => ['trialing', 'active', 'past_due', 'paused'].includes(subscription.status) && !sold.has(subscription.productId) && (subscription.amount ?? 0) === 0
+
+  /** The ids of the provider's products `billing sync` made, archived ones included, read once per isolate: no product made later matters to 0.6's subscriptions. */
+  let packageProducts: Promise<Set<string>> | null = null
+  const packageProductIds = (): Promise<Set<string>> => {
+    packageProducts ??= adapter.client().catalog.list().then(products => new Set(products.filter(product => product.managed).map(product => product.id)))
+    packageProducts.catch(() => {
+      packageProducts = null
+    })
+    return packageProducts
+  }
+
+  /** Every page of a customer's subscriptions or orders. */
+  const listAll = async <Item>(list: (cursor?: string) => Promise<{ items: Item[], next?: string | null }>): Promise<Item[]> => {
+    const items: Item[] = []
+    for (let cursor: string | undefined, page = 0; page === 0 || cursor; page++) {
+      const listed = await list(cursor)
+      items.push(...listed.items)
+      cursor = listed.next ?? undefined
+    }
+    return items
+  }
+
+  /**
+   * The subscriptions found for a resync, as they are once the two kinds
+   * 0.6 held at the provider are revoked there: one a 0.6 plan pass
+   * switched (held by one of `passHeld`), and a $0 one on a product
+   * `billing sync` made that the catalog no longer sells (0.6's free plan:
+   * the free plan is the app's own now). A $0 subscription on a product of
+   * the merchant's own is never touched, only logged. Whether any was
+   * revoked.
+   */
+  const revokeLegacy = async (listed: Subscription[], passHeld: ReadonlySet<string>, entityId: string): Promise<{ subscriptions: Subscription[], revoked: boolean }> => {
+    const client = adapter.client()
+    const candidates = listed.filter(found => unsoldFree(found) && !passHeld.has(found.id))
+    const ours = candidates.length > 0 ? await packageProductIds() : new Set<string>()
+    const kept = candidates.filter(found => !ours.has(found.productId))
+    if (kept.length > 0) {
+      logBackend('info', 'billing.legacy_subscription_kept', `billing resync left ${kept.length === 1 ? 'a $0 subscription' : `${kept.length} $0 subscriptions`} of billing entity ${entityId} running at the provider (${kept.map(found => found.id).join(', ')}): ${kept.length === 1 ? 'its product is' : 'their products are'} not one billing sync made.`)
+    }
+    const subscriptions = []
+    let revoked = false
+    for (const found of listed) {
+      const revoke = ['trialing', 'active', 'past_due', 'paused'].includes(found.status) && (passHeld.has(found.id) || (unsoldFree(found) && ours.has(found.productId)))
+      const read = revoke ? await client.cancelSubscription(found.id, { immediately: true }) : found
+      revoked ||= revoke
+      subscriptions.push({ ...read, entityId: read.entityId ?? entityId })
+    }
+    return { subscriptions, revoked }
+  }
+
+  /** Make each 0.6 plan pass the backend's own record, until the end of the period its subscription was held for, and have the sweep end it. */
+  const adoptLegacyPasses = async (ctx: RunWriteCtx, passes: LegacyPass[], listed: Subscription[]): Promise<void> => {
+    for (const pass of passes) {
+      const held = listed.find(subscription => subscription.id === pass.subscriptionId)
+      const endsAt = pass.endsAt ?? held?.currentPeriodEnd ?? addMonths(pass.startedAt, pass.months ?? 1)
+      await ctx.runMutation(components.backend.gifts.adoptLegacyPass, { giftId: pass.giftId, startedAt: pass.startedAt, endsAt })
+    }
+    if (passes.length > 0) await kit.gifts.registerSweep(ctx)
+  }
+
+  /**
+   * `billing resync`'s first read of an entity: its subscriptions and paid
+   * orders as the provider holds them now, applied to the records as reads
+   * under a delivery id of their own, quietly (nothing goes into the outbox:
+   * the app heard of them when they happened), then the monthly cycle of the
+   * plan that runs. What rebuilds the records 0.6 kept elsewhere: its
+   * adapters' tables and the Polar component, which 0.7 does not carry over.
+   * The subscriptions 0.6 held for the free plan and for plan passes are
+   * revoked at the provider first ({@link revokeLegacy}), and each pass
+   * becomes the backend's own record.
    */
   const rebuildSubscriptions = async (ctx: RunWriteCtx, entityId: string): Promise<void> => {
     const client = adapter.client()
-    let customerId = await ctx.runQuery(records.customerOf, { entityId, provider: adapter.name })
-    if (!customerId) {
-      const contact = await ctx.runQuery(records.entityContact, { entityId })
-      customerId = contact ? (await client.customers.find({ id: entityId, ...contact }))?.id ?? null : null
+    const passes = await ctx.runQuery(components.backend.gifts.legacyPasses, { entityId })
+    const customerId = await resyncCustomer(ctx, entityId)
+    const listed = customerId ? await listAll(cursor => client.listSubscriptions(customerId, cursor)) : []
+    const { subscriptions, revoked } = await revokeLegacy(listed, new Set(passes.map(pass => pass.subscriptionId)), entityId)
+    await adoptLegacyPasses(ctx, passes, listed)
+    const orders = customerId ? (await listAll(cursor => client.listOrders(customerId, cursor))).map(order => ({ ...order, entityId: order.entityId ?? entityId })) : []
+    if (subscriptions.length > 0 || orders.length > 0) {
+      const startedAt = Date.now()
+      await ctx.runMutation(pipeline.applyDelivery, { provider: adapter.name, deliveryId: `resync:${entityId}:${startedAt}`, receivedAt: startedAt, type: 'resync', events: [], reads: resyncReads(adapter.name, { subscriptions, orders }, startedAt), catalog, quiet: true })
     }
-    if (!customerId) return
-    const subscriptions = []
-    for (let cursor: string | undefined, page = 0; page === 0 || cursor; page++) {
-      const listed = await client.listSubscriptions(customerId, cursor)
-      subscriptions.push(...listed.items.map(subscription => ({ ...subscription, entityId: subscription.entityId ?? entityId })))
-      cursor = listed.next ?? undefined
-    }
-    if (subscriptions.length === 0) return
-    const startedAt = Date.now()
-    await ctx.runMutation(pipeline.applyDelivery, { provider: adapter.name, deliveryId: `resync:${entityId}:${startedAt}`, receivedAt: startedAt, type: 'resync', events: [], reads: resyncReads(adapter.name, { subscriptions }, startedAt), catalog, quiet: true })
     const running = (await reads.subscriptions(ctx, entityId)).find(subscription => ['trialing', 'active', 'past_due'].includes(subscription.status))
     if (running) await cycle.startCycle(ctx as QueueCtx, entityId, running.productId)
+    else if (passes.length > 0) await cycle.cycle(ctx, entityId, async () => {})
+    // Applied quietly, a revoke here starts nothing: the free plan, the app's own now, is started in its place.
+    else if (revoked) await kit.freePlan.queue(ctx as QueueCtx, entityId)
   }
 
   return { runBillingEffects, webhookHandler, rebuildSubscriptions, finishCheckout, askCheckout, cycle: cycle.cycle }

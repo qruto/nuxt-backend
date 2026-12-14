@@ -204,8 +204,8 @@ export const FINDING_DOCS = {
     fix: 'Create a token for the environment you sync (an expired one, or one from the other environment, is refused). For a token kept on the deployment only, run doctor with it in the env: `BILLING_ACCESS_TOKEN=<the deployment\'s token> npx nuxt-backend doctor --only billing`.',
   },
   'billing-customer-mapping': {
-    checks: 'The billing provider knows the customers the deployment maps billing entities onto: the first ten mapped, read off the provider\'s component and asked for one by one with the `BILLING_ACCESS_TOKEN` doctor reaches the provider with (the process env alone under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
-    why: 'The provider\'s component maps an entity onto a customer once and never forgets it. After `BILLING_ACCESS_TOKEN` moves to another organization (a new sandbox, say), every mapped customer is one the provider does not know, and the provider refuses each such entity\'s portal and plan changes.',
+    checks: 'The billing provider knows the customers the deployment maps billing entities onto: the first ten Polar customers the backend links, asked for one by one with the `BILLING_ACCESS_TOKEN` doctor reaches the provider with (the process env alone under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
+    why: 'The backend links an entity to its customer once. After `BILLING_ACCESS_TOKEN` moves to another organization (a new sandbox, say), every mapped customer is one the provider does not know, and the provider refuses each such entity\'s portal and plan changes.',
     fix: 'On a dev deployment, run `npx nuxt-backend billing reset`: it syncs the catalog to the token\'s organization, clears the deployment\'s billing data and puts every billing entity back on the free plan. Or point `BILLING_ACCESS_TOKEN` back at the organization the data came from, which is the fix on production.',
   },
   'billing-multiple-subscriptions': {
@@ -287,11 +287,6 @@ export const FINDING_DOCS = {
     checks: 'No `forever` discount is limited to some plans while the customer portal changes plans. No finding when the catalog has no discounts, or when the provider can\'t be read.',
     why: 'The provider keeps a subscription\'s discount across any plan change, so a customer who switches plans in the portal takes a discount meant for one plan onto another.',
     fix: 'Turn off plan changes in the provider\'s customer portal settings and switch plans through your own checkout, or give the discount a `once` or `{ months }` duration.',
-  },
-  'billing-provider-sdk': {
-    checks: 'The provider SDK the billing component resolves (its peer, from `@convex-dev/polar`\'s own location, else the app\'s) is the 0.x line it is built on. No finding when it does not resolve.',
-    why: 'The 1.0 SDK is a rewrite, and the billing component (`@convex-dev/polar` 0.9) breaks on it: its checkout, portal and webhook parsing.',
-    fix: 'Pin `"@polar-sh/sdk": "^0.49.0"` in the app\'s `package.json` and reinstall, until a release of nuxt-backend supports the 1.x SDK.',
   },
   'agent-files': {
     checks: '`AGENTS.md` holds the `nuxt-backend` section the app\'s installed version writes (or the version-free one the templates ship), with its markers paired, `.mcp.json` has the `nuxt-backend` server (the developer MCP server), and every skill copy in `.agents/skills/` (and every copy of its own in `.claude/skills/`) is one the installed version ships, as it ships it: line endings and dotfiles aside. A project with no `AGENTS.md`, or with none or only some of the skills, passes with a note.',

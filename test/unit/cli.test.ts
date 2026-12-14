@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { parse } from 'yaml'
-import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
+import { organizationsListOrganizations } from '../../src/cli/billing/polar-api'
 import { agentsSection, installedVersion, mergeAgentsMd, PROJECT_SKILLS } from '../../src/agents'
 import { AGENT_SKILLS } from '../../src/guidance/skills'
 import { main } from '../../src/cli/main'
 import { scaffoldBackendFiles } from '../../src/scaffold'
 import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
-vi.mock('@polar-sh/sdk/funcs/organizationsListOrganizations.js', () => ({ organizationsListOrganizations: vi.fn() }))
+vi.mock('../../src/cli/billing/polar-api', async importOriginal => ({ ...await importOriginal<typeof import('../../src/cli/billing/polar-api')>(), organizationsListOrganizations: vi.fn() }))
 
 let rootDir: string
 

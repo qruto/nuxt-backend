@@ -47,13 +47,6 @@ export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | '
 /** The kind of billing entity the auth layer made: one billing does not bill is no entity of it. */
 export type CreatedEntityKind = 'workspace' | 'user'
 
-/** A revoked subscription, as `restartAfterRevoke` reads it off the event. */
-export interface RevokedSubscription {
-  id: string
-  /** Its customer was deleted at the provider: an erasure there, which the free plan never undoes. */
-  customerDeleted: boolean
-}
-
 /** A subscription row as the synced table keeps it. */
 interface SyncedSubscription { id: string, productId: string, status: string, endedAt?: string | null, cancelAtPeriodEnd?: boolean }
 
@@ -243,14 +236,13 @@ export function createFreePlan(
    * on nothing while the catalog has a free plan. The revoked one is left
    * out of the check, whatever the synced table still says of it: the
    * provider does not order its deliveries, and the update that ends it
-   * there may come later. A revoke whose customer the provider deleted is
-   * an erasure there, and so is one of an entity an account's erasure is
-   * deleting, marked before its customer is deleted: the entity is not
-   * made a customer again.
+   * there may come later. An entity an account's erasure is deleting gets
+   * nothing back. The free plan is the app's own, so a customer the
+   * provider deleted is never made again by it.
    */
-  const restartAfterRevoke = async (ctx: QueueCtx, entityId: string, revoked: RevokedSubscription): Promise<void> => {
-    if (!freePlan || revoked.customerDeleted || await deleting(ctx, entityId)) return
-    if ((await liveSubscriptions(ctx, entityId)).some(subscription => subscription.id !== revoked.id)) return
+  const restartAfterRevoke = async (ctx: QueueCtx, entityId: string, revokedId: string): Promise<void> => {
+    if (!freePlan || await deleting(ctx, entityId)) return
+    if ((await liveSubscriptions(ctx, entityId)).some(subscription => subscription.id !== revokedId)) return
     if (!await entityOf(ctx, entityId)) return
     await queue(ctx, entityId)
   }

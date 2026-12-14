@@ -7,7 +7,7 @@ import { stableId } from '../fixtures/polar-fake/state'
 import type { BillingCatalog } from '#hub/catalog'
 
 // `billing sync` against what the organization already holds, on the fake
-// provider through the provider SDK: a plan product found by its key gets
+// provider through the package's fetch client: a plan product found by its key gets
 // the catalog's features it lacks attached (and the doctor says which ones
 // are missing); the credit benefits an earlier sync attached are detached,
 // and a merchant's own never (and the doctor says which products still

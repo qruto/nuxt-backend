@@ -849,10 +849,6 @@
           "to": "/docs/reference/cli/diagnostics#billing-promotion-portal"
         },
         {
-          "name": "billing-provider-sdk",
-          "to": "/docs/reference/cli/diagnostics#billing-provider-sdk"
-        },
-        {
           "name": "billing-adapter-ids",
           "to": "/docs/reference/cli/diagnostics#billing-adapter-ids"
         },
@@ -1769,9 +1765,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "118 in all",
+          "name": "117 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "118 findings in all"
+          "label": "117 findings in all"
         }
       ]
     }

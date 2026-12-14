@@ -76,10 +76,12 @@ describe('scaffold templates', () => {
     expect(config).toContain(`const app = defineApp({ env })`)
     // The deployment's values reach the component through the package's own forwarding.
     expect(config).toContain(`app.use(backend, { env: forwardEnv(app.env) })`)
-    for (const name of ['persistentTextStreaming', 'polar', 'rateLimiter', 'shardedCounter', 'workflow', 'workpool']) {
+    for (const name of ['persistentTextStreaming', 'rateLimiter', 'shardedCounter', 'workflow', 'workpool']) {
       expect(config).toContain(`import ${name} from '@convex-dev/`)
       expect(config).toContain(`app.use(${name})`)
     }
+    // Billing keeps its own records: no Polar component is mounted.
+    expect(config).not.toContain('@convex-dev/polar')
     // The components an app imports directly are its own to mount.
     for (const name of ['actionCache', 'aggregate', 'migrations', 'crons']) expect(config).not.toContain(`app.use(${name})`)
     expect(config).toContain(`export default app`)

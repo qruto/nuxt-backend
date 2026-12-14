@@ -182,6 +182,56 @@ describe('the package migrations', () => {
     expect((await status()).map(({ state }) => state)).toEqual(PACKAGE_MIGRATIONS.map(() => 'done'))
   })
 
+  test('link each entity to the Polar customer 0.6 cached for it, and skip an id of another shape', async () => {
+    const polar = '0b5f2a3c-7d1e-4f6a-9b8c-2d3e4f5a6b7c'
+    const workspace = await t.run(ctx => ctx.db.insert('organization', { name: 'Ada\'s workspace', slug: 'ada', createdAt: 0 })) as string
+    const entitlements = (userId: string, customerId?: string) => ({ userId, ...(customerId ? { customerId } : {}), activeProductIds: [], benefits: [], meters: [], updatedAt: 0 })
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingEntitlements', entitlements(workspace, polar))
+      // A 0.6 Stripe adapter's customer: not a Polar one.
+      await ctx.db.insert('billingEntitlements', entitlements('w-stripe', 'cus_Q1w2e3'))
+      await ctx.db.insert('billingEntitlements', entitlements('w-none'))
+      // Linked already, by a delivery 0.7 applied: left as it is.
+      await ctx.db.insert('billingEntitlements', entitlements('w-linked', '1a2b3c4d-1111-4222-8333-444455556666'))
+      await ctx.db.insert('billingCustomers', { provider: 'polar', customerId: '9f8e7d6c-1111-4222-8333-444455556666', entityId: 'w-linked', kind: 'workspace', createdAt: 1 })
+    })
+    const logged = vi.spyOn(console, 'info').mockImplementation(() => {})
+
+    await runAll()
+
+    const links = (await t.run(ctx => ctx.db.query('billingCustomers').collect())).map(({ provider, customerId, entityId, kind }) => ({ provider, customerId, entityId, kind }))
+    expect(links).toEqual([
+      { provider: 'polar', customerId: '9f8e7d6c-1111-4222-8333-444455556666', entityId: 'w-linked', kind: 'workspace' },
+      { provider: 'polar', customerId: polar, entityId: workspace, kind: 'workspace' },
+    ])
+    expect(logged.mock.calls.map(call => String(call[0])).filter(line => line.includes('billing.customer_link_skipped'))).toEqual([expect.stringContaining('w-stripe')])
+  })
+
+  test('hand back the credits a 0.6 job held for its owed charge, uncharged, and drop the owed charge from every row', async () => {
+    const now = Date.now()
+    const hold = (externalId: string) => ({ externalId, reserved: true, meter: 'credits', meterId: 'mtr_credits', value: 5 })
+    const job = (externalId: string, fields: Record<string, unknown>) => ({ kind: 'strips:render', args: {}, owner: 'w1', status: 'done' as const, rank: 0, score: 0, joinedAt: 0, cost: 5, budgetCounted: 0, charged: false, refunded: false, attempts: 1, retries: 0, hold: hold(externalId), ...fields })
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingEntitlements', {
+        userId: 'w1', activeProductIds: [], benefits: [], updatedAt: 0,
+        meters: [{ meterId: 'mtr_credits', consumedUnits: 10, creditedUnits: 100, balance: 90 }],
+        pendingSpends: [{ meterId: 'mtr_credits', amount: 5, externalId: 'owed', at: now, until: now + DAY }, { meterId: 'mtr_credits', amount: 5, externalId: 'running', at: now, until: now + DAY }],
+      })
+      await ctx.db.insert('jobs', job('owed', { chargeOwed: 'pending', chargeAt: now, chargeMetadata: { kind: 'strips:render' } }))
+      await ctx.db.insert('jobs', job('gave-up', { chargeOwed: 'given_up', chargeAt: now }))
+      // A job of 0.7's own, holding credits: never touched.
+      await ctx.db.insert('jobs', job('running', { status: 'running' }))
+    })
+
+    await runAll()
+
+    const [row] = await t.run(ctx => ctx.db.query('billingEntitlements').collect())
+    expect(row!.meters[0]).toMatchObject({ balance: 95, consumedUnits: 5 })
+    expect(row!.pendingSpends!.map((spend: { externalId: string }) => spend.externalId)).toEqual(['running'])
+    const jobs = await t.run(ctx => ctx.db.query('jobs').collect())
+    expect(jobs.map(({ chargeOwed, chargeAt, chargeMetadata }) => ({ chargeOwed, chargeAt, chargeMetadata }))).toEqual(jobs.map(() => ({ chargeOwed: undefined, chargeAt: undefined, chargeMetadata: undefined })))
+  })
+
   test('change nothing when run again', async () => {
     const ada = await user('Ada')
     await session(ada)

@@ -652,6 +652,8 @@ export const billingTables = {
     createdAt: v.number(),
     /** When the provider said the customer was deleted (`customer.deleted`), or the erasure deleted it there. */
     deletedAt: v.optional(v.number()),
+    /** A link the 0.7.0 data migration made from 0.6's cache, not yet checked with the provider: `billing resync` checks it once. */
+    carried: v.optional(v.literal(true)),
   })
     .index('entityId_provider', ['entityId', 'provider'])
     .index('provider_customerId', ['provider', 'customerId']),

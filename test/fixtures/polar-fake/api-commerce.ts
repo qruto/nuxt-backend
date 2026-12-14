@@ -241,6 +241,22 @@ export function commerceRoutes(context: ApiContext): Route[] {
     return reply(200, 'subscription', models.subscription(subscription))
   }
 
+  /** Subscriptions, newest first: by customer, by product, and only the live ones when `active`. */
+  const listSubscriptions: Handler = ({ query }) => {
+    const customerIds = new Set([
+      ...all(query, 'customer_id'),
+      ...all(query, 'external_customer_id').flatMap(externalId => customerByExternalId(state, externalId)?.id ?? []),
+    ])
+    const filtered = all(query, 'customer_id').length > 0 || all(query, 'external_customer_id').length > 0
+    const productId = query.get('product_id')
+    const active = query.get('active')
+    const items = newestFirst(Object.values(state.subscriptions)).filter(subscription =>
+      (!filtered || customerIds.has(subscription.customerId)) && (!productId || subscription.productId === productId)
+      && (active === null || BILLABLE_STATUSES.has(subscription.status) === (active === 'true')))
+    const page = paginate(items, query)
+    return reply(200, 'subscriptions', { ...page, items: page.items.map(models.subscription) })
+  }
+
   const listOrders: Handler = ({ query }) => {
     const externalIds = all(query, 'external_customer_id')
     const customerIds = new Set([
@@ -294,6 +310,7 @@ export function commerceRoutes(context: ApiContext): Route[] {
     ['POST', '/v1/checkouts/client/{secret}/confirm', confirmCheckout],
     ['POST', '/v1/subscriptions', createSubscription],
     ['PATCH', '/v1/subscriptions/{id}', updateSubscription],
+    ['GET', '/v1/subscriptions', listSubscriptions],
     ['GET', '/v1/subscriptions/{id}', ({ params }) => reply(200, 'subscription', models.subscription(find(state.subscriptions, params.id, 'Subscription')))],
     ['GET', '/v1/orders', listOrders],
     ['GET', '/v1/orders/{id}', ({ params }) => reply(200, 'order', models.order(find(state.orders, params.id, 'Order')))],

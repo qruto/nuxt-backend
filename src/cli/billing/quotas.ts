@@ -1,10 +1,8 @@
-import type { Polar } from '@polar-sh/sdk'
-import { benefitsCreate } from '@polar-sh/sdk/funcs/benefitsCreate.js'
-import { benefitsUpdate } from '@polar-sh/sdk/funcs/benefitsUpdate.js'
-import { productsUpdateBenefits } from '@polar-sh/sdk/funcs/productsUpdateBenefits.js'
 import { type BillingCatalog, CATALOG_INTERVALS, type CatalogPlan, isSeatLikeQuota, planProductKey, planQuotasKey, QUOTA_KEY, QUOTA_METADATA_PREFIX } from '../../convex/billing/catalog'
 import { findPlanProduct, type ListedProduct } from './plans'
-import { type CatalogIds, isManaged, MANAGED_BY, type SyncLogEntry } from './provider'
+import { benefitsCreate, benefitsUpdate, productsUpdateBenefits, type PolarClient } from './polar-api'
+import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import { type CatalogIds, isManaged, type SyncLogEntry } from './provider'
 
 // A plan's quotas in `billing sync`: refused before anything is written when
 // they are malformed or count people, carried by one feature-flag benefit
@@ -126,7 +124,7 @@ interface QuotaSyncOptions {
 }
 
 /** Push the catalog's quotas to the benefit carrying them, unless they are already its own. */
-async function pushPlanQuotas(client: Polar, existing: ListedBenefit, key: string, wanted: Metadata, { dryRun, log }: QuotaSyncOptions): Promise<string> {
+async function pushPlanQuotas(client: PolarClient, existing: ListedBenefit, key: string, wanted: Metadata, { dryRun, log }: QuotaSyncOptions): Promise<string> {
   const { quotas, rest } = splitEntries(existing.metadata)
   const change = describeQuotaChange(quotas, wanted)
   if (!change || dryRun) {
@@ -145,7 +143,7 @@ async function pushPlanQuotas(client: Polar, existing: ListedBenefit, key: strin
  * benefit, or the generic one where the organization lacks that type, as
  * for features. `null` on a dry run.
  */
-async function createPlanQuotas(client: Polar, key: string, plan: CatalogPlan, wanted: Metadata, { dryRun, log }: QuotaSyncOptions): Promise<string | null> {
+async function createPlanQuotas(client: PolarClient, key: string, plan: CatalogPlan, wanted: Metadata, { dryRun, log }: QuotaSyncOptions): Promise<string | null> {
   if (dryRun) {
     log.push({ action: 'would-create', kind: 'benefit', key })
     return null
@@ -169,7 +167,7 @@ async function createPlanQuotas(client: Polar, key: string, plan: CatalogPlan, w
  * a dropped key's do; it is drift from then on.
  */
 export async function ensurePlanQuotas(
-  client: Polar,
+  client: PolarClient,
   benefits: ListedBenefit[],
   planKey: string,
   plan: CatalogPlan,
@@ -210,7 +208,7 @@ function benefitIdsOf(product: { benefits?: unknown[] }): string[] {
  * create the benefit, and `undefined` for a plan that sets no quota.
  */
 export async function attachPlanQuotas(
-  client: Polar,
+  client: PolarClient,
   product: { id: string, benefits?: unknown[] },
   productKey: string,
   quotasId: string | null | undefined,
@@ -234,7 +232,7 @@ export async function attachPlanQuotas(
  * it. An adopted product is left as it is.
  */
 export async function attachRetiredPlanQuotas(
-  client: Polar,
+  client: PolarClient,
   products: ListedProduct[],
   planKey: string,
   quotasId: string | null | undefined,

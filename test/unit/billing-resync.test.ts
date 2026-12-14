@@ -7,9 +7,9 @@ import { markRateLimited, providerRateLimit, retryAfterMs } from '../../src/conv
 // `Retry-After` asks, gives up on an entity only after its tries (logged by
 // id), and the last run logs the tally. Polar's API is a stubbed `fetch`:
 // each entity's read is the list of its customer's subscriptions, answered
-// as the test says. The backend component is a stand-in whose functions are
-// named references; the clock is faked, so the waits are measured rather
-// than slept.
+// as the test says, then its orders, none. The backend component is a
+// stand-in whose functions are named references; the clock is faked, so
+// the waits are measured rather than slept.
 
 /** A component function reference: its path under `components.backend`, named by its string form. */
 function refAt(path: string[]): unknown {
@@ -45,6 +45,8 @@ beforeEach(() => {
   asked = []
   vi.stubGlobal('fetch', async (input: string | URL) => {
     const url = new URL(String(input))
+    // The customer's paid orders, read back after its subscriptions: none.
+    if (url.href.startsWith(POLAR) && url.pathname === '/v1/orders/') return new Response(JSON.stringify({ items: [], pagination: { total_count: 0, max_page: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } })
     if (!url.href.startsWith(POLAR) || url.pathname !== '/v1/subscriptions/') throw new Error(`unexpected fetch to ${url.href}`)
     // The customer is the entity's, as `records.customerOf` answers below.
     const entityId = url.searchParams.get('customer_id')!.replace(/^cus_/, '')
@@ -71,6 +73,8 @@ const ctx = (page: { page: Array<{ _id: string }>, isDone: boolean, continueCurs
     if (name === 'adapter.findMany') return page
     if (name === 'account.isDeleting') return false
     if (name === 'records.customerOf') return `cus_${(args as { entityId: string }).entityId}`
+    // Linked by a delivery, never carried over from 0.6: the provider is not asked about it.
+    if (name === 'records.carriedCustomer') return null
     return name === 'billing.getByUser' ? null : []
   }),
   runMutation: vi.fn(async () => null),

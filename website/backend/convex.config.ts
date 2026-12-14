@@ -2,7 +2,6 @@ import { defineApp } from 'convex/server'
 import { env, forwardEnv } from 'nuxt-backend/app'
 import backend from 'nuxt-backend/convex.config'
 import persistentTextStreaming from '@convex-dev/persistent-text-streaming/convex.config'
-import polar from '@convex-dev/polar/convex.config'
 import presence from '@convex-dev/presence/convex.config'
 import rateLimiter from '@convex-dev/rate-limiter/convex.config'
 import shardedCounter from '@convex-dev/sharded-counter/convex.config'
@@ -20,7 +19,6 @@ app.use(rateLimiter)
 app.use(workflow)
 app.use(workpool)
 app.use(persistentTextStreaming)
-app.use(polar)
 app.use(shardedCounter)
 app.use(presence)
 

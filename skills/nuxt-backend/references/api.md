@@ -673,7 +673,7 @@ Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Po
 
 ### `npx nuxt-backend billing reset`
 
-Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the billing provider component's customers and subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only.
+Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the customer links, the subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only.
 
 - `--cwd`: Project directory
 - `--json`: Print the outcome as one JSON document; progress goes to stderr
@@ -886,7 +886,6 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `billing-feature-benefits` | billing | Feature benefits |
 | `billing-promotion-limits` | billing | Promotion limits |
 | `billing-promotion-portal` | billing | Promotions and plan changes |
-| `billing-provider-sdk` | billing | Billing provider SDK |
 | `billing-adapter-ids` | billing | Provider product ids |
 | `billing-adapter-token` | billing | Provider key |
 | `billing-adapter-promotions` | billing | Promotions on the provider |

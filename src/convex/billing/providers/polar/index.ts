@@ -2,7 +2,7 @@ import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
 import { ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, str } from '../http.js'
 import type { ProviderCall } from '../http.js'
-import type { BillingProvider, BillingProviderOptions, ProviderPage, ProviderProduct } from '../provider.js'
+import { type BillingProvider, type BillingProviderOptions, MANAGED_BY, type ProviderPage, type ProviderProduct } from '../provider.js'
 import type { Order, Refund, Subscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
 import { polarDispute, polarEvent, polarOrder, polarOrderPaid, polarProduct, polarRefund, polarSubscription } from './read.js'
@@ -73,7 +73,7 @@ function productBody(product: Omit<ProviderProduct, 'id' | 'archived'>): Raw {
   return {
     name: product.name,
     prices: product.prices.map(price => ({ amount_type: 'fixed', price_amount: price.amount, price_currency: price.currency })),
-    metadata: { ...(product.key ? { key: product.key } : {}), managedBy: 'nuxt-backend' },
+    metadata: { ...(product.key ? { key: product.key } : {}), managedBy: MANAGED_BY },
     trial_interval: product.trialDays ? 'day' : null,
     trial_interval_count: product.trialDays ?? null,
   }
@@ -117,6 +117,16 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       catch (error) {
         // Already gone is what was asked for.
         if (!notFound(error)) throw error
+      }
+    },
+    known: async (customerId) => {
+      try {
+        await call('customer read', { method: 'GET', path: `customers/${id(customerId)}` })
+        return true
+      }
+      catch (error) {
+        if (notFound(error)) return false
+        throw error
       }
     },
     deleteByEntity: async (entityId) => {
@@ -266,7 +276,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
           name: key,
           code,
           products: productIds,
-          metadata: { key, managedBy: 'nuxt-backend' },
+          metadata: { key, managedBy: MANAGED_BY },
           ...(percent !== undefined ? { type: 'percentage', basis_points: Math.round(percent * 100) } : { type: 'fixed', amount, currency }),
           ...(months ? { duration: 'repeating', duration_in_months: months } : { duration: 'once' }),
         }

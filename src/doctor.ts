@@ -38,7 +38,7 @@ import { envExampleFinding } from './env-example'
 import { installableFinding, type InstallableOptions } from './installable'
 import type { BillingCatalog } from './convex/billing/catalog'
 import { collectBillingFindings, loadCatalog, readBillingOrganizationState, readMeterUsage } from './cli/billing'
-import { productionCatalogFindings, providerSdkFindings } from './cli/billing/doctor'
+import { productionCatalogFindings } from './cli/billing/doctor'
 import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, polarIdFindings } from './cli/billing/adapter-doctor'
 import { productionBillingLaunch, withBillingLaunch } from './cli/billing/launch'
 import type { BillingLaunch } from './convex/billing/launch'
@@ -1186,7 +1186,6 @@ async function scaffoldFindings(rootDir: string, appConfig: () => Promise<AppCon
 /** The capabilities' checks that read local files and env names, each when its capability is wanted. */
 async function localFeatureFindings(rootDir: string, { env, wants, deployed, prod, appConfig }: { env: Record<string, string | undefined>, wants: (group: FindingGroup) => boolean, deployed: string[] | null, prod: boolean, appConfig: () => Promise<AppConfig | null> }): Promise<PreflightFinding[]> {
   return [
-    ...wants('billing') ? providerSdkFindings(rootDir) : [],
     ...wants('monitoring') ? monitoringFindings(rootDir, { env, deployed, prod }) : [],
     ...declaredFeatureFindings(rootDir, { wants, deployed, prod }),
     // Production's own usage warnings: Convex emails the team; the deployment cannot read its usage itself.

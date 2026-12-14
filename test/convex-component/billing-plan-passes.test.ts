@@ -10,6 +10,8 @@ import { getBackendError } from '#hub/errors'
 import { addMonths } from '../../src/convex/billing/passes'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { seedLegacyRow } from '../helpers/billing-records'
+import type { CustomerRecord, OrderRecord, SubscriptionRecord } from '../fixtures/polar-fake/state'
 import { registrationBackend, REGISTRATION_BACKEND } from '../helpers/registration-backend'
 
 // Plan passes from the package's sources, on the fake provider. A pass is
@@ -627,5 +629,131 @@ describe('the reverse trial', { timeout: 30_000 }, () => {
     expect(await current(owner)).toBeNull()
     expect(await balance(owner)).toBe(20)
     expect(await trials()).toEqual([])
+  })
+})
+
+describe('billing resync after an upgrade from 0.6', () => {
+  // 0.6 kept a Polar entity's customer in the Polar component, which 0.7
+  // no longer mounts, and wrote its id on the entity's cached
+  // entitlements; a plan pass switched its free subscription to the pass's
+  // product. The upgrade's data migrations link the cached ids, and
+  // `billing resync` does the rest at Polar.
+  const ADA_CUSTOMER = '0b5f2a3c-7d1e-4f6a-9b8c-2d3e4f5a6b01'
+  const BOB_CUSTOMER = '0b5f2a3c-7d1e-4f6a-9b8c-2d3e4f5a6b02'
+
+  const customer = (id: string, email: string) => {
+    fake.state.customers[id] = { id, type: 'individual', email, name: null, externalId: null, metadata: {}, createdAt: Date.now() - 40 * DAY, modifiedAt: null } satisfies CustomerRecord
+  }
+  const subscription = (id: string, customerId: string, productId: string, periodEnd: number) => {
+    const startedAt = Date.now() - 10 * DAY
+    fake.state.subscriptions[id] = {
+      id, customerId, productId, status: 'active', amount: 0, currency: 'usd', recurringInterval: 'month', recurringIntervalCount: 1,
+      currentPeriodStart: startedAt, currentPeriodEnd: periodEnd, trialStart: null, trialEnd: null, cancelAtPeriodEnd: false, canceledAt: null,
+      startedAt, endsAt: null, endedAt: null, pauseAtPeriodEnd: false, pausedAt: null, resumesAt: null, discountId: null, checkoutId: null,
+      customerCancellationReason: null, customerCancellationComment: null, pendingUpdate: null, metadata: {}, createdAt: startedAt, modifiedAt: null,
+    } satisfies SubscriptionRecord
+  }
+  const order = (id: string, customerId: string, productId: string, amount: number) => {
+    fake.state.orders[id] = {
+      id, customerId, productId, subscriptionId: null, checkoutId: null, discountId: null, status: 'paid', billingReason: 'purchase',
+      subtotalAmount: amount, discountAmount: 0, refundedAmount: 0, currency: 'usd', label: '500 credits', isInvoiceGenerated: false, invoiceNumber: null,
+      metadata: {}, customFieldData: {}, createdAt: Date.now() - 20 * DAY, modifiedAt: null,
+    } satisfies OrderRecord
+  }
+  /** The cached entitlements 0.6 wrote for an entity, with its Polar customer's id. */
+  const cached = (entityId: string, customerId: string) => seedLegacyRow(t, 'billingEntitlements', { userId: entityId, customerId, activeProductIds: [], benefits: [], meters: [], updatedAt: 0 })
+  /** `nuxt-backend upgrade`'s data migrations, run to the end. */
+  const upgrade = async () => {
+    await t.mutation((components.backend as unknown as { migrations: { run: FunctionReference<'mutation', 'internal'> } }).migrations.run, {})
+    await t.finishAllScheduledFunctions(() => vi.runOnlyPendingTimers())
+  }
+  // The timers earlier tests left would run with the migrations' and move the clock on. Clearing them resets the clock too, so it is set again.
+  beforeEach(() => {
+    const now = Date.now()
+    vi.clearAllTimers()
+    vi.setSystemTime(now)
+  })
+  const resync = (entityId: string) => t.action(internalFn('backend:resyncEntitlements'), { entityId })
+
+  test('links the customer 0.6 cached, revokes its free and pass subscriptions at Polar, keeps the pass as the backend\'s own, and reads its orders back', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const bob = await asUser(t, { email: 'bob@example.com' })
+    const passEnds = Date.now() + 20 * DAY
+    customer(ADA_CUSTOMER, 'ada@example.com')
+    customer(BOB_CUSTOMER, 'bob@example.com')
+    // Ada's free subscription, switched to the pass's product by her 0.6 pass.
+    fake.state.products.prod_pass_06 = { ...fake.state.products[ids.products.pro!]!, id: 'prod_pass_06', name: 'Pro pass', metadata: { key: 'pro-pass', passOf: 'pro' } }
+    subscription('sub_ada_pass', ADA_CUSTOMER, 'prod_pass_06', passEnds)
+    order('ord_ada_pack', ADA_CUSTOMER, ids.products.credits500!, 2000)
+    // Bob's on 0.6's free plan product, which billing sync made and the catalog no longer sells: the free plan is the app's own.
+    fake.state.products.prod_free_06 = { ...fake.state.products[ids.products.pro!]!, id: 'prod_free_06', name: 'Free', metadata: { key: 'free', managedBy: 'nuxt-backend' } }
+    subscription('sub_bob_free', BOB_CUSTOMER, 'prod_free_06', Date.now() + 20 * DAY)
+    await cached(ada.workspaceId!, ADA_CUSTOMER)
+    await cached(bob.workspaceId!, BOB_CUSTOMER)
+    const giftId = await seedLegacyRow(t, 'billingGifts', {
+      recipientEmail: 'ada@example.com', purchaserUserId: 'grace', productIds: [ids.products.pro!], status: 'claimed', plan: 'pro', months: 1,
+      createdAt: Date.now() - 12 * DAY, paidAt: Date.now() - 12 * DAY, claimedAt: Date.now() - 10 * DAY, claimedByUserId: ada.userId, claimedEntityId: ada.workspaceId!,
+      passSubscriptionId: 'sub_ada_pass',
+    })
+
+    await upgrade()
+    expect(await resync(ada.workspaceId!)).toBe('synced')
+    expect(await resync(bob.workspaceId!)).toBe('synced')
+    await settle()
+
+    // Polar holds neither any more.
+    expect(fake.state.subscriptions.sub_ada_pass!.endedAt).not.toBeNull()
+    expect(fake.state.subscriptions.sub_bob_free!.endedAt).not.toBeNull()
+    // Ada holds Pro until the day her 0.6 pass ended, as a pass of the backend's own, with a month of its credits.
+    expect(await current(ada)).toMatchObject({ pass: { plan: 'pro', endsAt: passEnds } })
+    expect(await features(ada)).toEqual(['priority'])
+    expect(await balance(ada)).toBe(500)
+    // Her pack's order is read back, as history: no credits granted again.
+    const orders = await t.query(components.backend.records.ordersOf, { entityId: ada.workspaceId!, paginationOpts: { numItems: 10, cursor: null } })
+    expect(orders.page.map(row => row.orderId)).toEqual(['ord_ada_pack'])
+    // Bob is on the free plan, the app's own: no subscription, and its month of credits.
+    expect(await current(bob)).toBeNull()
+    expect(await balance(bob)).toBe(20)
+    // Resynced again: nothing more is revoked or adopted.
+    expect(await resync(ada.workspaceId!)).toBe('synced')
+    expect(await current(ada)).toMatchObject({ pass: { plan: 'pro', endsAt: passEnds } })
+
+    // The component's cron ends the pass on its day: its adoption registered the sweep.
+    vi.setSystemTime(passEnds + 1000)
+    await cron()
+    expect(await t.query(components.backend.gifts.get, { giftId })).toMatchObject({ passEndedAt: expect.any(Number) })
+  })
+
+  test('leaves a $0 subscription on a product of the merchant\'s own running, and logs it', async () => {
+    const bob = await asUser(t, { email: 'bob@example.com' })
+    customer(BOB_CUSTOMER, 'bob@example.com')
+    // The merchant's own $0 product, outside the catalog: billing sync never made it.
+    fake.state.products.prod_community = { ...fake.state.products[ids.products.pro!]!, id: 'prod_community', name: 'Community', metadata: {} }
+    subscription('sub_bob_community', BOB_CUSTOMER, 'prod_community', Date.now() + 20 * DAY)
+    await cached(bob.workspaceId!, BOB_CUSTOMER)
+
+    await upgrade()
+    expect(await resync(bob.workspaceId!)).toBe('synced')
+    await settle()
+
+    expect(fake.state.subscriptions.sub_bob_community).toMatchObject({ status: 'active', endedAt: null })
+    // Nothing revoked, so no free plan started in its place.
+    expect(await balance(bob)).toBeUndefined()
+    expect(vi.mocked(console.info).mock.calls.map(call => String(call[0]))).toContainEqual(expect.stringContaining('billing.legacy_subscription_kept'))
+  })
+
+  test('drops a link to a customer Polar does not know, logs it, and links nothing in its place', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    // Made under another organization: this one's token does not know it.
+    await cached(ada.workspaceId!, ADA_CUSTOMER)
+    await upgrade()
+    expect(await t.query(components.backend.records.customerOf, { entityId: ada.workspaceId!, provider: 'polar' })).toBe(ADA_CUSTOMER)
+    expect(await t.query(components.backend.records.carriedCustomer, { entityId: ada.workspaceId!, provider: 'polar' })).toBe(ADA_CUSTOMER)
+
+    expect(await resync(ada.workspaceId!)).toBe('synced')
+
+    expect(await t.query(components.backend.records.customerOf, { entityId: ada.workspaceId!, provider: 'polar' })).toBeNull()
+    expect(await t.query(components.backend.records.carriedCustomer, { entityId: ada.workspaceId!, provider: 'polar' })).toBeNull()
+    expect(vi.mocked(console.error).mock.calls.map(call => String(call[0]))).toContainEqual(expect.stringContaining('billing.customer_mapping_stale'))
   })
 })

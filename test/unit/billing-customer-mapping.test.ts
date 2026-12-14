@@ -14,7 +14,7 @@ vi.mock('#hub/convex-cli', () => ({
   runConvex: vi.fn(async (_rootDir: string, args: string[]) => {
     deployment.calls.push(args)
     if (args[0] === 'env') return { stdout: 'AUTH_SECRET\nSITE_URL\nBILLING_ACCESS_TOKEN\n', stderr: '' }
-    if (args.includes('--inline-query') && args.includes('polar')) return { stdout: `${deployment.customers}\n`, stderr: '' }
+    if (args.includes('--inline-query') && args.includes('backend')) return { stdout: `${deployment.customers}\n`, stderr: '' }
     if (args.includes('--inline-query')) return { stdout: 'true\n', stderr: '' }
     return { stdout: '{}', stderr: '' }
   }),
@@ -22,7 +22,8 @@ vi.mock('#hub/convex-cli', () => ({
 
 /** What the provider answers per customer id: the customer, "not found", or a refusal. */
 const provider = vi.hoisted(() => ({ answers: {} as Record<string, 'known' | 'unknown' | 'refused'>, asked: [] as string[] }))
-vi.mock('@polar-sh/sdk/funcs/customersGet.js', () => ({
+vi.mock('../../src/cli/billing/polar-api', async importOriginal => ({
+  ...await importOriginal<typeof import('../../src/cli/billing/polar-api')>(),
   customersGet: vi.fn(async (_client: unknown, { id }: { id: string }) => {
     provider.asked.push(id)
     const answer = provider.answers[id] ?? 'unknown'
@@ -56,10 +57,10 @@ afterEach(() => {
 })
 
 describe('the mapped customers', () => {
-  it('reads a page of ids off the provider\'s component, on the deployment doctor checks', async () => {
+  it('reads a page of the Polar customer ids the backend links, on the deployment doctor checks', async () => {
     deployment.customers = '["cus_1", "cus_2"]'
     expect(await readMappedCustomers(rootDir, { prod: false })).toEqual(['cus_1', 'cus_2'])
-    expect(deployment.calls.at(-1)).toEqual(['run', '--component', 'polar', '--inline-query', MAPPED_CUSTOMERS_QUERY])
+    expect(deployment.calls.at(-1)).toEqual(['run', '--component', 'backend', '--inline-query', MAPPED_CUSTOMERS_QUERY])
     await readMappedCustomers(rootDir, { prod: true })
     expect(deployment.calls.at(-1)!.slice(0, 2)).toEqual(['run', '--prod'])
   })
@@ -67,20 +68,33 @@ describe('the mapped customers', () => {
   it('reads only the first ten ids, nothing else of a row', async () => {
     const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (...args: string[]) => (ctx: unknown) => Promise<unknown>
     const read = new AsyncFunction('ctx', MAPPED_CUSTOMERS_QUERY)
-    const rows = Array.from({ length: 25 }, (_, index) => ({ id: `cus_${index}`, userId: `entity_${index}`, metadata: { secret: true } }))
+    const rows = Array.from({ length: 25 }, (_, index) => ({ provider: index % 5 === 4 ? 'stripe' : 'polar', customerId: `cus_${index}`, entityId: `entity_${index}`, kind: 'user' }))
     const ids = await read({
       db: {
         query: (table: string) => {
-          expect(table).toBe('customers')
-          return { take: async (count: number) => rows.slice(0, count) }
+          expect(table).toBe('billingCustomers')
+          return {
+            withIndex: (index: string, range: (q: { eq: (field: string, value: string) => unknown }) => unknown) => {
+              expect(index).toBe('provider_customerId')
+              let provider = ''
+              range({
+                eq: (field, value) => {
+                  expect(field).toBe('provider')
+                  provider = value
+                  return {}
+                },
+              })
+              return { take: async (count: number) => rows.filter(row => row.provider === provider).slice(0, count) }
+            },
+          }
         },
       },
     })
-    expect(ids).toEqual(rows.slice(0, 10).map(row => row.id))
+    expect(ids).toEqual(rows.filter(row => row.provider === 'polar').slice(0, 10).map(row => row.customerId))
   })
 
   it('reads nothing from a deployment that does not answer, or answers something else', async () => {
-    deployment.customers = 'Error: no component polar'
+    deployment.customers = 'Error: no deployment'
     expect(await readMappedCustomers(rootDir, { prod: false })).toBeNull()
     deployment.customers = '[1, 2]'
     expect(await readMappedCustomers(rootDir, { prod: false })).toBeNull()
@@ -137,9 +151,9 @@ describe('billing-customer-mapping', () => {
     deployment.customers = '["cus_old_1"]'
     const findings = await runDoctorChecks(rootDir, { prod: false, only: ['billing'] })
     expect(findings.some(finding => finding.id === 'billing-customer-mapping')).toBe(false)
-    expect(deployment.calls.some(args => args.includes('polar'))).toBe(false)
+    expect(deployment.calls.some(args => args.includes(MAPPED_CUSTOMERS_QUERY))).toBe(false)
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_ACCESS_TOKEN=polar_oat_new_sandbox\n')
     await runDoctorChecks(rootDir, { prod: false, only: ['auth'] })
-    expect(deployment.calls.some(args => args.includes('polar'))).toBe(false)
+    expect(deployment.calls.some(args => args.includes(MAPPED_CUSTOMERS_QUERY))).toBe(false)
   })
 })

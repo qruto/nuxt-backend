@@ -281,8 +281,8 @@ describe('nuxt-backend deploy, the command', () => {
     { provider: 'cannot be reached', says: 'fetch failed', answer: (): Response => {
       throw new TypeError('fetch failed')
     } },
-    // A provider that quotes the refused token back in its answer, which the SDK puts in its error.
-    { provider: 'refuses the token', says: 'Status 401', answer: (token: string): Response => Response.json({ error: 'invalid_token', detail: `The access token ${token} is invalid.` }, { status: 401 }) },
+    // A provider that quotes the refused token back in its answer, which the provider client puts in its error.
+    { provider: 'refuses the token', says: 'HTTP 401', answer: (token: string): Response => Response.json({ error: 'invalid_token', detail: `The access token ${token} is invalid.` }, { status: 401 }) },
   ])('fails the billing catalog step when the provider $provider, runs every step after it, and prints one JSON report, the token never printed', async ({ says, answer }) => {
     mkdirSync(join(rootDir, 'backend'))
     writeFileSync(join(rootDir, 'backend/billing.catalog.ts'), 'export default { plans: { pro: { name: \'Pro\', prices: { month: 900 } } } }\n')

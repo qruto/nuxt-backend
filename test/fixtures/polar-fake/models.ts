@@ -1,44 +1,22 @@
-import type { Benefit } from '@polar-sh/sdk/models/components/benefit.js'
-import type { BenefitGrantWebhook } from '@polar-sh/sdk/models/components/benefitgrantwebhook.js'
-import type { Checkout } from '@polar-sh/sdk/models/components/checkout.js'
-import type { CheckoutProduct } from '@polar-sh/sdk/models/components/checkoutproduct.js'
-import type { CheckoutPublic } from '@polar-sh/sdk/models/components/checkoutpublic.js'
-import type { CustomField } from '@polar-sh/sdk/models/components/customfield.js'
-import type { Customer } from '@polar-sh/sdk/models/components/customer.js'
-import type { CustomerSession } from '@polar-sh/sdk/models/components/customersession.js'
-import type { CustomerState } from '@polar-sh/sdk/models/components/customerstate.js'
-import type { Discount } from '@polar-sh/sdk/models/components/discount.js'
-import type { Dispute } from '@polar-sh/sdk/models/components/dispute.js'
-import type { DiscountProduct } from '@polar-sh/sdk/models/components/discountproduct.js'
-import type { Member } from '@polar-sh/sdk/models/components/member.js'
-import type { Meter } from '@polar-sh/sdk/models/components/meter.js'
-import type { Order } from '@polar-sh/sdk/models/components/order.js'
-import type { Organization } from '@polar-sh/sdk/models/components/organization.js'
-import type { Product } from '@polar-sh/sdk/models/components/product.js'
-import type { ProductPrice } from '@polar-sh/sdk/models/components/productprice.js'
-import type { Refund } from '@polar-sh/sdk/models/components/refund.js'
-import type { Subscription } from '@polar-sh/sdk/models/components/subscription.js'
-import type { UserEvent } from '@polar-sh/sdk/models/components/userevent.js'
-import type { WebhookEndpoint } from '@polar-sh/sdk/models/components/webhookendpoint.js'
 import { activeGrants, customerMeterBalance, displayKey, orderAmounts } from './ledger'
 import type {
   BenefitRecord, CheckoutRecord, CustomerRecord, CustomFieldRecord, DiscountRecord, DisputeRecord, EventRecord, GrantRecord, MemberRecord,
   MeterRecord, OrderRecord, PriceRecord, ProductRecord, RefundRecord, SessionRecord, FakeState, SubscriptionRecord,
 } from './state'
 
-// Fake records as the provider SDK types them. Every builder returns
-// the SDK's own model type, so the compiler holds each shape complete; the
-// API serializes them with the SDK's outbound schemas (api.ts), and the SDK
-// parses them back with its response schemas: the drift check.
+// Fake records as the provider's API models them, in camelCase with Date
+// objects: the API writes them in its own snake_case form (wire.ts), and
+// the package reads them back with its own readers (the backend's adapter,
+// the CLI's fetch client): the drift check.
 
 const date = (time: number) => new Date(time)
 const optionalDate = (time: number | null | undefined) => (time == null ? null : new Date(time))
 
-/** Builds the SDK models of one fake: its state, and the origin its pages are served at. */
+/** Builds the API models of one fake: its state, and the origin its pages are served at. */
 export function createModels(state: FakeState, baseUrl: string) {
   const organizationId = state.organization.id
 
-  const price = (record: PriceRecord, productId: string): ProductPrice => {
+  const price = (record: PriceRecord, productId: string) => {
     const base = {
       id: record.id,
       createdAt: date(record.createdAt),
@@ -84,7 +62,7 @@ export function createModels(state: FakeState, baseUrl: string) {
 
   const livePrices = (record: ProductRecord) => record.prices.filter(entry => !entry.isArchived).map(entry => price(entry, record.id))
 
-  const benefit = (record: BenefitRecord): Benefit => {
+  const benefit = (record: BenefitRecord) => {
     const base = {
       id: record.id,
       createdAt: date(record.createdAt),
@@ -144,7 +122,7 @@ export function createModels(state: FakeState, baseUrl: string) {
   const benefitsOf = (record: ProductRecord) => record.benefitIds.flatMap(id => state.benefits[id] ? [benefit(state.benefits[id])] : [])
 
   /** A custom field: only a select has properties to show, its options. */
-  const customField = (record: CustomFieldRecord): CustomField => ({
+  const customField = (record: CustomFieldRecord) => ({
     id: record.id,
     createdAt: date(record.createdAt),
     modifiedAt: null,
@@ -154,14 +132,14 @@ export function createModels(state: FakeState, baseUrl: string) {
     organizationId,
     type: record.type,
     properties: record.type === 'select' ? { options: record.options ?? [] } : {},
-  }) as CustomField
+  })
 
   const attachedCustomFields = (record: ProductRecord) => record.customFields.flatMap((field, order) => {
     const found = state.customFields[field.customFieldId]
     return found ? [{ customFieldId: found.id, customField: customField(found), order, required: field.required }] : []
   })
 
-  const product = (record: ProductRecord): Product => ({
+  const product = (record: ProductRecord) => ({
     ...productBase(record),
     metadata: record.metadata,
     prices: livePrices(record),
@@ -170,7 +148,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     attachedCustomFields: attachedCustomFields(record),
   })
 
-  const checkoutProduct = (record: ProductRecord): CheckoutProduct => ({
+  const checkoutProduct = (record: ProductRecord) => ({
     ...productBase(record),
     prices: livePrices(record),
     benefits: benefitsOf(record).map(({ id, createdAt, modifiedAt, type, description, selectable, deletable, isDeleted }) =>
@@ -197,13 +175,13 @@ export function createModels(state: FakeState, baseUrl: string) {
     avatarUrl: null,
   })
 
-  const customer = (record: CustomerRecord): Customer => record.type === 'team'
+  const customer = (record: CustomerRecord) => record.type === 'team'
     ? { ...customerBase(record), type: 'team', email: record.email }
     : { ...customerBase(record), type: 'individual', email: record.email ?? '' }
 
   const subordinateCustomer = (record: CustomerRecord) => ({ ...customerBase(record), type: record.type, email: record.email })
 
-  const member = (record: MemberRecord): Member => ({
+  const member = (record: MemberRecord) => ({
     id: record.id,
     createdAt: date(record.createdAt),
     modifiedAt: null,
@@ -214,7 +192,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     role: record.role,
   })
 
-  const meter = (record: MeterRecord): Meter => ({
+  const meter = (record: MeterRecord) => ({
     id: record.id,
     createdAt: date(record.createdAt),
     modifiedAt: null,
@@ -227,7 +205,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     archivedAt: null,
   })
 
-  const discountProduct = (record: ProductRecord): DiscountProduct => ({ ...productBase(record), metadata: record.metadata })
+  const discountProduct = (record: ProductRecord) => ({ ...productBase(record), metadata: record.metadata })
 
   /** The fields every discount shape shares, in the shape the type and duration pick. */
   const discountFields = (record: DiscountRecord) => {
@@ -243,11 +221,10 @@ export function createModels(state: FakeState, baseUrl: string) {
   }
 
   /**
-   * A discount as the API answers it, with the per-customer limit the live
-   * API has and the installed SDK does not: its schemas strip the field,
-   * and the CLI's raw call reads it.
+   * A discount as the API answers it, with the per-customer limit, which
+   * the CLI reads and sets with its own pinned call (discount-limit.ts).
    */
-  const discount = (record: DiscountRecord): Discount & { maxRedemptionsPerCustomer: number | null } => ({
+  const discount = (record: DiscountRecord) => ({
     ...discountFields(record),
     createdAt: date(record.createdAt),
     modifiedAt: optionalDate(record.modifiedAt),
@@ -259,12 +236,12 @@ export function createModels(state: FakeState, baseUrl: string) {
     redemptionsCount: record.redemptionsCount,
     organizationId,
     products: record.productIds.flatMap(id => state.products[id] ? [discountProduct(state.products[id])] : []),
-  }) as Discount & { maxRedemptionsPerCustomer: number | null }
+  })
 
   const discountBase = (record: DiscountRecord | undefined) => {
     if (!record) return null
-    const { products: _products, maxRedemptionsPerCustomer: _limit, ...base } = discount(record) as Discount & { products: unknown, maxRedemptionsPerCustomer: unknown }
-    return base as Exclude<Subscription['discount'], null>
+    const { products: _products, maxRedemptionsPerCustomer: _limit, ...base } = discount(record)
+    return base
   }
 
   const subscriptionFields = (record: SubscriptionRecord) => ({
@@ -297,7 +274,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     discountId: record.discountId,
     checkoutId: record.checkoutId,
     seats: null,
-    customerCancellationReason: record.customerCancellationReason as Subscription['customerCancellationReason'],
+    customerCancellationReason: record.customerCancellationReason,
     customerCancellationComment: record.customerCancellationComment,
   })
 
@@ -316,7 +293,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     })
   }
 
-  const subscription = (record: SubscriptionRecord): Subscription => {
+  const subscription = (record: SubscriptionRecord) => {
     const productRecord = state.products[record.productId]!
     return {
       ...subscriptionFields(record),
@@ -331,7 +308,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     }
   }
 
-  const order = (record: OrderRecord): Order => {
+  const order = (record: OrderRecord) => {
     const amounts = orderAmounts(record)
     const productRecord = state.products[record.productId]
     const subscriptionRecord = record.subscriptionId ? state.subscriptions[record.subscriptionId] : undefined
@@ -373,13 +350,13 @@ export function createModels(state: FakeState, baseUrl: string) {
     }
   }
 
-  const refund = (record: RefundRecord): Refund => ({
+  const refund = (record: RefundRecord) => ({
     id: record.id,
     createdAt: date(record.createdAt),
     modifiedAt: null,
     metadata: record.metadata,
     status: 'succeeded',
-    reason: record.reason as Refund['reason'],
+    reason: record.reason,
     amount: record.amount,
     taxAmount: 0,
     currency: record.currency,
@@ -399,7 +376,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     return carried
   }
 
-  const dispute = (record: DisputeRecord): Dispute => ({
+  const dispute = (record: DisputeRecord) => ({
     id: record.id,
     createdAt: date(record.createdAt),
     modifiedAt: optionalDate(record.modifiedAt),
@@ -434,7 +411,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     return { amount, discountAmount: off, netAmount: amount - off, taxAmount: 0, totalAmount: amount - off, currency: price?.priceCurrency ?? productRecord.prices[0]?.priceCurrency ?? 'usd' }
   }
 
-  const checkoutPublic = (record: CheckoutRecord): CheckoutPublic => {
+  const checkoutPublic = (record: CheckoutRecord) => {
     const productRecord = state.products[record.productId]!
     const amounts = checkoutAmounts(record)
     const prices = livePrices(productRecord)
@@ -484,13 +461,13 @@ export function createModels(state: FakeState, baseUrl: string) {
       product: checkoutProduct(productRecord),
       productPrice: prices.find(entry => entry.id === checkoutPrice(record)?.id) ?? prices[0] ?? null,
       prices: { [productRecord.id]: prices },
-      discount: discountRecord ? discountFields(discountRecord) as CheckoutPublic['discount'] : null,
+      discount: discountRecord ? discountFields(discountRecord) : null,
       organization: { id: organizationId, createdAt: date(state.organization.createdAt), modifiedAt: null, name: state.organization.name, slug: state.organization.slug, avatarUrl: null, prorationBehavior: 'prorate', allowCustomerUpdates: true },
       attachedCustomFields: attachedCustomFields(productRecord),
     }
   }
 
-  const checkout = (record: CheckoutRecord): Checkout => {
+  const checkout = (record: CheckoutRecord) => {
     const { organization: _organization, ...rest } = checkoutPublic(record)
     return {
       ...rest,
@@ -503,7 +480,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     }
   }
 
-  const customerState = (record: CustomerRecord): CustomerState => {
+  const customerState = (record: CustomerRecord) => {
     const activeSubscriptions = Object.values(state.subscriptions)
       .filter(entry => entry.customerId === record.id && (entry.status === 'active' || entry.status === 'trialing'))
       .map(entry => ({
@@ -543,7 +520,7 @@ export function createModels(state: FakeState, baseUrl: string) {
       : { ...customerBase(record), type: 'individual', email: record.email ?? '', ...lists }
   }
 
-  const benefitGrant = (record: GrantRecord): BenefitGrantWebhook => {
+  const benefitGrant = (record: GrantRecord) => {
     const benefitRecord = state.benefits[record.benefitId]!
     const built = benefit(benefitRecord)
     const base = {
@@ -578,11 +555,11 @@ export function createModels(state: FakeState, baseUrl: string) {
       case 'github_repository':
         return { ...base, benefit: built, properties: grantProperties(record, benefitRecord) }
       default:
-        return { ...base, benefit: built as Extract<Benefit, { type: 'custom' }>, properties: {} }
+        return { ...base, benefit: built, properties: {} }
     }
   }
 
-  const userEvent = (record: EventRecord): UserEvent => {
+  const userEvent = (record: EventRecord) => {
     const customerRecord = record.customerId ? state.customers[record.customerId] : undefined
     return {
       id: record.id,
@@ -602,7 +579,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     }
   }
 
-  const session = (record: SessionRecord): CustomerSession => ({
+  const session = (record: SessionRecord) => ({
     id: record.id,
     createdAt: date(record.createdAt),
     modifiedAt: null,
@@ -614,7 +591,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     customer: customer(state.customers[record.customerId]!),
   })
 
-  const endpoint = (record: FakeState['endpoints'][string]): WebhookEndpoint => ({
+  const endpoint = (record: FakeState['endpoints'][string]) => ({
     id: record.id,
     createdAt: date(record.createdAt),
     modifiedAt: null,
@@ -623,11 +600,22 @@ export function createModels(state: FakeState, baseUrl: string) {
     format: record.format,
     secret: record.secret,
     organizationId,
-    events: record.events as WebhookEndpoint['events'],
+    events: record.events,
     enabled: record.enabled,
   })
 
-  const organization = (): Organization => ({
+  /** One attempt of the delivery log: the event it carried, and how the endpoint answered. */
+  const delivery = (record: FakeState['deliveries'][number]) => ({
+    id: `${record.id}-${record.attempts}`,
+    createdAt: date(record.at),
+    modifiedAt: null,
+    succeeded: record.status !== null && record.status >= 200 && record.status < 300,
+    httpCode: record.status,
+    response: record.error ?? null,
+    webhookEvent: { id: record.id, createdAt: date(record.at), modifiedAt: null, type: record.type, succeeded: record.status !== null && record.status >= 200 && record.status < 300, skipped: false, isArchived: false },
+  })
+
+  const organization = () => ({
     id: organizationId,
     createdAt: date(state.organization.createdAt),
     modifiedAt: null,
@@ -644,8 +632,23 @@ export function createModels(state: FakeState, baseUrl: string) {
     ssoEnforced: false,
     defaultPresentmentCurrency: state.organization.defaultPresentmentCurrency ?? 'usd',
     defaultTaxBehavior: 'location',
-    featureSettings: { memberModelEnabled: true },
-    subscriptionSettings: { allowMultipleSubscriptions: false, prorationBehavior: 'prorate', benefitRevocationGracePeriod: 0, preventTrialAbuse: true, allowCustomerUpdates: true, ...state.organization.settings?.subscriptionSettings } as Organization['subscriptionSettings'],
+    // Every flag Polar answers with; only the member model is on.
+    featureSettings: {
+      memberModelEnabled: true,
+      checkoutLocalizationEnabled: false,
+      compassEnabled: false,
+      disputesEnabled: false,
+      issueFundingEnabled: false,
+      merchantMigrationEnabled: false,
+      offSessionChargesEnabled: false,
+      previewAccessEnabled: false,
+      resetProrationBehaviorEnabled: false,
+      seatBasedPricingEnabled: false,
+      slackBenefitEnabled: false,
+      ssoEnabled: false,
+      walletsEnabled: false,
+    },
+    subscriptionSettings: { allowMultipleSubscriptions: false, prorationBehavior: 'prorate', benefitRevocationGracePeriod: 0, preventTrialAbuse: true, allowCustomerUpdates: true, ...state.organization.settings?.subscriptionSettings },
     customerEmailSettings: {
       orderConfirmation: false,
       subscriptionCancellation: false,
@@ -689,6 +692,7 @@ export function createModels(state: FakeState, baseUrl: string) {
     userEvent,
     session,
     endpoint,
+    delivery,
     organization,
   }
 }

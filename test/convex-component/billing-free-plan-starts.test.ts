@@ -1,11 +1,10 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { PolarCore } from '@polar-sh/sdk/core.js'
-import { subscriptionsUpdate } from '@polar-sh/sdk/funcs/subscriptionsUpdate.js'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, type FunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
+import { polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
@@ -230,7 +229,6 @@ describe('the free plan at scale and at its end', { timeout: 30_000 }, () => {
   })
 
   test('is not started again when the plan of a workspace no one owns any more ends, and is for one still owned', async () => {
-    const polar = new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' })
     const ada = await asUser(t, { email: 'ada@example.com' })
     const grace = await asUser(t, { email: 'grace@example.com' })
     for (const caller of [ada, grace]) await subscribed(caller)
@@ -240,7 +238,7 @@ describe('the free plan at scale and at its end', { timeout: 30_000 }, () => {
     await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'member', where: [{ field: 'organizationId', value: grace.workspaceId! }, { field: 'userId', value: grace.userId }] } } as never)
 
     for (const subscription of [held!, left!]) {
-      expect((await subscriptionsUpdate(polar, { id: subscription.id, subscriptionUpdate: { revoke: true } })).ok).toBe(true)
+      expect((await polarCall('PATCH', `subscriptions/${subscription.id}`, { revoke: true })).ok).toBe(true)
     }
     await fake.idle()
     await drain()
