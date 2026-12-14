@@ -936,7 +936,7 @@
     "nuxt-backend/test-utils": {
       "values": [
         "backendMockProvides",
-        "backendTestAliases",
+        "backendVitest",
         "createBackendMock",
         "renderEmail",
         "resetBackendMock",

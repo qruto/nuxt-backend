@@ -28,7 +28,7 @@ await registerComponents('PricingTable')
 
 // The backend mock (nuxt-backend/test-utils) under the real composables:
 // what an app's test can rely on. The aliases of this project
-// (backendTestAliases, vitest.config.ts) put it under every composable
+// (backendVitest, vitest.config.ts) put it under every composable
 // here; no module is mocked.
 
 enableAutoUnmount(afterEach)

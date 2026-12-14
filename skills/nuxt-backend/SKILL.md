@@ -127,6 +127,6 @@ name, [references/surface.json](references/surface.json) the same as data.
 - `nuxt-backend/convex.config`
 - `nuxt-backend/auth.config`: `defineBackendAuthConfig`, `defineAuthConfig`
 - `nuxt-backend/test`: `register`, `defineBackendTestApp`
-- `nuxt-backend/test-utils`: `backendTestAliases`, `renderEmail`
+- `nuxt-backend/test-utils`: `backendVitest`, `renderEmail`
 - `nuxt-backend/eslint`: `backendEslint`
 <!-- /generated:api -->

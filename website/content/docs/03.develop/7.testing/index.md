@@ -31,17 +31,18 @@ Test each change at the lowest level that can catch its bug. Most tests run with
 
 ## One Vitest config for both
 
-Function tests run in Convex's edge runtime, and page tests in a Nuxt environment. Give each its own project in one config, so `npx vitest run` runs both:
+Function tests run in Convex's edge runtime, and page tests in a Nuxt environment. Give each its own project in one config, so `npx vitest run` runs both, with `backendVitest()` from `nuxt-backend/test-utils` in each:
 
 ```ts [vitest.config.ts]
 import { defineConfig } from 'vitest/config'
 import { defineVitestProject } from '@nuxt/test-utils/config'
-import { backendTestAliases } from 'nuxt-backend/test-utils'
+import { backendVitest } from 'nuxt-backend/test-utils'
 
 export default defineConfig({
   test: {
     projects: [
       {
+        plugins: [backendVitest()],
         test: {
           name: 'backend',
           include: ['backend/**/*.test.ts'],
@@ -49,7 +50,7 @@ export default defineConfig({
         },
       },
       await defineVitestProject({
-        resolve: { alias: backendTestAliases() },
+        plugins: [backendVitest()],
         test: {
           name: 'app',
           include: ['test/app/**/*.test.ts'],

@@ -4,6 +4,7 @@ import { customCtx, customMutation } from 'convex-helpers/server/customFunctions
 import { type GenericId, v } from 'convex/values'
 import type { WorkflowManager } from '@convex-dev/workflow'
 import { describe, expectTypeOf, test } from 'vitest'
+import type { Plugin } from 'vitest/config'
 import type pkg from '../../package.json'
 import backendModule, { type ModuleOptions } from 'nuxt-backend'
 import { setupAuth, type SetupAuthOptions } from '#hub/auth'
@@ -40,7 +41,7 @@ import backendComponent from 'nuxt-backend/convex.config'
 import authConfig, { defineAuthConfig, defineBackendAuthConfig } from 'nuxt-backend/auth.config'
 import backendTest, { asUser, type BackendTestApp, defineBackendTestApp, drain, register, seedBilling, seedCredits, seedWorkspace, stubStorageFetch, upload } from 'nuxt-backend/test'
 import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
-import { backendMockProvides, backendTestAliases, type BackendMock, type BackendMockUser, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { backendMockProvides, backendVitest, type BackendMock, type BackendMockUser, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import type { Linter } from 'eslint'
 import { useCredits } from '../../src/runtime/billing/composables/use-credits'
 // The ComponentApi's subpath is Convex codegen output (see `Untyped`): read
@@ -484,8 +485,8 @@ test('nuxt-backend/eslint', () => {
 })
 
 test('nuxt-backend/test-utils', () => {
-  // What a Vite config's `resolve.alias` takes, and a mock whose state a test changes.
-  expectTypeOf(backendTestAliases).returns.toEqualTypeOf<Record<string, string>>()
+  // What a Vitest project's `plugins` takes, and a mock whose state a test changes.
+  expectTypeOf(backendVitest()).toExtend<Plugin>()
   const backend = createBackendMock({ user: { name: 'Ada' }, queries: { 'billing:getCredits': null } })
   expectTypeOf(backend.state.user).toEqualTypeOf<BackendMockUser | null>()
   expectTypeOf(backend.signIn).returns.toEqualTypeOf<BackendMockUser>()

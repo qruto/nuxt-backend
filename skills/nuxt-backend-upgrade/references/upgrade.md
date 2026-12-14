@@ -27,6 +27,7 @@ agent files and skills.
 | Was | Now |
 |---|---|
 | `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` |
+| `backendTestAliases` | `backendVitest` |
 | `defineBillingCatalog` | `defineCatalog` |
 | `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` |
 | `formatBillingAmount()` | `formatMoney` |
@@ -91,6 +92,7 @@ agent files and skills.
 | Was | Now | Change | Note |
 |---|---|---|---|
 | `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` | renamed | milliseconds, where it was seconds, as is every `recentSignIn` the package takes, `billing.requireEntity`'s rule included: a number of seconds there is now that many milliseconds; from `nuxt-backend/auth` |
+| `backendTestAliases` | `backendVitest` | renamed | one Vitest preset, `plugins: [backendVitest()]`: it sets the aliases and inlines the package |
 | `ExperimentResult` | — | removed | A/B experiments are cut |
 | `ExperimentVariantResult` | — | removed | A/B experiments are cut |
 | `ExperimentVerdict` | — | removed | A/B experiments are cut |

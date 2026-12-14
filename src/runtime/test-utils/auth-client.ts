@@ -4,7 +4,7 @@ import { activeBackendMock, internalsOf, type BackendMock } from './mock.js'
 // Provides the mock on the Nuxt app as soon as the session layer loads.
 import './install.js'
 
-// What `backendTestAliases()` puts in place of `#convex/auth-client`, the
+// What `backendVitest()` puts in place of `#convex/auth-client`, the
 // Better Auth client the base module's session layer (`useBetterAuth`, the
 // page guard, `useAuth()` on top) is built on. Every method answers
 // the way Better Auth's client does (`{ data, error }`, never a throw), from

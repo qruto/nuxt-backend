@@ -1,7 +1,7 @@
 {
   "entry": "./test",
   "source": "src/convex/test.ts",
-  "kind": "raw",
+  "kind": "convex",
   "exports": [
     "TEST_FAINT",
     "TEST_KNOWN_ABUSE",

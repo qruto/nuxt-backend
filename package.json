@@ -115,7 +115,10 @@
       "types": "./dist/convex/auth.config.d.ts",
       "default": "./dist/convex/auth.config.js"
     },
-    "./test": "./src/convex/test.ts",
+    "./test": {
+      "types": "./dist/convex/test.d.ts",
+      "default": "./dist/convex/test.js"
+    },
     "./test-utils": {
       "types": "./dist/runtime/test-utils/index.d.ts",
       "default": "./dist/runtime/test-utils/index.js"
@@ -130,7 +133,8 @@
   },
   "files": [
     "dist",
-    "src/convex",
+    "src/convex/api.manifest.json",
+    "src/convex/email/emails",
     "src/runtime/*/components/**/*.{vue,css}",
     "src/runtime/pages/*.vue",
     "templates/starter/backend/*.ts",

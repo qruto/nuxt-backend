@@ -57,6 +57,7 @@
     "src/convex/entries/access.ts",
     "src/convex/entries/flags.ts",
     "src/runtime/test-utils/index.ts",
+    "src/convex/test.ts",
     "src/convex/auth.config.ts",
     "src/convex/components/backend/convex.config.ts",
     "src/eslint.ts",
@@ -91,6 +92,9 @@
   // change (test/nuxt/public-surface.test.ts freezes that surface). TypeDoc
   // warns when an entry stops being referenced, so the list cannot go stale.
   "intentionallyNotExported": [
+    "src/convex/test.ts:AnySchema",
+    "src/convex/test.ts:modules",
+    "src/convex/components/backend/schema.ts:default",
     "src/convex/access/waitlist/index.ts:SetupWaitlistOptions",
     "src/convex/core/policy.ts:PolicyGuards",
     "src/convex/ai/config.ts:SetupAiConfig",

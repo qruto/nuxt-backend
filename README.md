@@ -290,7 +290,7 @@ Errors from the browser, the Nuxt server and the backend's actions go to Sentry 
 
 ### Testing
 
-`nuxt-backend/test` runs your Convex functions in `convex-test` with every component mounted and callers signed in as a real session leaves them. `nuxt-backend/test-utils` puts a fake backend under the composables for page and component tests: `createBackendMock({ user, queries })`, with `backendTestAliases()` in the Vitest project, and no `vi.mock`; `renderEmail` renders an email the package sends, in a recipient's language, with no deployment. **Experimental** (see [Testing](https://nuxt-backend.dev/docs/develop/testing)).
+`nuxt-backend/test` runs your Convex functions in `convex-test` with every component mounted and callers signed in as a real session leaves them. `nuxt-backend/test-utils` puts a fake backend under the composables for page and component tests: `createBackendMock({ user, queries })`, with `backendVitest()` in the Vitest project, and no `vi.mock`; `renderEmail` renders an email the package sends, in a recipient's language, with no deployment. **Experimental** (see [Testing](https://nuxt-backend.dev/docs/develop/testing)).
 
 ### Linting
 

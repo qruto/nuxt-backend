@@ -40,9 +40,12 @@ function scaffoldFileOf(name, path) {
 /** The entry whose exports are the packaged functions themselves (`createInvite` is a mutation, no helper). */
 const PACKAGED_API = 'nuxt-backend/api'
 
+/** The test kit, built beside the Convex half: its `define*` and `register` are for tests, listed on the testing pages. */
+const TEST_KIT = 'nuxt-backend/test'
+
 /** Every Convex-side helper: a `setup*`, `define*`, `create*` or `register*` export of the package's own. */
 export function setupHelpers() {
-  const helpers = entrypoints().filter(entry => !entry.typesOnly && entry.built.startsWith('./dist/convex/') && entry.path !== PACKAGED_API).flatMap(({ path, source }) => valueExports(source)
+  const helpers = entrypoints().filter(entry => !entry.typesOnly && entry.built.startsWith('./dist/convex/') && entry.path !== PACKAGED_API && entry.path !== TEST_KIT).flatMap(({ path, source }) => valueExports(source)
     .filter(name => /^(?:setup|define|create|register)[A-Z]/.test(name) && declarationOf(source, name))
     .map(name => ({ name, source, path })))
   if (helpers.length === 0) throw new Error('read no setup helper from the Convex subpaths')
