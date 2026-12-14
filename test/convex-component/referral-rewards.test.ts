@@ -50,7 +50,6 @@ const GENERATED: BillingCatalogIds = {
   products: { pro: product('pro'), credits500: product('credits500') },
   plans: { pro: { month: product('pro') } },
   packs: ['credits500'],
-  gifts: { credits500: product('credits500-gift') },
   meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
   discounts: {
     friend: { id: stableId('discount', 'friend'), name: 'A friend\'s welcome', percentOff: 25, duration: 'once', productIds: [product('pro')] },
@@ -309,7 +308,7 @@ describe('the grant', () => {
     expect(await creditsOf(ada)).toBe(0)
   })
 
-  test('of free months is refused as unsupported: the referral stays held, the referrer\'s renewal where it was', async () => {
+  test('of free months waits for the end of a paid plan\'s period: the referral stays held, the referrer\'s renewal where it was', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await payPro(ada)
     const subscription = Object.values(fake.state.subscriptions).find(entry => fake.state.customers[entry.customerId]!.externalId === ada.workspaceId)!
@@ -317,9 +316,22 @@ describe('the grant', () => {
     await payPro(await friendOf(await codeOf(ada, 'months'), 'grace@example.com', 'months'))
     vi.setSystemTime(Date.now() + 15 * DAY)
     const [referral] = (await mine(ada)).referrals
-    expect(await refusal(sweep('months', { referralId: referral!.id }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_unsupported' } })
+    await sweep('months', { referralId: referral!.id })
     await settle()
     expect(subscription.currentPeriodEnd).toBe(renewal)
+    expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
+    // Not taken up again before the period ends.
+    await sweep('months')
+    expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
+  })
+
+  test('of free months needs a plan of the catalog to hold and a free plan to return to', async () => {
+    // This catalog offers neither: no plan with `gift`, no free plan.
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await payPro(await friendOf(await codeOf(ada, 'months'), 'grace@example.com', 'months'))
+    vi.setSystemTime(Date.now() + 15 * DAY)
+    const [referral] = (await mine(ada)).referrals
+    expect(await refusal(sweep('months', { referralId: referral!.id }))).toMatchObject({ code: 'not_ready', data: { reason: 'no_catalog' } })
     expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
   })
 

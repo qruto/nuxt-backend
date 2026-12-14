@@ -1,12 +1,13 @@
 import type { BillingAdapter } from './adapter.js'
 import type { BillingContext } from './context.js'
+import { heldPass } from './passes.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { CustomerEntitlements } from './types/records.js'
 import type { Billing } from './types/surface.js'
 
 // The entitlement cache where the backend keeps the records (Stripe, Dodo,
 // Creem): the plan is the entity's live subscriptions in
-// `billingSubscriptions`, else the free plan; the benefits are what the
+// `billingSubscriptions`, else a plan pass it holds, else the free plan; the benefits are what the
 // catalog in code says those products carry; the meters are the credit
 // ledger's, which the billing pipeline and the credit cycle move. Nothing
 // here reads the provider.
@@ -22,7 +23,7 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
 
   /**
    * The products the entity's plan is now: its live subscriptions', else the
-   * free plan's. A trial keeps its plan until it ends; a paused plan until
+   * plan of a pass it holds, else the free plan's. A trial keeps its plan until it ends; a paused plan until
    * the period it paid for ends, then none until it resumes, whether the
    * provider pauses until a date or until resumed (`keepsPlan`): the wake at
    * the period's end writes the plan again.
@@ -35,6 +36,9 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
         && !(subscription.status === 'paused' && (subscription.currentPeriodEnd == null || subscription.currentPeriodEnd <= now)))
       .map(subscription => subscription.productId)
     if (live.length > 0) return [...new Set(live)]
+    const pass = await heldPass(ctx, context, userId)
+    // A pass whose plan lost its product reads as the free plan until the product is back.
+    if (pass?.productId) return [pass.productId]
     return freePlan ? [freePlan.productId] : []
   }
 

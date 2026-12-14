@@ -81,7 +81,8 @@ describe('billing sync of a free plan and of prices in several currencies', () =
     const product = fake.state.products[ids.plans!.free!.month!]!
     expect(product).toMatchObject({ recurringInterval: 'month', trialInterval: null })
     expect(product.prices.map(price => [price.amountType, price.priceAmount, price.priceCurrency])).toEqual([['fixed', 0, 'usd']])
-    expect(product.benefitIds).toHaveLength(1)
+    // Its credits are the credit ledger's: the product carries no benefit.
+    expect(product.benefitIds).toEqual([])
   })
 
   it('records no free plan for a retired one, nor before its product exists', async () => {
@@ -106,7 +107,6 @@ describe('billing sync of a free plan and of prices in several currencies', () =
       ['pro', 'adds its price in eur'],
       ['pro:year', 'adds its price in eur'],
       ['credits500', 'adds its price in eur'],
-      // The gift twin follows the pack's live prices, once the pack has them.
     ])
     const { ids, log } = await sync(both)
     expect(ids.currency).toBe('usd')
@@ -115,8 +115,8 @@ describe('billing sync of a free plan and of prices in several currencies', () =
     expect(prices(ids.products.credits500!)).toEqual(['4000 usd', '3600 eur'])
     // The existing prices kept: nobody's order or subscription moves.
     expect(fake.state.products[ids.products.pro!]!.prices.every(price => !price.isArchived)).toBe(true)
-    expect(log).toContainEqual(expect.objectContaining({ action: 'updated', key: 'credits500-gift', note: 'priced 4000 usd, the pack is 4000 usd, 3600 eur' }))
-    expect(prices(ids.gifts!.credits500!)).toEqual(['4000 usd', '3600 eur'])
+    // A gift buys the pack itself: no twin to bring along.
+    expect(log.some(entry => entry.key === 'credits500-gift')).toBe(false)
     // Then nothing is left to add, and an amount changed in one currency is drift.
     const again = await sync({ ...both, packs: { credits500: { ...both.packs!.credits500!, price: { usd: 4000, eur: 3900 } } } })
     expect(again.log.filter(entry => entry.action === 'updated')).toEqual([])

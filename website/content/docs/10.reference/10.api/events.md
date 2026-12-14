@@ -1012,7 +1012,7 @@ const BACKEND_EVENTS: {
         endsAt: "number";
      };
      channels: readonly ["in-app"];
-     description: "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription.";
+     description: "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the workspace.";
      recordedBy: "The free plan's start, for a catalog plan with `trial: { pass: true }`";
   };
   "billing.credits_exhausted": {
@@ -1649,13 +1649,13 @@ derives and what records it.
 | `billing.contract_withdrawn.channels` | readonly \[`"in-app"`\] | - |
 | `billing.contract_withdrawn.description` | `` "A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription." `` | `` 'A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription.' `` |
 | `billing.contract_withdrawn.recordedBy` | `` "`billing:withdraw`, with `setupBilling({ lifecycle: { withdrawal: true } })`" `` | `` '`billing:withdraw`, with `setupBilling({ lifecycle: { withdrawal: true } })`' `` |
-| <a id="property-billingtrial_pass_started"></a> `billing.trial_pass_started` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `endsAt`: `"number"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription." ``; `recordedBy`: `` "The free plan's start, for a catalog plan with `trial: { pass: true }`" ``; \} | - |
+| <a id="property-billingtrial_pass_started"></a> `billing.trial_pass_started` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `endsAt`: `"number"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the workspace." ``; `recordedBy`: `` "The free plan's start, for a catalog plan with `trial: { pass: true }`" ``; \} | - |
 | `billing.trial_pass_started.scope` | `"entity"` | `'entity'` |
 | `billing.trial_pass_started.data` | \{ `plan`: `"string"`; `endsAt`: `"number"`; \} | - |
 | `billing.trial_pass_started.data.plan` | `"string"` | `STRING` |
 | `billing.trial_pass_started.data.endsAt` | `"number"` | `NUMBER` |
 | `billing.trial_pass_started.channels` | readonly \[`"in-app"`\] | - |
-| `billing.trial_pass_started.description` | `` "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription." `` | `` 'A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription.' `` |
+| `billing.trial_pass_started.description` | `` "A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the workspace." `` | `` 'A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the workspace.' `` |
 | `billing.trial_pass_started.recordedBy` | `` "The free plan's start, for a catalog plan with `trial: { pass: true }`" `` | 'The free plan\\'s start, for a catalog plan with \`trial: \{ pass: true \}\`' |
 | <a id="property-billingcredits_exhausted"></a> `billing.credits_exhausted` | \{ `scope`: `"entity"`; `data`: \{ `balance`: `"number"`; `meter`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `"A spend took the credit balance from above zero to zero or below: once per crossing. The actor is the member whose spend crossed it."`; `recordedBy`: `` "A metered AI call's settle (`setupAi`)" ``; \} | - |
 | `billing.credits_exhausted.scope` | `"entity"` | `'entity'` |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BillingCatalog } from '#hub/catalog'
-import { adapterProducts, syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
+import { adapterGiftProducts, adapterProducts, syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
 import { adapterOf, catalogProductOf } from '../../src/convex/billing/adapter'
 import { deliveryCatalogOf } from '../../src/convex/billing/ledger-cycle'
 import type { BillingProvider, ProviderProduct } from '../../src/convex/billing/providers/provider'
@@ -51,7 +51,65 @@ describe('what the catalog sells on a provider of one currency a product', () =>
   })
 })
 
+/** The catalog with pro offered as a gift for 3 and 12 months, and the retired plan for one (never made). */
+const GIFTED: BillingCatalog = {
+  ...CATALOG,
+  plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, gift: { months: [12, 3] } } },
+}
+
+describe('a plan\'s gift products on a provider of one currency a product', () => {
+  it('is one one-time product per length, at the months\' price in the catalog\'s currency, the yearly price for 12', () => {
+    expect(adapterGiftProducts(GIFTED, 'stripe')).toEqual([
+      { plan: 'pro', months: 3, wanted: { key: 'pro-gift-3', name: 'Pro (3 months, gift)', interval: null, prices: [{ currency: 'usd', amount: 3600 }], trialDays: null } },
+      { plan: 'pro', months: 12, wanted: { key: 'pro-gift-12', name: 'Pro (12 months, gift)', interval: null, prices: [{ currency: 'usd', amount: 12000 }], trialDays: null } },
+    ])
+    expect(adapterGiftProducts({ ...GIFTED, plans: { ...GIFTED.plans, pro: { ...GIFTED.plans!.pro!, gift: { months: [1] } } } }, 'dodo').map(({ wanted }) => wanted.name)).toEqual(['Pro (1 month, gift)'])
+  })
+
+  it('is nothing on Creem, and nothing for a catalog with no gift or a reverse trial alone', () => {
+    expect(adapterGiftProducts(GIFTED, 'creem')).toEqual([])
+    expect(adapterGiftProducts(CATALOG, 'stripe')).toEqual([])
+    expect(adapterGiftProducts({ ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, trial: { count: 14, pass: true } } } }, 'dodo')).toEqual([])
+  })
+})
+
 describe('syncAdapterCatalog', () => {
+  it('makes a plan\'s gift products and lists them under passes, outside products, and archives nothing', async () => {
+    const { client, writes } = fakeProvider()
+    const result = await syncAdapterCatalog(GIFTED, options('stripe'), client)
+    expect(writes).toEqual(['upsert pro prod_1', 'upsert pro:year prod_2', 'upsert credits100 prod_3', 'upsert pro-gift-3 prod_4', 'upsert pro-gift-12 prod_5'])
+    expect(result.ids.passes).toEqual({ pro: { months: { 3: 'prod_4', 12: 'prod_5' } } })
+    expect(result.ids.products).not.toHaveProperty('pro-gift-3')
+    expect(result.ids).not.toHaveProperty('gifts')
+    // A second run finds them by key and writes nothing.
+    const again = fakeProvider([
+      { id: 'prod_g3', key: 'pro-gift-3', name: 'Pro (3 months, gift)', archived: false, interval: null, prices: [{ currency: 'usd', amount: 3600 }], trialDays: null },
+      { id: 'prod_g12', key: 'pro-gift-12', name: 'Pro (12 months, gift)', archived: false, interval: null, prices: [{ currency: 'usd', amount: 12000 }], trialDays: null },
+    ])
+    const second = await syncAdapterCatalog(GIFTED, options('dodo'), again.client)
+    expect(again.writes.filter(write => write.includes('gift'))).toEqual([])
+    expect(second.ids.passes).toEqual({ pro: { months: { 3: 'prod_g3', 12: 'prod_g12' } } })
+  })
+
+  it('makes no gift product on Creem, and no pass product for a reverse trial on any provider', async () => {
+    const creem = fakeProvider()
+    const result = await syncAdapterCatalog(GIFTED, options('creem'), creem.client)
+    expect(creem.writes.some(write => write.includes('gift'))).toBe(false)
+    expect(result.ids).not.toHaveProperty('passes')
+    const reverse: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, trial: { count: 14, pass: true } } } }
+    const stripe = fakeProvider()
+    const trial = await syncAdapterCatalog(reverse, options('stripe'), stripe.client)
+    expect(stripe.writes.some(write => write.includes('pass'))).toBe(false)
+    expect(trial.ids).not.toHaveProperty('passes')
+  })
+
+  it('refuses a gift the catalog cannot sell, before anything is written', async () => {
+    const { client, writes } = fakeProvider()
+    const noFree: BillingCatalog = { ...GIFTED, plans: { pro: GIFTED.plans!.pro! } }
+    await expect(syncAdapterCatalog(noFree, options('dodo'), client)).rejects.toThrow('needs a free plan for a pass to return to')
+    expect(writes).toEqual([])
+  })
+
   it('creates what is missing, archives a retired plan\'s product, and returns the ids by catalog key', async () => {
     const legacy: ProviderProduct = { id: 'prod_legacy', key: 'legacy', name: 'Legacy', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 900 }], trialDays: null }
     const { client, writes } = fakeProvider([legacy])

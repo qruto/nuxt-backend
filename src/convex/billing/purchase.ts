@@ -1,5 +1,6 @@
 import type { BillingContext } from './context.js'
 import { readEnv, backendEnvironment } from '../core/delivery.js'
+import { passProductOf } from './passes.js'
 import { currencyOf } from './pricing.js'
 import type { RunQueryCtx } from './types/base.js'
 import type { CampaignAttribution, CheckoutTrial } from './types/options.js'
@@ -90,8 +91,6 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
   }
   // The catalog keys `billing sync` wrote as packs, when the generated catalog has them.
   const packKeys = generated?.packs
-  // Each pack's private gift product, which `billing sync` creates beside it.
-  const giftProducts = generated?.gifts
 
   /**
    * The origins a buyer may return to: `SITE_URL`'s, then
@@ -195,30 +194,14 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
   }
 
   /**
-   * The private gift product of a catalog pack: what a purchaser buys for
-   * someone else. `billing sync` creates it beside the pack, with its prices
-   * and none of its benefits, so the purchase grants the purchaser nothing.
-   * An app without one has not synced since gifts changed: `not_ready`.
-   */
-  const requireGiftProduct = (key: string): string => {
-    const productId = giftProducts && Object.hasOwn(giftProducts, key) ? giftProducts[key] : undefined
-    if (productId) return productId
-    throw backendError(
-      'not_ready',
-      { reason: 'no_catalog' },
-      '[nuxt-backend] Billing: this pack has no gift product yet — run `npx nuxt-backend billing sync`, which creates a private gift product beside each pack.',
-    )
-  }
-
-  /**
    * A plan's gift as a pass, for a length the plan offers: the private
-   * purchase product the purchaser buys (none of the plan's benefits) and the
-   * free pass product the claim switches a workspace to. A plan the catalog
-   * does not offer as a gift, or a length it does not offer, is
-   * `invalid_input`; an app that has not synced since passes changed, or
-   * with no free plan to return to, is `not_ready`.
+   * purchase product the purchaser buys (none of the plan's benefits), and
+   * the plan's own product, which the pass holds the plan by. A plan the
+   * catalog does not offer as a gift, or a length it does not offer, is
+   * `invalid_input`; an app that has not synced since, or with no free plan
+   * to return to, is `not_ready`.
    */
-  const requirePassGift = (plan: string, months: number): { purchaseProductId: string, passProductId: string } => {
+  const requirePassGift = (plan: string, months: number): { purchaseProductId: string, planProductId: string } => {
     const passes = generated?.passes
     const gift = passes && Object.hasOwn(passes, plan) ? passes[plan] : undefined
     if (!gift) {
@@ -231,7 +214,11 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
     if (!freePlan) {
       throw backendError('not_ready', { reason: 'no_catalog' }, '[nuxt-backend] Billing: a plan pass returns to the free plan when it ends, and the catalog has none. Add a plan priced `{ month: 0 }`, then run `npx nuxt-backend billing sync`.')
     }
-    return { purchaseProductId, passProductId: gift.pass }
+    const planProductId = passProductOf(generated, plan)
+    if (!planProductId) {
+      throw backendError('not_ready', { reason: 'no_catalog' }, '[nuxt-backend] Billing: this plan has no product yet — run `npx nuxt-backend billing sync`.')
+    }
+    return { purchaseProductId, planProductId }
   }
 
   /**
@@ -291,7 +278,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
     return code
   }
 
-  return { requireTrustedUrl, requireCatalogProducts, requirePack, requireGiftProduct, requirePassGift, requirePlan, requireClientMetadata, requireCurrency }
+  return { requireTrustedUrl, requireCatalogProducts, requirePack, requirePassGift, requirePlan, requireClientMetadata, requireCurrency }
 }
 
 /**

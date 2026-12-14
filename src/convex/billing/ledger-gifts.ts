@@ -1,3 +1,5 @@
+import { createFunctionHandle, makeFunctionReference } from 'convex/server'
+import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { withCheckoutReturn } from './checkout.js'
@@ -6,8 +8,9 @@ import type { BillingContext } from './context.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { GiftRecord } from './types/records.js'
 
-// Gifts where the backend keeps the records (Stripe Managed Payments, Dodo, Creem): a
-// credit pack, never a plan pass. The purchaser buys the pack itself, on
+// Gifts on the credit ledger, on every provider: a credit pack, or a plan
+// pass (passes.ts), bought as its plan's private gift product for the
+// length. The purchaser buys the pack itself, on
 // their own billing entity, with the gift's id in the checkout's metadata
 // and codes kept off the page: the receipt is theirs, and the order is
 // recorded on their entity, but its credits are not granted to them (the
@@ -52,13 +55,13 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   const { name } = adapter
 
   /**
-   * Refuse what a gift is only on Polar: a plan pass, a currency picked at
-   * checkout, and any gift on Creem, whose hosted page always takes a
-   * discount code, so a pack could be bought for less and given whole.
+   * Refuse what the provider can't sell as a gift: a currency picked at
+   * checkout where it takes none, and any gift on Creem, whose hosted page
+   * always takes a discount code, so a gift could be bought for less and
+   * given whole.
    */
-  const requireSupported = (args: { plan?: string, currency?: string }): void => {
+  const requireSupported = (args: { currency?: string }): void => {
     if (name === 'creem') throw notOffered(name, 'a gift')
-    if (args.plan !== undefined) throw notOffered(name, 'a plan as a gift')
     if (args.currency !== undefined && pricesManyCurrencies(adapter.catalog)) context.requireCapability('currencies', 'choose the currency at checkout')
   }
 
@@ -76,7 +79,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   }
 
   /** The purchaser's checkout of the pack, for their own entity, the gift in its metadata and no code on the page. */
-  const openCheckout = async (ctx: RunWriteCtx, input: { giftId: string, productId: string, entityId: string, email?: string, currency?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
+  const openCheckout = async (ctx: RunWriteCtx, input: { giftId: string, productId: string, entityId: string, purchaserUserId: string, email?: string, currency?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
     const customerId = await ctx.runQuery(records.customerOf, { entityId: input.entityId, provider: name })
     const key = `gift:${input.giftId}`
     // A gift is bought at its price: no code is passed, and none is taken where the provider lets the checkout say so.
@@ -86,12 +89,15 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
       entity: { id: input.entityId, kind: context.billTo === 'user' ? 'user' : 'workspace', email: input.email ?? '' },
       ...(customerId ? { customerId } : {}),
       ...(input.currency && context.capabilities.currencies ? { currency: input.currency } : {}),
-      successUrl: withCheckoutReturn(input.successUrl, input.giftId),
+      // The return carries the key the checkout is recorded under, so the buyer's return settles it.
+      successUrl: withCheckoutReturn(input.successUrl, key),
       allowDiscountCodes: false,
       metadata: { ...input.metadata, giftId: input.giftId },
       idempotencyKey: key,
     }))
-    await ctx.runMutation(records.recordCheckout, { provider: name, entityId: input.entityId, productId: input.productId, key, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt })
+    // Opened by the purchaser, whose return settles it from whichever workspace is active; the outbox runner expires it if no provider says so.
+    const runEffects = await createFunctionHandle(makeFunctionReference<'action'>(RUN_BILLING_EFFECTS_FUNCTION)).catch(() => undefined)
+    await ctx.runMutation(records.recordCheckout, { provider: name, entityId: input.entityId, productId: input.productId, key, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt, openedBy: input.purchaserUserId, ...(runEffects ? { runEffects } : {}) })
     return { url: session.url }
   }
 

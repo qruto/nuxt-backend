@@ -3820,6 +3820,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           balance: number;
           balanceBefore: number;
+          overage?: number;
           releaseJobId?: string;
           released: number;
           settled: boolean;
@@ -3928,6 +3929,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { externalId: string; finalAmount?: number; userId: string },
         null,
+        Name
+      >;
+      spendOverage: FunctionReference<
+        "query",
+        "internal",
+        { amount: number; externalId: string; meterId: string; userId: string },
+        number,
         Name
       >;
       subscriptionChanges: FunctionReference<
@@ -4546,7 +4554,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           plan: string;
           rewardId?: string;
           startedAt: number;
-          subscriptionId?: string;
           trial?: true;
         } | null,
         Name
@@ -4610,12 +4617,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           more: boolean;
           tasks: Array<{
             giftId: string;
-            kind:
-              | "deliver"
-              | "remind"
-              | "schedule_return"
-              | "end_pass"
-              | "pass_notice";
+            kind: "deliver" | "remind" | "end_pass" | "pass_notice";
           }>;
         },
         Name
@@ -4659,9 +4661,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           passEndedAt?: number;
           passEndsAt?: number;
           passNoticedAt?: number;
-          passReturnScheduledAt?: number;
           passStartedAt?: number;
-          passSubscriptionId?: string;
           plan?: string;
           productIds: Array<string>;
           purchaserEmail?: string;
@@ -4710,9 +4710,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           passEndedAt?: number;
           passEndsAt?: number;
           passNoticedAt?: number;
-          passReturnScheduledAt?: number;
           passStartedAt?: number;
-          passSubscriptionId?: string;
           plan?: string;
           productIds: Array<string>;
           purchaserEmail?: string;
@@ -4761,9 +4759,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           passEndedAt?: number;
           passEndsAt?: number;
           passNoticedAt?: number;
-          passReturnScheduledAt?: number;
           passStartedAt?: number;
-          passSubscriptionId?: string;
           plan?: string;
           productIds: Array<string>;
           purchaserEmail?: string;
@@ -4812,9 +4808,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           passEndedAt?: number;
           passEndsAt?: number;
           passNoticedAt?: number;
-          passReturnScheduledAt?: number;
           passStartedAt?: number;
-          passSubscriptionId?: string;
           plan?: string;
           productIds: Array<string>;
           purchaserEmail?: string;
@@ -4887,7 +4881,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       notePass: FunctionReference<
         "mutation",
         "internal",
-        { giftId: string; step: "return_scheduled" | "noticed" | "ended" },
+        { giftId: string; step: "noticed" | "ended" },
         boolean,
         Name
       >;
@@ -4961,8 +4955,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           endsAt: number;
           entityId: string;
           giftId: string;
-          returnFrom: number;
-          subscriptionId: string;
           until: number;
           userId: string;
         },
@@ -4978,9 +4970,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           months: number;
           plan: string;
           productId: string;
-          returnFrom: number;
           rewardId: string;
-          subscriptionId: string;
           userId: string;
         },
         boolean,
@@ -4995,8 +4985,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           entityId: string;
           plan: string;
           productId: string;
-          returnFrom: number;
-          subscriptionId: string;
           userId: string;
         },
         boolean,
@@ -5546,6 +5534,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           meterId: string;
           orderId?: string;
           paidBy?: { since: number; subscriptionId: string };
+          pass?: string;
           rollover: boolean;
           source: "plan" | "pack" | "grant";
           userId: string;
@@ -5558,6 +5547,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { externalId: string },
         string | null,
+        Name
+      >;
+      lapsePass: FunctionReference<
+        "mutation",
+        "internal",
+        { entityId: string; giftId?: string },
+        null,
         Name
       >;
       lapseSubscription: FunctionReference<
@@ -6586,6 +6582,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           checkoutId: null | string;
           createdAt: number;
           entityId: string;
+          openedBy: null | string;
           productId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
           status: string;
@@ -6852,6 +6849,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           meterId: string;
           mirror?: { customerId: string; runner: string };
           name: string;
+          overage?: number;
           userId: string;
         },
         null,

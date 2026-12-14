@@ -15,6 +15,8 @@ const fixture = vi.hoisted(() => ({
   billing: undefined as Billing | undefined,
   heard: [] as BillingEvent[],
   ids: { 'pro': 'pdt_pro_month', 'pro:year': 'pdt_pro_year', 'basic:year': 'pdt_basic_year', 'credits100': 'pdt_pack_100' },
+  // A month of Pro as a gift: its one-time purchase product, as `billing sync` writes it.
+  passes: { pro: { months: { 1: 'pdt_pro_gift_1' } } },
 }))
 
 // A paid order's steps, each made to throw once on the suite's word (commerce-suite.ts `tripwires`).
@@ -55,7 +57,7 @@ vi.mock('#dist/billing', async () => {
       fixture.heard.push(event)
       trip('hook')
     } }
-    fixture.billing = source.setupBilling(components, { ...config, lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { dodo: { products: fixture.ids, meters: {} } } }, hooks })
+    fixture.billing = source.setupBilling(components, { ...config, lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { dodo: { products: fixture.ids, meters: {}, passes: fixture.passes } } }, hooks })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -212,4 +214,8 @@ commerceSuite({
   schedulesChanges: true,
   invoices: true,
   refunds: { payment_id: 'order_plan_1' },
+  passGift: {
+    productId: fixture.passes.pro.months[1],
+    paid: (entityId, orderId, giftId) => ({ type: 'payment.succeeded', object: payment(orderId, fixture.passes.pro.months[1], 1200, { metadata: { giftId, entity_id: entityId } }) }),
+  },
 }, fixture)

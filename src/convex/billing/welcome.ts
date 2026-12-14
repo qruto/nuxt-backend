@@ -1,4 +1,6 @@
 import { PENDING_CREDIT_TTL_MS } from '../core/constants.js'
+import { backendEnvironment, isSandboxAddress } from '../core/delivery.js'
+import { type BackendEnvironment, isLive } from '../core/environment.js'
 import { getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { sha256Hex } from '../core/tokens.js'
@@ -6,7 +8,6 @@ import type { BillingContext } from './context.js'
 import type { BillingCredits } from './credits.js'
 import type { BillingEntitlements } from './entitlements.js'
 import type { BillingFreePlan, QueueCtx, WelcomeGrant, WelcomeRun } from './free-plan.js'
-import { trialAddress } from './lifecycle.js'
 import type { RunWriteCtx } from './types/base.js'
 
 // Welcome credits (`credits: { meter, units, once: true }` on the free
@@ -20,6 +21,23 @@ import type { RunWriteCtx } from './types/base.js'
 // second start that raced the first, gives nothing more. It runs on the free
 // plan's workpool, apart from the start, so a provider that refuses it
 // retries the grant alone.
+
+/**
+ * The plus tag and the dots taken out of an address's local part, lower-cased:
+ * the person a reverse trial and welcome credits are counted by, so
+ * `ana+2@example.com` and `a.na@example.com` are the address that already
+ * had them. Outside production (`BACKEND_ENVIRONMENT` anything but
+ * `production`, or unset), the email provider's sandbox addresses are kept
+ * whole, tag and all: every `delivered+<label>@resend.dev` is a person of
+ * its own, as the playground's identities and a test's are, where the rule
+ * would make them all one. Production keeps the rule for them too.
+ */
+export function trialAddress(email: string, environment: BackendEnvironment | undefined = backendEnvironment()): string {
+  const address = email.trim().toLowerCase()
+  if (!isLive(environment) && isSandboxAddress(address)) return address
+  const [local = '', domain = ''] = address.split('@')
+  return `${local.split('+')[0]!.replaceAll('.', '')}@${domain}`
+}
 
 /** How long after the grant its balance is read back: past the window the cache keeps the credit in, by half a minute. */
 const WELCOME_CHECK_DELAY_MS = PENDING_CREDIT_TTL_MS + 30_000

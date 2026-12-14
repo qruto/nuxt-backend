@@ -143,7 +143,7 @@ export function createCheckout(
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
   discounts: CatalogDiscounts,
   { recordConsent }: Pick<BillingLifecycleOps, 'recordConsent'>,
-  askCheckout: (ctx: RunWriteCtx, checkout: CheckoutAsked, how: { type: string, quiet?: boolean }) => Promise<'open' | 'completed' | 'expired'>,
+  askCheckout: (ctx: RunWriteCtx, checkout: CheckoutAsked, how: { type: string, quiet?: boolean }) => Promise<'open' | 'completed' | 'expired' | 'processing'>,
 ) {
   // The pause_checkout kill switch, read on every checkout.
   const paused = pauseCheck(components.backend)
@@ -366,6 +366,8 @@ export function createCheckout(
       const { key, checkoutId, createdAt } = held
       const status = await adapterCall('checkout read', () => askCheckout(ctx, { key, checkoutId, createdAt, entityId: row.entityId, productId: row.productId }, { type: 'checkout.reused', quiet: true }))
       if (status === 'open') return { url: held.url }
+      // Paid at the provider, its payment still processing: never handed out again, and no second one opened beside it.
+      if (status === 'processing') throw backendError('not_ready', { reason: 'not_paid' }, '[nuxt-backend] Billing: the last checkout for this was paid, and its payment is still processing. Try again once it clears.')
       if (status === 'completed') await paid()
     }
     // Each one asked was paid or expired, and another still held: a burst of clicks; the next one finds them settled.

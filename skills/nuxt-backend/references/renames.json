@@ -1012,17 +1012,197 @@
     },
     {
       "release": "0.7.0",
-      "kind": "option",
-      "from": "plan passes, the reverse trial, referral free months and plan gifts",
+      "kind": "cli",
+      "from": "npx nuxt-backend billing sync (meter_credit benefits)",
       "to": null,
       "change": "removed",
       "section": "Billing keeps its own records, and every provider runs one pipeline",
-      "note": "refused on every provider until their local versions land: `unavailable`, reason `provider_unsupported`, and no reverse trial starts. A plan's `gift: { months }` and `trial: { pass: true }` still sync their products, and a referral reward of `{ months }` is retried by the sweep each hour; name a credit pack for now. Pack gifts work on every provider but Creem",
+      "note": "the credit ledger is the only grant, for plans and packs alike: `billing sync` creates and attaches no `meter_credit` benefit, and detaches only the ones it marked itself (`metadata.managedBy: 'nuxt-backend'`) from a store's products, never a credit benefit of your own; it lists each as `detached`, and on `--dry-run` as `would-detach` with nothing changed. The detached benefits stay at the provider, granting nothing (delete them in the dashboard); only a spend's overage, what its credits could not cover, is mirrored one way to the provider's meter",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "a spend credits covered, mirrored to the provider's meter",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the credit ledger mirrors only the overage of a spend, the units its credits could not cover (an `allowOverage` spend past the balance): a spend credits covered is never ingested, so a usage price on the same meter bills the overage alone, never the included or pack credits. `billing-meter-mirror` compares the overage each meter ingested with the ledger's",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "the package's credit benefits on existing Polar products",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the next `npx nuxt-backend billing sync` detaches them from each product, so the provider credits nothing on its meter: balances come from the credit ledger, which grants a plan's and a pack's credits and keeps the balance the app spends. Run it with `--dry-run` first to see each one. Until then `doctor` warns `billing-credit-benefits`, and `billing-meter-mirror` compares the overage each provider meter ingested with the ledger's, never a balance",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "a plan's pass product (`<plan>-pass`)",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a plan pass is the backend's own record on every provider, so `billing sync` makes no free monthly pass product carrying the plan's benefits; one an earlier sync made shows as `drift`, said to sell nothing, and is never archived automatically: archive it in the provider dashboard",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "the reverse trial's pass product (`trial: { pass: true }`)",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a reverse trial is a pass the backend records, so the plan needs no product of its own and its products carry no trial; `trial: { pass: true }` itself stays, and `billing sync` still refuses it with no free plan or on two plans",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "a pack's gift twin (`<pack>-gift`)",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a pack gift buys the pack itself, so `billing sync` makes no private twin and no longer refuses a catalog key named `<pack>-gift`; a twin an earlier sync made shows as `drift`, said to sell nothing, and is never archived automatically: archive it in the provider dashboard",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "BillingCatalogIds.gifts",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "no pack has a gift twin, so the map `billing sync` writes has no `gifts`; `packs` still lists the keys a gift may buy",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "CatalogPassIds.pass",
+      "to": "CatalogPassIds.months",
+      "change": "reshaped",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "each `passes` entry is `{ months }` alone: the gift product per length, by the number of months as a string; the pass product's id (`pass`) and the reverse trial's length (`trialDays`) are gone, since neither has a product, and a plan with only a reverse trial has no entry",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "CatalogPassIds.trialDays",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the reverse trial's length is read from the catalog's `trial`, not from the map",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "billing-gift-twins",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the `doctor` finding is gone with the twins it checked: a pack gift buys the pack itself",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "billing-pass-products",
+      "to": "billing-gift-products",
+      "change": "renamed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "it checks only what is left: each plan offered as a gift has a private one-time gift product per length, with no benefits (on Polar, where `doctor` reads the organization); a reverse trial alone raises no finding",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "a plan pass's subscription",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a pass is the backend's own record on every provider, with no subscription, customer or card at the provider: it grants its plan's features and a month of its credits on each month from the claim, ends on its day (its credits lapse, and the workspace is back on the free plan), and ends as kept when a paid plan starts. `getCurrentSubscription` reads it as a row with the id `pass:<giftId>`, `amount: 0` and `pass`, and `null` once it ended",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "GiftRecord.passSubscriptionId",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a pass has no subscription at the provider",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bpassSubscriptionId\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "GiftRecord.passReturnScheduledAt",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "nothing is booked at the provider before a pass ends: the gift sweep ends it on its day",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bpassReturnScheduledAt\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "a referrer's free months moving a paid renewal date",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a reward of `{ months }` is a plan pass on every provider: of the reward's `plan`, or the one plan with `gift`. A referrer holding a pass, or on a paid plan, waits for the pass's end or the paid period's end, and then gets it; no renewal date moves",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "the log codes of a pass at the provider",
+      "to": "billing.pass_cycle_failed",
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "gone with what wrote them: `billing.pass_period_unaligned`, `billing.pass_claim_unrecorded`, `billing.gift_claim_hosted`, `billing.gift_claim_not_free`, `billing.gift_claimed_after_refund`, `billing.gift_settle_failed` and `referrals.reward_failed`; a pass whose plan and credits could not be written logs `billing.pass_cycle_failed`",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "the reverse trial's subscription id as the `billing.trial_pass_started` target",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "a reverse trial has no subscription at the provider: the event's `targetId` is the workspace (the billing entity) it started for, and `getCurrentSubscription` reads its pass as `pass:<giftId>`",
       "scope": [
         "backend/**/*.ts",
         "convex/**/*.ts"
       ],
-      "match": "\\bgift:\\s*\\{\\s*months\\b|\\bpass:\\s*true\\b|\\breferrer:\\s*\\{\\s*months\\b",
+      "match": "trial_pass_started",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
     },
     {

@@ -12,7 +12,7 @@ export const BILLING_FINDINGS = {
   'billing-webhook-enabled': { title: 'Billing webhook endpoint', prod: 'fail', fixable: true },
   'billing-webhook-events': { title: 'Billing webhook events', fixable: true },
   'billing-meter-usage': { title: 'Billing meters' },
-  // The credit ledger's spends the provider's meter has not taken an hour on.
+  // The credit ledger's spends the provider's meter has not taken an hour on, and on Polar the meter's ingested usage against what the ledger sent it.
   'billing-meter-mirror': { title: 'Meter mirror' },
   // A sweep the component still wakes after backend.ts dropped its domain; the row goes by hand.
   'billing-sweep-handle': { title: 'Sweep handles' },
@@ -30,14 +30,16 @@ export const BILLING_FINDINGS = {
   'billing-checkout-links': { title: 'Provider checkout links' },
   // The catalog's prices against the organization's default currency, which the provider wants on every product.
   'billing-currency': { title: 'Billing currency' },
-  // A plan product the sync found carries the credits and features the catalog gives its plan; `billing sync` attaches what is missing.
+  // A plan product the sync found carries the features the catalog gives its plan; `billing sync` attaches what is missing.
   'billing-plan-benefits': { title: 'Plan benefits' },
-  // A plan or pack product's live prices and credit grant against the catalog's: the sync never rewrites a product it made.
+  // A plan or pack product's live prices against the catalog's: the sync never rewrites a product it made.
   'billing-catalog-drift': { title: 'Catalog drift' },
+  // A product still carrying a credit benefit the package attached before the credit ledger granted credits; `billing sync` detaches it.
+  'billing-credit-benefits': { title: 'Credit benefits' },
   // Billing set up with no billing.catalog.ts: the deployment runs, and sells nothing.
   'billing-catalog-missing': { title: 'Billing catalog' },
-  'billing-gift-twins': { title: 'Gift products' },
-  'billing-pass-products': { title: 'Plan pass products' },
+  // A plan offered as a gift has its private one-time gift product per length; `billing sync` makes them.
+  'billing-gift-products': { title: 'Plan gift products' },
   'billing-feature-benefits': { title: 'Feature benefits' },
   'billing-promotion-limits': { title: 'Promotion limits' },
   'billing-promotion-portal': { title: 'Promotions and plan changes' },

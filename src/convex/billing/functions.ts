@@ -6,6 +6,7 @@ import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import { benefitKindOf, type BillingEntitlements } from './entitlements.js'
 import type { BillingHistory } from './history.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
+import { heldPass } from './passes.js'
 import type { BillingQuotas } from './quotas.js'
 import type { BillingRevenue } from './revenue.js'
 import { REVENUE_INTERVALS } from './types/revenue.js'
@@ -39,7 +40,7 @@ const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'p
 
 /** The registered queries and actions `setupBilling` hands the app in `billing.api`. */
 export function createBillingFunctions(
-  { components, config, products, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin }: BillingContext,
+  { components, config, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
   { withChanges, updateSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
   { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }: BillingHistory,
@@ -49,20 +50,55 @@ export function createBillingFunctions(
   lifecycle: BillingLifecycleOps,
   { getRevenue }: BillingRevenue,
   /** Read a returned checkout from the provider, and apply its order once it is paid (ledger-events.ts). */
-  finishCheckout: (ctx: RunWriteCtx, entityId: string, key: string) => Promise<void>,
+  finishCheckout: (ctx: RunWriteCtx, entityId: string, key: string, callerId?: string) => Promise<void>,
 ) {
   /**
    * Subscription rows marked `free: true` when on a free plan's product
    * (the catalog's, or a retired one at $0): what `useBilling().isFree`
    * and the pricing table read, since the free plan is a subscription too.
    */
-  const markFree = async <Row extends { id?: string, productId: string }>(ctx: GenericQueryCtx<GenericDataModel>, rows: Row[], entityId: string): Promise<Array<Row & { free?: true, pass?: GiftedPass }>> => {
-    // A plan pass is a plan the workspace holds, gifted until its end date: it reads as that, not as the free plan.
-    const pass = rows.length > 0 ? await ctx.runQuery(components.backend.gifts.activePass, { entityId }) : null
-    return Promise.all(rows.map(async (row) => {
-      if (pass && row.id !== undefined && row.id === pass.subscriptionId) return { ...row, pass: { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: pass.startedAt, endsAt: pass.endsAt, ...(pass.trial ? { trial: true as const } : {}) } }
-      return await freePlan.isFreeProduct(ctx, row.productId) ? { ...row, free: true as const } : row
-    }))
+  const markFree = async <Row extends { id?: string, productId: string }>(ctx: GenericQueryCtx<GenericDataModel>, rows: Row[]): Promise<Array<Row & { free?: true }>> =>
+    Promise.all(rows.map(async row => await freePlan.isFreeProduct(ctx, row.productId) ? { ...row, free: true as const } : row))
+
+  /**
+   * A plan pass the entity holds, read as its subscription: the plan,
+   * gifted until its end date, with no card and no renewal (`pass`), so it
+   * reads as that plan held, not as the free plan. `null` with none.
+   */
+  const passSubscription = async (ctx: GenericQueryCtx<GenericDataModel>, entityId: string) => {
+    const pass = await heldPass(ctx, { components, catalogIds }, entityId)
+    const product = pass?.productId ? await reads.product(ctx, pass.productId) : null
+    if (!pass?.productId || !product) return null
+    const startedAt = new Date(pass.startedAt).toISOString()
+    const endsAt = new Date(pass.endsAt).toISOString()
+    const productKey = products ? Object.keys(products).find(key => products[key] === pass.productId) : undefined
+    const gifted: GiftedPass = { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: pass.startedAt, endsAt: pass.endsAt, ...(pass.trial ? { trial: true as const } : {}) }
+    return {
+      id: `pass:${pass.id}`,
+      customerId: entityId,
+      createdAt: startedAt,
+      modifiedAt: null,
+      amount: 0,
+      currency: null,
+      recurringInterval: product.recurringInterval,
+      status: 'active' as const,
+      currentPeriodStart: startedAt,
+      currentPeriodEnd: endsAt,
+      cancelAtPeriodEnd: false,
+      startedAt,
+      endedAt: null,
+      endsAt,
+      productId: pass.productId,
+      checkoutId: null,
+      metadata: {},
+      trialStart: null,
+      trialEnd: null,
+      pendingChange: null,
+      resumesAt: null,
+      product,
+      productKey,
+      pass: gifted,
+    }
   }
 
   // --- Ready-made reactive functions (re-exported by the consumer's billing.ts) ---
@@ -89,7 +125,7 @@ export function createBillingFunctions(
       // table: the synced subscriptions table has neither.
       if (!config.multipleSubscriptions) {
         const current = await reads.current(ctx, userId)
-        return current ? (await markFree(ctx, await withChanges(ctx, [current]), userId))[0]! : null
+        return current ? (await markFree(ctx, await withChanges(ctx, [current])))[0]! : await passSubscription(ctx, userId)
       }
       // Array-first: with add-ons there is no single "the" subscription, and
       // the upstream single-subscription read is a `.unique()` that would
@@ -108,11 +144,14 @@ export function createBillingFunctions(
         // of `isSubscribed`.
         && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now))
       // `null` keeps meaning "on the free plan" for every existing consumer.
-      if (live.length === 0) return null
+      if (live.length === 0) {
+        const pass = await passSubscription(ctx, userId)
+        return pass ? { subscriptions: [pass], ...pass } as unknown as CurrentSubscriptions : null
+      }
       // Join each subscription to its product exactly as upstream's single read
       // does: `<PricingTable>` and feature copy read `product` / `productKey`,
       // so the two branches must return the same shape.
-      const enriched = await Promise.all((await markFree(ctx, await withChanges(ctx, live), userId)).map(async (subscription) => {
+      const enriched = await Promise.all((await markFree(ctx, await withChanges(ctx, live))).map(async (subscription) => {
         const product = await reads.product(ctx, subscription.productId)
         const productKey = products
           ? Object.keys(products).find(key => products[key] === subscription.productId)
@@ -134,7 +173,7 @@ export function createBillingFunctions(
     handler: async (ctx) => {
       const userId = await resolveUserId(ctx)
       if (!userId) return null
-      return markFree(ctx, await withChanges(ctx, await reads.subscriptions(ctx, userId)), userId)
+      return markFree(ctx, await withChanges(ctx, await reads.subscriptions(ctx, userId)))
     },
   })
 
@@ -258,7 +297,8 @@ export function createBillingFunctions(
       // can't loop this to burn the access token's quota / trip provider limits.
       await throttle(ctx, userId, 'entitlement syncs')
       // The return reads the checkout, and applies its order once it is paid.
-      if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200))
+      // Found by its key, and the caller's if they opened it: a gift bought for their own workspace settles with a team one active.
+      if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200), (await ctx.auth.getUserIdentity())?.subject)
       await refreshEntitlements(ctx, userId)
       return null
     },

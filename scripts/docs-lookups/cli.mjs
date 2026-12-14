@@ -189,9 +189,9 @@ export const FINDING_DOCS = {
     fix: 'Grant the meter\'s credits from a plan or a pack, bill it with a usage price, or drop it.',
   },
   'billing-meter-mirror': {
-    checks: 'Whether the provider\'s meter has every spend the credit ledger recorded over an hour ago, read with one query of the component\'s usage records. The credit ledger keeps the balance; each spend is also sent to the provider\'s meter (`usage.ingest`), retried every ten minutes until it takes it. Where no spend goes to a provider meter (Stripe, Dodo and Creem keep none) it says it does not apply. No finding when the deployment cannot be read.',
-    why: 'Balances stay right, but the provider\'s usage reports and any usage-based price lag behind the ledger until the mirror catches up.',
-    fix: 'Read the `billing.meter_mirror_failed` lines in the deployment\'s logs (`npx convex logs`) for the provider\'s answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own.',
+    checks: 'Whether the provider\'s meter has every spend the credit ledger recorded over an hour ago, read with one query of the component\'s usage records, and on Polar, with `BILLING_ACCESS_TOKEN` in the env doctor reads (the process env alone under `--prod`), whether each meter\'s ingested usage since the first spend the ledger sent it totals what the ledger sent: the units of a meter that sums a property, the number of spends of one that counts events. The credit ledger grants and keeps the balance, so no balance is compared; each spend is also sent to the provider\'s meter (`usage.ingest`), retried every ten minutes until it takes it. Where no spend goes to a provider meter (Stripe, Dodo and Creem keep none) it says it does not apply. No finding when the deployment cannot be read, and no totals when the provider cannot be read or the deployment holds more than 400,000 sent spends.',
+    why: 'Balances stay right, but the provider\'s usage reports and any usage-based price lag behind the ledger until the mirror catches up, and count the provider\'s total where it took usage the ledger never sent.',
+    fix: 'A lag: read the `billing.meter_mirror_failed` lines in the deployment\'s logs (`npx convex logs`) for the provider\'s answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own. Other totals: look for events your own code ingests under the meter\'s event name, which the meter counts too. An erased account\'s spends stay at the provider and leave the ledger, so a small surplus there is expected.',
   },
   'billing-sweep-handle': {
     checks: 'Whether the backend component still holds the gift or referral sweep\'s handle after `backend.ts` dropped the `billing` or `referrals` key, read with one query of the component\'s tables. No finding when the deployment cannot be read or the options cannot be read from the source.',
@@ -219,8 +219,8 @@ export const FINDING_DOCS = {
     fix: 'Pick the proration behaviour you mean in the provider\'s organization settings.',
   },
   'billing-benefit-grace': {
-    checks: 'The benefit revocation grace period, when the catalog grants features or credits.',
-    why: 'With a grace period, a customer keeps features and credits after a subscription ends.',
+    checks: 'The benefit revocation grace period, when the catalog has features.',
+    why: 'With a grace period, the provider\'s customer portal keeps listing a plan\'s features after its subscription ends.',
     fix: 'Set the grace period to zero, or keep it on purpose.',
   },
   'billing-trial-abuse': {
@@ -249,29 +249,29 @@ export const FINDING_DOCS = {
     fix: 'Add the currency to those prices in `billing.catalog.ts` (`prices: { usd: …, eur: … }`) and run `npx nuxt-backend billing sync`, or make the catalog\'s currency the organization\'s default in the provider\'s dashboard.',
   },
   'billing-plan-benefits': {
-    checks: 'Every plan product that exists carries the credit grant for its cycle (`<plan>-credits`, `<plan>-credits-year`) and the plan\'s features. A product not made yet is left to the sync.',
-    why: 'The sync finds a product by its key and keeps what it was made with: a grant or a feature added to the catalog since, or one another app\'s catalog on the same organization left off, reaches none of its subscribers until it is attached.',
-    fix: 'Run `npx nuxt-backend billing sync`: it attaches a missing benefit to the plan\'s product, and the provider grants it to its current subscribers too. A product that grants other credits on the same meter is drift: swap them in the provider\'s dashboard.',
+    checks: 'Every plan product that exists carries the plan\'s features. Credits are no benefit: the credit ledger grants them. A product not made yet is left to the sync.',
+    why: 'The sync finds a product by its key and keeps what it was made with: a feature added to the catalog since, or one another app\'s catalog on the same organization left off, reaches none of its subscribers until it is attached.',
+    fix: 'Run `npx nuxt-backend billing sync`: it attaches a missing feature to the plan\'s product, and the provider grants it to its current subscribers too.',
   },
   'billing-catalog-drift': {
-    checks: 'On Polar (on Stripe, Dodo and Creem the products are yours, mapped by id, and doctor reads no price there), every plan and pack product that exists is priced as the catalog prices it, in each currency both name, and its credit grant, where it has one, gives the units the catalog says (a plan\'s grant for its cycle; a missing grant is [`billing-plan-benefits`](#billing-plan-benefits)). A retired plan is not checked, and a product not made yet is left to the sync.',
-    why: 'The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount or a grant it made, since an order references its price: a price or a grant changed since, in the catalog or in the provider\'s dashboard, means customers pay and receive what the provider has, while the pricing page shows the catalog\'s credits.',
-    fix: 'A price: put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog\'s price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). A credit grant: change it in the provider\'s dashboard (new grants follow it), or put the catalog back. `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+    checks: 'On Polar (on Stripe, Dodo and Creem the products are yours, mapped by id, and doctor reads no price there), every plan and pack product that exists is priced as the catalog prices it, in each currency both name. A retired plan is not checked, and a product not made yet is left to the sync.',
+    why: 'The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount it made, since an order references its price: a price changed since, in the catalog or in the provider\'s dashboard, means customers pay what the provider has, while the pricing page shows the catalog\'s.',
+    fix: 'Put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog\'s price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). `npx nuxt-backend billing sync --dry-run` lists the same drift.',
+  },
+  'billing-credit-benefits': {
+    checks: 'On Polar, no product the package made still carries a `meter_credit` benefit the package attached (`managedBy` in its metadata) before the credit ledger granted credits. A benefit of your own is never counted.',
+    why: 'The credit ledger grants a plan\'s and a pack\'s credits, and the app spends the ledger\'s balance. A package credit benefit left on a product has the provider grant the same credits a second time on its meter, a balance nothing in the app reads.',
+    fix: 'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from its products, each listed (`--dry-run` lists them first and changes nothing), and never a benefit of your own.',
   },
   'billing-catalog-missing': {
     checks: 'Billing is set up (`BILLING_ACCESS_TOKEN` here or on the deployment, or `BILLING_PROVIDER`), and `backend/billing.catalog.ts` declares no catalog.',
     why: 'The catalog in code is what every provider sells from: without one the deployment runs, but nothing is for sale and the pricing page is empty.',
     fix: 'Declare the plans and packs in `backend/billing.catalog.ts` ([Catalog](/docs/build/billing/catalog)), then run `npx nuxt-backend billing sync`.',
   },
-  'billing-gift-twins': {
-    checks: 'Every pack has a private gift product with no benefits, at its pack\'s live prices in every currency. A pack or twin with no live fixed price warns too.',
-    why: 'A gift buys the pack itself now, so nothing sells the twin, and a gap here refuses no gift. The sync still makes it on Polar.',
-    fix: 'Run `npx nuxt-backend billing sync`: it creates a missing gift product at the pack\'s live prices, moves one to the pack\'s prices in every currency, and detaches any benefit.',
-  },
-  'billing-pass-products': {
-    checks: 'Every plan offered as a gift (`gift: { months }`) has a free, private pass product that carries the plan\'s benefits, and a private one-time purchase product per length with none.',
-    why: 'Plan passes are refused on every provider until their local version lands, so nothing sells these products yet, and a gap here refuses nothing today. The sync still makes them, so they are in place for the passes; a public one would show the plan where nobody should buy it.',
-    fix: 'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private in the provider\'s dashboard.',
+  'billing-gift-products': {
+    checks: 'On Polar, every plan offered as a gift (`gift: { months }`) has a private one-time gift product per length, with none of the plan\'s benefits.',
+    why: 'A purchaser buys a plan\'s gift as its gift product for the length; the pass it buys is the backend\'s own record, so no other product is needed. A missing one refuses that gift, a public one shows the plan where nobody should buy it, and one with benefits grants its purchaser what was meant for someone else.',
+    fix: 'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private, and detach a benefit, in the provider\'s dashboard.',
   },
   'billing-feature-benefits': {
     checks: 'Every catalog feature is the provider\'s native feature-flag benefit.',

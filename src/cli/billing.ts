@@ -7,25 +7,26 @@
  * `metadata: { managedBy: 'nuxt-backend', key }` — a plan's products also
  * with their `interval`, one product per price in `prices: { month, year }`
  * — and looked up by that tag on the next run, so re-running is idempotent.
- * Nothing remote is ever deleted, and no price or credit grant a customer
- * holds is rewritten: a changed name, price, units or rollover is reported
- * as drift, like a managed object whose key left the catalog. Five writes
- * go further: a plan's trial follows the catalog (it only decides what a new
- * checkout gets), a plan's product that exists gets the catalog's benefits
- * it lacks attached (adding a grant, never a second credit grant on one
- * meter; a pack's product is left as it is, drift), a
+ * Nothing remote is ever deleted, and no price a customer holds is
+ * rewritten: a changed name or price is reported as drift, like a managed
+ * object whose key left the catalog. Six writes go further: a plan's trial
+ * follows the catalog (it only decides what a new checkout gets), a plan's
+ * product that exists gets the catalog's features it lacks attached, a
  * plan's quotas follow it on its `<plan>-quotas` benefit, attached to
  * products that exist already too, a `retired` plan's products are archived
- * (subscribers keep them; nobody new buys them), and a pack's private gift
- * twin follows its pack's live price and sheds benefits. A catalog with a
+ * (subscribers keep them; nobody new buys them), a pack's private gift twin
+ * follows its pack's live price and sheds benefits, and the credit benefits
+ * the package attached to its products before are detached (each listed, a
+ * dry run's too; never a benefit of the merchant's own). A catalog with a
  * plan or pack that has no price in the organization's default currency is
  * refused before anything is created: the provider makes no such product.
  * The catalog's `discounts` (promotions) are the provider's own discounts,
  * kept in line in place: name, code, dates, redemption caps and product
  * scope always, the amount and months while nobody has redeemed one; a
- * `retired` one is ended and its code freed. Granting stays provider-native:
- * plan/pack credits become meter-credit benefits attached to the products,
- * granted by the provider per cycle / at purchase.
+ * `retired` one is ended and its code freed. Credits are no benefit: the
+ * credit ledger in the deployment grants a plan's every cycle and a pack's
+ * on its paid order, and each spend is mirrored one way to the provider's
+ * meter, which its usage reports and usage-based prices read.
  *
  * `--adopt key=<id>` records an existing product/meter/custom field under a
  * catalog key instead of creating a managed twin — benefits of adopted
@@ -57,7 +58,7 @@ import { targetKeyRefusal } from './target'
 // deployment it writes (billing/deployment.ts), doctor's cross-checks
 // (billing/doctor.ts) and the generated id map (billing/generated.ts) live
 // under billing/. src/doctor.ts and the tests import them through this entry.
-export { collectBillingFindings, loadCatalog, readBillingOrganizationState, type BillingOrganizationState } from './billing/doctor'
+export { collectBillingFindings, loadCatalog, readBillingOrganizationState, readMeterUsage, type BillingOrganizationState } from './billing/doctor'
 export { syncBillingCatalog } from './billing/sync'
 
 export interface BillingSyncCommandOptions {
@@ -446,7 +447,7 @@ export const billingSync = withContract('billing sync', {
     1: 'Refused or failed: unknown environment, no access token or catalog, a catalog plan priced at no interval, an id map (`billing.generated.ts`) that does not load, a deploy key for the other kind of deployment, a production webhook URL that cannot be derived, a webhook URL on a deployment other than the one written, a provider error, or a webhook secret that belongs on the deployment and could not be stored',
   },
 }, defineCommand({
-  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature/credit benefits, plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived, the products 0.6\'s billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint\'s secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment' },
+  meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package\'s credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived, the products 0.6\'s billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint\'s secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment' },
   args: {
     'cwd': { type: 'string', description: 'Project directory', default: '.' },
     'env': { type: 'string', description: 'Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)' },

@@ -8,8 +8,12 @@ import type { RunWriteCtx } from './types/base.js'
 // The meter mirror: one way, from the credit ledger to the provider's
 // usage meters, where the provider has them (`capabilities.meters`). The
 // ledger is the record: a spend settles here first, and the mirror reports
-// it after, under the entity's customer at the provider, through
-// `usage.ingest`, which dedupes by the spend's own id. The outbox runner
+// only its overage after, the units the entity's credits could not cover
+// (an `allowOverage` spend past the balance), under the entity's customer
+// at the provider, through `usage.ingest`, which dedupes by the spend's
+// own id. A spend credits covered is never ingested: the provider grants
+// no credits on its meter, so a usage price there would bill the included
+// and pack credits as overage. The outbox runner
 // sends what is pending, a batch at a time; a refusal the provider may
 // lift is tried again later. A batch it refuses for good is split in
 // halves until the spends it refuses are found, each alone: those are set
@@ -32,8 +36,8 @@ const refusesTheSpends = (error: unknown): boolean => error instanceof ProviderH
 /** A pending spend, as the mirror sends it. */
 interface Unmirrored { externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }
 
-/** One spend as the ledger settled it, before the mirror. */
-export interface SettledSpend { userId: string, meterId: string, name: string, amount: number, externalId: string }
+/** One spend as the ledger settled it, before the mirror: `overage`, what of it credits did not cover. */
+export interface SettledSpend { userId: string, meterId: string, name: string, amount: number, overage?: number, externalId: string }
 
 export function createLedgerMirror({ adapter, components, creditMeters }: BillingContext) {
   const records = components.backend.records
@@ -54,12 +58,13 @@ export function createLedgerMirror({ adapter, components, creditMeters }: Billin
   const ingest = () => adapter?.capabilities.meters ? adapter.client().usage?.ingest : undefined
 
   /**
-   * Record a settled spend in the ledger's usage, and queue its mirror
-   * where the provider has meters and the entity a customer there: a spend
-   * of an entity the provider does not know (the free plan's) stays here.
+   * Record a settled spend in the ledger's usage, and queue the mirror of
+   * its overage where the provider has meters and the entity a customer
+   * there: a spend credits covered, or of an entity the provider does not
+   * know (the free plan's), stays here.
    */
   const recordSpend = async (ctx: RunWriteCtx, spend: SettledSpend): Promise<void> => {
-    const customerId = adapter && ingest() ? await ctx.runQuery(records.customerOf, { entityId: spend.userId, provider: adapter.name }) : null
+    const customerId = adapter && ingest() && (spend.overage ?? 0) > 0 ? await ctx.runQuery(records.customerOf, { entityId: spend.userId, provider: adapter.name }) : null
     const runner = customerId ? await runnerHandle() : undefined
     await ctx.runMutation(records.recordUsage, { ...spend, ...(customerId && runner ? { mirror: { customerId, runner } } : {}) })
   }

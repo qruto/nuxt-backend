@@ -66,7 +66,7 @@ Types: `BillingRateLimiter`, `ProrationBehavior`, `ClientProrationBehavior`, `Ca
 
 ### `npx nuxt-backend billing sync`
 
-Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature/credit benefits, plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived, the products 0.6's billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment.
+Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package's credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog's currency, retired plans archived, the products 0.6's billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint's secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment.
 
 - `--cwd`: Project directory
 - `--env`: Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
@@ -126,9 +126,9 @@ Read every billing entity's entitlements again from the billing provider into th
 | `billing-currency` | billing | Billing currency |
 | `billing-plan-benefits` | billing | Plan benefits |
 | `billing-catalog-drift` | billing | Catalog drift |
+| `billing-credit-benefits` | billing | Credit benefits |
 | `billing-catalog-missing` | billing | Billing catalog |
-| `billing-gift-twins` | billing | Gift products |
-| `billing-pass-products` | billing | Plan pass products |
+| `billing-gift-products` | billing | Plan gift products |
 | `billing-feature-benefits` | billing | Feature benefits |
 | `billing-promotion-limits` | billing | Promotion limits |
 | `billing-promotion-portal` | billing | Promotions and plan changes |

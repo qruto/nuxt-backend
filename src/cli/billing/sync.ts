@@ -11,35 +11,42 @@ import { productsUpdateBenefits } from '@polar-sh/sdk/funcs/productsUpdateBenefi
 import { webhooksCreateWebhookEndpoint } from '@polar-sh/sdk/funcs/webhooksCreateWebhookEndpoint.js'
 import { webhooksListWebhookEndpoints } from '@polar-sh/sdk/funcs/webhooksListWebhookEndpoints.js'
 import type { WebhookEventType } from '@polar-sh/sdk/models/components/webhookeventtype.js'
-import type { BillingCatalog, CatalogCreditGrant, CatalogInterval, CatalogPack, CatalogPlan } from '../../convex/billing/catalog'
+import type { BillingCatalog, CatalogInterval, CatalogPack, CatalogPlan } from '../../convex/billing/catalog'
 import { providerClientOptions } from '../../convex/billing/provider-client'
-import { BILLING_WEBHOOK_PROVISION_EVENTS, isFreePlan, providerTrialOf, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
+import { BILLING_WEBHOOK_PROVISION_EVENTS, isFreePlan, providerTrialOf, packPricesByCurrency, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
 import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from './discounts'
-import { addCurrencyPrices, alignGiftTwin, fixedPrices, giftProductKey, giftTwinPrices, moveGiftTwins } from './gift-twins'
+import { addCurrencyPrices } from './prices'
 import { derivedPassKeys, refuseInvalidGifts, syncPassProducts } from './passes'
-import { type CarriedBenefit, customFieldCreatePayload, describeBenefitDrift, describeMeterDrift, describeProductDrift, existsOrDrift, missingBenefits, resolvePriceCurrency, type WantedBenefit } from './objects'
-import { findPlanProduct, isUntaggedPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
+import { customFieldCreatePayload, describeMeterDrift, describeProductDrift, existsOrDrift, resolvePriceCurrency } from './objects'
+import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
 import { isManaged, listAllPages, MANAGED_BY, type CatalogIds, type Environment, type SyncLogEntry } from './provider'
 import { attachPlanQuotas, attachRetiredPlanQuotas, droppedQuotasKeys, ensurePlanQuotas, planQuotasBenefits, planQuotasKeys, recordQuotaKeys, refuseInvalidQuotas } from './quotas'
 
 // The provider reconciliation behind `nuxt-backend billing sync` — its
 // contract (find-or-create, drift reported, nothing deleted; the trial
-// pushed, a retired plan archived, a gift twin kept in line, the catalog's
-// discounts patched in place) is on the command, in ../billing.ts.
+// pushed, a retired plan archived, a gift twin kept in line, the package's
+// credit benefits detached, the catalog's discounts patched in place) is on
+// the command, in ../billing.ts.
 
-/**
- * The key of the credit benefit a plan grants at one interval:
- * `<plan>-credits` on its monthly price, `<plan>-credits-year` on its
- * yearly one. A plan billed yearly before plans had intervals grants
- * `<plan>-credits` on that yearly product already: it keeps the key, and a
- * monthly price beside it grants `<plan>-credits-month`.
- */
-function planCreditKey(plan: string, interval: CatalogInterval, untaggedYearly = false): string {
-  if (untaggedYearly) return interval === 'year' ? `${plan}-credits` : `${plan}-credits-month`
-  return interval === 'month' ? `${plan}-credits` : `${plan}-credits-${interval}`
+/** Whether a benefit a product carries is a credit grant the package made: `billing sync` attached them before the credit ledger granted credits. */
+function isPackageCreditBenefit(benefit: { type?: string, metadata?: Record<string, unknown> | null }): boolean {
+  return benefit.type === 'meter_credit' && benefit.metadata?.managedBy === MANAGED_BY
 }
 
 /** Every key the catalog declares itself, of every kind. */
+/** The drift note of a pass product or a pack's gift twin the package made before 0.7. */
+const RETIRED_GIFT_PRODUCT = 'a plan pass and a gift are the backend\'s own records now, so this product sells nothing: archive it in the provider dashboard (never archived automatically)'
+
+/**
+ * Whether a managed product is one 0.7 no longer makes: a plan's pass
+ * product (`<plan>-pass`, marked `passOf`), or a pack's gift twin
+ * (`<pack>-gift`, marked `giftOf` with no `giftMonths`). A plan's gift
+ * product for a length is still made.
+ */
+function isRetiredGiftProduct(metadata: Record<string, unknown>): boolean {
+  return metadata.passOf !== undefined || (metadata.giftOf !== undefined && metadata.giftMonths === undefined)
+}
+
 function catalogKeys(catalog: BillingCatalog): string[] {
   return [catalog.meters, catalog.plans, catalog.packs, catalog.features, catalog.customFields].flatMap(entries => Object.keys(entries ?? {}))
 }
@@ -73,17 +80,13 @@ function fixedPricesOf(amounts: Array<[string | undefined, number]>, taxBehavior
 }
 
 /**
- * Refuse a catalog whose own key is one the sync derives: a pack's gift
- * twin (`<pack>-gift`), or a plan's quotas benefit (`<plan>-quotas`, for
- * every plan, since one that sets no quota may set some later). The derived
- * object would be found as that entry, or that entry as it.
+ * Refuse a catalog whose own key is one the sync derives: a plan's quotas
+ * benefit (`<plan>-quotas`, for every plan, since one that sets no quota
+ * may set some later). The derived object would be found as that entry, or
+ * that entry as it.
  */
 function refuseDerivedKeyCollisions(catalog: BillingCatalog): void {
   const keys = new Set(catalogKeys(catalog))
-  const taken = Object.keys(catalog.packs ?? {}).map(giftProductKey).filter(key => keys.has(key))
-  if (taken.length > 0) {
-    throw new Error(`[nuxt-backend] billing sync: ${taken.join(', ')} ${taken.length === 1 ? 'is' : 'are'} the key of a pack's gift product — rename the catalog entry.`)
-  }
   const quotas = Object.keys(catalog.plans ?? {}).map(planQuotasKey).filter(key => keys.has(key))
   if (quotas.length > 0) {
     throw new Error(`[nuxt-backend] billing sync: ${quotas.join(', ')} ${quotas.length === 1 ? 'is' : 'are'} the key of a plan's quotas benefit — rename the catalog entry.`)
@@ -121,6 +124,39 @@ export interface BillingSyncResult {
   ids: CatalogIds
   /** The endpoint at `webhookUrl`; absent without one, on a dry run, or when it was not created. */
   webhook?: ProvisionedWebhook
+}
+
+/**
+ * Detach from each product the package made the credit benefits it
+ * attached there before the credit ledger granted credits: the ledger
+ * grants them now, and the provider would grant them a second time. Only
+ * a `meter_credit` benefit the package marked goes (`managedBy` in its
+ * metadata), never one of the merchant's own, and each detach is listed,
+ * as `would-detach` on a dry run, which changes nothing.
+ */
+async function detachCreditBenefits(client: Polar, product: { id: string, benefits?: unknown, metadata?: Record<string, unknown> | null }, { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] }): Promise<void> {
+  const carried = (product.benefits ?? []) as unknown as Array<{ id: string, type?: string, metadata?: Record<string, unknown> | null }>
+  const credits = carried.filter(isPackageCreditBenefit)
+  if (credits.length === 0) return
+  const productKey = typeof product.metadata?.key === 'string' ? product.metadata.key : product.id
+  if (!dryRun) {
+    const kept = carried.filter(benefit => !isPackageCreditBenefit(benefit))
+    const updated = await productsUpdateBenefits(client, { id: product.id, productBenefitsUpdate: { benefits: kept.map(benefit => benefit.id) } })
+    if (!updated.ok) throw updated.error
+    product.benefits = kept
+  }
+  for (const benefit of credits) {
+    const key = typeof benefit.metadata?.key === 'string' ? benefit.metadata.key : benefit.id
+    log.push({ action: dryRun ? 'would-detach' : 'detached', kind: 'benefit', key, id: benefit.id, note: `from product ${productKey}: the credit ledger grants these credits` })
+  }
+}
+
+/** What `billing sync` says of a managed object whose key left the catalog. */
+function orphanNote(kind: 'meter' | 'product' | 'benefit' | 'custom-field', item: { type?: string }, metadata: Record<string, unknown>, quotasDropped: boolean): string {
+  if (quotasDropped) return 'its plan sets no quotas now: emptied above, and still attached to the plan\'s products until you detach it in the provider dashboard'
+  if (kind === 'product' && isRetiredGiftProduct(metadata)) return RETIRED_GIFT_PRODUCT
+  if (kind === 'benefit' && isPackageCreditBenefit({ type: item.type, metadata })) return 'a credit benefit of the package\'s, detached from its products: the credit ledger grants credits now, so it grants nothing (never deleted automatically; delete it in the provider dashboard)'
+  return 'managed remotely but no longer in the catalog (never deleted automatically)'
 }
 
 /**
@@ -246,38 +282,21 @@ export async function syncBillingCatalog(
       return [{ customFieldId, required: catalog.customFields?.[fieldKey]?.required ?? false }]
     })
 
-  // --- Benefits (feature benefits + per-product credit grants) ---
+  // --- Benefits (the catalog's features; the credit ledger grants credits, so no product carries a credit benefit) ---
   const benefitIdByKey = new Map<string, string>()
-  const createdBenefits = new Map<string, string>()
-  // Each benefit this run found or made, by id: its catalog key, and the meter a credit grant credits.
-  const benefitInfo = new Map<string, { key: string, meterId?: string }>()
-  const noteBenefit = (id: string, key: string, payload: { properties?: unknown }) => {
-    const meterId = (payload.properties as { meterId?: unknown } | undefined)?.meterId
-    benefitInfo.set(id, { key, ...(typeof meterId === 'string' ? { meterId } : {}) })
-  }
+  // Each benefit this run found or made, by id: its catalog key.
+  const benefitKeyById = new Map<string, string>()
   const ensureBenefit = async (
     key: string,
     create: () => Parameters<typeof benefitsCreate>[1],
     /** Retried once with this payload when the provider rejects `create`. */
-    fallback?: { payload: () => Parameters<typeof benefitsCreate>[1], note: string },
+    fallback: { payload: () => Parameters<typeof benefitsCreate>[1], note: string },
   ): Promise<string | null> => {
-    // Made earlier in this run (a plan's monthly grant, shared by its yearly
-    // product on a monthly meter cycle and by its pass): the same one again.
-    const made = createdBenefits.get(key)
-    if (made) return made
     const existing = managedBenefits.find(item => isManaged((item as { metadata?: Record<string, unknown> }).metadata, key))
     if (existing) {
       benefitIdByKey.set(key, existing.id)
-      noteBenefit(existing.id, key, existing as { properties?: unknown })
-      // A credit grant whose units or rollover changed in either place: the
-      // provider's grants follow its own figure, so say which one is live.
-      log.push(existsOrDrift(
-        'benefit',
-        key,
-        existing.id,
-        describeBenefitDrift(existing as { type?: string, properties?: unknown }, create()),
-        'change the grant in the provider dashboard (new grants follow it) or put the catalog back',
-      ))
+      benefitKeyById.set(existing.id, key)
+      log.push({ action: 'exists', kind: 'benefit', key, id: existing.id })
       return existing.id
     }
     if (dryRun) {
@@ -285,7 +304,7 @@ export async function syncBillingCatalog(
       return null
     }
     let created = await benefitsCreate(client, create())
-    if (!created.ok && fallback) {
+    if (!created.ok) {
       const retried = await benefitsCreate(client, fallback.payload())
       if (retried.ok) {
         log.push({ action: 'warn', kind: 'benefit', key, note: fallback.note })
@@ -294,8 +313,7 @@ export async function syncBillingCatalog(
     }
     if (!created.ok) throw created.error
     benefitIdByKey.set(key, created.value.id)
-    createdBenefits.set(key, created.value.id)
-    noteBenefit(created.value.id, key, created.value as { properties?: unknown })
+    benefitKeyById.set(created.value.id, key)
     log.push({ action: 'created', kind: 'benefit', key, id: created.value.id })
     return created.value.id
   }
@@ -326,55 +344,29 @@ export async function syncBillingCatalog(
     )
   }
 
-  const creditBenefitFor = async (benefitKey: string, grant: CatalogCreditGrant, defaultRollover: boolean): Promise<string | null> => {
-    const meterIds = ids.meters[grant.meter]
-    if (!meterIds) {
-      log.push({ action: 'warn', kind: 'benefit', key: benefitKey, note: `meter '${grant.meter}' is not in the catalog` })
-      return null
-    }
-    return ensureBenefit(benefitKey, () => ({
-      type: 'meter_credit',
-      description: `${grant.units} credits`,
-      properties: { units: grant.units, rollover: grant.rollover ?? defaultRollover, meterId: meterIds.meterId },
-      metadata: { managedBy: MANAGED_BY, key: benefitKey },
-    }))
-  }
+  for (const product of managedProducts) await detachCreditBenefits(client, product, { dryRun, log })
 
   // --- Products (plans + packs) ---
   /**
    * Attach to a subscription product that exists (a plan's, a pass) the
-   * catalog's benefits it lacks: a plan's credit grant or a feature added
-   * since it was made, or one that another app's catalog on the same
-   * organization left off. Attaching adds a grant and rewrites none, so it is
-   * pushed, and the provider grants it to the product's current subscribers
-   * too. A credit grant is never attached beside another one on the same
-   * meter, which would grant both: that is drift. So is a benefit a one-time
-   * product (a pack) lacks: the provider would grant it to everyone who ever
-   * bought the product, at once. A plan's quotas benefit attaches on its own
-   * (`attachPlanQuotas`), and an adopted product is never reached here.
+   * catalog's features it lacks: one added since it was made, or one that
+   * another app's catalog on the same organization left off. Attaching adds
+   * a benefit and rewrites none, so it is pushed, and the provider grants it
+   * to the product's current subscribers too. A plan's quotas benefit
+   * attaches on its own (`attachPlanQuotas`), and an adopted product is
+   * never reached here.
    */
   const attachMissingBenefits = async (key: string, product: (typeof managedProducts)[number], wanted: Array<string | null>): Promise<void> => {
-    const carried = (product.benefits ?? []) as unknown as CarriedBenefit[]
+    const carried = (product.benefits ?? []) as unknown as Array<{ id: string }>
+    const carriedIds = new Set(carried.map(benefit => benefit.id))
     // A benefit not made yet (a dry run) has no id to attach: its would-create line says it.
-    const known = wanted.flatMap((id): WantedBenefit[] => {
-      const info = id === null ? undefined : benefitInfo.get(id)
-      return info ? [{ id: id!, ...info }] : []
-    })
-    const { missing, doubled } = missingBenefits(carried, known)
-    for (const { key: meant, granted } of doubled) {
-      log.push({ action: 'drift', kind: 'product', key, id: product.id, note: `grants ${granted} on the meter where the catalog says ${meant}: attaching it too would grant both — swap them in the provider dashboard` })
-    }
-    const keyOf = (id: string) => benefitInfo.get(id)!.key
-    if (missing.length > 0 && !product.recurringInterval) {
-      for (const id of missing) log.push({ action: 'drift', kind: 'product', key, id: product.id, note: `lacks benefit ${keyOf(id)}: attaching it would grant it to everyone who bought the product before — attach it in the provider dashboard if they should have it` })
-      return
-    }
+    const missing = [...new Set(wanted.filter((id): id is string => id !== null && benefitKeyById.has(id) && !carriedIds.has(id)))]
     if (missing.length > 0 && !dryRun) await pushBenefits(product, carried, missing)
-    for (const id of missing) log.push({ action: dryRun ? 'would-attach' : 'attached', kind: 'benefit', key: keyOf(id), id, note: `to product ${key}` })
+    for (const id of missing) log.push({ action: dryRun ? 'would-attach' : 'attached', kind: 'benefit', key: benefitKeyById.get(id)!, id, note: `to product ${key}` })
   }
 
   /** Attach benefits beside the ones a product carries, and keep them on it: the steps after this one replace its benefits from what it carries. */
-  const pushBenefits = async (product: (typeof managedProducts)[number], carried: CarriedBenefit[], attach: string[]): Promise<void> => {
+  const pushBenefits = async (product: (typeof managedProducts)[number], carried: Array<{ id: string }>, attach: string[]): Promise<void> => {
     const updated = await productsUpdateBenefits(client, { id: product.id, productBenefitsUpdate: { benefits: [...carried.map(benefit => benefit.id), ...attach] } })
     if (!updated.ok) throw updated.error
     product.benefits = [...carried, ...attach.map(id => ({ id }))] as unknown as typeof product.benefits
@@ -465,24 +457,16 @@ export async function syncBillingCatalog(
   }
 
   /**
-   * One plan's product at one interval: its credit grant for that cycle,
-   * the plan's features, and the catalog's trial pushed to one that exists.
-   * A yearly product made before plans had intervals keeps the credit
-   * benefit it carries, checked against the year's grant.
+   * One plan's product at one interval: the plan's features and quotas,
+   * and the catalog's trial pushed to one that exists. Its credits are no
+   * benefit: the credit ledger grants them every cycle.
    */
   const ensurePlanProduct = async (key: string, plan: CatalogPlan, interval: CatalogInterval, quotasId: string | null | undefined) => {
     const productKey = planProductKey(key, interval)
     const existing = findPlanProduct(managedProducts, key, interval)
-    const untaggedYearly = isUntaggedPlanProduct(findPlanProduct(managedProducts, key, 'year'))
     const benefits: Array<string | null> = []
-    // Plan allowances default to use-it-or-lose-it per cycle. With a
-    // monthly meter cycle a yearly price grants a month's allowance every
-    // month: the monthly product's benefit, on both.
+    // A yearly price on a monthly meter cycle: the provider's meter (what a usage price bills) resets every month.
     const monthly = interval === 'year' && plan.meterCycle === 'month'
-    const grantInterval = monthly ? 'month' : interval
-    // Welcome credits (`once`) are granted by the runtime, never as a benefit every cycle.
-    const units = plan.credits && !plan.credits.once ? planCreditUnits(plan.credits, grantInterval) : undefined
-    if (plan.credits && units !== undefined) benefits.push(await creditBenefitFor(planCreditKey(key, grantInterval, untaggedYearly && !monthly), { ...plan.credits, units }, false))
     for (const featureKey of plan.features ?? []) {
       const id = benefitIdByKey.get(featureKey)
       if (id) benefits.push(id)
@@ -530,37 +514,17 @@ export async function syncBillingCatalog(
   }
   recordQuotaKeys(ids, catalog)
 
-  /**
-   * The pack's private gift twin: its prices, one per currency, and none of
-   * its benefits, so a purchaser pays for someone else's credits without
-   * receiving any. The prices are the pack's live ones when the pack exists
-   * already: one priced again in the dashboard no longer matches the catalog.
-   */
-  const ensureGiftTwin = async (key: string, pack: CatalogPack, prices: ReturnType<typeof pricesFor>) => {
-    const giftKey = giftProductKey(key)
-    const giftPrices = giftTwinPrices(fixedPrices(managedProducts.find(item => isManaged(item.metadata, key))), pack, prices)
-    await ensureProduct(giftKey, [], () => ({
-      name: `${pack.name} (gift)`,
-      description: pack.description,
-      recurringInterval: null,
-      prices: giftPrices,
-      visibility: 'private',
-      metadata: { managedBy: MANAGED_BY, key: giftKey, giftOf: key },
-    }), managedProducts.find(item => isManaged(item.metadata, giftKey)))
-    await alignGiftTwin(client, managedProducts, key, { dryRun, log })
-  }
-
   for (const [key, pack] of Object.entries(catalog.packs ?? {})) {
     // Purchased credits keep by default (rollover). Without it, what a
     // customer bought lapses at their next billing cycle: say so.
     if (pack.credits.rollover === false) {
       log.push({ action: 'warn', kind: 'product', key, note: 'rollover is off: unspent credits from this pack lapse at the customer\'s next billing cycle, and pricing compares no per-credit price for it' })
     }
-    const benefit = await creditBenefitFor(`${key}-credits`, pack.credits, true)
     const attachedCustomFields = attachCustomFields(key, pack.customFields)
     const amounts = packPricesByCurrency(pack, currency)
     const prices = pricesFor(key, pack, amounts)
-    const found = await ensureProduct(key, [benefit], () => ({
+    // A pack carries no benefit: the credit ledger grants its credits on the paid order.
+    const found = await ensureProduct(key, [], () => ({
       name: pack.name,
       description: pack.description,
       recurringInterval: null,
@@ -570,25 +534,14 @@ export async function syncBillingCatalog(
     }), managedProducts.find(item => isManaged(item.metadata, key)))
     // A pack priced per currency gains the currencies its product lacks.
     if (amounts.length > 1) await addCurrencyPrices(client, found, prices, key, { dryRun, log })
-    await ensureGiftTwin(key, pack, prices)
   }
-  moveGiftTwins(ids, catalog)
 
   await syncPassProducts(catalog, {
-    client,
     ids,
     managedProducts,
     ensureProduct,
-    creditBenefitFor,
-    benefitIdByKey,
-    quotasByPlan,
-    planCreditKey,
     price: (amounts, plan) => fixedPricesOf(amounts, plan.taxBehavior ? { taxBehavior: plan.taxBehavior } : {}),
     currency,
-    organizationCurrency,
-    adopt,
-    dryRun,
-    log,
   })
 
   // Which products are packs: the runtime lets a gift buy only these.
@@ -613,11 +566,8 @@ export async function syncBillingCatalog(
   // --- Drift: managed remote objects whose key left the catalog ---
   const knownKeys = new Set([
     ...catalogKeys(catalog),
-    ...Object.keys(catalog.plans ?? {}).flatMap(key => [planCreditKey(key, 'month'), planCreditKey(key, 'year'), planCreditKey(key, 'month', true)]),
     // A plan that drops its quotas leaves its quotas benefit attached: drift.
     ...planQuotasKeys(catalog),
-    ...Object.keys(catalog.packs ?? {}).map(key => `${key}-credits`),
-    ...Object.keys(catalog.packs ?? {}).map(giftProductKey),
     ...derivedPassKeys(catalog),
   ])
   const droppedQuotas = new Set(droppedQuotasKeys(catalog))
@@ -628,10 +578,7 @@ export async function syncBillingCatalog(
       if (metadata?.managedBy !== MANAGED_BY) continue
       const key = typeof metadata.key === 'string' ? metadata.key : ''
       if (key && !knownKeys.has(key)) {
-        const note = droppedQuotas.has(key)
-          ? 'its plan sets no quotas now: emptied above, and still attached to the plan\'s products until you detach it in the provider dashboard'
-          : 'managed remotely but no longer in the catalog (never deleted automatically)'
-        log.push({ action: 'drift', kind, key, id: item.id, note })
+        log.push({ action: 'drift', kind, key, id: item.id, note: orphanNote(kind, item as { type?: string }, metadata, droppedQuotas.has(key)) })
       }
     }
   }

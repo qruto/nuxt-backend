@@ -124,17 +124,24 @@ export function createCredits(
       if (reservation.reserved) await ctx.runMutation(cache.settle, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: 0 })
       return
     }
-    if (reservation.reserved) await closeSpent(ctx, reservation, value)
-    if (reservation.meterId) await mirror.recordSpend(ctx, { userId: reservation.entityId, meterId: reservation.meterId, name, amount: value, externalId: reservation.externalId })
+    // A spend the caller closes itself (metered AI: `reserved: false`) reads its overage off the reservation it still holds.
+    const overage = reservation.reserved
+      ? await closeSpent(ctx, reservation, value)
+      : reservation.meterId ? await ctx.runQuery(cache.spendOverage, { userId: reservation.entityId, meterId: reservation.meterId, externalId: reservation.externalId, amount: value }) : undefined
+    if (reservation.meterId) await mirror.recordSpend(ctx, { userId: reservation.entityId, meterId: reservation.meterId, name, amount: value, externalId: reservation.externalId, ...(overage === undefined ? {} : { overage }) })
   }
 
   /**
-   * Close a reservation at `value`. One already gone was settled before
-   * (the same spend, settled twice), released (nothing is charged twice),
-   * or lapsed (its debit stays spent), so nothing is taken again.
+   * Close a reservation at `value`, and answer what of it the balance
+   * could not cover: the overage (an `allowOverage` spend past the
+   * credits), the only part a provider's usage price bills. One already
+   * gone was settled before (the same spend, settled twice), released
+   * (nothing is charged twice), or lapsed (its debit stays spent), so
+   * nothing is taken again, and `undefined` is answered.
    */
-  const closeSpent = async (ctx: RunWriteCtx, reservation: SpendReservation, value: number): Promise<void> => {
-    await ctx.runMutation(cache.finalize, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value })
+  const closeSpent = async (ctx: RunWriteCtx, reservation: SpendReservation, value: number): Promise<number | undefined> => {
+    const closed = await ctx.runMutation(cache.finalize, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value })
+    return closed.settled ? closed.overage ?? 0 : undefined
   }
 
   const releaseSpend: Billing['releaseSpend'] = async (ctx, reservation) => {

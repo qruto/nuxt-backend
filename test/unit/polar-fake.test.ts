@@ -165,7 +165,7 @@ describe('the fake provider through the provider SDK', () => {
     const synced = await sync()
     expect(synced.ids.products.pro).toBe(stableId('product', 'pro'))
     expect(synced.ids.meters.credits?.meterId).toBe(stableId('meter', 'credits'))
-    expect(synced.ids.gifts?.credits500).toBe(stableId('product', 'credits500-gift'))
+    expect(synced.ids).not.toHaveProperty('gifts')
     expect(synced.webhook).toMatchObject({ created: true, secret: expect.stringMatching(/^whsec_/) })
     expect((await sync()).log.filter(entry => entry.action === 'created')).toEqual([])
     // A plan's quotas changed: the sync pushes them to the benefit carrying them.
@@ -189,7 +189,7 @@ describe('the fake provider through the provider SDK', () => {
     expect(reset.secret).not.toBe(synced.webhook!.secret)
     for (const name of ['organizationsUpdate', 'webhooksUpdateWebhookEndpoint']) called.add(name)
     const pack = synced.ids.products.credits500!
-    ok('productsUpdate', await productsUpdate(client(), { id: synced.ids.gifts!.credits500!, productUpdate: { prices: [{ amountType: 'fixed', priceAmount: 2000 }] } }))
+    ok('productsUpdate', await productsUpdate(client(), { id: pack, productUpdate: { prices: [{ amountType: 'fixed', priceAmount: 2000 }] } }))
 
     // Customers: a team keyed by its entity, its owner a member, a portal session for the owner.
     const team = ok('customersCreate', await customersCreate(polar, { type: 'team', externalId: 'org_1', name: 'Acme', owner: { email: 'ada@example.com', name: 'Ada', externalId: 'user_1' }, metadata: { userId: 'org_1' } }))
@@ -205,15 +205,16 @@ describe('the fake provider through the provider SDK', () => {
     const session = ok('customerSessionsCreate', await customerSessionsCreate(polar, { customerId: team.id, memberId: owner!.id, returnUrl: 'http://localhost:3000/settings' }))
     expect(session.customerPortalUrl).toMatch(`${BASE}/portal/`)
 
-    // A paid checkout: the subscription, its credits and features, and the events the deployment reads.
+    // A paid checkout: the subscription, its features, and the events the deployment reads.
     const checkout = ok('checkoutsCreate', await checkoutsCreate(polar, { products: [synced.ids.products.pro!], externalCustomerId: 'org_1', successUrl: 'http://localhost:3000/billing?checkout_id={CHECKOUT_ID}', allowDiscountCodes: true, metadata: { utm_source: 'news' } }))
     expect(checkout.url).toBe(`${BASE}/checkout/${checkout.id}`)
     expect(await pay(checkout.url)).toBe(`http://localhost:3000/billing?checkout_id=${checkout.id}`)
     const state = ok('customersGetStateExternal', await customersGetStateExternal(polar, { externalId: 'org_1' }))
     expect(state.activeSubscriptions.map(entry => entry.productId)).toEqual([synced.ids.products.pro])
-    expect(state.activeMeters).toMatchObject([{ meterId: synced.ids.meters.credits!.meterId, creditedUnits: 500, consumedUnits: 0, balance: 500 }])
+    // No provider credits: the credit ledger grants them, and the meter counts what it mirrors.
+    expect(state.activeMeters).toEqual([])
     // The plan's feature and the benefit carrying its quotas are both feature flags.
-    expect(state.grantedBenefits.map(grant => grant.benefitType).sort()).toEqual(['feature_flag', 'feature_flag', 'meter_credit'])
+    expect(state.grantedBenefits.map(grant => grant.benefitType).sort()).toEqual(['feature_flag', 'feature_flag'])
     const flags = state.grantedBenefits.filter(grant => grant.benefitType === 'feature_flag')
     const keys = await Promise.all(flags.map(async grant => ok('benefitsGet', await benefitsGet(polar, { id: grant.benefitId })).metadata.key))
     expect(keys.sort()).toEqual(['priority', 'pro-quotas'])
@@ -222,7 +223,7 @@ describe('the fake provider through the provider SDK', () => {
     const usage = { name: 'credits', externalCustomerId: 'org_1', metadata: { amount: 3 }, externalId: 'spend-1' }
     expect(ok('eventsIngest', await eventsIngest(polar, { events: [usage] }))).toEqual({ inserted: 1, duplicates: 0 })
     expect(ok('eventsIngest', await eventsIngest(polar, { events: [usage] }))).toEqual({ inserted: 0, duplicates: 1 })
-    expect(ok('customersGetStateExternal', await customersGetStateExternal(polar, { externalId: 'org_1' })).activeMeters[0]).toMatchObject({ consumedUnits: 3, balance: 497 })
+    expect(ok('customersGetStateExternal', await customersGetStateExternal(polar, { externalId: 'org_1' })).activeMeters[0]).toMatchObject({ meterId: synced.ids.meters.credits!.meterId, creditedUnits: 0, consumedUnits: 3 })
     const events = ok('eventsList', await eventsList(polar, { externalCustomerId: 'org_1', meterId: synced.ids.meters.credits!.meterId, page: 1, limit: 10, sorting: ['-timestamp'] }))
     expect(events.items).toHaveLength(1)
     // The admin console's Revenue view: the meter's quantities, and the metrics over a window.
@@ -301,7 +302,8 @@ describe('the fake provider through the provider SDK', () => {
     expect(ok('subscriptionsGet', await subscriptionsGet(polar, { id: freeSubscription.id })).productId).toBe(free)
     expect((await subscriptionsGet(polar, { id: 'sub_unknown' })).ok).toBe(false)
     expect((await subscriptionsCreate(polar, { productId: free, externalCustomerId: 'org_2' })).ok).toBe(false)
-    expect(ok('customersGetStateExternal', await customersGetStateExternal(polar, { externalId: 'org_2' })).activeMeters[0]).toMatchObject({ creditedUnits: 10 })
+    // The free plan's credits are the credit ledger's too: the provider credits nothing.
+    expect(ok('customersGetStateExternal', await customersGetStateExternal(polar, { externalId: 'org_2' })).activeMeters).toEqual([])
     // A checkout in the second currency pays its price there, and upgrades the free plan in place.
     const euros = ok('checkoutsCreate', await checkoutsCreate(polar, { products: [pack], externalCustomerId: 'org_2', currency: 'eur' }))
     expect(euros).toMatchObject({ totalAmount: 1800, currency: 'eur' })

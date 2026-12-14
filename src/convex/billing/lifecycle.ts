@@ -4,11 +4,11 @@ import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { adapterCall } from './adapter.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
-import { backendEnvironment, isSandboxAddress, readEnv } from '../core/delivery.js'
-import { type BackendEnvironment, isLive } from '../core/environment.js'
+import { readEnv } from '../core/delivery.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
-import { addMonths, type BillingPasses } from './passes.js'
+import { addMonths } from './catalog.js'
+import type { BillingPasses } from './passes.js'
 import { EMAIL_OPT_OUT_METADATA } from './purchase.js'
 import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX, epochOf, type SyncedSubscription } from './subscriptions.js'
 import type { CancellationReason, RunQueryCtx, RunWriteCtx } from './types/base.js'
@@ -54,23 +54,6 @@ export function remindsItself(interval: string | null | undefined, count = 1): b
   if (interval === 'week') return count >= 25
   if (interval === 'day') return count >= 180
   return true
-}
-
-/**
- * The plus tag and the dots taken out of an address's local part, lower-cased:
- * the person a reverse trial and welcome credits are counted by, so
- * `ana+2@example.com` and `a.na@example.com` are the address that already
- * had them. Outside production (`BACKEND_ENVIRONMENT` anything but
- * `production`, or unset), the email provider's sandbox addresses are kept
- * whole, tag and all: every `delivered+<label>@resend.dev` is a person of
- * its own, as the playground's identities and a test's are, where the rule
- * would make them all one. Production keeps the rule for them too.
- */
-export function trialAddress(email: string, environment: BackendEnvironment | undefined = backendEnvironment()): string {
-  const address = email.trim().toLowerCase()
-  if (!isLive(environment) && isSandboxAddress(address)) return address
-  const [local = '', domain = ''] = address.split('@')
-  return `${local.split('+')[0]!.replaceAll('.', '')}@${domain}`
 }
 
 /**

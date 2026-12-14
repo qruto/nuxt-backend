@@ -114,12 +114,11 @@ describe('collectBillingFindings', () => {
       const sold = plans.filter(([, item]) => !item.retired)
       const offered = sold.reduce((count, [, item]) => count + pricedIntervals(item).length, 0)
       const features = Object.keys(declared.features ?? {})
-      const grantsCredits = [...plans, ...entries(declared.packs)].some(([, product]) => (product as CatalogPlan).credits)
       const status = (warn: boolean) => (warn ? 'warn' : 'pass')
 
       expect(only(findings, 'billing-multiple-subscriptions').status).toBe(status(settings.allowMultipleSubscriptions && offered > 1))
       expect(only(findings, 'billing-proration').status).toBe(status(offered > 1 && settings.prorationBehavior === 'next_period'))
-      expect(only(findings, 'billing-benefit-grace').status).toBe(status(settings.benefitRevocationGracePeriod > 0 && (features.length > 0 || grantsCredits)))
+      expect(only(findings, 'billing-benefit-grace').status).toBe(status(settings.benefitRevocationGracePeriod > 0 && features.length > 0))
       expect(only(findings, 'billing-trial-abuse').status).toBe(status(sold.some(([, item]) => item.trial) && !settings.preventTrialAbuse))
       expect(only(findings, 'billing-portal').status).toBe(status(offered > 1 && !settings.portal.updatePlan))
       if (features.length > 0) {
@@ -129,7 +128,7 @@ describe('collectBillingFindings', () => {
       else {
         expect(findings.map(found => found.id)).not.toContain('billing-feature-benefits')
       }
-      expect(findings.some(found => found.id === 'billing-gift-twins')).toBe(entries(declared.packs).length > 0)
+      expect(findings.some(found => found.id === 'billing-gift-products')).toBe(sold.some(([, item]) => (item.gift?.months.length ?? 0) > 0))
     }))
   })
 

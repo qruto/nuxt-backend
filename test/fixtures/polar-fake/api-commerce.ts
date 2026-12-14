@@ -288,6 +288,8 @@ export function commerceRoutes(context: ApiContext): Route[] {
 
   return [
     ['POST', '/v1/checkouts', createCheckout],
+    // The server's read of a checkout it opened, as a buyer's return asks how it stands.
+    ['GET', '/v1/checkouts/{id}', ({ params }) => reply(200, 'checkout', models.checkout(find(state.checkouts, params.id, 'Checkout')))],
     ['PATCH', '/v1/checkouts/client/{secret}', updateCheckout],
     ['POST', '/v1/checkouts/client/{secret}/confirm', confirmCheckout],
     ['POST', '/v1/subscriptions', createSubscription],

@@ -106,8 +106,10 @@ export interface BillingComponents {
         allowOverage?: boolean
       }, { ok: boolean, balance: number, reason?: 'no-row' | 'no-meter' | 'insufficient' }>
       settle: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number }, null>
+      /** What of a spend its credits could not cover: the overage the meter mirror sends. */
+      spendOverage: FunctionReference<'query', 'internal', { userId: string, meterId: string, externalId: string, amount: number }, number>
       /** {@link settle}, reporting whether a reservation was still there to close. */
-      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number }, { settled: boolean, released: number, balance: number, balanceBefore: number, releaseJobId?: string }>
+      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number }, { settled: boolean, released: number, balance: number, balanceBefore: number, overage?: number, releaseJobId?: string }>
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, keep?: number }, null>
       credit: FunctionReference<'mutation', 'internal', { userId: string, meterId: string, amount: number, externalId?: string }, null>
       /**
@@ -192,11 +194,11 @@ export interface BillingComponents {
       noteNotice: FunctionReference<'mutation', 'internal', { giftId: string, reminder?: boolean }, null>
       setRecipient: FunctionReference<'mutation', 'internal', { giftId: string, recipientEmail: string }, boolean>
       setDeliverAt: FunctionReference<'mutation', 'internal', { giftId: string, deliverAt: number }, boolean>
-      startPass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number, subscriptionId: string, endsAt: number, returnFrom: number }, boolean>
-      notePass: FunctionReference<'mutation', 'internal', { giftId: string, step: 'return_scheduled' | 'noticed' | 'ended' }, boolean>
-      activePass: FunctionReference<'query', 'internal', { entityId: string }, { id: string, plan: string, months?: number, startedAt: number, endsAt: number, subscriptionId?: string, trial?: true, rewardId?: string } | null>
-      startTrialPass: FunctionReference<'mutation', 'internal', { address: string, userId: string, entityId: string, plan: string, productId: string, subscriptionId: string, endsAt: number, returnFrom: number }, boolean>
-      startRewardPass: FunctionReference<'mutation', 'internal', { rewardId: string, userId: string, entityId: string, plan: string, months: number, productId: string, subscriptionId: string, endsAt: number, returnFrom: number }, boolean>
+      startPass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number, endsAt: number }, boolean>
+      notePass: FunctionReference<'mutation', 'internal', { giftId: string, step: 'noticed' | 'ended' }, boolean>
+      activePass: FunctionReference<'query', 'internal', { entityId: string }, { id: string, plan: string, months?: number, startedAt: number, endsAt: number, trial?: true, rewardId?: string } | null>
+      startTrialPass: FunctionReference<'mutation', 'internal', { address: string, userId: string, entityId: string, plan: string, productId: string, endsAt: number }, boolean>
+      startRewardPass: FunctionReference<'mutation', 'internal', { rewardId: string, userId: string, entityId: string, plan: string, months: number, productId: string, endsAt: number }, boolean>
       trialPassTaken: FunctionReference<'query', 'internal', { address: string }, boolean>
       due: FunctionReference<'query', 'internal', { now: number, limit?: number }, { tasks: GiftTask[], more: boolean }>
       registerSweep: FunctionReference<'mutation', 'internal', { wake: string }, null>

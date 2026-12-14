@@ -1,4 +1,4 @@
-import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
+import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
 import { backendError } from '../core/errors.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import { billingProviderName, createBillingProvider } from './providers/index.js'
@@ -221,7 +221,38 @@ export function catalogProductRows(definition: BillingCatalog, ids: BillingCatal
     const id = ids.products?.[key]
     return pack && id ? [packRow(definition, key, pack, id)] : []
   })
-  return [...plans, ...packs, ...supersededRows(definition, ids)]
+  return [...plans, ...packs, ...giftRows(definition, ids), ...supersededRows(definition, ids)]
+}
+
+/**
+ * The rows of a plan's gift products, one per length it has an id for:
+ * one-time, at the months' price, with none of the plan's benefits (the
+ * pass the gift buys holds the plan), never sold on their own.
+ */
+function giftRows(definition: BillingCatalog, ids: BillingCatalogIds) {
+  return Object.entries(ids.passes ?? {}).flatMap(([key, { months }]) => {
+    const plan = definition.plans?.[key]
+    if (!plan) return []
+    return Object.entries(months).map(([length, id]) => {
+      const count = Number(length)
+      const prices = passPurchaseAmounts(plan, count, definition.currency).map(([currency, amount]) => priceRow(id, currency ?? 'usd', amount, null))
+      return productRow(id, { name: `${plan.name} (${count} ${count === 1 ? 'month' : 'months'}, gift)`, description: plan.description, interval: null, archived: false, metadata: { key: passPurchaseKey(key, count), giftOf: key, giftMonths: length }, prices, benefits: [] })
+    })
+  })
+}
+
+/**
+ * A plan's gift products as `billing sync` wrote them, for the lengths the
+ * catalog still offers the plan for; none for a retired plan.
+ */
+function giftIds(definition: BillingCatalog, written: BillingCatalogIds['passes']): BillingCatalogIds['passes'] {
+  const passes = Object.entries(written ?? {}).flatMap(([key, { months }]) => {
+    const plan = definition.plans?.[key]
+    const offered = new Set((plan && !plan.retired ? plan.gift?.months ?? [] : []).map(String))
+    const kept = Object.entries(months ?? {}).filter(([length, id]) => offered.has(length) && id)
+    return kept.length > 0 ? [[key, { months: Object.fromEntries(kept) }] as const] : []
+  })
+  return passes.length > 0 ? Object.fromEntries(passes) : undefined
 }
 
 /**
@@ -361,7 +392,8 @@ export function adapterOf(config: { catalog?: BillingCatalog, products?: Partial
   const sold = capabilities.currencies ? catalog : inCatalogCurrency(catalog)
   const generated = config.products?.[environment]?.[name]
   // The catalog discounts `billing sync` wrote, on the provider that holds them.
-  const ids = { ...adapterCatalogIds(sold, generated?.products ?? {}, generated?.superseded), ...(generated?.discounts ? { discounts: generated.discounts } : {}) }
+  const passes = giftIds(sold, generated?.passes)
+  const ids = { ...adapterCatalogIds(sold, generated?.products ?? {}, generated?.superseded), ...(generated?.discounts ? { discounts: generated.discounts } : {}), ...(passes ? { passes } : {}) }
   let client: BillingProvider | undefined
   return {
     name,

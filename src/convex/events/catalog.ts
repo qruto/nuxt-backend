@@ -497,7 +497,7 @@ export const BACKEND_EVENTS = {
     scope: 'entity',
     data: { plan: STRING, endsAt: NUMBER },
     channels: ['in-app'],
-    description: 'A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the subscription.',
+    description: 'A new workspace started on a reverse trial: it holds `plan` as a pass, with no card, until `endsAt` (epoch milliseconds), then returns to the free plan. The actor is its owner. `targetId` is the workspace.',
     recordedBy: 'The free plan\'s start, for a catalog plan with `trial: { pass: true }`',
   },
   'billing.credits_exhausted': {

@@ -45,10 +45,19 @@ beforeEach(() => {
   }
 })
 
-const spend = (userId: string) => ({ userId, meterId: 'credits', name: 'ai_tokens', amount: 3, externalId: `spend-${userId}` })
+/** A spend past its credits by `overage` units: only those are mirrored. */
+const spend = (userId: string, overage = 3) => ({ userId, meterId: 'credits', name: 'ai_tokens', amount: 3, overage, externalId: `spend-${userId}` })
 const row = (index: number) => ({ externalId: `s${index}`, customerId: 'cus_1', meterId: 'mtr_credits', name: 'ai_spend', amount: 3, at: NOW - index })
 
 describe('the meter mirror', () => {
+  test('queues no spend its credits covered, and asks for no customer for it', async () => {
+    const mirror = createLedgerMirror(contextOf(true))
+    await mirror.recordSpend(ctx, spend('w1', 0))
+    await mirror.recordSpend(ctx, { ...spend('w1'), overage: undefined })
+    expect(calls.filter(([reference]) => reference === 'recordUsage').map(([, args]) => args.mirror)).toEqual([undefined, undefined])
+    expect(calls.filter(([reference]) => reference === 'customerOf')).toHaveLength(0)
+  })
+
   test('queues a spend under the entity\'s customer where the provider has meters; one of an entity it does not know, or with no meters, stays here', async () => {
     const mirror = createLedgerMirror(contextOf(true))
     await mirror.recordSpend(ctx, spend('w1'))

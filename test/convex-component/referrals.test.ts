@@ -52,7 +52,6 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
         packs: ['credits500'],
-        gifts: { credits500: product('credits500-gift') },
         meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
         discounts: {
           friend: { id: stableId('discount', 'friend'), name: 'A friend\'s welcome', percentOff: 25, duration: 'once', productIds: [product('pro')] },

@@ -43,7 +43,6 @@ const GENERATED: BillingCatalogIds = {
   products: { pro: product('pro'), credits500: product('credits500') },
   plans: { pro: { month: product('pro') } },
   packs: ['credits500'],
-  gifts: { credits500: product('credits500-gift') },
   meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
 }
 

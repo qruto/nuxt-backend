@@ -2,8 +2,6 @@
 title: "Billing and credits"
 description: "Charge for your product on Polar's own billing: plans, a free plan, prepaid credits, feature gates and quotas, declared as code, sold through hosted checkout and enforced on the server."
 kind: landing
-status: changing
-changedBy: A3
 playground: /playground/pricing
 api: /docs/reference/api/billing
 source: src/convex/billing/index.ts
@@ -52,7 +50,7 @@ billing.catalog.ts ──billing sync──▶ Polar products, benefits, meters,
                      useCredits(), <PricingTable>         requireQuota(), spendCredits()
 ```
 
-1. **Declare.** `defineCatalog` in `backend/billing.catalog.ts` names the meters, plans, packs, features, quotas and promotions. A plan's credits and features become benefits of its products, which Polar grants every billing cycle. A pack's credits are granted once at purchase. See [Define and sync your catalog](/docs/build/billing/catalog).
+1. **Declare.** `defineCatalog` in `backend/billing.catalog.ts` names the meters, plans, packs, features, quotas and promotions. A plan's features become benefits of its products. The credit ledger grants a plan's credits every billing cycle, and a pack's once on its paid order. See [Define and sync your catalog](/docs/build/billing/catalog).
 2. **Sync.** `npx nuxt-backend billing sync` creates what Polar is missing, never deletes, and never rewrites a price a customer holds. It writes the provider ids to `backend/billing.generated.ts`, so no id appears in your code, and provisions the `/billing/events` webhook endpoint with its secret.
 3. **Sell.** The server-rendered `/pricing` page lists the plans and packs with live prices. `useBilling().checkout()` opens Polar's checkout for a plan, `useCredits().topUp()` for a pack, and `portal()` the customer portal. The server decides what may be sold, to whom, with which trial and discount. See [Open checkout and the portal](/docs/build/billing/subscriptions/checkout).
 4. **Hear back.** Polar posts each order and subscription change to `/billing/events`. The package verifies the signature, drops a replay, brings the paying entity's records up to date, records the change on the [activity trail](/docs/build/billing/events#on-the-activity-trail), and then calls your `billing:event` hook. See [React to billing events](/docs/build/billing/events).
@@ -233,7 +231,7 @@ The admin console's Revenue view sums the orders and subscriptions billing keeps
 - **A money ledger.** The records hold orders and credit grants, but the money stays with the provider, which issues the invoices and the refunds. Credits, gifts and rewards are units of service, never money the app holds, on any provider.
 - **Auto top-up.** A balance grows when someone buys a pack, never by the app charging a card on its own.
 - **Editing provider objects from code.** `billing sync` never deletes, and never rewrites a price or a credit grant a customer holds: it reports drift. To stop selling a plan, retire it.
-- **Plan passes, the reverse trial, referral free months and plan gifts, for now.** They are refused as `unavailable` on every provider until their local versions land. Pack gifts work on every provider but Creem, and a catalog discount at checkout needs `capabilities.discounts === 'catalog'`, Polar's ([What stays on Polar](/docs/services/merchants#what-stays-on-polar)).
+- **Gifts on Creem.** Its checkout always takes a discount code, so a gift of a pack or a plan is refused there as `unavailable`. Plan passes, the reverse trial and referral free months are the backend's own records and run on every provider. A catalog discount at checkout needs `capabilities.discounts === 'catalog'`, Polar's ([What stays on Polar](/docs/services/merchants#what-stays-on-polar)).
 - **Workspace billing permissions.** The owner and admins manage billing; granting it to a custom role waits for a later release ([Roadmap](/docs/start/roadmap)).
 
 The reasons are on [Principles](/docs/start/concepts/principles#what-it-never-does), and the rules every growth feature follows are under [Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features).

@@ -50,7 +50,9 @@ const config = {
 function build(extra: Record<string, unknown> = {}) {
   const context = createBillingContext(components, { ...config, ...extra } as SetupBillingConfig)
   const rules = createPurchaseRules(context)
-  return createGifts(context, createCustomers(context, rules), rules)
+  // A free plan that starts and queues nothing: a pack gift never reaches it.
+  const freePlan = { start: async () => 'subscribed' as const, queue: async () => {}, isFreeProduct: async () => false }
+  return createGifts(context, createCustomers(context, rules), rules, freePlan)
 }
 
 const purchaser = { subject: 'u-buyer', email: 'buyer@example.com', emailVerified: true, name: 'Buyer', activeOrganizationId: 'org-team' }
@@ -257,7 +259,7 @@ describe('buying a gift', () => {
       external_customer_id: 'org-personal',
       customer_email: 'buyer@example.com',
       // It comes back with the gift's id, which settles the gift where no webhook arrives.
-      success_url: 'https://app/done?checkout_return=gift-1',
+      success_url: 'https://app/done?checkout_return=gift:gift-1',
       allow_discount_codes: false,
       allow_trial: false,
       metadata: { giftId: 'gift-1', entity_id: 'org-personal' },

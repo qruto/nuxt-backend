@@ -30,9 +30,7 @@ export interface CatalogIds {
   superseded?: Record<string, string>
   /** The keys of `products` that are credit packs: what a gift may buy. */
   packs?: string[]
-  /** Pack key → its private gift product, outside `products`. */
-  gifts?: Record<string, string>
-  /** Plan key → its gift as a pass: the free pass product, and the purchase product per length in months. */
+  /** Plan key → its gift products: the one-time purchase product per length in months, outside `products`. */
   passes?: Record<string, CatalogPassIds>
   meters: Record<string, CreditMeterIds>
   /** Quota key → what it counts (its `description`): what a feature read reports, granted or not. */
@@ -48,7 +46,7 @@ export interface CatalogIds {
 }
 
 export interface SyncLogEntry {
-  action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'archived' | 'would-archive' | 'drift' | 'warn'
+  action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'detached' | 'would-detach' | 'archived' | 'would-archive' | 'drift' | 'warn'
   kind: 'meter' | 'benefit' | 'product' | 'webhook' | 'custom-field' | 'currency' | 'discount'
   key: string
   id?: string

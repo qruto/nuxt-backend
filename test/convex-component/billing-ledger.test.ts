@@ -183,8 +183,9 @@ describe('the meter mirror\'s records', () => {
     vi.useRealTimers()
   })
   const runner = 'function://;pipeline:nextEffectAt'
+  // A spend mirrored is one past its credits: the overage is the part the mirror sends.
   const spend = (externalId: string, mirror?: { customerId: string, runner: string }) =>
-    t.mutation(records.recordUsage, { userId: 'w1', meterId: 'credits', name: 'credits', amount: 2, externalId, ...(mirror ? { mirror } : {}) })
+    t.mutation(records.recordUsage, { userId: 'w1', meterId: 'credits', name: 'credits', amount: 2, externalId, ...(mirror ? { mirror, overage: 2 } : {}) })
   const waiting = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending').length)
 
   test('queues a spend for the mirror under the entity\'s customer, one run waiting however many spends, and marks what the provider took', async () => {
@@ -220,5 +221,91 @@ describe('the meter mirror\'s records', () => {
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
     await t.mutation(records.markMirrored, { externalIds: ['s2'] })
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 1, oldestAt: at, mirrored: true })
+  })
+
+  test('mirrors only the overage of a spend: none of one its credits covered, and the units past them of one that went over', async () => {
+    const mirror = { customerId: 'cus_1', runner }
+    await t.mutation(records.recordUsage, { userId: 'w1', meterId: 'credits', name: 'credits', amount: 500, externalId: 'covered', mirror })
+    await t.mutation(records.recordUsage, { userId: 'w1', meterId: 'credits', name: 'credits', amount: 520, overage: 20, externalId: 'over', mirror })
+    expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => [row.externalId, row.amount])).toEqual([['over', 20]])
+    // The usage history keeps the whole spend of each.
+    expect((await t.query(records.usageOf, { userId: 'w1', paginationOpts: { numItems: 10, cursor: null } })).page.map(row => row.amount).sort()).toEqual([500, 520])
+  })
+})
+
+describe('a spend\'s overage, as the reservation counts it', () => {
+  const cache = api.billing
+  const ledger = api.ledger
+  const reserve = (externalId: string, amount: number) => t.mutation(cache.debit, { userId: 'w1', meterId: 'credits', amount, externalId, allowOverage: true })
+
+  test('is what the balance lacked as it reserved, so two spends side by side count it once', async () => {
+    await t.mutation(ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 500, externalId: 'studio:m1', source: 'plan', rollover: false })
+    await reserve('a', 400)
+    await reserve('b', 120)
+    expect(await t.query(cache.spendOverage, { userId: 'w1', meterId: 'credits', externalId: 'b', amount: 120 })).toBe(20)
+    expect(await t.mutation(cache.finalize, { userId: 'w1', externalId: 'a', finalAmount: 400 })).not.toHaveProperty('overage')
+    expect(await t.mutation(cache.finalize, { userId: 'w1', externalId: 'b', finalAmount: 120 })).toMatchObject({ overage: 20 })
+  })
+
+  test('takes what a settle under the reservation hands back off the overage first', async () => {
+    await t.mutation(ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 500, externalId: 'studio:m1', source: 'plan', rollover: false })
+    await reserve('a', 530)
+    expect(await t.query(cache.spendOverage, { userId: 'w1', meterId: 'credits', externalId: 'a', amount: 520 })).toBe(20)
+    expect(await t.mutation(cache.finalize, { userId: 'w1', externalId: 'a', finalAmount: 505 })).toMatchObject({ overage: 5 })
+  })
+})
+
+describe('a plan pass\'s credits and its end', () => {
+  const gifts = api.gifts
+  const ledger = api.ledger
+  const DAY = 86_400_000
+  const balance = async (userId: string) => (await t.query(api.billing.getByUser, { userId }))?.meters.find(meter => meter.meterId === 'credits')?.balance
+  const reward = (rewardId: string, entityId: string, endsAt: number) =>
+    t.mutation(gifts.startRewardPass, { rewardId, userId: 'u1', entityId, plan: 'pro', months: 1, productId: 'prod_pro', endsAt })
+  const giftOf = async (rewardId: string) => (await t.run(async ctx => ctx.db.query('billingGifts').filter(q => q.eq(q.field('rewardId'), rewardId)).first()))!._id as string
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  test('lapse with the pass, rollover included, while a paid plan\'s rollover is kept', async () => {
+    expect(await reward('r1', 'w1', Date.now() + 30 * DAY)).toBe(true)
+    const giftId = await giftOf('r1')
+    await t.mutation(ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 300, externalId: 'cycle:sub_1:pro:1', source: 'plan', rollover: true })
+    await t.mutation(ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 500, externalId: `pass:${giftId}:1`, source: 'plan', rollover: true })
+    expect(await balance('w1')).toBe(800)
+    await t.mutation(ledger.lapsePass, { entityId: 'w1', giftId })
+    expect(await balance('w1')).toBe(300)
+  })
+
+  test('are granted for a month only while the pass runs: not once it ended, nor past its end date', async () => {
+    vi.useFakeTimers()
+    expect(await reward('r1', 'w1', Date.now() + 30 * DAY)).toBe(true)
+    const giftId = await giftOf('r1')
+    const month = (externalId: string) => t.mutation(ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 500, externalId, source: 'plan', rollover: false, pass: giftId })
+    expect((await month(`pass:${giftId}:1`)).granted).toBe(true)
+    // Past its end date, before the sweep recorded it.
+    vi.setSystemTime(Date.now() + 31 * DAY)
+    expect((await month(`pass:${giftId}:2`)).granted).toBe(false)
+    // Ended (a paid plan started) while the cycle read it as running.
+    expect(await reward('r2', 'w2', Date.now() + 30 * DAY)).toBe(true)
+    const other = await giftOf('r2')
+    await t.mutation(gifts.notePass, { giftId: other as never, step: 'ended' })
+    expect((await t.mutation(ledger.grantCredits, { userId: 'w2', meterId: 'credits', amount: 500, externalId: `pass:${other}:1`, source: 'plan', rollover: false, pass: other })).granted).toBe(false)
+  })
+
+  test('past its end date and not yet swept, holds no later pass back: a reward and a claim go through', async () => {
+    vi.useFakeTimers()
+    expect(await reward('r1', 'w1', Date.now() + 30 * DAY)).toBe(true)
+    // Still running, it holds both back.
+    expect(await reward('r2', 'w1', Date.now() + 60 * DAY)).toBe(false)
+    vi.setSystemTime(Date.now() + 31 * DAY)
+    expect(await t.query(gifts.activePass, { entityId: 'w1' })).toBeNull()
+    expect(await reward('r2', 'w1', Date.now() + 30 * DAY)).toBe(true)
+    // A claim's hold on the next gift, after the reward's end, unswept too.
+    vi.setSystemTime(Date.now() + 31 * DAY)
+    const gift = await t.mutation(gifts.create, { recipientEmail: 'delivered@resend.dev', purchaserUserId: 'u2', productIds: ['prod_pro'], plan: 'pro', months: 1 })
+    await t.run(async ctx => ctx.db.patch('billingGifts', gift as never, { status: 'paid' }))
+    expect(await t.mutation(gifts.reservePass, { giftId: gift as never, userId: 'u1', entityId: 'w1', until: Date.now() + 60_000 })).toBe('reserved')
   })
 })

@@ -32,7 +32,7 @@ export interface PricingSources {
   products: Record<string, string> | undefined
   /** Products sold to nobody new: a retired plan's. */
   retired: Set<string>
-  /** Products never on a pricing page: a pack's gift twin, and its kin. */
+  /** Products never on a pricing page: a plan's gift products, sold only as gifts. */
   hidden: Set<string>
   /** Meter id → the catalog's name for it. */
   meterNames: Map<string, string>
@@ -135,7 +135,7 @@ function featureKeysOf(row: ProductRow, live: PricingSources['benefitMetadata'])
   })
 }
 
-/** A row that is no catalog plan or pack: a gift's or a pass's twin. */
+/** A row that is no catalog plan or pack: a gift product, or one of 0.6's pass products. */
 function isTwin(row: ProductRow, hidden: Set<string>): boolean {
   return hidden.has(row.id) || row.metadata?.giftOf !== undefined || row.metadata?.passOf !== undefined
 }
@@ -389,7 +389,7 @@ export function createPricing({ reads, cache, products, retiredProductIds, catal
     const pricing = buildPricing(rows, {
       products,
       retired: retiredProductIds,
-      hidden: new Set(Object.values(catalogIds?.gifts ?? {})),
+      hidden: new Set(Object.values(catalogIds?.passes ?? {}).flatMap(pass => Object.values(pass.months))),
       meterNames: meterNameById,
       meterUnits: new Map(Object.entries(creditMeters).flatMap(([key, meter]) => meter.unit ? [[key, meter.unit]] : [])),
       benefitMetadata: new Map(snapshots.map(snapshot => [snapshot.benefitId, snapshot.metadata])),

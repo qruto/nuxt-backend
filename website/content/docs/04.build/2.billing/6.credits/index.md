@@ -13,10 +13,10 @@ navigation:
 
 Credits let you charge for what people use: a generated strip, a render, an export. You sell them in packs, any plan (the [free plan](/docs/build/billing/catalog#the-free-plan) included) can grant an allowance every cycle, and your server spends them per action ([Spend credits in your functions](/docs/build/billing/credits/spending)).
 
-- **Polar does natively:** meters that count usage events, and a Credits benefit that tops up a meter balance, once for a pack and every cycle for a plan, with optional rollover (checked on 2026-10-25).
-- **The package adds:** packs and allowances declared in the [catalog](/docs/build/billing/catalog), a reactive balance in the `backend` component, a low-balance notice, and the pack that covers what a refused call needed.
+- **Polar does natively:** meters that count usage events, which bill a usage price (checked on 2026-10-25).
+- **The package adds:** packs and allowances declared in the [catalog](/docs/build/billing/catalog), the credit ledger in the `backend` component that grants them and keeps a reactive balance, the one-way mirror of each spend's overage (the units credits could not cover) to Polar's meter, a low-balance notice, and the pack that covers what a refused call needed.
 
-A **credit pack** is a one-time product whose credit benefit tops up a **meter balance**, and a plan grants credits every cycle the same way.
+A **credit pack** is a one-time product whose paid order the credit ledger tops up a **meter balance** by, and a plan's credits are a grant of the ledger every cycle. No product carries a credit benefit at the provider.
 
 ::demo-credits
 
@@ -110,11 +110,10 @@ plans: {
 },
 ```
 
-`billing sync` sets the meter cycle on the plan's yearly product. At the end of each meter period, Polar does three things:
+`billing sync` sets the meter cycle on the plan's yearly product, and the credit ledger grants the plan's credits a month at a time. At each month of the year:
 
-1. It invoices the period's usage past the allowance as a separate order, when the plan has a [usage price](/docs/build/billing/subscriptions/overage).
-2. It resets the customer's meters.
-3. It grants the Credits benefit again, carrying unused credits over when the benefit has `rollover`.
+1. The credit ledger grants the month's credits; the month before lapses, unless the plan's credits have `rollover`.
+2. Polar invoices the month's overage as a separate order, when the plan has a [usage price](/docs/build/billing/subscriptions/overage), and resets the customer's meter. The ledger mirrors to that meter only the units it could not cover from credits; a spend the credits covered is never ingested.
 
 What changes for your app:
 

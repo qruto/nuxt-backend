@@ -16,8 +16,6 @@ const KINDS = Object.entries(BACKEND_EVENTS)
 /** The kinds no route of the package records yet, each with why. */
 const RESERVED: Record<string, string> = {
   'referral.claimed': 'the referral program (REF) brings the claim step that records it, and takes this entry out',
-  'billing.trial_pass_started': 'held until A3c2 makes trial passes local entitlements, whose start records it',
-  'gift.pass_started': 'held until A3c2 makes a gift\'s plan pass a local entitlement, whose start records it',
   'referral.rewarded': 'the referral program (REF) brings the reward after a hold that records it, and takes this entry out',
 }
 

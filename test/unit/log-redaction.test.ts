@@ -47,20 +47,12 @@ function calls() {
 const PERSONAL = /\$\{[^}]*\b(?:email|emails|to|name|subject|otp|code|address|recipient|user)\b[^}]*\}/
 
 /**
- * Codes whose write points are held until A3c2 makes plan passes, plan gifts,
- * reward months, the free plan's start and customer adoption local: the
- * calls are refused until then, so nothing logs these.
+ * Codes registered with no write point: `billing.customer_mapping_stale`,
+ * whose adoption of a customer the provider does not know is not written
+ * yet.
  */
 const HELD = new Set([
   'billing.customer_mapping_stale',
-  'billing.gift_claim_hosted',
-  'billing.gift_claim_not_free',
-  'billing.gift_claimed_after_refund',
-  'billing.gift_settle_failed',
-  'billing.pass_claim_unrecorded',
-  'billing.pass_period_unaligned',
-  'billing.reverse_trial_failed',
-  'referrals.reward_failed',
 ])
 
 describe('the deployment log', () => {

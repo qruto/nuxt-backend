@@ -15,6 +15,7 @@ const PENDING_SPEND_TTL_MS = 10 * 60 * 1000
 type PendingSpend = {
   meterId: string
   amount: number
+  overage?: number
   externalId: string
   at: number
   until?: number
@@ -213,7 +214,8 @@ export const debit = mutation({
     }
     await ctx.db.patch('billingEntitlements', row._id, {
       meters,
-      pendingSpends: [...pending, { meterId, amount, externalId, at: now, ...(hold === undefined ? {} : { until: now + Math.min(hold, MAX_HOLD_MS) }) }],
+      // What the balance could not cover now: the overage, counted once even when spends reserve side by side.
+      pendingSpends: [...pending, { meterId, amount, externalId, at: now, ...(amount > Math.max(0, meter.balance) ? { overage: amount - Math.max(0, meter.balance) } : {}), ...(hold === undefined ? {} : { until: now + Math.min(hold, MAX_HOLD_MS) }) }],
       updatedAt: now,
     })
     return { ok: true, balance: meters[index]!.balance }
@@ -226,6 +228,7 @@ type SettleOutcome = {
   released: number
   balance: number
   balanceBefore: number
+  overage?: number
   releaseJobId?: string
 }
 
@@ -270,6 +273,8 @@ async function closeReservation(
   }
   const final = Math.min(finalAmount ?? entry.amount, entry.amount)
   const released = entry.amount - final
+  // What was handed back comes off the overage first: the credits covered the rest.
+  const overage = Math.max(0, (entry.overage ?? 0) - released)
   const index = row.meters.findIndex(meter => meter.meterId === entry.meterId)
   const meter = index === -1 ? undefined : row.meters[index]!
   const meters = [...row.meters]
@@ -287,6 +292,7 @@ async function closeReservation(
     released,
     balance: held + released,
     balanceBefore: held + entry.amount,
+    ...(overage > 0 ? { overage } : {}),
     releaseJobId: entry.releaseJobId,
   }
 }
@@ -318,6 +324,25 @@ export const settle = mutation({
  * balance to fire the low-balance hook and the job id to cancel the abandoned
  * stream timer.
  */
+/**
+ * What of `amount` a spend's credits could not cover: its overage, the only
+ * part the meter mirror sends. Read off its reservation while it is held
+ * (what the balance lacked when it reserved, less what settling under it
+ * hands back); else, for a spend whose reservation lapsed and is taken
+ * again, what the balance lacks of it now.
+ */
+export const spendOverage = query({
+  args: { userId: v.string(), meterId: v.string(), externalId: v.string(), amount: v.number() },
+  returns: v.number(),
+  handler: async (ctx, { userId, meterId, externalId, amount }) => {
+    const row = await entitlementOf(ctx, userId)
+    const entry = row?.pendingSpends?.find(candidate => candidate.externalId === externalId)
+    if (entry) return Math.max(0, (entry.overage ?? 0) - Math.max(0, entry.amount - amount))
+    const balance = row?.meters.find(meter => meter.meterId === meterId)?.balance ?? 0
+    return Math.max(0, amount - Math.max(0, balance))
+  },
+})
+
 export const finalize = mutation({
   args: { userId: v.string(), externalId: v.string(), finalAmount: v.optional(v.number()) },
   returns: v.object({
@@ -329,6 +354,8 @@ export const finalize = mutation({
     balance: v.number(),
     /** The meter's balance as of before this spend reserved. */
     balanceBefore: v.number(),
+    /** What of the settled amount the balance could not cover: the overage the meter mirror sends. Absent when credits covered it all. */
+    overage: v.optional(v.number()),
     /** The scheduled auto-release recorded by `attachReleaseJob`, if any. */
     releaseJobId: v.optional(v.string()),
   }),

@@ -86,6 +86,12 @@ export const vEntitlementMeter = v.object({
 export const vPendingSpend = v.object({
   meterId: v.string(),
   amount: v.number(),
+  /**
+   * What of `amount` the balance could not cover when it was reserved (an
+   * `allowOverage` spend past it): the overage, the only part the meter
+   * mirror sends. Absent when the balance covered it all.
+   */
+  overage: v.optional(v.number()),
   externalId: v.string(),
   at: v.number(),
   /**
@@ -182,13 +188,15 @@ const vGiftRow = v.object({
   recipientChanges: v.optional(v.number()),
   // The one reminder, a week after delivery.
   remindedAt: v.optional(v.number()),
-  // A pass once claimed: the free subscription it switched, when it began
-  // and ends (the package keeps the end date), the scheduled return to the
-  // free plan, the ending notice and the end itself.
-  passSubscriptionId: v.optional(v.string()),
+  // A pass once claimed: when it began and ends, the ending notice and the
+  // end itself. The plan is the backend's own record, held by no
+  // subscription.
   passStartedAt: v.optional(v.number()),
   passEndsAt: v.optional(v.number()),
-  // From when the return may be booked: once the pass's last billing cycle began.
+  // 0.6's pass on a Polar subscription: the subscription it switched, from
+  // when its return to the free plan could be booked, and when it was. Kept
+  // on the rows 0.6 wrote; nothing writes or reads them now.
+  passSubscriptionId: v.optional(v.string()),
   passReturnFrom: v.optional(v.number()),
   passReturnScheduledAt: v.optional(v.number()),
   passNoticedAt: v.optional(v.number()),
@@ -205,7 +213,7 @@ const vGiftRow = v.object({
 })
 
 /** A gift as the component's reads return it: its id, without the claim and cancel holds or the reward it came from. */
-export const vGift = vGiftRow.omit('claimingUntil', 'cancelingUntil', 'passReturnFrom', 'rewardId').extend({ id: v.string() })
+export const vGift = vGiftRow.omit('claimingUntil', 'cancelingUntil', 'passSubscriptionId', 'passReturnFrom', 'passReturnScheduledAt', 'rewardId').extend({ id: v.string() })
 
 /** A save offer's terms, as the cancel flow made it. */
 export const vSaveOfferTerms = v.object({
@@ -484,16 +492,24 @@ export const billingTables = {
     /** The event name the spend was settled under: the meter's `eventName`, or the spend's own `name`. */
     name: v.string(),
     amount: v.number(),
+    /**
+     * What of `amount` the entity's credits could not cover: the overage,
+     * which a usage price on the meter bills. Only this part is mirrored.
+     * Absent on a spend credits covered in full, and on a row recorded
+     * before the mirror sent overage alone (it sent `amount` then).
+     */
+    overage: v.optional(v.number()),
     /** The reservation's key: one settle records once. */
     externalId: v.string(),
     at: v.number(),
     /**
-     * The meter mirror, where the provider has `meters` and the entity a
-     * customer there: `pending` until `usage.ingest` took the spend, then
-     * `sent`, or `refused` when the provider refused it for good, alone.
-     * Absent for a spend nothing mirrors. One way: the provider's meter
-     * never writes the ledger, and `doctor` reports a spend pending or
-     * refused as drift.
+     * The meter mirror, where the provider has `meters`, the entity a
+     * customer there, and the spend an overage: `pending` until
+     * `usage.ingest` took the overage, then `sent`, or `refused` when the
+     * provider refused it for good, alone. Absent for a spend nothing
+     * mirrors, as one credits covered. One way: the provider's meter never
+     * writes the ledger, and `doctor` reports a spend pending or refused as
+     * drift.
      */
     mirror: v.optional(v.union(v.literal('pending'), v.literal('sent'), v.literal('refused'))),
     /** The provider's customer the mirror reports the spend under. */
@@ -556,7 +572,6 @@ export const billingTables = {
     .index('status_deliveredAt_deliverAt', ['status', 'deliveredAt', 'deliverAt'])
     .index('status_remindedAt_deliveredAt', ['status', 'remindedAt', 'deliveredAt'])
     .index('passEndedAt_passEndsAt', ['passEndedAt', 'passEndsAt'])
-    .index('passEndedAt_passReturnScheduledAt_passReturnFrom', ['passEndedAt', 'passReturnScheduledAt', 'passReturnFrom'])
     .index('passEndedAt_passNoticedAt_reverseTrial_passEndsAt', ['passEndedAt', 'passNoticedAt', 'reverseTrial', 'passEndsAt'])
     .index('claimedEntityId_passEndedAt', ['claimedEntityId', 'passEndedAt'])
     // The pass a workspace holds: a claimed pack has no end date, so it is out of the range.
@@ -568,7 +583,8 @@ export const billingTables = {
     .index('billingOrderId', ['billingOrderId']),
   /**
    * Where the gift sweep wakes the app: the handle of the scaffold's
-   * `billing:runGiftSweep`, kept with the first gift that is paid. The
+   * `billing:runGiftSweep`, kept by a gift dated for later and by every
+   * plan pass that starts (a gift's, a reward's, a reverse trial's). The
    * component sweeps on its own cron, and the app does the work that needs
    * its email and its billing provider.
    */
