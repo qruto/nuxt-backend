@@ -51,9 +51,9 @@ run('Type resolution (arethetypeswrong)', 'pnpm', [
 // What the tarball must and must not carry. `pnpm pack` runs prepack (the full
 // build), and `dev:prepare` before it symlinks dist/runtime at src/runtime — so
 // a build that silently did not happen would ship TypeScript sources instead
-// of declarations. The Convex half is different on purpose: `src/convex` ships
-// (the `./test` export is a Vite-only source file, like every official
-// component's). No sourcemap ships anywhere.
+// of declarations. The Convex half is built too, `./test` included: of
+// `src/convex` only the function list and the email sources `eject` copies
+// ship. No sourcemap ships anywhere.
 console.log('── Tarball contents ───────────────────────────')
 const files = execFileSync('tar', ['-tzf', tarball], { encoding: 'utf8' })
   .split('\n')
@@ -83,13 +83,16 @@ for (const required of [
   'dist/convex/components/backend/convex.config.js',
   'dist/convex/components/backend/convex.config.d.ts',
   'dist/convex/components/backend/_generated/component.d.ts',
-  // The convex-test helper and everything its `import.meta.glob` reaches —
-  // convex-test derives the module root from the `_generated/` entry.
-  'src/convex/test.ts',
-  'src/convex/components/backend/schema.ts',
-  'src/convex/components/backend/_generated/api.ts',
-  'src/convex/components/backend/_generated/component.ts',
-  'src/convex/components/backend/_generated/server.ts',
+  // The convex-test helper (`nuxt-backend/test`), built, and what its
+  // `import.meta.glob` reaches: convex-test derives the module root from
+  // the `_generated/` entry.
+  'dist/convex/test.js',
+  'dist/convex/test.d.ts',
+  'dist/convex/components/backend/schema.js',
+  'dist/convex/components/backend/_generated/api.js',
+  'dist/convex/components/backend/_generated/server.js',
+  // The sources `eject email:<name>` copies into an app.
+  'src/convex/email/emails/welcome.ts',
   // What `init`, `dev` and `upgrade` write into an app's functions directory:
   // the starter's own files, read where the package is installed, and the
   // list of packaged functions `api.lock.json` is rendered from.
@@ -127,12 +130,12 @@ if (devtools.length === 0) {
   problems.push('dist/devtools-client carries no built assets — the DevTools panel would proxy to localhost:3631 for every consumer')
 }
 
-// Sources: only the Convex half, and never its tests, besides the starter's backend files the CLI
-// copies into an app as they are.
+// Sources: only the email templates `eject` copies and the starter's
+// backend files the CLI copies into an app, as they are.
 const sources = files.filter(f => /\.[mc]?ts$/.test(f) && !/\.d\.(?:vue\.)?[mc]?ts$/.test(f))
 for (const file of sources) {
-  if (!file.startsWith('package/src/convex/') && !file.startsWith('package/templates/starter/backend/')) {
-    problems.push(`TypeScript source outside src/convex: ${file} — dist/runtime is probably still the dev:prepare symlink into src/`)
+  if (!file.startsWith('package/src/convex/email/emails/') && !file.startsWith('package/templates/starter/backend/')) {
+    problems.push(`TypeScript source beyond the email templates and the starter's backend: ${file} — dist/runtime is probably still the dev:prepare symlink into src/, or \`files\` ships src/convex again`)
   }
 }
 for (const file of files) {
@@ -219,7 +222,7 @@ try {
     for (const p of problems) console.error(`  ✗ ${p}`)
     process.exit(1)
   }
-  console.log(`  ✓ ${files.length} entries · sources only under src/convex · no sourcemaps · no tests, no lifecycle scripts · devtools-client built (${devtools.length} assets, icons included)\n`)
+  console.log(`  ✓ ${files.length} entries · sources only the email templates and the starter's backend · no sourcemaps · no tests, no lifecycle scripts · devtools-client built (${devtools.length} assets, icons included)\n`)
 
   // ── Size ─────────────────────────────────────────────────────────────────────
   //

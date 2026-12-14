@@ -17,8 +17,9 @@ Test helpers for an app's Vue side — `nuxt-backend/test-utils`:
 composables and components, and the base module's, read in a component or
 page test; [resetBackendMock](#resetbackendmock), which forgets it;
 [backendMockProvides](#backendmockprovides), what a plain `mount()` provides it with;
-[backendTestAliases](#backendtestaliases), the Vitest aliases that point them at it, so a
-test needs no `vi.mock`; [unawaited](#unawaited), a composable's return without
+[backendVitest](#backendvitest), the Vitest preset that points them at it, so a
+test needs no `vi.mock`, and lets `nuxt-backend/test` run where the
+package is installed; [unawaited](#unawaited), a composable's return without
 the wait for its server read; and [renderEmail](#renderemail), which renders an email
 the package sends as your `setupEmail` options would. Your Convex functions
 are tested with `nuxt-backend/test` instead.
@@ -234,60 +235,6 @@ A backend function by name (`'backend:getCredits'`) or reference
 
 ## Functions
 
-### backendTestAliases()
-
-```ts
-function backendTestAliases(): Record<string, string>;
-```
-
-**`Experimental`**
-
-Vite aliases that put [createBackendMock](#createbackendmock) under the package's
-composables and components and the base module's own. Three imports are
-swapped:
-
-- `#convex/auth-client`, the Better Auth client the session layer is built
-  on (`useAuth`, `useBetterAuth`, the page guard), which the base module
-  loads on first use, for one that answers from the mock;
-- `nuxt-convex-module/client` and `nuxt-convex-module/vue`, for the base
-  module's own entry with every export kept, whose composables also
-  provide the mock where a plain `mount()` needs it.
-
-One private name reaches the base module's real entry for that stand-in;
-the session state the base module keeps between tests is reset through its
-public `nuxt-convex-module/testing`. With the aliases in a Vitest project,
-a test needs no `vi.mock`.
-
-Use them in a project with `@nuxt/test-utils`' `nuxt` environment
-(`defineVitestProject`, or `defineVitestConfig` for a single project): it
-transforms the package and the base module, which is where the aliases
-apply. Keep tests that need a live deployment in a project without them.
-
-#### Returns
-
-`Record`\<`string`, `string`\>
-
-#### Example
-
-```ts [vitest.config.ts]
-import { defineConfig } from 'vitest/config'
-import { defineVitestProject } from '@nuxt/test-utils/config'
-import { backendTestAliases } from 'nuxt-backend/test-utils'
-
-export default defineConfig({
-  test: {
-    projects: [
-      await defineVitestProject({
-        resolve: { alias: backendTestAliases() },
-        test: { name: 'app', include: ['test/app/*.test.ts'], environment: 'nuxt' },
-      }),
-    ],
-  },
-})
-```
-
-***
-
 ### renderEmail()
 
 ```ts
@@ -349,7 +296,7 @@ function createBackendMock(init?): BackendMock;
 A fake backend for an app's component and page tests: the package's
 composables and components, and the base module's own (`useQuery`,
 `<Authenticated>`, the page guard, …), read it instead of a
-deployment once [backendTestAliases](#backendtestaliases) is in the Vitest project.
+deployment once [backendVitest](#backendvitest) is in the Vitest project.
 Queries answer from `state.queries`; mutations, actions and auth client
 calls are recorded in `calls` and answer what `stub` says (or a built-in
 answer for the auth flows: signing in, switching workspace, …); `fail`
@@ -423,7 +370,7 @@ function backendMockProvides(): Record<symbol, unknown>;
 The mock's client and auth state under the base module's keys and its
 function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the
 Nuxt app, where each new mock is provided, but `mount()` starts an app of
-its own. Pass them as `global.provide`. Throws when the aliases are not in
+its own. Pass them as `global.provide`. Throws when [backendVitest](#backendvitest) is not in
 the Vitest project.
 
 #### Returns
@@ -483,4 +430,102 @@ async function readPricing(): Promise<UsePricingReturn> {
   await mountSuspended(defineComponent({ setup: () => { pricing = usePricing(); return () => null } }))
   return unawaited(pricing)
 }
+```
+
+***
+
+### backendVitest()
+
+```ts
+function backendVitest(): {
+  name: string;
+  config: () => {
+     resolve: {
+        alias: Record<string, string>;
+     };
+     test: {
+        server: {
+           deps: {
+              inline: string[];
+           };
+        };
+     };
+  };
+};
+```
+
+**`Experimental`**
+
+The Vitest preset for an app's tests, as a Vite plugin:
+`plugins: [backendVitest()]` in each project that tests your Convex
+functions with `nuxt-backend/test` or your components and pages over
+[createBackendMock](#createbackendmock). It does two things:
+
+- inlines `nuxt-backend`, so Vite transforms `nuxt-backend/test` where
+  the package is installed: its `import.meta.glob` of the component's
+  modules, and the official components' test kits it registers, which
+  ship as TypeScript. Externalized, Node loads them and fails;
+- swaps three imports for the mock's stand-ins: `#convex/auth-client`,
+  the Better Auth client the session layer is built on (`useAuth`,
+  `useBetterAuth`, the page guard), which the base module loads on first
+  use; and `nuxt-convex-module/client` and `nuxt-convex-module/vue`, for
+  the base module's own entry with every export kept, whose composables
+  also provide the mock where a plain `mount()` needs it.
+
+One private name reaches the base module's real entry for that stand-in;
+the session state the base module keeps between tests is reset through its
+public `nuxt-convex-module/testing`. With the preset in a project, a test
+needs no `vi.mock`.
+
+Component and page tests run in `@nuxt/test-utils`' `nuxt` environment
+(`defineVitestProject`): it transforms the package and the base module,
+which is where the swaps apply. Keep tests that need a live deployment in
+a project without the preset.
+
+#### Returns
+
+```ts
+{
+  name: string;
+  config: () => {
+     resolve: {
+        alias: Record<string, string>;
+     };
+     test: {
+        server: {
+           deps: {
+              inline: string[];
+           };
+        };
+     };
+  };
+}
+```
+
+| Name | Type |
+| ------ | ------ |
+| `name` | `string` |
+| `config()` | () => \{ `resolve`: \{ `alias`: `Record`\<`string`, `string`\>; \}; `test`: \{ `server`: \{ `deps`: \{ `inline`: `string`[]; \}; \}; \}; \} |
+
+#### Example
+
+```ts [vitest.config.ts]
+import { defineConfig } from 'vitest/config'
+import { defineVitestProject } from '@nuxt/test-utils/config'
+import { backendVitest } from 'nuxt-backend/test-utils'
+
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        plugins: [backendVitest()],
+        test: { name: 'backend', include: ['backend/**/*.test.ts'], environment: 'edge-runtime' },
+      },
+      await defineVitestProject({
+        plugins: [backendVitest()],
+        test: { name: 'app', include: ['test/app/*.test.ts'], environment: 'nuxt' },
+      }),
+    ],
+  },
+})
 ```

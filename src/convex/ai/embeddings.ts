@@ -11,8 +11,8 @@ import {
   reportedUsd,
   requireModelId,
   routeId,
-  TEST_EMBEDDING_MODELS,
 } from './models.js'
+import { testDoubles } from './doubles.js'
 
 // Where an embedding model goes (`ai.knowledge`): the same route as a
 // language model's id, through `setupAi({ gateway })`'s order (default: the
@@ -34,15 +34,9 @@ export function embeddingModelId(model: AiEmbeddingModel): string {
   return typeof model === 'string' ? model : model.modelId
 }
 
-/** The mock a test installed for an embedding id, when one did. */
-function testDouble(id: string, dimension = 1536): EmbeddingModelObject | undefined {
-  const make = (globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS]
-  return typeof make === 'function' ? (make as (id: string, dimension: number) => EmbeddingModelObject)(id, dimension) : undefined
-}
-
 /** Where an embedding id goes on this deployment: the language models' order, the test's mock last. */
 function routeEmbedding(id: string, routing: ModelRouting, env: Env, dimension?: number): ModelRoute<EmbeddingModelObject> {
-  return routeId(id, env, routing, model => testDouble(model, dimension))
+  return routeId(id, env, routing, model => testDoubles().embedding?.(model, dimension ?? 1536))
 }
 
 /** Whether a model id has a route here, before anything is called: what `send` and `add` check. */

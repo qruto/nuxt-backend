@@ -565,10 +565,10 @@ Types: `ComponentTestKit`, `BackendTestAppOptions`, `TestFile`, `TestUploadOptio
 
 | Export | What it is |
 |---|---|
-| `backendTestAliases()` | Vite aliases that put `createBackendMock` under the package's composables and components and the base module's own. |
+| `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `createBackendMock`. |
 | `renderEmail()` | Render one of the emails the package sends, as `setupEmail` with the same options would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
 | `backendMockProvides()` | The mock's client and auth state under the base module's keys and its function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the Nuxt app, where each new mock is provided, but `mount()` starts an app of its own. |
-| `createBackendMock()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendTestAliases` is in the Vitest project. |
+| `createBackendMock()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
 | `resetBackendMock()` | Forget every mock: the active one, the signed-out fallback and the session token the auth layer cached. |
 | `unawaited()` | A composable's return without its `then`, for an `async` test helper that hands one back. |
 

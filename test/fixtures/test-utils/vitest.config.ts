@@ -3,13 +3,13 @@
 // installed from the packed package.
 import { defineConfig } from 'vitest/config'
 import { defineVitestProject } from '@nuxt/test-utils/config'
-import { backendTestAliases } from 'nuxt-backend/test-utils'
+import { backendVitest } from 'nuxt-backend/test-utils'
 
 export default defineConfig({
   test: {
     projects: [
       await defineVitestProject({
-        resolve: { alias: backendTestAliases() },
+        plugins: [backendVitest()],
         test: {
           name: 'app',
           include: ['test/app/**/*.test.ts'],

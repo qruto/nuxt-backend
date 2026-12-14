@@ -15,5 +15,5 @@
     "declarationMap": false
   },
   "include": ["src/convex/**/*"],
-  "exclude": ["src/convex/**/*.test.*", "./src/convex/test.ts"]
+  "exclude": ["src/convex/**/*.test.*"]
 }

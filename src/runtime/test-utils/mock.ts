@@ -230,7 +230,7 @@ function buildMock(init: BackendMockInit): BackendMock {
  * A fake backend for an app's component and page tests: the package's
  * composables and components, and the base module's own (`useQuery`,
  * `<Authenticated>`, the page guard, …), read it instead of a
- * deployment once {@link backendTestAliases} is in the Vitest project.
+ * deployment once {@link backendVitest} is in the Vitest project.
  * Queries answer from `state.queries`; mutations, actions and auth client
  * calls are recorded in `calls` and answer what `stub` says (or a built-in
  * answer for the auth flows: signing in, switching workspace, …); `fail`
@@ -287,7 +287,7 @@ export function resetBackendMock(): void {
  * The mock's client and auth state under the base module's keys and its
  * function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the
  * Nuxt app, where each new mock is provided, but `mount()` starts an app of
- * its own. Pass them as `global.provide`. Throws when the aliases are not in
+ * its own. Pass them as `global.provide`. Throws when {@link backendVitest} is not in
  * the Vitest project.
  *
  * @example
@@ -301,7 +301,7 @@ export function resetBackendMock(): void {
  */
 export function backendMockProvides(): Record<symbol, unknown> {
   if (!registry.provides) {
-    throw new Error('[nuxt-backend/test-utils] backendMockProvides() needs backendTestAliases() in the Vitest project, and a test that imports a component or composable of the package or the base module.')
+    throw new Error('[nuxt-backend/test-utils] backendMockProvides() needs backendVitest() in the Vitest project, and a test that imports a component or composable of the package or the base module.')
   }
   return registry.provides()
 }

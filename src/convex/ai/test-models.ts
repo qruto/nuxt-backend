@@ -1,5 +1,5 @@
 import type { MeteredModel } from './config.js'
-import { TEST_EMBEDDING_MODELS, TEST_IMAGE_MODELS, TEST_MODELS } from './models.js'
+import { installTestDoubles } from './doubles.js'
 
 // The model every `provider/model` id gets under `nuxt-backend/test`: a mock
 // from the AI SDK's own test entry (`ai/test`) that repeats the prompt and
@@ -197,12 +197,9 @@ export function testImageModel(modelId: string) {
 
 /**
  * Answer every `provider/model` id with {@link testModel} where no key or
- * gateway does, in this process. Read through the global, so a copy of the
- * package a bundler loaded twice sees it too.
+ * gateway does, in this process (`./doubles.ts`).
  */
 export function installTestModels(): void {
   if (!sdk) return
-  ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = testModel
-  ;(globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS] = testEmbeddingModel
-  ;(globalThis as Record<symbol, unknown>)[TEST_IMAGE_MODELS] = testImageModel
+  installTestDoubles({ model: testModel, embedding: testEmbeddingModel, image: testImageModel })
 }

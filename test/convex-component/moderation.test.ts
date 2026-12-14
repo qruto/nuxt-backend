@@ -9,13 +9,13 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { arachnidShield, azureContentSafety, defineJobQueue, openaiModeration } from 'nuxt-backend/ai'
 import { setupAi } from '#hub/ai'
-import { TEST_MODERATION_PROVIDERS } from '../../src/convex/ai/moderation-providers'
 import { TEST_FAINT, TEST_KNOWN_ABUSE, TEST_UNSAFE } from '../../src/convex/ai/test-moderation'
 import { MODERATION_TIMEOUT_MS, readVerdict } from '../../src/convex/ai/moderation'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
 import type { Billing } from 'nuxt-backend/billing'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { setupStorage } from '#hub/storage'
+import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
 
 // Content safety's check, the way an app uses it: ai.requireSafe on an
 // upload not yet claimed (read from the component's storage through
@@ -602,19 +602,18 @@ describe('the moderation policy', () => {
 describe('moderation providers', () => {
   /** Which providers a check asked, in order. */
   const asked: string[] = []
-  const globals = globalThis as Record<symbol, unknown>
   let fake: (provider: string, request: unknown) => unknown
 
   beforeEach(() => {
     asked.length = 0
-    fake = globals[TEST_MODERATION_PROVIDERS] as typeof fake
-    globals[TEST_MODERATION_PROVIDERS] = (provider: string, request: unknown) => {
+    fake = testDoubles().moderation as typeof fake
+    installTestDoubles({ moderation: (provider: string, request: unknown) => {
       asked.push(provider)
       return fake(provider, request)
-    }
+    } })
   })
   afterEach(() => {
-    globals[TEST_MODERATION_PROVIDERS] = fake
+    installTestDoubles({ moderation: fake })
   })
 
   test('checks an image with the image provider after the known-abuse match, and passes a clean one', async () => {

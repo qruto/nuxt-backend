@@ -4,7 +4,7 @@ import type * as Base from 'nuxt-convex-module/client'
 import * as base from '#backend-test-utils/base-client'
 import { provideMockOnCurrentApp } from './install.js'
 
-// What `backendTestAliases()` puts in place of `nuxt-convex-module/client`
+// What `backendVitest()` puts in place of `nuxt-convex-module/client`
 // (and `/vue`): the base module's own entry, every export of it, with each
 // composable that reads the client, the function tree or the auth state
 // first providing the mock on the calling component's app. The composables

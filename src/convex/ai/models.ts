@@ -2,6 +2,7 @@ import type { LanguageModelMiddleware } from 'ai'
 import { getServiceToken } from 'convex/server'
 import { backendError, getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
+import { testDoubles } from './doubles.js'
 import type { AiGateway, AiModel, InferenceRegion, MeteredModel, ModelStatus, SetupAiConfig } from './config.js'
 import { upstreamErrorOf } from './job-errors.js'
 import { MODEL_ID, routeKeyFor } from './model-id.js'
@@ -242,26 +243,6 @@ export function convexGatewayPossible(env: Env = runtimeEnv()): boolean {
 }
 
 /**
- * Where `nuxt-backend/test` leaves its answer for a `provider/model` id: a
- * function from an id to a model. Nothing else ever sets it, so a deployment
- * has none, and an id with no route is refused there. It is read off
- * `globalThis`, so a copy of this module a bundler loaded twice sees it too.
- */
-export const TEST_MODELS = Symbol.for('nuxt-backend.testModels')
-
-/** The same, for an embedding model's id (`ai.knowledge`). */
-export const TEST_EMBEDDING_MODELS = Symbol.for('nuxt-backend.testEmbeddingModels')
-
-/** The same, for an image model's id (`ctx.image()` in a job step). */
-export const TEST_IMAGE_MODELS = Symbol.for('nuxt-backend.testImageModels')
-
-/** The model a test installed for an id, when one did. */
-function testDouble(id: string): ModelObject | undefined {
-  const make = (globalThis as Record<symbol, unknown>)[TEST_MODELS]
-  return typeof make === 'function' ? (make as (id: string) => ModelObject)(id) : undefined
-}
-
-/**
  * Where an id goes through `gateways`, in order: the Vercel AI Gateway where
  * its key is set; the Convex AI Gateway where {@link convexGatewayPossible},
  * with the rest of the order as its fallback; past the last gateway, the
@@ -310,7 +291,7 @@ export function routeId<M>(id: string, env: Env, routing: ModelRouting, double: 
  */
 export function routeModel(model: AiModel, env: Env = runtimeEnv(), routing: ModelRouting = DEFAULT_ROUTING): ModelRoute {
   if (typeof model !== 'string') return { route: 'own', id: model.modelId, model }
-  return routeId(model, env, routing, testDouble)
+  return routeId(model, env, routing, id => testDoubles().model?.(id))
 }
 
 /** The `ModelStatus.route` each route reports. */

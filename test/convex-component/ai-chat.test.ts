@@ -13,6 +13,7 @@ import { setupAi } from '#hub/ai'
 import type { Billing } from 'nuxt-backend/billing'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { TEST_MODEL_USD, testEmbeddingModel, testModel } from '../../src/convex/ai/test-models'
+import { installTestDoubles, type TestDoubles, testDoubles } from '../../src/convex/ai/doubles'
 
 // ai.chat and ai.knowledge end to end, the way backend/chat.ts and
 // backend/knowledge.ts use them: a send reserves the reply's estimate in the
@@ -227,24 +228,22 @@ async function thread(user: { query: App['query'] }, threadId: string, refs = ch
   return [...(await user.query(refs.messages, { threadId, paginationOpts: firstPage })).page].reverse()
 }
 
-const TEST_MODELS = Symbol.for('nuxt-backend.testModels')
-const TEST_EMBEDDING_MODELS = Symbol.for('nuxt-backend.testEmbeddingModels')
-let original: unknown
+let original: TestDoubles['model']
 
 /** Run `body` with the mock embedding model's `doEmbed` wrapped: `wrap` gets each call and the mock's own. */
 async function withEmbedding(wrap: (options: Parameters<MockEmbeddingModelV4['doEmbed']>[0], doEmbed: MockEmbeddingModelV4['doEmbed']) => ReturnType<MockEmbeddingModelV4['doEmbed']>, body: () => Promise<void>) {
-  const previous = (globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS]
-  ;(globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS] = (id: string, dimension: number) => {
+  const previous = testDoubles().embedding
+  installTestDoubles({ embedding: (id: string, dimension: number) => {
     const model = testEmbeddingModel(id, dimension) as MockEmbeddingModelV4
     const doEmbed = model.doEmbed.bind(model)
     model.doEmbed = async options => wrap(options, doEmbed)
     return model
-  }
+  } })
   try {
     await body()
   }
   finally {
-    ;(globalThis as Record<symbol, unknown>)[TEST_EMBEDDING_MODELS] = previous
+    installTestDoubles({ embedding: previous })
   }
 }
 
@@ -252,11 +251,11 @@ beforeEach(() => {
   vi.useFakeTimers()
   provider.charges.length = 0
   managers.clear()
-  original = (globalThis as Record<symbol, unknown>)[TEST_MODELS]
+  original = testDoubles().model
 })
 
 afterEach(() => {
-  ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = original
+  installTestDoubles({ model: original })
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
@@ -290,7 +289,7 @@ describe('a chat the workspace pays for', () => {
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 100)
     const prompts: string[] = []
-    ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = (id: string) => {
+    installTestDoubles({ model: (id: string) => {
       const model = testModel(id) as unknown as MockLanguageModelV4
       const doStream = model.doStream.bind(model)
       model.doStream = async (options) => {
@@ -298,7 +297,7 @@ describe('a chat the workspace pays for', () => {
         return doStream(options)
       }
       return model
-    }
+    } })
 
     const threadId = await ada.mutation(chat.send, { text: 'A fox' })
     await drain(t)
@@ -320,7 +319,7 @@ describe('a chat the workspace pays for', () => {
     const finished = new Promise<void>((resolve) => {
       finish = resolve
     })
-    ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = (id: string) => new MockLanguageModelV4({
+    installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
       provider: 'test',
       modelId: id,
       doStream: async () => ({
@@ -337,7 +336,7 @@ describe('a chat the workspace pays for', () => {
           },
         }),
       }),
-    })
+    }) })
 
     const threadId = await ada.mutation(chat.send, { text: 'Tell me a story' })
     let reply: { text: string, status: string } | undefined
@@ -368,13 +367,13 @@ describe('a chat the workspace pays for', () => {
     await fund(t, ada.workspaceId!, 100)
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = (id: string) => new MockLanguageModelV4({
+    installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
       provider: 'test',
       modelId: id,
       doStream: async () => {
         throw new Error('503 Service Unavailable')
       },
-    })
+    }) })
 
     const threadId = await ada.mutation(chat.send, { text: 'Hello?' })
     await drain(t)
@@ -395,13 +394,13 @@ describe('a chat the workspace pays for', () => {
     await ada.mutation(library.add, { title: 'Notes', text: 'Some notes about foxes.' })
     await drain(t)
     const charged = provider.charges.length
-    ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = (id: string) => new MockLanguageModelV4({
+    installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
       provider: 'test',
       modelId: id,
       doStream: async () => {
         throw new Error('503 Service Unavailable')
       },
-    })
+    }) })
 
     const threadId = await ada.mutation(chat.send, { text: 'Anything about foxes?' })
     await drain(t)
@@ -418,15 +417,14 @@ describe('a chat the workspace pays for', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     await ada.mutation(library.add, { title: 'Notes', text: 'Some notes.' })
     await drain(t)
-    const embeddings = Symbol.for('nuxt-backend.testEmbeddingModels')
-    const previous = (globalThis as Record<symbol, unknown>)[embeddings]
-    ;(globalThis as Record<symbol, unknown>)[embeddings] = (id: string) => new MockEmbeddingModelV4({
+    const previous = testDoubles().embedding
+    installTestDoubles({ embedding: (id: string) => new MockEmbeddingModelV4({
       provider: 'test',
       modelId: id,
       doEmbed: async () => {
         throw new Error('The embedding model is down.')
       },
-    })
+    }) })
     try {
       const threadId = await ada.mutation(chat.send, { text: 'Anything in my notes?' })
       await drain(t)
@@ -436,7 +434,7 @@ describe('a chat the workspace pays for', () => {
       ])
     }
     finally {
-      ;(globalThis as Record<symbol, unknown>)[embeddings] = previous
+      installTestDoubles({ embedding: previous })
     }
     expect(await balanceOf(t, ada.workspaceId!)).toBe(99)
   })
@@ -500,7 +498,7 @@ describe('a chat that checks each message', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const prompts: string[] = []
-    ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = (id: string) => /llama-guard/.test(id)
+    installTestDoubles({ model: (id: string) => /llama-guard/.test(id)
       ? new MockLanguageModelV4({
           provider: 'test',
           modelId: id,
@@ -516,7 +514,7 @@ describe('a chat that checks each message', () => {
             prompts.push(JSON.stringify(options.prompt))
             return (testModel(id) as unknown as MockLanguageModelV4).doStream(options)
           },
-        })
+        }) })
 
     const threadId = await ada.mutation(checked.send, { text: 'Something BAD' })
     expect(await balanceOf(t, ada.workspaceId!)).toBe(95)
@@ -669,7 +667,7 @@ describe('knowledge search', () => {
     await ada.mutation(library.add, { title: 'Weather', text: 'In the strip it always rains on Tuesdays.' })
     await drain(t)
     const prompts: string[] = []
-    ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = (id: string) => {
+    installTestDoubles({ model: (id: string) => {
       const model = testModel(id) as unknown as MockLanguageModelV4
       const doStream = model.doStream.bind(model)
       model.doStream = async (options) => {
@@ -677,7 +675,7 @@ describe('knowledge search', () => {
         return doStream(options)
       }
       return model
-    }
+    } })
 
     await ada.mutation(chat.send, { text: 'When does it rain in the strip?' })
     await drain(t)
@@ -832,13 +830,13 @@ describe('what AI costs, per person', () => {
 
     await expect(ada.action(writing.summarize, { text: 'A fox', fail: true })).rejects.toThrow(/could not be saved/)
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
-    ;(globalThis as Record<symbol, unknown>)[TEST_MODELS] = (id: string) => new MockLanguageModelV4({
+    installTestDoubles({ model: (id: string) => new MockLanguageModelV4({
       provider: 'test',
       modelId: id,
       doStream: async () => {
         throw new Error('503 Service Unavailable')
       },
-    })
+    }) })
     await ada.mutation(chat.send, { text: 'Hello?' })
     await drain(t)
 

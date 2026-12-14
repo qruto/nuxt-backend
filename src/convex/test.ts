@@ -1,4 +1,15 @@
 /// <reference types="vite/client" />
+/**
+ * Test helpers for an app's Convex functions — `nuxt-backend/test`:
+ * {@link defineBackendTestApp}, your app in `convex-test` with the
+ * `backend` component and every component the scaffold mounts;
+ * {@link asUser}, a caller signed in as a real session leaves one; and the
+ * helpers around them for uploads, billing state, scheduled work and storage
+ * URLs. Add `backendVitest()` from `nuxt-backend/test-utils` to the Vitest
+ * project that runs them.
+ *
+ * @module
+ */
 import { convexTest, type TestConvex } from 'convex-test'
 import { actionGeneric, componentsGeneric, type FunctionReference, type GenericSchema, mutationGeneric, queryGeneric, type SchemaDefinition } from 'convex/server'
 import { v } from 'convex/values'
@@ -18,7 +29,11 @@ import schema from './components/backend/schema.js'
 import { installTestModels } from './ai/test-models.js'
 import { installTestModerationProviders } from './ai/test-moderation.js'
 
-const modules = import.meta.glob('./components/backend/**/*.ts')
+// The component's modules as this file finds them: the TypeScript sources
+// in this repository, the built JavaScript where the package is installed
+// (`nuxt-backend/test` is served from `dist/convex`). Never a declaration,
+// which convex-test would read as a module of its own.
+const modules = import.meta.glob(['./components/backend/**/*.{ts,js}', '!./components/backend/**/*.d.ts'])
 
 /** The module the test kit adds to the `backend` component: an upload into its storage, as an upload URL leaves one. */
 const TEST_KIT_MODULE = './components/backend/testKit.ts'
@@ -836,4 +851,8 @@ export { TEST_UNSAFE_CODE } from './ai/test-models.js'
 
 export { stubBillingProvider, type StubBillingProviderOptions, type TestBillingProvider, type TestUsageEvent } from './billing/test-billing.js'
 
-export default { register, schema, modules }
+// Typed by name, so the built declaration reads the schema's type from its
+// own file rather than writing all of it out again here.
+const kit: { register: typeof register, schema: typeof schema, modules: typeof modules } = { register, schema, modules }
+
+export default kit

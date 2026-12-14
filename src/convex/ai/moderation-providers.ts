@@ -1,4 +1,5 @@
 import { backendError } from '../core/errors.js'
+import { testDoubles } from './doubles.js'
 import { type CategoryScore, combineReadings, type ModerationCategory, type ProviderReading } from './moderation-taxonomy.js'
 
 // The moderation providers `setupAi({ moderation })` takes beside its text
@@ -63,13 +64,6 @@ export interface KnownAbuseProvider {
   match: (image: ModerationImage, env: ProviderEnv) => Promise<{ matched: boolean, code?: string }>
 }
 
-/**
- * Where `nuxt-backend/test` leaves its fake of every provider: a function
- * from a provider id and its request to the provider's answer, as JSON. A
- * deployment never sets it.
- */
-export const TEST_MODERATION_PROVIDERS = Symbol.for('nuxt-backend.testModerationProviders')
-
 /** A provider's request, as an adapter sends it and the test kit's fake reads it. */
 export interface ProviderRequest {
   url: string
@@ -90,8 +84,8 @@ export function providerRefused(provider: string, why: string): Error {
  * `provider_refused`, never thrown as it is.
  */
 async function send(provider: string, request: ProviderRequest): Promise<unknown> {
-  const fake = (globalThis as Record<symbol, unknown>)[TEST_MODERATION_PROVIDERS]
-  if (typeof fake === 'function') return (fake as (provider: string, request: ProviderRequest) => unknown)(provider, request)
+  const fake = testDoubles().moderation
+  if (fake) return fake(provider, request)
   const raw = request.body instanceof Uint8Array
   let response: Response
   try {

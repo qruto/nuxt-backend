@@ -98,7 +98,7 @@
     // UI registry (src/ui/registry.ts) names: the tokens, the shared rules and
     // one stylesheet per component and part.
     "src/runtime/*/components/**/*.css",
-    // backendTestAliases() (nuxt-backend/test-utils) names them by path, as
+    // backendVitest() (nuxt-backend/test-utils) names them by path, as
     // the Vite alias targets that stand in for the base module's client entry
     // and the Better Auth client.
     "src/runtime/test-utils/client.ts",

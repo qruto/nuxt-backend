@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config'
 import { defineVitestProject } from '@nuxt/test-utils/config'
 import { scaffoldBackend } from './test/helpers/scaffold-backend.ts'
 import { testAliases } from './test/aliases.ts'
-import { backendTestAliases } from './src/runtime/test-utils/aliases.ts'
+import { backendVitest } from './src/runtime/test-utils/vitest.ts'
 
 const nuxtImportsTestAlias = fileURLToPath(new URL('./test/helpers/nuxt-imports.ts', import.meta.url))
 // `nuxt/server` for the server runtime the unit tests run: the real one needs a built server.
@@ -140,15 +140,12 @@ export default defineConfig({
       }),
       await defineVitestProject({
         // Tests written the way an app writes them, against the published
-        // test helpers (nuxt-backend/test-utils): the aliases put the mock in
+        // test helpers (nuxt-backend/test-utils): the preset puts the mock in
         // place of the base module's client and session for every file here,
         // so none of them mocks a module. The real client's tests stay in the
-        // `nuxt` project above, which has no aliases.
+        // `nuxt` project above, which has no preset.
         tsconfig: 'tsconfig.json',
-        plugins: [testAliases()],
-        resolve: {
-          alias: backendTestAliases(),
-        },
+        plugins: [testAliases(), backendVitest()],
         test: {
           name: 'app',
           include: ['test/app/**/*.{test,spec}.ts'],
