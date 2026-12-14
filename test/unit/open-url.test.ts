@@ -168,6 +168,8 @@ describe('the one opener', () => {
     const runtime = fileURLToPath(new URL('../../src/runtime/', import.meta.url))
     const opens = /\bwindow\.open\(|\blocation\.(?:href\s*=(?!=)|assign\(|replace\()/
     const found = globSync('**/*.{ts,vue}', { cwd: runtime })
+      // POSIX separators, so the exclusions read the same on Windows.
+      .map(file => file.replaceAll('\\', '/'))
       .filter(file => !file.endsWith('core/utils/open-url.ts') && !file.startsWith('server/'))
       .filter(file => opens.test(readFileSync(runtime + file, 'utf8')))
     expect(found).toEqual([])
