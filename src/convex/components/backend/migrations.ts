@@ -129,6 +129,8 @@ export const experimentExposures = migrations.define({
 
 export const exposureEvents = migrations.define({
   table: 'auditEvents',
+  // Walks the exposures only, not the whole trail.
+  customRange: q => q.withIndex('type_entityId', r => r.eq('type', 'experiment.exposed')),
   migrateOne: async (ctx, row) => {
     if (row.type === 'experiment.exposed') await ctx.db.delete('auditEvents', row._id)
   },

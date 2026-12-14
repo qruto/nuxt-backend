@@ -80,6 +80,9 @@ describe('0.6\'s experiments', () => {
     // The experiment's counts go; the funnel's stay.
     expect(await sum('experiment:pricingHeadline')).toBe(0)
     expect(await sum('signup')).toBe(1)
+    // The trail's migration walks the exposures only, not the whole trail.
+    const migrated = await t.query(internal.migrations.status, {})
+    expect(migrated.find(migration => migration.name === 'exposureEvents')).toMatchObject({ state: 'done', processed: 1 })
   })
 
   test('stay out of the person\'s own activity until then, and in the administrators\' trail', async () => {
@@ -107,5 +110,11 @@ describe('0.6\'s experiments', () => {
 
   test.each(['variants', 'weights', 'goal', 'guardrails', 'discounts'])('are refused in a flag\'s definition: `%s`', (field) => {
     expect(() => defineFlags({ headline: { default: false, description: 'A headline.', [field]: [] } as never })).toThrow(new RegExp(`declares \`${field}\`: A/B experiments were removed in 0\\.7\\.0`))
+  })
+
+  test('are refused all at once, with the reads that replace them', () => {
+    const experiment = { default: false, description: 'A headline.', variants: ['plans', 'strip'], goal: 'billing.subscription_created', guardrails: [] }
+    expect(() => defineFlags({ headline: experiment as never })).toThrow('`headline` declares `variants`, `goal` and `guardrails`: A/B experiments were removed in 0.7.0')
+    expect(() => defineFlags({ headline: experiment as never })).toThrow('read the flag with `useFlag(key)` in the app or `flags.isEnabled(ctx, key)` on the server.')
   })
 })

@@ -160,8 +160,11 @@ function definitionProblem(definition: FlagDefinition): string | null {
   if (typeof definition?.default !== 'boolean') return 'needs a `default`, true or false'
   if (typeof definition.description !== 'string' || !definition.description.trim()) return 'needs a `description`: the admin console shows it'
   if (definition.by !== undefined && definition.by !== 'user' && definition.by !== 'workspace') return 'rolls out `by` `user` or `workspace`'
-  const cut = EXPERIMENT_FIELDS.find(field => Object.hasOwn(definition, field))
-  return cut ? `declares \`${cut}\`: A/B experiments were removed in 0.7.0, so a flag takes \`default\`, \`description\` and \`by\` only. Ship the variant you chose, or keep a plain flag read with \`useFlag(key)\`` : null
+  const cut = EXPERIMENT_FIELDS.filter(field => Object.hasOwn(definition, field))
+  if (!cut.length) return null
+  const fields = cut.map(field => `\`${field}\``)
+  const named = fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields.at(-1)}` : fields[0]
+  return `declares ${named}: A/B experiments were removed in 0.7.0, so a flag takes \`default\`, \`description\` and \`by\` only. Ship the variant you chose, and read the flag with \`useFlag(key)\` in the app or \`flags.isEnabled(ctx, key)\` on the server`
 }
 
 /**

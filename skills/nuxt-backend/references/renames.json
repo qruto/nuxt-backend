@@ -448,7 +448,7 @@
         "backend/**/*.ts",
         "convex/**/*.ts"
       ],
-      "match": "^\\s*(?:variants|weights|goal|guardrails|discounts):",
+      "match": "\\bvariants\\s*:\\s*\\[",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
     },
     {

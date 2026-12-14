@@ -101,6 +101,19 @@ describe('the client field renames', () => {
       finds: [sfc('const report = useReportForm(() => ({ kind: \'strip\', id }))', '<p v-if="!report.signedIn.value" />')],
       skips: [sfc('const form = useContactForm()', '<p v-if="form.signedIn.value" />')],
     },
+    // An experiment always declared `variants`, so the match reads that key
+    // alone: `goal` and `discounts` are words the billing catalog uses too.
+    'FlagDefinition.variants': {
+      finds: [
+        'import { defineFlags } from \'nuxt-backend/access\'\n\nexport const flags = defineFlags({\n  pricing: { default: false, variants: [\'control\', \'annual\'] },\n})',
+        'export const flags = defineFlags({\n  pricing: {\n    default: false,\n    variants  :  [\n      \'control\',\n    ],\n  },\n})',
+      ],
+      skips: [
+        'export const flags = defineFlags({\n  beta: { default: false, description: \'The new editor\' },\n})',
+        'export const catalog = defineCatalog({\n  pro: { goal: \'upgrade\', discounts: { yearly: \'SAVE20\' } },\n})',
+        'const variants = [\'a\', \'b\']',
+      ],
+    },
     'useWaitlist().signedIn': {
       finds: [
         sfc('const { signedIn, join } = useWaitlist()', '<p v-if="signedIn.value" />'),

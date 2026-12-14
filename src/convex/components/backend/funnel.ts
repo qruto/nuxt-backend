@@ -461,6 +461,10 @@ export const report = query({
  * 0.8.
  */
 export async function clearExperimentCounts(ctx: MutationCtx, key: string): Promise<void> {
+  // The aggregate's `clear` deletes the namespace's counts but leaves one
+  // empty tree behind for it: a root node per experiment, which sums to 0 and
+  // which `paginateNamespaces` still lists. The component has no call that
+  // drops a namespace whole.
   await counts.clear(ctx, { namespace: `experiment:${key}` })
 }
 
