@@ -46,7 +46,7 @@ const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAA
 const own = {
   // The app's metered action: spends the workspace's credits.
   [`${SCAFFOLD}ai.ts`]: async () => ({
-    transform: (await scaffoldBackend()).ai.meteredAction({ meter: 'credits', args: { prompt: v.string() }, handler: async (_ctx, { prompt }) => ({ echo: prompt.toUpperCase() }) }),
+    transform: (await scaffoldBackend()).ai.meteredAction({ meter: 'credits', args: { prompt: v.string() }, returns: v.object({ echo: v.string() }), handler: async (_ctx, { prompt }) => ({ echo: prompt.toUpperCase() }) }),
   }),
   // A strip, a file, a waitlist entry past its code.
   [`${SCAFFOLD}probe.ts`]: async () => {

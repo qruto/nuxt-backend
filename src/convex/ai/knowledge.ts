@@ -1,16 +1,12 @@
 import {
-  actionGeneric,
   createFunctionHandle,
   type FunctionReference,
   type GenericActionCtx,
   type GenericDataModel,
   type GenericMutationCtx,
   type GenericQueryCtx,
-  internalActionGeneric,
   makeFunctionReference,
-  mutationGeneric,
   paginationOptsValidator,
-  queryGeneric,
   type RegisteredAction,
   type RegisteredMutation,
   type RegisteredQuery,
@@ -25,6 +21,7 @@ import type { AiMetering } from './metering.js'
 import { type ModelCall, modelRefusal, refusalRouting } from './models.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
+import { vKnowledgeDocumentPage, vKnowledgeSearch } from './validators.js'
 
 // Knowledge search on Convex's RAG component (`ai.knowledge`): the component
 // splits each document into passages, embeds them and runs the vector
@@ -236,7 +233,7 @@ async function uploadText(ctx: ActionCtx, storage: StorageRefs, storageId: strin
 
 /** Build `ai.knowledge`. */
 export function createKnowledge(context: AiContext, metering: AiMetering, ragComponent: unknown, storage: StorageRefs) {
-  const { billing, recordCost, routing } = context
+  const { billing, recordCost, routing, fn } = context
   const { prepare, closeSpend, releaseMetered, armRelease } = metering
   const rows = context.requests as unknown as DocumentRefs
   const ragRefs = ragComponent as RagRefs
@@ -335,8 +332,11 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       removeNamespace: await createFunctionHandle(ragRefs.namespaces.deleteNamespaceSync),
     })
 
-    const documents = queryGeneric({
+    // The workspace's library, read where a visit reads it too; adding, searching and removing spend or change it, and are the person's own.
+    const documents = fn.query('knowledge.documents', {
+      policy: { access: 'user' },
       args: { paginationOpts: paginationOptsValidator },
+      returns: vKnowledgeDocumentPage,
       handler: async (ctx, { paginationOpts }) => {
         const caller = await entityFor(ctx, 'read')
         if (!caller) return { page: [], isDone: true, continueCursor: '' }
@@ -345,8 +345,12 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       },
     })
 
-    const add = mutationGeneric({
+    const add = fn.mutation('knowledge.add', {
+      policy: { access: 'user', sensitive: true },
+      // It spends its own named limit (`ai` by default) before anything is counted, not `write`.
+      limit: false,
       args: { title: v.string(), text: v.optional(v.string()), storageId: v.optional(v.string()), key: v.optional(v.string()) },
+      returns: v.string(),
       handler: async (ctx, args): Promise<string> => {
         const title = requireTitle(args.title)
         if ((args.text === undefined) === (args.storageId === undefined)) throw backendError('invalid_input', { field: 'text' }, '[nuxt-backend] Add a document from `text` or from an upload\'s `storageId`, one of them.')
@@ -371,11 +375,12 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       },
     })
 
-    const embed = internalActionGeneric({
+    const embed = fn.action('knowledge.embed', {
+      policy: { access: 'internal' },
       args: { documentId: v.string(), text: v.optional(v.string()), storageId: v.optional(v.string()), reservation: v.any(), usage: v.any() },
+      returns: v.null(),
       handler: async (ctx, args): Promise<null> => {
-        const reservation = args.reservation as SpendReservation
-        const usage = args.usage as MeteredUsage
+        const { reservation, usage } = args as { reservation: SpendReservation, usage: MeteredUsage }
         const metered = definition.meter !== false
         const row = await ctx.runQuery(rows.getDocument, { documentId: args.documentId })
         const fail = async (why: string) => {
@@ -419,8 +424,12 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       }))
     }
 
-    const search = actionGeneric({
+    const search = fn.action('knowledge.search', {
+      policy: { access: 'user', sensitive: true },
+      // It spends its own named limit (`ai` by default) before anything is counted, not `write`.
+      limit: false,
       args: { query: v.string(), limit: v.optional(v.number()) },
+      returns: vKnowledgeSearch,
       handler: async (ctx, args): Promise<{ passages: KnowledgePassage[] }> => {
         const query = args.query.trim()
         if (!query) throw backendError('invalid_input', { field: 'query' }, '[nuxt-backend] Search for something.')
@@ -448,8 +457,10 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       },
     })
 
-    const remove = mutationGeneric({
+    const remove = fn.mutation('knowledge.remove', {
+      policy: { access: 'user', sensitive: true },
       args: { documentId: v.string() },
+      returns: v.null(),
       handler: async (ctx, { documentId }): Promise<null> => {
         const caller = (await entityFor(ctx, 'write'))!
         const row = await ctx.runQuery(rows.getDocument, { documentId })

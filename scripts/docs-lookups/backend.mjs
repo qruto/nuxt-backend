@@ -170,7 +170,7 @@ export function deploymentRoutesTable() {
     ...rows,
     [code(UNSUBSCRIBE_ROUTE), 'GET, POST', 'A mail client\'s one-click unsubscribe (RFC 8058), from the `List-Unsubscribe` header of every email sent under a topic', 'A token signed under `AUTH_SECRET`: `GET` sends the reader to the unsubscribe page, `POST` unsubscribes at once; mounted with the email events route', 'fixed'],
     [code('/storage/<id>'), 'GET', 'Whoever holds a URL `storage.signedUrl` minted', 'A signature under the app\'s secret that expires (an hour by default, seven days at most); mounted with the `storage` key', 'fixed'],
-    [code(DEFAULT_HEALTH_PATH), 'GET', `The app's ${code(HEALTH_ROUTE)}, or an uptime check`, 'Public: each capability\'s state only; the detail for a session of `adminRoles`, or on a deployment named `development`', 'fixed'],
+    [code(DEFAULT_HEALTH_PATH), 'GET', `The app's ${code(HEALTH_ROUTE)}, or an uptime check`, 'Public: each capability\'s state only; the detail for an administrator\'s session (`admin.adminRoles`, `admin.adminUserIds`), or on a deployment named `development`', 'fixed'],
   ])
 }
 

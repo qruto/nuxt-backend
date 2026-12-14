@@ -52,7 +52,7 @@ export function setupAi(components: AiComponents, config: SetupAiConfig): Ai {
     await context.moderation.requireSafe(ctx, input, about)
   }
 
-  const ai: Ai = { meteredAction, stream, httpHandler, corsOrigin, modelStatus, chat, knowledge, provenanceOf, moderate, requireSafe, api: costsApi(components) }
+  const ai: Ai = { meteredAction, stream, httpHandler, corsOrigin, modelStatus, chat, knowledge, provenanceOf, moderate, requireSafe, api: costsApi(components, context.administrators) }
   AI_CONTEXTS.set(ai, context)
   return ai
 }

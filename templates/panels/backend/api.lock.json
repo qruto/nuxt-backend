@@ -24,7 +24,7 @@
     "declineWaitlist": "mutation 3701365d8cd2bb26 53743f801c8480e1 admin+recentSignIn",
     "dismissActivation": "mutation 5151b7eb8536aa97 bcde375ebd4cbacf user+sensitive",
     "dismissAnnouncement": "mutation 8b114161049d5d20 bcde375ebd4cbacf user+sensitive",
-    "enableShareLink": "mutation 9e3d423606adeb8f 43c33bdc77c2c013 user",
+    "enableShareLink": "mutation 9e3d423606adeb8f 43c33bdc77c2c013 user+sensitive",
     "endAnnouncement": "mutation 8b114161049d5d20 34a27f26c0f51de8 admin+recentSignIn",
     "exportAccountData": "action 5151b7eb8536aa97 971943ca9fb0f300 user+sensitive",
     "exposeExperiment": "mutation e00eac8d754dbc28 747b30d1f4904d56 public",

@@ -13,6 +13,8 @@ export * from 'nuxt-backend/api'
 
 export const backend = defineBackend({
   ...config,
+  // One list of administrators for every domain: an `operator` reads each console.
+  admin: { adminRoles: ['admin', 'operator'] },
   flags: {
     betaNotes: { default: false, description: 'Notes shared with a workspace.' },
   },

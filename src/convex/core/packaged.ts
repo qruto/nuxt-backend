@@ -81,7 +81,8 @@ export interface PackagedDefinition<K extends Kind, Ctx, A extends ArgsValidator
   /**
    * `false` for a write that spends no `write`: the account's defence and
    * its ways out (signing a device out, withdrawing a consent, an export with
-   * its own cap), which a stolen session draining the bucket must not block.
+   * its own cap), which a stolen session draining the bucket must not block,
+   * and a metered AI call, which spends its own named limit instead.
    * A test of the arguments for a write that is a way out only one way: it
    * spends `write` when the test answers `true` (joining a topic), and
    * nothing otherwise (leaving it).

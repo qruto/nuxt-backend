@@ -1,4 +1,4 @@
-import { actionGeneric, httpActionGeneric, queryGeneric, type GenericActionCtx, type GenericDataModel } from 'convex/server'
+import { httpActionGeneric, type GenericActionCtx, type GenericDataModel } from 'convex/server'
 import { v, type PropertyValidators } from 'convex/values'
 import type { StreamId } from '@convex-dev/persistent-text-streaming'
 import type { SpendReservation } from '../billing/index.js'
@@ -8,6 +8,7 @@ import type { AiMetering } from './metering.js'
 import { failedRun, type ModelCall } from './models.js'
 import { finalizeCost } from './pricing.js'
 import { logBackend } from '../core/log.js'
+import { vStreamBody } from './validators.js'
 
 /**
  * Metered, persisted token streams: `start` reserves the credits, creates the
@@ -15,7 +16,7 @@ import { logBackend } from '../core/log.js'
  * handler, then settles a delivered stream or releases an interrupted one.
  */
 export function createStreams(
-  { pts, requests, corsOrigin, streamRegistry, recordCost }: AiContext,
+  { pts, requests, corsOrigin, streamRegistry, recordCost, fn }: AiContext,
   { prepareCall, closeSpend, releaseMetered, armRelease, checkDefinition, modelPicker }: AiMetering,
 ): Pick<Ai, 'stream' | 'httpHandler'> {
   const stream: Ai['stream'] = (definition) => {
@@ -25,8 +26,13 @@ export function createStreams(
     }
     streamRegistry.set(definition.name, definition as unknown as MeteredStreamConfig<PropertyValidators, unknown>)
 
-    const start = actionGeneric({
+    // Starting one spends the caller's credits, so it is theirs alone: a visit is refused.
+    const start = fn.action('stream.start', {
+      policy: { access: 'user', sensitive: true },
+      // It spends its own named limit (`ai` by default) before anything is counted, not `write`.
+      limit: false,
       args: definition.args,
+      returns: v.object({ streamId: v.string() }),
       handler: (async (ctx: GenericActionCtx<GenericDataModel>, args: Record<string, unknown>) => {
         const { cost, usage, reservation } = await prepareCall(ctx, definition, args)
         const streamId = await pts.createStream(ctx as never)
@@ -49,8 +55,11 @@ export function createStreams(
       }) as never,
     })
 
-    const body = queryGeneric({
+    // The unguessable stream id is the capability: `start` handed it to its caller.
+    const body = fn.query('stream.body', {
+      policy: { access: 'public' },
       args: { streamId: v.string() },
+      returns: vStreamBody,
       handler: async (ctx, { streamId }) => {
         return pts.getStreamBody(ctx as never, streamId as StreamId)
       },

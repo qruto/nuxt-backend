@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { computed, provide, ref } from 'vue'
 import { makeFunctionReference } from 'convex/server'
 import { ConvexError } from 'convex/values'
 import type { OptimisticLocalStore } from 'convex/browser'
-import { ConvexVueClient } from 'nuxt-convex-module/client'
+import { ConvexAuthStateKey, ConvexVueClient } from 'nuxt-convex-module/client'
 import { mountWithConvex } from '../helpers/vue_test_utils'
 import { silentConnectLogger } from '../helpers/silent-logger'
 import { type ChatApiRefs, useChat } from '../../src/runtime/ai/composables/use-chat'
@@ -22,6 +22,11 @@ const api = refs as unknown as ChatApiRefs
 const seedRef = makeFunctionReference<'mutation'>('seed:default')
 
 let client: ConvexVueClient
+
+/** Mount useChat with a session, or without one: `signedIn: false` provides a signed-out state, `null` none at all. */
+function mount<T>(composable: () => T, signedIn: boolean | null = true) {
+  return mountWithConvex(client, composable, signedIn === null ? {} : { provide: () => provide(ConvexAuthStateKey, { isAuthenticated: computed(() => signedIn), isLoading: computed(() => false) } as never) })
+}
 
 function seed(setup: (store: OptimisticLocalStore) => void) {
   void client.mutation(seedRef, {}, { optimisticUpdate: setup })
@@ -49,7 +54,7 @@ describe('useChat', () => {
         { id: 'm2', role: 'assistant', text: 'Once upon', status: 'streaming' },
       ))
     })
-    const { result } = await mountWithConvex(client, () => useChat(api, { threadId: 't1' }))
+    const { result } = await mount(() => useChat(api, { threadId: 't1' }))
     await flushPromises()
 
     expect(result.threads.value).toEqual([{ id: 't1', title: 'A fox', updatedAt: 1 }])
@@ -58,9 +63,21 @@ describe('useChat', () => {
     expect(result.error.value).toBeNull()
   })
 
+  it('reads no threads and no messages signed out, or with no auth state at all', async () => {
+    const watched = vi.spyOn(client, 'watchQuery')
+    for (const signedIn of [false, null]) {
+      const { result } = await mount(() => useChat(api, { threadId: 't1' }), signedIn)
+      await flushPromises()
+      expect(result.threads.value).toEqual([])
+      expect(result.messages.value).toEqual([])
+      expect(result.error.value).toBeNull()
+    }
+    expect(watched).not.toHaveBeenCalled()
+  })
+
   it('starts a thread on the first send, and opens it', async () => {
     const mutation = vi.spyOn(client, 'mutation').mockResolvedValue('t9')
-    const { result } = await mountWithConvex(client, () => useChat(api))
+    const { result } = await mount(() => useChat(api))
 
     expect(result.threadId.value).toBeUndefined()
     expect(await result.send('Hello')).toBe('t9')
@@ -77,7 +94,7 @@ describe('useChat', () => {
   it('rejects a refused send with what the server threw, and shows it in error', async () => {
     const refusal = new ConvexError({ code: 'insufficient_credits', meter: 'credits', balance: 5, need: 20 })
     vi.spyOn(client, 'mutation').mockRejectedValue(refusal)
-    const { result } = await mountWithConvex(client, () => useChat(api))
+    const { result } = await mount(() => useChat(api))
 
     await expect(result.send('Too dear')).rejects.toBe(refusal)
     expect(result.status.value).toBe('error')
@@ -89,7 +106,7 @@ describe('useChat', () => {
       { id: 'm1', role: 'user', text: 'Hello?', status: 'done' },
       { id: 'm2', role: 'assistant', text: '', status: 'failed' },
     )))
-    const { result } = await mountWithConvex(client, () => useChat(api, { threadId: 't1' }))
+    const { result } = await mount(() => useChat(api, { threadId: 't1' }))
     await flushPromises()
 
     expect(result.status.value).toBe('error')
@@ -99,7 +116,7 @@ describe('useChat', () => {
   it('follows the thread a getter names, and loads older messages on demand', async () => {
     seed(store => store.setQuery(refs.messages, firstPage('t2'), { page: [{ id: 'm3', role: 'user', text: 'Newest', status: 'done' }], isDone: false, continueCursor: 'c' }))
     const open = ref<string | undefined>('t1')
-    const { result } = await mountWithConvex(client, () => useChat(api, { threadId: () => open.value }))
+    const { result } = await mount(() => useChat(api, { threadId: () => open.value }))
 
     open.value = 't2'
     await flushPromises()
@@ -120,7 +137,7 @@ describe('useChat', () => {
 
   it('removes a thread, closing it when it was open', async () => {
     const mutation = vi.spyOn(client, 'mutation').mockResolvedValue(null)
-    const { result } = await mountWithConvex(client, () => useChat(api, { threadId: 't1' }))
+    const { result } = await mount(() => useChat(api, { threadId: 't1' }))
 
     await result.remove('t1')
     expect(mutation).toHaveBeenCalledWith(api.remove, { threadId: 't1' }, expect.anything())

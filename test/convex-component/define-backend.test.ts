@@ -212,6 +212,18 @@ describe('the app\'s builders', () => {
     expect(await t.run(async ctx => ctx.db.get(id))).toMatchObject({ authorId: ada.userId, workspaceId: ada.workspaceId })
   })
 
+  test('`admin.adminRoles` names the administrators of every domain and of the app\'s own `admin`', async () => {
+    const operator = await asUser(t, { role: 'operator' })
+    const page = { paginationOpts: { numItems: 10, cursor: null } }
+    expect(await operator.query(api.backend.listAllActivity, page)).toMatchObject({ page: expect.any(Array) })
+    expect(await operator.query(api.backend.listFlags, {})).toEqual(expect.any(Array))
+    expect(await operator.query(api.backend.getWebhookDeliveries, { limit: 10 })).toEqual(expect.anything())
+    expect(await operator.query(api.backend.getSuppressions, page)).toMatchObject({ page: expect.any(Array) })
+    expect(await operator.query(api.notes.countAllNotes, {})).toBe(0)
+    const ada = await asUser(t)
+    expect(await refusal(ada.query(api.backend.listAllActivity, page))).toMatchObject({ code: 'forbidden' })
+  })
+
   test('`admin` asks for the role', async () => {
     const ada = await asUser(t)
     await ada.mutation(api.notes.addNote, { body: 'One' })

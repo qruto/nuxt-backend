@@ -103,7 +103,6 @@
     "src/convex/auth/admin/index.ts:SetupAdminOptions",
     "src/convex/auth/admin/webhooks.ts:Webhooks",
     "src/convex/auth/index.ts:setupAuth",
-    "src/convex/auth/types.ts:SetupAuthOptions",
     "src/convex/core/functions.ts:createFunctions",
     "src/convex/core/retention.ts:RetentionArgs",
     "src/convex/core/retention.ts:RetentionResult",

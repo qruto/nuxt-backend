@@ -7,6 +7,7 @@ import { DORMANT_ROUTES, isDormant } from './dormant.js'
 import { SIGNED_URL_PATH } from '../data/files.js'
 import { UNSUBSCRIBE_ROUTE } from '../email/preferences/index.js'
 import { healthRoute } from './health.js'
+import type { Administrators } from './policy.js'
 
 /**
  * One call to mount every inbound route the backend handles on your Convex
@@ -86,11 +87,11 @@ export interface RegisterBackendRoutesOptions {
   /** Route for the AI stream endpoint. Default `/ai/stream`. */
   aiPath?: string
   /**
-   * The roles that count as admin for the backend's health: a session whose
-   * account holds one reads the detail (each layer's reason, the env it
-   * lacks). Default `['admin']`, as `createFunctions` takes them.
+   * Who reads the backend health's detail (each layer's reason, the env it
+   * lacks): the administrators `defineBackend`'s `admin` key names. Default
+   * the `admin` role, nobody by id.
    */
-  adminRoles?: readonly string[]
+  administrators?: Administrators
 }
 
 /**
@@ -161,7 +162,7 @@ export function registerBackendRoutes(http: HttpRouter, options: RegisterBackend
     }
   }
   // The app's /api/backend/health asks it; an uptime check may too.
-  http.route({ path: DEFAULT_HEALTH_PATH, method: 'GET', handler: healthRoute(auth.authComponent, options.adminRoles) })
+  http.route({ path: DEFAULT_HEALTH_PATH, method: 'GET', handler: healthRoute(auth.authComponent, options.administrators) })
 
   // Expiring private file URLs (storage.signedUrl), when the app keeps files.
   if (options.storage?.fileRoute) {

@@ -57,7 +57,7 @@ export interface QueueOverview {
 
 /** The queue functions re-exported from your `backend/jobs.ts`. */
 export interface JobQueueApiRefs {
-  getQueue?: FunctionReference<'query', 'public', Record<string, never>, QueueOverview | null>
+  getQueue?: FunctionReference<'query', 'public', Record<string, never>, QueueOverview>
   listJobs?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null }, deadLetters?: boolean }, { page: AdminJobView[], isDone: boolean, continueCursor: string }>
   setQueue?: FunctionReference<'mutation', 'public', QueueChange & Record<string, unknown>, null>
   cancelJob?: FunctionReference<'mutation', 'public', { jobId: string, refund?: boolean }, null>
@@ -73,8 +73,8 @@ export interface UseJobQueueOptions {
 }
 
 export interface UseJobQueueReturn {
-  /** The queue, its tiers and its models; `null` for anyone but an administrator, `undefined` while it loads. */
-  queue: ComputedRef<QueueOverview | null | undefined>
+  /** The queue, its tiers and its models; `undefined` while it loads, and for anyone but an administrator, whose refusal (`forbidden`) is in `error`. */
+  queue: ComputedRef<QueueOverview | undefined>
   /** The page of jobs in view, newest first. */
   jobs: ComputedRef<AdminJobView[]>
   /** Show the dead letters only. */

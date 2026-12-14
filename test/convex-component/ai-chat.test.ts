@@ -109,6 +109,7 @@ const summarize = ai.meteredAction({
   meter: 'credits',
   cost: { estimate: 20, creditsPerUsd: 1000, round: 'up', minimum: 1 },
   args: { text: v.string(), fail: v.optional(v.boolean()) },
+  returns: v.string(),
   handler: async (ctx, { text, fail }) => {
     const { text: summary } = await generateText({ model: ctx.model(), prompt: text })
     // The model answered, and was paid for, before the run failed.

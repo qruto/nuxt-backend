@@ -670,7 +670,7 @@ describe('reading jobs', () => {
     await fund(t, ada.workspaceId!, 100)
     const { jobId } = await ada.mutation(ref.create, { idea: 'Mine', panels: 1 })
     expect(await loner.query(ref.getJob, { jobId })).toBeNull()
-    expect(await ada.query(ref.listJobs, { paginationOpts: firstPage })).toEqual({ page: [], isDone: true, continueCursor: '' })
+    expect(await refusal(ada.query(ref.listJobs, { paginationOpts: firstPage }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
   })
 })
 

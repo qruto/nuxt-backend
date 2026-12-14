@@ -1,9 +1,9 @@
 import { customAction, customCtx, customMutation, customQuery, type CustomBuilder, type CustomCtx, type Registration } from 'convex-helpers/server/customFunctions'
 import type { ActionBuilder, ArgsArrayForOptionalValidator, ArgsArrayToObject, DefaultArgsForOptionalValidator, FunctionVisibility, GenericDataModel, MutationBuilder, QueryBuilder, ReturnValueForOptionalValidator } from 'convex/server'
 import type { GenericValidator, PropertyValidators } from 'convex/values'
-import { refuseStaleSignIn } from './policy.js'
+import { type Administrators, isAdministrator, refuseStaleSignIn } from './policy.js'
 import { type AuthorizationComponents, type AuthorizationCtx, type AuthorizationUser, type CallerRule, createAuthorization, defineSetUserRole } from './authorization.js'
-import { RECENT_SIGN_IN_TTL } from './constants.js'
+import { DEFAULT_ADMIN_ROLES, RECENT_SIGN_IN_TTL } from './constants.js'
 import { packagedBuilders } from './packaged.js'
 import { backendError } from './errors.js'
 import { logBackend } from './log.js'
@@ -214,8 +214,8 @@ export interface CreateFunctionsOptions {
   limits?: Partial<Record<'authed' | 'workspace' | 'admin', string>>
   /** Every limit the rate limiter defines: a function's `limit` must name one, checked when it is defined. */
   limitNames?: readonly string[]
-  /** App-wide roles that pass the `admin` tier. Default `['admin']`. */
-  adminRoles?: string[]
+  /** Who passes the `admin` tier: the app-wide roles and the accounts named by id. Default the `admin` role, nobody by id. */
+  administrators?: Administrators
 }
 
 type Builders<DM extends GenericDataModel> = {
@@ -278,7 +278,7 @@ export function createFunctions<DM extends GenericDataModel>(
     throw new TypeError('[nuxt-backend] createFunctions takes your generated components: createFunctions({ query, mutation, action }, { components }), with components from ./_generated/api.')
   }
   const authorization = createAuthorization(options.components)
-  const adminRoles = options.adminRoles ?? ['admin']
+  const administrators: Administrators = options.administrators ?? { roles: DEFAULT_ADMIN_ROLES, userIds: [] }
   const known = options.limitNames ? new Set(options.limitNames) : undefined
   for (const [tierName, limit] of Object.entries(options.limits ?? {})) {
     if (known && limit && !known.has(limit)) throw new TypeError(`[nuxt-backend] createFunctions: limits.${tierName} names ${JSON.stringify(limit)}, which the rate limiter does not define.`)
@@ -341,7 +341,8 @@ export function createFunctions<DM extends GenericDataModel>(
       return { user, workspace: workspace satisfies FunctionWorkspace }
     }),
     /**
-     * App-wide admin (`adminRoles`, read fresh), in person: injects
+     * An administrator (an admin role, read fresh, or an id `adminUserIds`
+     * names), in person: injects
      * `ctx.user`. It refuses an impersonated session on every call, and its
      * mutations and actions take a sign-in from the last ten minutes unless
      * the function says `recentSignIn: false` (`reauthentication_required`).
@@ -349,7 +350,10 @@ export function createFunctions<DM extends GenericDataModel>(
      * is not passkey-only (`forbidden`, reason `passkey_only_admin`).
      */
     admin: tier<{ user: AuthorizationUser }, FunctionDeclaration>('admin', {}, async (ctx, _write, rule) => {
-      const user = await authorization.requireRole(ctx, adminRoles, { ...rule, fresh: true, impersonation: 'refused' })
+      const { recentSignIn, ...caller } = rule
+      const user = await authorization.requireUser(ctx, { ...caller, fresh: true, impersonation: 'refused' })
+      if (!isAdministrator(user, administrators)) throw backendError('forbidden', { reason: 'role' }, 'Forbidden: missing required role')
+      refuseStaleSignIn(user.claims, recentSignIn, 'This function')
       // A sandbox's administrator signs in with passkeys only: its public inbox shows codes.
       await authorization.requireAdminSignIn(ctx, user)
       return { user }

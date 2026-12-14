@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { v } from 'convex/values'
 import { priceTokens, type CreditsBalanceEvent } from 'nuxt-backend/ai'
 import { setupAi, type AiComponents } from '#hub/ai'
 import type { Billing, SpendReservation } from 'nuxt-backend/billing'
@@ -56,7 +57,8 @@ const identityCtx = (finalizeOutcome: Partial<FinalizeOutcome> = {}) => ({
     }
     return ref === 'ref:pts.createStream' ? 'stream_1' : null
   }),
-  runQuery: vi.fn(async () => null),
+  // The caller's account, as the builder reads it fresh before a write: present, not banned.
+  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : null)),
   scheduler: { runAfter: vi.fn(async () => 'job_1'), cancel: vi.fn(async () => {}) },
 })
 
@@ -95,6 +97,7 @@ describe('setupAi().meteredAction', () => {
       meter: 'credits',
       cost: args => (args as { long?: boolean }).long ? 2 : 1,
       args: {},
+      returns: v.object({ chargedTo: v.string(), cost: v.any() }),
       handler: async (ctx) => {
         order.push('handler')
         return { chargedTo: ctx.usage.entityId, cost: ctx.usage.cost }
@@ -118,7 +121,7 @@ describe('setupAi().meteredAction', () => {
     })
     const limiter = { limit: vi.fn(async () => ({ ok: true })) }
     const ai = setupAi(components, { billing, rateLimiter: limiter as never })
-    const action = ai.meteredAction({ meter: 'credits', args: {}, handler: async () => 'ran' })
+    const action = ai.meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ran' })
 
     await expect(invoke(action, identityCtx(), {})).rejects.toBe(refusal)
     expect(billing.requireEntity).toHaveBeenCalledWith(expect.anything(), { access: 'member', impersonation: 'refused' })
@@ -127,12 +130,28 @@ describe('setupAi().meteredAction', () => {
     expect(billing.reserveCredits).not.toHaveBeenCalled()
   })
 
+  it('releases the reservation when the result does not match `returns` — nothing charged', async () => {
+    const billing = makeBilling()
+    const ai = setupAi(components, { billing })
+    const action = ai.meteredAction({
+      meter: 'credits',
+      args: {},
+      returns: v.string(),
+      handler: async () => 42 as unknown as string,
+    })
+
+    await expect(invoke(action, identityCtx(), {})).rejects.toThrow(/does not match its `returns`/)
+    expect(billing.releaseSpend).toHaveBeenCalled()
+    expect(billing.settleSpend).not.toHaveBeenCalled()
+  })
+
   it('releases the reservation when the handler throws — nothing charged', async () => {
     const billing = makeBilling()
     const ai = setupAi(components, { billing })
     const action = ai.meteredAction({
       meter: 'credits',
       args: {},
+      returns: v.null(),
       handler: async () => {
         throw new Error('model exploded')
       },
@@ -150,6 +169,7 @@ describe('setupAi().meteredAction', () => {
       meter: 'credits',
       charge: 'start',
       args: {},
+      returns: v.null(),
       handler: async () => {
         throw new Error('upstream consumed anyway')
       },
@@ -167,6 +187,7 @@ describe('setupAi().meteredAction', () => {
     const action = ai.meteredAction({
       meter: false,
       args: {},
+      returns: v.string(),
       handler: async () => 'ran',
     })
 
@@ -174,14 +195,14 @@ describe('setupAi().meteredAction', () => {
     expect(billing.reserveCredits).not.toHaveBeenCalled()
 
     const anonymous = { auth: { getUserIdentity: async () => null } }
-    await expect(invoke(action, anonymous, {})).rejects.toThrow(/Sign in/)
+    await expect(invoke(action, anonymous, {})).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
   })
 
   it('refuses as rate_limited without a wait when the limiter\'s is no number', async () => {
     const billing = makeBilling()
     const limiter = { limit: vi.fn(async () => ({ ok: false, retryAfter: Number.POSITIVE_INFINITY })) }
     const ai = setupAi(components, { billing, rateLimiter: limiter as never })
-    const action = ai.meteredAction({ meter: false, args: {}, handler: async () => 'ran' })
+    const action = ai.meteredAction({ meter: false, args: {}, returns: v.string(), handler: async () => 'ran' })
 
     const refusal = await invoke(action, identityCtx(), {}).catch((error: unknown) => error)
     expect(refusal).toMatchObject({ data: { code: 'rate_limited', limit: 'ai' } })
@@ -191,7 +212,7 @@ describe('setupAi().meteredAction', () => {
   it('carries the acting user on every ingested event (member attribution)', async () => {
     const billing = makeBilling()
     const ai = setupAi(components, { billing })
-    const action = ai.meteredAction({ meter: 'credits', args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ok' })
 
     await invoke(action, identityCtx(), {})
 
@@ -205,7 +226,7 @@ describe('setupAi().meteredAction', () => {
   it('forwards allowOverage to the spend so a pay-as-you-go meter can go negative', async () => {
     const billing = makeBilling()
     const ai = setupAi(components, { billing })
-    const action = ai.meteredAction({ meter: 'usage', allowOverage: true, args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'usage', allowOverage: true, args: {}, returns: v.string(), handler: async () => 'ok' })
 
     await invoke(action, identityCtx(), {})
 
@@ -230,6 +251,7 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
       meter: 'credits',
       cost: { estimate: 500, finalize: result => result.tokens },
       args: {},
+      returns: v.object({ tokens: v.number() }),
       handler: async () => ({ tokens: 120 }),
     })
     const ctx = identityCtx({ released: 380, balance: 880, balanceBefore: 1000 })
@@ -254,6 +276,7 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
       meter: 'credits',
       cost: { estimate: 500, finalize: () => 0 },
       args: {},
+      returns: v.object({}),
       handler: async () => ({}),
     })
     const ctx = identityCtx()
@@ -280,6 +303,7 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
       meter: 'credits',
       cost: { estimate: 500, finalize: () => cost },
       args: {},
+      returns: v.string(),
       handler: async () => 'done',
     })
     const ctx = identityCtx()
@@ -298,6 +322,7 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
       meter: 'credits',
       cost: { estimate: 500, finalize: () => 900 },
       args: {},
+      returns: v.object({}),
       handler: async () => ({}),
     })
     const ctx = identityCtx()
@@ -311,7 +336,7 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
 
   it('settles the whole reservation when the cost is a plain number', async () => {
     const { ai } = finalizedAi()
-    const action = ai.meteredAction({ meter: 'credits', cost: 500, args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'credits', cost: 500, args: {}, returns: v.string(), handler: async () => 'ok' })
     const ctx = identityCtx()
 
     await invoke(action, ctx, {})
@@ -329,6 +354,7 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
       meter: 'credits',
       cost: { estimate: 500, finalize: () => 10 },
       args: {},
+      returns: v.object({}),
       handler: async () => ({}),
     })
     const ctx = identityCtx()
@@ -340,7 +366,7 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
 
   it('takes the spend from the balance again when its reservation was released before the event landed', async () => {
     const { ai } = finalizedAi()
-    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 500, finalize: () => 120 }, args: {}, handler: async () => ({}) })
+    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 500, finalize: () => 120 }, args: {}, returns: v.object({}), handler: async () => ({}) })
     // A long stream: the abandon timer released the reservation, and the provider took the event after.
     const ctx = identityCtx({ settled: false })
     const finalize = ctx.runMutation.getMockImplementation()!
@@ -366,7 +392,7 @@ describe('setupAi() refuses a metered cost that is not a positive amount', () =>
     const billing = makeBilling()
     const limiter = { limit: vi.fn(async () => ({ ok: true })) }
     const ai = setupAi(components, { billing, rateLimiter: limiter as never, budget: { units: 100, period: 60_000 } })
-    const action = ai.meteredAction({ meter: 'credits', cost: () => cost, args: {}, handler: async () => 'ran' })
+    const action = ai.meteredAction({ meter: 'credits', cost: () => cost, args: {}, returns: v.string(), handler: async () => 'ran' })
 
     await expect(invoke(action, identityCtx(), {})).rejects.toThrow(/setupAi: a metered call's `cost` must be a finite number above zero/)
     expect(limiter.limit).not.toHaveBeenCalled()
@@ -386,7 +412,7 @@ describe('setupAi() refuses a metered cost that is not a positive amount', () =>
 
   it('leaves an unmetered call’s cost alone — it moves no credits', async () => {
     const ai = setupAi(components, { billing: makeBilling() })
-    const action = ai.meteredAction({ meter: false, cost: 0, args: {}, handler: async () => 'ran' })
+    const action = ai.meteredAction({ meter: false, cost: 0, args: {}, returns: v.string(), handler: async () => 'ran' })
 
     await expect(invoke(action, identityCtx(), {})).resolves.toBe('ran')
   })
@@ -397,7 +423,7 @@ describe('setupAi() finalized cost — the reservation is checked again at settl
     const reservation: SpendReservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value: 40 }
     const billing = makeBilling({ reserveCredits: vi.fn(async () => reservation) as never })
     const ai = setupAi(components, { billing })
-    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 40, finalize: () => 25 }, args: {}, handler: async () => ({}) })
+    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 40, finalize: () => 25 }, args: {}, returns: v.object({}), handler: async () => ({}) })
 
     await invoke(action, identityCtx(), {})
 
@@ -420,7 +446,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
     })
     const limiter = { limit: vi.fn(async () => ({ ok: true })) }
     const ai = setupAi(components, { billing, rateLimiter: limiter as never, budget })
-    const action = ai.meteredAction({ meter: 'credits', cost: 30, args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'credits', cost: 30, args: {}, returns: v.string(), handler: async () => 'ok' })
 
     await invoke(action, identityCtx(), {})
 
@@ -439,7 +465,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
         name === 'aiBudget' ? { ok: false, retryAfter: 30_000 } : { ok: true }),
     }
     const ai = setupAi(components, { billing, rateLimiter: limiter as never, budget })
-    const action = ai.meteredAction({ meter: 'credits', args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ok' })
 
     const refusal = invoke(action, identityCtx(), {})
     await expect(refusal).rejects.toThrow(/Credit budget reached — 100 credits per window. Resets in 30s/)
@@ -450,7 +476,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
   it('refuses a single spend that could never fit the window', async () => {
     const limiter = { limit: vi.fn(async () => ({ ok: true })) }
     const ai = setupAi(components, { billing: makeBilling(), rateLimiter: limiter as never, budget })
-    const action = ai.meteredAction({ meter: 'credits', cost: 500, args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'credits', cost: 500, args: {}, returns: v.string(), handler: async () => 'ok' })
 
     await expect(invoke(action, identityCtx(), {})).rejects.toThrow(/costs 500 credits but the budget is 100 per window/)
   })
@@ -458,7 +484,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
   it('leaves unmetered actions out of the budget', async () => {
     const limiter = { limit: vi.fn(async () => ({ ok: true })) }
     const ai = setupAi(components, { billing: makeBilling(), rateLimiter: limiter as never, budget })
-    const action = ai.meteredAction({ meter: false, args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: false, args: {}, returns: v.string(), handler: async () => 'ok' })
 
     await invoke(action, identityCtx(), {})
 
@@ -483,7 +509,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
     it('credits the rest of the estimate to the window it counted in', async () => {
       const limiter = crediting()
       const ai = setupAi(components, { billing: reserving(30), rateLimiter: limiter as never, budget })
-      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, handler: async () => 'ok' })
+      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, returns: v.string(), handler: async () => 'ok' })
 
       await invoke(action, identityCtx(), {})
 
@@ -494,7 +520,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
     it('credits a budget under its own limit name', async () => {
       const limiter = crediting()
       const ai = setupAi(components, { billing: reserving(30), rateLimiter: limiter as never, budget: { ...budget, limit: 'draftBudget' } })
-      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, handler: async () => 'ok' })
+      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, returns: v.string(), handler: async () => 'ok' })
 
       await invoke(action, identityCtx(), {})
 
@@ -507,7 +533,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
         reserveCredits: vi.fn(async () => ({ entityId: 'org_1', externalId: 'e', reserved: false, value: 30 } as SpendReservation)) as never,
       })
       const ai = setupAi(components, { billing, rateLimiter: limiter as never, budget })
-      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, handler: async () => 'ok' })
+      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, returns: v.string(), handler: async () => 'ok' })
 
       await invoke(action, identityCtx(), {})
 
@@ -521,7 +547,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
     ])('credits nothing for a run that %s', async (_label, cost) => {
       const limiter = crediting()
       const ai = setupAi(components, { billing: reserving(30), rateLimiter: limiter as never, budget })
-      const action = ai.meteredAction({ meter: 'credits', cost, args: {}, handler: async () => 'ok' })
+      const action = ai.meteredAction({ meter: 'credits', cost, args: {}, returns: v.string(), handler: async () => 'ok' })
 
       await invoke(action, identityCtx(), {})
 
@@ -536,6 +562,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
         cost: 30,
         charge: 'start',
         args: {},
+        returns: v.null(),
         handler: async () => {
           throw new Error('boom')
         },
@@ -552,6 +579,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
       const action = ai.meteredAction({
         meter: false,
         args: {},
+        returns: v.null(),
         handler: async () => {
           throw new Error('boom')
         },
@@ -570,6 +598,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
         meter: 'credits',
         cost: 30,
         args: {},
+        returns: v.null(),
         handler: async () => {
           throw new Error('boom')
         },
@@ -591,7 +620,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
         }),
       })
       const ai = setupAi(components, { billing, rateLimiter: limiter as never, budget })
-      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, handler: async () => 'ok' })
+      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, returns: v.string(), handler: async () => 'ok' })
 
       await expect(invoke(action, identityCtx(), {})).rejects.toThrow('provider down')
 
@@ -607,7 +636,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
         }) as never,
       })
       const ai = setupAi(components, { billing, rateLimiter: limiter as never, budget })
-      const action = ai.meteredAction({ meter: 'credits', cost: 30, args: {}, handler: async () => 'ok' })
+      const action = ai.meteredAction({ meter: 'credits', cost: 30, args: {}, returns: v.string(), handler: async () => 'ok' })
 
       await expect(invoke(action, identityCtx(), {})).rejects.toThrow('Insufficient credits')
 
@@ -617,7 +646,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
     it('leaves a limiter without credit as it was', async () => {
       const limiter = { limit: vi.fn(async () => ({ ok: true })) }
       const ai = setupAi(components, { billing: reserving(30), rateLimiter: limiter as never, budget })
-      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, handler: async () => 'ok' })
+      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, returns: v.string(), handler: async () => 'ok' })
 
       await expect(invoke(action, identityCtx(), {})).resolves.toBe('ok')
     })
@@ -629,7 +658,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const ctx = identityCtx()
       const ai = setupAi(components, { billing: reserving(30), rateLimiter: limiter as never, budget })
-      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, handler: async () => 'ok' })
+      const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, returns: v.string(), handler: async () => 'ok' })
 
       await expect(invoke(action, ctx, {})).resolves.toBe('ok')
 
@@ -651,7 +680,7 @@ describe('setupAi() low-balance hooks', () => {
   async function spend(outcome: Partial<FinalizeOutcome>) {
     events.length = 0
     const ai = setupAi(components, { billing: makeBilling(), credits: credits as never })
-    const action = ai.meteredAction({ meter: 'credits', args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ok' })
     await invoke(action, identityCtx(outcome), {})
     return events
   }
@@ -682,7 +711,7 @@ describe('setupAi() low-balance hooks', () => {
         },
       },
     })
-    const action = ai.meteredAction({ meter: 'credits', args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ok' })
 
     // One spend can cross both lines at once; each fires once.
     await invoke(action, identityCtx({ balanceBefore: 105, balance: -2 }), {})
@@ -702,13 +731,13 @@ describe('setupAi() low-balance hooks', () => {
   it('records each crossing on the shared event path, for the entity, hooks or not', async () => {
     const billing = makeBilling()
     const ai = setupAi(components, { billing, credits: { lowBalanceThreshold: 100 } })
-    const action = ai.meteredAction({ meter: 'credits', args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ok' })
     await invoke(action, identityCtx({ balanceBefore: 105, balance: -2 }), {})
     expect(billing.recordEvent).toHaveBeenCalledWith(expect.anything(), 'org_1', { type: 'billing.credits_low', data: { balance: -2, threshold: 100, meter: 'credits' } })
     expect(billing.recordEvent).toHaveBeenCalledWith(expect.anything(), 'org_1', { type: 'billing.credits_exhausted', data: { balance: -2, meter: 'credits' } })
     // Without a threshold only the balance's end is recorded; staying below it, nothing.
     const quiet = makeBilling()
-    const spender = setupAi(components, { billing: quiet }).meteredAction({ meter: 'credits', args: {}, handler: async () => 'ok' })
+    const spender = setupAi(components, { billing: quiet }).meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ok' })
     await invoke(spender, identityCtx({ balanceBefore: 150, balance: 90 }), {})
     await invoke(spender, identityCtx({ balanceBefore: -2, balance: -5 }), {})
     expect(quiet.recordEvent).not.toHaveBeenCalled()
@@ -725,7 +754,7 @@ describe('setupAi() low-balance hooks', () => {
         },
       },
     })
-    const action = ai.meteredAction({ meter: 'credits', args: {}, handler: async () => 'ok' })
+    const action = ai.meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ok' })
 
     await expect(invoke(action, identityCtx({ balanceBefore: 101, balance: 99 }), {})).resolves.toBe('ok')
     expect(error).toHaveBeenCalledWith(expect.stringContaining('Credit balance hook failed'), expect.any(Error))

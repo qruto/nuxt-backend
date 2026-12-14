@@ -7,7 +7,7 @@ import type { SetupWaitlistOptions } from '../access/waitlist/index.js'
 import type { SetupAiConfig } from '../ai/config.js'
 import type { SetupAccountOptions } from '../auth/account/index.js'
 import type { SetupAdminOptions } from '../auth/admin/index.js'
-import type { SetupAuthOptions } from '../auth/types.js'
+import type { AdminPluginOptions, SetupAuthOptions } from '../auth/types.js'
 import type { SetupStorageOptions } from '../data/storage.js'
 import type { SetupEmailOptions } from '../email/index.js'
 import type { SetupNotificationsOptions } from '../email/notifications/index.js'
@@ -15,7 +15,10 @@ import type { SetupAuditOptions } from '../events/index.js'
 import type { RegisteredDataModel } from '../server.js'
 
 /** Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces. */
-export type AuthOptions = Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted'>
+export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted' | 'admin'> {
+  /** Better Auth's admin plugin: ban, impersonation, access control. Its administrators are the `admin` key's `adminRoles` and `adminUserIds`. */
+  admin?: Omit<NonNullable<AdminPluginOptions>, 'adminRoles' | 'adminUserIds'>
+}
 
 /** Account data, the `account` key of `defineBackend`: export, erasure, consents. */
 export type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter'>
@@ -23,23 +26,26 @@ export type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'em
 /** The admin console, the `admin` key of `defineBackend`. With `reports`, the content duties: the report functions exist once it is set. */
 export type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'email' | 'paths'>
 
-/** Email, the `email` key of `defineBackend`: templates, topics, the theme. */
-export type EmailOptions = Omit<SetupEmailOptions, 'paths' | 'brand' | 'labels'>
+/**
+ * Email, the `email` key of `defineBackend`: templates, topics, the theme.
+ * Its administrators, like every domain's, are the `admin` key's `adminRoles` and `adminUserIds`.
+ */
+export type EmailOptions = Omit<SetupEmailOptions, 'paths' | 'brand' | 'labels' | 'adminRoles' | 'adminUserIds'>
 
 /** Notifications, the `notifications` key of `defineBackend`: which events notify, and on which channels. */
 export type NotificationsOptions = Omit<SetupNotificationsOptions, 'email' | 'paths' | 'rateLimiter'>
 
 /** The event trail, the `events` key of `defineBackend`. */
-export type AuditOptions = Omit<SetupAuditOptions, 'notifications' | 'rateLimiter'>
+export type AuditOptions = Omit<SetupAuditOptions, 'notifications' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 
 /** Files, the `storage` key of `defineBackend`: accepted types, sizes, quotas. */
 export type StorageOptions = Omit<SetupStorageOptions, 'billing' | 'rateLimiter'>
 
 /** AI, the `ai` key of `defineBackend`. Needs `billing` beside it. */
-export type AiOptions = Omit<SetupAiConfig, 'billing' | 'rateLimiter'>
+export type AiOptions = Omit<SetupAiConfig, 'billing' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 
 /** Launch phases, invites and the waitlist, the `access` key of `defineBackend`. */
-export interface AccessOptions extends Omit<SetupAccessOptions, 'audit' | 'email' | 'paths' | 'rateLimiter' | 'waitlist'> {
+export interface AccessOptions extends Omit<SetupAccessOptions, 'audit' | 'email' | 'paths' | 'rateLimiter' | 'waitlist' | 'adminRoles' | 'adminUserIds'> {
   /** The waitlist of the `early-access` phase: the rule its line runs on, and the questions asked beside the address. */
   waitlist?: NonNullable<SetupAccessOptions['waitlist']> & Pick<SetupWaitlistOptions, 'questions'>
 }

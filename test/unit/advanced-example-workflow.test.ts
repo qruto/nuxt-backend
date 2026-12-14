@@ -19,7 +19,7 @@ function loadOnSignup(): Definition {
   const exports: Record<string, unknown> = {}
   const stand = {
     defineBackend: () => ({ functions: {}, workflows: { define: (definition: Definition) => definition }, ai: { meteredAction: (definition: unknown) => definition } }),
-    v: { string: () => 'string', union: () => 'union', null: () => 'null' },
+    v: { string: () => 'string', union: () => 'union', null: () => 'null', object: () => 'object' },
     components: { backend: { adapter: { findOne: 'backend:adapter.findOne' }, email: { send: 'backend:email.send' } } },
     internal: {},
     env: {},

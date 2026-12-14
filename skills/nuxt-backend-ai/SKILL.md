@@ -12,8 +12,8 @@ rules every change follows.
 ## Metered actions
 
 - `setupAi(components, { billing, rateLimiter })` in the scaffolded `backend/ai.ts` hands back
-  `ai.meteredAction`, a drop-in for `action` that names the credit meter and the cost of a call.
-  `ctx.usage` says who is charged.
+  `ai.meteredAction`, a drop-in for `action` that names the credit meter and the cost of a call,
+  beside `args`, a required `returns` and `handler`. `ctx.usage` says who is charged.
 - Each call checks sign-in, the rate limit (`ai`, per billing entity) and any budget, reserves the
   cost against the balance, runs the handler, then settles. A handler that throws releases the
   reservation, except under `charge: 'start'`, which spends first and refunds nothing.

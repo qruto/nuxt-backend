@@ -8,7 +8,7 @@ import { isMerchantName, type MerchantName } from '../auth/account/legal.js'
 import { parseBackendEnvironment } from './environment.js'
 import { isLoopbackUrl } from './loopback.js'
 import { parseMonitoringDsn } from './monitoring/envelope.js'
-import { claimedSignInMethod, hasAnyRole, passkeyOnlyAdminRefusal } from './policy.js'
+import { type Administrators, claimedSignInMethod, isAdministrator, passkeyOnlyAdminRefusal } from './policy.js'
 
 // The backend's health, as its own route serves it: every app capability's
 // state, detected from the env the deployment holds (names, and the two
@@ -21,8 +21,8 @@ import { claimedSignInMethod, hasAnyRole, passkeyOnlyAdminRefusal } from './poli
 // knows. Internal: `registerBackendRoutes` mounts it, and the types here stay
 // out of the published declarations.
 
-/** The roles that read the detail by default: the auth admin plugin's default admin role. */
-const DEFAULT_HEALTH_DETAIL_ROLES: readonly string[] = ['admin']
+/** Who reads the detail by default: the `admin` role, nobody by id. */
+const DEFAULT_HEALTH_ADMINISTRATORS: Administrators = { roles: ['admin'], userIds: [] }
 
 /** The deployment kinds the app may name for a deployment that names none itself. */
 const CLOUD_KINDS = new Set<CapabilityDeployment>(['cloud-dev', 'production', 'preview', 'self-hosted'])
@@ -140,16 +140,16 @@ export interface HealthAuth {
 }
 
 /**
- * Whether the caller is an admin: a person's own session, its account
- * holding a detail role, read fresh, and on a sandbox the package's admin
+ * Whether the caller is an administrator: a person's own session, its
+ * account holding an admin role (read fresh) or named by id, and on a sandbox the package's admin
  * rule (a passkey-only account, signed in to this session with a passkey).
  */
-async function isAdmin(ctx: GenericActionCtx<GenericDataModel>, auth: HealthAuth | undefined, roles: readonly string[]): Promise<boolean> {
+async function isAdmin(ctx: GenericActionCtx<GenericDataModel>, auth: HealthAuth | undefined, administrators: Administrators): Promise<boolean> {
   if (!auth?.safeGetAuthUser) return false
   const identity = await ctx.auth.getUserIdentity()
   if (!identity) return false
   const user = await auth.safeGetAuthUser(ctx as never).catch(() => null)
-  if (!user || user.banned || !hasAnyRole(user.role || 'user', [...roles])) return false
+  if (!user || user.banned || !isAdministrator({ id: identity.subject, role: user.role || 'user' }, administrators)) return false
   return !passkeyOnlyAdminRefusal(user, claimedSignInMethod(identity as unknown as Record<string, unknown>), 'health')
 }
 
@@ -160,10 +160,10 @@ async function isAdmin(ctx: GenericActionCtx<GenericDataModel>, auth: HealthAuth
  *
  * @internal
  */
-export async function backendHealth(ctx: GenericActionCtx<GenericDataModel>, request: Request, auth?: HealthAuth, roles: readonly string[] = DEFAULT_HEALTH_DETAIL_ROLES): Promise<BackendHealth> {
+export async function backendHealth(ctx: GenericActionCtx<GenericDataModel>, request: Request, auth?: HealthAuth, administrators: Administrators = DEFAULT_HEALTH_ADMINISTRATORS): Promise<BackendHealth> {
   const env = runtimeEnv()
   const statuses = detectCapabilities(deploymentLayerContext(env, readHealthHints(request.url)))
-  const detail = parseBackendEnvironment(env.BACKEND_ENVIRONMENT) === 'development' || await isAdmin(ctx, auth, roles)
+  const detail = parseBackendEnvironment(env.BACKEND_ENVIRONMENT) === 'development' || await isAdmin(ctx, auth, administrators)
   const health: BackendHealth = detail ? capabilityHealth(statuses, { detail: true }) : capabilityHealth(statuses)
   return health.capabilities.billing && health.capabilities.billing !== 'missing' ? { ...health, merchant: merchantOf(env.BILLING_PROVIDER) } : health
 }
@@ -179,9 +179,9 @@ function merchantOf(value: string | undefined): MerchantName {
  *
  * @internal
  */
-export function healthRoute(auth?: HealthAuth, roles?: readonly string[]) {
+export function healthRoute(auth?: HealthAuth, administrators?: Administrators) {
   return httpActionGeneric(async (ctx, request) => {
-    const health = await backendHealth(ctx, request, auth, roles)
+    const health = await backendHealth(ctx, request, auth, administrators)
     return Response.json(health, {
       status: health.status === 'failing' ? 503 : 200,
       headers: { 'Cache-Control': 'no-store' },

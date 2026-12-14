@@ -382,6 +382,7 @@ What a metered handler gets beside the action context.
 | <a id="model-3"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over `setupAi`'s. Naming one also refuses the call before anything is counted when this deployment cannot reach it. |
 | <a id="moderate-1"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. |
 | <a id="args"></a> `args` | `Args` | **`Experimental`** |
+| <a id="returns"></a> `returns` | `Validator`\<`Result`, `"required"`, `string`\> | **`Experimental`** What the handler answers, as a validator: required, as on every function of yours. `v.null()` for nothing. |
 | <a id="handler"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** |
 
 ***
@@ -1848,7 +1849,7 @@ Why someone reports content: the one-click reasons, and the notice form's legal 
 ### AiOptions
 
 ```ts
-type AiOptions = Omit<SetupAiConfig, "billing" | "rateLimiter">;
+type AiOptions = Omit<SetupAiConfig, "billing" | "rateLimiter" | "adminRoles" | "adminUserIds">;
 ```
 
 **`Experimental`**

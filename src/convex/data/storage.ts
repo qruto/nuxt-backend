@@ -95,7 +95,7 @@ export interface StorageApi {
   getFileUrl: RegisteredQuery<'public', { storageId: GenericId<'_storage'> }, Promise<string | null>>
   /** Whether a row has a live share link, and since when; `null` without one, or for a caller who may not share it. */
   getShareLink: RegisteredQuery<'public', { table: string, id: string }, Promise<ShareLinkState | null>>
-  /** Turn a row's link on, replacing any earlier one: the token and the URL, shown once. */
+  /** Turn a row's link on, replacing any earlier one: the token and the URL, shown once. Refused (`forbidden`, `impersonating`) to an administrator acting as the person. */
   enableShareLink: RegisteredMutation<'public', { table: string, id: string }, Promise<MintedShareLink>>
   /** Turn a row's link off. */
   revokeShareLink: RegisteredMutation<'public', { table: string, id: string }, Promise<null>>
@@ -683,8 +683,9 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     },
   })
 
+  // Publishing a row is the person's own act: an administrator acting as them may read the link, never turn one on.
   const enableShareLink = fn.mutation('enableShareLink', {
-    policy: { access: 'user' },
+    policy: { access: 'user', sensitive: true },
     args: { table: v.string(), id: v.string() },
     returns: v.object({ token: v.string(), url: v.string() }),
     handler: async (ctx, { table, id }) => {

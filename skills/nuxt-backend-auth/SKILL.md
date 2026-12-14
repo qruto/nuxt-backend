@@ -72,9 +72,7 @@ holds the rules every change follows; this one covers who the caller is and what
 - beside `args`: `feature: 'reports'` (a plan's feature, `feature_required` otherwise),
   `sensitive: true` (refuses an administrator's visit), `recentSignIn` and `limit`.
 
-A function an agent may call names its scope: `user.query({ scope: 'todos:read', … })`. Without
-one, an agent's call is refused. In Nitro, `backendAuth(event)` runs Convex calls as the
-signed-in user.
+In Nitro, `backendAuth(event)` runs Convex calls as the signed-in user.
 
 ## Workspaces
 
@@ -130,8 +128,8 @@ exact paths only.
 ## Activity trail
 
 - Sign-ins and sign-outs, passkeys, email and session changes, workspace invitations, joins,
-  removals and role changes, administrator impersonations and role changes, and agent approvals
-  are recorded already, kept 365 days. `<AuditLog scope="mine">` (also `workspace` for its owners
+  removals and role changes, and administrator impersonations and role changes are recorded
+  already, kept 365 days. `<AuditLog scope="mine">` (also `workspace` for its owners
   and admins, `all` for administrators) and `useAuditLog({ scope })` read them; `/security` and
   `/settings` show them. A scope the caller may not read renders nothing, never an error on the
   page; `useAuditLog` holds `forbidden` in `error`.

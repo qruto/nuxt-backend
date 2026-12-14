@@ -30,7 +30,9 @@ import { setupEmail } from '#hub/email'
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 // An activation of its own, which no test here records: an account's first
 // `app.*` event would otherwise count as its activation and add a row.
-const audit = setupAudit(components as never, { onEvent: makeFunctionReference<'action'>('audit:onEvent') as unknown as OnBackendEvent, activation: 'app.project_published' })
+// Administrators named by id, as `defineBackend({ admin: { adminUserIds } })` hands them to the trail: filled as a test goes.
+const namedAdministrators: string[] = []
+const audit = setupAudit(components as never, { onEvent: makeFunctionReference<'action'>('audit:onEvent') as unknown as OnBackendEvent, activation: 'app.project_published', adminUserIds: namedAdministrators })
 
 /** What the app's `onEvent` heard, one row per event. */
 const appSchema = defineSchema({ heard: defineTable({ eventId: v.string(), type: v.string(), actorId: v.optional(v.string()) }) })
@@ -241,6 +243,18 @@ describe('the activity views', () => {
     expect(await refusedWith(page(owner, listAllActivity))).toBe('forbidden')
     expect(await refusedWith(page(t, listAllActivity))).toBe('unauthenticated')
     expect(await page(t, listActivity)).toBeNull()
+  })
+
+  test('an account named by id reads every event too, whatever its role', async () => {
+    const { owner } = await seedTrail()
+    expect(await refusedWith(page(owner, listAllActivity))).toBe('forbidden')
+    namedAdministrators.push(owner.userId)
+    try {
+      expect((await page(owner, listAllActivity))?.page).toHaveLength(4)
+    }
+    finally {
+      namedAdministrators.length = 0
+    }
   })
 
   test('pages by cursor, newest first, holding still while events arrive, and a cursor never leaves its reader', async () => {

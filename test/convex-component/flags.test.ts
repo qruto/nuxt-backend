@@ -65,10 +65,10 @@ const guarded = mutationGeneric({ args: {}, handler: async (ctx) => {
 const checkout = actionGeneric({ args: {}, handler: async ctx => billing.checkout(ctx, { productIds: ['prod_pro'], origin: SITE, successUrl: `${SITE}/billing` }) })
 const changePlan = actionGeneric({ args: {}, handler: async ctx => billing.updateSubscription(ctx, { productId: 'prod_pro_year' }) })
 const cancelPlan = actionGeneric({ args: {}, handler: async ctx => billing.cancelSubscription(ctx) })
-const generate = ai.meteredAction({ meter: false, args: {}, handler: async () => 'ran' })
+const generate = ai.meteredAction({ meter: false, args: {}, returns: v.string(), handler: async () => 'ran' })
 // The same call on an app that caps what AI costs it a day.
 const capped = setupAi(components as never, { billing, spendLimit: { usdPerDay: 5 } })
-const generateCapped = capped.meteredAction({ meter: false, args: {}, handler: async () => 'ran' })
+const generateCapped = capped.meteredAction({ meter: false, args: {}, returns: v.string(), handler: async () => 'ran' })
 
 const testApp = defineBackendTestApp(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),

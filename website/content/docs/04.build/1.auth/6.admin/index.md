@@ -132,7 +132,7 @@ export const { listUsers, getUser, listWorkspaces, getWorkspace } = admin.api
   :::
 ::
 
-Each read refuses anyone who is not an administrator now as `forbidden`, which the console's composables hold in `error`. The role is read fresh on every call, so a demoted or banned administrator is refused on their next call. A visit to someone's account is refused too. Give `setupAdmin` the same `adminRoles` you give `setupAuth({ admin })` when you name more administrator roles.
+Each read refuses anyone who is not an administrator now as `forbidden`, which the console's composables hold in `error`. The role is read fresh on every call, so a demoted or banned administrator is refused on their next call. A visit to someone's account is refused too. Name more administrators under `defineBackend({ admin: { adminRoles, adminUserIds } })`: the console, the other domains and Better Auth's admin plugin (bans, impersonation) read that one list. A role of your own there, such as `operator`, gets Better Auth's `admin` permissions unless `auth.admin.roles` defines it.
 
 ## Your own page: `useAdminDirectory`
 

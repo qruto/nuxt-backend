@@ -1,5 +1,5 @@
 import type { actionGeneric, FunctionReference, GenericActionCtx, GenericDataModel, httpActionGeneric, queryGeneric, RegisteredQuery } from 'convex/server'
-import type { ObjectType, PropertyValidators } from 'convex/values'
+import type { ObjectType, PropertyValidators, Validator } from 'convex/values'
 import type { PersistentTextStreaming } from '@convex-dev/persistent-text-streaming'
 import type { RateLimitConfig } from '@convex-dev/rate-limiter'
 import type { LanguageModel } from 'ai'
@@ -29,9 +29,11 @@ export interface AiRateLimiter {
   // A method signature, not a function-typed property: methods are compared
   // bivariantly, so a limiter whose `ctx` is upstream's own union of
   // mutation and action contexts still assigns to this shape.
+  // `write` is the shared limit AI's own writes spend (removing a chat or a
+  // document, cancelling a job), as every `user` or `member` write does.
   limit(
     ctx: RunCtx,
-    name: 'ai' | 'aiBudget' | 'aiGlobal',
+    name: 'ai' | 'aiBudget' | 'aiGlobal' | 'write',
     options?: { key?: string, throws?: boolean, count?: number, config?: RateLimitConfig },
   ): Promise<{ ok: boolean, retryAfter?: number }>
   /**
@@ -322,6 +324,10 @@ export interface SetupAiConfig {
   rateLimiter?: AiRateLimiter
   /** CORS origin for the stream endpoint. Defaults to the `SITE_URL` env var. */
   cors?: { origin?: string }
+  /** The app-wide roles that read what AI cost and run the job queue's console, read fresh. Default `['admin']`. */
+  adminRoles?: readonly string[]
+  /** The accounts that read what AI cost and run the job queue's console by id, whatever their role. */
+  adminUserIds?: readonly string[]
   /**
    * A per-entity credit budget on top of the call-rate limit. Requires
    * `rateLimiter` (it is enforced through it).
@@ -585,6 +591,8 @@ export interface MeteredActionConfig<Args extends PropertyValidators, Result = u
    */
   moderate?: (args: ObjectType<Args>) => ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'>
   args: Args
+  /** What the handler answers, as a validator: required, as on every function of yours. `v.null()` for nothing. */
+  returns: Validator<Result, 'required', string>
   handler: (ctx: GenericActionCtx<GenericDataModel> & MeteredContext, args: ObjectType<Args>) => Promise<Result>
 }
 

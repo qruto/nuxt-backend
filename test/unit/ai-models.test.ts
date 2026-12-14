@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { generateImage, generateText, simulateReadableStream, streamText } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
+import { v } from 'convex/values'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setupAi, type AiComponents } from '#hub/ai'
 import type { Billing, SpendReservation } from 'nuxt-backend/billing'
@@ -115,7 +116,8 @@ const signedIn = () => ({
   runMutation: vi.fn(async (ref: unknown) => ref === 'ref:billing.finalize'
     ? { settled: true, released: 0, balance: 10, balanceBefore: 20 }
     : null),
-  runQuery: vi.fn(async () => null),
+  // The caller's account, as the builder reads it fresh before a write: present, not banned.
+  runQuery: vi.fn(async (_ref: unknown, args?: { model?: string }) => (args?.model === 'user' ? { role: 'user' } : null)),
   scheduler: { runAfter: vi.fn(async () => 'job_1'), cancel: vi.fn(async () => {}) },
 })
 
@@ -242,8 +244,8 @@ describe('routing a model', () => {
   it('refuses an id that is no provider/model id where it is configured', () => {
     expect(() => setupAi(components, { billing: makeBilling(), model: 'gpt-5' })).toThrow(/not a provider\/model id/)
     const ai = setupAi(components, { billing: makeBilling() })
-    expect(() => ai.meteredAction({ meter: 'credits', model: 'gpt-5', args: {}, handler: async () => null })).toThrow(/ai\.meteredAction: model 'gpt-5'/)
-    expect(() => ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 0 }, args: {}, handler: async () => null })).toThrow(/creditsPerUsd/)
+    expect(() => ai.meteredAction({ meter: 'credits', model: 'gpt-5', args: {}, returns: v.null(), handler: async () => null })).toThrow(/ai\.meteredAction: model 'gpt-5'/)
+    expect(() => ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 0 }, args: {}, returns: v.null(), handler: async () => null })).toThrow(/creditsPerUsd/)
   })
 
   it('reads setupAi\'s model in modelStatus, from the deployment\'s env', () => {
@@ -281,6 +283,7 @@ describe('a metered call through the gateway', () => {
     meter: 'credits',
     cost,
     args: {},
+    returns: v.string(),
     handler: async (ctx, args: { text?: string }) => {
       const { text } = await generateText({ model: ctx.model(), prompt: `Summarize: ${args.text ?? ''}` })
       return text
@@ -381,6 +384,7 @@ describe('a metered call through the gateway', () => {
       meter: 'credits',
       cost: 5,
       args: {},
+      returns: v.string(),
       handler: async ctx => (await generateText({ model: ctx.model('openai/gpt-5-mini'), prompt: 'hi' })).text,
     })
 
@@ -393,7 +397,7 @@ describe('a metered call through the gateway', () => {
 
   it('says when there is no model to call at all', async () => {
     const ai = setupAi(components, { billing: makeBilling() })
-    const action = ai.meteredAction({ meter: false, args: {}, handler: async ctx => ctx.model() })
+    const action = ai.meteredAction({ meter: false, args: {}, returns: v.any(), handler: async ctx => ctx.model() })
     await expect(invoke(action, signedIn(), {})).rejects.toThrow(/no model to call/)
   })
 })
@@ -417,6 +421,7 @@ describe('a call pinned to the EU (setupAi({ inferenceRegion: \'eu\' }))', () =>
     meter: 'credits',
     cost: { estimate: 50, creditsPerUsd: 1000 },
     args: {},
+    returns: v.string(),
     handler: async (ctx) => {
       const { text } = await generateText({ model: ctx.model(), prompt: 'Say hello in French.', ...(providerOptions ? { providerOptions: providerOptions as never } : {}) })
       return text
@@ -524,6 +529,7 @@ describe('a metered call through the Convex AI Gateway', () => {
     meter: 'credits',
     cost: { estimate: 50, creditsPerUsd: 1000 },
     args: {},
+    returns: v.string(),
     handler: async ctx => (await generateText({ model: ctx.model(), prompt: 'Summarize' })).text,
   })
 
@@ -612,6 +618,7 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
     meter: 'credits',
     cost: { estimate: 50, creditsPerUsd: 1000 },
     args: {},
+    returns: v.string(),
     handler: async ctx => (await generateText({ model: ctx.model(), prompt: 'Summarize' })).text,
   })
 
@@ -767,6 +774,7 @@ describe('the model nuxt-backend/test gives every id', () => {
       meter: 'credits',
       cost: { estimate: 50, creditsPerUsd: 10_000 },
       args: {},
+      returns: v.string(),
       handler: async (ctx, args: { prompt?: string }) => (await generateText({ model: ctx.model(), prompt: args.prompt ?? '' })).text,
     })
 
@@ -829,6 +837,7 @@ describe('the model nuxt-backend/test gives every id', () => {
       meter: 'credits',
       cost: { estimate: 50, creditsPerUsd: 10_000 },
       args: {},
+      returns: v.string(),
       handler: async (ctx) => {
         const result = streamText({ model: ctx.model(), prompt: 'Stream this' })
         for await (const chunk of result.textStream) chunks.push(chunk)
@@ -955,7 +964,7 @@ describe('a run whose model calls fail or stop early', () => {
     const error = silenceErrors()
     const billing = makeBilling(5)
     const ai = setupAi(components, { billing, model: 'openai/gpt-5-mini' })
-    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 1000, minimum: 1 }, args: {}, handler: async ctx => readAll(ctx.model()) })
+    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 1000, minimum: 1 }, args: {}, returns: v.string(), handler: async ctx => readAll(ctx.model()) })
 
     const refusal = await invoke(action, signedIn(), {}).catch((caught: unknown) => caught)
 
@@ -972,7 +981,7 @@ describe('a run whose model calls fail or stop early', () => {
     const billing = makeBilling(5)
     // A fixed cost and no model on the action: nothing is checked up front.
     const ai = setupAi(components, { billing })
-    const action = ai.meteredAction({ meter: 'credits', cost: 5, args: {}, handler: async ctx => readAll(ctx.model('openai/gpt-5-mini')) })
+    const action = ai.meteredAction({ meter: 'credits', cost: 5, args: {}, returns: v.string(), handler: async ctx => readAll(ctx.model('openai/gpt-5-mini')) })
 
     const refusal = await invoke(action, signedIn(), {}).catch((caught: unknown) => caught)
 
@@ -991,7 +1000,7 @@ describe('a run whose model calls fail or stop early', () => {
       { type: 'text-delta', id: 't', delta: 'Half an ans' },
       { type: 'error', error: new Error('upstream reset') },
     ])
-    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 1000 }, args: {}, handler: async ctx => readAll(ctx.model(broken)) })
+    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 5, creditsPerUsd: 1000 }, args: {}, returns: v.string(), handler: async ctx => readAll(ctx.model(broken)) })
 
     const refusal = await invoke(action, signedIn(), {}).catch((caught: unknown) => caught)
 
@@ -1008,6 +1017,7 @@ describe('a run whose model calls fail or stop early', () => {
       meter: 'credits',
       cost: { estimate: 50, creditsPerUsd: 100_000, minimum: 1 },
       args: {},
+      returns: v.string(),
       handler: async (ctx) => {
         const result = streamText({ model: ctx.model(), prompt: 'one two three four five six seven' })
         for await (const chunk of result.textStream) return chunk
@@ -1028,6 +1038,7 @@ describe('a run whose model calls fail or stop early', () => {
       meter: 'credits',
       cost: { estimate: 50, creditsPerUsd: 10_000 },
       args: {},
+      returns: v.string(),
       handler: async (ctx) => {
         try {
           await generateText({ model: ctx.model(refusingModel()), prompt: 'Name three colours' })

@@ -290,7 +290,8 @@
       "args": "9e3d423606adeb8f",
       "returns": "43c33bdc77c2c013",
       "policy": {
-        "access": "user"
+        "access": "user",
+        "sensitive": true
       }
     },
     {

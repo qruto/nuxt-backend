@@ -23,6 +23,6 @@ administrator overrides a flag in the admin console's Flags tab: on or off for e
 off, on for account ids, workspace ids, catalog plan keys and a stable rollout percentage. The
 package's own flags `pause_signups`, `pause_checkout` (checkouts, plan switches, gifts) and
 `pause_ai` refuse those calls as `unavailable` (reason `<service>_paused`); `maintenance` shows
-the `maintenance` notice of `<BackendNotices>` on every page. App keys never start with `pause_` or `backend_`. Pass
-`setupFlags` the same `adminRoles` and `adminUserIds` as `setupAdmin`. Every change takes a
+the `maintenance` notice of `<BackendNotices>` on every page. App keys never start with `pause_` or `backend_`. The
+`admin` key's `adminRoles` and `adminUserIds` say who flips them. Every change takes a
 recent sign-in and records `flag.changed`. Never flip a switch in production unless the user asks.
