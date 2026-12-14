@@ -357,7 +357,7 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
-      "args": "21362f7c373a89f2",
+      "args": "dd276555a3107bc9",
       "returns": "54a27eed635f2569",
       "policy": null,
       "needs": "billing"
@@ -1597,16 +1597,6 @@
       "policy": {
         "access": "internal"
       }
-    },
-    {
-      "name": "syncProducts",
-      "domain": "billing",
-      "kind": "action",
-      "visibility": "internal",
-      "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
-      "needs": "billing"
     },
     {
       "name": "uncancelSubscription",

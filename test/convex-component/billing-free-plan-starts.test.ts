@@ -18,19 +18,26 @@ import { registrationBackend, REGISTRATION_BACKEND } from '../helpers/registrati
 // short of the scaffold: a catalog with no free plan, a deployment with no
 // access token, an app that mounts no workpool. And at its scale and its
 // end: the backfill past its first page, and a revoke for a workspace no one
-// owns any more, which starts nothing.
+// owns any more, which starts nothing. The free plan is the app's own: a
+// start asks the provider nothing, and shows as the entity's entitlements
+// and its plan's monthly credits.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
-const FAKE = 'http://127.0.0.1:4763'
+// https: a checkout's page is refused on any other scheme.
+const FAKE = 'https://127.0.0.1:4763'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 
-const CATALOG: BillingCatalog = {
+// The catalog the scaffold's billing.catalog.ts holds in this suite, hoisted for its mock.
+const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
+  meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
-    free: { name: 'Free', prices: { month: 0 } },
+    free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 5 } },
     pro: { name: 'Pro', prices: { month: 2900 } },
   },
-}
+} as BillingCatalog }))
+
+vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 /** The billing setups the scaffold's backend.ts built. */
 const built = vi.hoisted(() => ({ instances: {} as Record<'billing' | 'noFree' | 'unconfigured' | 'bare', Billing> }))
@@ -45,13 +52,13 @@ vi.mock('#dist/billing', async () => {
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    const { free: _free, ...noFree } = config.products!.sandbox!.polar!
-    // The generic components resolve any name, the workpool's included: an app without it passes only these.
-    const { backend, polar } = components as unknown as Record<string, unknown>
-    const unpooled = { backend, polar }
+    const { free: _free, ...plans } = config.catalog!.plans!
+    // The generic components resolve any name, the workpool's included: an app without it passes only this.
+    const { backend } = components as unknown as Record<string, unknown>
+    const unpooled = { backend }
     built.instances = {
       billing: source.setupBilling(components, config),
-      noFree: source.setupBilling(components, { ...config, products: { sandbox: { polar: noFree } } }),
+      noFree: source.setupBilling(components, { ...config, catalog: { ...config.catalog, plans } }),
       unconfigured: source.setupBilling(components, { ...config, accessToken: '' }),
       bare: source.setupBilling(unpooled as never, config),
     }
@@ -67,7 +74,7 @@ vi.mock('../fixtures/registration/backend/billing.generated', async () => {
     products: {
       sandbox: { polar: {
         products: { free: product('free'), pro: product('pro') },
-        meters: {},
+        meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
         plans: { free: { month: product('free') }, pro: { month: product('pro') } },
         free: 'free',
       } },
@@ -149,10 +156,21 @@ afterEach(async () => {
 })
 
 type Caller = Awaited<ReturnType<typeof asUser>>
-type Current = { id: string, productId: string, status: string, free?: true } | null
+type Credits = { meters: Array<{ name?: string, balance: number }> } | null
 
-const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+/** The entity's entitlements as its start leaves them: `null` before the free plan started. */
+const entitlements = (entityId: string) => t.query(components.backend.billing.getByUser as unknown as FunctionReference<'query', 'internal', { userId: string }, Record<string, unknown> | null>, { userId: entityId })
+/** The caller's free-plan credits: its plan's month, once it started. */
+const credits = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as Credits)?.meters.find(meter => meter.name === 'credits')?.balance ?? 0
 const live = () => Object.values(fake.state.subscriptions).filter(subscription => subscription.status === 'active')
+
+/** The caller's workspace, subscribed to Pro through a paid checkout on the fake provider. */
+async function subscribed(caller: Caller): Promise<void> {
+  const { url } = await caller.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/pricing' }) as { url: string }
+  await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
+  await fake.idle()
+  await drain()
+}
 
 /** Run the queue (the workpool and the scheduler) until nothing is left, then let the deliveries land. */
 async function drain(): Promise<void> {
@@ -161,28 +179,36 @@ async function drain(): Promise<void> {
 }
 
 describe('the free plan, where the app is set up short of the scaffold', { timeout: 30_000 }, () => {
-  test('starts nothing where the catalog has no free plan: a start says so, and a new workspace or the backfill queues nothing', async () => {
+  test('starts nothing where the catalog has no free plan: a start grants nothing, and a new workspace or the backfill queues nothing', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await t.action(internalFn('variants:startWithoutFreePlan'), { entityId: ada.workspaceId! })).toBe('no_plan')
-    await t.mutation(fn<'mutation'>('variants:createdWithoutFreePlan'), { entityId: ada.workspaceId! })
+    const grace = await asUser(t, { email: 'grace@example.com' })
+    // Called by name, the start runs the credit cycle of whatever plan the workspace holds: here none.
+    expect(await t.action(internalFn('variants:startWithoutFreePlan'), { entityId: ada.workspaceId! })).toBe('started')
+    expect(await credits(ada)).toBe(0)
+    await t.mutation(fn<'mutation'>('variants:createdWithoutFreePlan'), { entityId: grace.workspaceId! })
     expect(await t.action(internalFn('variants:startWithoutFreePlan'), {})).toBeNull()
     await drain()
+    expect(await entitlements(grace.workspaceId!)).toBeNull()
     expect(Object.values(fake.state.customers)).toEqual([])
     expect(Object.values(fake.state.subscriptions)).toEqual([])
   })
 
   test('asks the provider nothing on a deployment with no access token, nor for the kind of entity billing does not bill', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await t.action(internalFn('variants:startUnconfigured'), { entityId: ada.workspaceId! })).toBe('not_configured')
+    // The free plan is the app's own: it starts with no token, its month granted.
+    expect(await t.action(internalFn('variants:startUnconfigured'), { entityId: ada.workspaceId! })).toBe('started')
+    expect(await credits(ada)).toBe(5)
     expect(await t.action(internalFn('backend:startFreePlan'), { entityId: ada.userId, kind: 'user' })).toBe('not_billed')
+    expect(await entitlements(ada.userId)).toBeNull()
     expect(Object.values(fake.state.customers)).toEqual([])
+    expect(Object.values(fake.state.subscriptions)).toEqual([])
   })
 
   test('is queued on the scheduler for a new workspace in an app that mounts no workpool', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await t.mutation(fn<'mutation'>('variants:createdWithoutPool'), { entityId: ada.workspaceId! })
     await drain()
-    expect(await current(ada)).toMatchObject({ productId: ids.products.free, free: true })
+    expect(await credits(ada)).toBe(5)
   })
 })
 
@@ -196,25 +222,32 @@ describe('the free plan at scale and at its end', { timeout: 30_000 }, () => {
     expect(await t.action(internalFn('backend:startFreePlan'), {})).toBeNull()
     await drain()
 
-    // The workspaces nobody owns can hold no customer; one of the two owned is on each page.
-    expect(await current(first)).toMatchObject({ productId: ids.products.free, free: true })
-    expect(await current(last)).toMatchObject({ productId: ids.products.free, free: true })
-    expect(live()).toHaveLength(2)
+    // One of the two owned workspaces is on each page; a workspace nobody owns is no entity to start.
+    expect(await credits(first)).toBe(5)
+    expect(await credits(last)).toBe(5)
+    expect(await entitlements(workspaces[1]!)).toBeNull()
+    expect(Object.values(fake.state.subscriptions)).toEqual([])
   })
 
-  test('is not started again when the plan of a workspace no one owns any more is revoked', async () => {
+  test('is not started again when the plan of a workspace no one owns any more ends, and is for one still owned', async () => {
+    const polar = new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' })
     const ada = await asUser(t, { email: 'ada@example.com' })
-    expect(await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })).toBe('started')
-    await fake.idle()
-    const [free] = live()
-    await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'member', where: [{ field: 'organizationId', value: ada.workspaceId! }, { field: 'userId', value: ada.userId }] } } as never)
+    const grace = await asUser(t, { email: 'grace@example.com' })
+    for (const caller of [ada, grace]) await subscribed(caller)
+    const [held, left] = [ada, grace].map(caller => live().find(subscription => fake.state.customers[subscription.customerId]?.externalId === caller.workspaceId))
+    expect(held).toBeDefined()
+    expect(left).toBeDefined()
+    await t.mutation(components.backend.adapter.deleteOne, { input: { model: 'member', where: [{ field: 'organizationId', value: grace.workspaceId! }, { field: 'userId', value: grace.userId }] } } as never)
 
-    const ended = await subscriptionsUpdate(new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' }), { id: free!.id, subscriptionUpdate: { revoke: true } })
-    expect(ended.ok).toBe(true)
+    for (const subscription of [held!, left!]) {
+      expect((await subscriptionsUpdate(polar, { id: subscription.id, subscriptionUpdate: { revoke: true } })).ok).toBe(true)
+    }
     await fake.idle()
     await drain()
 
     expect(live()).toEqual([])
-    expect(Object.values(fake.state.subscriptions).map(subscription => [subscription.id, subscription.status])).toEqual([[free!.id, 'canceled']])
+    // Back on the free plan, its month granted, while someone owns the workspace; nothing for the one no one does.
+    expect(await credits(ada)).toBe(5)
+    expect(((await entitlements(grace.workspaceId!))?.meters as Array<{ meterId: string }> | undefined)?.some(meter => meter.meterId === 'credits') ?? false).toBe(false)
   })
 })

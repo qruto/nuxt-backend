@@ -90,7 +90,6 @@ const billing = {
     await ctx.runMutation(backend.billing.release, { userId: reservation.entityId, externalId: reservation.externalId })
   },
   refundCredits: async () => {},
-  reportCost: async () => {},
   requireFeature: async (_ctx: unknown, feature: string) => {
     throw backendError('feature_required', { feature, plans: [] })
   },

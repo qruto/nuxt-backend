@@ -3,14 +3,12 @@ import { v } from 'convex/values'
 import { ADMIN_READ, BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
-import type { BillingGifts } from './gifts.js'
 import { benefitKindOf, type BillingEntitlements } from './entitlements.js'
 import type { BillingHistory } from './history.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import type { BillingQuotas } from './quotas.js'
 import type { BillingRevenue } from './revenue.js'
 import { REVENUE_INTERVALS } from './types/revenue.js'
-import { logBackend } from '../core/log.js'
 import type { BillingSubscriptions } from './subscriptions.js'
 import type { CurrentSubscriptions } from './types/options.js'
 import type { RunWriteCtx } from './types/base.js'
@@ -41,7 +39,7 @@ const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'p
 
 /** The registered queries and actions `setupBilling` hands the app in `billing.api`. */
 export function createBillingFunctions(
-  { components, config, products, creditMeters, meterNameById, adapter, capabilities, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin, requireProviderAccess, syncProducts: syncProductsTable }: BillingContext,
+  { components, config, products, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
   { withChanges, updateSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
   { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }: BillingHistory,
@@ -50,9 +48,8 @@ export function createBillingFunctions(
   freePlan: Pick<BillingFreePlan, 'start' | 'welcome' | 'backfill' | 'isFreeProduct'>,
   lifecycle: BillingLifecycleOps,
   { getRevenue }: BillingRevenue,
-  { settleCheckout }: Pick<BillingGifts, 'settleCheckout'>,
-  /** Where the backend keeps the records: read a returned checkout from the provider (ledger-events.ts). */
-  finishCheckout?: (ctx: RunWriteCtx, entityId: string, key: string) => Promise<void>,
+  /** Read a returned checkout from the provider, and apply its order once it is paid (ledger-events.ts). */
+  finishCheckout: (ctx: RunWriteCtx, entityId: string, key: string) => Promise<void>,
 ) {
   /**
    * Subscription rows marked `free: true` when on a free plan's product
@@ -260,35 +257,9 @@ export function createBillingFunctions(
       // Guard the live provider fan-out: throttle per billing entity so a caller
       // can't loop this to burn the access token's quota / trip provider limits.
       await throttle(ctx, userId, 'entitlement syncs')
-      // A gift the return cannot settle is the webhook's to settle: the refresh goes ahead.
-      // A gift's checkout return settles it on Polar; where the backend keeps the records the paid order's delivery does.
-      if (checkoutId && !adapter) {
-        await settleCheckout(ctx, checkoutId.slice(0, 200)).catch((error: unknown) => {
-          logBackend('warn', 'billing.gift_settle_failed', 'A return from a gift checkout could not settle the gift; its order.paid webhook still does.', error)
-        })
-      }
-      // Where the backend keeps the records, the return reads the checkout, and applies its order once it is paid.
-      if (checkoutId && finishCheckout) await finishCheckout(ctx, userId, checkoutId.slice(0, 200))
+      // The return reads the checkout, and applies its order once it is paid.
+      if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200))
       await refreshEntitlements(ctx, userId)
-      return null
-    },
-  })
-
-  // Pull the provider's product catalog into the component's reactive products
-  // table. A fresh deployment has never seen a product webhook, so configured
-  // products resolve empty until this runs once (checkout links, pricing pages,
-  // `useBilling().products`). Internal: it is a deployment bootstrap run from
-  // ops — `npx convex run billing:syncProducts`, or `convex deploy`'s
-  // `--preview-run` — and the CLI is the only caller the docs ever name. A
-  // public one would also mean an identity gate and a throttle around a fan-out
-  // to the live provider API; an app that wants a button re-declares it with
-  // its own `admin.action` builder. Each product is stored as a delivery
-  // stores it (`syncProviderProducts`).
-  const syncProducts = internalActionGeneric({
-    args: {},
-    handler: async (ctx) => {
-      requireProviderAccess('product sync')
-      await syncProductsTable(ctx)
       return null
     },
   })
@@ -296,7 +267,7 @@ export function createBillingFunctions(
   // The free plan's queue runs this for each billing entity (registerBackendRoutes
   // queues it as a workspace, or a user, is created; the auth layer queues it
   // by name, with the entity's `kind`, where billing is not connected; a
-  // revoked subscription queues it again). Internal, as `syncProducts` is.
+  // revoked subscription queues it again). Internal.
   // Without `entityId` it is the backfill: `npx convex run
   // billing:startFreePlan '{}'` queues the free plan for every existing
   // entity, a page at a time.
@@ -482,8 +453,8 @@ export function createBillingFunctions(
     handler: (ctx, args) => refundOrder(ctx, args),
   })
 
-  // The Revenue view's read (analytics): the provider's metrics over a
-  // window, for an administrator in person. An action: it calls the provider.
+  // The Revenue view's read (analytics): the records billing keeps, summed
+  // over a window, for an administrator in person.
   const getRevenueFn = actionGeneric({
     args: {
       since: v.number(),
@@ -502,7 +473,6 @@ export function createBillingFunctions(
     getBillingAccess,
     getBillingConsole,
     syncEntitlements,
-    syncProducts,
     startFreePlan,
     updateSubscriptionFn,
     cancelSubscriptionFn,

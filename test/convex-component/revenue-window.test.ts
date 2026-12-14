@@ -1,10 +1,7 @@
 /// <reference types="vite/client" />
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import { syncBillingCatalog } from '#hub/billing-sync'
-import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import { type OrderRecord, stableId } from '../fixtures/polar-fake/state'
 import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { setupBilling } from 'nuxt-backend/billing'
@@ -12,18 +9,18 @@ import type { BillingCatalogIds } from '#hub/billing-records'
 import type { RevenueReport } from '../../src/convex/billing/types/revenue'
 import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { seedOrder } from '../helpers/billing-records'
 
 // The window the Revenue view reads, as an administrator asks for it: whole
 // UTC days from `since` to `until`, cut at today and at most a year long,
-// read per day, week or month; the provider's answer merged back together
-// when it fails on its side for some metrics; and the refusals that are
-// final: a meter's usage the provider refuses outright, and a deployment
-// with no access token.
+// read per day, week or month, summed from the records the billing pipeline
+// keeps (its paid orders, and the usage of each catalog meter); and a
+// deployment with no access token, which reads nothing.
 
-const FAKE = 'http://127.0.0.1:4793'
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse('2027-03-15T12:00:00Z')
 const TODAY = Date.parse('2027-03-15T00:00:00Z')
+const PRO = 'prod_pro'
 
 const CATALOG: BillingCatalog = {
   meters: { credits: { eventName: 'credits', property: 'amount' } },
@@ -31,20 +28,18 @@ const CATALOG: BillingCatalog = {
 }
 
 const GENERATED: BillingCatalogIds = {
-  products: { pro: stableId('product', 'pro') },
-  plans: { pro: { month: stableId('product', 'pro') } },
-  meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
+  products: { pro: PRO },
 }
 
 vi.stubEnv('SITE_URL', 'http://localhost:3000')
 vi.stubEnv('AUTH_SECRET', 'revenue-window-secret-0123456789abcdefghijklmn')
 
-const components = componentsGeneric()
+const components = componentsGeneric() as unknown as { backend: { records: { recordUsage: FunctionReference<'mutation', 'internal', { userId: string, meterId: string, name: string, amount: number, externalId: string }, null> } } }
 const email = setupEmail(components as never)
 vi.stubEnv('BILLING_ACCESS_TOKEN', '')
-const tokenless = setupBilling(components as never, { email, products: { sandbox: { polar: GENERATED } } })
+const tokenless = setupBilling(components as never, { email, catalog: CATALOG, products: { sandbox: { polar: GENERATED } } })
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_fake')
-const billing = setupBilling(components as never, { email, products: { sandbox: { polar: GENERATED } } })
+const billing = setupBilling(components as never, { email, catalog: CATALOG, products: { sandbox: { polar: GENERATED } } })
 
 const testApp = defineBackendTestApp(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
@@ -56,7 +51,6 @@ type RevenueArgs = { since: number, until?: number, interval?: 'day' | 'week' | 
 const getRevenue = (module = 'billing') => makeFunctionReference<'action'>(`${module}:getRevenue`) as FunctionReference<'action', 'public', RevenueArgs, RevenueReport>
 
 let t: TestConvex<ReturnType<typeof defineSchema>>
-let fake: PolarFake
 
 // The first calls of a cold run compile the whole backend.
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 })
@@ -72,44 +66,20 @@ afterAll(() => {
   vi.restoreAllMocks()
 })
 
-/** A paid order of the plan, `daysAgo` days before now. */
-function order(id: string, daysAgo: number): OrderRecord {
-  return {
-    id, customerId: 'cus_1', productId: GENERATED.products!.pro!, subscriptionId: null, checkoutId: null, discountId: null, status: 'paid', billingReason: 'purchase',
-    subtotalAmount: 1200, discountAmount: 0, refundedAmount: 0, currency: 'usd', label: 'Pro', isInvoiceGenerated: false, invoiceNumber: null,
-    metadata: {}, customFieldData: {}, createdAt: NOW - daysAgo * DAY, modifiedAt: null,
-  }
-}
-
 beforeEach(async () => {
   vi.setSystemTime(NOW)
   t = testApp()
-  fake = createPolarFake({ baseUrl: FAKE, fetcher: async () => new Response(null, { status: 204 }) })
-  vi.stubGlobal('fetch', routeToFake(fake, FAKE))
-  const { ids } = await syncBillingCatalog(CATALOG, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
-  expect(ids).toEqual(GENERATED)
-  await fake.idle()
-  Object.assign(fake.state.orders, { ord_1: order('ord_1', 40), ord_2: order('ord_2', 10), ord_3: order('ord_3', 1) })
-  fake.state.events.push({ id: 'ev_1', name: 'credits', customerId: 'cus_1', externalCustomerId: null, externalId: 'spend_1', metadata: { amount: 7 }, timestamp: NOW - 2 * DAY })
-})
-
-afterEach(async () => {
-  await fake.idle()
-  fake.close()
-  vi.unstubAllGlobals()
+  // Three paid orders of the plan, 40, 10 and 1 days ago, and a spend of 7 credits two days ago.
+  for (const [orderId, daysAgo] of [['ord_1', 40], ['ord_2', 10], ['ord_3', 1]] as const) {
+    await seedOrder(t, 'ws_1', { orderId, customerId: 'cus_1', productId: PRO, amount: 1200, paidAt: NOW - daysAgo * DAY })
+  }
+  vi.setSystemTime(NOW - 2 * DAY)
+  await t.mutation(components.backend.records.recordUsage, { userId: 'ws_1', meterId: 'credits', name: 'credits', amount: 7, externalId: 'spend_1' })
+  vi.setSystemTime(NOW)
 })
 
 const refusal = (call: Promise<unknown>) => call.then(() => null, (error: unknown) => getBackendError(error))
 const admin = () => asUser(t, { role: 'admin', workspace: false })
-
-/** Route the provider SDK's calls to the fake, but refuse with `status` the ones `matches` picks. */
-function failing(matches: (url: URL) => boolean, status: number): void {
-  const route = routeToFake(fake, FAKE)
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    return matches(new URL(request.url)) ? Response.json({ error: 'Refused', detail: 'refused' }, { status }) : route(request)
-  })
-}
 
 describe('the window', () => {
   test('is whole UTC days from since\'s day, cut at today however far ahead until is', async () => {
@@ -142,48 +112,6 @@ describe('the window', () => {
     expect(report.interval).toBe('month')
     expect(report.periods.map(period => new Date(period.at).toISOString().slice(0, 7))).toEqual(['2027-01', '2027-02', '2027-03'])
     expect(report.periods.map(period => period.revenue)).toEqual([0, 1200, 2400])
-  })
-})
-
-describe('the provider\'s answer', () => {
-  test('failing on its side for some metrics comes back merged, one period per day with every other metric', async () => {
-    failing(url => url.pathname.startsWith('/v1/metrics') && url.searchParams.getAll('metrics').includes('net_revenue'), 502)
-    const report = await (await admin()).action(getRevenue(), { since: NOW - 6 * DAY })
-    const days = report.periods.map(period => period.at)
-    expect(days).toEqual(Array.from({ length: 7 }, (_, index) => TODAY - (6 - index) * DAY))
-    for (const period of report.periods) {
-      expect(period.netRevenue).toBeNull()
-      // Read in different halves of the split, put back on one day.
-      expect(typeof period.revenue).toBe('number')
-      expect(typeof period.grossMarginPercentage).toBe('number')
-    }
-    expect(report.totals).toMatchObject({ revenue: 1200, netRevenue: null })
-  })
-
-  test('counts no cancellation for a reason the provider fails on', async () => {
-    failing(url => url.pathname.startsWith('/v1/metrics') && url.searchParams.getAll('metrics').some(slug => slug.startsWith('canceled_subscriptions_')), 503)
-    const report = await (await admin()).action(getRevenue(), { since: NOW - 6 * DAY })
-    expect(report.cancellations.reasons).toEqual({ customer_service: 0, low_quality: 0, missing_features: 0, switched_service: 0, too_complex: 0, too_expensive: 0, unused: 0, other: 0 })
-    expect(report.totals.revenue).toBe(1200)
-  })
-
-  test('refusing a meter\'s usage outright, not on its side, refuses the whole read', async () => {
-    failing(url => /^\/v1\/meters\/[^/]+\/quantities/.test(url.pathname), 403)
-    expect(await refusal((await admin()).action(getRevenue(), { since: NOW - DAY }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
-  })
-
-  test('refusing the metrics outright is final: no half is read again', async () => {
-    const asked: string[] = []
-    const route = routeToFake(fake, FAKE)
-    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init)
-      const url = new URL(request.url)
-      if (!url.pathname.startsWith('/v1/metrics')) return route(request)
-      asked.push(url.search)
-      return Response.json({ detail: [{ loc: ['query', 'metrics'], msg: 'refused', type: 'value_error' }] }, { status: 422 })
-    })
-    expect(await refusal((await admin()).action(getRevenue(), { since: NOW - DAY }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
-    expect(asked).toHaveLength(1)
   })
 })
 

@@ -191,7 +191,7 @@ const ADMIN_LABELS = {
     picking: 'Saving…',
     resume: 'Run it again',
   },
-  // The Revenue view: the billing provider's live metrics. Amounts arrive in
+  // The Revenue view: the sums of billing's records. Amounts arrive in
   // cents and show in the reader's locale; a rate shows as a percentage.
   revenue: {
     window: 'Show',
@@ -199,7 +199,7 @@ const ADMIN_LABELS = {
     interval: 'Per',
     intervals: { day: 'Day', week: 'Week', month: 'Month' },
     refresh: 'Refresh',
-    source: 'The billing provider\'s own metrics, read when this view opens: nothing is kept here. Recurring revenue, churn and lifetime value are its numbers, computed its way. Amounts are in US dollars.',
+    source: 'Summed from the records billing keeps, each time this view opens: nothing is kept here. Amounts are in the billing catalog\'s currency. The records hold no lifetime value, costs or cancellation reasons, so those read empty or zero.',
     figures: 'Key figures',
     mrr: 'Monthly recurring revenue',
     arr: 'Annual recurring revenue',
@@ -226,7 +226,7 @@ const ADMIN_LABELS = {
     cost: 'Costs',
     costPerUser: 'Cost per user',
     grossMargin: 'Gross margin',
-    noCosts: 'Margin reads as revenue alone until usage events carry a cost.',
+    noCosts: 'The records hold no costs, so costs and margin stay empty.',
     total: '{value} in total',
     point: '{at}: {value}',
   },
@@ -326,9 +326,6 @@ const ADMIN_LABELS = {
       cancelRefund: 'Cancel and refund',
       retry: 'Retry',
       discard: 'Discard',
-      retryCharge: 'Retry the charge',
-      owed: '{status}, {credits} credits owed',
-      owedGivenUp: '{status}, {credits} credits never charged',
     },
     status: {
       queued: 'Waiting',

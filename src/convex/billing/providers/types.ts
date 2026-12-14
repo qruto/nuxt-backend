@@ -31,9 +31,9 @@ export class ProviderUnsupportedError extends Error {
 }
 
 /**
- * A provider's HTTP answer that was not a success. `statusCode` is read by
- * provider-failure.ts to tell a provider having trouble (408, 429, 5xx) from
- * one refusing the request. The body is never kept: it echoes the request.
+ * A provider's HTTP answer that was not a success. `statusCode` tells a
+ * provider having trouble (408, 429, 5xx) from one refusing the request.
+ * The body is never kept: it echoes the request.
  *
  * @experimental
  */

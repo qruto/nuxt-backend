@@ -29,7 +29,7 @@
     "exportAccountData": "action 5151b7eb8536aa97 971943ca9fb0f300 user+sensitive",
     "exposeExperiment": "mutation e00eac8d754dbc28 747b30d1f4904d56 public",
     "flagCrime": "mutation 4969620e64e70e69 bcde375ebd4cbacf admin+recentSignIn",
-    "generateCheckoutLink": "action 21362f7c373a89f2 54a27eed635f2569 -",
+    "generateCheckoutLink": "action dd276555a3107bc9 54a27eed635f2569 -",
     "generateCustomerPortalUrl": "action b59d01022c4862cc 54a27eed635f2569 -",
     "generateUploadUrl": "mutation 5151b7eb8536aa97 00404e686415370f user",
     "getAccessConsole": "query 5151b7eb8536aa97 71c9916d7cc98bbe admin",

@@ -185,8 +185,6 @@ async function fillCannedCache(context) {
 export async function seedPersonas(context, personas = PERSONAS) {
   const ordered = seedOrder(personas)
   const accounts = new Map()
-  // A wiped deployment lost its products: load them from the sandbox again.
-  if (context.catalog) await context.convexRun('backend:syncProducts', {})
   for (const step of SEEDS) {
     const applies = ordered.filter(step.applies)
     if (applies.length > 0) await step.run(applies, context, accounts)

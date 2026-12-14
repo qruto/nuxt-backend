@@ -1,56 +1,60 @@
 import { Webhook } from 'standardwebhooks'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
-import { type Billing, type BillingComponents, setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
-import { WEBHOOK_BODY_LIMIT, type WebhookLogRefs, type WebhookOutcome } from '../../src/convex/core/webhook-guard'
+import { type Billing, setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
+import { WEBHOOK_BODY_LIMIT, type WebhookOutcome } from '../../src/convex/core/webhook-guard'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 
-// The `/billing/events` edge, end to end with nothing of the route mocked: the
-// one verifier (Standard Webhooks) checks every secret of the rotation list,
-// the provider SDK parses the event, the provider component's subscriptions and
-// products are written as its own route would, and the event map runs. The
-// status table the guard and the route produce between them is pinned here.
+// The `/billing/events` edge on Polar, end to end with nothing of the route
+// mocked: `billing.webhookHandler` checks the body's size, verifies the
+// Standard Webhooks signature under every secret of the rotation list,
+// reads the event with the Polar adapter, and hands it to the pipeline's
+// one mutation. The status table the route produces before that mutation
+// is pinned here; what the mutation answers (applied, a duplicate, a read
+// to make) is the route's own suite (test/convex-component/billing-route.test.ts)
+// and the commerce suite's.
 //
-// Only the delivery log is faked, as an in-memory table with the component's
-// own dedupe rule: an `ok` row wins, otherwise the latest row answers.
+// The backend component is a stand-in: its functions are named references,
+// the delivery log an in-memory table of what the route refused, and the
+// pipeline's mutation answers every delivery applied.
 
-const refs = {
-  record: 'ref:webhooks.record',
-  find: 'ref:webhooks.find',
-  listRecent: 'ref:webhooks.listRecent',
-} as unknown as WebhookLogRefs
+// The outbox runner's handle, as a deployment that exports it makes one.
+vi.mock('convex/server', async original => ({ ...await original<typeof import('convex/server')>(), createFunctionHandle: vi.fn(async () => 'function://runBillingEffects') }))
 
-const components = {
-  polar: { lib: { insertCustomer: 'ref:insertCustomer', createSubscription: 'ref:createSubscription', updateSubscription: 'ref:updateSubscription', createProduct: 'ref:createProduct', updateProduct: 'ref:updateProduct' } },
-  backend: {
-    // The auth tables' adapter: the fresh member and role reads.
-    adapter: { findOne: 'ref:findOne' },
-    billing: { userByCustomer: 'ref:userByCustomer', upsert: 'ref:upsert', upsertBenefitMetadata: 'ref:upsertBenefitMetadata' },
-    gifts: {},
-    webhooks: refs,
-  },
-} as unknown as BillingComponents
-
-type Row = { service: string, deliveryId: string, type?: string, outcome: WebhookOutcome, note?: string }
-type RunCall = (ref: unknown, args: unknown) => Promise<unknown>
-
-/** An action ctx whose only state is the delivery log. */
-function makeCtx() {
-  const rows: Row[] = []
-  const runQuery = vi.fn<RunCall>(async (ref, args) => {
-    if (ref !== refs.find) return null
-    const { service, deliveryId } = args as { service: string, deliveryId: string }
-    const matching = rows.filter(row => row.service === service && row.deliveryId === deliveryId)
-    const row = matching.find(candidate => candidate.outcome === 'ok') ?? matching.at(-1)
-    return row ? { outcome: row.outcome, receivedAt: 0 } : null
+/** A component function reference: its path under `components.backend`, named by its string form. */
+function refAt(path: string[]): unknown {
+  const name = path.join('.')
+  return new Proxy({}, {
+    get: (_target, key) => {
+      if (key === Symbol.toPrimitive || key === 'toString') return () => name
+      // Never a thenable: a reference is no promise.
+      if (key === 'then' || typeof key === 'symbol') return undefined
+      return refAt([...path, key])
+    },
   })
-  const runMutation = vi.fn<RunCall>(async (ref, args) => {
-    if (ref === refs.record) rows.push(args as Row)
-    return null
-  })
-  return { ctx: { runQuery, runMutation } as unknown as Parameters<Billing['webhookHandler']>[0], rows }
 }
 
-/** Sign the way the provider does — Standard Webhooks semantics. */
+const components = { backend: refAt([]) } as never
+
+type Row = { service: string, deliveryId: string, outcome: WebhookOutcome, note?: string }
+type Applied = { provider: string, deliveryId: string, type?: string, events: Array<Record<string, unknown>>, runEffects?: string }
+
+/** An action ctx whose only state is the deliveries the route refused, and those it handed to the pipeline. */
+function makeCtx() {
+  const rows: Row[] = []
+  const applied: Applied[] = []
+  const runMutation = vi.fn(async (ref: unknown, args: unknown) => {
+    if (String(ref) === 'webhooks.record') rows.push(args as Row)
+    if (String(ref) === 'pipeline.applyDelivery') {
+      applied.push(args as Applied)
+      return { duplicate: false, claimed: true, refetch: [] }
+    }
+    return null
+  })
+  const runQuery = vi.fn(async () => null)
+  return { ctx: { runQuery, runMutation } as unknown as Parameters<Billing['webhookHandler']>[0], rows, applied }
+}
+
+/** Sign the way Polar does: Standard Webhooks. */
 function signedRequest(secret: string, body: string, id = 'msg_1', headers: Record<string, string> = {}): Request {
   const at = new Date()
   return new Request('https://site.test/billing/events', {
@@ -65,35 +69,17 @@ function signedRequest(secret: string, body: string, id = 'msg_1', headers: Reco
   })
 }
 
-/**
- * The smallest delivery the installed SDK parses: `member.deleted` carries a
- * flat member record, and no built-in handler acts on it, so a verified one
- * reaches the consumer's hook and nothing else.
- */
-function memberDeleted(data: Record<string, unknown> = {}): string {
-  return JSON.stringify({
-    type: 'member.deleted',
-    timestamp: '2026-10-01T00:00:00Z',
-    data: {
-      id: 'mem_1',
-      created_at: '2026-10-01T00:00:00Z',
-      modified_at: null,
-      customer_id: 'cus_1',
-      email: 'member@example.com',
-      name: null,
-      external_id: null,
-      role: 'member',
-      ...data,
-    },
-  })
+/** The smallest delivery the Polar adapter reads: `customer.deleted` names only the customer. */
+function customerDeleted(data: Record<string, unknown> = {}): string {
+  return JSON.stringify({ type: 'customer.deleted', timestamp: '2026-10-01T00:00:00Z', data: { id: 'cus_1', ...data } })
 }
 
 function billing(config: Omit<SetupBillingConfig, 'email'>) {
-  // No gift here is paid, so nothing is sent.
-  return setupBilling(components, { email: { sendTemplate: async () => null }, ...config })
+  // A token stands in for a configured deployment: nothing here reads the provider.
+  return setupBilling(components, { email: { sendTemplate: async () => null }, accessToken: 'polar_oat_test', ...config })
 }
 
-const outcomes = (rows: Row[]) => rows.map(row => [row.outcome, row.type])
+const outcomes = (rows: Row[]) => rows.map(row => row.outcome)
 
 let errors: Mock<typeof console.error>
 
@@ -102,56 +88,61 @@ beforeEach(() => {
   errors = vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.stubEnv('BILLING_WEBHOOK_SECRET', undefined)
+  vi.stubEnv('BILLING_ACCESS_TOKEN', undefined)
+  vi.stubGlobal('fetch', async (input: string | URL) => {
+    throw new Error(`unexpected fetch to ${String(input)}`)
+  })
 })
 
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('signatures', () => {
-  it('a Standard-Webhooks-signed delivery verifies, runs the event map, and is logged ok', async () => {
+  it('a Standard-Webhooks-signed delivery verifies, is read by the Polar adapter, and goes to the pipeline once', async () => {
     const secret = signingSecret()
-    const deleted = vi.fn(async () => {})
-    const { ctx, rows } = makeCtx()
+    const { ctx, rows, applied } = makeCtx()
 
-    const response = await billing({ webhookSecret: secret, events: { 'member.deleted': deleted } })
-      .webhookHandler(ctx, signedRequest(secret, memberDeleted()))
+    const response = await billing({ webhookSecret: secret }).webhookHandler(ctx, signedRequest(secret, customerDeleted()))
 
-    expect(response.status).toBe(202)
-    expect(deleted).toHaveBeenCalledTimes(1)
-    expect(deleted).toHaveBeenCalledWith(ctx, expect.objectContaining({
-      type: 'member.deleted',
-      data: expect.objectContaining({ id: 'mem_1', customerId: 'cus_1' }),
-    }))
-    expect(outcomes(rows)).toStrictEqual([['ok', 'member.deleted']])
+    expect(response.status).toBe(200)
+    expect(applied).toHaveLength(1)
+    expect(applied[0]).toMatchObject({
+      provider: 'polar',
+      deliveryId: 'msg_1',
+      type: 'customer.deleted',
+      events: [expect.objectContaining({ type: 'customer.deleted', customerId: 'cus_1' })],
+      runEffects: 'function://runBillingEffects',
+    })
+    expect(rows).toStrictEqual([])
     expect(errors).not.toHaveBeenCalled()
   })
 
   it('rotation: with `whsec_new,whsec_old`, a delivery signed with the old secret verifies', async () => {
     const newSecret = signingSecret()
     const oldSecret = signingSecret()
-    const deleted = vi.fn(async () => {})
-    const edge = billing({ webhookSecret: `${newSecret},${oldSecret}`, events: { 'member.deleted': deleted } })
-    const { ctx, rows } = makeCtx()
+    const edge = billing({ webhookSecret: `${newSecret},${oldSecret}` })
+    const { ctx, rows, applied } = makeCtx()
 
-    const response = await edge.webhookHandler(ctx, signedRequest(oldSecret, memberDeleted(), 'msg_old'))
+    const response = await edge.webhookHandler(ctx, signedRequest(oldSecret, customerDeleted(), 'msg_old'))
 
-    expect(response.status).toBe(202)
-    expect(deleted).toHaveBeenCalledTimes(1)
+    expect(response.status).toBe(200)
+    expect(applied.map(delivery => delivery.deliveryId)).toStrictEqual(['msg_old'])
     expect(errors).not.toHaveBeenCalled()
-    expect(outcomes(rows)).toStrictEqual([['ok', 'member.deleted']])
 
-    const fresh = await edge.webhookHandler(ctx, signedRequest(newSecret, memberDeleted(), 'msg_new'))
-    expect(fresh.status).toBe(202)
+    const fresh = await edge.webhookHandler(ctx, signedRequest(newSecret, customerDeleted(), 'msg_new'))
+    expect(fresh.status).toBe(200)
+    expect(applied.map(delivery => delivery.deliveryId)).toStrictEqual(['msg_old', 'msg_new'])
+    expect(rows).toStrictEqual([])
     expect(errors).not.toHaveBeenCalled()
   })
 
   it('a secret created before 2026-09-08, signed under Polar\'s earlier key reading → 403', async () => {
     const secret = fakeCredential('polar_whs_')
-    const deleted = vi.fn(async () => {})
-    const { ctx, rows } = makeCtx()
-    const body = memberDeleted()
+    const { ctx, rows, applied } = makeCtx()
+    const body = customerDeleted()
     const at = new Date()
     const request = new Request('https://site.test/billing/events', {
       method: 'POST',
@@ -163,17 +154,17 @@ describe('signatures', () => {
       },
     })
 
-    const response = await billing({ webhookSecret: secret, events: { 'member.deleted': deleted } }).webhookHandler(ctx, request)
+    const response = await billing({ webhookSecret: secret }).webhookHandler(ctx, request)
 
     expect(response.status).toBe(403)
-    expect(deleted).not.toHaveBeenCalled()
-    expect(outcomes(rows)).toStrictEqual([['invalid_signature', undefined]])
+    expect(applied).toStrictEqual([])
+    expect(outcomes(rows)).toStrictEqual(['invalid_signature'])
   })
 
   it('a stale timestamp → 403, however right the signature', async () => {
     const secret = signingSecret()
-    const { ctx, rows } = makeCtx()
-    const body = memberDeleted()
+    const { ctx, rows, applied } = makeCtx()
+    const body = customerDeleted()
     const at = new Date(Date.now() - 10 * 60_000)
     const request = new Request('https://site.test/billing/events', {
       method: 'POST',
@@ -182,100 +173,76 @@ describe('signatures', () => {
     })
 
     expect((await billing({ webhookSecret: secret }).webhookHandler(ctx, request)).status).toBe(403)
-    expect(outcomes(rows)).toStrictEqual([['invalid_signature', undefined]])
+    expect(applied).toStrictEqual([])
+    expect(outcomes(rows)).toStrictEqual(['invalid_signature'])
   })
 
-  it('invalid signature → 403, logged invalid_signature, nothing dispatched', async () => {
-    const deleted = vi.fn(async () => {})
-    const { ctx, rows } = makeCtx()
+  it('invalid signature → 403, logged invalid_signature, nothing applied', async () => {
+    const { ctx, rows, applied } = makeCtx()
 
-    const response = await billing({ webhookSecret: signingSecret(), events: { 'member.deleted': deleted } })
-      .webhookHandler(ctx, signedRequest(signingSecret(), memberDeleted()))
+    const response = await billing({ webhookSecret: signingSecret() }).webhookHandler(ctx, signedRequest(signingSecret(), customerDeleted()))
 
     expect(response.status).toBe(403)
-    expect(deleted).not.toHaveBeenCalled()
-    expect(outcomes(rows)).toStrictEqual([['invalid_signature', undefined]])
+    expect(applied).toStrictEqual([])
+    expect(outcomes(rows)).toStrictEqual(['invalid_signature'])
   })
 })
 
 describe('outcomes', () => {
-  it.each([
-    ['a type the SDK does not know', JSON.stringify({ type: 'mystery.event', data: { id: 'x_1' } }), 'mystery.event'],
-    ['a known type whose payload the SDK rejects', memberDeleted({ customer_id: 42 }), 'member.deleted'],
-  ])('authentic but unparseable (%s) → 202, onUnknownEvent, logged unknown_type', async (_, body, type) => {
+  it('an authentic event of a type the package does not read goes to the pipeline as ignored, with nothing to apply', async () => {
     const secret = signingSecret()
-    const onUnknownEvent = vi.fn(async () => {})
-    const { ctx, rows } = makeCtx()
+    const { ctx, applied } = makeCtx()
 
-    const response = await billing({ webhookSecret: secret, onUnknownEvent }).webhookHandler(ctx, signedRequest(secret, body))
+    await billing({ webhookSecret: secret }).webhookHandler(ctx, signedRequest(secret, JSON.stringify({ type: 'mystery.event', data: { id: 'x_1' } })))
 
-    expect(response.status).toBe(202)
-    expect(await response.text()).toBe('Accepted (unknown event type)')
-    expect(onUnknownEvent).toHaveBeenCalledWith(ctx, { type, payload: JSON.parse(body) })
-    expect(outcomes(rows)).toStrictEqual([['unknown_type', type]])
+    expect(applied).toHaveLength(1)
+    expect(applied[0]).toMatchObject({ provider: 'polar', deliveryId: 'msg_1', type: 'ignored', events: [] })
   })
 
-  it('a throwing onUnknownEvent → rethrown so the provider retries, logged handler_error with the type', async () => {
-    const secret = signingSecret()
-    const { ctx, rows } = makeCtx()
-    const onUnknownEvent = vi.fn(async () => {
-      throw new Error('hook failed')
-    })
-    const body = JSON.stringify({ type: 'mystery.event', data: { id: 'x_1' } })
+  it('no secret → 503, and nothing verified or applied', async () => {
+    const { ctx, rows, applied } = makeCtx()
 
-    await expect(billing({ webhookSecret: secret, onUnknownEvent }).webhookHandler(ctx, signedRequest(secret, body)))
-      .rejects.toThrow('hook failed')
-
-    expect(rows.map(row => [row.outcome, row.type, row.note])).toStrictEqual([['handler_error', 'mystery.event', 'hook failed']])
-  })
-
-  it('a redelivered id after an ok → 200 without running anything again', async () => {
-    const secret = signingSecret()
-    const deleted = vi.fn(async () => {})
-    const edge = billing({ webhookSecret: secret, events: { 'member.deleted': deleted } })
-    const { ctx, rows } = makeCtx()
-    const body = memberDeleted()
-
-    expect((await edge.webhookHandler(ctx, signedRequest(secret, body, 'msg_once'))).status).toBe(202)
-    const redelivery = await edge.webhookHandler(ctx, signedRequest(secret, body, 'msg_once'))
-
-    expect(redelivery.status).toBe(200)
-    expect(await redelivery.text()).toBe('Already processed')
-    expect(deleted).toHaveBeenCalledTimes(1)
-    expect(outcomes(rows)).toStrictEqual([['ok', 'member.deleted'], ['duplicate', undefined]])
-  })
-
-  it('no secret → 503, and nothing verified or run', async () => {
-    const { ctx, rows } = makeCtx()
-
-    const response = await billing({}).webhookHandler(ctx, signedRequest(signingSecret(), memberDeleted()))
+    const response = await billing({}).webhookHandler(ctx, signedRequest(signingSecret(), customerDeleted()))
 
     expect(response.status).toBe(503)
-    expect(outcomes(rows)).toStrictEqual([['missing_secret', undefined]])
+    expect(applied).toStrictEqual([])
+    expect(outcomes(rows)).toStrictEqual(['missing_secret'])
   })
 
-  it('oversized body → 413 before any handler verifies it', async () => {
+  it('no access token → 503, and nothing verified, logged or applied: nothing could be read back', async () => {
     const secret = signingSecret()
-    const { ctx, rows } = makeCtx()
+    const { ctx, rows, applied } = makeCtx()
+
+    const response = await billing({ webhookSecret: secret, accessToken: undefined }).webhookHandler(ctx, signedRequest(secret, customerDeleted()))
+
+    expect(response.status).toBe(503)
+    expect(applied).toStrictEqual([])
+    expect(rows).toStrictEqual([])
+  })
+
+  it('oversized body → 413 before anything verifies it', async () => {
+    const secret = signingSecret()
+    const { ctx, rows, applied } = makeCtx()
 
     const response = await billing({ webhookSecret: secret })
       .webhookHandler(ctx, signedRequest(secret, 'x'.repeat(WEBHOOK_BODY_LIMIT + 1)))
 
     expect(response.status).toBe(413)
+    expect(applied).toStrictEqual([])
     expect(errors).not.toHaveBeenCalled()
-    expect(outcomes(rows)).toStrictEqual([['oversized', undefined]])
+    expect(outcomes(rows)).toStrictEqual(['oversized'])
   })
 
   it('a declared Content-Length over the cap → 413 with the body never read', async () => {
     const secret = signingSecret()
     const { ctx, rows } = makeCtx()
-    const request = signedRequest(secret, memberDeleted(), 'msg_big', { 'content-length': String(WEBHOOK_BODY_LIMIT + 1) })
+    const request = signedRequest(secret, customerDeleted(), 'msg_big', { 'content-length': String(WEBHOOK_BODY_LIMIT + 1) })
 
     const response = await billing({ webhookSecret: secret }).webhookHandler(ctx, request)
 
     expect(response.status).toBe(413)
     expect(request.bodyUsed).toBe(false)
-    expect(outcomes(rows)).toStrictEqual([['oversized', undefined]])
+    expect(outcomes(rows)).toStrictEqual(['oversized'])
   })
 
   it('counts the cap in bytes: a body under it in characters but over it in UTF-8 → 413', async () => {
@@ -287,6 +254,6 @@ describe('outcomes', () => {
 
     expect(response.status).toBe(413)
     expect(errors).not.toHaveBeenCalled()
-    expect(outcomes(rows)).toStrictEqual([['oversized', undefined]])
+    expect(outcomes(rows)).toStrictEqual(['oversized'])
   })
 })

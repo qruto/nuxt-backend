@@ -11,6 +11,7 @@ import WHAT_YOU_GET from '../../website/shared/what-you-get.json'
 import { DOCS_SHORT_LINKS, ERROR_CODES, FINDING_IDS, GENERATED_SECTIONS, REFERENCE_ROUTE } from '../../website/shared/docs-routes'
 import { API_WEIGHT, LOOKUP_WEIGHT, rankByWeight, searchWeight } from '../../website/shared/search-ranking'
 import { aheadOfCode, contentFile, contentRoute, read, walk } from './helpers'
+import { POLAR_READ_EVENTS } from '../../src/convex/billing/providers/polar/read'
 
 // The reference's lookups, generated from the code (scripts/docs-lookups/):
 // every page is what `pnpm docs:lookups` would write from the registries as
@@ -96,9 +97,8 @@ describe('the hand-kept maps beside the generated rows', () => {
     expect(Object.keys(DEPLOYMENT_ROUTES).sort()).toEqual(options.sort())
   })
 
-  it('names only billing events the webhook handles itself', () => {
-    const handled = new Set([...read('src/convex/billing/webhooks.ts').matchAll(/type === '([\w.]+)'/g)].map(([, event]) => event))
-    expect(Object.keys(BILLING_BUILT_IN).sort()).toEqual([...handled].sort())
+  it('describes exactly the Polar events the billing pipeline reads', () => {
+    expect(Object.keys(BILLING_BUILT_IN).sort()).toEqual([...POLAR_READ_EVENTS].sort())
   })
 
   it('calls callable only component functions that exist', () => {

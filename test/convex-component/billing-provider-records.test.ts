@@ -1,7 +1,5 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import type { Product } from '@polar-sh/sdk/models/components/product.js'
-import type { ProductPrice } from '@polar-sh/sdk/models/components/productprice.js'
 import type { Subscription } from '@polar-sh/sdk/models/components/subscription.js'
 import { componentsGeneric, defineSchema, httpActionGeneric, httpRouter, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
@@ -18,14 +16,14 @@ import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
-// What a verified billing delivery keeps in the provider component's own
-// tables, the ones the price list and the subscription reads come from: a
-// product with its fixed, custom, seat-based and usage prices, its
-// benefits, and a subscription through its changes, every date as an ISO
-// string, and a late, older delivery that changes nothing.
+// What a verified billing delivery from the fake provider keeps in the
+// billing records the subscription reads come from: a subscription through
+// its changes, its dates as the provider's, and a late, older delivery that
+// changes nothing.
 
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4794'
+// https: a checkout's page is refused on any other scheme.
+const FAKE = 'https://127.0.0.1:4794'
 const ENDPOINT = 'https://provider-records.convex.site/billing/events'
 const SECRET = signingSecret()
 
@@ -47,8 +45,8 @@ vi.stubEnv('BILLING_WEBHOOK_SECRET', SECRET)
 vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'provider-records-secret-0123456789abcdefghijkl')
 
-const components = componentsGeneric() as unknown as { polar: { lib: Record<'getProduct' | 'getSubscription', FunctionReference<'query', 'internal'>> } }
-const billing = setupBilling(components as never, { email: setupEmail(components as never), products: { sandbox: { polar: GENERATED } } })
+const components = componentsGeneric() as unknown as { backend: { records: { subscriptionsOf: FunctionReference<'query', 'internal', { entityId: string }, Array<Record<string, unknown>>> } } }
+const billing = setupBilling(components as never, { email: setupEmail(components as never), catalog: CATALOG, products: { sandbox: { polar: GENERATED } } })
 
 const http = httpRouter()
 http.route({ path: '/billing/events', method: 'POST', handler: httpActionGeneric((ctx, request) => billing.webhookHandler(ctx as never, request)) })
@@ -97,13 +95,12 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const stored = {
-  product: (id: string) => t.query(components.polar.lib.getProduct, { id }) as Promise<Record<string, unknown> & { prices: Array<Record<string, unknown>> } | null>,
-  subscription: (id: string) => t.query(components.polar.lib.getSubscription, { id }) as Promise<Record<string, unknown> | null>,
-}
+/** The entity's subscription as the records keep it, by its id. */
+const stored = async (entityId: string, subscriptionId: string) =>
+  (await t.query(components.backend.records.subscriptionsOf, { entityId })).find(row => row.subscriptionId === subscriptionId) ?? null
 
 /** A delivery of the provider's, signed with the deployment's secret, of an SDK model: what the provider would send. */
-async function deliver(type: string, wire: 'product' | 'subscription', data: Product | Subscription): Promise<number> {
+async function deliver(type: string, wire: 'subscription', data: Subscription): Promise<number> {
   const id = `msg_${newId().replaceAll('-', '')}`
   const at = new Date()
   const body = JSON.stringify({ type, timestamp: at.toISOString(), data: toWire(wire, data as never) })
@@ -115,68 +112,6 @@ async function deliver(type: string, wire: 'product' | 'subscription', data: Pro
   return response.status
 }
 
-describe('a product', () => {
-  test('is stored as the provider made it and changed it: its price, its benefits, its dates as ISO strings', async () => {
-    const product = (await stored.product(PRO))!
-    expect(product).toMatchObject({
-      id: PRO,
-      name: 'Pro',
-      isRecurring: true,
-      isArchived: false,
-      recurringInterval: 'month',
-      organizationId: fake.state.organization.id,
-      createdAt: new Date(fake.state.products[PRO]!.createdAt).toISOString(),
-      medias: [],
-    })
-    expect(product.prices).toEqual([expect.objectContaining({ amountType: 'fixed', priceAmount: 1200, priceCurrency: 'usd', type: 'recurring', recurringInterval: 'month', productId: PRO, isArchived: false, source: 'catalog' })])
-    expect(product.benefits).toEqual([expect.objectContaining({ type: 'meter_credit', properties: expect.objectContaining({ units: 500 }), selectable: true, deletable: true })])
-    // Renamed in the provider's dashboard: `product.updated` follows.
-    vi.setSystemTime(Date.now() + 60_000)
-    Object.assign(fake.state.products[PRO]!, { name: 'Pro (2027)', modifiedAt: Date.now() })
-    fake.replayProducts()
-    await fake.idle()
-    expect(await stored.product(PRO)).toMatchObject({ name: 'Pro (2027)', modifiedAt: new Date(Date.now()).toISOString() })
-  })
-
-  test('keeps the fields of a custom and of a seat-based price, and its images', async () => {
-    const models = createModels(fake.state, FAKE)
-    const base = models.product(fake.state.products[PRO]!)
-    const common = { createdAt: new Date(), modifiedAt: null, source: 'catalog' as const, taxBehavior: null, isArchived: false, productId: PRO }
-    const prices: ProductPrice[] = [
-      { ...common, id: 'price_custom', amountType: 'custom', priceCurrency: 'usd', minimumAmount: 500, maximumAmount: null, presetAmount: 1500 },
-      { ...common, id: 'price_seats', amountType: 'seat_based', priceCurrency: 'eur', seatTiers: { tiers: [{ minSeats: 1, maxSeats: 5, pricePerSeat: 1000 }, { minSeats: 6, pricePerSeat: 800 }], minimumSeats: 1, maximumSeats: null } },
-    ] as ProductPrice[]
-    const image = { id: 'media_1', organizationId: fake.state.organization.id, name: 'cover.png', path: 'org/cover.png', mimeType: 'image/png', size: 2048, storageVersion: null, checksumEtag: null, checksumSha256Base64: null, checksumSha256Hex: null, lastModifiedAt: null, version: null, service: 'product_media' as const, isUploaded: true, createdAt: new Date(), sizeReadable: '2 KB', publicUrl: 'https://cdn.example.com/cover.png' }
-    vi.setSystemTime(Date.now() + 60_000)
-    expect(await deliver('product.updated', 'product', { ...base, modifiedAt: new Date(), prices, medias: [image] })).toBe(202)
-    const [custom, seats] = (await stored.product(PRO))!.prices
-    expect(custom).toEqual(expect.objectContaining({ id: 'price_custom', amountType: 'custom', priceCurrency: 'usd', minimumAmount: 500, maximumAmount: null, presetAmount: 1500, type: 'recurring', recurringInterval: 'month' }))
-    expect(custom).not.toHaveProperty('priceAmount')
-    // Its image, for a pricing page to show.
-    expect((await stored.product(PRO))!.medias).toEqual([expect.objectContaining({ id: 'media_1', mimeType: 'image/png', size: 2048, publicUrl: 'https://cdn.example.com/cover.png', createdAt: image.createdAt.toISOString(), lastModifiedAt: null })])
-    // The last tier is open-ended: its upper bound is stored as none.
-    expect(seats).toEqual(expect.objectContaining({ id: 'price_seats', amountType: 'seat_based', priceCurrency: 'eur', seatTiers: [{ minSeats: 1, maxSeats: 5, pricePerSeat: 1000 }, { minSeats: 6, maxSeats: null, pricePerSeat: 800 }] }))
-  })
-
-  test('keeps a usage price, its meter as the id and name the provider component stores', async () => {
-    // A plan billed by usage: the provider's meter carries its unit and
-    // label too, which the provider component's table refuses.
-    vi.setSystemTime(Date.now() + 60_000)
-    const usage: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, metered: { name: 'Metered', prices: { month: 500 }, usage: [{ meter: 'credits', unitAmount: '0.5' }] } } }
-    const { ids } = await syncBillingCatalog(usage, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
-    await fake.idle()
-    // Stored, so the delivery succeeded: a refusal fails it, and the provider retries it forever.
-    expect(fake.state.deliveries.find(({ type }) => type === 'product.created')).toMatchObject({ status: 202 })
-    const meterId = stableId('meter', 'credits')
-    const metered = (await stored.product(ids.products.metered!))?.prices.find(({ amountType }) => amountType === 'metered_unit')
-    expect(metered).toEqual(expect.objectContaining({ unitAmount: '0.5', meterId, meter: { id: meterId, name: expect.any(String) } }))
-    // The deployment's product sync stores it the same way, where the provider component's own refused the whole page.
-    await t.action(makeFunctionReference<'action'>('billing:syncProducts'), {})
-    const synced = (await stored.product(ids.products.metered!))?.prices.find(({ amountType }) => amountType === 'metered_unit')
-    expect(synced).toEqual(expect.objectContaining({ unitAmount: '0.5', meterId, meter: { id: meterId, name: expect.any(String) } }))
-  })
-})
-
 describe('a subscription', () => {
   test('is stored through its changes, and a late delivery of an older version changes nothing', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
@@ -184,33 +119,31 @@ describe('a subscription', () => {
     await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
     await fake.idle()
     const record = Object.values(fake.state.subscriptions)[0]!
-    const first = (await stored.subscription(record.id))!
-    expect(first).toMatchObject({
-      id: record.id,
+    expect(await stored(ada.workspaceId!, record.id)).toMatchObject({
+      provider: 'polar',
+      subscriptionId: record.id,
+      entityId: ada.workspaceId,
       customerId: record.customerId,
       productId: PRO,
       status: 'active',
       amount: 1200,
       currency: 'usd',
-      recurringInterval: 'month',
       cancelAtPeriodEnd: false,
-      currentPeriodStart: new Date(record.currentPeriodStart).toISOString(),
-      currentPeriodEnd: new Date(record.currentPeriodEnd).toISOString(),
-      startedAt: new Date(record.startedAt).toISOString(),
+      currentPeriodStart: record.currentPeriodStart,
+      currentPeriodEnd: record.currentPeriodEnd,
+      trialEnd: null,
       endedAt: null,
-      canceledAt: null,
-      trialStart: null,
-      seats: null,
+      free: false,
     })
     const before = createModels(fake.state, FAKE).subscription(record)
     // Cancelled at the period's end in the provider's portal.
     vi.setSystemTime(Date.now() + 60_000)
     await fake.handle(new Request(`${FAKE}/v1/subscriptions/${record.id}`, { method: 'PATCH', headers: { 'authorization': 'Bearer polar_oat_fake', 'content-type': 'application/json' }, body: JSON.stringify({ cancel_at_period_end: true, customer_cancellation_reason: 'too_expensive' }) }))
     await fake.idle()
-    const cancelled = { cancelAtPeriodEnd: true, canceledAt: new Date(Date.now()).toISOString(), customerCancellationReason: 'too_expensive' }
-    expect(await stored.subscription(record.id)).toMatchObject(cancelled)
+    const cancelled = { cancelAtPeriodEnd: true, providerUpdatedAt: Date.now() }
+    expect(await stored(ada.workspaceId!, record.id)).toMatchObject(cancelled)
     // The version from before the cancellation, redelivered late.
-    expect(await deliver('subscription.updated', 'subscription', before)).toBe(202)
-    expect(await stored.subscription(record.id)).toMatchObject(cancelled)
+    expect(await deliver('subscription.updated', 'subscription', before)).toBe(200)
+    expect(await stored(ada.workspaceId!, record.id)).toMatchObject(cancelled)
   })
 })

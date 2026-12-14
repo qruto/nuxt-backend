@@ -27,10 +27,10 @@ import type { BillingProviderName } from './types.js'
  * @experimental
  */
 export const BILLING_CAPABILITIES: Readonly<Record<BillingProviderName, BillingCapabilities>> = {
-  polar: { pause: 'until-date', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: true, discounts: 'catalog', meters: true, catalog: true, currencies: true, erasure: true, checkedAt: '2026-12-10' },
-  stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: true, discounts: 'codes', meters: false, catalog: true, currencies: false, erasure: true, checkedAt: '2026-12-10' },
-  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', trials: true, discounts: 'codes', meters: false, catalog: true, currencies: false, erasure: false, checkedAt: '2026-12-10' },
-  creem: { pause: 'until-resumed', refunds: 'full', invoices: 'none', redirect: 'signed', trials: true, discounts: 'codes', meters: false, catalog: true, currencies: false, erasure: false, checkedAt: '2026-12-10' },
+  polar: { pause: 'until-date', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: true, discounts: 'catalog', meters: true, catalog: true, currencies: true, prefillName: true, erasure: true, checkedAt: '2026-12-10' },
+  stripe: { pause: 'none', refunds: 'partial', invoices: 'link', redirect: 'plain', trials: true, discounts: 'codes', meters: false, catalog: true, currencies: false, prefillName: false, erasure: true, checkedAt: '2026-12-10' },
+  dodo: { pause: 'until-resumed', refunds: 'partial', invoices: 'pdf', redirect: 'plain', trials: true, discounts: 'codes', meters: false, catalog: true, currencies: false, prefillName: true, erasure: false, checkedAt: '2026-12-10' },
+  creem: { pause: 'until-resumed', refunds: 'full', invoices: 'none', redirect: 'signed', trials: true, discounts: 'codes', meters: false, catalog: true, currencies: false, prefillName: false, erasure: false, checkedAt: '2026-12-10' },
 }
 
 /** The values of a capability that let a call through: any but `none` (or `false`) when none are named. */

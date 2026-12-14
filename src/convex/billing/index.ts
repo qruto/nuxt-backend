@@ -1,5 +1,4 @@
-import { internalActionGeneric } from 'convex/server'
-import { v } from 'convex/values'
+import { queryGeneric } from 'convex/server'
 import { createCheckout } from './checkout.js'
 import { BILLING_METERS, BILLING_TO, createBillingContext } from './context.js'
 import { createCredits } from './credits.js'
@@ -24,14 +23,13 @@ import { BILLING_REWARDS, createRewards } from './rewards.js'
 import { createSubscriptions } from './subscriptions.js'
 import type { BillingComponents, SetupBillingConfig } from './types/setup.js'
 import type { Billing } from './types/surface.js'
-import { createWebhooks } from './webhooks.js'
 import { createWelcomeCredits } from './welcome.js'
 
 // The public types live in billing/types/, one file per concern, and are
 // re-exported in declaration order. TypeDoc lists a page's symbols by
 // declaring file, then position, so those files are named to sort in the
 // order the API reference has always listed them in.
-export type { BillingRateLimiter, DiscountInput, ProrationBehavior, ClientProrationBehavior, CancellationReason, RefundReason } from './types/base.js'
+export type { BillingRateLimiter, ProrationBehavior, ClientProrationBehavior, CancellationReason, ProviderDiscount, ProviderSubscription, RefundReason } from './types/base.js'
 export type {
   SubscriptionTarget,
   UpdateSubscriptionOptions,
@@ -67,7 +65,6 @@ export type {
   SpendCreditsEvent,
   SpendReservation,
   RefundCreditsEvent,
-  CostReport,
   GiftRecord,
   GiftTask,
   PricedCredits,
@@ -82,7 +79,7 @@ export type {
   Pricing,
   QuotaUsage,
 } from './types/records.js'
-export type { BillingWebhookEventHandlers, SaveOfferTerms, BillingComponents, BillingEmail, BillingEntity, BillingAccessRule, BillingEntityCtx, BillingEventHook, BillingEvent, EntityProfile, SetupBillingConfig } from './types/setup.js'
+export type { SaveOfferTerms, BillingComponents, BillingEmail, BillingEntity, BillingAccessRule, BillingEntityCtx, BillingEventHook, BillingEvent, EntityProfile, SetupBillingConfig } from './types/setup.js'
 export type { AccountBillingErasure, AccountBillingErasureInput, AccountBillingExport, AccountBillingRecord, Billing } from './types/surface.js'
 export type { BillingAudit } from './activity.js'
 export type { BillingLifecycle, CancelFlowState, CancelOutcome, BillingConsole, SaveOffer, SaveOfferRule, WithdrawalPeriod } from './types/lifecycle.js'
@@ -111,7 +108,7 @@ export type {
   DigitalContentConsent,
   ProviderEnvironment,
 } from './providers/index.js'
-// The records the billing pipeline keeps on Stripe, Dodo and Creem, as the `billing:event` hook hears them.
+// The records the billing pipeline keeps on every provider, as the `billing:event` hook hears them.
 export type { Order, OrderReason, PendingChange, Refund, Subscription, SubscriptionStatus } from './providers/records.js'
 export type { BillingLaunch, BillingLaunchReason } from './launch.js'
 
@@ -167,7 +164,7 @@ export function setupBilling(
     )
   }
   const context = createBillingContext(components, config)
-  const { provider, resolveEntity, requireEntity } = context
+  const { adapter, resolveEntity, requireEntity } = context
   const rules = createPurchaseRules(context)
   const catalogDiscounts = createCatalogDiscounts(context)
   const customers = createCustomers(context, rules)
@@ -175,57 +172,47 @@ export function setupBilling(
   const entitlements = createEntitlements(context)
   const { getCustomerState, forgetEntity } = entitlements
   const credits = createCredits(context, entitlements)
-  const { reserveCredits, settleSpend, releaseSpend, spendCredits, refundCredits, reportCost } = credits
+  const { reserveCredits, settleSpend, releaseSpend, spendCredits, refundCredits } = credits
   const subscriptions = createSubscriptions(context, rules, freePlan, catalogDiscounts)
   const { discounts, applyDiscount, updateSubscription, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription } = subscriptions
-  const history = createHistory(context, customers)
+  const history = createHistory(context)
   const { getOrders, getInvoiceUrl, getUsageHistory, refundOrder } = history
   const revenue = createRevenue(context)
   const pricing = createPricing(context, catalogDiscounts)
   const { getPricing } = pricing
   const quotas = createQuotas(context, pricing)
   const { getQuota, requireQuota, releaseQuota, forgetQuotas, plansAllowing } = quotas
-  const gifts = createGifts(context, customers, rules, freePlan)
+  const gifts = createGifts(context, customers, rules)
   const lifecycle = createLifecycle(context, subscriptions, catalogDiscounts, gifts.passes, freePlan)
   const rewards = createRewards(context, customers, rules, catalogDiscounts, gifts.passes)
   const welcome = createWelcomeCredits(context, credits, entitlements, freePlan)
-  // A new workspace's first free plan becomes the reverse trial's pass, which
-  // the gift sweep then follows; then its owner's welcome credits are queued,
-  // once per person.
-  freePlan.hooks.firstStart = async (ctx, entityId, owner, subscriptionId) => {
-    if (await lifecycle.startReverseTrial(ctx, entityId, owner, subscriptionId)) await gifts.registerSweep(ctx)
-    await welcome.queue(ctx, entityId, owner)
-  }
   freePlan.hooks.queueWelcome = welcome.queue
   freePlan.hooks.welcome = welcome.run
   const { giftCheckout, claimGift, getReceivedGifts, getSentGifts, resendGift, changeGiftRecipient, rescheduleGift, cancelGift, runGiftSweep } = gifts
   const referralOrders = createReferralOrders(context, rewards)
-  // Where the backend keeps the records: the pipeline's route, its outbox runner, and the credit cycle the provider does not run.
-  const ledgerEvents = context.adapter
-    ? createLedgerEvents(context, context.adapter, { entitlements, customers, freePlan, gifts, lifecycle, referralOrders, hook: config.hooks?.['billing:event'] })
-    : null
-  const { generateCheckoutLink, checkout } = createCheckout(context, rules, customers, freePlan, catalogDiscounts, lifecycle, ledgerEvents?.askCheckout)
-  const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, gifts, ledgerEvents?.finishCheckout)
-  if (ledgerEvents) freePlan.hooks.localStart = ledgerEvents.cycle
-  // Where the backend keeps the records, a resync reads the subscriptions back from the provider before the plan.
-  const { resyncEntitlements } = createResync(context, entitlements, ledgerEvents?.rebuildSubscriptions)
-  // On Polar, until it moves onto the pipeline, nothing goes into the outbox: the runner has nothing to run.
-  const idleEffectsRunner = internalActionGeneric({ args: {}, returns: v.null(), handler: async () => null })
-  const { webhookEvents, webhookHandler: polarWebhookHandler } = createWebhooks(context, entitlements, gifts, customers, subscriptions, freePlan, lifecycle, referralOrders)
+  // The pipeline's route, its outbox runner, and the credit cycle the provider does not run.
+  const ledgerEvents = createLedgerEvents(context, adapter, { entitlements, customers, freePlan, gifts, lifecycle, referralOrders, hook: config.hooks?.['billing:event'] })
+  const { generateCheckoutLink, checkout } = createCheckout(context, rules, customers, freePlan, catalogDiscounts, lifecycle, ledgerEvents.askCheckout)
+  const functions = createBillingFunctions(context, entitlements, subscriptions, history, customers, quotas, freePlan, lifecycle, revenue, ledgerEvents.finishCheckout)
+  freePlan.hooks.localStart = ledgerEvents.cycle
+  // A resync reads the subscriptions back from the provider before the plan.
+  const { resyncEntitlements } = createResync(context, entitlements, ledgerEvents.rebuildSubscriptions)
+  // The catalog's products by key, as the ids in force name them.
+  const getConfiguredProducts = queryGeneric({
+    args: {},
+    handler: async () => Object.fromEntries(Object.entries(adapter.ids.products ?? {}).map(([key, id]) => [key, adapter.products.find(row => row.id === id)])),
+  }) as unknown as Billing['api']['getConfiguredProducts']
   const { hasFeature, requireFeature, activePlans } = createFeatures(context, pricing)
   // The counts first: they are found by the grants the cache still holds.
   const forgetBillingEntity: Billing['forgetEntity'] = async (ctx, userId) => {
     await forgetQuotas(ctx, userId)
     await forgetEntity(ctx, userId)
   }
-  const { forgetAccount, exportAccount } = createBillingErasure(context, forgetBillingEntity, customers)
+  const { forgetAccount, exportAccount } = createBillingErasure(context, forgetBillingEntity)
 
   const billing: Billing = {
     api: {
-      // Only the provider's price-list read: its checkout, portal, product
-      // list and one-subscription actions are left out, so a provider
-      // release that adds a public action never ships it to the app.
-      getConfiguredProducts: provider.api().getConfiguredProducts,
+      getConfiguredProducts,
       getPricing,
       listAllSubscriptions: functions.listAllSubscriptions,
       generateCheckoutLink,
@@ -236,7 +223,6 @@ export function setupBilling(
       getCredits: functions.getCredits,
       getBillingAccess: functions.getBillingAccess,
       syncEntitlements: functions.syncEntitlements,
-      syncProducts: functions.syncProducts,
       startFreePlan: functions.startFreePlan,
       resyncEntitlements,
       getReceivedGifts,
@@ -247,7 +233,7 @@ export function setupBilling(
       rescheduleGift,
       cancelGift,
       runGiftSweep,
-      runBillingEffects: ledgerEvents?.runBillingEffects ?? idleEffectsRunner,
+      runBillingEffects: ledgerEvents.runBillingEffects,
       getBillingConsole: functions.getBillingConsole,
       updateSubscription: functions.updateSubscriptionFn,
       cancelSubscription: functions.cancelSubscriptionFn,
@@ -265,8 +251,7 @@ export function setupBilling(
       refundOrder: functions.refundOrderFn,
       getRevenue: functions.getRevenueFn,
     },
-    webhookEvents,
-    webhookHandler: ledgerEvents ? ledgerEvents.webhookHandler : polarWebhookHandler,
+    webhookHandler: ledgerEvents.webhookHandler,
     getCustomerState,
     checkout,
     portal: customers.portal,
@@ -275,7 +260,6 @@ export function setupBilling(
     reserveCredits,
     settleSpend,
     releaseSpend,
-    reportCost,
     resolveEntity,
     requireEntity,
     launch: context.launch,

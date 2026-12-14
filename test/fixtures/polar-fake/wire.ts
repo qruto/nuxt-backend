@@ -9,6 +9,7 @@ import type { CustomerSession } from '@polar-sh/sdk/models/components/customerse
 import { CustomerState$outboundSchema, type CustomerState } from '@polar-sh/sdk/models/components/customerstate.js'
 import { CustomField$outboundSchema, type CustomField } from '@polar-sh/sdk/models/components/customfield.js'
 import type { Discount } from '@polar-sh/sdk/models/components/discount.js'
+import type { Dispute } from '@polar-sh/sdk/models/components/dispute.js'
 import type { EventsIngestResponse } from '@polar-sh/sdk/models/components/eventsingestresponse.js'
 import { Member$outboundSchema, type Member } from '@polar-sh/sdk/models/components/member.js'
 import { Meter$outboundSchema, type Meter } from '@polar-sh/sdk/models/components/meter.js'
@@ -47,6 +48,7 @@ export interface WireModels {
   'customer-state': CustomerState
   'custom-field': CustomField
   'discount': Discount
+  'dispute': Dispute
   'events-ingested': EventsIngestResponse
   'member': Member
   'meter': Meter

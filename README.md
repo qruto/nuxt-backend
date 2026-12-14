@@ -205,7 +205,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useTwoFactor` — the authenticator app as a second step after a sign-in code (TOTP), for the signed-in account: turn it on (`start`, then `confirm` with the app's first code), off, and new backup codes
 - `useUpgradePrompt` — `<UpgradePrompt>` without its markup: the plans that unlock a feature, the link to the first, whether the person may buy it, and "Not now" with a cool-down
 - `useUploadField` — the upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL `setupStorage` mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it
-- `useUsage` — consumption history for a credit meter, read from the provider's events API — the events your server ingested when it spent credits
+- `useUsage` — consumption history for a credit meter, read from the deployment's credit ledger — each spend your server settled, on every provider
 - `useWaitlist` — join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs
 - `useWithdrawal` — the EU withdrawal window: whether the signed-in billing manager's purchase is still inside the 14 days of the Consumer Rights Directive's Art. 9, until when, and the withdrawal itself, the withdrawal function of its Art. 11a — what `<WithdrawalButton>` is built on, for a section of your own around it
 - `useWithdrawalButton` — the headless EU withdrawal button `<WithdrawalButton>` renders, over `useWithdrawal()`: shown for a purchase inside its 14 days, to a billing manager, while `setupBilling({ lifecycle: { withdrawal: true } })` is on
@@ -257,7 +257,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `<SecuritySettings>` — everything that guards the account: passkey management (add / inline rename / remove), active device sessions (revoke one / revoke others), the latest sign-ins from a new device (each signs its session out while it lasts), and signing this browser out
 - `<UpgradePrompt>` — what someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`)
 - `<UploadField>` — a labelled file field that uploads through the upload URL `setupStorage` mints, then calls `claim`, where the deployment checks the file
-- `<UsageHistory>` — metered consumption, event by event, straight from the provider's events API — the same records that drew the credit balance down
+- `<UsageHistory>` — metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them)
 - `<WaitlistForm>` — join the waitlist: the address, your questions, the launch-news box (unticked), then the sign-in code that proves the address, then the person's place, a link to share and a way to leave
 - `<WithdrawalButton>` — the EU withdrawal button (Consumer Rights Directive Art. 11a, from 2026-06-19): "Withdraw from contract here", for a purchase inside its 14 days, then a confirm step, "Confirm withdrawal"
 - `<WorkspaceSettings>` — workspace, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription

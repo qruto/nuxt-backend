@@ -78,7 +78,6 @@ export type {
   JobChargeOptions,
   JobEnd,
   JobModelLimit,
-  JobOwed,
   JobProgress,
   JobRecord,
   JobQueue,
@@ -88,12 +87,10 @@ export type {
   JobTier,
   JobView,
   OnJobEnd,
-  OnOwedCharge,
-  OwedCharge,
   QueueChange,
   StepJob,
   StepResult,
 } from './jobs.js'
-export { defineJobQueue, vJobEnd, vOwedCharge } from './jobs.js'
+export { defineJobQueue, vJobEnd } from './jobs.js'
 export { retryable } from './job-errors.js'
 export type { AiImageModel } from './images.js'

@@ -37,7 +37,7 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 const backend = components.backend
 
 /** What the fake billing provider was asked to do. */
-const provider = { charges: [] as string[], costs: [] as Array<Record<string, unknown>> }
+const provider = { charges: [] as string[] }
 
 const billing = {
   requireEntity: async (ctx: { auth: { getUserIdentity: () => Promise<Record<string, unknown> | null> } }) => {
@@ -58,9 +58,6 @@ const billing = {
     await ctx.runMutation(backend.billing.release, { userId: reservation.entityId, externalId: reservation.externalId })
   },
   refundCredits: async () => {},
-  reportCost: async (_ctx: unknown, report: Record<string, unknown>) => {
-    provider.costs.push(report)
-  },
   requireFeature: async (_ctx: unknown, feature: string) => {
     throw backendError('feature_required', { feature, plans: [] })
   },
@@ -187,7 +184,6 @@ beforeEach(() => {
   vi.stubEnv('PROTECTION_PROOF_SECRET', SECRET)
   vi.stubEnv('CONVEX_SITE_URL', SITE)
   provider.charges.length = 0
-  provider.costs.length = 0
   claims.length = 0
 })
 
@@ -205,9 +201,8 @@ describe('a guest job', () => {
     expect((await row(t, jobId)).hold).toBeUndefined()
     await drain(t)
     expect(await row(t, jobId)).toMatchObject({ status: 'done' })
-    // Nothing billed, nothing reported to a customer's cost insights.
+    // Nothing billed.
     expect(provider.charges).toEqual([])
-    expect(provider.costs).toEqual([])
 
     // The same browser's second try is refused; the whole mutation rolled back.
     expect(await refusal(t.mutation(ref.tryOnce, { idea: 'Again', proof: await visitorProof(ADA) }))).toMatchObject({ code: 'unauthenticated' })

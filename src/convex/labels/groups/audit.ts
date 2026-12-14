@@ -117,7 +117,6 @@ const AUDIT_LABELS = {
       queue_changed: '{actor} changed the job queue',
       canceled: '{actor} canceled a job',
       retried: '{actor} put a failed job back in line',
-      charge_retried: '{actor} tried a job\'s owed charge again',
     },
     ai: {
       spend_limit_reached: '{actor} paused AI: today\'s spend limit was reached',
@@ -132,8 +131,6 @@ const AUDIT_LABELS = {
       order_paid: '{actor} recorded a payment',
       order_refunded: '{actor} recorded a refund',
       refund_issued: '{actor} issued a refund',
-      benefit_granted: '{actor} granted a benefit',
-      benefit_revoked: '{actor} revoked a benefit',
       credits_low: '{actor} brought the credits to their low mark',
       credits_exhausted: '{actor} used up the credits',
       subscription_past_due: '{actor} recorded a failed renewal payment',

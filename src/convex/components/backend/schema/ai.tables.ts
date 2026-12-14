@@ -424,16 +424,11 @@ export const jobTables = {
      */
     refundOwed: v.optional(v.union(v.literal('pending'), v.literal('given_up'))),
     refundAt: v.optional(v.number()),
-    /**
-     * A kind charged by output whose charge the provider refused
-     * (`job.charge`): `pending` while it is tried again in the background
-     * (the next try due at `chargeAt`), `given_up` after the last one
-     * failed, or at once for a refusal no try changes. Cleared once charged. `price` is what it owes, its hold stays
-     * taken while it is pending, and `chargeMetadata` is what `job.charge`
-     * put on the usage event.
-     */
+    /** 0.6's owed charge: nothing writes it since 0.7, and a package data migration clears it. */
     chargeOwed: v.optional(v.union(v.literal('pending'), v.literal('given_up'))),
+    /** 0.6's owed charge's next try: nothing writes it since 0.7, and a package data migration clears it. */
     chargeAt: v.optional(v.number()),
+    /** 0.6's owed charge's usage-event metadata: nothing writes it since 0.7, and a package data migration clears it. */
     chargeMetadata: v.optional(v.record(v.string(), v.string())),
     workflowId: v.optional(v.string()),
     /** Attempts of its steps, the throttled ones included. */

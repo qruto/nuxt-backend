@@ -205,9 +205,6 @@ const pickWindow = (policy: QueuePolicy, tiers: readonly ResolvedTier[]): number
 const owesRefund = (job: Doc<'jobs'>, status: Doc<'jobs'>['status'], refund: boolean): boolean =>
   refund && job.charged && !job.refunded && (job.price ?? job.cost) > 0 && (status === 'failed' || status === 'canceled')
 
-/** Whether a job ended giving its credits back: failed, or canceled with a refund. It owes no charge. */
-const endedRefunded = (job: Doc<'jobs'>): boolean => job.status === 'failed' || (job.status === 'canceled' && job.cancel?.refund === true)
-
 /** A guest job: one a signed-out visitor started, claimed at sign-up or not. */
 const isGuest = (job: Doc<'jobs'>): boolean => job.visitor !== undefined
 
@@ -591,29 +588,11 @@ export const finish = mutation({
     const refunded = failed || (status === 'canceled' && job.cancel?.refund === true)
     if (refunded) await giveBack(ctx, job)
     if (owesRefund(job, status, refunded)) await ctx.db.patch('jobs', job._id, { refundOwed: 'pending', refundAt: now })
-    const owedDropped = await dropOwedCharge(ctx, job, refunded)
     if (status === 'done') await countDone(ctx, job, now)
     if (job.startedAt !== undefined) await addAiCost(ctx, job, now, { ended: true })
-    return { ...(await ctx.db.get('jobs', job._id))!, refund: refunded, owedDropped }
+    return { ...(await ctx.db.get('jobs', job._id))!, refund: refunded }
   },
 })
-
-/**
- * Drop a charge a job still owes as it ends refunded, failed or canceled
- * with a refund: it made nothing it is charged for, whether the charge is
- * still tried or its tries gave up while the job ran. A done job, or one
- * canceled without a refund, keeps it. Answers whether a charge still
- * tried was dropped: the app lets its hold go, and a try on its way may
- * still land, to be refunded. A given-up one has no try left: its hold
- * went back as it gave up, and its claim goes now, so a retry of the job
- * need not wait for a charge that cannot land.
- */
-async function dropOwedCharge(ctx: MutationCtx, job: Doc<'jobs'>, refunded: boolean): Promise<boolean> {
-  if (!refunded || job.chargeOwed === undefined) return false
-  const pending = job.chargeOwed === 'pending'
-  await ctx.db.patch('jobs', job._id, { chargeOwed: undefined, chargeAt: undefined, ...(pending ? {} : { charging: undefined }) })
-  return pending
-}
 
 /**
  * Cancel a job. A waiting job leaves the line at once and gives its budget
@@ -695,59 +674,13 @@ export const mark = mutation({
     const now = Date.now()
     const owed = job.status !== 'running' && owesRefund({ ...job, charged: true, price }, job.status, job.status === 'failed' || job.cancel?.refund === true)
     // A running job's charge landed: the error an earlier try of it recorded is no longer why anything fails.
-    // An owed charge that lands owes nothing more.
     await ctx.db.patch('jobs', job._id, {
       charged: true,
       ...(price === undefined ? {} : { price }),
       ...(job.status === 'running' ? { error: undefined } : {}),
       ...(owed ? { refundOwed: 'pending' as const, refundAt: now } : {}),
-      chargeOwed: undefined,
-      chargeAt: undefined,
     })
     return { refund: owed }
-  },
-})
-
-/**
- * Owe a running job's charge, for a kind charged by output: the provider
- * refused `job.charge` for now, so the job runs on and its charge is tried
- * again in the background, the first try due at `at`. `givenUp` owes it
- * given up at once instead, with no try due: the provider refused it in a
- * way no try changes (a revoked access token), and an administrator's
- * retry tries it again. `again` owes once more a charge whose tries gave
- * up: that retry, for a job that runs, is done or was canceled without a
- * refund. Answers whether it is owed now; `false` for a job charged
- * already, one that ended before its charge was owed, or one that failed
- * or was refunded since.
- */
-export const oweCharge = mutation({
-  args: { jobId: v.string(), price: v.number(), at: v.number(), metadata: v.optional(v.record(v.string(), v.string())), again: v.optional(v.boolean()), givenUp: v.optional(v.boolean()) },
-  returns: v.boolean(),
-  handler: async (ctx, { jobId, price, at, metadata, again, givenUp }) => {
-    const job = await jobOf(ctx, jobId)
-    if (!job || job.charged) return false
-    if (again ? job.chargeOwed !== 'given_up' || endedRefunded(job) : (job.chargeOwed !== undefined || job.status !== 'running')) return false
-    const owed = givenUp && !again ? { chargeOwed: 'given_up' as const, chargeAt: undefined } : { chargeOwed: 'pending' as const, chargeAt: at }
-    await ctx.db.patch('jobs', job._id, { ...owed, ...(again ? {} : { price, ...(metadata ? { chargeMetadata: metadata } : {}) }) })
-    return true
-  },
-})
-
-/**
- * How an owed charge's try went, when it did not land: `retry` keeps it
- * owed, the next try due at `at`; `given_up` keeps the job uncharged with
- * no try left. Answers whether it was still owed, so a try that lost a race
- * with the job's end does nothing.
- */
-export const chargeTried = mutation({
-  args: { jobId: v.string(), outcome: v.union(v.literal('retry'), v.literal('given_up')), at: v.optional(v.number()) },
-  returns: v.boolean(),
-  handler: async (ctx, { jobId, outcome, at }) => {
-    const job = await jobOf(ctx, jobId)
-    const owed = job?.chargeOwed === 'pending' && !job.charged
-    const next = outcome === 'retry' ? { chargeAt: at ?? Date.now() } : { chargeOwed: 'given_up' as const, chargeAt: undefined }
-    if (owed) await ctx.db.patch('jobs', job._id, next)
-    return owed
   },
 })
 
@@ -1023,6 +956,7 @@ export const requeue = mutation({
       price: carried ? job.price : undefined,
       refundOwed: undefined,
       refundAt: undefined,
+      // Fields nothing writes since 0.7, cleared on rows a 0.6 owed charge left.
       chargeOwed: undefined,
       chargeAt: undefined,
       chargeMetadata: undefined,

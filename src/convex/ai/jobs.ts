@@ -41,10 +41,9 @@ import {
 import { logBackend } from '../core/log.js'
 import { type Administrators, createAccessReads, isAdministratorNow, requireAdministratorInPerson } from '../core/policy.js'
 import { setupAudit } from '../events/index.js'
-import type { CostReport, SpendReservation } from '../billing/index.js'
+import type { SpendReservation } from '../billing/index.js'
 import { BILLING_ACCESS, BILLING_METERS, BILLING_TO } from '../billing/context.js'
 import { requireCreditAmount } from '../billing/credits.js'
-import { providerFailurePasses, providerRefusesForGood } from '../billing/provider-failure.js'
 import type { Ai, AiModel, MeteredModel } from './config.js'
 import { AI_CONTEXTS } from './context.js'
 import { usageOf } from './costs.js'
@@ -77,10 +76,7 @@ const HOLD_MS = 7 * 24 * 60 * 60 * 1000
 /** How many times a failed job's refund is tried before it waits for an administrator: about four hours of tries. */
 const REFUND_ATTEMPTS = 8
 
-/** How many times an owed charge is tried, the first in the job itself, before it is given up: about two hours of tries. */
-const OWED_ATTEMPTS = 8
-
-/** The wait before a refund's or an owed charge's next try: a minute, doubling, at most two hours. */
+/** The wait before a refund's next try: a minute, doubling, at most two hours. */
 const billBackoff = (attempt: number): number => Math.min(2 ** attempt * 60_000, 2 * 60 * 60 * 1000)
 
 /** How many times a hold or a charge waits for a balance or a customer billing has not synced yet before the job fails: about five minutes of waits. */
@@ -160,14 +156,6 @@ export const vJobEnd = {
   charged: v.number(),
   /** Put in line `{ free: true }`: it held, charged and counted nothing. */
   free: v.boolean(),
-  /**
-   * The credits its charge still owes, for a kind charged by output whose
-   * `job.charge` the provider refused for now: the job is `done` (or
-   * canceled without a refund), its result stands, its hold stays taken and
-   * the queue tries the charge again in the background. `onOwedCharge`
-   * hears how that ends. Absent when nothing is owed.
-   */
-  owed: v.optional(v.number()),
 }
 
 /** A job's end as `onJobEnd` receives it ({@link vJobEnd}). */
@@ -181,7 +169,6 @@ export type JobEnd = {
   endedAt: number
   charged: number
   free: boolean
-  owed?: number
 }
 
 /**
@@ -189,48 +176,6 @@ export type JobEnd = {
  * `vJobEnd` as its args, passed by its reference (`internal.prints.ended`).
  */
 export type OnJobEnd = FunctionReference<'mutation' | 'action', 'internal', JobEnd>
-
-/**
- * How an owed charge ended, as `onOwedCharge` receives it: use these as
- * your function's `args` (`internalMutation({ args: vOwedCharge, handler })`).
- */
-export const vOwedCharge = {
-  /** The job's id, as `jobs.enqueue` returned it. */
-  jobId: v.string(),
-  /** Its `jobs.define` export, as `module:name`. */
-  kind: v.string(),
-  /** The args it was put in line with. */
-  args: v.any(),
-  /** Which run of the job charged it, as `vJobEnd` counts them. */
-  retries: v.number(),
-  /**
-   * `charged`: the provider took the charge at last, under the same
-   * idempotency key, so it is billed once. `given_up`: every try failed,
-   * or the provider refused it in a way no try changes (a revoked access
-   * token), so it was given up at once; the hold went back and the job
-   * stays uncharged, for an administrator's retry from the Queue tab
-   * (`retryJob`).
-   */
-  status: v.union(v.literal('charged'), v.literal('given_up')),
-  /** The credits it owed: what `job.charge` charged. */
-  credits: v.number(),
-  /** When it ended, in ms since the epoch. */
-  at: v.number(),
-}
-
-/** An owed charge's end as `onOwedCharge` receives it ({@link vOwedCharge}). */
-export type OwedCharge = {
-  jobId: string
-  kind: string
-  args: unknown
-  retries: number
-  status: 'charged' | 'given_up'
-  credits: number
-  at: number
-}
-
-/** Your internal mutation, or action, that hears how an owed charge ended: taking `vOwedCharge` as its args. */
-export type OnOwedCharge = FunctionReference<'mutation' | 'action', 'internal', OwedCharge>
 
 /** Where a model's limit starts, and the range it adapts within, in calls a minute. */
 export interface JobModelLimit {
@@ -281,25 +226,6 @@ export interface DefineJobQueueOptions {
    * - Idempotency: an administrator's retry runs a failed job again, and it ends again: compare `retries` with the run you last recorded, and let a later run's end win
    */
   onJobEnd?: OnJobEnd
-  /**
-   * Hear how a charge the queue owed ended: a kind charged by output whose
-   * `job.charge` the provider refused for a passing reason ends `done`
-   * with `owed` on its `onJobEnd`, and the queue tries the charge again
-   * in the background. This hears it `charged` once it lands, or
-   * `given_up` after its last try, or at once when the provider refuses it
-   * in a way no try changes (a revoked access token), with the job's id,
-   * kind, args, run and the credits it owed. Your internal mutation or action, by its
-   * reference, taking `vOwedCharge`: settle what your rows say about the
-   * charge. Never move credits here.
-   *
-   * @guarantee
-   * - Runs: as its own function, scheduled by the transaction that recorded how the charge ended, once it commits
-   * - Delivery: once per owed charge that ends, `charged` or `given_up`; an administrator's retry of a given-up charge owes it again, and it ends again
-   * - Order: after `onJobEnd` was scheduled for the run that owed it, unless the charge landed or was given up while the job still ran, when it may run first; owed charges of different jobs end in no set order
-   * - When it throws: the failure is the hook's own, in the deployment's logs; the charge's outcome stands
-   * - Idempotency: a retried charge that lands after it gave up is heard `charged` after `given_up`: let the later one win
-   */
-  onOwedCharge?: OnOwedCharge
 }
 
 /** How far a job got, as `job.progress` reports it. */
@@ -343,16 +269,11 @@ export interface JobContext {
    * fails after it is refunded what it was charged. Throws in a kind that
    * charges at start; does nothing in a job put in line `{ free: true }`.
    *
-   * A balance short of the credits fails the job. A refusal that may pass
-   * (the provider down or rate limiting, no billing customer yet) leaves
-   * the charge owed: the job runs on and ends `done`, its hold stays
-   * taken, and the queue tries the charge again in the background
-   * (`onOwedCharge`). A billing provider that refuses the charge itself,
-   * such as a revoked access token, gives it up at once: the job runs on
-   * and ends `done` uncharged, its hold back, `onOwedCharge` hears
-   * `given_up`, and `ai.job_charge_refused` is logged. `metadata` goes on the usage event
-   * beside the queue's own, within the provider's limits
-   * ({@link JobChargeOptions.metadata}): past them, `job.charge` throws.
+   * A balance short of the credits fails the job before anything is
+   * charged; a balance billing has not synced yet is waited for first.
+   * `metadata` goes on the usage event beside the queue's own, within the
+   * provider's limits ({@link JobChargeOptions.metadata}): past them,
+   * `job.charge` throws.
    */
   charge: (credits: number, options?: JobChargeOptions) => Promise<void>
 }
@@ -495,20 +416,6 @@ export interface JobView {
   charged: number
   /** Put in line `{ free: true }`: it holds, charges and counts nothing. */
   free: boolean
-  /**
-   * A charge it still owes, for a kind charged by output whose
-   * `job.charge` the provider refused: the credits, and whether the queue
-   * gave up trying (`givenUp`, after its last try or at once for a refusal
-   * no try changes) or still tries. `charged` reads
-   * `0` until it lands. Absent when nothing is owed.
-   */
-  owed?: JobOwed
-}
-
-/** A charge a job still owes ({@link JobView.owed}). */
-export interface JobOwed {
-  credits: number
-  givenUp: boolean
 }
 
 /** A job as `jobs.get` reads it for your own functions: `getJob`'s view, with who owns it and its args. */
@@ -542,8 +449,6 @@ export interface AdminJobView {
   cost: number
   /** What `job.charge` charged, for a kind charged by output. */
   price?: number
-  /** A charge it still owes ({@link JobView.owed}): an administrator's retry tries a given-up one again. */
-  owed?: JobOwed
   joinedAt: number
   startedAt?: number
   endedAt?: number
@@ -573,7 +478,7 @@ export interface JobQueueApi {
   /** Internal: the pick, the stall sweep, a job's progress and each job's end. */
   runQueue: RegisteredMutation<'internal', Record<string, unknown>, Promise<null>>
   /** Internal: a job's charge, refund and cost report. */
-  billJob: RegisteredAction<'internal', { op: 'charge' | 'hold' | 'refund' | 'owed' | 'report' | 'moderate', jobId: string, attempt?: number, amount?: number, metadata?: Record<string, string>, input?: ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'> }, Promise<null | { blocked: Record<string, unknown> } | { wait: number }>>
+  billJob: RegisteredAction<'internal', { op: 'charge' | 'hold' | 'refund' | 'moderate', jobId: string, attempt?: number, amount?: number, metadata?: Record<string, string>, input?: ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'> }, Promise<null | { blocked: Record<string, unknown> } | { wait: number }>>
 }
 
 /** What `jobs.enqueue` takes beside the kind and its args. */
@@ -650,9 +555,6 @@ type JobRow = {
   price?: number
   refundOwed?: 'pending' | 'given_up'
   refundAt?: number
-  chargeOwed?: 'pending' | 'given_up'
-  chargeAt?: number
-  chargeMetadata?: Record<string, string>
   workflowId?: string
   attempts: number
   retries: number
@@ -775,8 +677,6 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
   const schedulePick = (ctx: { scheduler: Ctx['scheduler'] }) => ctx.scheduler.runAfter(0, RUN_QUEUE, { op: 'pick' })
   const scheduleRefund = (ctx: { scheduler: Ctx['scheduler'] }, jobId: string, attempt = 0, delay = 0) =>
     ctx.scheduler.runAfter(delay, BILL_JOB, { op: 'refund', jobId, ...(attempt > 0 ? { attempt } : {}) })
-  const scheduleOwed = (ctx: { scheduler: Ctx['scheduler'] }, jobId: string, attempt: number, delay: number) =>
-    ctx.scheduler.runAfter(delay, BILL_JOB, { op: 'owed', jobId, attempt })
 
   // ── Kinds and steps ─────────────────────────────────────────────────────
 
@@ -1180,21 +1080,11 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
   /** A refusal no retry changes: the balance is short of the credits. */
   const isShortfall = (error: unknown): boolean => getBackendError(error)?.code === 'insufficient_credits'
 
-  /** A refusal that waits: billing has not synced the balance (`not_synced`) or the customer (`no_customer`) yet. */
+  /** A refusal that waits: billing has not synced the balance yet (`not_synced`). */
   const isUnsynced = (error: unknown): boolean => getBackendError(error)?.code === 'not_ready'
 
   /** Whether a hold's or a charge's refusal is waited out ({@link billingRefused}): billing not synced yet, with waits left. */
   const waitsForBilling = (error: unknown, attempt: number): boolean => isUnsynced(error) && attempt < BILL_WAITS
-
-  /**
-   * A refusal a charge by output waits out as an owed charge: billing not
-   * synced yet, or a provider failure that may pass (no answer, a `408`,
-   * `429` or `5xx`). A provider that refuses the request itself, such as a
-   * revoked access token (`401`), would refuse every try
-   * (`providerRefusesForGood`): that charge is given up at once, the job
-   * still `done`; charged at start, the job fails, its hold back.
-   */
-  const isPassingRefusal = (error: unknown): boolean => isUnsynced(error) || providerFailurePasses(error)
 
   /** A hold to let go by its id: one an earlier try took and never noted is still let go, and none is a no-op. */
   const released = (hold: SpendReservation): SpendReservation => ({ ...hold, reserved: true })
@@ -1218,20 +1108,19 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     const onJobEnd = options.onJobEnd
     if (!onJobEnd || (job.status !== 'done' && job.status !== 'failed' && job.status !== 'canceled')) return
     try {
-      await ctx.scheduler.runAfter(0, onJobEnd as FunctionReference<'mutation', 'internal'>, defined({ jobId: job._id, kind: job.kind, status: job.status, error: job.status === 'failed' ? job.error : undefined, args: job.args, retries: job.retries, endedAt: job.endedAt ?? Date.now(), charged: chargedOf(job), free: job.free === true, owed: job.chargeOwed === 'pending' ? job.price : undefined }))
+      await ctx.scheduler.runAfter(0, onJobEnd as FunctionReference<'mutation', 'internal'>, defined({ jobId: job._id, kind: job.kind, status: job.status, error: job.status === 'failed' ? job.error : undefined, args: job.args, retries: job.retries, endedAt: job.endedAt ?? Date.now(), charged: chargedOf(job), free: job.free === true }))
     }
     catch (error) {
       logBackend('error', 'ai.job_end_unannounced', `Job ${job._id} ended ${job.status}, but onJobEnd could not be scheduled.`, error)
     }
   }
 
-  /** After a job ended: its hold let go, its credits refunded, its cost reported, as its end asks, and the app told. */
-  const afterEnd = async (ctx: Ctx, job: JobRow & { owedDropped?: boolean }): Promise<void> => {
+  /** After a job ended: its hold let go, its credits refunded, as its end asks, and the app told. */
+  const afterEnd = async (ctx: Ctx, job: JobRow): Promise<void> => {
     const hold = reservationOf(job)
-    // A charge on its way settles the hold, or lets it go, itself; an owed charge the end dropped lets it go here.
-    if (hold && !job.charged && (job.charging === undefined || job.owedDropped)) await billing.releaseSpend(ctx as never, released(hold))
+    // A charge on its way settles the hold, or lets it go, itself.
+    if (hold && !job.charged && job.charging === undefined) await billing.releaseSpend(ctx as never, released(hold))
     if (job.refundOwed === 'pending') await scheduleRefund(ctx, job._id)
-    if (job.status !== 'canceled' && job.usage && job.startedAt !== undefined) await ctx.scheduler.runAfter(0, BILL_JOB, { op: 'report', jobId: job._id })
     await announceEnd(ctx, job)
   }
 
@@ -1301,88 +1190,14 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     }
   }
 
-  /** Tell the app how an owed charge ended, in the transaction that recorded it. */
-  const announceCharge = async (ctx: Ctx, job: JobRow, status: OwedCharge['status']): Promise<void> => {
-    const onOwedCharge = options.onOwedCharge
-    if (!onOwedCharge) return
-    try {
-      await ctx.scheduler.runAfter(0, onOwedCharge as FunctionReference<'mutation', 'internal'>, { jobId: job._id, kind: job.kind, args: job.args, retries: job.retries, status, credits: job.price ?? 0, at: Date.now() })
-    }
-    catch (error) {
-      logBackend('error', 'ai.job_charge_unannounced', `Job ${job._id}'s owed charge ended ${status}, but onOwedCharge could not be scheduled.`, error)
-    }
-  }
-
-  /**
-   * An owed charge's step, in one transaction with what it schedules: owed
-   * (`owe`), its first try a minute on; refused in a way no try changes
-   * (`refused`), given up at once; tried and failed (`retry`), the next one
-   * due; given up, its hold back; or charged at last, refunded at once when
-   * the job ended needing its credits back. Each end is heard.
-   */
-  type OwedStep = { jobId: string, outcome: 'owe' | 'refused' | 'retry' | 'given_up' | 'charged', attempt?: number, price?: number, metadata?: Record<string, string> }
-
-  /** Let a job's hold go, when it holds one and was never charged. */
-  const releaseHold = async (ctx: Ctx, job: JobRow): Promise<void> => {
-    const hold = reservationOf(job)
-    if (hold && !job.charged) await billing.releaseSpend(ctx as never, released(hold))
-  }
-
-  /** An owed charge's next try: the first a minute on (`owe`), or the next one after a failed try (`retry`). */
-  const owedTry = async (ctx: Ctx, job: JobRow, step: OwedStep): Promise<void> => {
-    const first = step.outcome === 'owe'
-    const attempt = first ? 1 : step.attempt ?? 1
-    const delay = billBackoff(attempt - 1)
-    const at = Date.now() + delay
-    const owed = first
-      ? await ctx.runMutation(queue.oweCharge, defined({ jobId: job._id, price: step.price ?? 0, at, metadata: step.metadata }))
-      : await ctx.runMutation(queue.chargeTried, { jobId: job._id, outcome: 'retry', at })
-    // A job that ended meanwhile owes nothing: the hold taken for it goes back.
-    if (owed) await scheduleOwed(ctx, job._id, attempt, delay)
-    else await releaseHold(ctx, job)
-  }
-
-  /**
-   * A job's charge the provider refused in a way no try changes, for a kind
-   * charged by output: owed and given up at once, with no try in the
-   * background, its hold back, and heard `given_up`, for an administrator's
-   * retry once the cause is fixed. A job that ended meanwhile owes nothing,
-   * and its hold goes back all the same.
-   */
-  const refusedForGood = async (ctx: Ctx, job: JobRow, step: OwedStep): Promise<void> => {
-    const owed = await ctx.runMutation(queue.oweCharge, defined({ jobId: job._id, price: step.price ?? 0, at: Date.now(), metadata: step.metadata, givenUp: true }))
-    await releaseHold(ctx, job)
-    if (owed) await announceCharge(ctx, { ...job, price: step.price }, 'given_up')
-  }
-
-  const recordOwed = async (ctx: Ctx, step: OwedStep): Promise<void> => {
-    const { jobId, outcome } = step
-    const job = await ctx.runQuery(queue.get, { jobId }) as JobRow | null
-    if (!job) return
-    if (outcome === 'owe' || outcome === 'retry') return await owedTry(ctx, job, step)
-    if (outcome === 'refused') return await refusedForGood(ctx, job, step)
-    if (outcome === 'given_up') {
-      if (!await ctx.runMutation(queue.chargeTried, { jobId, outcome: 'given_up' })) return
-      await releaseHold(ctx, job)
-      return await announceCharge(ctx, job, 'given_up')
-    }
-    const { refund } = await ctx.runMutation(queue.mark, { jobId, charged: true as const, price: job.price })
-    if (refund) await scheduleRefund(ctx, jobId)
-    if (job.chargeOwed !== undefined) await announceCharge(ctx, job, 'charged')
-  }
-
   const runQueue = internalMutationGeneric({
     args: {
-      op: v.optional(v.union(v.literal('pick'), v.literal('progress'), v.literal('claim'), v.literal('owed'))),
+      op: v.optional(v.union(v.literal('pick'), v.literal('progress'), v.literal('claim'))),
       jobId: v.optional(v.string()),
       // A claim at sign-up: the account, and how many times it looked for its workspace.
       userId: v.optional(v.string()),
       attempt: v.optional(v.number()),
       progress: v.optional(v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })),
-      // An owed charge's step: how its try went, what it owes, and the usage event's metadata.
-      outcome: v.optional(v.union(v.literal('owe'), v.literal('refused'), v.literal('retry'), v.literal('given_up'), v.literal('charged'))),
-      price: v.optional(v.number()),
-      metadata: v.optional(v.record(v.string(), v.string())),
       // A workflow's end (the Workflow component's onComplete).
       workflowId: v.optional(v.string()),
       result: v.optional(v.any()),
@@ -1402,10 +1217,6 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
         if (args.userId) await claimGuests(ctx, args.userId, args.attempt ?? 0)
         return null
       }
-      if (args.op === 'owed') {
-        if (args.jobId && args.outcome) await recordOwed(ctx, defined({ jobId: args.jobId, outcome: args.outcome, attempt: args.attempt, price: args.price, metadata: args.metadata }))
-        return null
-      }
       const jobId = (args.context as { jobId?: string } | undefined)?.jobId
       if (jobId && args.result) await endJob(ctx, jobId, args.result as WorkflowResult)
       // A workflow's end runs inside the Workflow component's own call: the next pick, which starts workflows, runs on its own.
@@ -1416,8 +1227,8 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
 
   /**
    * Why a hold or a charge was refused, recorded on the job: a shortfall
-   * fails the job at once; billing not synced yet (a balance never read, a
-   * customer not made yet) waits and is tried again, up to
+   * fails the job at once; billing not synced yet (a balance never read)
+   * waits and is tried again, up to
    * {@link BILL_WAITS} times, then fails the job with its refusal; anything
    * else is thrown, and tried again.
    */
@@ -1443,69 +1254,18 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
   }
 
   /**
-   * Keep an owed charge's credits held under the job's hold id while the
-   * charge is owed. A settle the provider refused kept them
-   * (`keepReservation`), what it would charge and no more, so this is a
-   * no-op while that hold stands, and no other spend ever finds them free.
-   * A hold that is gone all the same (past its week, or dropped by a
-   * provider sync after a refund) is taken again past the balance, as the
-   * provider bills what the job made all the same. A balance that cannot be
-   * read keeps nothing held; the charge is tried anyway.
-   */
-  const holdOwed = async (ctx: ActionCtx, job: JobRow, hold: SpendReservation, price: number): Promise<void> => {
-    try {
-      await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price, externalId: hold.externalId, hold: HOLD_MS, allowOverage: true })
-    }
-    catch (error) {
-      logBackend('warn', 'ai.job_charge_unheld', `Job ${job._id}: its owed charge's credits could not be held again; the charge is still tried.`, error)
-    }
-  }
-
-  /**
-   * Owe a job's charge, for a kind charged by output whose `job.charge` the
-   * provider refused for a passing reason: its credits kept held, and the
-   * charge tried in the background from a minute on. The job runs on.
-   */
-  const oweCharge = async (ctx: ActionCtx, job: JobRow, hold: SpendReservation, price: number, metadata: Record<string, string> | undefined, error: unknown): Promise<undefined> => {
-    await holdOwed(ctx, job, hold, price)
-    await ctx.runMutation(queue.touch, { jobId: job._id, until: lease(), lastError: errorText(error) })
-    await ctx.runMutation(RUN_QUEUE, defined({ op: 'owed' as const, jobId: job._id, outcome: 'owe' as const, price, metadata }))
-    logBackend('warn', 'ai.job_charge_owed', `Job ${job._id}: the billing provider refused its charge of ${price} credits for now. The job runs on, and its charge is tried again in the background.`, error)
-    return undefined
-  }
-
-  /**
-   * Give a job's charge up at once, for a kind charged by output whose
-   * `job.charge` the provider refused in a way no try changes (a revoked
-   * access token, a product or meter it does not have): the job runs on and
-   * keeps what it made, the charge is owed given up with no try in the
-   * background, its hold goes back, and the error is logged for the
-   * operator. An administrator's retry tries it once the cause is fixed.
-   */
-  const giveUpCharge = async (ctx: ActionCtx, job: JobRow, price: number, metadata: Record<string, string> | undefined, error: unknown): Promise<undefined> => {
-    await ctx.runMutation(queue.touch, { jobId: job._id, until: lease(), lastError: errorText(error) })
-    await ctx.runMutation(RUN_QUEUE, defined({ op: 'owed' as const, jobId: job._id, outcome: 'refused' as const, price, metadata }))
-    logBackend('error', 'ai.job_charge_refused', `Job ${job._id}: the billing provider refused its charge of ${price} credits in a way no retry changes. The job keeps its result uncharged, and its hold went back. Fix what the error names, then retry the charge from the Queue tab.`, error)
-    return undefined
-  }
-
-  /**
    * Charge a job's held credits, as its workflow's first step: only while
    * the job still runs and nobody canceled it. The hold is taken again under
    * the same id first, a no-op while it stands: after an attempt whose
    * ingest failed let it go, or a wait past its week let it lapse, the
    * credits are taken again, or the job fails short of them, so the
-   * provider never bills what the cached balance still shows. Charged by
-   * output (`amount`), a refusal that may pass ({@link isPassingRefusal})
-   * leaves the charge owed instead of failing a job that made what it
-   * charges for. Charged at start, billing not synced yet is waited out
-   * with the hold still taken, so the try after the wait never finds its
-   * credits spent elsewhere.
+   * provider never bills what the cached balance still shows. Billing not
+   * synced yet is waited out with the hold still taken, so the try after
+   * the wait never finds its credits spent elsewhere.
    */
   const charge = async (ctx: ActionCtx, job: JobRow, amount?: number, metadata?: Record<string, string>, attempt = 0): Promise<BillOutcome | undefined> => {
     const hold = reservationOf(job)
-    // An owed charge is the job's one charge: a later `job.charge` changes nothing.
-    if (job.charged || !hold || job.chargeOwed !== undefined) return
+    if (job.charged || !hold) return
     const claim = await ctx.runMutation(queue.claimCharge, { jobId: job._id })
     if (claim === 'charged') return
     if (claim === 'ended') throw new Error(`[nuxt-backend] Job ${job._id} ended before its charge: nothing was billed.`)
@@ -1517,11 +1277,10 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
       // A hold that lapsed is taken again for what the job charges, not its whole cost.
       held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price ?? job.cost, externalId: hold.externalId, hold: HOLD_MS })
       // The job's hold id is the event's idempotency key: a charge run again never bills twice.
-      // A refused settle keeps what it charges held: below, an owed charge keeps it, and any other refusal lets it go.
-      await billing.settleSpend(ctx as never, held, defined({ finalAmount: price, metadata: chargeTags(job, metadata), keepReservation: true }))
+      await billing.settleSpend(ctx as never, held, defined({ finalAmount: price, metadata: chargeTags(job, metadata) }))
     }
     catch (error) {
-      return await chargeRefused(ctx, job, held ?? hold, { price, metadata, attempt }, error)
+      return await chargeRefused(ctx, job, held ?? hold, attempt, error)
     }
     // A job that ended while its charge was on its way gets it back at once.
     const { refund: owed } = await ctx.runMutation(queue.mark, defined({ jobId: job._id, charged: true as const, price }))
@@ -1529,59 +1288,15 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
   }
 
   /**
-   * A refused charge. Charged by output: owed for a refusal that may pass,
-   * given up at once for one the provider repeats on every try
-   * ({@link giveUpCharge}), the job `done` either way. Otherwise: waited out
-   * with the hold the refused settle kept, for billing not synced yet, so
-   * no other spend takes its credits meanwhile; else its hold let go and the
-   * refusal recorded, the job failed ({@link billingRefused}).
+   * A refused charge: waited out with its hold still taken, for billing not
+   * synced yet, so no other spend takes its credits meanwhile; else its
+   * hold let go and the refusal recorded, the job failed
+   * ({@link billingRefused}).
    */
-  const chargeRefused = async (ctx: ActionCtx, job: JobRow, hold: SpendReservation, tried: { price?: number, metadata?: Record<string, string>, attempt: number }, error: unknown): Promise<BillOutcome | undefined> => {
-    const { price, metadata, attempt } = tried
-    if (price !== undefined && isPassingRefusal(error)) return await oweCharge(ctx, job, hold, price, metadata, error)
-    if (price !== undefined && providerRefusesForGood(error)) return await giveUpCharge(ctx, job, price, metadata, error)
+  const chargeRefused = async (ctx: ActionCtx, job: JobRow, hold: SpendReservation, attempt: number, error: unknown): Promise<BillOutcome | undefined> => {
     const kept = waitsForBilling(error, attempt) && await ctx.runMutation(queue.chargeWaits, { jobId: job._id })
     if (!kept) await billing.releaseSpend(ctx as never, released(hold))
     return await billingRefused(ctx, job, error, attempt)
-  }
-
-  /**
-   * Give an owed charge up, its hold back, after its last try, or after a
-   * try the provider refused in a way no later try changes: logged as such,
-   * so the operator sees which.
-   */
-  const giveUpOwed = async (ctx: ActionCtx, job: JobRow, price: number, tries: number, error: unknown): Promise<void> => {
-    await ctx.runMutation(RUN_QUEUE, { op: 'owed', jobId: job._id, outcome: 'given_up' })
-    if (providerRefusesForGood(error)) logBackend('error', 'ai.job_charge_refused', `Job ${job._id}: the billing provider refused its owed charge of ${price} credits in a way no retry changes, so it was given up at once: the job stays uncharged, and its hold went back. Fix what the error names, then retry the charge from the Queue tab.`, error)
-    else logBackend('error', 'ai.job_charge_given_up', `Job ${job._id}'s owed charge of ${price} credits failed ${tries} times: the job stays uncharged, and its hold went back. Retry it from the Queue tab to charge it.`, error)
-  }
-
-  /**
-   * Try an owed charge again, in the background: under the job's hold id,
-   * so the provider bills it once however many tries reach it. One that
-   * fails is tried again a minute later, doubling, up to
-   * {@link OWED_ATTEMPTS} tries in all; after that, or at once for a refusal
-   * the provider repeats on every try, it is given up, its hold goes back,
-   * and the job stays uncharged for an administrator's retry.
-   * `onOwedCharge` hears either end.
-   */
-  const settleOwed = async (ctx: ActionCtx, job: JobRow, attempt: number): Promise<void> => {
-    const hold = reservationOf(job)
-    if (job.chargeOwed !== 'pending' || job.charged || !hold || job.price === undefined) return
-    const price = job.price
-    try {
-      // Settled from the job's hold, which a refused try keeps; a hold that is gone is taken from the balance as the charge lands.
-      await billing.settleSpend(ctx as never, released({ ...hold, value: price }), { finalAmount: price, metadata: chargeTags(job, job.chargeMetadata), keepReservation: true })
-    }
-    catch (error) {
-      const next = attempt + 1
-      if (next >= OWED_ATTEMPTS || providerRefusesForGood(error)) return await giveUpOwed(ctx, job, price, next, error)
-      await holdOwed(ctx, job, hold, price)
-      await ctx.runMutation(RUN_QUEUE, { op: 'owed', jobId: job._id, outcome: 'retry', attempt: next })
-      logBackend('warn', 'ai.job_charge_retry', `Job ${job._id}'s owed charge failed; trying again in ${billBackoff(attempt) / 1000}s.`, error)
-      return
-    }
-    await ctx.runMutation(RUN_QUEUE, { op: 'owed', jobId: job._id, outcome: 'charged' })
   }
 
   /**
@@ -1640,19 +1355,6 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     await ctx.runMutation(queue.refundTried, { jobId: job._id, outcome: 'refunded' })
   }
 
-  /** Send what a job's model calls cost to the billing provider's cost insights. */
-  const reportJobCost = async (ctx: ActionCtx, job: JobRow): Promise<void> => {
-    const report = costReportOf(job)
-    if (!report) return
-    try {
-      await billing.reportCost(ctx as never, report)
-    }
-    catch (error) {
-      // A report that did not land costs the person nothing: logged, never retried into a loop.
-      logBackend('warn', 'ai.job_cost_unreported', `Job ${job._id}'s cost was not reported to the billing provider.`, error)
-    }
-  }
-
   /**
    * A job's safety check, as its first step: flagged content blocks the job
    * as the policy says, and the flag names the job, its starter and owner. A
@@ -1675,7 +1377,7 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
 
   const billJob = internalActionGeneric({
     args: {
-      op: v.union(v.literal('charge'), v.literal('hold'), v.literal('refund'), v.literal('owed'), v.literal('report'), v.literal('moderate')),
+      op: v.union(v.literal('charge'), v.literal('hold'), v.literal('refund'), v.literal('moderate')),
       jobId: v.string(),
       attempt: v.optional(v.number()),
       /** What `job.charge` charges, for a kind charged by output. */
@@ -1692,8 +1394,6 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
       if (op === 'charge') return await charge(ctx, job, amount, metadata, attempt) ?? null
       if (op === 'hold') return await takeHold(ctx, job, attempt) ?? null
       if (op === 'refund') await refund(ctx, job, attempt)
-      else if (op === 'owed') await settleOwed(ctx, job, attempt ?? 1)
-      else await reportJobCost(ctx, job)
       return null
     },
   })
@@ -1853,26 +1553,6 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
   })
 
   /**
-   * An administrator's retry of a job whose charge gave up, done, still
-   * running or canceled without a refund: the charge is owed again, its
-   * credits held again, and it is tried at once; the job's result stands.
-   * One already owed again (a second click) is left to its tries. `false`
-   * for any other job, a failed one included: its retry runs it again.
-   */
-  const retryOwedCharge = async (ctx: Ctx, job: JobRow | null, actor: string): Promise<boolean> => {
-    if (job?.chargeOwed === undefined || job.charged || job.status === 'failed' || (job.status === 'canceled' && job.cancel?.refund === true)) return false
-    if (job.chargeOwed === 'pending') return true
-    const hold = reservationOf(job)
-    const price = job.price ?? 0
-    if (hold && await ctx.runMutation(queue.oweCharge, { jobId: job._id, price, at: Date.now(), again: true })) {
-      await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price, externalId: hold.externalId, hold: HOLD_MS, allowOverage: true, allowRefresh: false }).catch(() => undefined)
-      await scheduleOwed(ctx, job._id, 1, 0)
-      await billing.recordEvent(ctx as never, job.owner, { type: 'job.charge_retried', actor, data: { kind: job.kind, credits: price } } as never)
-    }
-    return true
-  }
-
-  /**
    * A job charged by output never runs on its old charge: what it made then
    * is no price for the rerun. Its charge goes back first, then the rerun
    * takes a fresh hold: this retry gives the charge back, and the next one,
@@ -1891,7 +1571,6 @@ export function defineJobQueue(components: JobQueueComponents, options: DefineJo
     handler: async (ctx, { jobId }) => {
       const actor = await requireAdministrator(ctx, 'retryJob')
       const job = await ctx.runQuery(queue.get, { jobId }) as JobRow | null
-      if (await retryOwedCharge(ctx, job, actor)) return null
       if (!job?.deadLetter || job.status !== 'failed') throw backendError('invalid_input', { field: 'jobId', reason: 'not_dead_letter' }, '[nuxt-backend] retryJob: only a failed job in the dead letters goes back in line.')
       if (refundInFlight(job)) throw backendError('invalid_input', { field: 'jobId', reason: 'refund_pending' }, '[nuxt-backend] retryJob: this job\'s refund is still on its way. Retry it once the refund lands.')
       if (chargeInFlight(job)) throw backendError('invalid_input', { field: 'jobId', reason: 'charge_pending' }, '[nuxt-backend] retryJob: this job\'s charge may still land. Retry it in a few minutes.')
@@ -1970,13 +1649,7 @@ function jobViewOf(job: JobRow, standing: { waitingOn: string, position: number 
     canCancel,
     charged: chargedOf(job),
     free: job.free === true,
-    owed: owedOf(job),
   })
-}
-
-/** A charge a job still owes, for a kind charged by output: its credits, and whether its tries gave up. */
-function owedOf(job: JobRow): JobOwed | undefined {
-  return job.chargeOwed === undefined || job.charged ? undefined : { credits: job.price ?? 0, givenUp: job.chargeOwed === 'given_up' }
 }
 
 /** The billing provider's limits on a usage event's metadata: 50 keys, each of 40 characters at most, and string values of 500. */
@@ -2038,31 +1711,12 @@ function adminViewOf(job: JobRow): AdminJobView {
     retries: job.retries,
     cost: job.cost,
     price: job.price,
-    owed: owedOf(job),
     joinedAt: job.joinedAt,
     startedAt: job.startedAt,
     endedAt: job.endedAt,
     error: job.error,
     lastError: job.lastError,
     deadLetter: job.deadLetter === true,
-  })
-}
-
-/** The cost insights event for a finished job: its cost in cents and its tokens, a child of its charge. */
-function costReportOf(job: JobRow): CostReport | undefined {
-  const usage = job.usage
-  // A guest job's cost is the app's own, also once claimed: no customer's; and so is an app job's.
-  if (!usage || job.visitor !== undefined || job.owner === APP_OWNER) return undefined
-  const model = usage.models[0]
-  const llm = model && { vendor: model.includes('/') ? model.split('/')[0]! : 'unknown', model, inputTokens: usage.input, outputTokens: usage.output, ...(usage.cached ? { cachedInputTokens: usage.cached } : {}) }
-  return defined({
-    userId: job.owner,
-    name: 'job.cost',
-    externalId: `${job._id}-${job.retries}-cost`,
-    parentId: job.charged ? job.hold?.externalId : undefined,
-    cents: usage.usd === undefined ? undefined : usage.usd * 100,
-    llm: llm || undefined,
-    memberId: job.userId,
   })
 }
 

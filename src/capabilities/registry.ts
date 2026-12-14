@@ -164,9 +164,9 @@ export const CAPABILITIES = {
   },
   analytics: {
     title: 'Analytics',
-    purpose: 'Revenue metrics in the admin console: recurring revenue, subscriptions and churn with cancellations per reason, checkouts, usage per meter, and costs and margin, read live from the billing provider.',
-    providers: [{ name: 'Polar', gives: 'the metrics it computes from its orders, subscriptions, checkouts and meters' }],
-    development: 'the billing sandbox\'s metrics, from the purchases made there with a test card',
+    purpose: 'Revenue metrics in the admin console: recurring revenue, subscriptions and churn, checkouts, usage per meter and the cancel flow\'s save offers, summed from the records billing keeps.',
+    providers: [{ name: 'Polar', gives: 'the orders, subscriptions, checkouts and usage that billing records from it' }],
+    development: 'the records of the purchases made in the billing sandbox with a test card',
     env: [],
     findings: ['analytics'],
     docs: '/docs/build/growth/measure',
@@ -175,12 +175,13 @@ export const CAPABILITIES = {
     detect(context) {
       const failing = failingFinding(context, 'analytics')
       if (failing) return failing
-      // The metrics are the billing provider's: as real as the billing they read.
+      // The Revenue view sums billing's records and refuses without its token:
+      // as real as the billing it reads.
       const billing = billingMode(context)
-      if (billing.state === 'missing') return { state: 'missing', reason: `its metrics need billing: ${billing.reason}` }
+      if (billing.state === 'missing') return { state: 'missing', reason: `the Revenue view needs billing: ${billing.reason}` }
       return billing.state === 'live'
-        ? { state: 'live', reason: 'reads the production billing environment\'s metrics' }
-        : { state: 'test', reason: 'reads the billing sandbox\'s metrics' }
+        ? { state: 'live', reason: 'sums the production billing environment\'s records' }
+        : { state: 'test', reason: 'sums the billing sandbox\'s records' }
     },
   },
   hosting: {

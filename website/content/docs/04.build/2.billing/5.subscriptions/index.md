@@ -91,21 +91,21 @@ Escape or **Not now** closes the group and gives focus back to the button that o
 
 ### What the plan includes
 
-The section lists every benefit the plan, and any pack bought, granted to the billing entity, read from the provider's customer state. `useFeatures().benefits` carries the same list: each benefit's `kind` in neutral words, its `name` as the provider lists it, when it was granted, and what the grant holds.
+The section lists every benefit the plan, and any pack bought, grants the billing entity. The catalog says what each one is: a plan gives its features and credits, and a pack its credits. `useFeatures().benefits` carries the same list: each benefit's `kind`, its `name` as the catalog describes it, and its metadata.
 
-| `kind` | What it gives | What the grant holds |
+| `kind` | What it gives | Where to read it |
 |---|---|---|
-| `license_key` | A license key | `licenseKey`: the display key, masked but for its last characters |
-| `download` | File downloads | `files`: how many |
-| `community` | A role in a community server | nothing more: the account and the server stay with the provider |
-| `repository` | Access to a code repository | `repository`: `owner/name` |
-| `shared_channel` | A shared chat channel | nothing more |
-| `custom` | A perk you deliver yourself | nothing more |
+| `license_key` | Never listed: a license key is no benefit of the catalog | |
+| `download` | Never listed: file downloads are no benefit of the catalog | |
+| `community` | Never listed: a community role is no benefit of the catalog | |
+| `repository` | Never listed: repository access is no benefit of the catalog | |
+| `shared_channel` | Never listed: a shared channel is no benefit of the catalog | |
+| `custom` | Never listed: a perk outside the catalog | |
 | `credits` | Prepaid credits | the balance is on `useCredits` |
-| `feature` | A feature of the catalog | nothing more: gate on it with `useFeatures().has` |
-| `other` | A benefit type newer than the package | nothing more |
+| `feature` | A feature of the catalog | gate on it with `useFeatures().has` |
+| `other` | Never listed | |
 
-The provider's own type stays on `type`. The whole key, the files and the connected accounts live in the billing portal, which the section points a billing manager to.
+Only `credits` and `feature` are listed. The other kinds stay in the type, which is part of the stable surface ([Stability](/docs/ship/releases/stability)), but no benefit carries them: a benefit added in the provider's dashboard outside the catalog, such as a license key or a download, is not read. The provider's own type stays on `type`.
 
 ## Read the subscription
 

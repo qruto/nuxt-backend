@@ -11,6 +11,7 @@ import { setupAi } from '#hub/ai'
 import type { AuditPage } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
 import { setupBilling } from 'nuxt-backend/billing'
+import type { BillingCatalog } from '#hub/catalog'
 import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBucket } from 'nuxt-backend/flags'
 import { setupFlags } from '#hub/flags'
 
@@ -27,9 +28,15 @@ import { setupFlags } from '#hub/flags'
 const SITE = 'http://localhost:3000'
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const audit = setupAudit(components as never)
-// A catalog with one plan in two intervals and a pack, as `billing sync` writes it.
+// A catalog with one plan in two intervals and a pack: the catalog in code, and the ids `billing sync` writes for it.
+const definition: BillingCatalog = {
+  currency: 'usd',
+  meters: { credits: { eventName: 'credits', property: 'amount' } },
+  plans: { pro: { name: 'Pro', prices: { month: 1200, year: 12000 } } },
+  packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } },
+}
 const catalog = { sandbox: { polar: { products: { 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'credits100': 'prod_pack' }, packs: ['credits100'] } } }
-const billing = setupBilling(components as never, { email: { sendTemplate: async () => 'email_1' } as never, products: catalog as never })
+const billing = setupBilling(components as never, { email: { sendTemplate: async () => 'email_1' } as never, catalog: definition, products: catalog as never })
 const ai = setupAi(components as never, { billing })
 // Administrators named by id, as setupAdmin and setupAuth({ admin }) take them: filled as a test goes.
 const namedAdministrators: string[] = []

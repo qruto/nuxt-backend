@@ -1,10 +1,10 @@
 ---
 title: React to billing events
-description: "Run your own code when the billing provider reports an order, a subscription change or a refund, after the built-in refresh, and read billing's own events on the activity trail."
+description: "Run your own code when a payment, a plan change or a refund lands, once billing's records hold it: the billing:event hook, on every provider, and billing's rows on the activity trail."
 kind: how-to
 capability: billing
 api: /docs/reference/api/billing
-source: src/convex/billing/webhooks.ts
+source: src/convex/billing/pipeline/route.ts
 navigation:
   icon: i-lucide-zap
 ---
@@ -12,59 +12,36 @@ navigation:
 When someone pays, upgrades or gets a refund, your app may need to act: unlock a project, send a welcome, record the sale.
 
 - **Polar does natively:** it reports every change to the deployment's `/billing/events` route as a signed webhook, retries a failed delivery, and disables an endpoint after 10 failures in a row. Secrets created on or after 2026-09-08 sign with Standard Webhooks, the only scheme the package accepts; older ones sign with Polar's own HMAC (checked on 2026-10-25), so rotate them ([Polar](/docs/services/polar#link-it)).
-- **The package adds:** it verifies the signature, drops a replay, refreshes the paying entity's cached plans, features and credits, fulfils gifts, and records the change on the [activity trail](#on-the-activity-trail).
+- **The package adds:** it verifies the signature, drops a replay, reads each event back from the provider, brings the subscription, order and credit records up to date in one pipeline, fulfils gifts, and records the change on the [activity trail](#on-the-activity-trail).
 
-Your handlers run after that, keyed by Polar's own event names, so features and credits already read fresh inside them.
+Your hook runs after that, on the change as the records hold it, in the package's own words on every provider: plans, features and credits already read the new state inside it.
 
 ## Run your code on an event
 
-Pass your handlers to `setupBilling` as `events`:
+Pass a `billing:event` hook to `defineBackend`:
 
-```ts [backend/billing.ts]
-export const billing = setupBilling(components, {
-  catalog,
-  email,
-  audit,
-  events: {
-    'order.paid': async (ctx, event) => {
-      // Entitlements are already refreshed here: provision what the order bought.
-      await ctx.runMutation(internal.onboarding.markPaid, { orderId: event.data.id })
+```ts [backend/backend.ts]
+export const backend = defineBackend({
+  // …
+  hooks: {
+    'billing:event': async (ctx, event) => {
+      // The order is recorded and its credits granted: provision what it bought.
+      if (event.type === 'order.paid') await ctx.runMutation(internal.onboarding.markPaid, { orderId: event.order.id })
     },
   },
 })
 ```
 
-A handler runs at least once per delivery:
-
-- **It throws**: the delivery is logged as `handler_error` and answered `500`, and the provider delivers it again.
-- **It already ran**: a delivery processed before answers `200` without running it again.
-- **Order**: the provider delivers events in no particular order.
-
-Key what a handler writes on the event's id, so a second run changes nothing. [Hooks and guarantees](/docs/reference/backend/hooks#setupbilling-events) has the whole promise. [`registerBackendRoutes`](/docs/ship/security/webhooks) mounts the route with its secret, `BILLING_WEBHOOK_SECRET`.
-
-## Which events refresh the cache
-
-These events refresh the paying entity's cache before your handler runs:
-
-- `customer.state_changed`;
-- `order.created`, `order.paid` and `order.refunded`;
-- every `subscription.*` event;
-- `refund.created` and `refund.updated`;
-- `benefit_grant.created`, `benefit_grant.updated`, `benefit_grant.cycled` and `benefit_grant.revoked`.
-
-A handler can listen to any event in the provider's catalog, these and the rest (`checkout.*`, `customer.*`, `product.*`, `benefit.*`).
-
-A `benefit.updated` also re-syncs the products table, because the provider sends no product event when a benefit is edited in its dashboard: [the pricing page](/docs/build/billing/pricing-page) follows the new credits. A re-sync that fails is logged as `billing.product_resync_failed` and never fails the delivery. The [events reference](/docs/reference/backend/events#billing-events) lists what the package does for each event.
+It hears `subscription.updated` for every change of a subscription, `order.paid`, and `order.refunded` or `order.disputed`, each with the object as the records hold it; `change` names what changed (`subscription.renewed`, `order.dispute_won`, …). It runs from the billing outbox, so a hook that throws hears the same change again later, with the same `event.id`: key what it starts on that id. [Hooks and guarantees](/docs/reference/backend/hooks) has the whole promise. [`registerBackendRoutes`](/docs/ship/security/webhooks) mounts the webhook route with its secret, `BILLING_WEBHOOK_SECRET`.
 
 ## Lifecycle events
 
-Three of Polar's events carry the moments a subscription business acts on. Polar sends them today, and a handler of yours can listen:
+Two of Polar's events carry moments a subscription business acts on:
 
 | Event | Polar sends it when | What the app usually does |
 |---|---|---|
 | `checkout.expired` | A checkout reaches its expiry without being completed | Remind the person once, if they agreed to hear from you |
 | `subscription.past_due` | A renewal payment fails; Polar retries over 21 days | Tell every billing manager in the app, with a link to the portal |
-| `subscription.cycled` | A subscription enters a new period, before the renewal order exists | Reset a per-period counter of your own; wait for `order.paid` for the money |
 
 `setupBilling({ lifecycle })` handles them for you, as below.
 
@@ -95,7 +72,7 @@ Billing also records its own events on the app's activity trail: who opened a ch
 | A billing manager opens a checkout, or changes, cancels, pauses or resumes the plan | `billing.checkout_started`, `billing.plan_changed` |
 | The cancel flow makes a save offer, and a billing manager takes it; a billing manager withdraws within 14 days | `billing.save_offer_made`, `billing.save_offer_accepted`, `billing.contract_withdrawn` |
 | A checkout expires unpaid, with `lifecycle.abandonedCheckout`; a new workspace starts a reverse trial | `billing.checkout_abandoned`, `billing.trial_pass_started` |
-| A verified delivery reports a paid subscription, an order, a refund or a benefit | `billing.subscription_created`, `billing.subscription_updated`, `billing.subscription_canceled` (with the customer's `reason`), `billing.subscription_past_due`, `billing.subscription_revoked`, `billing.order_paid`, `billing.order_refunded`, `billing.benefit_granted`, `billing.benefit_revoked` |
+| A verified delivery reports a paid subscription, an order or a refund | `billing.subscription_created`, `billing.subscription_updated`, `billing.subscription_canceled` (with the customer's `reason`), `billing.subscription_past_due`, `billing.subscription_revoked`, `billing.order_paid`, `billing.order_refunded` |
 | An administrator refunds an order | `billing.refund_issued` |
 | A metered spend takes a balance to its low mark, or to zero | `billing.credits_low`, `billing.credits_exhausted` |
 | A gift is paid for, claimed, or refunded before its claim | `gift.purchased`, `gift.claimed`, `gift.refunded` |
@@ -104,26 +81,14 @@ The scaffold passes `audit` to `setupBilling`, which is how these reach `onEvent
 
 Some things record nothing:
 
-- a free plan's own lifecycle: its $0 subscriptions and orders, and the benefits they grant;
-- an order that charged nothing, such as a gift's claim;
-- `customer.state_changed`, which repeats what the subscription and benefit events record.
+- a free plan's own lifecycle: its $0 subscriptions and orders;
+- an order that charged nothing, such as a gift's claim.
 
 Recording never fails what it records: a row that could not be written leaves `audit.record_failed` in the deployment's log. A row holds ids and amounts, never an address or a name. The [events reference](/docs/reference/backend/events#backend-events) has each kind's data and the channels it may notify on: billing kinds notify in the app only, never by email ([Customer emails and notifications](/docs/build/billing/events/customer-emails)).
 
-## Events this package does not know
+## Events the package does not read
 
-An authentic delivery whose type the installed provider SDK cannot parse, such as an event newer than the package, is acknowledged with `202` so the provider never retries it in a loop. To see it, pass `onUnknownEvent`:
-
-```ts [backend/billing.ts]
-export const billing = setupBilling(components, {
-  catalog,
-  email,
-  audit,
-  onUnknownEvent: async (ctx, { type }) => {
-    console.warn('unhandled billing event', type)
-  },
-})
-```
+`billing sync` subscribes the endpoint to the events the pipeline reads, and no others. A verified delivery of any other type, such as an event newer than the package, is answered `202` and recorded as ignored in the delivery log, so the provider never retries it in a loop.
 
 ## What happens when…
 
@@ -131,13 +96,13 @@ export const billing = setupBilling(components, {
 |---|---|
 | Deliveries answer `503` | `BILLING_WEBHOOK_SECRET` is not set on the deployment: see [`billing-webhook-secret`](/docs/reference/cli/diagnostics#billing-webhook-secret). |
 | Deliveries answer `403` | The deployment's secret is not the endpoint's: run `npx nuxt-backend billing sync --force` to store the endpoint's own. |
-| A handler's work happens twice | A delivery after a throw runs the handler again: key what it writes on the event's id. |
-| An event type is newer than the package | It is answered `202` and never retried; pass `onUnknownEvent` to see it |
+| Your hook's work happens twice | A hook that threw hears the change again: key what it starts on `event.id`. |
+| An event type is newer than the package | It is answered `202`, logged as ignored and never retried |
 | Ten deliveries in a row fail | Polar disables the endpoint and emails your organization; [Replay a webhook delivery](/docs/ship/operate/replay) resends what was missed |
 
 ## Limits
 
-- **At least once, in any order.** A handler must be idempotent: key its writes on the event's id.
+- **At least once.** The hook must be idempotent: key what it starts on `event.id`.
 - **Webhooks need a reachable URL.** A local deployment gets none without a tunnel.
 - **No email from billing events.** Billing, gift and referral kinds notify in the app only ([Customer emails and notifications](/docs/build/billing/events/customer-emails)).
 
@@ -147,9 +112,9 @@ Test on Polar's sandbox, where every event is real and no money moves ([Develop 
 
 1. Buy a plan or a pack on `/pricing` with the test card `4242 4242 4242 4242`.
 2. Watch the delivery arrive in the delivery log: the admin console's Webhooks tab, or `getWebhookDeliveries` for administrators ([The delivery log](/docs/ship/security/webhooks#the-delivery-log)).
-3. To run a handler again, redeliver the event from the provider's webhook dashboard. The admin console [replays a delivery](/docs/ship/operate/replay) too.
+3. To run it again, redeliver the event from the provider's webhook dashboard. The admin console [replays a delivery](/docs/ship/operate/replay) too.
 
-Polar's webhooks need a URL they can reach. A cloud dev deployment has one. A local deployment does not: there the return from checkout refreshes the entitlements once, and your handlers run only when a tunnel forwards the deliveries (`npx nuxt-backend billing sync --webhook https://your-tunnel-host/billing/events`).
+Polar's webhooks need a URL they can reach. A cloud dev deployment has one. A local deployment does not: there the return from checkout refreshes the entitlements once, and the provider's changes land only when a tunnel forwards the deliveries (`npx nuxt-backend billing sync --webhook https://your-tunnel-host/billing/events`).
 
 ## Related
 

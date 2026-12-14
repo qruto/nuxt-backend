@@ -139,10 +139,10 @@ describe('replayWebhookDelivery', () => {
     const { ctx, recordBackendEvent, result } = replay(fresh(), { service: 'billing', deliveryId: 'wh_1' })
 
     await expect(result).resolves.toEqual({ replayedAt: 42 })
-    const request = (fetch.mock.calls[0] as unknown as [Request])[0]
-    expect(request.method).toBe('POST')
-    expect(request.url).toMatch(/\/v1\/webhooks\/events\/wh_1\/redeliver$/)
-    expect(request.url).toMatch(/^https:\/\/sandbox-api\.polar\.sh\//)
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.method).toBe('POST')
+    expect(String(url)).toMatch(/\/v1\/webhooks\/events\/wh_1\/redeliver$/)
+    expect(String(url)).toMatch(/^https:\/\/sandbox-api\.polar\.sh\//)
     expect(ctx.runMutation).toHaveBeenCalledWith(markReplayed, { service: 'billing', deliveryId: 'wh_1' })
     expect(recordBackendEvent).toHaveBeenCalledWith(ctx, { type: 'webhook.replayed', data: { service: 'billing', delivery: 'wh_1', type: 'order.paid' } })
   })

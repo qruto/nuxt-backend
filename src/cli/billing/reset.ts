@@ -13,8 +13,8 @@ import { PROVIDER_COMPONENT } from './mappings'
 // `billing reset`: start a dev deployment's billing over in the organization
 // BILLING_ACCESS_TOKEN names now. The provider's component maps each billing
 // entity onto a customer once and has no way to forget one, so after the
-// token moves to another organization (a new sandbox) every entity's billing
-// is refused (`customer_unknown`) until its rows are gone. The reset syncs
+// token moves to another organization (a new sandbox) the provider refuses
+// every call that names a mapped customer until its rows are gone. The reset syncs
 // the catalog first, so a sync that is refused leaves everything as it was;
 // then it clears the component's customers and subscriptions and the
 // backend's entitlement cache, and puts every billing entity back on the

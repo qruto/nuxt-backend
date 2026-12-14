@@ -124,7 +124,7 @@ describe('the capabilities nuxt-backend doctor opens with', () => {
       monitoring: 'test',
       // Nothing to configure: always live.
       flags: 'live',
-      // The billing provider's metrics, as missing as the billing they read.
+      // The Revenue view sums billing's records: as missing as the billing it reads.
       analytics: 'missing',
       // The dev server serves the app: no production deployment in view.
       hosting: 'missing',

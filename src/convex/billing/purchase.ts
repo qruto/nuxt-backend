@@ -1,7 +1,7 @@
 import type { BillingContext } from './context.js'
 import { readEnv, backendEnvironment } from '../core/delivery.js'
 import { currencyOf } from './pricing.js'
-import type { CheckoutCreateInput, RunQueryCtx } from './types/base.js'
+import type { RunQueryCtx } from './types/base.js'
 import type { CampaignAttribution, CheckoutTrial } from './types/options.js'
 import { backendError } from '../core/errors.js'
 import { trustsLocalOrigins } from '../core/environment.js'
@@ -326,7 +326,7 @@ export function discountCodeOf(code: string | undefined): string | undefined {
  * Anything else — `null`, a month, a year, a count that is no whole
  * number — is refused.
  */
-export function trialPayload(trial: CheckoutTrial | false | undefined): Pick<CheckoutCreateInput, 'allowTrial' | 'trialInterval' | 'trialIntervalCount'> {
+export function trialPayload(trial: CheckoutTrial | false | undefined): { allowTrial?: boolean, trialInterval?: CheckoutTrial['interval'], trialIntervalCount?: number } {
   if (trial === undefined) return {}
   if (trial === false) return { allowTrial: false }
   const shape = (typeof trial === 'object' && trial !== null ? trial : {}) as Partial<CheckoutTrial>

@@ -1452,16 +1452,6 @@ const syncInbound: PackagedApi["syncInbound"];
 
 ***
 
-### syncProducts
-
-```ts
-const syncProducts: PackagedApi["syncProducts"];
-```
-
-`backend:syncProducts`: an internal action of billing, with the `billing` key.
-
-***
-
 ### uncancelSubscription
 
 ```ts

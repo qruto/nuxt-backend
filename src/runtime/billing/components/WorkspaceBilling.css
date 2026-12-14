@@ -60,12 +60,6 @@
     font-size: 0.78rem;
   }
 
-  [data-settings='benefit-detail'] {
-    font-family: ui-monospace, monospace;
-    font-size: 0.78rem;
-    overflow-wrap: anywhere;
-  }
-
   [data-settings='plan-actions'] {
     display: flex;
     flex-wrap: wrap;

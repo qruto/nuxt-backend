@@ -1,21 +1,15 @@
-import { customersDelete } from '@polar-sh/sdk/funcs/customersDelete.js'
-import { customersDeleteExternal } from '@polar-sh/sdk/funcs/customersDeleteExternal.js'
-import { customersMembersDeleteExternal } from '@polar-sh/sdk/funcs/customersMembersDeleteExternal.js'
-import { ordersList } from '@polar-sh/sdk/funcs/ordersList.js'
 import { logBackend } from '../core/log.js'
 import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
 import { everyPage } from './providers/listing.js'
 import type { BillingProvider } from './providers/provider.js'
 import type { Subscription } from './providers/records.js'
 import { ProviderAnswerError, ProviderHttpError } from './providers/types.js'
-import { type BillingContext, isProviderNotFound } from './context.js'
-import type { BillingCustomers } from './customers.js'
+import type { BillingContext } from './context.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { AccountBillingErasure, AccountBillingExport } from './types/surface.js'
 
 // Billing's part of an account's export and erasure, in the app: the
-// provider customer of each billing entity that goes with the account, and
-// its member of each workspace's team customer that stays. The component's
+// provider customer of each billing entity that goes with the account. The component's
 // own billing cache is erased by the component (`account.forget`), which
 // marks each entity as deleting first, so the subscription that ends when
 // its customer goes starts no free plan again.
@@ -28,35 +22,17 @@ const CHARGED_ORDERS_READ = 100
 
 /** Export and erasure of one `setupBilling` call. */
 export function createBillingErasure(
-  { billTo, provider, adapter, reads, components, accessToken, unwrapProvider }: BillingContext,
+  { billTo, adapter, reads, components, accessToken }: BillingContext,
   forgetEntity: (ctx: RunWriteCtx, entityId: string) => Promise<void>,
-  { mappedCustomer }: Pick<BillingCustomers, 'mappedCustomer'>,
 ) {
   /** The billing entities that go with an account: the workspaces it was the only member of, or itself when billed on its own. */
   const entitiesOf = ({ userId, deleted }: { userId: string, deleted: readonly string[] }): string[] =>
     billTo === 'user' ? [userId] : [...deleted]
 
-  /** A provider refusal, unless it says the thing is gone already. */
-  const unlessGone = (result: { ok: true } | { ok: false, error: unknown }, operation: string): void => {
-    if (!result.ok && !isProviderNotFound(result.error)) unwrapProvider(result as { ok: false, error: unknown }, operation)
-  }
-
   /**
-   * Delete and anonymize an entity's provider customer: by its external id,
-   * or, for a customer a release before 0.2 mapped and no read keyed
-   * since, by the provider id the app mapped it to: erasure still reaches it.
-   */
-  const deleteCustomer = async (ctx: RunWriteCtx, entityId: string): Promise<void> => {
-    const byExternal = await customersDeleteExternal(provider.polar, { externalId: entityId, anonymize: true })
-    if (byExternal.ok || !isProviderNotFound(byExternal.error)) return unlessGone(byExternal, 'customer erasure')
-    const mapped = await mappedCustomer(ctx, entityId)
-    if (mapped) unlessGone(await customersDelete(provider.polar, { id: mapped, anonymize: true }), 'customer erasure')
-  }
-
-  /**
-   * An entity's customer at an adapter provider: deleted where the provider
-   * can (Stripe, whose deletion cancels its subscriptions; one already gone
-   * is fine). Dodo and Creem have no call for it, and keep the customer for
+   * An entity's customer at the provider: deleted where the provider can
+   * (Polar anonymizes it and keeps its orders for its books; Stripe's
+   * deletion cancels its subscriptions; one already gone is fine). Dodo and Creem have no call for it, and keep the customer for
    * their books as merchants of record: each of its subscriptions not ended
    * is cancelled there first, at once, so the provider bills the person no
    * more once the app forgets them, and the log says the customer stays,
@@ -69,12 +45,19 @@ export function createBillingErasure(
    * (`incomplete`, and no order of it recorded) leaves it, the log
    * counting them by the refusal's reason. Any other failure, a refusal of
    * one that has charged included, throws: the erasure stops before the app
-   * forgets anything, and is retried. An entity no checkout made a customer
-   * of asks nothing.
+   * forgets anything, and is retried. An entity no record links to a
+   * customer asks nothing, except where the provider keys customers by the
+   * entity's id (Polar): a customer made before the records kept it (0.6)
+   * is deleted by that id, and none there is fine. Without an access token
+   * that asks nothing either.
    */
-  const deleteAdapterCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
+  const deleteCustomer = async (ctx: RunWriteCtx, billing: BillingAdapter, entityId: string): Promise<void> => {
     const customerId = await ctx.runQuery(components.backend.records.customerOf, { entityId, provider: billing.name })
-    if (!customerId) return
+    if (!customerId) {
+      const byEntity = accessToken && billing.capabilities.erasure ? billing.client().customers.deleteByEntity : undefined
+      if (byEntity) await adapterCall('customer erasure', () => byEntity(entityId))
+      return
+    }
     if (billing.capabilities.erasure) return adapterCall('customer erasure', () => billing.client().customers.delete(customerId))
     const client = billing.client()
     const provider = billing.name
@@ -116,54 +99,27 @@ export function createBillingErasure(
 
   /**
    * The provider customer of every entity that goes with the account,
-   * deleted at the provider (Polar anonymizes it, and keeps its orders for
-   * its books; Dodo and Creem have no call for it, see
-   * {@link deleteAdapterCustomer}), then its quota counts and cache; the account's member of each
-   * workspace's team customer that stays, removed. A customer or a member
-   * already gone is fine, so it is safe to run again. Without an access
-   * token there is nothing at the provider to erase.
+   * deleted or its subscriptions cancelled at the provider
+   * ({@link deleteCustomer}), then its quota counts and cache. A customer
+   * already gone is fine, so it is safe to run again.
    */
   const forgetAccount: AccountBillingErasure = async (ctx, erasure) => {
     for (const entityId of entitiesOf(erasure)) {
-      // Read before the cache that holds an adapter's customer id goes.
-      if (adapter) await deleteAdapterCustomer(ctx, adapter, entityId)
-      else if (accessToken) await deleteCustomer(ctx, entityId)
+      // Read before the records that hold its customer id go.
+      await deleteCustomer(ctx, adapter, entityId)
       await forgetEntity(ctx, entityId)
-    }
-    if (billTo !== 'workspace' || !accessToken || adapter) return
-    for (const workspaceId of erasure.left) {
-      unlessGone(await customersMembersDeleteExternal(provider.polar, { externalId: workspaceId, memberExternalId: erasure.userId }), 'member erasure')
     }
   }
 
-  /** The newest orders of one entity's customer, as an export lists them; `null` when the provider could not be read. */
+  /** The newest orders of one entity, as an export lists them. */
   const ordersOf = async (ctx: RunQueryCtx, entityId: string) => {
-    if (adapter) {
-      const read = await ctx.runQuery(components.backend.records.ordersOf, { entityId, paginationOpts: { cursor: null, numItems: EXPORT_ORDERS_MAX } })
-      return read.page.map(order => ({ id: order.orderId, createdAt: new Date(order.paidAt).toISOString(), status: order.status, productId: order.productId, amount: order.amount, currency: order.currency, billingReason: order.reason }))
-    }
-    if (!accessToken) return []
-    const result = await ordersList(provider.polar, { externalCustomerId: entityId, limit: EXPORT_ORDERS_MAX, sorting: ['-created_at'] })
-    if (!result.ok) {
-      if (isProviderNotFound(result.error)) return []
-      logBackend('warn', 'billing.provider_failed', 'An account export could not read its orders at the billing provider; the export goes without them.')
-      return null
-    }
-    return result.value.result.items.map(order => ({
-      id: order.id,
-      createdAt: order.createdAt.toISOString(),
-      status: String(order.status),
-      productId: order.productId ?? null,
-      amount: order.netAmount,
-      currency: order.currency,
-      billingReason: String(order.billingReason),
-    }))
+    const read = await ctx.runQuery(components.backend.records.ordersOf, { entityId, paginationOpts: { cursor: null, numItems: EXPORT_ORDERS_MAX } })
+    return read.page.map(order => ({ id: order.orderId, createdAt: new Date(order.paidAt).toISOString(), status: order.status, productId: order.productId, amount: order.amount, currency: order.currency, billingReason: order.reason }))
   }
 
   /**
    * What billing holds of the entities an account owns alone, for its
-   * export: each one's subscriptions as the app synced them, and its orders
-   * at the provider.
+   * export: each one's subscriptions and its orders, as the records keep them.
    */
   const exportAccount: AccountBillingExport = async (ctx, account) => Promise.all(entitiesOf(account).map(async entityId => ({
     entityId,

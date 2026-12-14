@@ -55,6 +55,26 @@ describe('the credit grant ledger', () => {
     expect(await balance('w6')).toBe(200)
   })
 
+  test('reads a pack on top of a plan that lapses as rolling over, and lapses only the plan\'s leftover at the cycle\'s end', async () => {
+    const meter = async () => (await t.query(api.billing.getByUser, { userId: 'w7' }))?.meters.find(entry => entry.meterId === 'credits')
+    const month = (externalId: string, cycleStart: number, cycleEnd: number) =>
+      t.mutation(ledger.grantCredits, { userId: 'w7', meterId: 'credits', amount: 100, externalId, source: 'plan', rollover: false, cycleStart, cycleEnd })
+    await month('m1', 1_000, 2_000)
+    // The plan alone: every credit on the meter expires at the cycle's end.
+    expect(await meter()).toMatchObject({ balance: 100, rollover: false, cycleEnd: 2_000 })
+    await grant('w7', 'p1', 50, 'pack')
+    // The pack carries, so the meter no longer reads as expiring whole; the cycle stays the plan's.
+    expect(await meter()).toMatchObject({ balance: 150, rollover: true, cycleEnd: 2_000 })
+    await spend('w7', 30, 'w7-s1')
+    // The next month lapses the 70 left of the plan's, never the pack's 50.
+    await month('m2', 2_000, 3_000)
+    expect(await meter()).toMatchObject({ balance: 150, rollover: true, cycleEnd: 3_000 })
+    // The plan's month spent first, then the pack: the next month's credits alone expire again.
+    await spend('w7', 150, 'w7-s2')
+    await month('m3', 3_000, 4_000)
+    expect(await meter()).toMatchObject({ balance: 100, rollover: false, cycleEnd: 4_000 })
+  })
+
   test('keeps a pack\'s credits through a plan\'s new month, and takes them back on a refund once', async () => {
     await grant('w2', 'm1', 100, 'plan')
     await grant('w2', 'p1', 50, 'pack')
@@ -182,7 +202,7 @@ describe('the meter mirror\'s records', () => {
     expect((await t.query(records.usageOf, { userId: 'w1', paginationOpts: { numItems: 10, cursor: null } })).page).toHaveLength(3)
   })
 
-  test('counts the spends left pending past a moment as the drift, with the oldest one\'s time', async () => {
+  test('counts the spends left pending or refused past a moment as the drift, with the oldest one\'s time', async () => {
     // A moment past every spend here: each transaction's clock may step a millisecond on from the test's.
     const later = Date.now() + 60_000
     // Nothing spent through the mirror yet: it has nothing to report on.
@@ -194,7 +214,11 @@ describe('the meter mirror\'s records', () => {
     await spend('s2', { customerId: 'cus_1', runner })
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
     expect(await t.query(records.mirrorDrift, { before: at })).toEqual({ pending: 0, oldestAt: null, mirrored: true })
-    await t.mutation(records.markMirrored, { externalIds: ['s1', 's2'] })
-    expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 0, oldestAt: null, mirrored: true })
+    // A3c: one the provider refused for good is out of the mirror's way, and still drift.
+    await t.mutation(records.markMirrored, { externalIds: ['s1'], refused: true })
+    expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => row.externalId)).toEqual(['s2'])
+    expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
+    await t.mutation(records.markMirrored, { externalIds: ['s2'] })
+    expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 1, oldestAt: at, mirrored: true })
   })
 })

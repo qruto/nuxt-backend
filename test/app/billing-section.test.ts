@@ -91,17 +91,17 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
     expect(backend.callsTo('billing:uncancelSubscription')).toEqual([{}])
   })
 
-  it('lists the native benefits the plan grants, by name and in neutral words', async () => {
+  it('lists the catalog benefits the plan grants, by name and in neutral words', async () => {
     backend.state.queries['billing:getFeatures'] = {
       plans: [PRO.id],
       benefits: [
-        { id: 'g1', benefitId: 'b1', type: 'license_keys', kind: 'license_key', name: 'Desktop license', licenseKey: '****-0A1B2C' },
-        { id: 'g2', benefitId: 'b2', type: 'discord', kind: 'community', name: 'Community' },
+        { id: 'g1', benefitId: 'b1', type: 'feature_flag', kind: 'feature', name: 'Exports' },
+        { id: 'g2', benefitId: 'b2', type: 'meter_credit', kind: 'credits', name: '1,000 credits a month' },
       ],
     }
     const wrapper = await mountSection()
-    expect(wrapper.findAll('[data-settings="benefit"]').map(row => row.attributes('data-kind'))).toEqual(['license_key', 'community'])
-    expect(wrapper.find('[data-settings="benefit-detail"]').text()).toBe('****-0A1B2C')
+    expect(wrapper.findAll('[data-settings="benefit"]').map(row => row.attributes('data-kind'))).toEqual(['feature', 'credits'])
+    expect(wrapper.find('[data-settings="benefit-name"]').text()).toBe('Exports')
   })
 
   it('shows a member who manages no billing the plan, and no button', async () => {

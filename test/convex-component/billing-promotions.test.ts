@@ -17,30 +17,35 @@ import { registrationBackend } from '../helpers/registration-backend'
 // synced by `billing sync`, then applied by key at checkout (a client names
 // only a public one), picked per checkout by `checkoutDiscount`, put on a
 // subscription by `applyDiscount`, and shown by `getPricing`. Every provider
-// call goes through the provider SDK to the fake provider, and its webhooks
+// call goes through the Polar adapter to the fake provider, and its webhooks
 // reach the scaffold's own `/billing/events`.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4747'
+const FAKE = 'https://127.0.0.1:4747'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
-const ENDS = '2099-12-31T23:59:59.000Z'
 
-const CATALOG: BillingCatalog = {
-  currency: 'usd',
-  meters: { credits: { eventName: 'credits', property: 'amount' } },
-  plans: {
-    pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 } },
-    team: { name: 'Team', prices: { month: 9900 } },
-  },
-  packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
-  discounts: {
-    launch: { name: 'Launch offer', percentOff: 20, duration: { months: 3 }, code: 'LAUNCH20', maxRedemptions: 100, perCustomer: 1, endsAt: ENDS, products: { plans: ['pro'], interval: 'month' } },
-    founder: { name: 'Founder pricing', percentOff: 30, duration: 'forever', perCustomer: 1, products: { plans: ['pro', 'team'] } },
-    packdeal: { name: 'Pack deal', amountOff: 500, duration: 'once', code: 'PACK5', maxRedemptions: 50, perCustomer: 1, endsAt: ENDS, products: { packs: ['credits500'] } },
-  },
-}
+// The catalog in code, as the scaffold's billing.catalog.ts declares it. Hoisted above the imports, for its mock.
+const { CATALOG, ENDS } = vi.hoisted(() => {
+  const ENDS = '2099-12-31T23:59:59.000Z'
+  const CATALOG = {
+    currency: 'usd',
+    meters: { credits: { eventName: 'credits', property: 'amount' } },
+    plans: {
+      pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 } },
+      team: { name: 'Team', prices: { month: 9900 } },
+    },
+    packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
+    discounts: {
+      launch: { name: 'Launch offer', percentOff: 20, duration: { months: 3 }, code: 'LAUNCH20', maxRedemptions: 100, perCustomer: 1, endsAt: ENDS, products: { plans: ['pro'], interval: 'month' } },
+      founder: { name: 'Founder pricing', percentOff: 30, duration: 'forever', perCustomer: 1, products: { plans: ['pro', 'team'] } },
+      packdeal: { name: 'Pack deal', amountOff: 500, duration: 'once', code: 'PACK5', maxRedemptions: 50, perCustomer: 1, endsAt: ENDS, products: { packs: ['credits500'] } },
+    },
+  } satisfies BillingCatalog
+  return { CATALOG, ENDS }
+})
+vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 // What `billing sync` writes as the fake provider's entry: the same on every
 // machine (checked against a real sync below).
@@ -84,7 +89,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
       founderCheckout: actionGeneric({ args: { productId: v.string() }, handler: (ctx, { productId }) => billing.checkout(ctx, { productIds: [productId], ...urls, discount: 'founder' }) }),
       apply: internalActionGeneric({
         args: { entityId: v.string(), discount: v.union(v.string(), v.null()) },
-        handler: async (ctx, args) => (await billing.applyDiscount(ctx, args)).discountId ?? null,
+        handler: async (ctx, args) => (await billing.applyDiscount(ctx, args)).id,
       }),
     }
   },
@@ -95,6 +100,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
     const { products } = await import('../fixtures/registration/backend/billing.generated') as { products: Parameters<typeof setupBilling>[1]['products'] }
     const cohort = setupBilling(componentsGeneric() as never, {
       email,
+      catalog: CATALOG,
       products,
       checkoutDiscount: (_ctx, { plan }) => (plan === 'pro' ? 'founder' : plan === 'team' ? 'unknown' : null),
     })
@@ -145,10 +151,17 @@ const checkout = (productId: string, extra: Record<string, unknown> = {}) => ({ 
 /** The fake provider's checkout behind a checkout URL. */
 const checkoutAt = (url: string) => Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!
 
+/** Let the fake provider's deliveries land, then run the outbox they filled, as the deployment's scheduler would. */
+async function settle(): Promise<void> {
+  await fake.idle()
+  await t.action(makeFunctionReference<'action'>('backend:runBillingEffects'), {})
+  await fake.idle()
+}
+
 /** Pay a checkout on its page, then let its events land. */
 async function pay(url: string): Promise<void> {
   await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
-  await fake.idle()
+  await settle()
 }
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
@@ -236,12 +249,13 @@ describe('applyDiscount, on the fake provider', () => {
 
   test('puts a catalog discount on the entity\'s subscription from its next payment, and takes it off again', async () => {
     const { entityId, subscriptionId } = await subscribed()
-    expect(await t.action(makeFunctionReference<'action'>('promotions:apply'), { entityId, discount: 'founder' })).toBe(ids.discounts!.founder!.id)
+    expect(await t.action(makeFunctionReference<'action'>('promotions:apply'), { entityId, discount: 'founder' })).toBe(subscriptionId)
+    expect(fake.state.subscriptions[subscriptionId]!.discountId).toBe(ids.discounts!.founder!.id)
     await fake.handle(new Request(`${FAKE}/_fake/clock`, { method: 'POST', body: JSON.stringify({ action: 'renew' }) }))
-    await fake.idle()
+    await settle()
     const cycle = Object.values(fake.state.orders).find(order => order.billingReason === 'subscription_cycle')
     expect(cycle).toMatchObject({ subtotalAmount: 2900, discountAmount: 870, discountId: ids.discounts!.founder!.id })
-    expect(await t.action(makeFunctionReference<'action'>('promotions:apply'), { entityId, discount: null })).toBeNull()
+    expect(await t.action(makeFunctionReference<'action'>('promotions:apply'), { entityId, discount: null })).toBe(subscriptionId)
     expect(fake.state.subscriptions[subscriptionId]!.discountId).toBeNull()
   })
 
@@ -255,8 +269,6 @@ describe('applyDiscount, on the fake provider', () => {
 
 describe('getPricing with a promotion', () => {
   test('shows a public promotion\'s terms, by its key or its code, and its offer on the prices it applies to', async () => {
-    await t.action(makeFunctionReference<'action'>('backend:syncProducts'), {})
-    await fake.idle()
     const read = (discount?: string) => t.query(fn<'query'>('backend:getPricing'), discount ? { discount } : {}) as Promise<Pricing>
     const pricing = await read('launch')
     expect(pricing.promotion).toEqual({ key: 'launch', name: 'Launch offer', percentOff: 20, duration: 'repeating', months: 3, endsAt: ENDS })

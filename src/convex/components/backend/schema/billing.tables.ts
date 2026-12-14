@@ -64,9 +64,10 @@ export const vEntitlementMeter = v.object({
   cycleStart: v.optional(v.number()),
   cycleEnd: v.optional(v.number()),
   /**
-   * Whether unspent credited units carry into the next cycle (the meter-credit
-   * benefit's `rollover`). `false` means the remaining balance expires at
-   * {@link cycleEnd} — the one fact a "use them or lose them" UI needs.
+   * Whether any of the balance carries into the next cycle. `false` means
+   * all of it is a plan's month that does not roll over, and expires at
+   * {@link cycleEnd}: the one fact a "use them or lose them" UI needs. A
+   * pack on top of such a month carries, so the meter reads `true`.
    */
   rollover: v.optional(v.boolean()),
 })
@@ -489,11 +490,12 @@ export const billingTables = {
     /**
      * The meter mirror, where the provider has `meters` and the entity a
      * customer there: `pending` until `usage.ingest` took the spend, then
-     * `sent`. Absent for a spend nothing mirrors. One way: the provider's
-     * meter never writes the ledger, and `doctor` reports a spend left
-     * pending as drift.
+     * `sent`, or `refused` when the provider refused it for good, alone.
+     * Absent for a spend nothing mirrors. One way: the provider's meter
+     * never writes the ledger, and `doctor` reports a spend pending or
+     * refused as drift.
      */
-    mirror: v.optional(v.union(v.literal('pending'), v.literal('sent'))),
+    mirror: v.optional(v.union(v.literal('pending'), v.literal('sent'), v.literal('refused'))),
     /** The provider's customer the mirror reports the spend under. */
     customerId: v.optional(v.string()),
   })

@@ -14,18 +14,20 @@ import { type AccountBillingRecord, setupBilling } from 'nuxt-backend/billing'
 import type { BillingCatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { seedRecordCustomer } from '../helpers/billing-records'
 import { signingSecret } from '../helpers/secrets'
 
 // Billing's part of an account's erasure and export, as an app runs it with
 // `setupAccount({ billing })`: the provider customer of each billing entity
-// that goes with the account is deleted and anonymized by its external id
-// (a customer only mapped, never keyed, by its own id; one already gone is
-// fine), the account's member of each team customer that stays is removed,
-// and a refusal fails the participant so the erasure runs it again. The
-// export lists each entity's synced subscriptions and its newest orders.
+// that goes with the account, as the records link it, is deleted and
+// anonymized (one already gone is fine), a customer of a workspace that
+// stays is left alone, and a refusal fails the participant so the erasure
+// runs it again. The export lists each entity's subscriptions and its newest
+// orders, as the records keep them.
 
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4792'
+// https: a checkout's page is refused on any other scheme.
+const FAKE = 'https://127.0.0.1:4792'
 const ENDPOINT = 'https://billing-erasure.convex.site/billing/events'
 const SECRET = signingSecret()
 
@@ -49,16 +51,16 @@ vi.stubEnv('BILLING_WEBHOOK_SECRET', SECRET)
 vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'billing-erasure-secret-0123456789abcdefghijklm')
 
-const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'>, polar: { lib: Record<string, FunctionReference<'mutation' | 'query', 'internal'>> } }
+const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const email = setupEmail(components as never)
 const catalog = { sandbox: { polar: GENERATED } }
 // A deployment that has no BILLING_ACCESS_TOKEN yet: nothing at the provider to erase.
 vi.stubEnv('BILLING_ACCESS_TOKEN', '')
-const tokenless = setupBilling(components as never, { email, products: catalog })
+const tokenless = setupBilling(components as never, { email, catalog: CATALOG, products: catalog })
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_fake')
-const billing = setupBilling(components as never, { email, products: catalog })
+const billing = setupBilling(components as never, { email, catalog: CATALOG, products: catalog })
 /** An app that bills each account on its own. */
-const perUser = setupBilling(components as never, { email, products: catalog, billTo: 'user' })
+const perUser = setupBilling(components as never, { email, catalog: CATALOG, products: catalog, billTo: 'user' })
 const account = setupAccount(components as never, { billing })
 
 const vErasure = { userId: v.string(), deleted: v.array(v.string()), left: v.array(v.string()) }
@@ -164,7 +166,7 @@ function failing(matches: (method: string, path: string) => boolean, status = 50
 const membersOf = (customerId: string) => Object.values(fake.state.members).filter(member => member.customerId === customerId).map(member => member.externalId)
 
 describe('an account\'s erasure', () => {
-  test('deletes and anonymizes the customer of each workspace that goes with it, and takes its member off each team customer that stays', async () => {
+  test('deletes and anonymizes the customer of each workspace that goes with it, and leaves the customer of one that stays', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await buy(ada, product('pro'))
     const shared = await seedWorkspace(t, { name: 'Shared' })
@@ -178,14 +180,13 @@ describe('an account\'s erasure', () => {
 
     const own = customerOf(ada.workspaceId!)!
     expect(own.deletedAt).toEqual(expect.any(Number))
-    // A workspace's customer is a team one: its name and address are gone.
-    expect(own).toMatchObject({ type: 'team', name: null, email: null })
+    // Its name and address are gone.
+    expect(own).toMatchObject({ name: null, email: `deleted-${own.id}@anonymized.invalid` })
     // Its plan ended with it; the provider keeps the order for its books.
     expect(Object.values(fake.state.subscriptions).filter(subscription => subscription.customerId === own.id)).toEqual([expect.objectContaining({ endedAt: expect.any(Number) })])
     expect(Object.values(fake.state.orders).some(order => order.customerId === own.id)).toBe(true)
-    // The shared workspace's customer stays, without Ada.
+    // The shared workspace's customer stays.
     expect(team.deletedAt ?? null).toBeNull()
-    expect(membersOf(team.id)).toEqual([grace.userId])
     expect(await cacheOf(ada.workspaceId!)).toBeNull()
   })
 
@@ -201,20 +202,13 @@ describe('an account\'s erasure', () => {
     expect(customerOf(ada.workspaceId!)!.deletedAt).toBe(deleted)
   })
 
-  test('deletes a customer an earlier release mapped but never keyed, by its own id', async () => {
-    const ada = await asUser(t, { email: 'ada@example.com' })
-    const legacy = seedCustomer({ email: 'ada@example.com' })
-    await t.mutation(components.polar.lib.insertCustomer as FunctionReference<'mutation', 'internal'>, { id: legacy.id, userId: ada.workspaceId! })
-    await t.action(internalFn('billing:forget'), { userId: ada.userId, deleted: [ada.workspaceId!], left: [] })
-    expect(legacy.deletedAt).toEqual(expect.any(Number))
-    expect(legacy.email).toBe(`deleted-${legacy.id}@anonymized.invalid`)
-  })
-
   test('fails its billing part while the provider refuses, keeps the cache meanwhile, and the erasure runs it again', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await buy(ada, product('pro'))
+    // The purchase's own effects ran long before the erasure.
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     await seedCache(ada.workspaceId!)
-    failing((method, path) => method === 'DELETE' && path.startsWith('/v1/customers/external/'))
+    failing((method, path) => method === 'DELETE' && path.startsWith('/v1/customers/'))
     const erasure: Erasure = { userId: ada.userId, deleted: [ada.workspaceId!], left: [] }
     expect(await refusal(t.action(internalFn('billing:forget'), erasure))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
     expect(await cacheOf(ada.workspaceId!)).not.toBeNull()
@@ -231,9 +225,12 @@ describe('an account\'s erasure', () => {
     const ada = await asUser(t, { email: 'ada@example.com', workspace: false })
     const own = seedCustomer({ externalId: ada.userId, email: 'ada@example.com' })
     const team = seedCustomer({ type: 'team', externalId: 'org_shared', email: null }, [{ externalId: ada.userId, email: 'ada@example.com' }])
+    await seedRecordCustomer(t, ada.userId, own.id)
+    await seedRecordCustomer(t, 'org_shared', team.id)
     await seedCache(ada.userId)
-    await t.action(internalFn('perUser:forget'), { userId: ada.userId, deleted: ['org_gone'], left: ['org_shared'] })
+    await t.action(internalFn('perUser:forget'), { userId: ada.userId, deleted: ['org_shared'], left: [] })
     expect(own.deletedAt).toEqual(expect.any(Number))
+    expect(team.deletedAt ?? null).toBeNull()
     expect(membersOf(team.id)).toEqual([ada.userId])
     expect(await cacheOf(ada.userId)).toBeNull()
   })
@@ -269,12 +266,12 @@ describe('an account\'s export', () => {
     ])
   })
 
-  test('lists no orders for an entity the provider has no customer of, and none at all, said so, when it can\'t be read', async () => {
+  test('lists no orders for an entity that bought nothing, and reads the records, never the provider', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     expect(await t.action(internalFn('billing:exportOf'), { userId: ada.userId, deleted: [ada.workspaceId!] })).toEqual([{ entityId: ada.workspaceId, subscriptions: [], orders: [] }])
     await buy(ada, product('credits500'))
-    failing((method, path) => method === 'GET' && path === '/v1/orders')
-    expect(await t.action(internalFn('billing:exportOf'), { userId: ada.userId, deleted: [ada.workspaceId!] })).toEqual([{ entityId: ada.workspaceId, subscriptions: [], orders: null }])
+    failing(() => true)
+    expect(await t.action(internalFn('billing:exportOf'), { userId: ada.userId, deleted: [ada.workspaceId!] })).toEqual([{ entityId: ada.workspaceId, subscriptions: [], orders: [expect.objectContaining({ productId: product('credits500'), status: 'paid' })] }])
   })
 
   test('with billTo: user, is the account\'s own entity, whatever workspaces it owned', async () => {

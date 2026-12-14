@@ -111,7 +111,7 @@ function file(more: Partial<BackendFile> = {}): BackendFile {
 
 describe('the override rule', () => {
   const functions = packagedFunctions()
-  const internal = functions.find(fn => fn.visibility === 'internal' && fn.name === 'syncProducts')!.name
+  const internal = functions.find(fn => fn.visibility === 'internal' && fn.name === 'resyncEntitlements')!.name
   const findings = (backend: BackendFile, accepted: string[] = [], prod = false) => {
     const found = overrideFindings(backend, 'backend/api.lock.json', accepted)
     return prod ? applyProductionPosture(found) : found

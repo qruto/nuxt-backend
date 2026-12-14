@@ -8,7 +8,7 @@ import type { FreePlanStart, QueueCtx } from './free-plan.js'
 import type { RunWriteCtx } from './types/base.js'
 
 // The credit cycle the provider does not run where the backend keeps the
-// records (Stripe, Dodo, Creem): the free plan's monthly allowance, and a
+// records (every provider): the free plan's monthly allowance, and a
 // yearly plan's month on a monthly meter cycle, granted a month at a time
 // on the scheduler through the credit ledger. Every other plan's credits
 // and every pack's come with their paid order, which the billing pipeline

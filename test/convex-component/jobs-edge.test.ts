@@ -29,10 +29,10 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 const backend = components.backend
 
 /** What the fake billing provider was asked to do. */
-const provider = { charges: [] as string[], refunds: [] as Array<{ userId: string, value: number }>, costs: [] as Array<Record<string, unknown>> }
+const provider = { charges: [] as string[], refunds: [] as Array<{ userId: string, value: number }> }
 
-/** How the fake provider misbehaves: a charge it refuses (plainly, or as a catalog error), refunds it refuses, a cost report it drops, the plans it has on sale. */
-const misbehave = { settle: null as null | 'plain' | 'catalog', refund: false, report: false, plans: 'pro' as 'pro' | 'none' | 'down', hook: false }
+/** How the fake provider misbehaves: a charge it refuses (plainly, or as a catalog error), refunds it refuses, the plans it has on sale. */
+const misbehave = { settle: null as null | 'plain' | 'catalog', refund: false, plans: 'pro' as 'pro' | 'none' | 'down', hook: false }
 
 // A billing stand-in over the component's real credit cache, as jobs.test.ts
 // has it. An account outside any workspace has no billing entity.
@@ -61,10 +61,6 @@ const billing = {
     if (misbehave.refund) throw new Error('The billing provider answered 503.')
     provider.refunds.push({ userId: event.userId, value: event.value })
     await ctx.runMutation(backend.billing.credit, { userId: event.userId, meterId: METER_ID, amount: event.value })
-  },
-  reportCost: async (_ctx: unknown, report: Record<string, unknown>) => {
-    if (misbehave.report) throw new Error('The billing provider answered 500.')
-    provider.costs.push(report)
   },
   requireFeature: async (_ctx: unknown, feature: string) => {
     if (misbehave.plans === 'down') throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' })
@@ -360,13 +356,11 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   misbehave.settle = null
   misbehave.refund = false
-  misbehave.report = false
   misbehave.plans = 'pro'
   misbehave.hook = false
   cover.mode = 'draw'
   provider.charges.length = 0
   provider.refunds.length = 0
-  provider.costs.length = 0
 })
 
 afterEach(() => {
@@ -627,18 +621,6 @@ describe('a charge the billing provider refuses', () => {
 })
 
 describe('the billing a job owes', () => {
-  test('a cost report that does not land is logged, and the job is done all the same', async () => {
-    const t = testApp()
-    const ada = await asUser(t)
-    await fund(t, ada.workspaceId!, 100)
-    misbehave.report = true
-    const { jobId } = await ada.mutation(ref.create, { idea: 'A fox', panels: 1 })
-    await drain(t)
-    expect((await ada.query(ref.getJob, { jobId }))?.status).toBe('done')
-    expect(provider.costs).toEqual([])
-    expect(logged('warn')).toContain('ai.job_cost_unreported')
-  })
-
   test('a refund run again after it landed gives nothing twice', async () => {
     const t = testApp()
     const ada = await asUser(t)
@@ -924,7 +906,6 @@ describe('an image step', () => {
     await drain(t)
     const job = await row(t, jobId)
     expect(job).toMatchObject({ status: 'done', result: expect.any(Number), usage: { usd: 0.04, input: 10, output: 100, models: ['openai/gpt-image-2'] } })
-    expect(provider.costs).toEqual([expect.objectContaining({ cents: 4, llm: expect.objectContaining({ vendor: 'openai', model: 'openai/gpt-image-2' }) })])
   })
 
   test('past its timeout is aborted and tried again as a timeout, then fails the job provider_refused', async () => {

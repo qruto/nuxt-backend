@@ -32,7 +32,6 @@ const billing = {
     if (!identity) throw backendError('unauthenticated', {})
     return { userId: identity.activeOrganizationId as string, email: identity.email as string }
   },
-  reportCost: async () => {},
   recordEvent: async () => {},
 } as unknown as Billing
 

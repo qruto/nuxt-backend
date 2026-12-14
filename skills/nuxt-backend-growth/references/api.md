@@ -39,5 +39,4 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Id | Capability | Checks |
 |---|---|---|
-| `analytics-metrics` | analytics | Billing metrics |
 | `analytics-activation` | analytics | Activation event |

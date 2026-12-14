@@ -112,8 +112,6 @@ const SETTINGS_LABELS = {
     feature: 'Feature',
     other: 'Benefit',
   },
-  files: '{count} file | {count} files',
-  benefitsPortal: 'Whole keys, files and connected accounts are in the billing portal.',
   // The credits section, by the meter's unit as a heading; `{unit}` as the `credits` group says.
   credits: '{unit}',
   balance: '{count} {unit}',

@@ -205,7 +205,7 @@ export const FINDING_DOCS = {
   },
   'billing-customer-mapping': {
     checks: 'The billing provider knows the customers the deployment maps billing entities onto: the first ten mapped, read off the provider\'s component and asked for one by one with the `BILLING_ACCESS_TOKEN` doctor reaches the provider with (the process env alone under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
-    why: 'The provider\'s component maps an entity onto a customer once and never forgets it. After `BILLING_ACCESS_TOKEN` moves to another organization (a new sandbox, say), every mapped customer is one the provider does not know, and each such entity\'s checkout, portal and free plan are refused as `unavailable` (reason `customer_unknown`).',
+    why: 'The provider\'s component maps an entity onto a customer once and never forgets it. After `BILLING_ACCESS_TOKEN` moves to another organization (a new sandbox, say), every mapped customer is one the provider does not know, and the provider refuses each such entity\'s portal and plan changes.',
     fix: 'On a dev deployment, run `npx nuxt-backend billing reset`: it syncs the catalog to the token\'s organization, clears the deployment\'s billing data and puts every billing entity back on the free plan. Or point `BILLING_ACCESS_TOKEN` back at the organization the data came from, which is the fix on production.',
   },
   'billing-multiple-subscriptions': {
@@ -238,11 +238,6 @@ export const FINDING_DOCS = {
     why: 'Without it, `<BillingPortalLink>` opens a portal where the customer cannot switch plans.',
     fix: 'Turn on plan changes in the provider\'s customer portal settings.',
   },
-  'billing-team-customers': {
-    checks: 'Workspaces bill as team customers with members, and the token reads them (it also needs `members:write` and `customer_sessions:write`, which a read cannot check).',
-    why: 'A workspace\'s owner and admins manage its billing through the customer\'s members.',
-    fix: 'Turn on team customers, and give the token the member and customer-session scopes.',
-  },
   'billing-checkout-links': {
     checks: 'No checkout link made in the provider\'s dashboard sells a product of the catalog (an archived product sells nothing). The package never makes one. No finding when the token may not read the organization\'s checkout links.',
     why: 'A purchase through such a link names no billing entity: the provider makes a customer of the buyer\'s email, which the app maps to nobody, so the buyer pays and the app grants nothing, or a second plan lands beside the free one.',
@@ -263,14 +258,19 @@ export const FINDING_DOCS = {
     why: 'The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount or a grant it made, since an order references its price: a price or a grant changed since, in the catalog or in the provider\'s dashboard, means customers pay and receive what the provider has, while the pricing page shows the catalog\'s credits.',
     fix: 'A price: put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog\'s price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). A credit grant: change it in the provider\'s dashboard (new grants follow it), or put the catalog back. `npx nuxt-backend billing sync --dry-run` lists the same drift.',
   },
+  'billing-catalog-missing': {
+    checks: 'Billing is set up (`BILLING_ACCESS_TOKEN` here or on the deployment, or `BILLING_PROVIDER`), and `backend/billing.catalog.ts` declares no catalog.',
+    why: 'The catalog in code is what every provider sells from: without one the deployment runs, but nothing is for sale and the pricing page is empty.',
+    fix: 'Declare the plans and packs in `backend/billing.catalog.ts` ([Catalog](/docs/build/billing/catalog)), then run `npx nuxt-backend billing sync`.',
+  },
   'billing-gift-twins': {
     checks: 'Every pack has a private gift product with no benefits, at its pack\'s live prices in every currency. A pack or twin with no live fixed price warns too.',
-    why: 'A gift buys the pack\'s twin; without one, gifts of that pack are refused, sold at the wrong price or in the wrong currency, or grant a benefit twice.',
+    why: 'A gift buys the pack itself now, so nothing sells the twin, and a gap here refuses no gift. The sync still makes it on Polar.',
     fix: 'Run `npx nuxt-backend billing sync`: it creates a missing gift product at the pack\'s live prices, moves one to the pack\'s prices in every currency, and detaches any benefit.',
   },
   'billing-pass-products': {
     checks: 'Every plan offered as a gift (`gift: { months }`) has a free, private pass product that carries the plan\'s benefits, and a private one-time purchase product per length with none.',
-    why: 'A pass gift buys the purchase product and is claimed onto the pass product; without them gifts of that plan are refused, charge the recipient\'s card, grant the plan to its purchaser, or grant the recipient nothing.',
+    why: 'Plan passes are refused on every provider until their local version lands, so nothing sells these products yet, and a gap here refuses nothing today. The sync still makes them, so they are in place for the passes; a public one would show the plan where nobody should buy it.',
     fix: 'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private in the provider\'s dashboard.',
   },
   'billing-feature-benefits': {
@@ -695,11 +695,6 @@ export const FINDING_DOCS = {
     prodOnly: true,
     why: 'The deployment cannot read its own usage, so the backend raises no alert for it: Convex\'s `warning` usage limit is the alert, an email to the team on a production deployment, before a bill or a `disable` limit that pauses the whole app.',
     fix: 'Set one with `npx convex deployment usage-limits set --prod --metric functionCalls --window month --type warning --limit <calls>`, and `--metric aiGatewayCostDollars` in dollars for the gateway ([Alerts](/docs/ship/operate/monitoring#alerts)).',
-  },
-  'analytics-metrics': {
-    checks: 'The billing access token visible here reads the provider\'s metrics: a read of their date limits, which takes the `metrics:read` scope. No token here is `billing-access`\'s finding, so this one is not reported then.',
-    why: 'The admin console\'s Revenue view reads the provider\'s metrics each time it opens. Without the scope, every read is refused as `unavailable` ([Read revenue and usage](/docs/build/growth/measure/revenue)).',
-    fix: 'Issue an organization access token with the `metrics:read` scope besides the ones it has, put it in `.env.local`, and run `npx nuxt-backend env push`.',
   },
   'analytics-activation': {
     checks: 'The event kind of the app\'s own (`app.…`) that `setupAudit({ activation })` names in `backend/audit.ts` is recorded by another backend file. No activation named (an account\'s first `app.*` event counts) and a package kind say nothing.',

@@ -10,7 +10,6 @@ import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupBilling, setupReferrals } from 'nuxt-backend/billing'
-import { addMonths } from '../../src/convex/billing/passes'
 import type { BillingCatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
 import type { ReferralConsole, ReferralProgram, ReferralsView } from '../../src/convex/billing/referrals/index'
@@ -21,14 +20,14 @@ import { signingSecret } from '../helpers/secrets'
 // sources: the hold an order starts or does not start (a gift's order, a
 // free one, a checkout tagged with the program's own keys, a payment on the
 // referrer's workspace), the refunds that void it, and the sweep's grant at
-// its end — read live from the provider, resumed after a failure, never
-// granted twice, never paid to a referrer who is gone — on the fake
-// provider. Programs the catalog can't back, one with no rewards, and one
+// its end — the order read from the billing records, the pack granted
+// through the credit ledger, never twice, never to a referrer who is gone —
+// on the fake provider. Programs the catalog can't back, one with no rewards, and one
 // beside an app's own entity resolver show what the program does without
 // a reward to give.
 
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4791'
+const FAKE = 'https://127.0.0.1:4791'
 const ENDPOINT = 'https://referral-rewards.convex.site/billing/events'
 const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
@@ -68,7 +67,7 @@ vi.stubEnv('AUTH_SECRET', 'referral-rewards-secret-0123456789abcdefghijkl')
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const email = setupEmail(components as never)
 const catalog = { sandbox: { polar: GENERATED } }
-const billing = setupBilling(components as never, { email, products: catalog })
+const billing = setupBilling(components as never, { email, catalog: CATALOG, products: catalog })
 /** The app's program: a discount for the friend, a pack for the referrer, one reward a month across the program. */
 const referrals = setupReferrals(components as never, {
   billing,
@@ -85,7 +84,7 @@ const months = setupReferrals(components as never, { billing, rewards: { referre
 /** A program beside a billing setup with the app's own entity resolver: it can only attribute sign-ups. */
 const ownResolver = setupBilling(components as never, {
   email,
-  products: catalog,
+  catalog: CATALOG, products: catalog,
   resolveEntity: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity()
     return identity ? { userId: identity.subject, email: String(identity.email ?? '') } : null
@@ -162,10 +161,17 @@ const mine = (caller: Caller) => caller.query(fn<'query'>('referrals:getReferral
 const sweep = (program = 'referrals', args: Record<string, unknown> = { op: 'sweep' }) => t.action(internalFn(`${program}:runReferralSweep`), args)
 const consoleOf = async (args: Record<string, unknown> = {}) => (await asUser(t, { role: 'admin', workspace: false })).query(fn<'query'>('referrals:getReferralConsole'), args) as Promise<ReferralConsole>
 
+/** Let the fake provider's deliveries land, then run the outbox they filled, as the deployment's scheduler would. */
+async function settle(): Promise<void> {
+  await fake.idle()
+  await t.action(internalFn('billing:runBillingEffects'), {})
+  await fake.idle()
+}
+
 /** Pay a checkout on its page, then let its events land. */
 async function pay(url: string): Promise<void> {
   await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
-  await fake.idle()
+  await settle()
 }
 
 const link = (caller: Caller, productId: string, extra: Record<string, unknown> = {}) =>
@@ -188,8 +194,8 @@ async function payPro(friend: Caller) {
   return orderOf(url)
 }
 
-/** Packs the provider granted at no cost: what a referral's reward leaves. */
-const freePacks = () => Object.values(fake.state.orders).filter(order => order.productId === product('credits500') && order.subtotalAmount > 0 && order.discountAmount === order.subtotalAmount)
+/** The credits a referrer's workspace holds, as the entitlement cache has them: what a referral's pack reward leaves. */
+const creditsOf = async (caller: Caller) => (await t.query(components.backend.billing.getByUser, { userId: caller.workspaceId! }))?.meters[0]?.balance ?? 0
 
 /** Ask the provider to refund part of an order, as its dashboard would. */
 async function refund(orderId: string, amount: number): Promise<void> {
@@ -198,16 +204,7 @@ async function refund(orderId: string, amount: number): Promise<void> {
     headers: { 'authorization': 'Bearer polar_oat_fake', 'content-type': 'application/json' },
     body: JSON.stringify({ order_id: orderId, reason: 'customer_request', amount }),
   }))
-  await fake.idle()
-}
-
-/** Route the provider SDK's calls to the fake, but answer `status` for the ones `matches` picks. */
-function failing(matches: (method: string, path: string) => boolean, status = 500): void {
-  const route = routeToFake(fake, FAKE)
-  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init)
-    return matches(request.method, new URL(request.url).pathname.replace(/\/+$/, '')) ? Response.json({ error: 'Unavailable' }, { status }) : route(request)
-  })
+  await settle()
 }
 
 describe('the hold', () => {
@@ -224,7 +221,7 @@ describe('the hold', () => {
     await pay((await giver.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+friend@resend.dev', origin: SITE, successUrl: SITE }) as { url: string }).url)
     const [received] = await friend.query(fn<'query'>('billing:getReceivedGifts'), {}) as Array<{ id: string }>
     expect(await friend.action(fn<'action'>('billing:claimGift'), { giftId: received!.id })).toEqual({ url: null })
-    await fake.idle()
+    await settle()
     // A gift the friend buys for another: paid, but a gift's order.
     await pay((await friend.action(fn<'action'>('billing:giftCheckout'), { pack: 'credits500', recipientEmail: 'delivered+other@resend.dev', origin: SITE, successUrl: SITE }) as { url: string }).url)
     expect(await mine(ada)).toMatchObject({ claimed: 1, held: 0 })
@@ -272,90 +269,27 @@ describe('a refund', () => {
     const linusOrder = await payPro(linus)
     vi.setSystemTime(Date.now() + 15 * DAY)
     await sweep()
-    await fake.idle()
+    await settle()
     expect(await mine(ada)).toMatchObject({ rewarded: 1 })
     await refund(linusOrder.id, 900)
     expect(await mine(ada)).toMatchObject({ rewarded: 1 })
-    expect(freePacks()).toHaveLength(1)
-  })
-
-  test('the provider shows at the end of the hold voids the referral, though its webhook never came', async () => {
-    const ada = await asUser(t, { email: 'ada@example.com' })
-    const order = await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
-    Object.assign(fake.state.orders[order.id]!, { status: 'partially_refunded', refundedAmount: 100 })
-    vi.setSystemTime(Date.now() + 15 * DAY)
-    await sweep()
-    await fake.idle()
-    expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 0 })
-    expect(freePacks()).toEqual([])
-    expect((await consoleOf({ referrerId: ada.userId })).history).toEqual([expect.objectContaining({ state: 'voided', voidedFor: 'refunded' })])
-  })
-
-  test('is what an order the provider no longer has reads as: the referral is voided', async () => {
-    const ada = await asUser(t, { email: 'ada@example.com' })
-    const order = await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
-    Reflect.deleteProperty(fake.state.orders, order.id)
-    vi.setSystemTime(Date.now() + 15 * DAY)
-    await sweep()
-    expect((await consoleOf({ referrerId: ada.userId })).history).toEqual([expect.objectContaining({ state: 'voided', voidedFor: 'refunded' })])
+    expect(await creditsOf(ada)).toBe(500)
   })
 })
 
 describe('the grant', () => {
-  test('waits an hour when the provider can\'t be read at the end of the hold, then goes through', async () => {
-    const ada = await asUser(t, { email: 'ada@example.com' })
-    const order = await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
-    vi.setSystemTime(Date.now() + 15 * DAY)
-    failing((method, path) => method === 'GET' && path === `/v1/orders/${order.id}`)
-    await sweep()
-    expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
-    vi.stubGlobal('fetch', routeToFake(fake, FAKE))
-    // Taken up again an hour later, not at the next run.
-    await sweep()
-    expect(await mine(ada)).toMatchObject({ held: 1 })
-    vi.setSystemTime(Date.now() + HOUR + 1000)
-    await sweep()
-    await fake.idle()
-    expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
-    expect(freePacks()).toHaveLength(1)
-  })
-
-  test('that stopped after its discount was minted resumes with that discount: one discount, one pack', async () => {
+  test('of a pack lands in the referrer\'s credits once, however often the sweep runs', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
     vi.setSystemTime(Date.now() + 15 * DAY)
-    failing((method, path) => method === 'POST' && path === '/v1/checkouts')
     await sweep()
-    expect(await mine(ada)).toMatchObject({ held: 1 })
-    expect(Object.values(fake.state.discounts).filter(discount => discount.metadata.referralId)).toHaveLength(1)
-    vi.stubGlobal('fetch', routeToFake(fake, FAKE))
-    vi.setSystemTime(Date.now() + HOUR + 1000)
+    await settle()
+    const [referral] = (await mine(ada)).referrals
     await sweep()
-    await fake.idle()
+    await sweep('referrals', { referralId: referral!.id })
+    await settle()
     expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
-    const discounts = Object.values(fake.state.discounts).filter(discount => discount.metadata.referralId)
-    expect(discounts).toHaveLength(1)
-    expect(freePacks()).toEqual([expect.objectContaining({ discountId: discounts[0]!.id })])
-  })
-
-  test('whose discount an earlier try redeemed counts as granted: never a second pack', async () => {
-    const ada = await asUser(t, { email: 'ada@example.com' })
-    await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
-    vi.setSystemTime(Date.now() + 15 * DAY)
-    // The confirm fails on the way back: the free checkout stays open...
-    failing((method, path) => method === 'POST' && /^\/v1\/checkouts\/client\/[^/]+\/confirm$/.test(path))
-    await sweep()
-    expect(await mine(ada)).toMatchObject({ held: 1 })
-    vi.stubGlobal('fetch', routeToFake(fake, FAKE))
-    // ...and completes after all, redeeming the single-use discount.
-    const open = Object.values(fake.state.checkouts).find(checkout => checkout.productId === product('credits500') && checkout.metadata.referralId)!
-    await pay(`${FAKE}/checkout/${open.id}`)
-    expect(freePacks()).toHaveLength(1)
-    vi.setSystemTime(Date.now() + HOUR + 1000)
-    await sweep()
-    await fake.idle()
-    expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
-    expect(freePacks()).toHaveLength(1)
+    expect(await creditsOf(ada)).toBe(500)
   })
 
   test('is not paid to a referrer banned before the hold ends: the referral is voided, and its slot goes to the next one', async () => {
@@ -366,47 +300,27 @@ describe('the grant', () => {
     await t.mutation(components.backend.adapter.updateOne, { input: { model: 'user', where: [{ field: '_id', value: ada.userId }], update: { banned: true } } } as never)
     vi.setSystemTime(Date.now() + 15 * DAY)
     await sweep()
-    await fake.idle()
+    await settle()
     // One reward a month: Ada's slot, taken and given back, is Bob's.
     expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 0 })
     expect(await mine(bob)).toMatchObject({ held: 0, rewarded: 1 })
     expect((await consoleOf({ referrerId: ada.userId })).history).toEqual([expect.objectContaining({ state: 'voided', voidedFor: 'account_erased' })])
-    expect(freePacks()).toHaveLength(1)
+    expect(await creditsOf(bob)).toBe(500)
+    expect(await creditsOf(ada)).toBe(0)
   })
 
-  test('is never confirmed when its checkout would charge the referrer anything', async () => {
-    const ada = await asUser(t, { email: 'ada@example.com' })
-    await payPro(await friendOf(await codeOf(ada), 'grace@example.com'))
-    vi.setSystemTime(Date.now() + 15 * DAY)
-    // A first try mints the discount and stops; the discount then takes only half off.
-    failing((method, path) => method === 'POST' && path === '/v1/checkouts')
-    await sweep()
-    vi.stubGlobal('fetch', routeToFake(fake, FAKE))
-    const discount = Object.values(fake.state.discounts).find(entry => entry.metadata.referralId)!
-    discount.basisPoints = 5000
-    vi.mocked(console.error).mockClear()
-    vi.setSystemTime(Date.now() + HOUR + 1000)
-    await sweep()
-    await fake.idle()
-    expect(vi.mocked(console.error).mock.calls.some(call => String(call[0]).includes('referrals.reward_failed'))).toBe(true)
-    expect(Object.values(fake.state.checkouts).filter(checkout => checkout.metadata.referralId).map(checkout => checkout.status)).toEqual(['open'])
-    expect(Object.values(fake.state.orders).filter(order => order.metadata.referralId)).toEqual([])
-    expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
-  })
-
-  test('of free months moves a paying referrer\'s next renewal later by the months, once however often the sweep runs', async () => {
+  test('of free months is refused as unsupported: the referral stays held, the referrer\'s renewal where it was', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await payPro(ada)
     const subscription = Object.values(fake.state.subscriptions).find(entry => fake.state.customers[entry.customerId]!.externalId === ada.workspaceId)!
     const renewal = subscription.currentPeriodEnd
     await payPro(await friendOf(await codeOf(ada, 'months'), 'grace@example.com', 'months'))
     vi.setSystemTime(Date.now() + 15 * DAY)
-    await sweep('months')
-    await fake.idle()
-    await sweep('months')
-    await fake.idle()
-    expect(subscription.currentPeriodEnd).toBe(addMonths(renewal, 1))
-    expect(await mine(ada)).toMatchObject({ held: 0, rewarded: 1 })
+    const [referral] = (await mine(ada)).referrals
+    expect(await refusal(sweep('months', { referralId: referral!.id }))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_unsupported' } })
+    await settle()
+    expect(subscription.currentPeriodEnd).toBe(renewal)
+    expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
   })
 
   test('is made for one referral when the sweep is asked for it, and for no other', async () => {
@@ -417,7 +331,7 @@ describe('the grant', () => {
     vi.setSystemTime(Date.now() + 15 * DAY)
     const [bobs] = (await mine(bob)).referrals
     await sweep('referrals', { referralId: bobs!.id })
-    await fake.idle()
+    await settle()
     expect(await mine(bob)).toMatchObject({ rewarded: 1 })
     expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
   })
@@ -438,7 +352,7 @@ describe('a program without a reward to give', () => {
     vi.setSystemTime(Date.now() + 21 * DAY)
     await sweep('unbacked')
     expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
-    expect(freePacks()).toEqual([])
+    expect(await creditsOf(ada)).toBe(0)
     // Not taken up again within the day.
     vi.setSystemTime(Date.now() + 12 * HOUR)
     await sweep('unbacked')
@@ -452,9 +366,9 @@ describe('a program without a reward to give', () => {
     await payPro(await friendOf(view.code, 'grace@example.com', 'attribution'))
     vi.setSystemTime(Date.now() + 31 * DAY)
     await sweep('attribution')
-    await fake.idle()
+    await settle()
     expect(await mine(ada)).toMatchObject({ claimed: 1, held: 0, rewarded: 0 })
-    expect(freePacks()).toEqual([])
+    expect(await creditsOf(ada)).toBe(0)
   })
 
   test('beside an app\'s own entity resolver refuses a referrer\'s reward at setup, which would have no entity of theirs to go to, and still attributes sign-ups', async () => {
@@ -470,7 +384,7 @@ describe('a program without a reward to give', () => {
     await sweep('resolved')
     // Closed at the end of the hold, rewarding nobody: no sweep step fails on it, hour after hour.
     expect(await mine(ada)).toMatchObject({ claimed: 1, held: 0, rewarded: 0 })
-    expect(freePacks()).toEqual([])
+    expect(await creditsOf(ada)).toBe(0)
     expect(vi.mocked(console.error).mock.calls.flat().map(String).join('\n')).not.toContain('referrals.sweep_task_failed')
   })
 })

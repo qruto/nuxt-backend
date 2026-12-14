@@ -1,10 +1,11 @@
 // The billing provider's fake `nuxt-backend/test` hands an app: `fetch`
 // answered for the provider's usage-event ingest, as its API answers it, so
-// a test of credits that reach the provider (a job's charge, a refund, a
-// cost report) runs the package's real billing with no network and no
-// account. Each event is kept once by its idempotency key, as the provider
-// keeps it, and a switch refuses the next charges or refunds with a 503.
-// Development and production never load it.
+// a test of spends that reach the provider's meter (a job's charge, a
+// metered action) runs the package's real billing with no network and no
+// account. A spend settles in the credit ledger first; the ledger's mirror
+// sends it here after, one way. Each event is kept once by its idempotency
+// key, as the provider keeps it, and a switch refuses the next ones with a
+// 503. Development and production never load it.
 
 /** The provider's API hosts: the sandbox tests bill in, and production. */
 const PROVIDER_HOSTS = new Set(['sandbox-api.polar.sh', 'api.polar.sh'])
@@ -18,15 +19,15 @@ const INGEST_PATH = '/v1/events/ingest'
  * @experimental
  */
 export interface TestUsageEvent {
-  /** The event's name: the meter's event name, or `job.cost` for a job's cost report. */
+  /** The event's name: the meter's event name. */
   name: string
-  /** The billing entity it bills, as the provider's external customer id: a workspace, or an account under `billTo: 'user'`. */
+  /** The provider's customer it bills: a workspace's, or an account's under `billTo: 'user'`. */
   customer: string
   /** Its idempotency key: a second event with the same key is a duplicate the provider drops. */
   externalId?: string
-  /** The credits it moves, read from its numeric metadata (the sum meter's property): positive for a charge, negative for a refund; absent for a report. */
+  /** The credits it moves, read from its numeric metadata (the sum meter's property). A refund stays in the ledger and never reaches the provider. */
   value?: number
-  /** Its metadata as sent: the meter's property, and what the charge named (`userId`, `job`, an app's own keys). */
+  /** Its metadata as sent: the meter's property alone. */
   metadata: Record<string, unknown>
 }
 
@@ -40,7 +41,7 @@ export interface TestBillingProvider {
   readonly events: readonly TestUsageEvent[]
   /** The charges it took: events that move credits up. */
   readonly charges: readonly TestUsageEvent[]
-  /** The refunds it took: events that move credits back, their `value` negative. */
+  /** Events that move credits back, their `value` negative: none, since a refund is a grant in the ledger. */
   readonly refunds: readonly TestUsageEvent[]
   /** How many ingest calls it refused. */
   readonly refused: number
@@ -105,16 +106,16 @@ function takesRefusal(refusals: Refusals, events: readonly TestUsageEvent[]): bo
 
 /**
  * Answer the billing provider's usage-event ingest in `fetch`, as its API
- * would: every charge, refund and cost report the package's billing sends
- * is taken and kept once by its idempotency key, and reported back in
- * `events`, `charges` and `refunds`. Any other request goes to the `fetch`
- * it replaced, so it composes with `stubStorageFetch` in either order.
- * Returns the fake, with `restore` to put `fetch` back.
+ * would: every spend the ledger's mirror sends is taken and kept once by its
+ * idempotency key, and reported back in `events` and `charges`. Any other
+ * request goes to the `fetch` it replaced, so it composes with
+ * `stubStorageFetch` in either order. Returns the fake, with `restore` to
+ * put `fetch` back.
  *
- * A charge reaches the provider only for an entity that is its customer:
+ * A spend is mirrored only for an entity that is the provider's customer:
  * give it one with `seedBilling(t, entityId, { customer: true, credits })`.
- * Without one, the charge is refused `not_ready` (`no_customer`) before any
- * event is sent.
+ * Without one, the spend settles in the ledger and nothing is sent. A
+ * refused send is tried again later, so the spend is never lost.
  *
  * @experimental
  *
@@ -126,10 +127,9 @@ function takesRefusal(refusals: Refusals, events: readonly TestUsageEvent[]): bo
  * beforeEach(() => { provider = stubBillingProvider() })
  * afterEach(() => provider.restore())
  *
- * test('a refused charge stays owed, then lands', async () => {
- *   provider.refuse('charges', 1)
- *   // …run the job with drain(t, vi)…
- *   expect(provider.charges).toEqual([expect.objectContaining({ value: 3, metadata: expect.objectContaining({ stripId }) })])
+ * test('a strip is charged what it drew', async () => {
+ *   // …run the job, and the mirror after it, with drain(t, vi)…
+ *   expect(provider.charges).toEqual([expect.objectContaining({ value: 3 })])
  * })
  * ```
  */

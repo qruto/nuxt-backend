@@ -56,7 +56,6 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
       { id: 'billing-trial-abuse', status: 'pass', title: 'Trial abuse prevention', message: 'No plan declares a trial.' },
       { id: 'billing-portal', status: 'pass', title: 'Customer portal', message: 'The customer portal offers plan changes (pause: off).' },
       { id: 'billing-customer-emails', status: 'pass', title: 'Customer emails', message: 'The provider\'s customer emails for a confirmed order, a renewal, a failed payment and a cancelled or ended subscription, and its renewal and trial reminders, are on.' },
-      { id: 'billing-team-customers', status: 'pass', title: 'Team customers', message: 'Workspaces bill as team customers; the token reads customer members (it also needs members:write and customer_sessions:write, which a read can\'t check).' },
     ],
   },
   {

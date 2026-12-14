@@ -44,8 +44,8 @@ const download = actionGeneric({
     return { status: response.status, type: response.headers.get('content-type'), size: (await response.arrayBuffer()).byteLength }
   },
 })
-// A refund through the package's billing, to the billing provider's fake: a sum meter as `billing sync` writes it.
-const metered = setupBilling(components as never, { email, accessToken: 'test-billing-token', products: { sandbox: { polar: { meters: { credits: { meterId: 'meter_credits', eventName: 'credits', property: 'amount' } } } } } as never })
+// A refund through the package's billing, to the billing provider's fake: a sum meter, as setupBilling's `credits` declares one.
+const metered = setupBilling(components as never, { email, accessToken: 'test-billing-token', credits: { credits: { meterId: 'meter_credits', eventName: 'credits', property: 'amount' } } })
 const refund = actionGeneric({
   args: { userId: v.string(), value: v.number(), externalId: v.string() },
   handler: async (ctx, { userId, value, externalId }) => metered.refundCredits(ctx as never, { userId, meter: 'credits', value, externalId }),
@@ -268,17 +268,21 @@ describe('stubBillingProvider', () => {
     }
   })
 
-  test('takes a refund the package\'s billing sends, passes every other request on, and puts fetch back', async () => {
+  test('a refund the package\'s billing makes is the ledger\'s, never the provider\'s; every other request passes on, and fetch is put back', async () => {
     const original = globalThis.fetch
     const restoreStorage = stubStorageFetch({ network: () => new Response('elsewhere') })
     const provider = stubBillingProvider()
+    const getByUser = components.backend.billing.getByUser as unknown as FunctionReference<'query', 'internal', { userId: string }, { meters: Array<{ meterId: string, balance: number }> } | null>
     try {
       const t = testApp()
       await seedBilling(t, 'ws-refund', { customer: true, credits: { meter_credits: 5 } })
-      provider.refuse('refunds', 1)
-      await expect(t.action(refundRef, { userId: 'ws-refund', value: 2, externalId: 'job-4-refund' })).rejects.toThrow()
+      // A provider refusing refunds changes nothing: the credit is a grant of the ledger, once per key.
+      provider.refuse('refunds')
       await t.action(refundRef, { userId: 'ws-refund', value: 2, externalId: 'job-4-refund' })
-      expect(provider.refunds).toEqual([expect.objectContaining({ customer: 'ws-refund', externalId: 'job-4-refund', value: -2 })])
+      await t.action(refundRef, { userId: 'ws-refund', value: 2, externalId: 'job-4-refund' })
+      expect((await t.query(getByUser, { userId: 'ws-refund' }))?.meters).toEqual([expect.objectContaining({ meterId: 'meter_credits', balance: 7 })])
+      expect(provider.events).toEqual([])
+      expect(provider.refused).toBe(0)
       expect(await (await fetch('https://example.com/')).text()).toBe('elsewhere')
       expect((await fetch('https://sandbox-api.polar.sh/v1/customers/')).status).toBe(404)
     }
@@ -325,15 +329,16 @@ describe('seedBilling and seedCredits', () => {
     const t = testApp()
     const ada = await asUser(t)
     await seedBilling(t, ada.workspaceId!, { customer: true })
-    const polar = (componentsGeneric() as unknown as { polar: { lib: { getCustomerByUserId: FunctionReference<'query', 'internal'> } } }).polar
-    const customer = await t.query(polar.lib.getCustomerByUserId, { userId: ada.workspaceId! } as never) as { id: string } | null
-    expect(customer?.id).toMatch(/^cus_test_/)
+    const customerOf = components.backend.records.customerOf as unknown as FunctionReference<'query', 'internal', { entityId: string, provider: string }, string | null>
+    const customer = await t.query(customerOf, { entityId: ada.workspaceId!, provider: 'polar' })
+    expect(customer).toMatch(/^cus_test_/)
     await seedCredits(t, ada.workspaceId!, 'meter_coins', 3)
-    expect((await t.query(getByUser, { userId: ada.workspaceId! }))?.customerId).toBe(customer?.id)
-    // Seeded again, the entity is still the same customer, in both caches.
+    expect((await t.query(getByUser, { userId: ada.workspaceId! }))?.customerId).toBe(customer)
+    // Seeded again, the entity is still the same customer, in the records and the cache.
     await seedBilling(t, ada.workspaceId!, { customer: true, products: ['prod_pro'] })
-    expect((await t.query(getByUser, { userId: ada.workspaceId! }))?.customerId).toBe(customer?.id)
-    await seedBilling(t, ada.workspaceId!, { customer: customer!.id })
+    expect(await t.query(customerOf, { entityId: ada.workspaceId!, provider: 'polar' })).toBe(customer)
+    expect((await t.query(getByUser, { userId: ada.workspaceId! }))?.customerId).toBe(customer)
+    await seedBilling(t, ada.workspaceId!, { customer: customer! })
     await expect(seedBilling(t, ada.workspaceId!, { customer: 'cus_other' })).rejects.toThrow(/one customer/)
   })
 })

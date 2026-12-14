@@ -340,7 +340,7 @@ async function billingStep(state: DeployState): Promise<string | null> {
     record(state, { ...base, outcome: 'failed', detail: refusal ?? 'billing sync failed' })
     return null
   }
-  const detail = `synced to Polar's ${environment === 'sandbox' ? 'sandbox' : 'production'}; webhook ${report.webhook.action}, secret ${report.webhook.secret}; products ${report.products.status}`
+  const detail = `synced to Polar's ${environment === 'sandbox' ? 'sandbox' : 'production'}; webhook ${report.webhook.action}, secret ${report.webhook.secret}`
   record(state, { ...base, outcome: exitCode !== 0 ? 'failed' : state.options.dryRun ? 'planned' : 'done', detail: report.webhook.note ? `${detail} (${report.webhook.note})` : detail })
   return report.generated
 }

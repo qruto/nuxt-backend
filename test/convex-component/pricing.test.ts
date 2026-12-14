@@ -14,33 +14,38 @@ import { signingSecret } from '../helpers/secrets'
 
 // Pricing on the fake provider, end to end: a catalog with monthly and
 // yearly prices, a retired plan and two packs is synced to the fake provider,
-// its products reach the scaffold's deployment as webhooks, and the public
-// `getPricing` reads them as the pricing page does — every figure the live
-// product's. A retired plan is refused at checkout and as a plan change; a
-// switch from the yearly price to the monthly one waits for the paid year's
-// end; a benefit edited at the provider re-syncs the products, so the
-// pricing follows it.
+// and the public `getPricing` reads the catalog in code by the ids the sync
+// wrote, as the pricing page does. A retired plan is refused at checkout and
+// as a plan change; a switch from the yearly price to the monthly one waits
+// for the paid year's end; a benefit edited at the provider changes nothing
+// the pricing shows.
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const SITE = 'http://localhost:3000'
-const FAKE = 'http://127.0.0.1:4748'
+// https: a checkout's page is refused on any other scheme.
+const FAKE = 'https://127.0.0.1:4748'
 const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 
-const CATALOG: BillingCatalog = {
-  meters: { credits: { eventName: 'credits', property: 'amount' } },
-  plans: {
-    pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], trial: { interval: 'day', count: 14 } },
-    legacy: { name: 'Legacy', prices: { month: 1900 } },
-  },
-  packs: {
-    credits100: { name: '100 credits', price: 1000, credits: { meter: 'credits', units: 100 } },
-    credits500: { name: '500 credits', price: 4000, credits: { meter: 'credits', units: 500 } },
-  },
-  features: { priority: { description: 'Priority support' } },
-}
-/** The same catalog once `legacy` is retired. */
-const RETIRED: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, legacy: { ...CATALOG.plans!.legacy!, retired: true } } }
+// The catalog, and the same once `legacy` is retired: what the scaffold's billing.catalog.ts holds in this suite, hoisted for its mock.
+const { CATALOG, RETIRED } = vi.hoisted(() => {
+  const CATALOG: BillingCatalog = {
+    meters: { credits: { eventName: 'credits', property: 'amount' } },
+    plans: {
+      pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], trial: { interval: 'day', count: 14 } },
+      legacy: { name: 'Legacy', prices: { month: 1900 } },
+    },
+    packs: {
+      credits100: { name: '100 credits', price: 1000, credits: { meter: 'credits', units: 100 } },
+      credits500: { name: '500 credits', price: 4000, credits: { meter: 'credits', units: 500 } },
+    },
+    features: { priority: { description: 'Priority support' } },
+  }
+  const RETIRED: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, legacy: { ...CATALOG.plans!.legacy!, retired: true } } }
+  return { CATALOG, RETIRED }
+})
+
+vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: RETIRED }))
 
 // What `billing sync` writes once `legacy` is retired: the fake provider's ids are
 // the same on every machine (checked against the real syncs below).
@@ -203,7 +208,7 @@ describe('pricing on the fake provider, end to end', () => {
     expect(await current(ada)).toMatchObject({ productId: year!.productId, pendingChange: null })
   })
 
-  test('follows a benefit edited at the provider: the products table re-syncs on benefit.updated', async () => {
+  test('reads the catalog in code: a benefit edited at the provider changes nothing', async () => {
     const { packs } = await pricing()
     const benefitId = Object.values(fake.state.benefits).find(benefit => benefit.metadata.key === 'credits500-credits')!.id
     const core = new PolarCore({ accessToken: 'polar_oat_fake', server: 'sandbox' })
@@ -212,7 +217,7 @@ describe('pricing on the fake provider, end to end', () => {
     await fake.idle()
     expect(packs[1]!.credits!.units).toBe(500)
     const after = (await pricing()).packs.find(pack => pack.key === 'credits500')!
-    expect(after.credits!.units).toBe(600)
-    expect(after.perCredit).toBeCloseTo(4000 / 600)
+    expect(after.credits!.units).toBe(500)
+    expect(after.perCredit).toBe(8)
   })
 })

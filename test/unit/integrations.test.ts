@@ -93,13 +93,13 @@ describe('setup factories', () => {
     expect(billing.api.syncEntitlements).toBeDefined()
     expect(billing.api.getReceivedGifts).toBeDefined()
     expect(billing.api.claimGift).toBeDefined()
-    // Webhook handlers keep the reactive cache fresh.
-    expect(billing.webhookEvents['customer.state_changed']).toBeTypeOf('function')
-    expect(billing.webhookEvents['order.created']).toBeTypeOf('function')
-    // SaaS depth: customer state, prepaid-credit spend, discounts.
+    // The one webhook pipeline keeps the records fresh: no per-event handlers to wire.
+    expect(billing).not.toHaveProperty('webhookEvents')
+    // SaaS depth: customer state, prepaid-credit spend, discounts made in the catalog.
     expect(billing.getCustomerState).toBeTypeOf('function')
     expect(billing.spendCredits).toBeTypeOf('function')
-    expect(billing.discounts.create).toBeTypeOf('function')
+    expect(billing.discounts.list).toBeTypeOf('function')
+    expect(billing.discounts).not.toHaveProperty('create')
   })
 
   it('setupEmail exposes transactional + marketing helpers', () => {

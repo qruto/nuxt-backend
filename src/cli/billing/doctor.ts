@@ -5,7 +5,6 @@ import { pathToFileURL } from 'node:url'
 import { Polar } from '@polar-sh/sdk'
 import { benefitsList } from '@polar-sh/sdk/funcs/benefitsList.js'
 import { checkoutLinksList } from '@polar-sh/sdk/funcs/checkoutLinksList.js'
-import { membersListMembers } from '@polar-sh/sdk/funcs/membersListMembers.js'
 import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
 import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
 import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, packPricesByCurrency, planCreditUnits, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
@@ -57,13 +56,6 @@ export interface BillingOrganizationState {
   defaultCurrency?: string
   /** Managed catalog key → benefit type (`custom` is the legacy feature shape). */
   benefitTypeByKey: Record<string, string>
-  /**
-   * Customers have members: what a workspace's team customer and its
-   * member-scoped portal sessions stand on.
-   */
-  memberModel: boolean
-  /** The token may read customer members, the read half of the `members` scopes. */
-  membersReadable: boolean
   /**
    * Managed catalog key → the product's visibility, its live fixed prices
    * (currency → amount, `''` for one that names no currency; absent when it
@@ -197,8 +189,6 @@ export async function readBillingOrganizationState(
     const { subscriptionSettings: subscription, customerPortalSettings: portal } = organization
     const { productByKey, keyById } = await readManagedProducts(polar)
     const checkoutLinks = await readCheckoutLinks(polar, keyById)
-    // A token without the members scopes is refused here; nothing is written.
-    const members = await membersListMembers(polar, { limit: 1 })
     return {
       slug: organization.slug,
       allowMultipleSubscriptions: subscription.allowMultipleSubscriptions,
@@ -209,8 +199,6 @@ export async function readBillingOrganizationState(
       portal: { updatePlan: portal.subscription.updatePlan, pause: portal.subscription.pause ?? false },
       ...(typeof organization.defaultPresentmentCurrency === 'string' ? { defaultCurrency: organization.defaultPresentmentCurrency.toLowerCase() } : {}),
       benefitTypeByKey,
-      memberModel: organization.featureSettings?.memberModelEnabled === true,
-      membersReadable: members.ok,
       productByKey,
       ...(checkoutLinks ? { checkoutLinks } : {}),
     }
@@ -218,33 +206,6 @@ export async function readBillingOrganizationState(
   catch {
     return null
   }
-}
-
-/**
- * Whether workspaces can bill as team customers: the organization has the
- * member model, and the token reads customer members. Writing members and
- * opening member portal sessions need `members:write` and
- * `customer_sessions:write`, which no read can prove without writing, so
- * the pass names them.
- */
-function teamCustomersFinding(state: BillingOrganizationState): PreflightFinding {
-  if (!state.memberModel) {
-    return finding(
-      'billing-team-customers',
-      'warn',
-      'The provider organization does not have customer members on, so a workspace can\'t bill as a team customer with its owner as a member, and the billing portal can\'t open as the member who asked.',
-      'Turn on customer members (the member model) for the organization in the provider\'s settings, or ask the provider to.',
-    )
-  }
-  if (!state.membersReadable) {
-    return finding(
-      'billing-team-customers',
-      'warn',
-      'BILLING_ACCESS_TOKEN can\'t read customer members — workspace checkouts and the billing portal will be refused at the provider.',
-      'Issue a new organization access token with the members:write and customer_sessions:write scopes (besides the ones it has), put it in .env.local, and run `npx nuxt-backend env push`.',
-    )
-  }
-  return finding('billing-team-customers', 'pass', 'Workspaces bill as team customers; the token reads customer members (it also needs members:write and customer_sessions:write, which a read can\'t check).')
 }
 
 /**
@@ -700,7 +661,6 @@ export function collectBillingFindings(
 
   findings.push(customerEmailsFinding(state))
   findings.push(...promotionPortalFinding(catalog, state))
-  findings.push(teamCustomersFinding(state))
   findings.push(...checkoutLinksFinding(state))
   findings.push(...currencyFinding(catalog, state))
   findings.push(...planBenefitsFinding(catalog, state))

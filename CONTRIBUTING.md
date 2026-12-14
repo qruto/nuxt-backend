@@ -162,8 +162,8 @@ narrow it:
 - `app`: the website's tables and counters.
 - `backend`: the backend component (accounts, sessions, workspaces, the billing cache, gifts, uploads).
 - `email`: the email provider's component.
-- `polar`: the billing provider's component. Refill its products with
-  `npx convex run billing:syncProducts '{}'`.
+- `polar`: the billing provider's component, which nothing reads since 0.7: the deployment
+  sells from the catalog and `billing.generated.ts`, so there is nothing to refill.
 
 For example, `pnpm db:reset backend polar`. There is no demo data to load again: for an app
 with its personas seeded, use the try kit, whose `pnpm try:reset` empties its local deployment

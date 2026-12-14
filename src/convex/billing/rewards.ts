@@ -1,15 +1,9 @@
-import { checkoutsClientConfirm } from '@polar-sh/sdk/funcs/checkoutsClientConfirm.js'
-import { checkoutsCreate } from '@polar-sh/sdk/funcs/checkoutsCreate.js'
-import { ordersGet } from '@polar-sh/sdk/funcs/ordersGet.js'
 import type { Auth, FunctionReference } from 'convex/server'
 import { backendError } from '../core/errors.js'
-import { logBackend } from '../core/log.js'
 import type { CallerRule } from '../core/policy.js'
-import { mintClaimDiscount } from './claim-discount.js'
-import { ADMIN_READ, type BillingContext, isProviderNotFound } from './context.js'
+import { ADMIN_READ, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { CatalogDiscounts, KeyedDiscount } from './discounts.js'
-import { refusedDiscount } from './discounts.js'
 import { giftCaller } from './gift-access.js'
 import type { BillingPasses } from './passes.js'
 import type { PurchaseRules } from './purchase.js'
@@ -49,14 +43,10 @@ export interface BillingRewards {
   ownerOf: (ctx: RunQueryCtx, entityId: string) => Promise<string | null>
   /** Where a person's rewards land: their own billing entity (their personal workspace, or the account itself) and the address it is billed to. `null` for an account that is gone or banned. */
   recipientOf: (ctx: RunQueryCtx, userId: string) => Promise<RewardRecipient | null>
-  /** Whether an order is paid and has no refund against it: read live from Polar, from the records everywhere else. */
+  /** Whether an order is paid and has no refund against it, by the records. */
   orderIsSound: (ctx: RunQueryCtx, orderId: string) => Promise<boolean>
-  /**
-   * Grant a credit pack at no cost: a single-use, code-free discount and a $0
-   * checkout the provider fulfils, the way a gift is claimed. `discountId`
-   * is the one minted by an earlier try, `remember` keeps a new one.
-   */
-  grantPack: (ctx: RunWriteCtx, input: { referralId: string, to: RewardRecipient, pack: string, discountId?: string, remember: (discountId: string) => Promise<void> }) => Promise<void>
+  /** Grant a credit pack's credits at no cost, from the ledger, once per referral. */
+  grantPack: (ctx: RunWriteCtx, input: { referralId: string, to: RewardRecipient, pack: string }) => Promise<void>
   /** Grant free months of a plan (see `passes.rewardMonths`); `waitUntil` when the workspace can't take them yet. */
   grantMonths: (ctx: RunWriteCtx, input: { referralId: string, to: RewardRecipient, months: number, plan?: string, target?: number, remember: (endsAt: number) => Promise<void> }) => Promise<'extended' | 'pass' | { waitUntil: number }>
 }
@@ -69,12 +59,12 @@ export const BILLING_REWARDS = new WeakMap<object, BillingRewards>()
  */
 export function createRewards(
   context: BillingContext,
-  { profileOf, ensureCustomer }: Pick<BillingCustomers, 'profileOf' | 'ensureCustomer'>,
+  { profileOf }: Pick<BillingCustomers, 'profileOf'>,
   { requirePack }: Pick<PurchaseRules, 'requirePack'>,
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'rewardMonths'>,
 ): BillingRewards {
-  const { components, config, billTo, provider, adapter, reads, account, requireAdmin, requireProviderAccess, unwrapProvider } = context
+  const { components, config, billTo, adapter, reads, account, requireAdmin, requireProviderAccess } = context
   const findOne = components.backend.adapter.findOne as FunctionReference<'query', 'internal'>
 
   const ownerOf: BillingRewards['ownerOf'] = async (ctx, entityId) => {
@@ -94,47 +84,16 @@ export function createRewards(
   }
 
   const orderIsSound: BillingRewards['orderIsSound'] = async (ctx, orderId) => {
-    if (adapter) {
-      const order = await ctx.runQuery(components.backend.records.orderOf, { provider: adapter.name, orderId })
-      return order?.status === 'paid' && order.refundedAmount === 0
-    }
-    const read = await ordersGet(provider.polar, { id: orderId })
-    if (!read.ok && isProviderNotFound(read.error)) return false
-    const order = unwrapProvider(read, 'referral order') as unknown as { status?: string, refundedAmount?: number }
-    return order.status === 'paid' && !(order.refundedAmount && order.refundedAmount > 0)
+    const order = await ctx.runQuery(components.backend.records.orderOf, { provider: adapter.name, orderId })
+    return order?.status === 'paid' && order.refundedAmount === 0
   }
 
-  const grantPack: BillingRewards['grantPack'] = async (ctx, { referralId, to, pack, discountId, remember }) => {
+  const grantPack: BillingRewards['grantPack'] = async (ctx, { referralId, to, pack }) => {
     requireProviderAccess('referral reward')
-    // Where the backend keeps the records a pack is the ledger's to grant, once under the referral's key.
-    if (adapter) {
-      const credits = adapter.catalog.packs?.[pack]?.credits
-      if (!credits) throw backendError('not_ready', { reason: 'no_catalog' }, `[nuxt-backend] referral reward: the catalog has no credit pack ${pack}.`)
-      await ctx.runMutation(components.backend.ledger.grantCredits, { userId: to.entityId, meterId: credits.meter, amount: credits.units, externalId: `referral:${referralId}`, source: 'pack', rollover: credits.rollover ?? true })
-      return
-    }
-    const productId = await requirePack(ctx, pack)
-    await ensureCustomer(ctx, { userId: to.entityId, email: to.email }, await profileOf(ctx, to.entityId), 'referral reward')
-    const minted = discountId ?? await mintClaimDiscount(context, { kind: 'referral', id: referralId, productIds: [productId] }, 'referral discount')
-    if (minted !== discountId) await remember(minted)
-    const created = await checkoutsCreate(provider.polar, {
-      products: [productId],
-      externalCustomerId: to.entityId,
-      discountId: minted,
-      allowDiscountCodes: false,
-      metadata: { referralId, phase: 'reward' },
-    })
-    // The discount is single-use: one the provider refuses was redeemed by an earlier try that stopped before it was noted.
-    if (!created.ok && refusedDiscount(created.error)) return
-    const checkout = unwrapProvider(created, 'referral reward')
-    if (checkout.totalAmount !== 0) {
-      logBackend('error', 'referrals.reward_failed', 'A referral reward\'s checkout was not free, so it was not confirmed.', { totalAmount: checkout.totalAmount })
-      throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, '[nuxt-backend] referral reward: the pack could not be granted at no cost — it is tried again at the next sweep.')
-    }
-    const confirmed = await checkoutsClientConfirm(provider.polar, { clientSecret: checkout.clientSecret, checkoutConfirmStripe: {} })
-    if (confirmed.ok) return
-    logBackend('error', 'referrals.reward_failed', 'A referral reward\'s pack asks for checkout fields, so the provider cannot grant it without the person: pick a pack that asks for none.')
-    throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, '[nuxt-backend] referral reward: the pack needs checkout fields filled in, which a reward cannot do for the person.')
+    // A pack is the ledger's to grant, once under the referral's key.
+    const credits = adapter.catalog.packs?.[pack]?.credits
+    if (!credits) throw backendError('not_ready', { reason: 'no_catalog' }, `[nuxt-backend] referral reward: the catalog has no credit pack ${pack}.`)
+    await ctx.runMutation(components.backend.ledger.grantCredits, { userId: to.entityId, meterId: credits.meter, amount: credits.units, externalId: `referral:${referralId}`, source: 'pack', rollover: credits.rollover ?? true })
   }
 
   return {
@@ -178,7 +137,6 @@ export function createRewards(
     orderIsSound,
     grantPack,
     grantMonths: (ctx, { referralId, to, months, plan, target, remember }) => {
-      context.polarOnly('free months of a plan as a reward')
       return passes.rewardMonths(ctx, { rewardId: referralId, userId: to.userId, entityId: to.entityId, email: to.email, months, plan, target, remember })
     },
   }

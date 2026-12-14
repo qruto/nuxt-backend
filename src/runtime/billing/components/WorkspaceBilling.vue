@@ -6,7 +6,7 @@ import type { EntitlementBenefit } from '../../../convex/billing/types/records.j
 import type { BillingSectionAction } from '../composables/use-billing-section'
 import type { WorkspaceBillingProps } from '../../parts'
 import CancelConfirmGroup from './CancelConfirmGroup.vue'
-import { IN_PORTAL, type PlanState } from './workspace-billing'
+import type { PlanState } from './workspace-billing'
 import WorkspaceBillingPause from './WorkspaceBillingPause.vue'
 import WorkspaceBillingSwitch from './WorkspaceBillingSwitch.vue'
 import { injectWorkspaceSettingsContext } from '../../auth/components/workspaces/workspace-settings'
@@ -111,12 +111,9 @@ const BUTTONS: Record<Exclude<BillingSectionAction, 'keep-gifted'>, () => PlanBu
  */
 const actions = computed<PlanButton[]>(() => section.actions.value.flatMap(action => (action === 'keep-gifted' ? [] : [BUTTONS[action]()])))
 
-/** One benefit: its name (else what it gives), what it gives, and what it holds. */
+/** One benefit: its name (else what it gives), and what it gives. */
 const kind = (benefit: EntitlementBenefit) => valueLabel(labels, 'settings', 'benefitKinds', benefit.kind ?? 'other')
-const detail = (benefit: EntitlementBenefit) => benefit.licenseKey ?? benefit.repository ?? (benefit.files === undefined ? null : t('files', { count: benefit.files }))
 const benefitsTitle = view.partId('benefits', 'title')
-// Only who may open the portal is pointed at it.
-const portalNote = computed(() => managing.value && section.benefits.value.some(benefit => IN_PORTAL.has(benefit.kind ?? 'other')))
 </script>
 
 <template>
@@ -190,18 +187,8 @@ const portalNote = computed(() => managing.value && section.benefits.value.some(
             v-if="benefit.name"
             data-settings="benefit-kind"
           >{{ kind(benefit) }}</span>
-          <span
-            v-if="detail(benefit)"
-            data-settings="benefit-detail"
-          >{{ detail(benefit) }}</span>
         </li>
       </ul>
-      <p
-        v-if="portalNote"
-        data-settings="benefits-portal"
-      >
-        {{ t('benefitsPortal') }}
-      </p>
     </div>
     <!-- A gifted plan has no card to cancel: its one offer is to keep it. -->
     <div

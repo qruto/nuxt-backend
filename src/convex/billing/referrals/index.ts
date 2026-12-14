@@ -422,8 +422,6 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
         referralId: id,
         to,
         pack: reward.pack,
-        ...(referral.grant?.discountId ? { discountId: referral.grant.discountId } : {}),
-        remember: async discountId => void await ctx.runMutation(refs.noteGrant, { id, grant: { discountId } }),
       })
     }
     else {

@@ -1,18 +1,18 @@
 /// <reference types="vite/client" />
 import { convexTest, type TestConvex } from 'convex-test'
-import { actionGeneric, componentsGeneric, type FunctionReference, type GenericSchema, queryGeneric, type SchemaDefinition } from 'convex/server'
+import { actionGeneric, componentsGeneric, type FunctionReference, type GenericSchema, mutationGeneric, queryGeneric, type SchemaDefinition } from 'convex/server'
 import { v } from 'convex/values'
 import actionCache from '@convex-dev/action-cache/test'
 import aggregate from '@convex-dev/aggregate/test'
 import batchWorker from '@convex-dev/batch-worker/test'
 import migrations from '@convex-dev/migrations/test'
 import persistentTextStreaming from '@convex-dev/persistent-text-streaming/test'
-import polar from '@convex-dev/polar/test'
 import rateLimiter from '@convex-dev/rate-limiter/test'
 import resend from '@convex-dev/resend/test'
 import shardedCounter from '@convex-dev/sharded-counter/test'
 import workflow from '@convex-dev/workflow/test'
 import workpool from '@convex-dev/workpool/test'
+import { billingProviderName } from './billing/providers/index.js'
 import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, SIGN_IN_METHOD_CLAIM, type SignInMethod } from './core/constants.js'
 import schema from './components/backend/schema.js'
 import { installTestModels } from './ai/test-models.js'
@@ -34,6 +34,19 @@ const testKitModule = {
     handler: async (ctx, { storageId }) => {
       const id = ctx.db.system.normalizeId('_storage', storageId)
       return id !== null && await ctx.db.system.get('_storage', id) !== null
+    },
+  }),
+  /** A billing record as a delivery writes it: a subscription or an order row, whole. For the package's own tests. */
+  putRecord: mutationGeneric({
+    args: { table: v.union(v.literal('billingSubscriptions'), v.literal('billingOrders')), row: v.any() },
+    handler: async (ctx, { table, row }) => {
+      await ctx.db.insert(table, row)
+    },
+  }),
+  linkCustomer: mutationGeneric({
+    args: { provider: v.string(), entityId: v.string(), customerId: v.string() },
+    handler: async (ctx, { provider, entityId, customerId }) => {
+      await ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: 'user', createdAt: Date.now() })
     },
   }),
 }
@@ -181,7 +194,6 @@ export function defineBackendTestApp<Schema extends AnySchema>(
     aggregate.register(any)
     migrations.register(any)
     persistentTextStreaming.register(any)
-    polar.register(any)
     rateLimiter.register(any)
     shardedCounter.register(any)
     workflow.register(any)
@@ -578,23 +590,21 @@ type BillingRefs = {
   }
 }
 
-/** The billing provider component's customer functions, as the app mounts it at `polar`. */
-type ProviderRefs = {
-  lib: {
-    insertCustomer: FunctionReference<'mutation', 'internal', { id: string, userId: string }, string>
-    getCustomerByUserId: FunctionReference<'query', 'internal', { userId: string }, { id: string } | null>
-  }
+/** The records' customer functions, and the test kit's link, in the `backend` component. */
+type CustomerRefs = {
+  records: { customerOf: FunctionReference<'query', 'internal', { entityId: string, provider: string }, string | null> }
+  testKit: { linkCustomer: FunctionReference<'mutation', 'internal', { provider: string, entityId: string, customerId: string }, null> }
 }
 
-/** The entity's customer at the provider: the one it has, a fresh one for `true`, or the id given. */
-async function seedCustomer<Schema extends AnySchema>(t: TestConvex<Schema>, entityId: string, customer: string | true): Promise<string> {
-  const provider = (componentsGeneric() as unknown as { polar?: ProviderRefs }).polar
-  if (!provider) throw new TypeError('[nuxt-backend] seedBilling: a customer is kept by the billing provider\'s component, mounted at `polar`. Build the instance with defineBackendTestApp.')
-  const existing = await t.query(provider.lib.getCustomerByUserId, { userId: entityId })
-  if (existing && customer !== true && existing.id !== customer) throw new TypeError(`[nuxt-backend] seedBilling: ${entityId} is already the provider's customer ${existing.id}, not ${customer}. An entity has one customer.`)
-  if (existing) return existing.id
+/** The entity's customer at the provider `BILLING_PROVIDER` names, in the records: the one it has, a fresh one for `true`, or the id given. */
+async function seedCustomer<Schema extends AnySchema>(t: TestConvex<Schema>, entityId: string, customer: string | true, name: string): Promise<string> {
+  const refs = (componentsGeneric() as unknown as Record<string, CustomerRefs>)[name]!
+  const provider = billingProviderName(process.env.BILLING_PROVIDER)
+  const existing = await t.query(refs.records.customerOf, { entityId, provider })
+  if (existing && customer !== true && existing !== customer) throw new TypeError(`[nuxt-backend] seedBilling: ${entityId} is already the provider's customer ${existing}, not ${customer}. An entity has one customer.`)
+  if (existing) return existing
   const customerId = customer === true ? `cus_test_${++created}` : customer
-  await t.mutation(provider.lib.insertCustomer, { id: customerId, userId: entityId })
+  await t.mutation(refs.testKit.linkCustomer, { provider, entityId, customerId })
   return customerId
 }
 
@@ -621,7 +631,7 @@ async function seedCustomer<Schema extends AnySchema>(t: TestConvex<Schema>, ent
  */
 export async function seedBilling<Schema extends AnySchema>(t: TestConvex<Schema>, entityId: string, billing: TestBilling = {}, name: string = 'backend'): Promise<void> {
   const refs = (componentsGeneric() as unknown as Record<string, BillingRefs>)[name]!
-  const customerId = billing.customer ? await seedCustomer(t, entityId, billing.customer) : undefined
+  const customerId = billing.customer ? await seedCustomer(t, entityId, billing.customer, name) : undefined
   await t.mutation(refs.billing.upsert, {
     userId: entityId,
     ...(customerId ? { customerId } : {}),

@@ -416,8 +416,6 @@
         "feature": "Función",
         "other": "Beneficio"
       },
-      "files": "{count} archivo | {count} archivos",
-      "benefitsPortal": "Las claves completas, los archivos y las cuentas conectadas están en el portal de facturación.",
       "credits": "{unit}",
       "balance": "{count} {unit}",
       "balanceUnknown": "— {unit}",
@@ -558,8 +556,7 @@
         "job": {
           "queue_changed": "{actor} cambió la cola de tareas",
           "canceled": "{actor} canceló una tarea",
-          "retried": "{actor} volvió a poner en cola una tarea fallida",
-          "charge_retried": "{actor} volvió a intentar el cobro pendiente de una tarea"
+          "retried": "{actor} volvió a poner en cola una tarea fallida"
         },
         "ai": {
           "spend_limit_reached": "{actor} pausó la IA: se alcanzó el límite de gasto de hoy"
@@ -574,8 +571,6 @@
           "order_paid": "{actor} registró un pago",
           "order_refunded": "{actor} registró un reembolso",
           "refund_issued": "{actor} emitió un reembolso",
-          "benefit_granted": "{actor} concedió un beneficio",
-          "benefit_revoked": "{actor} revocó un beneficio",
           "credits_low": "{actor} dejó los créditos en su nivel bajo",
           "credits_exhausted": "{actor} agotó los créditos",
           "subscription_past_due": "{actor} registró un pago de renovación fallido",
@@ -798,7 +793,7 @@
           "month": "Mes"
         },
         "refresh": "Actualizar",
-        "source": "Las métricas del propio proveedor de facturación, leídas al abrir esta vista: aquí no se guarda nada. Los ingresos recurrentes, la tasa de cancelación y el valor de vida del cliente son sus cifras, calculadas a su manera. Los importes están en dólares estadounidenses.",
+        "source": "Sumado a partir de los registros que guarda la facturación, cada vez que se abre esta vista: aquí no se guarda nada. Los importes están en la moneda del catálogo de facturación. Los registros no incluyen el valor de vida del cliente, los costes ni los motivos de cancelación, así que aparecen vacíos o a cero.",
         "figures": "Cifras clave",
         "mrr": "Ingresos recurrentes mensuales",
         "arr": "Ingresos recurrentes anuales",
@@ -825,7 +820,7 @@
         "cost": "Costes",
         "costPerUser": "Coste por usuario",
         "grossMargin": "Margen bruto",
-        "noCosts": "El margen equivale a los ingresos hasta que los eventos de uso incluyan un coste.",
+        "noCosts": "Los registros no incluyen costes, así que los costes y el margen quedan vacíos.",
         "total": "{value} en total",
         "point": "{at}: {value}"
       },
@@ -922,10 +917,7 @@
           "cancel": "Cancelar",
           "cancelRefund": "Cancelar y reembolsar",
           "retry": "Reintentar",
-          "discard": "Descartar",
-          "retryCharge": "Reintentar el cobro",
-          "owed": "{status}, {credits} créditos pendientes",
-          "owedGivenUp": "{status}, {credits} créditos sin cobrar"
+          "discard": "Descartar"
         },
         "status": {
           "queued": "En espera",
@@ -2645,7 +2637,6 @@
       "forbidden_admin_target": "No se puede actuar en nombre de la cuenta de un administrador.",
       "forbidden_passkey_only_admin": "En esta demo, los administradores inician sesión con una llave de acceso, en una cuenta que solo inicia sesión con llaves de acceso. Activa el inicio de sesión solo con llaves de acceso en tu configuración de seguridad y vuelve a iniciar sesión con tu llave de acceso.",
       "forbidden_sign_in_refused": "Por ahora, el inicio de sesión es solo por invitación.",
-      "forbidden_provider_owner_only": "Por ahora, solo el propietario del espacio de trabajo abre su portal de facturación.",
       "forbidden_too_many_attempts": "Demasiados códigos incorrectos. Pide uno nuevo.",
       "forbidden_bot_check": "No pudimos confirmar que eres una persona. Inténtalo de nuevo.",
       "forbidden_other_account": "Ese inicio de sesión pertenece a otra cuenta. Confirma con la llave de acceso o el código de esta cuenta.",

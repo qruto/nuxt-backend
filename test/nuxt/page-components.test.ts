@@ -1992,29 +1992,27 @@ describe('WorkspaceSettings billing section', () => {
     expect(changing.findAll('[data-settings="plan-actions"] button').map(button => button.attributes('data-settings'))).toEqual(['portal', 'cancel-change', 'cancel'])
   })
 
-  it('lists what the plan includes in neutral words, and points a manager at the portal for keys and files', () => {
+  it('lists what the plan includes in neutral words, to managers and members alike', () => {
     plan()
     grantedBenefits.value = [
-      { id: 'g1', benefitId: 'b1', type: 'license_keys', kind: 'license_key', name: 'Desktop license', licenseKey: '****-0A1B2C' },
-      { id: 'g2', benefitId: 'b2', type: 'downloadables', kind: 'download', name: 'Templates', files: 3 },
-      { id: 'g3', benefitId: 'b3', type: 'github_repository', kind: 'repository', repository: 'acme/app' },
+      { id: 'g1', benefitId: 'b1', type: 'feature_flag', kind: 'feature', name: 'Exports' },
+      { id: 'g2', benefitId: 'b2', type: 'meter_credit', kind: 'credits', name: '1,000 credits a month' },
+      { id: 'g3', benefitId: 'b3', type: 'feature_flag', kind: 'feature' },
       { id: 'g4', benefitId: 'b4', type: 'a_newer_type' },
     ]
     const wrapper = mount(WorkspaceSettings)
     const list = wrapper.find('[data-settings="benefit-list"]')
     expect(wrapper.find(`#${list.attributes('aria-labelledby')}`).text()).toBe('Included')
     expect(list.findAll('[data-settings="benefit"]').map(row => [row.attributes('data-kind'), row.text()])).toEqual([
-      ['license_key', 'Desktop licenseLicense key****-0A1B2C'],
-      ['download', 'TemplatesDownloads3 files'],
+      ['feature', 'ExportsFeature'],
+      ['credits', '1,000 credits a monthCredits'],
       // No name yet: what it gives names it.
-      ['repository', 'Repository accessacme/app'],
+      ['feature', 'Feature'],
       ['other', 'Benefit'],
     ])
-    expect(wrapper.find('[data-settings="benefits-portal"]').exists()).toBe(true)
     canManage.value = false
     const member = mount(WorkspaceSettings)
     expect(member.find('[data-settings="benefit-list"]').exists()).toBe(true)
-    expect(member.find('[data-settings="benefits-portal"]').exists()).toBe(false)
     expect(member.find('[data-settings="managed"]').text()).toBe('Your workspace\'s owner and admins manage its plan.')
   })
 

@@ -2,7 +2,7 @@ import type { Deliveries } from './deliver'
 import { invalid, notFound } from './errors'
 import { activeGrants, cycleGrant, grantBenefit, revokeGrant } from './ledger'
 import { discountAmounts, discountOff, type Models } from './models'
-import { type CheckoutRecord, type CustomerRecord, type DiscountRecord, type GrantRecord, type Metadata, newId, type OrderRecord, type ProductRecord, type FakeState, type SubscriptionRecord } from './state'
+import { type CheckoutRecord, type CustomerRecord, type DiscountRecord, type DisputeRecord, type DisputeStatus, type GrantRecord, type Metadata, newId, type OrderRecord, type ProductRecord, type FakeState, type SubscriptionRecord } from './state'
 
 // What the provider does when money moves: a paid checkout becomes an order,
 // a subscription and benefit grants; a plan changes, cancels, renews or ends
@@ -549,6 +549,44 @@ export function createFlows({ state, models, deliveries, now }: FlowContext) {
   }
 
   /**
+   * A chargeback opened on an order's payment, for all of it unless
+   * `amount` says less: `dispute.created`. The order is untouched until
+   * the dispute closes: Polar moves no money on an open one.
+   */
+  const openDispute = (order: OrderRecord, input: { status?: DisputeStatus, reason?: string | null, amount?: number }) => {
+    if (order.status === 'pending') throw invalid('order_id', 'A dispute is opened on a paid order.')
+    const paid = order.subtotalAmount - order.discountAmount
+    const dispute: DisputeRecord = { id: newId(), orderId: order.id, customerId: order.customerId, paymentId: `${order.id}:payment`, status: input.status ?? 'needs_response', amount: input.amount ?? paid, taxAmount: 0, currency: order.currency, reason: input.reason ?? 'fraudulent', createdAt: now(), modifiedAt: null }
+    ;(state.disputes ??= {})[dispute.id] = dispute
+    emit('dispute.created', models.dispute(dispute))
+    return dispute
+  }
+
+  /**
+   * A dispute moved on: `dispute.updated` with its new `modified_at`. Lost,
+   * the disputed amount leaves the order, as a refund's would; prevented,
+   * Polar refunds the order first, a refund that names the dispute.
+   */
+  const moveDispute = (dispute: DisputeRecord, status: DisputeStatus) => {
+    if (dispute.status === 'won' || dispute.status === 'lost' || dispute.status === 'prevented') throw invalid('status', 'The dispute is closed.')
+    Object.assign(dispute, { status, modifiedAt: now() })
+    const order = state.orders[dispute.orderId]
+    if (order && (status === 'lost' || status === 'prevented')) {
+      order.refundedAmount += dispute.amount
+      order.status = order.refundedAmount >= order.subtotalAmount - order.discountAmount ? 'refunded' : 'partially_refunded'
+      order.modifiedAt = now()
+    }
+    if (order && status === 'prevented') {
+      const refund = { id: newId(), orderId: order.id, subscriptionId: order.subscriptionId, customerId: order.customerId, amount: dispute.amount, currency: order.currency, reason: 'dispute_prevention', revokeBenefits: false, metadata: {}, createdAt: now(), disputeId: dispute.id }
+      state.refunds[refund.id] = refund
+      emit('refund.created', models.refund(refund))
+    }
+    emit('dispute.updated', models.dispute(dispute))
+    if (order && status !== 'won') emit('order.updated', models.order(order))
+    return dispute
+  }
+
+  /**
    * A subscription's discount changed through the API: it takes money off
    * from the next period's payment, replacing any it had; `null` removes
    * it. Checked as the provider checks it: the dates, the total cap, the
@@ -570,7 +608,7 @@ export function createFlows({ state, models, deliveries, now }: FlowContext) {
     emitSubscription(subscription, 'subscription.updated')
   }
 
-  return { completeCheckout, startFreeSubscription, setDiscount, changePlan, setCancelAtPeriodEnd, revokeSubscription, setPaused, failPayment, endTrial, renew, refundOrder, regrantSubscribers, stateChanged }
+  return { completeCheckout, startFreeSubscription, setDiscount, changePlan, setCancelAtPeriodEnd, revokeSubscription, setPaused, failPayment, endTrial, renew, refundOrder, openDispute, moveDispute, regrantSubscribers, stateChanged }
 }
 
 export type Flows = ReturnType<typeof createFlows>

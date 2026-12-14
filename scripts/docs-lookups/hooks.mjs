@@ -8,7 +8,7 @@
 import { blocks, table } from './markdown.mjs'
 import { firstSentence, interfaceFields, tagItems, ts } from './source.mjs'
 
-/** The option types that carry hooks: the helper, the file, the interface and the prefix its members take. */
+/** The option types that carry hooks: the helper, the file, the interface and the prefix its members take, or how one is written. */
 const HOOK_SOURCES = [
   ['setupAuth', 'src/convex/auth/types.ts', 'AuthIntegrations', ''],
   ['setupBilling', 'src/convex/billing/types/setup.ts', 'SetupBillingConfig', ''],
@@ -20,6 +20,7 @@ const HOOK_SOURCES = [
   ['storage.shareable', 'src/convex/data/storage.ts', 'ShareableOptions', ''],
   ['storage.acceptUpload', 'src/convex/data/storage.ts', 'AcceptUploadOptions', ''],
   ['defineJobQueue', 'src/convex/ai/jobs.ts', 'DefineJobQueueOptions', ''],
+  ['defineBackend', 'src/convex/server.ts', 'BackendHooks', name => `hooks: { '${name}' }`],
 ]
 
 /** The items every `@guarantee` tag states, in the order the page shows them. */
@@ -42,7 +43,7 @@ function hookOf(helper, file, name, prefix, field) {
   const missing = ITEMS.filter(item => !guarantee[item])
   if (missing.length) throw new Error(`${where}'s @guarantee lacks ${missing.join(', ')}`)
   if (!field.doc) throw new Error(`${where} is a hook with no description`)
-  return { helper, option: `${prefix}${field.name}`, doc: firstSentence(field.doc), guarantee }
+  return { helper, option: typeof prefix === 'function' ? prefix(field.name) : `${prefix}${field.name}`, doc: firstSentence(field.doc), guarantee }
 }
 
 /** Every hook the setup helpers take, in the order their option types declare them. */

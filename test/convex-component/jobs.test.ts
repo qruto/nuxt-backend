@@ -35,7 +35,6 @@ const provider = {
   settled: [] as Array<{ externalId: string, value: number }>,
   refunds: [] as Array<{ userId: string, value: number }>,
   refundIds: [] as string[],
-  costs: [] as Array<Record<string, unknown>>,
 }
 
 /** Balances the provider holds that this deployment never read: a refresh brings them in. */
@@ -100,9 +99,6 @@ const billing = {
     provider.refunds.push({ userId: event.userId, value: event.value })
     provider.refundIds.push(event.externalId)
     await ctx.runMutation(backend.billing.credit, { userId: event.userId, meterId: METER_ID, amount: event.value })
-  },
-  reportCost: async (_ctx: unknown, report: Record<string, unknown>) => {
-    provider.costs.push(report)
   },
   requireFeature: async (_ctx: unknown, feature: string, { userId }: { userId: string }) => {
     if (feature === 'priority_queue' && priority.has(userId)) return
@@ -263,7 +259,6 @@ beforeEach(() => {
   provider.settled.length = 0
   provider.refunds.length = 0
   provider.refundIds.length = 0
-  provider.costs.length = 0
   priority.clear()
   cold.clear()
   meterless.clear()
@@ -278,7 +273,7 @@ afterEach(() => {
 })
 
 describe('a job, start to end', () => {
-  test('holds its credits, charges them when it starts, draws every panel and reports its cost', async () => {
+  test('holds its credits, charges them when it starts, draws every panel', async () => {
     const t = testApp()
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 100)
@@ -296,7 +291,6 @@ describe('a job, start to end', () => {
     expect(provider.charges).toHaveLength(1)
     expect(provider.refunds).toEqual([])
     expect(await balanceOf(t, ada.workspaceId!)).toBe(85)
-    expect(provider.costs).toEqual([expect.objectContaining({ userId: ada.workspaceId, name: 'job.cost', parentId: provider.charges[0], llm: expect.objectContaining({ model: 'test/image', vendor: 'test' }) })])
   })
 
   test('refuses a job the balance cannot cover, before anything joins the line', async () => {

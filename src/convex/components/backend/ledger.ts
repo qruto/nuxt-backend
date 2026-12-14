@@ -73,6 +73,25 @@ const PLAN_GRANTS_READ = 200
  * credits lapsed.
  */
 export async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: MeterState, keep: readonly string[] = [], closes: (grant: Doc<'billingCreditGrants'>) => boolean = () => true): Promise<number> {
+  const { plans, left } = await planLeftovers(ctx, userId, meter)
+  let lapsed = 0
+  for (const [at, grant] of plans.entries()) {
+    if (keep.includes(grant.externalId) || !closes(grant)) continue
+    if (grant.revoked) await ctx.db.patch('billingCreditGrants', grant._id, { revoked: undefined })
+    if (grant.closed !== undefined) continue
+    const closed = Math.min(left[at]!, Math.max(0, meter.balance - lapsed))
+    lapsed += closed
+    await ctx.db.patch('billingCreditGrants', grant._id, { closed })
+  }
+  return lapsed
+}
+
+/**
+ * The meter's plan grants that do not roll over, oldest first, with what is
+ * left of each once what the meter consumed is taken from the oldest open
+ * one at the time (see {@link lapsePlanGrants}).
+ */
+async function planLeftovers(ctx: MutationCtx, userId: string, meter: MeterState): Promise<{ plans: Array<Doc<'billingCreditGrants'>>, left: number[] }> {
   // The meter's latest plan grants, oldest first, whatever packs landed between them: far more than the months any open grant shares.
   const plans: Array<Doc<'billingCreditGrants'>> = []
   const grants = ctx.db.query('billingCreditGrants').withIndex('userId_meterId', q => q.eq('userId', userId).eq('meterId', meter.meterId)).order('desc')
@@ -90,16 +109,19 @@ export async function lapsePlanGrants(ctx: MutationCtx, userId: string, meter: M
       stretch -= taken
     }
   })
-  let lapsed = 0
-  for (const [at, grant] of plans.entries()) {
-    if (keep.includes(grant.externalId) || !closes(grant)) continue
-    if (grant.revoked) await ctx.db.patch('billingCreditGrants', grant._id, { revoked: undefined })
-    if (grant.closed !== undefined) continue
-    const closed = Math.min(left[at]!, Math.max(0, meter.balance - lapsed))
-    lapsed += closed
-    await ctx.db.patch('billingCreditGrants', grant._id, { closed })
-  }
-  return lapsed
+  return { plans, left }
+}
+
+/**
+ * Whether any of the meter's balance carries past its cycle's end: all but
+ * what is left of the open plan grants that do not roll over, the only
+ * credits a cycle's end lapses. A pack's credits carry, on top of a plan
+ * that lapses or not.
+ */
+async function carriesOver(ctx: MutationCtx, userId: string, meter: MeterState): Promise<boolean> {
+  const { plans, left } = await planLeftovers(ctx, userId, meter)
+  const expiring = plans.reduce((sum, grant, at) => grant.closed === undefined ? sum + left[at]! : sum, 0)
+  return meter.balance > expiring
 }
 
 /** `grantCredits`'s arguments. */
@@ -210,11 +232,17 @@ async function landGrant(ctx: MutationCtx, { row, index, meter }: { row: Doc<'bi
   const now = Date.now()
   const forSubscription = paidBy?.subscriptionId ?? subscriptionId
   await ctx.db.insert('billingCreditGrants', { userId, meterId, externalId, amount, source, rollover, consumedAtGrant: meter.consumedUnits, ...(orderId ? { orderId } : {}), ...(forSubscription ? { subscriptionId: forSubscription } : {}), at: now })
+  const balance = meter.balance - lapsed + amount
+  // The meter rolls over when any of what it holds does: a pack on top of a
+  // plan whose month lapses keeps `rollover`, so only the plan's part reads
+  // as expiring at the cycle's end. A meter no plan grants has no cycle.
+  const planned = source === 'plan' || meter.cycleEnd !== undefined
   const next = {
     ...meter,
-    balance: meter.balance - lapsed + amount,
+    balance,
     creditedUnits: meter.creditedUnits - lapsed + amount,
-    ...(source === 'plan' ? { ...pick({ cycleStart, cycleEnd }), rollover } : {}),
+    ...(source === 'plan' ? pick({ cycleStart, cycleEnd }) : {}),
+    ...(planned ? { rollover: rollover && source === 'plan' ? true : await carriesOver(ctx, userId, { ...meter, balance }) } : {}),
   }
   const meters = index === -1 ? [...row.meters, next] : row.meters.map((entry, at) => at === index ? next : entry)
   await ctx.db.patch('billingEntitlements', row._id, { meters, updatedAt: now })
