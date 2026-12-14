@@ -24,9 +24,28 @@ export interface ProtectionClientConfig {
 
 let config: ProtectionClientConfig | null = null
 
+/** BotID's client starting, on a Vercel build: a protected request waits for it. */
+let botCheck: Promise<void> | null = null
+
 /** Set by the protection plugin at start; `null` again in tests. */
 export function configureProtection(next: ProtectionClientConfig | null): void {
   config = next
+  botCheck = null
+}
+
+/**
+ * Start BotID's client without holding the app's start: the plugin hands
+ * the load here, and only a protected request (a sign-in code, the proof
+ * route) waits for it, so none leaves unchecked. A load that fails sends the
+ * request unchecked, and the deployment's refusal is the one the person reads.
+ */
+export function startBotCheck(load: Promise<unknown>): void {
+  botCheck = load.then(() => {}, () => {})
+}
+
+/** Once BotID's client has started, when this build runs it. */
+async function botCheckStarted(): Promise<void> {
+  await botCheck
 }
 
 /**
@@ -83,9 +102,11 @@ export function protectionClient() {
       },
       hooks: {
         async onRequest(context) {
-          if (humanCheckMode() !== 'challenge' || context.headers.has(CHALLENGE_HEADER)) return
+          if (!config) return
           const url = new URL(String(context.url), globalThis.location?.href ?? 'http://localhost')
-          if (!isProtectedAuthPath(url.pathname, config!.authRoute)) return
+          if (!isProtectedAuthPath(url.pathname, config.authRoute)) return
+          await botCheckStarted()
+          if (humanCheckMode() !== 'challenge' || context.headers.has(CHALLENGE_HEADER)) return
           try {
             context.headers.set(CHALLENGE_HEADER, await answer(config!.challengeSiteKey))
           }
@@ -107,6 +128,7 @@ function routeRefusal(status: number, body: unknown): Error {
 
 /** A proof from the app's server for one call (`null` when it signs none), or its refusal. */
 async function serverProof(action: string, subject: string | undefined): Promise<string | null> {
+  await botCheckStarted()
   // fallow-ignore-next-line security-sink -- a constant path on the page's own origin (the app's proof route); nothing a caller sends picks the destination; verified 2026-10-19
   const response = await fetch(HUMAN_PROOF_ROUTE, {
     method: 'POST',
