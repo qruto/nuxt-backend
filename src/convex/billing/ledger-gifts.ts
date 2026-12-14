@@ -1,3 +1,5 @@
+import { createFunctionHandle, makeFunctionReference } from 'convex/server'
+import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { withCheckoutReturn } from './checkout.js'
@@ -77,7 +79,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   }
 
   /** The purchaser's checkout of the pack, for their own entity, the gift in its metadata and no code on the page. */
-  const openCheckout = async (ctx: RunWriteCtx, input: { giftId: string, productId: string, entityId: string, email?: string, currency?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
+  const openCheckout = async (ctx: RunWriteCtx, input: { giftId: string, productId: string, entityId: string, purchaserUserId: string, email?: string, currency?: string, successUrl: string, metadata?: Record<string, string> }): Promise<{ url: string }> => {
     const customerId = await ctx.runQuery(records.customerOf, { entityId: input.entityId, provider: name })
     const key = `gift:${input.giftId}`
     // A gift is bought at its price: no code is passed, and none is taken where the provider lets the checkout say so.
@@ -93,7 +95,9 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
       metadata: { ...input.metadata, giftId: input.giftId },
       idempotencyKey: key,
     }))
-    await ctx.runMutation(records.recordCheckout, { provider: name, entityId: input.entityId, productId: input.productId, key, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt })
+    // Opened by the purchaser, whose return settles it from whichever workspace is active; the outbox runner expires it if no provider says so.
+    const runEffects = await createFunctionHandle(makeFunctionReference<'action'>(RUN_BILLING_EFFECTS_FUNCTION)).catch(() => undefined)
+    await ctx.runMutation(records.recordCheckout, { provider: name, entityId: input.entityId, productId: input.productId, key, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt, openedBy: input.purchaserUserId, ...(runEffects ? { runEffects } : {}) })
     return { url: session.url }
   }
 

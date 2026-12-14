@@ -9,7 +9,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { AUTH_TIME_CLAIM } from '#hub/constants'
 import { addMonths } from '../../src/convex/billing/passes'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // Gifts end to end on the fake provider, through the scaffold an app gets: a
@@ -478,6 +478,71 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
     Object.assign(orderOf(bought.checkoutId), { status: 'paid', modifiedAt: Date.now() })
     await comeBack(ada, bought)
     expect((await sent(ada))![0]).toMatchObject({ status: 'delivered' })
+  })
+
+  test('logs why a completed checkout\'s order could not be read as paid', async () => {
+    const ada = await purchaser()
+    webhooks(false)
+    const bought = await buy(ada, { pack: 'credits500', recipientEmail: 'delivered+why@resend.dev' })
+    orderOf(bought.checkoutId).status = 'pending'
+    const warned = vi.mocked(console.warn).mock.calls.length
+    await comeBack(ada, bought)
+    expect(vi.mocked(console.warn).mock.calls.slice(warned).map(call => String(call[0]))).toContainEqual(expect.stringContaining('billing.return_unread'))
+  })
+
+  test('settles by its purchaser\'s return with a team workspace active: the checkout is found by its key, not the workspace', async () => {
+    const ada = await purchaser()
+    webhooks(false)
+    const bought = await buy(ada, { pack: 'credits500', recipientEmail: 'delivered+team@resend.dev' })
+    const team = await seedWorkspace(t, { name: 'Studio team' })
+    await t.mutation((components.backend as unknown as { adapter: { create: FunctionReference<'mutation', 'internal'> } }).adapter.create, { input: { model: 'member', data: { organizationId: team, userId: ada.userId, role: 'owner', createdAt: Date.now() } } } as never)
+    const inTeam = t.withIdentity({ subject: ada.userId, issuer: 'https://convex.test', email: ada.email, emailVerified: true, activeOrganizationId: team, sessionId: ada.sessionId, [AUTH_TIME_CLAIM]: Date.now() })
+    await inTeam.action(fn<'action'>('backend:syncEntitlements'), { checkoutId: bought.returnId })
+    await settle()
+    expect((await sent(ada))![0]).toMatchObject({ status: 'delivered' })
+  })
+
+  test('opened and left is expired on its own past its lifetime, with no webhook and no return', async () => {
+    const ada = await purchaser()
+    webhooks(false)
+    const { url } = await ada.action(fn<'action'>('backend:giftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+left@resend.dev' }))
+    const checkoutId = new URL(url).pathname.split('/').at(-1)!
+    // The key it is recorded under: the gift's, which its metadata names.
+    const key = `gift:${(fake.state.checkouts[checkoutId]!.metadata as Record<string, string>).giftId}`
+    expect(await t.query(components.backend.records.checkoutOf, { key })).toMatchObject({ status: 'open' })
+    // The outbox runner the checkout scheduled wakes past its expiry, and asks the provider.
+    vi.advanceTimersByTime(fake.state.checkouts[checkoutId]!.expiresAt + 20 * 60_000 - Date.now())
+    await settle()
+    expect(await t.query(components.backend.records.checkoutOf, { key })).toMatchObject({ status: 'expired' })
+  })
+
+  test('paid but still processing is never handed out again, and past its lifetime is asked about hourly, not at every run', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    webhooks(false)
+    const open = () => ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.credits500!], origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
+    const { url } = await open()
+    const checkoutId = new URL(url).pathname.split('/').at(-1)!
+    await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
+    await settle()
+    orderOf(checkoutId).status = 'pending'
+    // A second click while the payment clears: refused, never the paid page again.
+    const refused = await open().then(() => null, (error: unknown) => getBackendError(error))
+    expect(refused).toMatchObject({ code: 'not_ready' })
+    expect(JSON.stringify(refused)).toContain('not_paid')
+
+    // Past its lifetime, the outbox's sweep asks once, then leaves it an hour.
+    const asked: string[] = []
+    const inner = globalThis.fetch
+    vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
+      const target = String(input instanceof Request ? input.url : input)
+      if (target.includes(`/checkouts/${checkoutId}`)) asked.push(target)
+      return inner(input, init)
+    })
+    vi.setSystemTime(fake.state.checkouts[checkoutId]!.expiresAt + 60 * 60_000)
+    await t.action(internalFn('backend:runBillingEffects'), {})
+    expect(asked).toHaveLength(1)
+    await t.action(internalFn('backend:runBillingEffects'), {})
+    expect(asked).toHaveLength(1)
   })
 
   test('settles only the caller\'s own gift', async () => {

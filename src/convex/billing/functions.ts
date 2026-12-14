@@ -50,7 +50,7 @@ export function createBillingFunctions(
   lifecycle: BillingLifecycleOps,
   { getRevenue }: BillingRevenue,
   /** Read a returned checkout from the provider, and apply its order once it is paid (ledger-events.ts). */
-  finishCheckout: (ctx: RunWriteCtx, entityId: string, key: string) => Promise<void>,
+  finishCheckout: (ctx: RunWriteCtx, entityId: string, key: string, callerId?: string) => Promise<void>,
 ) {
   /**
    * Subscription rows marked `free: true` when on a free plan's product
@@ -67,8 +67,8 @@ export function createBillingFunctions(
    */
   const passSubscription = async (ctx: GenericQueryCtx<GenericDataModel>, entityId: string) => {
     const pass = await heldPass(ctx, { components, catalogIds }, entityId)
-    const product = pass ? await reads.product(ctx, pass.productId) : null
-    if (!pass || !product) return null
+    const product = pass?.productId ? await reads.product(ctx, pass.productId) : null
+    if (!pass?.productId || !product) return null
     const startedAt = new Date(pass.startedAt).toISOString()
     const endsAt = new Date(pass.endsAt).toISOString()
     const productKey = products ? Object.keys(products).find(key => products[key] === pass.productId) : undefined
@@ -297,7 +297,8 @@ export function createBillingFunctions(
       // can't loop this to burn the access token's quota / trip provider limits.
       await throttle(ctx, userId, 'entitlement syncs')
       // The return reads the checkout, and applies its order once it is paid.
-      if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200))
+      // Found by its key, and the caller's if they opened it: a gift bought for their own workspace settles with a team one active.
+      if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200), (await ctx.auth.getUserIdentity())?.subject)
       await refreshEntitlements(ctx, userId)
       return null
     },

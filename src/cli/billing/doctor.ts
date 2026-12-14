@@ -9,7 +9,7 @@ import { metersList } from '@polar-sh/sdk/funcs/metersList.js'
 import { metersQuantities } from '@polar-sh/sdk/funcs/metersQuantities.js'
 import { organizationsListOrganizations } from '@polar-sh/sdk/funcs/organizationsListOrganizations.js'
 import { productsList } from '@polar-sh/sdk/funcs/productsList.js'
-import { type BillingCatalog, freePlanOf, packPricesByCurrency, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { type BillingCatalog, type CatalogPlan, freePlanOf, packPricesByCurrency, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { providerClientOptions } from '../../convex/billing/provider-client'
 import { finding, type PreflightFinding } from '../../findings'
 import { resolveFunctionsDir } from '../../functions-dir'
@@ -309,20 +309,31 @@ function giftProductProblem(key: string, months: readonly number[], state: Billi
 }
 
 /**
+ * A plan a pass holds (a gift's, a reverse trial's) with no product of its
+ * own at any price: a pass of it runs on to its end date with the free
+ * plan's features and no plan credits (`billing.pass_product_missing`).
+ */
+function passPlanProblem(key: string, plan: CatalogPlan, state: BillingOrganizationState): string | undefined {
+  return pricedIntervals(plan).some(interval => state.productByKey[planProductKey(key, interval)]) ? undefined : `${key} has no plan product, so a pass of it grants none of the plan`
+}
+
+/**
  * Whether every plan offered as a gift has its gift products as `billing
  * sync` makes them: a private one-time product per length, with none of
- * the plan's benefits. A missing one refuses that gift; a public one shows
- * the plan where nobody should buy it; one with benefits grants its
- * purchaser something the gift is for someone else.
+ * the plan's benefits; and whether every plan a pass holds (a gift's, a
+ * reverse trial's) has its own product. A missing gift product refuses
+ * that gift; a public one shows the plan where nobody should buy it; one
+ * with benefits grants its purchaser something the gift is for someone
+ * else; a missing plan product leaves a running pass on the free plan.
  */
-function giftProductsFinding(plans: Array<[string, readonly number[]]>, state: BillingOrganizationState): PreflightFinding {
-  const problems = plans.flatMap(([key, months]) => giftProductProblem(key, months, state) ?? [])
+function giftProductsFinding(plans: Array<[string, CatalogPlan, readonly number[]]>, state: BillingOrganizationState): PreflightFinding {
+  const problems = plans.flatMap(([key, plan, months]) => passPlanProblem(key, plan, state) ?? giftProductProblem(key, months, state) ?? [])
   return problems.length === 0
-    ? finding('billing-gift-products', 'pass', 'Every plan offered as a gift has a private gift product per length, with no benefits.')
+    ? finding('billing-gift-products', 'pass', 'Every plan offered as a gift has a private gift product per length, with no benefits, and every plan a pass holds has its own product.')
     : finding(
         'billing-gift-products',
         'warn',
-        `${problems.join('; ')} — gifts of ${problems.length === 1 ? 'that plan' : 'those plans'} may be refused, or grant their purchaser the plan.`,
+        `${problems.join('; ')} — gifts of ${problems.length === 1 ? 'that plan' : 'those plans'} may be refused, or grant their purchaser the plan, and a pass of a plan with no product runs on the free plan.`,
         'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private, and detach a benefit, in the provider dashboard.',
       )
 }
@@ -448,10 +459,12 @@ function creditBenefitsFinding(state: BillingOrganizationState): PreflightFindin
   )]
 }
 
-/** The gift products finding, for a catalog that offers a plan as a gift. */
+/** The gift products finding, for a catalog that offers a plan as a gift or runs a reverse trial. */
 function giftFindings(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
-  const giftable = giftablePlans(catalog).map(([key, , months]) => [key, months] as [string, readonly number[]])
-  return giftable.length > 0 ? [giftProductsFinding(giftable, state)] : []
+  const giftable: Array<[string, CatalogPlan, readonly number[]]> = giftablePlans(catalog)
+  const trials = Object.entries(catalog.plans ?? {}).filter(([key, plan]) => plan.trial?.pass && !plan.retired && !giftable.some(([gifted]) => gifted === key)).map(([key, plan]): [string, CatalogPlan, readonly number[]] => [key, plan, []])
+  const plans = [...giftable, ...trials]
+  return plans.length > 0 ? [giftProductsFinding(plans, state)] : []
 }
 
 /**

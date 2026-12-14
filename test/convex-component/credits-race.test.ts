@@ -424,7 +424,8 @@ describe('deliberate overage (a meter with nothing prepaid behind it)', () => {
       userId: USER, externalId: 'pay-as-you-go', finalAmount: 3,
     })
 
-    expect(outcome).toStrictEqual({ settled: true, released: 1, balance: -3, balanceBefore: 0 })
+    // All of it past the balance: the overage the meter mirror sends.
+    expect(outcome).toStrictEqual({ settled: true, released: 1, balance: -3, balanceBefore: 0, overage: 3 })
     // consumed − credited is the overage the provider invoices.
     expect(await meter()).toMatchObject({ balance: -3, consumedUnits: 3, creditedUnits: 0 })
   })

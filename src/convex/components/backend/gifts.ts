@@ -509,14 +509,19 @@ export const setDeliverAt = mutation({
 
 // ── Plan passes ─────────────────────────────────────────────────────────
 
-/** The pass a workspace holds, not ended by the sweep yet: a claimed pack has no end date, so it is never one. */
-async function runningPass(ctx: QueryCtx, entityId: string): Promise<Doc<'billingGifts'> | null> {
-  return await ctx.db.query('billingGifts').withIndex('claimedEntityId_passEndedAt_passEndsAt', q => q.eq('claimedEntityId', entityId).eq('passEndedAt', undefined).gt('passEndsAt', 0)).first()
+/**
+ * The pass a workspace holds at `now`: not ended by the sweep, and before
+ * its end date. One past its end date is over whether or not the sweep has
+ * recorded it yet, so it holds no later pass back. A claimed pack has no
+ * end date, so it is never one.
+ */
+async function runningPass(ctx: QueryCtx, entityId: string, now: number): Promise<Doc<'billingGifts'> | null> {
+  return await ctx.db.query('billingGifts').withIndex('claimedEntityId_passEndedAt_passEndsAt', q => q.eq('claimedEntityId', entityId).eq('passEndedAt', undefined).gt('passEndsAt', now)).first()
 }
 
 /** Whether a workspace holds a pass, or a plan pass's claim into it is on its way: it takes one at a time. */
 async function passHeld(ctx: QueryCtx, entityId: string, now: number, giftId?: string): Promise<boolean> {
-  if (await runningPass(ctx, entityId)) return true
+  if (await runningPass(ctx, entityId, now)) return true
   const claiming = await ctx.db.query('billingGifts').withIndex('claimingEntityId_claimingUntil', q => q.eq('claimingEntityId', entityId).gt('claimingUntil', now)).take(2)
   return claiming.some(row => row._id !== giftId)
 }
@@ -657,8 +662,8 @@ export const activePass = query({
   args: { entityId: v.string() },
   returns: v.union(v.object({ id: v.string(), plan: v.string(), months: v.optional(v.number()), startedAt: v.number(), endsAt: v.number(), trial: v.optional(v.literal(true)), rewardId: v.optional(v.string()) }), v.null()),
   handler: async (ctx, { entityId }) => {
-    const gift = await runningPass(ctx, entityId)
-    if (gift?.plan === undefined || gift.passEndsAt === undefined || gift.passStartedAt === undefined || gift.passEndsAt <= Date.now()) return null
+    const gift = await runningPass(ctx, entityId, Date.now())
+    if (gift?.plan === undefined || gift.passEndsAt === undefined || gift.passStartedAt === undefined) return null
     return { id: gift._id as string, plan: gift.plan, months: gift.months, startedAt: gift.passStartedAt, endsAt: gift.passEndsAt, ...(gift.reverseTrial ? { trial: true as const } : {}), ...(gift.rewardId ? { rewardId: gift.rewardId } : {}) }
   },
 })

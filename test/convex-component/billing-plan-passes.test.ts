@@ -188,6 +188,11 @@ const features = async (caller: Caller): Promise<string[]> => {
   return (read?.benefits ?? []).flatMap(benefit => benefit.metadata.key ?? []).filter(key => key in CATALOG.features).sort()
 }
 const sweep = () => t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
+/** The component's hourly cron (`gifts:sweep`), as the deployment runs it: it wakes the app only through the handle a pass's start or a dated gift kept. */
+const cron = async () => {
+  await t.mutation((components.backend.gifts as unknown as Record<string, FunctionReference<'mutation', 'internal'>>).sweep!, {})
+  await settle()
+}
 const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
 const startTrial = (entityId: string) => t.action(internalFn('trial:startFreePlan'), { entityId })
 const claim = (caller: Caller, giftId: string) => caller.action(fn<'action'>('backend:claimGift'), { giftId, workspaceId: caller.workspaceId })
@@ -423,6 +428,60 @@ describe('a running pass', { timeout: 60_000 }, () => {
     expect((await trail(recipient)).filter(entry => entry.type === 'gift.pass_ended')).toHaveLength(1)
   })
 
+  test('is ended by the component\'s hourly cron, which the claim registered: no dated gift needed', async () => {
+    const crons = (await import('../../src/convex/components/backend/crons')).default as unknown as { crons: Record<string, { name: string }> }
+    expect(Object.values(crons.crons).map(job => job.name)).toContain('gifts:sweep')
+    const { gift, recipient, endsAt } = await claimed('delivered+cron@resend.dev', 1)
+    vi.setSystemTime(endsAt + 1000)
+    await cron()
+    expect(await t.query(components.backend.gifts.get, { giftId: gift.id })).toMatchObject({ passEndedAt: expect.any(Number) })
+    expect((await trail(recipient)).at(-1)).toEqual({ type: 'gift.pass_ended', data: { plan: 'pro', outcome: 'returned' } })
+    expect(await balance(recipient)).toBe(20)
+  })
+
+  test('past its end date and not swept yet holds no claim back: the next pass starts at once', async () => {
+    const { ada, recipient, endsAt } = await claimed('delivered+next@resend.dev', 1)
+    const next = await sendPass(ada, 'delivered+next@resend.dev')
+    // Still running, the next is refused.
+    expect((await refusal(claim(recipient, next.id)))?.code).toBe('forbidden')
+    vi.setSystemTime(endsAt + 1000)
+    expect(await claim(recipient, next.id)).toEqual({ url: null })
+    await settle()
+    expect(await current(recipient)).toMatchObject({ id: `pass:${next.id}`, pass: { plan: 'pro' } })
+  })
+
+  test('kept by a paid plan in its trial runs on until the trial converts, then is over as kept', async () => {
+    const { gift, recipient } = await claimed('delivered+trialing@resend.dev', 1)
+    const { url } = await recipient.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` })
+    // The provider runs a trial on this checkout: the subscription starts trialing.
+    Object.assign(fake.state.checkouts[url.split('/').at(-1)!]!, { allowTrial: true, trialInterval: 'day', trialIntervalCount: 7 })
+    await pay(url)
+    expect(Object.values(fake.state.subscriptions).map(subscription => subscription.status)).toEqual(['trialing'])
+    expect((await t.query(components.backend.gifts.get, { giftId: gift.id }))?.passEndedAt).toBeUndefined()
+    expect((await trail(recipient)).map(entry => entry.type)).not.toContain('gift.pass_ended')
+
+    await fake.handle(new Request(`${FAKE}/_fake/clock`, { method: 'POST', body: JSON.stringify({ action: 'end-trial' }) }))
+    // The outbox runs the conversion's effects on one of its next turns.
+    for (let turn = 0; turn < 5; turn++) {
+      vi.advanceTimersByTime(60_000)
+      await settle()
+    }
+    expect((await trail(recipient)).at(-1)).toEqual({ type: 'gift.pass_ended', data: { plan: 'pro', outcome: 'kept' } })
+  })
+
+  test('of a plan the catalog has no product for runs on: its credits stay, and the cycle says so', async () => {
+    const recipient = await onFree('delivered+orphan@resend.dev')
+    const entityId = recipient.workspaceId!
+    expect(await t.mutation(components.backend.gifts.startRewardPass, { rewardId: 'ref_1', userId: recipient.userId, entityId, plan: 'retired', months: 2, productId: 'prod_retired', endsAt: Date.now() + 60 * DAY })).toBe(true)
+    const pass = (await t.query(components.backend.gifts.activePass, { entityId }))!
+    await t.mutation(components.backend.ledger.grantCredits, { userId: entityId, meterId: ids.meters.credits!.meterId, amount: 300, externalId: `pass:${pass.id}:${pass.startedAt}`, source: 'plan', rollover: false })
+    const before = await balance(recipient)
+    await cycleAt(entityId, Date.now() + DAY)
+    expect(await t.query(components.backend.gifts.activePass, { entityId })).toMatchObject({ plan: 'retired' })
+    expect(await balance(recipient)).toBe(before)
+    expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).toContain('billing.pass_product_missing')
+  })
+
   test('kept by paying for the plan is over at once, recorded as kept', async () => {
     const { gift, recipient } = await claimed('delivered+kept@resend.dev', 1)
 
@@ -509,6 +568,17 @@ describe('the reverse trial', { timeout: 30_000 }, () => {
     await settle()
     expect(await current(owner)).toBeNull()
     expect(await balance(owner)).toBe(20)
+  })
+
+  test('is ended by the component\'s hourly cron, which the trial\'s start registered', async () => {
+    const owner = await asUser(t, { email: 'delivered+trialcron@resend.dev' })
+    expect(await startTrial(owner.workspaceId!)).toBe('started')
+    await settle()
+    const endsAt = (await current(owner))!.pass!.endsAt
+    vi.setSystemTime(endsAt + 1000)
+    await cron()
+    expect(await current(owner)).toBeNull()
+    expect((await trail(owner)).at(-1)).toEqual({ type: 'gift.pass_ended', data: { plan: 'pro', outcome: 'returned' } })
   })
 
   test('starts once when two workspaces of one address start at the same time: the other is on the free plan', async () => {

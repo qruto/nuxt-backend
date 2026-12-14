@@ -52,12 +52,15 @@ export function passProductOf(catalogIds: BillingCatalogIds | undefined, plan: s
 
 /**
  * The pass an entity holds now, with its plan's product: `null` with none,
- * one past its end date, or a plan the catalog has no product for.
+ * or one past its end date. A pass whose plan the catalog has no product
+ * for (a plan renamed, or not synced) is still held, with `productId`
+ * `null`: it is never ended or lapsed for that. It reads as the free plan
+ * and grants no credits until the product is back; the cycle logs
+ * `billing.pass_product_missing`, and `doctor` names the plan.
  */
-export async function heldPass(ctx: RunQueryCtx, { components, catalogIds }: Pick<BillingContext, 'components' | 'catalogIds'>, entityId: string): Promise<(ActivePass & { productId: string }) | null> {
+export async function heldPass(ctx: RunQueryCtx, { components, catalogIds }: Pick<BillingContext, 'components' | 'catalogIds'>, entityId: string): Promise<(ActivePass & { productId: string | null }) | null> {
   const pass = await ctx.runQuery(components.backend.gifts.activePass, { entityId })
-  const productId = pass ? passProductOf(catalogIds, pass.plan) : undefined
-  return pass && productId ? { ...pass, productId } : null
+  return pass ? { ...pass, productId: passProductOf(catalogIds, pass.plan) ?? null } : null
 }
 
 /** The pass logic of one `setupBilling` call. */
@@ -65,6 +68,8 @@ export function createPasses(
   context: BillingContext,
   { profileOf }: Pick<BillingCustomers, 'profileOf'>,
   freePlan: Pick<BillingFreePlan, 'start' | 'queue' | 'isFreeProduct'>,
+  /** Keep the handle the gift sweep wakes the app by: every pass that starts needs the sweep to tell its end and end it. */
+  registerSweep: (ctx: RunWriteCtx) => Promise<void>,
 ) {
   const { components, config, billTo, adapter, catalogIds, reads, recordEvent } = context
   const settingsPath = resolveBackendPaths(config.paths, 'setupBilling').settings
@@ -141,6 +146,7 @@ export function createPasses(
       await ctx.runMutation(gifts.releasePass, hold)
       throw backendError('forbidden', { reason: 'gift_claimed' }, '[nuxt-backend] claimGift: this gift was claimed, or is being claimed right now.')
     }
+    await registerSweep(ctx)
     await recordEvent(ctx, entityId, { type: 'gift.pass_started', actor: { userId: recipient.userId }, targetId: gift.id, data: { plan: gift.plan, months: gift.months, endsAt } })
     await restart(ctx, entityId)
   }
@@ -206,11 +212,15 @@ export function createPasses(
 
   /**
    * A paid subscription started or came back for the entity: a pass it
-   * holds is over, the plan kept. The subscription grants the plan from
-   * here, and what is left of the pass's months lapses.
+   * holds is over, the plan kept. Only once the subscription is active and
+   * paid: a trial ends no pass, which keeps its months while the trial
+   * runs, and is over once the trial converts. The subscription grants the
+   * plan from here, and what is left of the pass's months lapses.
    */
-  const paidPlanStarted = async (ctx: RunWriteCtx, entityId: string, productId: string): Promise<void> => {
-    if (await freePlan.isFreeProduct(ctx, productId)) return
+  const paidPlanStarted = async (ctx: RunWriteCtx, entityId: string, subscription: { id: string | null, productId: string }): Promise<void> => {
+    if (await freePlan.isFreeProduct(ctx, subscription.productId)) return
+    const held = subscription.id === null ? undefined : (await reads.subscriptions(ctx, entityId)).find(row => row.id === subscription.id)
+    if (held?.status !== 'active') return
     const pass = await ctx.runQuery(gifts.activePass, { entityId })
     if (pass) await finish(ctx, { id: pass.id, plan: pass.plan, claimedEntityId: entityId }, 'kept')
   }
@@ -231,6 +241,7 @@ export function createPasses(
       if (await ctx.runQuery(gifts.trialPassTaken, { address })) return
       const endsAt = Date.now() + days * DAY_MS
       if (!await ctx.runMutation(gifts.startTrialPass, { address, userId: owner.userId, entityId, plan, productId, endsAt })) return
+      await registerSweep(ctx)
       await recordEvent(ctx, entityId, { type: 'billing.trial_pass_started', actor: { userId: owner.userId }, targetId: entityId, data: { plan, endsAt } })
     }
     catch (error) {
@@ -274,6 +285,7 @@ export function createPasses(
     const { plan, productId } = rewardPlan(input.plan)
     const endsAt = addMonths(Date.now(), months)
     if (await ctx.runMutation(gifts.startRewardPass, { rewardId, userId, entityId, plan, months, productId, endsAt })) {
+      await registerSweep(ctx)
       await restart(ctx, entityId)
       return 'pass'
     }

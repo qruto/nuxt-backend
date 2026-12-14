@@ -130,9 +130,11 @@ export function providerTrialOf(trial: CatalogTrial | undefined): { interval: 'd
  * overage, charged at the end of each cycle for what the meter recorded.
  *
  * This is the *other* way to sell a meter: `credits` prepays an allowance the
- * provider grants per cycle, `usage` bills whatever is spent. A plan can do
- * both (an included allowance, then overage) because the provider settles the
- * metered price against the meter's remaining balance.
+ * credit ledger grants per cycle, `usage` bills what is spent past it. A
+ * plan can do both (an included allowance, then overage) because the ledger
+ * mirrors to the provider's meter only the units it could not cover from
+ * credits, the overage: a spend the credits covered is never ingested, so
+ * the metered price bills the overage alone.
  */
 export interface CatalogUsagePrice {
   /** The catalog meter key this price bills. */

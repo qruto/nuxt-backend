@@ -39,7 +39,8 @@ const SECRET = signingSecret()
 const CATALOG: BillingCatalog = vi.hoisted(() => ({
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
-    pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], quotas: { projects: 10, exports: 2 } },
+    // The Studio recipe: 500 credits included every month, then a usage price on the same meter.
+    pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 500 }, usage: [{ meter: 'credits', unitAmount: 5, cap: 5000 }], features: ['priority'], quotas: { projects: 10, exports: 2 } },
     team: { name: 'Team', prices: { month: 9900 }, features: ['priority', 'sso'], quotas: { projects: 'unlimited', exports: 5 } },
     starter: { name: 'Starter', prices: { month: 900 }, trial: { interval: 'day', count: 7 } },
   },
@@ -80,8 +81,8 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   // A metered feature of the app's own: spends credits through the scaffold's billing.
   [`${SCAFFOLD}metered.ts`]: async () => {
-    const { billing } = await registrationBackend<{ billing: { spendCredits: (ctx: unknown, event: { meter: string, value: number }) => Promise<void> } }>()
-    return { spend: actionGeneric({ args: { value: v.number() }, handler: (ctx, { value }) => billing.spendCredits(ctx, { meter: 'credits', value }) }) }
+    const { billing } = await registrationBackend<{ billing: { spendCredits: (ctx: unknown, event: { meter: string, value: number, allowOverage?: boolean }) => Promise<void> } }>()
+    return { spend: actionGeneric({ args: { value: v.number(), allowOverage: v.optional(v.boolean()) }, handler: (ctx, { value, allowOverage }) => billing.spendCredits(ctx, { meter: 'credits', value, allowOverage }) }) }
   },
   // Functions behind a plan's feature, on the member builder with a feature, built on the scaffold's billing and limits.
   [`${SCAFFOLD}gated.ts`]: async () => {
@@ -238,22 +239,32 @@ describe('billing on the fake provider, end to end', () => {
     expect(await balance(ada)).toBe(500)
   })
 
-  test('credits are reserved, ingested and settled: the cache and the fake provider agree', async () => {
+  test('credits are reserved and settled in the ledger, and only what they could not cover reaches the provider\'s meter', async () => {
     const ada = await subscribed()
     await ada.action(fn<'action'>('metered:spend'), { value: 7 })
     expect(await balance(ada)).toBe(493)
-    // The ledger settles the spend; the outbox mirrors it to the provider's meter.
+    // Covered by the plan's credits: the ledger settles it, and nothing is ingested for the usage price to bill.
     await settle()
-    const meter = Object.values(fake.state.customerMeters)[0]!
-    expect(fake.state.events).toEqual([expect.objectContaining({ name: 'credits', metadata: expect.objectContaining({ amount: 7 }) })])
-    // A refresh reads the provider's truth back: the same balance.
+    expect(fake.state.events).toEqual([])
+    // A refresh reads the same balance back.
     await ada.action(fn<'action'>('backend:syncEntitlements'), {})
     expect(await balance(ada)).toBe(493)
-    // The ledger alone granted the plan's credits: the provider's meter was credited nothing, only told of the spend.
-    expect(meter.credited).toBe(0)
+    // The ledger alone granted the plan's credits: the provider's meter was credited nothing.
+    expect(Object.values(fake.state.customerMeters).every(meter => meter.credited === 0)).toBe(true)
     // More than the balance is refused before anything reaches the provider.
     const refused = await ada.action(fn<'action'>('metered:spend'), { value: 1000 }).catch((error: unknown) => getBackendError(error))
     expect(refused).toMatchObject({ code: 'insufficient_credits' })
+  })
+
+  test('the Studio recipe ingests the overage alone: using its 500 credits sends nothing, using 520 sends 20', async () => {
+    const ada = await subscribed()
+    await ada.action(fn<'action'>('metered:spend'), { value: 500, allowOverage: true })
+    await settle()
+    expect(fake.state.events).toEqual([])
+    await ada.action(fn<'action'>('metered:spend'), { value: 20, allowOverage: true })
+    await settle()
+    expect(await balance(ada)).toBe(-20)
+    expect(fake.state.events).toEqual([expect.objectContaining({ name: 'credits', metadata: expect.objectContaining({ amount: 20 }) })])
   })
 
   test('a plan change and a cancellation reach the cache through the subscription webhooks', async () => {

@@ -62,7 +62,7 @@ export function createGifts(
 ) {
   const { components, config, billTo, reads, requireEntity, account, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent } = context
   const { profileOf } = customers
-  const passes = createPasses(context, customers, freePlan)
+  const passes = createPasses(context, customers, freePlan, ctx => registerSweep(ctx))
   const gifts = components.backend.gifts
   // The gift sweep, by the name every billing function goes by: scheduled for a gift dated later, woken by the component's cron.
   const sweepReference = makeFunctionReference<'action'>(RUN_GIFT_SWEEP_FUNCTION) as unknown as FunctionReference<'action', 'internal', { op?: 'sweep', giftId?: string }>
@@ -282,7 +282,7 @@ export function createGifts(
         message,
         ...(deliverAt === undefined ? {} : { deliverAt }),
       })
-      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, ...(purchaser.email ? { email: purchaser.email } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
+      return await ledgerGifts.openCheckout(ctx, { giftId, productId: item.giftProductId, entityId, purchaserUserId: purchaser.userId, ...(purchaser.email ? { email: purchaser.email } : {}), ...(currency ? { currency } : {}), successUrl: args.successUrl, ...(args.metadata ? { metadata: args.metadata } : {}) })
     },
   })
 
@@ -421,15 +421,16 @@ export function createGifts(
 
   /**
    * Keep the handle the component's sweep wakes the app by, so a delivery
-   * that a restart missed is still made. Never fails a payment: the sweep
-   * is the backstop, not the path.
+   * that a restart missed is still made, and every plan pass is told it
+   * ends and ended. Never fails a payment or a pass's start: for a dated
+   * gift the sweep is the backstop, not the path.
    */
   const registerSweep = async (ctx: RunWriteCtx): Promise<void> => {
     try {
       await ctx.runMutation(gifts.registerSweep, { wake: await createFunctionHandle(sweepReference) })
     }
     catch (error) {
-      logBackend('warn', 'billing.gift_sweep_unregistered', 'The gift sweep could not be registered, so a gift dated for later is delivered by its scheduled function only.', error)
+      logBackend('warn', 'billing.gift_sweep_unregistered', 'The gift sweep could not be registered: a gift dated for later is delivered by its scheduled function only, and a plan pass that ends loses its plan and credits on its end date but is told and recorded only once the sweep is registered.', error)
     }
   }
 

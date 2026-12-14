@@ -86,6 +86,12 @@ export const vEntitlementMeter = v.object({
 export const vPendingSpend = v.object({
   meterId: v.string(),
   amount: v.number(),
+  /**
+   * What of `amount` the balance could not cover when it was reserved (an
+   * `allowOverage` spend past it): the overage, the only part the meter
+   * mirror sends. Absent when the balance covered it all.
+   */
+  overage: v.optional(v.number()),
   externalId: v.string(),
   at: v.number(),
   /**
@@ -486,16 +492,24 @@ export const billingTables = {
     /** The event name the spend was settled under: the meter's `eventName`, or the spend's own `name`. */
     name: v.string(),
     amount: v.number(),
+    /**
+     * What of `amount` the entity's credits could not cover: the overage,
+     * which a usage price on the meter bills. Only this part is mirrored.
+     * Absent on a spend credits covered in full, and on a row recorded
+     * before the mirror sent overage alone (it sent `amount` then).
+     */
+    overage: v.optional(v.number()),
     /** The reservation's key: one settle records once. */
     externalId: v.string(),
     at: v.number(),
     /**
-     * The meter mirror, where the provider has `meters` and the entity a
-     * customer there: `pending` until `usage.ingest` took the spend, then
-     * `sent`, or `refused` when the provider refused it for good, alone.
-     * Absent for a spend nothing mirrors. One way: the provider's meter
-     * never writes the ledger, and `doctor` reports a spend pending or
-     * refused as drift.
+     * The meter mirror, where the provider has `meters`, the entity a
+     * customer there, and the spend an overage: `pending` until
+     * `usage.ingest` took the overage, then `sent`, or `refused` when the
+     * provider refused it for good, alone. Absent for a spend nothing
+     * mirrors, as one credits covered. One way: the provider's meter never
+     * writes the ledger, and `doctor` reports a spend pending or refused as
+     * drift.
      */
     mirror: v.optional(v.union(v.literal('pending'), v.literal('sent'), v.literal('refused'))),
     /** The provider's customer the mirror reports the spend under. */
@@ -569,7 +583,8 @@ export const billingTables = {
     .index('billingOrderId', ['billingOrderId']),
   /**
    * Where the gift sweep wakes the app: the handle of the scaffold's
-   * `billing:runGiftSweep`, kept with the first gift that is paid. The
+   * `billing:runGiftSweep`, kept by a gift dated for later and by every
+   * plan pass that starts (a gift's, a reward's, a reverse trial's). The
    * component sweeps on its own cron, and the app does the work that needs
    * its email and its billing provider.
    */

@@ -37,7 +37,8 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
       .map(subscription => subscription.productId)
     if (live.length > 0) return [...new Set(live)]
     const pass = await heldPass(ctx, context, userId)
-    if (pass) return [pass.productId]
+    // A pass whose plan lost its product reads as the free plan until the product is back.
+    if (pass?.productId) return [pass.productId]
     return freePlan ? [freePlan.productId] : []
   }
 

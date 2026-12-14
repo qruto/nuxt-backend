@@ -3820,6 +3820,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         {
           balance: number;
           balanceBefore: number;
+          overage?: number;
           releaseJobId?: string;
           released: number;
           settled: boolean;
@@ -3928,6 +3929,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { externalId: string; finalAmount?: number; userId: string },
         null,
+        Name
+      >;
+      spendOverage: FunctionReference<
+        "query",
+        "internal",
+        { amount: number; externalId: string; meterId: string; userId: string },
+        number,
         Name
       >;
       subscriptionChanges: FunctionReference<
@@ -5526,6 +5534,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           meterId: string;
           orderId?: string;
           paidBy?: { since: number; subscriptionId: string };
+          pass?: string;
           rollover: boolean;
           source: "plan" | "pack" | "grant";
           userId: string;
@@ -6573,6 +6582,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           checkoutId: null | string;
           createdAt: number;
           entityId: string;
+          openedBy: null | string;
           productId: string;
           provider: "polar" | "stripe" | "dodo" | "creem";
           status: string;
@@ -6839,6 +6849,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           meterId: string;
           mirror?: { customerId: string; runner: string };
           name: string;
+          overage?: number;
           userId: string;
         },
         null,

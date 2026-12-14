@@ -168,8 +168,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       return
     }
     if (['subscription.created', 'subscription.activated', 'subscription.renewed', 'subscription.plan_changed', 'subscription.recovered', 'subscription.resumed'].includes(effect.kind) && typeof effect.data.productId === 'string') {
-      // A paid plan the entity took while it held a pass: the pass is over, the plan kept.
-      if (effect.kind !== 'subscription.renewed') await kit.gifts.passes.paidPlanStarted(ctx, effect.entityId, effect.data.productId)
+      // A paid plan the entity took while it held a pass, active and paid (a trial is neither): the pass is over, the plan kept.
+      if (effect.kind !== 'subscription.renewed') await kit.gifts.passes.paidPlanStarted(ctx, effect.entityId, { id: effect.subscriptionId ?? null, productId: effect.data.productId })
       await cycle.startCycle(ctx as QueueCtx, effect.entityId, effect.data.productId)
     }
   }
@@ -344,13 +344,17 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * than when its webhook arrives. A completed checkout's order is read and
    * applied as a delivery of its own (`return:<key>`, once), an expired
    * one marked so; an open one, or a checkout not the caller's, is left as
-   * it is. The provider's answer, not the redirect, is what counts: a
-   * success URL proves nothing on any provider. A failed read is logged,
-   * and the webhook still applies the order.
+   * it is. The checkout is found by its key: the caller's if they opened it
+   * (`callerId`; a gift's purchaser, back with a team workspace active, settles the one
+   * opened for their own) or it is for the active entity. The provider's
+   * answer, not the redirect, is what counts: a success URL proves nothing
+   * on any provider. A failed read is logged, and the webhook still applies
+   * the order.
    */
-  const finishCheckout = async (ctx: RunWriteCtx, entityId: string, key: string): Promise<void> => {
+  const finishCheckout = async (ctx: RunWriteCtx, entityId: string, key: string, callerId?: string): Promise<void> => {
     const checkout = await ctx.runQuery(records.checkoutOf, { key })
-    if (checkout?.entityId !== entityId || checkout.provider !== adapter.name || checkout.status !== 'open' || !checkout.checkoutId) return
+    const callers = checkout?.entityId === entityId || (callerId !== undefined && checkout?.openedBy === callerId)
+    if (!checkout || !callers || checkout.provider !== adapter.name || checkout.status !== 'open' || !checkout.checkoutId) return
     try {
       await askCheckout(ctx, { ...checkout, key, checkoutId: checkout.checkoutId }, { type: 'checkout.returned' })
     }
@@ -362,8 +366,9 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   /**
    * The order a completed checkout names, read and applied as a delivery of
    * its own (`return:<key>`, once). `false` when it cannot be read as paid
-   * yet (a payment still processing): nothing is applied, and the checkout
-   * stays open. A read that fails in a way a retry may pass throws.
+   * yet (a payment still processing): nothing is applied, the checkout
+   * stays open, and the provider's refusal is logged. A read that fails in
+   * a way a retry may pass throws.
    */
   const applyReturnedOrder = async (ctx: RunWriteCtx, checkout: CheckoutAsked, read: { orderId: string, subscriptionId: string | null }, type: string): Promise<boolean> => {
     const client = adapter.client()
@@ -375,6 +380,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     }
     catch (error) {
       if (error instanceof ProviderHttpError && error.retryable) throw error
+      logBackend('warn', 'billing.return_unread', 'A completed checkout\'s order could not be read as paid (its payment may still be processing): the checkout stays open, and its order applies when its webhook arrives.', error)
       return false
     }
     // The checkout's own charge: of the subscription it started (none, for a pack), for a period that starts once it opened.
@@ -401,17 +407,23 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * An expired one, or with `lapsed` an open one past the package's own
    * lifetime for it (the sweep's), is called abandoned, unless `quiet` (a
    * reuse: the buyer is here) or it charged nothing. A completed one whose
-   * order cannot be read as paid yet (a payment still processing) is left
-   * open, so the next return, the sweep or the order's webhook settles it.
-   * A read that fails in a way a retry may pass throws.
+   * order cannot be read as paid yet (a payment still processing) is
+   * `processing`: left open, so the next return or the order's webhook
+   * settles it, and never handed out again. Past its lifetime (`lapsed`)
+   * it is marked unread instead: asked again in an hour, and called
+   * abandoned once the sweep gives up on it, so it is not asked about at
+   * every run for good. A read that fails in a way a retry may pass throws.
    */
-  const askCheckout = async (ctx: RunWriteCtx, checkout: CheckoutAsked, how: { type: string, lapsed?: boolean, quiet?: boolean }): Promise<'open' | 'completed' | 'expired'> => {
+  const askCheckout = async (ctx: RunWriteCtx, checkout: CheckoutAsked, how: { type: string, lapsed?: boolean, quiet?: boolean }): Promise<'open' | 'completed' | 'expired' | 'processing'> => {
     const { type } = how
     const client = adapter.client()
     const read = await client.getCheckout(checkout.checkoutId)
     if (read.status === 'completed') {
       const paid = read.orderId
-      if (paid && !await applyReturnedOrder(ctx, checkout, { orderId: paid, subscriptionId: read.subscriptionId }, type)) return 'open'
+      if (paid && !await applyReturnedOrder(ctx, checkout, { orderId: paid, subscriptionId: read.subscriptionId }, type)) {
+        if (how.lapsed) await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'unread' })
+        return 'processing'
+      }
       await ctx.runMutation(pipeline.settleCheckout, { provider: adapter.name, key: checkout.key, status: 'completed', orderId: paid })
       return 'completed'
     }

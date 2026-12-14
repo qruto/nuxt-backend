@@ -348,6 +348,18 @@ describe('meterMirrorFindings', () => {
     expect(queries[0]).toEqual(expect.arrayContaining(['--prod', '--component', 'backend']))
   })
 
+  it('totals the overage the ledger sent, never the whole of a spend its credits partly covered', async () => {
+    sent({})
+    await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({}) })
+    const query = vi.mocked(runConvex).mock.calls.map(([, args]) => args as string[]).find(args => args.includes('--inline-query'))!.at(-1)!
+    // The inline query, run on the rows the mirror sent: one of 520 credits, 20 past them; one from before the mirror sent overage alone.
+    const rows = [{ meterId: 'mtr_sum', amount: 520, overage: 20, at: 2 }, { meterId: 'mtr_sum', amount: 3, at: 1 }]
+    const paginate = async () => ({ page: rows, isDone: true, continueCursor: 'end' })
+    const ctx = { db: { query: () => ({ withIndex: () => ({ paginate }) }) } }
+    const run = new Function('ctx', `return (async () => { ${query} })()`) as (ctx: unknown) => Promise<{ meters: Record<string, { units: number }> }>
+    expect((await run(ctx)).meters).toEqual({ mtr_sum: { units: 23, count: 2, firstAt: 1 } })
+  })
+
   it('passes when the totals match, counts spends on a meter that counts events, and names a meter the provider lost', async () => {
     sent({ mtr_sum: { units: 7.25, count: 2, firstAt: 1 }, mtr_count: { units: 40, count: 4, firstAt: 1 } })
     expect((await meterMirrorFindings(rootDir, { prod: false, now, readIngested: async () => ({ mtr_sum: { total: 7.25, counts: false }, mtr_count: { total: 4, counts: true } }) }))[0])

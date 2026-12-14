@@ -180,10 +180,10 @@ export const openCheckout = mutation({
 /** The checkout opened under `key` (its return id): whose it is, of what, where, and how it stands; `null` for none. */
 export const checkoutOf = query({
   args: { key: v.string() },
-  returns: v.union(v.null(), v.object({ provider: vBillingProvider, entityId: v.string(), productId: v.string(), status: v.string(), checkoutId: v.union(v.null(), v.string()), createdAt: v.number() })),
+  returns: v.union(v.null(), v.object({ provider: vBillingProvider, entityId: v.string(), productId: v.string(), status: v.string(), checkoutId: v.union(v.null(), v.string()), createdAt: v.number(), openedBy: v.union(v.null(), v.string()) })),
   handler: async (ctx, { key }) => {
     const row = await ctx.db.query('billingCheckouts').withIndex('key', q => q.eq('key', key)).first()
-    return row ? { provider: row.provider, entityId: row.entityId, productId: row.productId, status: row.status, checkoutId: row.checkoutId ?? null, createdAt: row.createdAt } : null
+    return row ? { provider: row.provider, entityId: row.entityId, productId: row.productId, status: row.status, checkoutId: row.checkoutId ?? null, createdAt: row.createdAt, openedBy: row.openedBy ?? null } : null
   },
 })
 
@@ -226,16 +226,20 @@ export const recordUsage = mutation({
     meterId: v.string(),
     name: v.string(),
     amount: v.number(),
+    /** What of `amount` credits did not cover: the only part the mirror sends. */
+    overage: v.optional(v.number()),
     externalId: v.string(),
-    /** Mirror the spend to the provider's meter, under its customer: the outbox runner (`runner`, its handle) sends it. */
+    /** Mirror the spend's overage to the provider's meter, under its customer: the outbox runner (`runner`, its handle) sends it. Ignored for a spend with no overage. */
     mirror: v.optional(v.object({ customerId: v.string(), runner: v.string() })),
   },
   returns: v.null(),
-  handler: async (ctx, { mirror, ...args }) => {
+  handler: async (ctx, { mirror, overage, ...args }) => {
     if (await ctx.db.query('billingUsage').withIndex('externalId', q => q.eq('externalId', args.externalId)).first()) return null
     const now = Date.now()
-    await ctx.db.insert('billingUsage', { ...args, at: now, ...(mirror ? { mirror: 'pending' as const, customerId: mirror.customerId } : {}) })
-    if (mirror) await scheduleRunner(ctx, mirror.runner, now)
+    // Credits covered the spend: the provider's usage price has nothing to bill, so nothing is mirrored.
+    const mirrored = mirror && overage !== undefined && overage > 0 ? mirror : undefined
+    await ctx.db.insert('billingUsage', { ...args, at: now, ...(overage !== undefined && overage > 0 ? { overage } : {}), ...(mirrored ? { mirror: 'pending' as const, customerId: mirrored.customerId } : {}) })
+    if (mirrored) await scheduleRunner(ctx, mirrored.runner, now)
     return null
   },
 })
@@ -278,7 +282,8 @@ export const unmirroredUsage = query({
   returns: v.array(vMirrored),
   handler: async (ctx, { limit }) => {
     const rows = await ctx.db.query('billingUsage').withIndex('mirror_at', q => q.eq('mirror', 'pending')).take(Math.min(Math.max(1, limit), 500))
-    return rows.map(({ externalId, customerId, meterId, name, amount, at }) => ({ externalId, customerId: customerId ?? '', meterId, name, amount, at }))
+    // The overage alone; a row from before the mirror sent overage alone sends what it was queued with.
+    return rows.map(({ externalId, customerId, meterId, name, amount, overage, at }) => ({ externalId, customerId: customerId ?? '', meterId, name, amount: overage ?? amount, at }))
   },
 })
 

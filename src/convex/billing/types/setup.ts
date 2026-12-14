@@ -106,8 +106,10 @@ export interface BillingComponents {
         allowOverage?: boolean
       }, { ok: boolean, balance: number, reason?: 'no-row' | 'no-meter' | 'insufficient' }>
       settle: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number }, null>
+      /** What of a spend its credits could not cover: the overage the meter mirror sends. */
+      spendOverage: FunctionReference<'query', 'internal', { userId: string, meterId: string, externalId: string, amount: number }, number>
       /** {@link settle}, reporting whether a reservation was still there to close. */
-      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number }, { settled: boolean, released: number, balance: number, balanceBefore: number, releaseJobId?: string }>
+      finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number }, { settled: boolean, released: number, balance: number, balanceBefore: number, overage?: number, releaseJobId?: string }>
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, keep?: number }, null>
       credit: FunctionReference<'mutation', 'internal', { userId: string, meterId: string, amount: number, externalId?: string }, null>
       /**

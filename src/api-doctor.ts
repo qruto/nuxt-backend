@@ -226,13 +226,13 @@ const mirroredPage = (cursor: string | null) => `const read = await ctx.db.query
 const meters = {}
 for (const row of read.page) {
   const meter = meters[row.meterId] ??= { units: 0, count: 0, firstAt: row.at }
-  meter.units += row.amount
+  meter.units += row.overage ?? row.amount
   meter.count += 1
   if (row.at < meter.firstAt) meter.firstAt = row.at
 }
 return { meters, isDone: read.isDone, cursor: read.continueCursor }`
 
-/** Every spend the mirror sent, totalled per meter; `null` when the deployment cannot be read, or holds too many to total. */
+/** The overage of every spend the mirror sent, totalled per meter (a row from before it sent overage alone counts whole); `null` when the deployment cannot be read, or holds too many to total. */
 async function mirroredTotals(rootDir: string, prod: boolean): Promise<Record<string, Mirrored> | null> {
   const totals: Record<string, Mirrored> = {}
   let cursor: string | null = null
@@ -281,10 +281,11 @@ async function meterTotalProblems(rootDir: string, prod: boolean, now: number, r
 }
 
 /**
- * `billing-meter-mirror`: the spends the credit ledger recorded that the
- * provider's meter has not taken after an hour (`usage.ingest`, retried
- * every ten minutes), and with `readIngested` (Polar, with its token here)
- * whether the meter's ingested usage totals what the ledger sent it. The
+ * `billing-meter-mirror`: the spends the credit ledger recorded whose
+ * overage the provider's meter has not taken after an hour (`usage.ingest`,
+ * retried every ten minutes), and with `readIngested` (Polar, with its token
+ * here) whether the meter's ingested usage totals the ledger's overage: the
+ * units its credits could not cover, all the mirror sends. The
  * ledger grants and keeps the balance either way, so no balance is
  * compared: the provider's meter, its usage reports and its usage-based
  * prices follow the ledger's consumption. Nothing when the deployment
