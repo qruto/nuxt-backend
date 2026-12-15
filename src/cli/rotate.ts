@@ -11,9 +11,12 @@
  *   old one once the window passed; `--retire` retires it at once.
  * - `EMAIL_WEBHOOK_SECRET` rotates at the email provider, which signs with
  *   the new and the old secret for 24 hours; the deployment takes the new.
- * - `BILLING_WEBHOOK_SECRET` is reset at the billing provider, which signs
- *   with the new one at once: the deployment holds `new,old` for the
- *   deliveries already on their way, then the new one alone.
+ * - `BILLING_WEBHOOK_SECRET` is reset at the billing provider, through the
+ *   adapter's `rotateSecret`, and the provider signs with the new one at
+ *   once: the deployment holds `new,old` for the deliveries already on
+ *   their way, then the new one alone. Where the provider makes a new
+ *   secret in its dashboard only (Stripe, Dodo, Creem), the command says
+ *   how and exits 3: it needs a person.
  */
 import { resolve } from 'node:path'
 import { defineCommand } from 'citty'
@@ -22,9 +25,11 @@ import { AUTH_SECRET_WINDOW_MS, formatAuthSecret, parseAuthSecret, retirementDue
 import { parseSecretList } from '../convex/core/webhook-guard'
 import { deploymentFlags, generateAuthSecret, setDeploymentEnv } from '../env-push'
 import { readEnvFiles } from '../deployment'
+import { billingProviderName, createBillingProvider } from '../convex/billing/providers/index'
+import type { BillingProvider } from '../convex/billing/providers/provider'
+import type { BillingProviderName } from '../convex/billing/providers/types'
 import { readSyncDeployment, planWebhook } from './billing/deployment'
-import { webhooksResetWebhookEndpointSecret } from './billing/polar-api'
-import { billingProviderTarget, providerClient, readProviderEndpoint } from './billing/settings'
+import { billingProviderTarget } from './billing/settings'
 import { finish, progress, withContract } from './contract'
 import { emailSyncRefusal, noEmailSync, runEmailSync } from './email'
 
@@ -42,10 +47,10 @@ const GUIDED_ELSEWHERE: Readonly<Record<string, string>> = {
   AI_GATEWAY_API_KEY: 'a provider token: make a new one in the provider\'s dashboard, `env push --force AI_GATEWAY_API_KEY`, then revoke the old one.',
 }
 
-/** One step, as `--json` reports it. */
+/** One step, as `--json` reports it: `manual` is one the command cannot take, which a person takes in the provider's dashboard. */
 export interface RotateStep {
   step: string
-  outcome: 'done' | 'planned' | 'skipped'
+  outcome: 'done' | 'planned' | 'skipped' | 'manual'
   note?: string
 }
 
@@ -69,6 +74,8 @@ export interface RotateDeps {
   /** The open invite codes and links still hashed under an `AUTH_SECRET` older than `keyVersion` (`access:staleInvites`). */
   staleInvites?: (rootDir: string, keyVersion: number, now: number, prod: boolean) => Promise<{ count: number, more: boolean }>
   emailSync?: typeof runEmailSync
+  /** The provider `BILLING_PROVIDER` names for the deployment: the local env for dev, the process env under `--prod`. */
+  billingProvider?: (rootDir: string, prod: boolean) => BillingProviderName
   resetBillingSecret?: (rootDir: string, prod: boolean) => Promise<{ secret: string } | { refusal: string }>
   newSecret?: () => string
   now?: () => number
@@ -95,19 +102,39 @@ async function staleInvites(rootDir: string, keyVersion: number, now: number, pr
   return JSON.parse(stdout) as { count: number, more: boolean }
 }
 
-/** Reset the secret of the deployment's endpoint at the billing provider, with the token visible here. */
+/** The env the billing provider is reached with: `.env`, `.env.local` and the process env for dev, the process env alone under `--prod`. */
+function billingEnv(rootDir: string, prod: boolean): Record<string, string | undefined> {
+  return prod ? process.env : { ...readEnvFiles(rootDir), ...process.env }
+}
+
+function billingProvider(rootDir: string, prod: boolean): BillingProviderName {
+  return billingProviderName(billingEnv(rootDir, prod).BILLING_PROVIDER)
+}
+
+/** How each provider is named in a step a person takes. */
+const PROVIDER_LABEL: Readonly<Record<BillingProviderName, string>> = { polar: 'Polar', stripe: 'Stripe', dodo: 'Dodo Payments', creem: 'Creem' }
+
+/**
+ * Whether the provider's adapter makes a new signing secret for an
+ * endpoint (`rotateSecret`, with `webhooks` to find it). The adapter is
+ * built only to read which members it has: it is never called.
+ */
+function rotatesWebhookSecret(name: BillingProviderName): boolean {
+  const adapter = createBillingProvider(name, { apiKey: 'unused', environment: 'sandbox', fetch: () => Promise.reject(new Error('never called')) })
+  return Boolean(adapter.rotateSecret && adapter.webhooks)
+}
+
+/** Reset the secret of the deployment's endpoint at the billing provider, through its adapter, with the token visible here. */
 async function resetBillingSecret(rootDir: string, prod: boolean): Promise<{ secret: string } | { refusal: string }> {
-  const env = { ...readEnvFiles(rootDir), ...process.env } as Record<string, string | undefined>
+  const env = billingEnv(rootDir, prod)
   const target = billingProviderTarget(env, prod)
   if (!target) return { refusal: `BILLING_ACCESS_TOKEN is not visible here${prod ? ' (under --prod, only the process env speaks for production)' : ''}: the endpoint's secret is reset with it.` }
-  const plan = planWebhook(undefined, { prod, deployment: await readSyncDeployment(rootDir, prod), env: prod ? process.env : env })
+  const plan = planWebhook(undefined, { prod, deployment: await readSyncDeployment(rootDir, prod), env })
   if (!('url' in plan)) return { refusal: 'skip' in plan ? plan.skip : plan.refusal }
-  const client = providerClient(target.accessToken, target.environment)
-  const endpoint = await readProviderEndpoint(client, plan.url)
-  if (!endpoint) return { refusal: `The billing provider has no webhook endpoint at ${plan.url}. Run \`npx nuxt-backend billing sync${prod ? ' --env production' : ''}\` to create it.` }
-  const reset = await webhooksResetWebhookEndpointSecret(client, { id: endpoint.id })
-  if (!reset.ok) throw reset.error
-  return { secret: reset.value.secret }
+  const client: BillingProvider = createBillingProvider(billingProviderName(env.BILLING_PROVIDER), { apiKey: target.accessToken, environment: target.environment, fetch: (input, init) => globalThis.fetch(input, init) })
+  const endpoint = await client.webhooks?.find(plan.url)
+  if (!endpoint || !client.rotateSecret) return { refusal: `The billing provider has no webhook endpoint at ${plan.url}. Run \`npx nuxt-backend billing sync${prod ? ' --env production' : ''}\` to create it.` }
+  return client.rotateSecret(endpoint.id)
 }
 
 /** A Unix second: the version of a secret that begins signing now. */
@@ -231,6 +258,17 @@ async function rotateBillingSecret(rootDir: string, { prod, dryRun }: Required<R
   }
   const old = parseSecretList(await deps.getEnv(rootDir, 'BILLING_WEBHOOK_SECRET', prod) ?? undefined)[0]
   if (!old) throw new RotateRefusal('BILLING_WEBHOOK_SECRET is not set on the deployment: `npx nuxt-backend billing sync` stores the endpoint\'s secret there.')
+  const provider = deps.billingProvider(rootDir, prod)
+  if (!rotatesWebhookSecret(provider)) {
+    const label = PROVIDER_LABEL[provider]
+    const set = `npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET`
+    step({
+      step: `make a new signing secret for the endpoint in the ${label} dashboard`,
+      outcome: 'manual',
+      note: `${label}'s API makes none. Then set BILLING_WEBHOOK_SECRET to \`new,old\` (\`${set}\` asks for it), and to the new one alone once ${label} signs with it only`,
+    })
+    throw new RotateManual(output, `${label} makes a webhook's new signing secret in its dashboard only: make one there, set BILLING_WEBHOOK_SECRET to \`new,old\` on the deployment (\`${set}\` asks for it, so no value is typed into a command line), then to the new one alone once ${label} signs with it only.`)
+  }
   const steps = [
     'reset the endpoint\'s secret at the billing provider: it signs with the new one at once',
     'write `new,old` as BILLING_WEBHOOK_SECRET: a delivery signed before the reset still verifies',
@@ -254,6 +292,15 @@ async function rotateBillingSecret(rootDir: string, { prod, dryRun }: Required<R
 /** A rotation that will not run, with why. */
 export class RotateRefusal extends Error {}
 
+/** A rotation a person takes in the provider's dashboard: exits 3, with the steps so far. */
+class RotateManual extends Error {
+  readonly output: RotateOutput
+  constructor(output: RotateOutput, message: string) {
+    super(message)
+    this.output = output
+  }
+}
+
 /** Why `env rotate` will not run for `name`, or `null`. */
 function rotateRefusal(rootDir: string, name: string, prod: boolean): string | null {
   if (!(ROTATED_SECRETS as readonly string[]).includes(name)) {
@@ -271,6 +318,7 @@ function resolveDeps(deps: RotateDeps): Required<RotateDeps> {
     runKeys: deps.runKeys ?? runKeys,
     staleInvites: deps.staleInvites ?? staleInvites,
     emailSync: deps.emailSync ?? runEmailSync,
+    billingProvider: deps.billingProvider ?? billingProvider,
     resetBillingSecret: deps.resetBillingSecret ?? resetBillingSecret,
     newSecret: deps.newSecret ?? generateAuthSecret,
     now: deps.now ?? Date.now,
@@ -285,7 +333,7 @@ const ROTATIONS: Readonly<Record<RotatedSecret, typeof rotateAuthSecret>> = {
 }
 
 /** Run `env rotate` end to end. */
-export async function runRotate(rootDir: string, name: string, options: RotateOptions, print: (line: string) => void, deps: RotateDeps = {}): Promise<{ exitCode: 0 | 1, output: RotateOutput | null }> {
+export async function runRotate(rootDir: string, name: string, options: RotateOptions, print: (line: string) => void, deps: RotateDeps = {}): Promise<{ exitCode: 0 | 1 | 3, output: RotateOutput | null }> {
   const prod = options.prod === true
   const refusal = rotateRefusal(rootDir, name, prod)
   if (refusal) {
@@ -299,6 +347,10 @@ export async function runRotate(rootDir: string, name: string, options: RotateOp
     return { exitCode: 0, output: await ROTATIONS[name as RotatedSecret](rootDir, flags, resolved, print) }
   }
   catch (error) {
+    if (error instanceof RotateManual) {
+      print(`[nuxt-backend] env rotate needs a person: ${error.message}`)
+      return { exitCode: 3, output: error.output }
+    }
     print(`[nuxt-backend] env rotate ${error instanceof RotateRefusal ? 'refused' : 'failed'}: ${error instanceof Error ? error.message : String(error)}`)
     return { exitCode: 1, output: null }
   }
@@ -310,10 +362,11 @@ export const envRotate = withContract('env rotate', {
     '--prod': ['writes production'],
     '--dry-run': ['reads only'],
   },
-  json: '`{ name, deployment, dryRun, steps: [{ step, outcome, note? }], state, retiresAt? }`: the steps it took and the secret\'s new state; values never appear',
+  json: '`{ name, deployment, dryRun, steps: [{ step, outcome: "done" | "planned" | "skipped" | "manual", note? }], state, retiresAt? }`: the steps it took and the secret\'s new state; values never appear',
   exitCodes: {
     0: 'rotated, or a dry run',
     1: 'refused, or a step failed',
+    3: 'BILLING_WEBHOOK_SECRET on a provider that makes a new signing secret in its dashboard only (Stripe, Dodo, Creem): the `manual` step says how, with no value on a command line',
   },
 }, defineCommand({
   meta: { name: 'rotate', description: 'Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downtime: the new value beside the old, then the old retired' },

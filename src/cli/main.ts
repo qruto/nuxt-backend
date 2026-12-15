@@ -28,7 +28,7 @@ export const main = defineCommand({
     dev: () => import('./dev').then(module => module.dev),
     doctor: () => import('./doctor').then(module => module.doctor),
     env: () => import('./env').then(module => module.env),
-    billing: () => import('./billing').then(module => module.billing),
+    billing: () => import('./billing/command').then(module => module.billing),
     access: () => import('./access').then(module => module.access),
     email: () => import('./email').then(module => module.email),
     upgrade: () => import('./upgrade').then(module => module.upgrade),

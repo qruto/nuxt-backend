@@ -143,7 +143,7 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 - `--retire`: AUTH_SECRET: retire the old value now, not after the 30-day window (after a leak)
 - `--json`: Print the outcome as one JSON document; progress goes to stderr
 
-`--json`: `{ name, deployment, dryRun, steps: [{ step, outcome, note? }], state, retiresAt? }`: the steps it took and the secret's new state; values never appear.
+`--json`: `{ name, deployment, dryRun, steps: [{ step, outcome: "done" | "planned" | "skipped" | "manual", note? }], state, retiresAt? }`: the steps it took and the secret's new state; values never appear.
 
 ### `npx nuxt-backend deploy`
 

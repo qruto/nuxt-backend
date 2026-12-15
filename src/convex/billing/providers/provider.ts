@@ -147,6 +147,17 @@ export interface ProviderProduct {
   trialDays: number | null
 }
 
+/** A webhook endpoint as the provider holds it. */
+export interface WebhookEndpoint {
+  id: string
+  /** Off at the provider: it delivers nothing until it is turned back on. */
+  enabled: boolean
+  /** The events it is subscribed to, by the provider's own names. */
+  events: string[]
+  /** Its signing secret, where the provider reveals it on a read (Polar); `null` elsewhere. */
+  secret: string | null
+}
+
 /** One spend of the credit ledger, mirrored to a provider meter. */
 export interface UsageRecord {
   /** The ledger entry's own id: the provider dedupes by it (Polar `external_id`, Stripe `identifier`, Dodo `event_id`). */
@@ -297,7 +308,9 @@ export interface BillingProvider {
 
   /** The webhook endpoint, where the provider's API can make one: Polar, Stripe and Dodo. Absent on Creem (dashboard only). */
   readonly webhooks?: {
-    /** Create the endpoint for `url`, or subscribe the existing one to `events`. `secret` is returned only when the provider reveals it (Stripe: once, at creation). */
+    /** The endpoint at `url` (a trailing slash aside), or `null`: read, never written. What `billing sync` and `billing check` compare, and the one `env rotate` rotates. */
+    find: (url: string) => Promise<WebhookEndpoint | null>
+    /** Create the endpoint for `url`, or subscribe the existing one to `events` and turn it back on. `secret` is returned only when the provider reveals it (Stripe: once, at creation). */
     ensure: (url: string, events: readonly string[]) => Promise<{ id: string, secret: string | null }>
   }
   /** Discounts of the catalog, where `capabilities.discounts` and the API manages them. */

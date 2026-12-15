@@ -1,5 +1,5 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
-import { ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, str } from '../http.js'
+import { ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, ProviderPage } from '../provider.js'
 import type { Order, Refund, ProviderSubscription } from '../records.js'
@@ -125,6 +125,17 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
   const patchSubscription = async (operation: string, subscriptionId: string, body: Raw): Promise<ProviderSubscription> =>
     readAs(operation, readDodoSubscription(await call(operation, { method: 'PATCH', path: `subscriptions/${id(subscriptionId)}`, body })))
   const getPayment = async (operation: string, paymentId: string): Promise<Raw> => await call<Raw>(operation, { method: 'GET', path: `payments/${id(paymentId)}` }) ?? {}
+  const endpointAt = async (url: string): Promise<Raw | undefined> => {
+    const endpoints: Raw[] = []
+    let iterator: string | undefined
+    do {
+      const page = await call<Raw>('webhook endpoint list', { method: 'GET', path: 'webhooks', query: { limit: PAGE_SIZE, iterator } })
+      if (!Array.isArray(page?.data)) throw new ProviderAnswerError('dodo', 'webhook endpoint list')
+      endpoints.push(...page.data as Raw[])
+      iterator = page.done === false ? str(page.iterator) ?? undefined : undefined
+    } while (iterator)
+    return endpoints.find(endpoint => sameUrl(endpoint?.url, url))
+  }
   const getLines = (paymentId: string, currency?: string): Promise<Raw | undefined> => call<Raw | undefined>('payment line items read', { method: 'GET', path: `payments/${id(paymentId)}/line-items`, query: { currency } })
 
   /**
@@ -330,16 +341,13 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       },
     },
     webhooks: {
+      find: async (url) => {
+        const endpoint = await endpointAt(url)
+        // The secret is a read of its own on Dodo: `ensure` makes it.
+        return endpoint ? { id: readAs('webhook endpoint list', str(endpoint.id)), enabled: endpoint.disabled !== true, events: strs(endpoint.filter_types), secret: null } : null
+      },
       ensure: async (url, events) => {
-        const endpoints: Raw[] = []
-        let iterator: string | undefined
-        do {
-          const page = await call<Raw>('webhook endpoint list', { method: 'GET', path: 'webhooks', query: { limit: PAGE_SIZE, iterator } })
-          if (!Array.isArray(page?.data)) throw new ProviderAnswerError('dodo', 'webhook endpoint list')
-          endpoints.push(...page.data as Raw[])
-          iterator = page.done === false ? str(page.iterator) ?? undefined : undefined
-        } while (iterator)
-        const existing = str(endpoints.find(endpoint => endpoint?.url === url)?.id)
+        const existing = str((await endpointAt(url))?.id)
         const endpoint = existing
           ? await call<Raw>('webhook endpoint update', { method: 'PATCH', path: `webhooks/${id(existing)}`, body: { filter_types: events, disabled: false } })
           : await call<Raw>('webhook endpoint creation', { method: 'POST', path: 'webhooks', body: { url, filter_types: events, description: 'nuxt-backend' } })

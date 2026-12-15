@@ -1,6 +1,6 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
-import { ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, str } from '../http.js'
+import { ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, MANAGED_BY, type ProviderPage, type ProviderProduct } from '../provider.js'
 import type { Order, Refund, ProviderSubscription } from '../records.js'
@@ -86,6 +86,10 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
   const patchSubscription = async (operation: string, subscriptionId: string, body: Raw): Promise<ProviderSubscription> =>
     readAs(operation, polarSubscription(await call(operation, { method: 'PATCH', path: `subscriptions/${id(subscriptionId)}`, body })))
   const getOrder = async (orderId: string): Promise<Raw> => await call<Raw>('order read', { method: 'GET', path: `orders/${id(orderId)}` }) ?? {}
+  const endpointAt = async (url: string): Promise<Raw | undefined> => {
+    const endpoints = await everyPolarPage(call, { operation: 'webhook endpoint list', path: 'webhooks/endpoints', read: item => item as Raw | null })
+    return endpoints.find(endpoint => sameUrl(endpoint.url, url))
+  }
 
   const customers: BillingProvider['customers'] = {
     find: async (entity) => {
@@ -252,9 +256,13 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       },
     },
     webhooks: {
+      find: async (url) => {
+        const endpoint = await endpointAt(url)
+        // Polar reveals an endpoint's secret on every read.
+        return endpoint ? { id: readAs('webhook endpoint list', str(endpoint.id)), enabled: endpoint.enabled !== false, events: strs(endpoint.events), secret: str(endpoint.secret) } : null
+      },
       ensure: async (url, events) => {
-        const endpoints = await everyPolarPage(call, { operation: 'webhook endpoint list', path: 'webhooks/endpoints', read: item => item as Raw | null })
-        const existing = endpoints.find(endpoint => endpoint.url === url)
+        const existing = await endpointAt(url)
         const endpoint = existing
           ? await call<Raw>('webhook endpoint update', { method: 'PATCH', path: `webhooks/endpoints/${id(String(existing.id))}`, body: { events, enabled: true } })
           : await call<Raw>('webhook endpoint creation', { method: 'POST', path: 'webhooks/endpoints', body: { url, format: 'raw', events } })

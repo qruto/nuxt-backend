@@ -642,7 +642,7 @@ Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downt
 - `--retire`: AUTH_SECRET: retire the old value now, not after the 30-day window (after a leak)
 - `--json`: Print the outcome as one JSON document; progress goes to stderr
 
-`--json`: `{ name, deployment, dryRun, steps: [{ step, outcome, note? }], state, retiresAt? }`: the steps it took and the secret's new state; values never appear.
+`--json`: `{ name, deployment, dryRun, steps: [{ step, outcome: "done" | "planned" | "skipped" | "manual", note? }], state, retiresAt? }`: the steps it took and the secret's new state; values never appear.
 
 ### `npx nuxt-backend billing sync`
 
@@ -656,7 +656,17 @@ Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Po
 - `--adopt`: Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched
 - `--json`: Print the outcome as one JSON document; progress goes to stderr
 
-`--json`: { environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "would-create" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? } }.
+`--json`: { environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "updated" | "would-create" | "would-update" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? } }.
+
+### `npx nuxt-backend billing check`
+
+Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.generated.ts: doctor's billing findings, and each product, price and webhook endpoint billing sync would create, change or archive, or reports as drift. Reads only, on every provider.
+
+- `--cwd`: Project directory
+- `--prod`: Check production: its provider environment, deployment and webhook endpoint
+- `--json`: Print one JSON document: the envelope, with the check as `data`
+
+`--json`: `{ schema, ok, command, version, dryRun, deployment, data: { environment, findings, differences, webhook }, errors: [{ code, message, fix, docs }], next }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `webhook` the endpoint as the sync would leave it; a failing finding is an error under its own id, any difference one `billing-differs`, and a plan that could not be made one `billing-unplanned`.
 
 ### `npx nuxt-backend billing reset`
 

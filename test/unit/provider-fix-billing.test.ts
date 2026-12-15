@@ -55,11 +55,12 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-/** The endpoint the provider holds for the deployment, as a sync left it, then turned off after failed deliveries. */
+/** The endpoint the provider holds for the deployment, subscribed to none of the events the package reads (an older one), then turned off after failed deliveries. */
 function disabledEndpoint() {
   fake.ensureEndpoint(ENDPOINT, 'whsec_kept')
   const endpoint = Object.values(fake.state.endpoints).find(entry => entry.url === ENDPOINT)!
   endpoint.enabled = false
+  endpoint.events = []
   return endpoint
 }
 

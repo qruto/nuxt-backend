@@ -1,3 +1,4 @@
+import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../../src/convex/billing/catalog'
 import { catalogRoutes } from './api-catalog'
 import { commerceRoutes } from './api-commerce'
 import { customerRoutes } from './api-customers'
@@ -116,7 +117,8 @@ export function createPolarFake(options: FakeOptions) {
     if (found) Object.assign(found, { secret, enabled: true })
     else {
       const id = newId()
-      const endpoint: EndpointRecord = { id, url, secret, format: 'raw', events: [], enabled: true, createdAt: now() }
+      // As `billing sync` leaves it: subscribed to the events the package reads, and here to every one the fake sends.
+      const endpoint: EndpointRecord = { id, url, secret, format: 'raw', events: [...new Set([...BILLING_WEBHOOK_PROVISION_EVENTS, ...Object.keys(EVENT_DATA)])], enabled: true, createdAt: now() }
       state.endpoints[id] = endpoint
     }
   }
