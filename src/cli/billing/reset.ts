@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runConvex } from '../../convex-cli'
 import { freePlanOf } from '../../convex/billing/catalog'
-import type { BackendEnvironment } from '../../convex/core/environment'
+import type { Stage } from '../../convex/core/environment'
 import { deployKeyType, deploymentBackendEnvironment } from '../../env-push'
 import { readEnvFiles } from '../../deployment'
 import type { BillingSyncCommandOptions, BillingSyncDeps, BillingSyncReport, BillingSyncRun } from '../billing'
@@ -40,7 +40,7 @@ export interface BillingResetDeps {
   /** `billing sync` as data: the reset runs it for the sandbox. */
   sync: (rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps) => Promise<BillingSyncRun>
   /** Reads the `BACKEND_ENVIRONMENT` of the deployment the Convex CLI will write: `null` when unset or unreadable. */
-  readEnvironment?: (rootDir: string) => Promise<BackendEnvironment | null>
+  readEnvironment?: (rootDir: string) => Promise<Stage | null>
   /** Plan the sync, and clear and queue nothing. */
   dryRun?: boolean
   print?: (line: string) => void
@@ -51,7 +51,7 @@ export interface BillingResetDeps {
  * a dev one (the Convex CLI follows it whatever the flags say), or a
  * deployment that bills in production. Null when it may.
  */
-function resetRefusal(keyType: string | null, environment: BackendEnvironment | null): string | null {
+function resetRefusal(keyType: string | null, environment: Stage | null): string | null {
   if (keyType !== null && keyType !== 'dev') {
     return `CONVEX_DEPLOY_KEY is a ${keyType} deploy key, and the Convex CLI follows it whatever the flags say, so the reset would clear the billing data of the deployment that key selects. It clears a dev deployment only: unset the key to reset the one CONVEX_DEPLOYMENT names in .env.local.`
   }

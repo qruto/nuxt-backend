@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
-import { type LiveAnnouncement, useAnnouncements } from '../../email/composables/use-announcements'
+import { type Announcement, useAnnouncements } from '../../email/composables/use-announcements'
 import { useLabels } from '../../core/composables/use-labels'
 import { focusDropped, holdsFocus, returnFocus } from '../../core/utils/focus-return'
 import { useShownFirst } from '../utils/shown-first'
@@ -60,7 +60,7 @@ const context = computed<AnnouncementNoticeContext>(() => ({
   dismiss,
   isPending: notices.isPending.value,
 }))
-const linkOf = (announcement: LiveAnnouncement) => notices.linkOf(announcement)
+const linkOf = (announcement: Announcement) => notices.linkOf(announcement)
 </script>
 
 <template>

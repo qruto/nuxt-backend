@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cronJobs, defineSchema, defineTable, internalMutationGeneric, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
-import { defineBackendTestApp } from 'nuxt-backend/test'
+import { backendTest } from 'nuxt-backend/test'
 import { defineRetention, scheduleRetention } from '../../src/convex/core/retention'
 import { DAY } from 'nuxt-backend/server'
 
@@ -60,7 +60,7 @@ const pruneStubborn = defineRetention(internalMutationGeneric, {
   },
 })
 
-const testApp = defineBackendTestApp(schema, {
+const testApp = backendTest(schema, {
   './_generated/api.js': () => Promise.resolve({}),
   './retention.js': () => Promise.resolve({ pruneDrafts, pruneExpired, pruneOld, pruneStubborn }),
 })

@@ -1,7 +1,7 @@
-import type { EmailMessage, EmailRenderContext, NoticeReceivedEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 
 /** The `noticeReceived` email: the receipt of a notice sent through the public form (DSA Art. 16(4)), and the 48-hour promise of an intimate-image removal request. */
-export function noticeReceived({ email, url, intimate }: NoticeReceivedEmailData, context: EmailRenderContext): EmailMessage {
+export function noticeReceived({ email, url, intimate }: EmailData<'noticeReceived'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const intro = url ? t('email.noticeReceived.intro', { url }) : t('email.noticeReceived.introUnlinked')
   const next = t(intimate ? 'email.noticeReceived.intimate' : 'email.noticeReceived.next')

@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import { adapterCatalogIds, adapterFailure, adapterOf, applyLifecycleChange, benefitsOf, catalogProductOf, catalogProductRows, localPlanProductId } from '../../src/convex/billing/adapter'
 import type { BillingProvider } from '../../src/convex/billing/providers/provider'
 import type { ProviderSubscription } from '../../src/convex/billing/providers/records'
-import { ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import { consentFromMetadata, consentMetadata, recordDigitalContentConsent } from '../../src/convex/billing/providers/consent'
 import { getBackendError } from '#hub/errors'
 
@@ -12,7 +12,7 @@ import { getBackendError } from '#hub/errors'
 // the refusals at the package boundary. The end-to-end flows run in
 // test/convex-component/commerce-suite.ts, on Dodo and Creem.
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   currency: 'usd',
   meters: { credits: {}, renders: { aggregation: 'count' } },
   plans: {
@@ -84,9 +84,9 @@ describe('the product rows adapter mode writes for pricing, features and quotas'
 
 describe('an adapter at the package boundary', () => {
   test('refuses a call the provider has no API for with its hint, a refused request as worth a retry', () => {
-    const unsupported = getBackendError(adapterFailure(new ProviderUnsupportedError('creem', 'refund an order', 'refund it in the dashboard.'), 'refund'))
+    const unsupported = getBackendError(adapterFailure(new BillingUnsupportedError('creem', 'refund an order', 'refund it in the dashboard.'), 'refund'))
     expect(unsupported).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_unsupported' } })
-    expect(getBackendError(adapterFailure(new ProviderHttpError('stripe', 'checkout', 500), 'checkout'))?.data).toMatchObject({ reason: 'provider_refused' })
+    expect(getBackendError(adapterFailure(new BillingHttpError('stripe', 'checkout', 500), 'checkout'))?.data).toMatchObject({ reason: 'provider_refused' })
     const own = new Error('own')
     expect(adapterFailure(own, 'x')).toBe(own)
     expect(adapterFailure('text', 'x').message).toBe('text')
@@ -188,7 +188,7 @@ describe('a lifecycle change through the adapter', () => {
   })
 
   test('reads a provider\'s final refusal of a discount as the caller\'s input', () => {
-    const refused = getBackendError(adapterFailure(new ProviderHttpError('polar', 'discount change', 422), 'discount change'))
+    const refused = getBackendError(adapterFailure(new BillingHttpError('polar', 'discount change', 422), 'discount change'))
     expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'discount' } })
   })
 })

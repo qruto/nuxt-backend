@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { BillingApi, CampaignAttribution } from '../composables/use-billing'
+import type { BillingApi, Campaign } from '../composables/use-billing'
 import type { CatalogInterval } from '../../../convex/billing/catalog.js'
 import { useBillingCheckoutLink } from '../composables/use-billing-links'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -47,7 +47,7 @@ const props = withDefaults(defineProps<{
   /** A public promotion of the catalog, by its key. */
   discount?: string
   /** Campaign attribution, stored as `utm_*` metadata. */
-  utm?: CampaignAttribution
+  utm?: Campaign
   /** Where the buyer lands afterwards, on the site's own origin. Defaults to the current page. */
   successUrl?: string
   /**

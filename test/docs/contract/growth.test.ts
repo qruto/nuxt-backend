@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../../src/contract'
 import { SENSITIVE_ACTIONS } from '../../../src/convex/core/sensitive-actions'
-import { BACKEND_FLAG_KEYS, FLAG_TARGETS_MAX, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../../src/convex/flags/rules'
+import { BACKEND_FLAG_KEYS, MAX_FLAG_TARGETS, PAUSE_FLAGS, ROLLOUT_BUCKETS } from '../../../src/convex/flags/rules'
 import { contentFile, read } from '../helpers'
 
 // The docs contract (shared.ts says what it holds) for growth: the flags
@@ -24,7 +24,7 @@ describe('the flags page', () => {
   })
 
   it('states the limits the code holds a target list and a rollout to', () => {
-    expect(page).toContain(`Each list holds at most ${FLAG_TARGETS_MAX} entries`)
+    expect(page).toContain(`Each list holds at most ${MAX_FLAG_TARGETS} entries`)
     expect(page).toContain(`from 0 to ${(ROLLOUT_BUCKETS - 1).toLocaleString('en-US')}`)
   })
 

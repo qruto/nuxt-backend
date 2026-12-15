@@ -4,8 +4,8 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
-import type { ReferralPreview } from '../../src/convex/billing/referrals/index'
-import { createBackendMock, resetBackendMock, type BackendMock, unawaited } from 'nuxt-backend/test-utils'
+import type { ReferralPreview } from '#hub/referrals'
+import { mockBackend, resetBackendMock, type MockBackend, unawaited } from 'nuxt-backend/test-utils'
 import type { UseReferralInviteOptions, UseReferralInviteReturn } from '../../src/runtime/billing/composables/use-referral-invite'
 import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { registerComponents } from '../helpers/register-components'
@@ -47,8 +47,8 @@ afterEach(() => resetBackendMock())
 const PREVIEW: ReferralPreview = { inviter: 'Ada', program: { referred: { kind: 'discount', name: '20% off' }, referrer: { kind: 'months', months: 1 }, holdDays: 30, caps: { perReferrer: null, perMonth: null } } }
 
 /** The backend of a public app (the phase read) with this link's preview. */
-function backendWith(preview: ReferralPreview | null = PREVIEW, user?: Record<string, unknown>): BackendMock {
-  const backend = createBackendMock({ ...(user ? { user } : {}), queries: { 'backend:getAccessPhase': { phase: 'public' }, 'backend:getReferralPreview': (args: { code: string }) => (args.code === 'ADA123' ? preview : null) } })
+function backendWith(preview: ReferralPreview | null = PREVIEW, user?: Record<string, unknown>): MockBackend {
+  const backend = mockBackend({ ...(user ? { user } : {}), queries: { 'backend:getAccessPhase': { phase: 'public' }, 'backend:getReferralPreview': (args: { code: string }) => (args.code === 'ADA123' ? preview : null) } })
   backend.stub('backend:claimReferral', () => ({ claimed: true }))
   return backend
 }
@@ -94,7 +94,7 @@ const state = (wrapper: VueWrapper) => part(wrapper, 'landing').attributes('data
 
 describe('the referral link\'s page', () => {
   it('checks the link first, as a busy status', async () => {
-    const backend = createBackendMock({ queries: { 'backend:getAccessPhase': { phase: 'public' } } })
+    const backend = mockBackend({ queries: { 'backend:getAccessPhase': { phase: 'public' } } })
     const wrapper = await landing()
     expect(state(wrapper)).toBe('checking')
     expect(part(wrapper, 'landing').attributes('aria-busy')).toBe('true')
@@ -290,7 +290,7 @@ describe('the referral link\'s page', () => {
   })
 
   it('reads another backend through `api`', async () => {
-    const backend = createBackendMock({ queries: { 'partners:getReferralPreview': () => PREVIEW } })
+    const backend = mockBackend({ queries: { 'partners:getReferralPreview': () => PREVIEW } })
     const invite = await withInvite({ api: { getReferralPreview: makeFunctionReference<'query'>('partners:getReferralPreview') } as never })
     expect(invite.preview.value).toEqual(PREVIEW)
     expect(backend.callsTo('backend:getReferralPreview')).toEqual([])

@@ -61,27 +61,27 @@
     "measured": {
       "start": {
         "pages": 22,
-        "words": 42845
+        "words": 42816
       },
       "services": {
         "pages": 9,
-        "words": 15520
+        "words": 15618
       },
       "develop": {
-        "pages": 22,
-        "words": 21916
+        "pages": 21,
+        "words": 21278
       },
       "build": {
-        "pages": 126,
-        "words": 210593
+        "pages": 124,
+        "words": 209640
       },
       "ship": {
         "pages": 38,
-        "words": 90395
+        "words": 96334
       },
       "reference": {
-        "pages": 95,
-        "words": 353161
+        "pages": 88,
+        "words": 279370
       }
     },
     "ceiling": {
@@ -91,23 +91,23 @@
       },
       "services": {
         "pages": 10,
-        "words": 16300
+        "words": 16400
       },
       "develop": {
-        "pages": 24,
-        "words": 23100
+        "pages": 23,
+        "words": 22400
       },
       "build": {
-        "pages": 133,
-        "words": 222000
+        "pages": 131,
+        "words": 221000
       },
       "ship": {
         "pages": 40,
-        "words": 95000
+        "words": 102000
       },
       "reference": {
-        "pages": 100,
-        "words": 371000
+        "pages": 93,
+        "words": 294000
       }
     }
   },

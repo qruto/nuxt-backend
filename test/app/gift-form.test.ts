@@ -4,8 +4,8 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { clearNuxtData, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
-import type { PricedPlan, Pricing } from '#hub/billing-records'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import type { Plan, Pricing } from '#hub/billing-records'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { useGiftForm, type UseGiftFormReturn } from '../../src/runtime/billing/composables/use-gift-form'
 import { registerComponents } from '../helpers/register-components'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
@@ -31,7 +31,7 @@ beforeEach(() => {
 })
 
 const length = (months: number, amount: number) => ({ months, amount, currency: 'usd', monthly: amount / months })
-const PRO: PricedPlan = {
+const PRO: Plan = {
   key: 'pro',
   name: 'Pro',
   description: null,
@@ -56,8 +56,8 @@ const PRICING: Pricing = {
   currencies: ['usd'],
 }
 
-function backend(signedIn = true): BackendMock {
-  const mock = createBackendMock({ ...(signedIn ? { user: {} } : {}), queries: { 'backend:getPricing': PRICING, 'backend:listGifts': [] } })
+function backend(signedIn = true): MockBackend {
+  const mock = mockBackend({ ...(signedIn ? { user: {} } : {}), queries: { 'backend:getPricing': PRICING, 'backend:listGifts': [] } })
   mock.stub('backend:createGiftCheckout', () => ({ url: 'https://checkout.example.com/gift' }))
   return mock
 }

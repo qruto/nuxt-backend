@@ -75,11 +75,10 @@ Nitro auto-imports, in server code: `backendAuth`.
 | `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
 | `IMPERSONATION_SESSION_SECONDS` | How long a session an administrator opens by impersonating an account lasts, in seconds: thirty minutes, the longest the package allows. |
 | `APIError` | Re-exported from `better-auth/api`. |
-| `storesLastSignInCookie()` | Whether the browser that signs in allowed the `preferences` purpose of optional storage: its choice rides in a first-party cookie of the consent manager (`backend.storage`), which the request carries. |
 | `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDataSourceKey`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportPart`, `AccountExportStatus`, `AccountReadCtx`, `AccountWriteCtx`, `ConsentDeclaration`, `ConsentDeclarations`, `ConsentsView`, `ConsentTerms`, `ConsentView`, `ErasureAction`, `ErasureKey`, `OnboardingState`, `StorageChoice`, `StoragePurpose`, `AdminInvitation`, `AdminMembership`, `AdminSession`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspaceMember`, `AdminWorkspacePage`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookReplay`, `WebhookService`, `AdminPluginOptions`, `AuthCreatedUser`, `AuthDeletedUser`, `AuthMutationCtx`, `AuthRateLimitName`, `BackendPaths`, `CanSignIn`, `CanSignInInput`, `CanSignInPurpose`, `CanSignInVerdict`, `DeviceSession`, `OnUserCreated`, `OnUserDeleted`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceInviteInput`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `SensitiveLimit`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `AuthCreatedUser`, `AuthDeletedUser`, `Session`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/auth.config`
 
@@ -88,15 +87,16 @@ Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDa
 | `defineAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.pages.auth`). |
 | `default` | The default export. |
 
-Types: `BackendPaths`, `AuthConfigOptions`.
+Types: `AuthConfigOptions`.
 
 ### `nuxt-backend/access`
 
 | Export | What it is |
 |---|---|
 | `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
+| `MAX_MAINTENANCE_MESSAGE` | The longest maintenance message, in characters. |
 
-Types: `Access`, `AccessAdmission`, `AccessApi`, `AccessConsole`, `AccessCtx`, `AccessInvite`, `AccessMemberTicket`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `AccessWriteCtx`, `AdmitResult`, `InviteKind`, `InviteStatus`, `MemberTicket`, `MemberTickets`, `MemberTicketsApi`, `MemberTicketsOptions`, `Waitlist`, `WaitlistApi`, `WaitlistBoostOptions`, `WaitlistBoostRule`, `WaitlistCaps`, `WaitlistConsole`, `WaitlistEntryRow`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistQuestions`, `WaitlistRule`, `WaitlistStatus`, `WaitlistStatusView`, `WaitlistWaveStanding`, `PausableService`, `AccessOptions`.
+Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `WaitlistStatusView`, `PausableService`, `AccessOptions`.
 
 ### `nuxt-backend/events`
 
@@ -106,7 +106,7 @@ Types: `Access`, `AccessAdmission`, `AccessApi`, `AccessConsole`, `AccessCtx`, `
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it happened (epoch ms). |
 
-Types: `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, `FunnelStep`, `PersonStep`, `Activation`, `ActivationScope`, `ActivationTask`, `ActivationTaskView`, `ActivationView`, `AppEventType`, `AuditCtx`, `AuditEntry`, `AuditPage`, `AuditParty`, `BackendEventActor`, `BackendEventData`, `BackendEventDefinition`, `BackendEventInput`, `BackendEventType`, `CampaignTouch`, `EventChannel`, `EventDataValue`, `EventDeliveries`, `EventFieldsOf`, `EventFieldType`, `EventFieldValue`, `EventReader`, `EventScope`, `RecordedBackendEvent`, `SourceView`, `AuditOptions`.
+Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `ActivationView`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `AuditOptions`.
 
 ## CLI
 
@@ -167,6 +167,6 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
 - auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
-- audit: `listActivity`, `listWorkspaceActivity`, `listAllActivity`, `getActivation`, `dismissActivation`
-- account: `exportAccountData`, `getAccountExport`, `eraseAccountData`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
-- admin: `listUsers`, `getUser`, `listWorkspaces`, `getWorkspace`
+- audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`
+- account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
+- admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`

@@ -38,7 +38,7 @@ runtime, the CLI's doctor and the docs read it from.
 
 ***
 
-### CancelFlowState
+### CancelFlow
 
 What `getCancelFlow` reads before the cancel flow asks its question: the
 reasons whose save offer could stand for the subscription now, and
@@ -56,7 +56,7 @@ none configured: "Continue" would then cancel at once, so the flow says
 
 ***
 
-### WithdrawalPeriod
+### Withdrawal
 
 A purchase and its withdrawal period, as `getWithdrawal` reads it: what `<WithdrawalButton>` shows until `endsAt`.
 
@@ -83,7 +83,7 @@ its plan by catalog key, times in epoch ms. Built from the
 | ------ | ------ | ------ |
 | <a id="id"></a> `id` | `string` | The provider's subscription id: what a lifecycle call's `subscriptionId` names. A plan pass reads as `pass:<giftId>`. |
 | <a id="plan-1"></a> `plan` | `string` | The plan's catalog key. A product the catalog no longer names reads as its provider product id. |
-| <a id="interval"></a> `interval` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) \| `null` | The interval its price bills at; `null` for a product the catalog does not name. |
+| <a id="interval"></a> `interval` | \| [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) \| `null` | The interval its price bills at; `null` for a product the catalog does not name. |
 | <a id="status"></a> `status` | [`SubscriptionStatus`](#subscriptionstatus) | `ended` is final. |
 | <a id="cancelatperiodend"></a> `cancelAtPeriodEnd` | `boolean` | It ends at the period's end instead of renewing. |
 | <a id="startedat-1"></a> `startedAt` | `number` | When it started, epoch ms. |
@@ -110,7 +110,7 @@ can. `null` from `getBilling` for a caller who may not read it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="provider"></a> `provider` | [`BillingProviderName`](/docs/reference/api/billing#billingprovidername-3) | - |
+| <a id="provider"></a> `provider` | [`BillingProviderName`](/docs/reference/api/billing#billingprovidername) | - |
 | <a id="capabilities"></a> `capabilities` | [`BillingCapabilities`](#billingcapabilities) | What the provider can do: a pause or a refund shows only where it can. |
 | <a id="canmanage"></a> `canManage` | `boolean` | The caller may buy and manage the billing: check out, change, cancel, pause or resume the plan, open the portal. |
 | <a id="saveoffers"></a> `saveOffers` | `boolean` | The cancel flow has a save offer for some reason. |
@@ -120,7 +120,26 @@ can. `null` from `getBilling` for a caller who may not read it.
 | <a id="subscriptions"></a> `subscriptions` | [`Subscription`](#subscription)[] | Every live subscription: more than one only with `multipleSubscriptions`. |
 | <a id="pass-1"></a> `pass` | [`PlanPass`](/docs/reference/api/billing#planpass) \| `null` | The plan pass the entity holds, `null` for none. |
 | <a id="credits"></a> `credits` | [`CreditBalance`](/docs/reference/api/billing#creditbalance)[] | - |
-| <a id="checkout"></a> `checkout` | [`OpenCheckout`](/docs/reference/api/billing#opencheckout) \| `null` | The newest checkout the caller opened and can still pay through, as a second `createCheckout` would return it. `null` for none, and always for a member who does not manage the billing, another manager, or an administrator visiting the account: its link is a way to pay. |
+| <a id="checkout"></a> `checkout` | \| [`OpenCheckout`](/docs/reference/api/billing#opencheckout) \| `null` | The newest checkout the caller opened and can still pay through, as a second `createCheckout` would return it. `null` for none, and always for a member who does not manage the billing, another manager, or an administrator visiting the account: its link is a way to pay. |
+
+***
+
+### Campaign
+
+The UTM parameters a campaign link carries, as `useCampaign` reads them. A
+first touch is counted under them; a checkout stores them on the order or
+the subscription as `utm_source`, `utm_medium`, … metadata, each value
+trimmed and cut to 100 characters.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="source"></a> `source?` | `string` |
+| <a id="medium"></a> `medium?` | `string` |
+| <a id="campaign-1"></a> `campaign?` | `string` |
+| <a id="term"></a> `term?` | `string` |
+| <a id="content"></a> `content?` | `string` |
 
 ***
 
@@ -170,7 +189,7 @@ deliberately absent: this package does not do per-seat billing.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="plan-4"></a> `plan` | `string` | The plan the subscription switches to, by its catalog key. |
-| <a id="interval-2"></a> `interval` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) \| `null` | The interval of the price it moves to; `null` for a product the catalog no longer names. |
+| <a id="interval-2"></a> `interval` | \| [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) \| `null` | The interval of the price it moves to; `null` for a product the catalog no longer names. |
 | <a id="appliesat"></a> `appliesAt` | `Date` | When the change takes effect. |
 
 ***
@@ -211,8 +230,8 @@ Feature-gating state for the current user, as returned by `getFeatures`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="plans"></a> `plans` | `string`[] | Active product ids the user is subscribed to. |
-| <a id="benefits"></a> `benefits` | [`EntitlementBenefit`](/docs/reference/api/billing#entitlementbenefit)[] | Granted benefits. |
-| <a id="quotas"></a> `quotas?` | `Record`\<`string`, [`QuotaUsage`](/docs/reference/api/use-features#quotausage)\> | Every quota the catalog declares or a grant names, by key. Absent from a backend older than plan quotas. Experimental. |
+| <a id="benefits"></a> `benefits` | `EntitlementBenefit`[] | Granted benefits. |
+| <a id="quotas"></a> `quotas?` | `Record`\<`string`, [`Quota`](/docs/reference/api/use-features#quota)\> | Every quota the catalog declares or a grant names, by key. Absent from a backend older than plan quotas. Experimental. |
 
 ***
 
@@ -224,7 +243,7 @@ Prepaid credit balances for the current user, as returned by `getCredits`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="meters-1"></a> `meters` | ([`EntitlementMeter`](/docs/reference/api/billing#entitlementmeter) & \{ `name?`: `string`; \})[] | Each meter's balance, with the friendly name the catalog gives it (`meters.<key>`) when it has one. |
+| <a id="meters-1"></a> `meters` | (`EntitlementMeter` & \{ `name?`: `string`; \})[] | Each meter's balance, with the friendly name the catalog gives it (`meters.<key>`) when it has one. |
 
 ***
 
@@ -243,24 +262,6 @@ takes one (`capabilities.prefillName`: Polar and Dodo).
 
 ***
 
-### CampaignAttribution
-
-Campaign attribution, as a campaign link's UTM parameters: stored on the
-order or subscription as `utm_*` metadata, each value cut to 100
-characters.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="source"></a> `source?` | `string` |
-| <a id="medium"></a> `medium?` | `string` |
-| <a id="campaign"></a> `campaign?` | `string` |
-| <a id="term"></a> `term?` | `string` |
-| <a id="content"></a> `content?` | `string` |
-
-***
-
 ### BillingApi
 
 The billing functions, which `backend/backend.ts` deploys once `defineBackend` has the `billing` key.
@@ -275,11 +276,11 @@ pass `options.api` to override.
 | <a id="getpricing"></a> `getPricing?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](/docs/reference/api/use-pricing#pricing)\> |
 | <a id="createcheckout-3"></a> `createCheckout?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`CheckoutArgs`](#checkoutargs), \{ `url`: `string`; \}\> |
 | <a id="createportal"></a> `createPortal?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `returnUrl?`: `string`; \}, \{ `url`: `string`; \}\> |
-| <a id="changeplan"></a> `changePlan?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `plan`: `string`; `interval?`: [`CatalogInterval`](/docs/reference/api/billing#cataloginterval); `proration?`: [`ClientProrationBehavior`](#clientprorationbehavior); \}, `null`\> |
-| <a id="cancelsubscription"></a> `cancelSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `atPeriodEnd?`: `boolean`; `reason?`: [`CancellationReason`](#cancellationreason); `comment?`: `string`; `offer?`: `false`; \}, [`CancelOutcome`](#canceloutcome) \| `null`\> |
-| <a id="getcancelflow"></a> `getCancelFlow?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `subscriptionId?`: `string`; \}, [`CancelFlowState`](#cancelflowstate) \| `null`\> |
+| <a id="changeplan"></a> `changePlan?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `plan`: `string`; `interval?`: [`CatalogInterval`](/docs/reference/api/billing#cataloginterval); `proration?`: `ClientProrationBehavior`; \}, `null`\> |
+| <a id="cancelsubscription"></a> `cancelSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; `atPeriodEnd?`: `boolean`; `reason?`: [`CancellationReason`](/docs/reference/api/billing#cancellationreason); `comment?`: `string`; `offer?`: `false`; \}, [`CancelOutcome`](#canceloutcome) \| `null`\> |
+| <a id="getcancelflow"></a> `getCancelFlow?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `subscriptionId?`: `string`; \}, [`CancelFlow`](#cancelflow) \| `null`\> |
 | <a id="acceptsaveoffer"></a> `acceptSaveOffer?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `offerId`: `string`; \}, `null`\> |
-| <a id="getwithdrawal"></a> `getWithdrawal?` | `Query`\< \| \{ `period`: [`WithdrawalPeriod`](#withdrawalperiod) \| `null`; \} \| `null`\> |
+| <a id="getwithdrawal"></a> `getWithdrawal?` | `Query`\< \| \{ `period`: [`Withdrawal`](#withdrawal) \| `null`; \} \| `null`\> |
 | <a id="withdraw"></a> `withdraw?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, \{ `withdrawnAt`: `number`; \}\> |
 | <a id="uncancelsubscription"></a> `uncancelSubscription?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> |
 | <a id="cancelplanchange"></a> `cancelPlanChange?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `subscriptionId?`: `string`; \}, `null`\> |
@@ -387,7 +388,7 @@ see `billing.checkout`.
 | <a id="allowdiscountcodes-1"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). |
 | <a id="discountcode-1"></a> `discountCode?` | `string` | A discount code to apply up front — a campaign link's, say. The provider checks it like one the customer typed; one it refuses rejects the checkout as `invalid_input` (`discountCode`). |
 | <a id="discount-1"></a> `discount?` | `string` | A public promotion of the catalog to apply, by its key (`'launch'`): a discount with a code, for a product it applies to. Any other key, or one the provider no longer redeems (ended, used up), rejects the checkout as `invalid_input` (`discount`): check out again without it to sell at the regular price. Not beside `discountCode`. |
-| <a id="utm-1"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution (a campaign link's UTM parameters), stored as `utm_*` metadata. |
+| <a id="utm-1"></a> `utm?` | [`Campaign`](#campaign) | Campaign attribution (a campaign link's UTM parameters), stored as `utm_*` metadata. |
 | <a id="emailoptout"></a> `emailOptOut?` | `boolean` | The EU soft opt-in's box, where your checkout shows one (`useBilling().softOptIn`): `true` when the person ticked "Don't email me", `false` when they left it. Omit it where no box shows: the paid order then joins no topic. |
 
 ***
@@ -436,7 +437,7 @@ Per-call options for [UseBillingReturn.changePlan](#changeplan-1).
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
 | <a id="subscriptionid-5"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-4) |
-| <a id="proration-1"></a> `proration?` | [`ClientProrationBehavior`](#clientprorationbehavior) | How to settle the mid-period difference. Defaults to the provider setting. Client-selectable behaviours only — see [ClientProrationBehavior](#clientprorationbehavior). | - |
+| <a id="proration-1"></a> `proration?` | `ClientProrationBehavior` | How to settle the mid-period difference. Defaults to the provider setting. Client-selectable behaviours only — see `Proration` in `nuxt-backend/billing` has the server's own too. | - |
 
 ***
 
@@ -454,7 +455,7 @@ Per-call options for [UseBillingReturn.cancel](#cancel).
 | ------ | ------ | ------ | ------ |
 | <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-4) |
 | <a id="atperiodend"></a> `atPeriodEnd?` | `boolean` | Keep access until the period the customer paid for ends (default `true`). `false` revokes immediately — no refund is implied either way. | - |
-| <a id="reason"></a> `reason?` | [`CancellationReason`](#cancellationreason) | Churn reason, recorded on the subscription for the provider's analytics. | - |
+| <a id="reason"></a> `reason?` | [`CancellationReason`](/docs/reference/api/billing#cancellationreason) | Churn reason, recorded on the subscription for the provider's analytics. | - |
 | <a id="comment"></a> `comment?` | `string` | The customer's own words. Visible to them in the provider's portal. | - |
 | <a id="offer"></a> `offer?` | `false` | `false` cancels now, past the save offer the reason may have (`billing.lifecycle.saveOffers`): "Cancel my plan" on the offer's screen. | - |
 
@@ -843,42 +844,8 @@ history: its `externalId` as `id`, its name and its `units`.
 | `timestamp` | `string` | ISO timestamp of the event. |
 | `name` | `string` | The spend's name (the meter's event name). |
 | `units?` | `number` | - |
-| `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What the meter counts, beside `units` when the catalog names its unit. |
+| `unit?` | `MeterUnit` | What the meter counts, beside `units` when the catalog names its unit. |
 | `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | - |
-
-***
-
-### ClientProrationBehavior
-
-```ts
-type ClientProrationBehavior = "invoice" | "prorate";
-```
-
-The subset of the provider's proration behaviours a **client** may choose
-(`ProrationBehavior` in `nuxt-backend/billing` has all four). Both switch
-at once: `invoice` charges or credits the difference now, `prorate` on
-the next invoice. `next_period` schedules the switch for the period's
-end and `reset` charges the new plan in full and restarts the cycle, so
-they stay server-side — pass them from your own Convex action via
-`billing.updateSubscription(ctx, …)`, or make one the organization's default.
-
-***
-
-### CancellationReason
-
-```ts
-type CancellationReason = 
-  | "customer_service"
-  | "low_quality"
-  | "missing_features"
-  | "switched_service"
-  | "too_complex"
-  | "too_expensive"
-  | "unused"
-  | "other";
-```
-
-The provider's churn-reason enum, recorded with a cancellation.
 
 ***
 
@@ -910,7 +877,7 @@ type CheckoutArgs = {
   discountCode?: string;
   discount?: string;
   customerIpAddress?: string;
-  utm?: CampaignAttribution;
+  utm?: Campaign;
 };
 ```
 
@@ -937,7 +904,7 @@ own, and a discount by id is the server's to apply.
 | <a id="discountcode"></a> `discountCode?` | `string` | A discount code to apply up front (a campaign link's), checked by the provider. |
 | <a id="discount"></a> `discount?` | `string` | A public promotion of the catalog, by its key. |
 | <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, a location hint for Polar alone (country and currency, which the buyer can change): read from `/api/backend/visitor-ip`. |
-| <a id="utm"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution, stored as `utm_*` metadata. |
+| <a id="utm"></a> `utm?` | [`Campaign`](#campaign) | Campaign attribution, stored as `utm_*` metadata. |
 
 ***
 

@@ -45,20 +45,20 @@ function hasCapability(config: Record<string, unknown>, name: 'jobs' | 'reports'
 export const ADMIN_TABS: readonly AdminTab[] = [
   { key: 'users', order: 10, component: 'AdminUsers' },
   { key: 'workspaces', order: 20, component: 'AdminWorkspaces' },
-  // The whole activity trail, for administrators (`listAllActivity`).
+  // The whole activity trail, for administrators (`listAdminActivity`).
   { key: 'activity', order: 30, component: 'AuditLog', props: { scope: 'all' } },
-  // Reported content, notices and appeals, once `defineBackend({ admin: { reports } })` is set (`getReports`, `decideReport`, …).
+  // Reported content, notices and appeals, once `defineBackend({ admin: { reports } })` is set (`getAdminReports`, `decideReport`, …).
   { key: 'reports', order: 40, panel: () => import('./AdminReports.vue'), when: config => hasCapability(config, 'reports') },
-  // The kill switches and the app's feature flags (`listFlags`, `setFlag`).
+  // The kill switches and the app's feature flags (`listAdminFlags`, `setFlag`).
   { key: 'flags', order: 50, panel: () => import('./AdminFlags.vue') },
-  // The launch phase, invite codes, access links and invitations by address (`getAccessConsole`, …).
+  // The launch phase, invite codes, access links and invitations by address (`getAdminAccess`, …).
   { key: 'access', order: 60, panel: () => import('./AdminAccess.vue'), needs: 'access' },
-  // The waiting people, admitted in waves (`getWaitlistConsole`, `admitWaitlist`, …).
+  // The waiting people, admitted in waves (`getAdminWaitlist`, `admitWaitlist`, …).
   { key: 'waitlist', order: 70, panel: () => import('./AdminWaitlist.vue'), needs: 'waitlist' },
-  // The notices everyone signed in sees, and the emails that go with them (`getAnnouncementsConsole`, `publishAnnouncement`, …).
+  // The notices everyone signed in sees, and the emails that go with them (`getAdminAnnouncements`, `publishAnnouncement`, …).
   { key: 'announcements', order: 80, panel: () => import('./AdminAnnouncements.vue'), needs: 'email' },
-  // What people sent through the contact form and by email (`getInboxConsole`, `replyToInbox`).
-  { key: 'inbox', order: 90, panel: () => import('./AdminInbox.vue'), needs: 'email', has: 'getInboxConsole' },
+  // What people sent through the contact form and by email (`getAdminInbox`, `replyToInbox`).
+  { key: 'inbox', order: 90, panel: () => import('./AdminInbox.vue'), needs: 'email', has: 'getAdminInbox' },
   // The referral program's totals, top referrers and flagged queue (`getAdminReferrals`, `resolveReferral`).
   { key: 'referrals', order: 100, panel: () => import('./AdminReferrals.vue'), needs: 'referrals' },
   // The billing lifecycle's records: save offers, withdrawals and renewal consent proofs (`getAdminBilling`).
@@ -66,15 +66,15 @@ export const ADMIN_TABS: readonly AdminTab[] = [
   // The job queue, once backend/jobs.ts defines one (`getQueue`, `listJobs`, `setQueue`, the dead letters).
   { key: 'queue', order: 120, panel: () => import('./AdminQueue.vue'), when: config => hasCapability(config, 'jobs') },
   // What each person's AI calls cost, once the `ai` key is set.
-  { key: 'costs', order: 130, panel: () => import('./AdminCosts.vue'), needs: 'ai', has: 'getCosts' },
+  { key: 'costs', order: 130, panel: () => import('./AdminCosts.vue'), needs: 'ai', has: 'getAdminCosts' },
   // Revenue and usage from the billing provider, and the growth funnel: each view once the domain it reads is on.
   { key: 'analytics', order: 140, panel: () => import('./AdminAnalytics.vue'), anyOf: ANALYTICS_VIEWS },
   // What the safety classifier flagged, once the `ai` key is set.
-  { key: 'moderation', order: 145, panel: () => import('./AdminModeration.vue'), needs: 'ai', has: 'listModerationFlags' },
+  { key: 'moderation', order: 145, panel: () => import('./AdminModeration.vue'), needs: 'ai', has: 'listAdminModerationFlags' },
   // The webhook delivery log of both providers, with a replay per delivery.
   { key: 'webhooks', order: 150, panel: () => import('./AdminWebhooks.vue'), needs: 'webhooks' },
   // The addresses the email provider stopped delivering to, lifted one by one.
-  { key: 'suppressions', order: 160, panel: () => import('./AdminSuppressions.vue'), needs: 'email', has: 'getSuppressions' },
+  { key: 'suppressions', order: 160, panel: () => import('./AdminSuppressions.vue'), needs: 'email', has: 'listAdminSuppressions' },
   // Every app capability's state, in the detail the health endpoint gives an administrator.
   { key: 'system', order: 170, panel: () => import('./AdminSystem.vue') },
 ]

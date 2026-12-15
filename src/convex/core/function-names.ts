@@ -37,11 +37,11 @@ export let RUN_REFERRAL_SWEEP_FUNCTION = 'referrals:runReferralSweep'
  * The account function that runs the providers' and the app's own part of
  * an erasure: an erasure starts it by this name.
  */
-export let ERASE_ACCOUNT_FUNCTION = 'account:eraseAccountData'
+export let ERASE_ACCOUNT_FUNCTION = 'account:runErasure'
 /** The access function "Email them" schedules. */
 export let ACCESS_INVITATION_FUNCTION = 'access:emailInvitations'
 /** The function the component schedules a notification's email and push through. */
-export let NOTIFICATION_DELIVERY_FUNCTION = 'notifications:deliverNotification'
+export let NOTIFICATION_DELIVERY_FUNCTION = 'notifications:runDelivery'
 
 /* eslint-enable import/no-mutable-exports */
 

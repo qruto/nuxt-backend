@@ -106,7 +106,7 @@ export interface AccessAdmission {
 }
 
 /** Everything the Access tab shows. */
-export interface AccessConsole extends AccessPhaseState {
+export interface AdminAccess extends AccessPhaseState {
   /** The newest codes and links, at most 200: the administrators' and server code's, never a member's ticket. */
   invites: AccessInvite[]
   /** The member tickets that end last, at most 200 (`access.memberTickets`); none without the program. */
@@ -135,7 +135,7 @@ export interface AccessApi {
    */
   checkInvite: RegisteredMutation<'public', { code: string }, Promise<{ status: InviteStatus }>>
   /** The Access tab: the phase, the codes and links, the member tickets, the invitations by address. Refused (`forbidden`) to anyone who is not an administrator now. */
-  getAccessConsole: RegisteredQuery<'public', Record<string, never>, Promise<AccessConsole>>
+  getAdminAccess: RegisteredQuery<'public', Record<string, never>, Promise<AdminAccess>>
   /** Move the app to a phase it lists. An administrator's, in person, with a recent sign-in; recorded as `access.phase_changed`. */
   setAccessPhase: RegisteredMutation<'public', { phase: AccessPhase }, Promise<null>>
   /**
@@ -177,7 +177,7 @@ export type MemberTicket
     | { state: 'none', uses: number }
     | { state: 'issued', token: string, uses: number, left: number, expiresAt: number }
 
-/** Options for {@link Access.memberTickets}. */
+/** Options for `backend.access.memberTickets`. */
 export interface MemberTicketsOptions {
   /** How many new addresses one member's ticket admits. Default `3`. */
   uses?: number
@@ -214,7 +214,7 @@ export interface MemberTicketsApi {
   issueMemberTicket: RegisteredMutation<'public', Record<string, never>, Promise<MemberTicket>>
 }
 
-/** Member tickets, from {@link Access.memberTickets}. */
+/** Member tickets, from `backend.access.memberTickets`. */
 export interface MemberTickets {
   /** How many new addresses one ticket admits. */
   uses: number
@@ -737,12 +737,12 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     },
   })
 
-  const getAccessConsole = fn.query('getAccessConsole', {
+  const getAdminAccess = fn.query('getAdminAccess', {
     policy: { access: 'admin' },
     args: {},
     // Refused (`forbidden`) to anyone but an administrator now, in person.
     returns: vAccessConsole,
-    handler: async (ctx): Promise<AccessConsole> => {
+    handler: async (ctx): Promise<AdminAccess> => {
       const rows = await ctx.runQuery(refs.access.consoleRows, {})
       return { phase: await phase(ctx), phases, ...rows }
     },
@@ -897,7 +897,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
       create: async (ctx, input) => (await createInviteRow(ctx, { ...input, kind: input.kind ?? 'code' }, (await ctx.auth.getUserIdentity())?.subject, 'access.invites.create')).code,
     },
     admit: async (ctx, input) => admitRows(ctx, input, (await ctx.auth.getUserIdentity())?.subject),
-    api: { getAccessPhase, checkInvite, getAccessConsole, setAccessPhase, createInvite, revokeInvite, admitEmails, emailInvitations } as unknown as AccessApi,
+    api: { getAccessPhase, checkInvite, getAdminAccess, setAccessPhase, createInvite, revokeInvite, admitEmails, emailInvitations } as unknown as AccessApi,
     gate,
     internals: {
       refs,
@@ -911,7 +911,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
 }
 
 export { setupWaitlist } from './waitlist/index.js'
-export type { Waitlist, WaitlistApi, WaitlistCaps, WaitlistConsole, WaitlistEntryRow, WaitlistPlace, WaitlistStatusView, WaitlistWaveStanding } from './waitlist/index.js'
-export type { WaitlistBoostOptions, WaitlistBoostRule, WaitlistOptions, WaitlistQuestions, WaitlistRule, WaitlistStatus } from './waitlist/rules.js'
+export type { WaitlistCaps, AdminWaitlist, WaitlistEntry, WaitlistPlace, WaitlistStatusView } from './waitlist/index.js'
+export type { WaitlistOptions, WaitlistRule, WaitlistStatus } from './waitlist/rules.js'
 export { ACCESS_PHASES } from './tickets.js'
 export type { AccessPhase, AccessTicket, InviteKind, InviteStatus } from './tickets.js'

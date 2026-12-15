@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * gift: (data, { byDefault }) => ({ ...byDefault(data), html: `<p>From ${escapeHtml(data.purchaserName ?? 'someone')}</p>` })
+ * gift: (data, { byDefault }) => ({ ...byDefault(data), html: html`<p>From ${data.purchaserName ?? 'someone'}</p>` })
  * ```
  */
 export function escapeHtml(value: string): string {

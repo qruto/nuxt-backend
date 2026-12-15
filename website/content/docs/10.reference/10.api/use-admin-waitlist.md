@@ -45,7 +45,7 @@ What the Waitlist tab narrows its list by; an empty field narrows nothing.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="console"></a> `console` | `ComputedRef`\<[`WaitlistConsole`](/docs/reference/api/use-waitlist#waitlistconsole) \| `null` \| `undefined`\> | The Waitlist tab's data, live. `null` for a caller who is no administrator, `undefined` while it is read. |
+| <a id="console"></a> `console` | `ComputedRef`\<[`AdminWaitlist`](/docs/reference/api/use-waitlist#adminwaitlist) \| `null` \| `undefined`\> | The Waitlist tab's data, live. `null` for a caller who is no administrator, `undefined` while it is read. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while it is first read. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. |
@@ -89,15 +89,15 @@ Re-exports [WaitlistCaps](/docs/reference/api/use-waitlist#waitlistcaps)
 
 ***
 
-### WaitlistConsole
+### AdminWaitlist
 
-Re-exports [WaitlistConsole](/docs/reference/api/use-waitlist#waitlistconsole)
+Re-exports [AdminWaitlist](/docs/reference/api/use-waitlist#adminwaitlist)
 
 ***
 
-### WaitlistEntryRow
+### WaitlistEntry
 
-Re-exports [WaitlistEntryRow](/docs/reference/api/use-waitlist#waitlistentryrow)
+Re-exports [WaitlistEntry](/docs/reference/api/use-waitlist#waitlistentry)
 
 ***
 

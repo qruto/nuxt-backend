@@ -1,13 +1,13 @@
-import { type BillingCatalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
+import { type Catalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
 import { backendError } from '../core/errors.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import { billingProviderName, createBillingProvider } from './providers/index.js'
 import type { BillingCapabilities, BillingProvider } from './providers/provider.js'
 import type { ProviderSubscription } from './providers/records.js'
 import type { BillingProviderName, ProviderEnvironment } from './providers/types.js'
-import { ProviderHttpError, ProviderUnsupportedError } from './providers/types.js'
+import { BillingHttpError, BillingUnsupportedError } from './providers/types.js'
 import type { UpdatedSubscription } from './types/base.js'
-import type { BillingCatalogIds, CreditMeterConfig } from './types/records.js'
+import type { CatalogIds, CreditMeterConfig } from './types/records.js'
 
 // Billing on the provider `BILLING_PROVIDER` names (Polar, Stripe Managed
 // Payments, Dodo or Creem): the provider sells and bills; its deliveries
@@ -46,17 +46,17 @@ export interface ProductView {
   credits: { meter: string, units: number, rollover: boolean } | null
 }
 
-/** Adapter mode as one `setupBilling` call resolved it. */
+/** Adapter mode as one billing instance resolved it. */
 export interface BillingAdapter {
   name: BillingProviderName
   /** The catalog, `billing.catalog.ts`'s default export. */
-  catalog: BillingCatalog
+  catalog: Catalog
   /** The provider's column of `BILLING_CAPABILITIES`. */
   capabilities: BillingCapabilities
   /** The adapter, built on first use: a deployment without a key still reads. */
   client: () => BillingProvider
   /** The ids in force: the deployment's billing environment's. */
-  ids: BillingCatalogIds
+  ids: CatalogIds
   /** The catalog's products, by the ids in force. */
   products: ProductView[]
 }
@@ -67,7 +67,7 @@ export function localPlanProductId(plan: string): string {
 }
 
 /** A catalog meter as the credit guard reads it: the catalog key is its id, as no provider meter exists. */
-function localMeters(definition: BillingCatalog): Record<string, CreditMeterConfig> {
+function localMeters(definition: Catalog): Record<string, CreditMeterConfig> {
   return Object.fromEntries(Object.entries(definition.meters ?? {}).map(([key, meter]) => [key, {
     meterId: key,
     eventName: meter.eventName ?? key,
@@ -78,7 +78,7 @@ function localMeters(definition: BillingCatalog): Record<string, CreditMeterConf
 }
 
 /** Whether the catalog prices its plans and packs in more than one currency. */
-export function pricesManyCurrencies(definition: BillingCatalog): boolean {
+export function pricesManyCurrencies(definition: Catalog): boolean {
   const currency = definition.currency?.toLowerCase()
   const codes = new Set([
     ...Object.values(definition.plans ?? {}).flatMap(plan => planPricesByCurrency(plan, currency).map(([code]) => code)),
@@ -93,7 +93,7 @@ export function pricesManyCurrencies(definition: BillingCatalog): boolean {
  * per product. A plan or pack with no price in it is left unpriced, so it
  * is not for sale there.
  */
-export function inCatalogCurrency(catalog: BillingCatalog): BillingCatalog {
+export function inCatalogCurrency(catalog: Catalog): Catalog {
   const currency = (catalog.currency ?? 'usd').toLowerCase()
   if (!pricesManyCurrencies(catalog)) return catalog
   const plans = Object.fromEntries(Object.entries(catalog.plans ?? {}).map(([key, plan]) => {
@@ -104,11 +104,11 @@ export function inCatalogCurrency(catalog: BillingCatalog): BillingCatalog {
     const price = packPricesByCurrency(pack, currency).find(([code]) => code === currency)?.[1]
     return [key, { ...pack, price: price ?? {} }]
   }))
-  return { ...catalog, plans, packs } as BillingCatalog
+  return { ...catalog, plans, packs } as Catalog
 }
 
 /** The fallback currency, written as billing sync writes it: for a catalog that prices more than one. */
-function currencyOf(definition: BillingCatalog): string | undefined {
+function currencyOf(definition: Catalog): string | undefined {
   return pricesManyCurrencies(definition) ? definition.currency?.toLowerCase() : undefined
 }
 
@@ -120,7 +120,7 @@ function currencyOf(definition: BillingCatalog): string | undefined {
  *
  * @internal
  */
-export function adapterCatalogIds(definition: BillingCatalog, providerIds: Readonly<Record<string, string>>, superseded: Readonly<Record<string, string>> = {}): BillingCatalogIds {
+export function adapterCatalogIds(definition: Catalog, providerIds: Readonly<Record<string, string>>, superseded: Readonly<Record<string, string>> = {}): CatalogIds {
   const [free, freePlan] = freePlanOf(definition) ?? []
   const { products, plans } = planIds(definition, providerIds, free)
   const packs = Object.keys(definition.packs ?? {}).filter(key => providerIds[key])
@@ -140,9 +140,9 @@ export function adapterCatalogIds(definition: BillingCatalog, providerIds: Reado
 }
 
 /** Each plan's product ids by interval: the free plan's local one, every other's as the app named them. */
-function planIds(definition: BillingCatalog, providerIds: Readonly<Record<string, string>>, free: string | undefined) {
+function planIds(definition: Catalog, providerIds: Readonly<Record<string, string>>, free: string | undefined) {
   const products: Record<string, string> = {}
-  const plans: NonNullable<BillingCatalogIds['plans']> = {}
+  const plans: NonNullable<CatalogIds['plans']> = {}
   for (const [key, plan] of Object.entries(definition.plans ?? {})) {
     const named = key === free
       ? [['month', localPlanProductId(key)] as const]
@@ -156,7 +156,7 @@ function planIds(definition: BillingCatalog, providerIds: Readonly<Record<string
 }
 
 /** The id map's entries a catalog may leave out: the quotas, the free plan and its welcome credits, the fallback currency. */
-function optionalIds(definition: BillingCatalog, free: string | undefined, freePlan: CatalogPlan | undefined): Partial<BillingCatalogIds> {
+function optionalIds(definition: Catalog, free: string | undefined, freePlan: CatalogPlan | undefined): Partial<CatalogIds> {
   const quotas = Object.entries(definition.quotas ?? {})
   const welcome = freePlan?.credits?.once && typeof freePlan.credits.units === 'number' ? { meter: freePlan.credits.meter, units: freePlan.credits.units } : undefined
   const currency = currencyOf(definition)
@@ -209,7 +209,7 @@ const PAID_ONCE = { interval: null, archived: false, trial: null, features: [], 
  *
  * @internal
  */
-export function catalogProductRows(definition: BillingCatalog, ids: BillingCatalogIds): ProductView[] {
+export function catalogProductRows(definition: Catalog, ids: CatalogIds): ProductView[] {
   const plans = Object.entries(definition.plans ?? {}).flatMap(([key, plan]) => planRows(definition, ids, key, plan))
   const packs = (ids.packs ?? []).flatMap((key) => {
     const pack = definition.packs?.[key]
@@ -224,7 +224,7 @@ export function catalogProductRows(definition: BillingCatalog, ids: BillingCatal
  * one-time, at the months' price, with none of the plan's benefits (the
  * pass the gift buys holds the plan), never sold on their own.
  */
-function giftRows(definition: BillingCatalog, ids: BillingCatalogIds): ProductView[] {
+function giftRows(definition: Catalog, ids: CatalogIds): ProductView[] {
   return Object.entries(ids.passes ?? {}).flatMap(([key, { months }]) => {
     const plan = definition.plans?.[key]
     if (!plan) return []
@@ -240,7 +240,7 @@ function giftRows(definition: BillingCatalog, ids: BillingCatalogIds): ProductVi
  * A plan's gift products as `billing sync` wrote them, for the lengths the
  * catalog still offers the plan for; none for a retired plan.
  */
-function giftIds(definition: BillingCatalog, written: BillingCatalogIds['passes']): BillingCatalogIds['passes'] {
+function giftIds(definition: Catalog, written: CatalogIds['passes']): CatalogIds['passes'] {
   const passes = Object.entries(written ?? {}).flatMap(([key, { months }]) => {
     const plan = definition.plans?.[key]
     const offered = new Set((plan && !plan.retired ? plan.gift?.months ?? [] : []).map(String))
@@ -255,7 +255,7 @@ function giftIds(definition: BillingCatalog, written: BillingCatalogIds['passes'
  * archived, granting what the product its key names today grants, so a
  * subscriber of an old Stripe price keeps the plan it pays for.
  */
-function supersededRows(definition: BillingCatalog, ids: BillingCatalogIds): ProductView[] {
+function supersededRows(definition: Catalog, ids: CatalogIds): ProductView[] {
   return Object.entries(ids.superseded ?? {}).flatMap(([id, productKey]) => {
     const product = productOfKey(definition, productKey)
     if (product?.kind === 'pack') return [{ ...packRow(definition, product.key, definition.packs![product.key]!, id), archived: true }]
@@ -265,7 +265,7 @@ function supersededRows(definition: BillingCatalog, ids: BillingCatalogIds): Pro
 }
 
 /** What a product key (`pro`, `pro:year`, a pack's) sells in the catalog, or `null`. */
-function productOfKey(definition: BillingCatalog, productKey: string): NonNullable<CatalogProduct> | null {
+function productOfKey(definition: Catalog, productKey: string): NonNullable<CatalogProduct> | null {
   const [key = '', interval, ...rest] = productKey.split(':')
   if (rest.length > 0) return null
   const plan = definition.plans?.[key]
@@ -274,7 +274,7 @@ function productOfKey(definition: BillingCatalog, productKey: string): NonNullab
 }
 
 /** A plan's product rows, one per interval it has an id for. */
-function planRows(definition: BillingCatalog, ids: BillingCatalogIds, key: string, plan: CatalogPlan): ProductView[] {
+function planRows(definition: Catalog, ids: CatalogIds, key: string, plan: CatalogPlan): ProductView[] {
   const trial = isFreePlan(plan) ? undefined : providerTrialOf(plan.trial)
   return (Object.entries(ids.plans?.[key] ?? {}) as Array<[CatalogInterval, string]>).map(([interval, id]) => ({
     id,
@@ -292,7 +292,7 @@ function planRows(definition: BillingCatalog, ids: BillingCatalogIds, key: strin
 }
 
 /** A pack's product row: one-time, its credits kept. */
-function packRow(definition: BillingCatalog, key: string, pack: NonNullable<BillingCatalog['packs']>[string], id: string): ProductView {
+function packRow(definition: Catalog, key: string, pack: NonNullable<Catalog['packs']>[string], id: string): ProductView {
   return {
     ...PAID_ONCE,
     id,
@@ -308,7 +308,7 @@ function packRow(definition: BillingCatalog, key: string, pack: NonNullable<Bill
 export type CatalogProduct = { kind: 'plan', key: string, plan: CatalogPlan, interval: CatalogInterval } | { kind: 'pack', key: string } | null
 
 /** The catalog product an id names, by the ids in force. */
-export function catalogProductOf(definition: BillingCatalog, ids: BillingCatalogIds, productId: string | null | undefined): CatalogProduct {
+export function catalogProductOf(definition: Catalog, ids: CatalogIds, productId: string | null | undefined): CatalogProduct {
   if (!productId) return null
   for (const [key, prices] of Object.entries(ids.plans ?? {})) {
     for (const [interval, id] of Object.entries(prices ?? {})) {
@@ -322,7 +322,7 @@ export function catalogProductOf(definition: BillingCatalog, ids: BillingCatalog
 }
 
 /** Every provider id the catalog reads, the ones it no longer sells included, with what each sells. */
-export function catalogProductsById(definition: BillingCatalog, ids: BillingCatalogIds): Array<[string, NonNullable<CatalogProduct>]> {
+export function catalogProductsById(definition: Catalog, ids: CatalogIds): Array<[string, NonNullable<CatalogProduct>]> {
   const all = [...Object.values(ids.plans ?? {}).flatMap(prices => Object.values(prices ?? {})), ...(ids.packs ?? []).map(key => ids.products?.[key]), ...Object.keys(ids.superseded ?? {})]
   return [...new Set(all)].flatMap((id) => {
     const product = id ? catalogProductOf(definition, ids, id) : null
@@ -360,18 +360,18 @@ const REFUND_REFUSALS: Readonly<Record<string, string>> = {
  * retry changes nothing), else `provider_refused`.
  */
 export function adapterFailure(error: unknown, operation: string): Error {
-  if (error instanceof ProviderUnsupportedError) {
+  if (error instanceof BillingUnsupportedError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_unsupported' }, error.message)
   }
-  const declined = error instanceof ProviderHttpError && error.code ? REFUND_REFUSALS[error.code] : undefined
+  const declined = error instanceof BillingHttpError && error.code ? REFUND_REFUSALS[error.code] : undefined
   if (declined && /refund/.test(operation)) {
-    return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as ProviderHttpError).provider} declined the ${operation} (${(error as ProviderHttpError).code}): ${declined}`)
+    return backendError('unavailable', { service: 'billing', reason: 'refund_refused' }, `[nuxt-backend] ${(error as BillingHttpError).provider} declined the ${operation} (${(error as BillingHttpError).code}): ${declined}`)
   }
   // A discount the provider turns down for good (ended, used up, held already) is the caller's to hear.
-  if (operation === 'discount change' && error instanceof ProviderHttpError && !error.retryable && error.statusCode >= 400) {
+  if (operation === 'discount change' && error instanceof BillingHttpError && !error.retryable && error.statusCode >= 400) {
     return backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] applyDiscount: the provider refused the discount — it has ended, is used up, or the subscription holds it already.`)
   }
-  if (error instanceof ProviderHttpError || error instanceof TypeError) {
+  if (error instanceof BillingHttpError || error instanceof TypeError) {
     return backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, `[nuxt-backend] Billing is temporarily unavailable — the provider refused the ${operation}. Try again shortly.`)
   }
   return error instanceof Error ? error : new Error(String(error))
@@ -393,7 +393,7 @@ export function notOffered(name: BillingProviderName, what: string): Error {
 }
 
 /** The adapter for one billing setup. A setup without a catalog sells nothing until it has one. */
-export function adapterOf(config: { catalog?: BillingCatalog, products?: Partial<Record<ProviderEnvironment, Partial<Record<BillingProviderName, BillingCatalogIds | undefined>> | undefined>> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): BillingAdapter {
+export function adapterOf(config: { catalog?: Catalog, products?: Partial<Record<ProviderEnvironment, Partial<Record<BillingProviderName, CatalogIds | undefined>> | undefined>> }, provider: string | undefined, environment: ProviderEnvironment, accessToken: string | undefined): BillingAdapter {
   const name = billingProviderName(provider)
   const catalog = config.catalog ?? {}
   const capabilities = BILLING_CAPABILITIES[name]

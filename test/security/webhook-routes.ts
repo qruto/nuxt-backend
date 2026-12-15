@@ -1,5 +1,5 @@
 import { defineSchema } from 'convex/server'
-import { defineBackendTestApp } from 'nuxt-backend/test'
+import { backendTest } from 'nuxt-backend/test'
 import { ownModules, readScaffoldFunctions, SCAFFOLD, scaffoldModules } from '../helpers/scaffold-world'
 
 // The scaffold's HTTP routes, for the two suites that hold its webhooks to
@@ -41,7 +41,7 @@ export async function mountedRoutes(): Promise<string[]> {
 }
 
 /** The scaffold as convex-test runs it, its router included. */
-export const scaffoldApp = defineBackendTestApp(defineSchema({}), {
+export const scaffoldApp = backendTest(defineSchema({}), {
   ...scaffoldModules,
   ...ownModules,
   // convex-test finds the functions' root by its `_generated` directory.

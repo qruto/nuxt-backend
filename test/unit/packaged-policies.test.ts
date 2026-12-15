@@ -106,17 +106,17 @@ const EXPECTED: Record<string, string> = {
   decideAppeal: 'admin+recentSignIn',
   decideReport: 'admin+recentSignIn',
   declineWaitlist: 'admin+recentSignIn',
-  deliverNotification: 'internal',
+  runDelivery: 'internal',
   dismissActivation: 'user+sensitive',
   dismissAnnouncement: 'user+sensitive',
   emailInvitations: 'internal',
   enableShareLink: 'user+sensitive',
   endAnnouncement: 'admin+recentSignIn',
-  eraseAccountData: 'internal',
+  runErasure: 'internal',
   exportAccountData: 'user+sensitive',
   flagCrime: 'admin+recentSignIn',
   generateUploadUrl: 'user',
-  getAccessConsole: 'admin',
+  getAdminAccess: 'admin',
   getAccessPhase: 'public',
   getAccountDeletion: 'user+sensitive',
   getAccountExport: 'user+sensitive',
@@ -124,15 +124,15 @@ const EXPECTED: Record<string, string> = {
   getAdminBilling: 'admin',
   getAdminReferrals: 'admin',
   getAdminRevenue: 'admin',
-  getAnnouncements: 'public',
-  getAnnouncementsConsole: 'admin',
+  listAnnouncements: 'public',
+  getAdminAnnouncements: 'admin',
   getAppeal: 'public',
   getAuthUser: 'user',
   getBilling: 'user+entity=read',
   getCancelFlow: 'user+entity=manage+sensitive',
   getConsentTerms: 'public',
   getConsents: 'user+sensitive',
-  getCosts: 'admin',
+  getAdminCosts: 'admin',
   getCredits: 'user+entity=read',
   getEmailLink: 'public',
   getEmailPreferences: 'user+sensitive',
@@ -140,47 +140,47 @@ const EXPECTED: Record<string, string> = {
   getFeatures: 'user+entity=read',
   getFileUrl: 'user',
   getFlags: 'public',
-  getFunnel: 'admin',
-  getInboxConsole: 'admin',
+  getAdminFunnel: 'admin',
+  getAdminInbox: 'admin',
   getInvoiceUrl: 'user+entity=manage',
   getModerationStatement: 'user',
   getNotificationChannels: 'user+sensitive',
   getOnboarding: 'user',
   getPricing: 'public',
   getPushConfig: 'public',
-  getReferralCode: 'user+sensitive',
+  ensureReferralCode: 'user+sensitive',
   getReferralPreview: 'public',
   getReferrals: 'user',
-  getReports: 'admin',
+  getAdminReports: 'admin',
   getSandboxInbox: 'public',
   getShareLink: 'user',
   getSource: 'user',
-  getSuppressions: 'admin',
+  listAdminSuppressions: 'admin',
   getUnreadCount: 'user+sensitive',
-  getUser: 'admin',
-  getWaitlistCaps: 'admin',
-  getWaitlistConsole: 'admin',
+  getAdminUser: 'admin',
+  getAdminWaitlistCaps: 'admin',
+  getAdminWaitlist: 'admin',
   getWaitlistQuestions: 'public',
-  getWebhookDeliveries: 'admin',
+  listAdminWebhooks: 'admin',
   getWithdrawal: 'user+entity=manage+sensitive',
-  getWorkspace: 'admin',
+  getAdminWorkspace: 'admin',
   grantConsent: 'user+sensitive',
   joinWaitlist: 'public',
   leaveWaitlist: 'public',
   liftSuppression: 'admin+recentSignIn',
   listActivity: 'user',
-  listAllActivity: 'admin',
-  listFlags: 'admin',
+  listAdminActivity: 'admin',
+  listAdminFlags: 'admin',
   listGifts: 'user',
-  listModerationFlags: 'admin',
+  listAdminModerationFlags: 'admin',
   listNotifications: 'user+sensitive',
   listOrders: 'user+entity=manage',
   listSessions: 'user',
   listSignInAlerts: 'user',
   listUsageEvents: 'user+entity=read',
-  listUsers: 'admin',
+  listAdminUsers: 'admin',
   listWorkspaceActivity: 'member+roles=admin,owner',
-  listWorkspaces: 'admin',
+  listAdminWorkspaces: 'admin',
   markNotificationsRead: 'user+sensitive',
   noteWaitlist: 'admin+recentSignIn',
   pauseSubscription: 'user+entity=manage+sensitive',
@@ -191,7 +191,7 @@ const EXPECTED: Record<string, string> = {
   recordSource: 'user+sensitive',
   recordTimeZone: 'user+sensitive',
   refundOrder: 'admin+recentSignIn',
-  replayWebhookDelivery: 'admin+recentSignIn',
+  replayWebhook: 'admin+recentSignIn',
   replyToInbox: 'admin+recentSignIn',
   reportContent: 'user+sensitive',
   rescheduleGift: 'user+sensitive',
@@ -225,7 +225,7 @@ const EXPECTED: Record<string, string> = {
   unsubscribeByLink: 'public',
   unsubscribePush: 'user+sensitive',
   updateProfile: 'user',
-  waitlistStatus: 'public',
+  getWaitlistStatus: 'public',
   withdraw: 'user+entity=manage+sensitive',
   withdrawConsent: 'user+sensitive',
 }
@@ -267,11 +267,11 @@ describe('each packaged function\'s policy, read from the source', () => {
 })
 
 describe('the lock', () => {
-  const fn = (policy: PackagedFunction['policy']): PackagedFunction => ({ name: 'listUsers', domain: 'admin', kind: 'query', visibility: 'public', args: '0123456789abcdef', returns: 'fedcba9876543210', policy })
+  const fn = (policy: PackagedFunction['policy']): PackagedFunction => ({ name: 'listAdminUsers', domain: 'admin', kind: 'query', visibility: 'public', args: '0123456789abcdef', returns: 'fedcba9876543210', policy })
 
   it('writes the policy at the end of each line, `-` for none yet', () => {
-    expect(lockOf([fn({ access: 'admin' })]).functions.listUsers).toBe('query 0123456789abcdef fedcba9876543210 admin')
-    expect(lockOf([fn(null)]).functions.listUsers).toBe('query 0123456789abcdef fedcba9876543210 -')
+    expect(lockOf([fn({ access: 'admin' })]).functions.listAdminUsers).toBe('query 0123456789abcdef fedcba9876543210 admin')
+    expect(lockOf([fn(null)]).functions.listAdminUsers).toBe('query 0123456789abcdef fedcba9876543210 -')
   })
 
   it('reads each guard in one order, with a value where it is more than true', () => {
@@ -282,7 +282,7 @@ describe('the lock', () => {
 
   it('shows a weakened access as a changed function, as a new argument is', () => {
     const held = lockOf([fn({ access: 'admin' })])
-    expect(lockDifference(held, lockOf([fn({ access: 'user' })])).changed).toEqual(['listUsers'])
-    expect(lockDifference(lockOf([fn({ access: 'user', sensitive: true })]), lockOf([fn({ access: 'user' })])).changed).toEqual(['listUsers'])
+    expect(lockDifference(held, lockOf([fn({ access: 'user' })])).changed).toEqual(['listAdminUsers'])
+    expect(lockDifference(lockOf([fn({ access: 'user', sensitive: true })]), lockOf([fn({ access: 'user' })])).changed).toEqual(['listAdminUsers'])
   })
 })

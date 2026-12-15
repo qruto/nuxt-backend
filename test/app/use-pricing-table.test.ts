@@ -4,9 +4,9 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
-import type { PricedPack, PricedPlan, Pricing, Subscription } from '#hub/billing-records'
+import type { Pack, Plan, Pricing, Subscription } from '#hub/billing-records'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { usePricingTable, type UsePricingTableOptions, type UsePricingTableReturn } from '../../src/runtime/billing/composables/use-pricing-table'
 
 // Where the provider's page opens: nowhere, here.
@@ -27,8 +27,8 @@ beforeEach(() => {
 afterEach(() => resetBackendMock())
 
 const price = (productId: string, amount: number, fields: Record<string, unknown> = {}) => ({ productId, amount, currency: 'usd', monthly: amount, ...fields })
-const plan = (key: string, prices: PricedPlan['prices'], fields: Partial<PricedPlan> = {}): PricedPlan => ({ key, name: key.toUpperCase(), description: null, retired: false, prices, features: [], featureKeys: [], ...fields })
-const PACK: PricedPack = { key: 'small', productId: 'prod_small', name: 'Small', description: null, amount: 500, currency: 'eur', isBestValue: false, credits: { meter: 'credits', units: 50, rollover: true } }
+const plan = (key: string, prices: Plan['prices'], fields: Partial<Plan> = {}): Plan => ({ key, name: key.toUpperCase(), description: null, retired: false, prices, features: [], featureKeys: [], ...fields })
+const PACK: Pack = { key: 'small', productId: 'prod_small', name: 'Small', description: null, amount: 500, currency: 'eur', isBestValue: false, credits: { meter: 'credits', units: 50, rollover: true } }
 const PRICING: Pricing = {
   plans: [
     plan('starter', { month: price('prod_starter', 500) }),
@@ -50,8 +50,8 @@ const PROMOTED: Pricing = {
 const passOn = (key: string): Subscription => subscriptionRead(key, { id: 'pass:sub_pass', interval: null, pass: { plan: key, months: 3, startedAt: 0, endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
 
 /** A billing manager on no plan yet, or on `subscription`, the pricing answered with `pricing`. */
-function buyer(pricing: Pricing = PRICING, subscription: Subscription | null = null): BackendMock {
-  const backend = createBackendMock({ user: {}, queries: { 'backend:getPricing': pricing, 'backend:getBilling': billingRead({ subscription }) } })
+function buyer(pricing: Pricing = PRICING, subscription: Subscription | null = null): MockBackend {
+  const backend = mockBackend({ user: {}, queries: { 'backend:getPricing': pricing, 'backend:getBilling': billingRead({ subscription }) } })
   backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
   backend.stub('backend:changePlan', () => null)
   return backend
@@ -77,7 +77,7 @@ async function press(table: UsePricingTableReturn, key: string): Promise<void> {
 }
 
 /** The checkouts started, as the deployment received them: the catalog item, and what each carried. */
-const checkouts = (backend: BackendMock) => backend.callsTo('backend:createCheckout').map((call) => {
+const checkouts = (backend: MockBackend) => backend.callsTo('backend:createCheckout').map((call) => {
   const { plan, interval, pack, discount, discountCode, utm, currency } = call as Record<string, unknown>
   return { ...(pack ? { pack } : { plan, interval }), ...(discount ? { discount } : {}), ...(discountCode ? { discountCode } : {}), ...(utm ? { utm } : {}), ...(currency ? { currency } : {}) }
 })
@@ -185,7 +185,7 @@ describe('usePricingTable: a checkout', () => {
 
 describe('usePricingTable: what a plan\'s button does', () => {
   it('sends a visitor to sign in, and back to the plan and interval they picked, the campaign kept', async () => {
-    const backend = createBackendMock({ queries: { 'backend:getPricing': PRICING } })
+    const backend = mockBackend({ queries: { 'backend:getPricing': PRICING } })
     const table = await read({}, '/pricing?discount=PARTNER5&plan=starter')
     table.setInterval('year')
     const back = `/login?redirect=${encodeURIComponent('/pricing?discount=PARTNER5&plan=pro&interval=year')}`
@@ -254,7 +254,7 @@ describe('usePricingTable: what a plan\'s button does', () => {
 
 describe('usePricingTable: a plan\'s button with nothing to press', () => {
   /** The plan's button is `aria-disabled`, not busy, and a press sells, switches and cancels nothing. */
-  async function expectIdle(backend: BackendMock, table: UsePricingTableReturn, key: string): Promise<void> {
+  async function expectIdle(backend: MockBackend, table: UsePricingTableReturn, key: string): Promise<void> {
     expect(table.bind.planAction({ key, name: key })).toMatchObject({ 'aria-disabled': 'true', 'data-state': 'idle' })
     await press(table, key)
     for (const action of ['createCheckout', 'changePlan', 'cancelSubscription']) expect(backend.callsTo(`backend:${action}`)).toEqual([])
@@ -264,7 +264,7 @@ describe('usePricingTable: a plan\'s button with nothing to press', () => {
 
   it('starts no checkout while the current plan is not known, and does once it is', async () => {
     // The pricing is in, and `getBilling` has not answered: the caller reads as a manager until it does.
-    const backend = createBackendMock({ user: {}, queries: { 'backend:getPricing': PRICING } })
+    const backend = mockBackend({ user: {}, queries: { 'backend:getPricing': PRICING } })
     backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
     const table = await read()
     expect(table.billing.subscription.value).toBeUndefined()
@@ -331,7 +331,7 @@ describe('usePricingTable: the current plan', () => {
 
 describe('usePricingTable: loading, failures and one action at a time', () => {
   it('is loading, with no card and no error, until the pricing and the plan are read', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     const table = await read()
     expect([table.plans.value, table.isLoading.value, table.isReady.value, table.error.value]).toEqual([[], true, false, null])
     backend.state.queries['backend:getPricing'] = PRICING

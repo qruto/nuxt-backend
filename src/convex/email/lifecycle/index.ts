@@ -5,7 +5,7 @@ import type { EmailMessage, EmailRenderContext } from '../templates.js'
 import { backendError } from '../../core/errors.js'
 import { FLOW_DEFINITIONS, flowEventName, type FlowSettings, LIFECYCLE_FLOWS, type LifecycleFlow } from './flows.js'
 import { normalizeEmail } from '../../core/tokens.js'
-import { ALL_BILLING_EVENTS } from '../../billing/events.js'
+import { BILLING_EVENTS } from '../../billing/events.js'
 
 // The ready-made lifecycle flows and `email.automations.track`, for the
 // app: what `defineBackend({ email: { lifecycle } })` declares, checked as the deployment
@@ -13,7 +13,7 @@ import { ALL_BILLING_EVENTS } from '../../billing/events.js'
 // in the package's layout, which `email sync` makes the flow's template at
 // the provider; and the events an app sends its own automations.
 
-export type { LifecycleFlow, LifecycleKind } from './flows.js'
+export type { LifecycleFlow } from './flows.js'
 
 /** One flow's options: the topic a lifecycle or marketing flow goes under, the app's event that starts it, the days of a win-back. */
 export interface LifecycleFlowOptions {
@@ -186,7 +186,7 @@ export async function flowEmail(
 function eventProblem(name: string): string | null {
   if (!/^[\w.:-]{1,100}$/.test(name)) return 'is 1 to 100 letters, digits, `.`, `:`, `_` or `-`'
   if (name.startsWith('lifecycle.') || name.startsWith('resend:')) return 'is the package\'s or the provider\'s own (`lifecycle.`, `resend:`)'
-  if (name.startsWith('billing.') || (ALL_BILLING_EVENTS as readonly string[]).includes(name)) return 'is a billing event: the billing provider sends its own receipts and reminders, so it is never tracked'
+  if (name.startsWith('billing.') || (BILLING_EVENTS as readonly string[]).includes(name)) return 'is a billing event: the billing provider sends its own receipts and reminders, so it is never tracked'
   return null
 }
 

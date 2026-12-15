@@ -29,7 +29,7 @@ export interface ModuleOptions {
    * over the module's. `auth` takes a path only.
    */
   pages?: ModulePagesOptions
-  /** Where the ready-made pages send a person once they are done. See {@link ModuleRedirectsOptions}. */
+  /** Where the ready-made pages send a person once they are done. See `ModuleRedirectsOptions`. */
   redirects?: ModuleRedirectsOptions
   /**
    * The Backend tab in Nuxt DevTools (dev only): the deployment and its env
@@ -53,7 +53,7 @@ export interface ModuleOptions {
    * The web app manifest the module serves once `public/` holds two icons
    * and app config names the brand: its theme and background colours, a
    * description, the icons' paths and maskable icons. `false` serves none.
-   * See {@link InstallableOptions}.
+   * See `InstallableOptions`.
    */
   installable?: InstallableOptions | false
   /**

@@ -3,11 +3,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { generateText } from 'ai'
-import { asUser, defineBackendTestApp, drain, seedBilling, stubBillingProvider, TEST_UNSAFE_CODE, type TestBillingProvider } from 'nuxt-backend/test'
+import { asUser, backendTest, drain, seedBilling, stubBilling, TEST_UNSAFE_CODE } from 'nuxt-backend/test'
+import type { TestBillingProvider } from '../../src/convex/billing/test-billing'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { defineJobQueue, type StepJob } from 'nuxt-backend/ai'
+import { defineJobQueue } from 'nuxt-backend/ai'
+import type { StepJob } from '../../src/convex/ai/jobs/queue'
 import { setupAi } from '#hub/ai'
-import { setupBilling } from 'nuxt-backend/billing'
+import { setupBilling } from '#hub/billing'
 import { setupRateLimiter } from '#hub/rate-limit'
 
 // A print shop on the package's own billing, end to end: a comic is printed
@@ -94,7 +96,7 @@ const start = mutationGeneric({
 const read = queryGeneric({ args: { jobId: v.string() }, handler: async (ctx, { jobId }) => jobs.get(ctx, jobId) })
 const sawJob = mutationGeneric({ args: { job: v.any() }, handler: async (ctx, { job }) => void await ctx.db.insert('steps', { job }) })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
   './jobs.js': () => Promise.resolve(jobs.api),
@@ -105,7 +107,7 @@ type App = ReturnType<typeof testApp>
 const ref = {
   start: makeFunctionReference<'mutation', { kind: 'print' | 'misprint', comicId: string, pages?: number }, string>('comics:start'),
   read: makeFunctionReference<'query', { jobId: string }, Record<string, unknown> | null>('comics:read'),
-  listModerationFlags: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<Record<string, unknown>> }>('ai:listModerationFlags'),
+  listAdminModerationFlags: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<Record<string, unknown>> }>('ai:listAdminModerationFlags'),
 }
 
 async function balanceOf(t: App, entityId: string): Promise<number | undefined> {
@@ -120,7 +122,7 @@ let provider: TestBillingProvider
 
 beforeEach(() => {
   vi.useFakeTimers()
-  provider = stubBillingProvider()
+  provider = stubBilling()
   check.page = false
 })
 
@@ -174,7 +176,7 @@ describe('a step', () => {
 
     const [seen] = await rows(t, 'steps')
     expect(seen!.job as StepJob).toEqual({ id: jobId, attempt: 1, owner: ada.workspaceId, userId: ada.userId })
-    const flags = await admin.query(ref.listModerationFlags, { paginationOpts: { numItems: 10, cursor: null } })
+    const flags = await admin.query(ref.listAdminModerationFlags, { paginationOpts: { numItems: 10, cursor: null } })
     expect(flags.page).toEqual([expect.objectContaining({ userId: ada.userId, owner: ada.workspaceId, subject: 'comic-5', stage: 'output:1', codes: ['S7'] })])
   })
 })

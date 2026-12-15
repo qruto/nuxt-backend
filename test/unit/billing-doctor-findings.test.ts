@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runConvex } from '#hub/convex-cli'
 import { failedEffectFindings } from '../../src/diagnostics/checks/billing'
 import { collectBillingFindings, productionCatalogFindings, type BillingOrganizationState } from '../../src/cli/billing/doctor'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 
 // Three of `doctor`'s billing findings, from what a person reads in them:
 // the plan gift products the provider holds, whether production has an
@@ -38,11 +38,11 @@ function organization(productByKey: BillingOrganizationState['productByKey']): B
   }
 }
 
-const giftCatalog = { plans: { pro: { name: 'Pro', prices: { month: 900 }, gift: { months: [12, 3] } } } } as unknown as BillingCatalog
+const giftCatalog = { plans: { pro: { name: 'Pro', prices: { month: 900 }, gift: { months: [12, 3] } } } } as unknown as Catalog
 const purchase = { visibility: 'private', prices: { usd: 2700 }, benefits: 0 }
 /** A plan's own product, as `billing sync` makes it: what a pass of the plan reads its features from. */
 const planProduct = { visibility: 'public', prices: { usd: 900 }, benefits: 1 }
-const giftFinding = (catalog: BillingCatalog, state: BillingOrganizationState) => collectBillingFindings(catalog, state, { tokenPresent: true }).find(entry => entry.id === 'billing-gift-products')
+const giftFinding = (catalog: Catalog, state: BillingOrganizationState) => collectBillingFindings(catalog, state, { tokenPresent: true }).find(entry => entry.id === 'billing-gift-products')
 
 describe('doctor\'s plan gift products', () => {
   it('passes when each gifted plan has a private gift product per length, with no pass product at all', () => {
@@ -66,25 +66,25 @@ describe('doctor\'s plan gift products', () => {
   })
 
   it('names every plan with a problem, and asks a reverse trial for its plan\'s own product alone', () => {
-    const catalog = { plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { name: 'Pro', prices: { month: 900 }, gift: { months: [3] } }, team: { name: 'Team', prices: { month: 2900 }, gift: { months: [1] } }, max: { name: 'Max', prices: { month: 4900 }, trial: { count: 14, pass: true } } } } as unknown as BillingCatalog
+    const catalog = { plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { name: 'Pro', prices: { month: 900 }, gift: { months: [3] } }, team: { name: 'Team', prices: { month: 2900 }, gift: { months: [1] } }, max: { name: 'Max', prices: { month: 4900 }, trial: { count: 14, pass: true } } } } as unknown as Catalog
     const plans = { pro: planProduct, team: planProduct }
     expect(giftFinding(catalog, organization(plans))!.message).toBe('pro has no 3-month gift product; team has no 1-month gift product; max has no plan product, so a pass of it grants none of the plan — gifts of those plans may be refused, or grant their purchaser the plan, and a pass of a plan with no product runs on the free plan.')
     expect(giftFinding(catalog, organization({ ...plans, 'max': planProduct, 'pro-gift-3': purchase, 'team-gift-1': purchase }))).toMatchObject({ status: 'pass' })
   })
 
   it('says nothing for a catalog that offers no plan as a gift and runs no reverse trial', () => {
-    const catalog = { plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { name: 'Pro', prices: { month: 900 } } } } as unknown as BillingCatalog
+    const catalog = { plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { name: 'Pro', prices: { month: 900 } } } } as unknown as Catalog
     expect(giftFinding(catalog, organization({}))).toBeUndefined()
   })
 
   it('checks a reverse trial\'s plan for its own product in a catalog that offers no gift', () => {
-    const catalog = { plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { name: 'Pro', prices: { month: 900 }, trial: { count: 14, pass: true } } } } as unknown as BillingCatalog
+    const catalog = { plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { name: 'Pro', prices: { month: 900 }, trial: { count: 14, pass: true } } } } as unknown as Catalog
     expect(giftFinding(catalog, organization({}))).toMatchObject({ status: 'warn', message: expect.stringContaining('pro has no plan product') })
     expect(giftFinding(catalog, organization({ pro: planProduct }))).toMatchObject({ status: 'pass' })
   })
 
   it('no longer checks a pack\'s gift twin or a plan\'s pass product', () => {
-    const catalog = { ...giftCatalog, packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } } } as unknown as BillingCatalog
+    const catalog = { ...giftCatalog, packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } } } as unknown as Catalog
     const ids = collectBillingFindings(catalog, organization({ 'pro-gift-3': purchase, 'pro-gift-12': purchase }), { tokenPresent: true }).map(entry => entry.id as string)
     expect(ids).not.toContain('billing-gift-twins')
     expect(ids).not.toContain('billing-pass-products')

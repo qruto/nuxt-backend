@@ -166,7 +166,7 @@ try {
   const eslintTypes = readFileSync(join(pkgRoot, 'dist/eslint.d.mts'), 'utf8')
   if (!/from ['"]eslint['"]/.test(eslintTypes)) problems.push('dist/eslint.d.mts inlines the ESLint types instead of importing them from `eslint`')
 
-  // An app's test passes `import.meta.glob` to `defineBackendTestApp`, and
+  // An app's test passes `import.meta.glob` to `backendTest`, and
   // these declarations bring its type. TypeScript drops a reference without
   // `preserve="true"` from what it emits.
   const testTypes = readFileSync(join(pkgRoot, 'dist/convex/test.d.ts'), 'utf8')

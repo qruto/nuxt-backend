@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createCreemProvider, CREEM_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/creem/index'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
-import { ProviderAnswerError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { ProviderAnswerError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { ProviderEvent, Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { fakeCredential } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
@@ -614,7 +614,7 @@ describe('creem, on the wire', () => {
     expect(plain.calls()).toEqual(['GET /v1/products', 'POST /v1/checkouts', 'GET /v1/products', 'POST /v1/checkouts'])
     // Creem cannot take a product's own trial off one checkout: it would run for a used trial too.
     const own = wire(request => request.url.pathname.endsWith('/products') ? product(7) : opened())
-    await expect(own.adapter.createCheckout({ ...checkout, kind: 'subscription' })).rejects.toBeInstanceOf(ProviderUnsupportedError)
+    await expect(own.adapter.createCheckout({ ...checkout, kind: 'subscription' })).rejects.toBeInstanceOf(BillingUnsupportedError)
     expect(own.calls()).toEqual(['GET /v1/products'])
     // A one-time purchase has no trial, and reads no product.
     const pack = wire(opened)
@@ -727,7 +727,7 @@ describe('creem, on the wire', () => {
 
   it('getRefund refuses before any request: Creem reads neither a refund nor a dispute by id (sandbox, 2026-12-10: /v1/refunds and /v1/disputes answer 404)', async () => {
     const { adapter, sent } = wire()
-    for (const id of ['ref_4tZpack', 'disp_7qRpack']) await expect(adapter.getRefund(id)).rejects.toBeInstanceOf(ProviderUnsupportedError)
+    for (const id of ['ref_4tZpack', 'disp_7qRpack']) await expect(adapter.getRefund(id)).rejects.toBeInstanceOf(BillingUnsupportedError)
     expect(sent).toEqual([])
   })
 
@@ -768,8 +768,8 @@ describe('creem, on the wire', () => {
     expect(await wire(() => refused(404)).adapter.customers.find(entity)).toBeNull()
     await expect(wire(() => refused(500)).adapter.customers.find(entity)).rejects.toMatchObject({ statusCode: 500, retryable: true })
     const { adapter, sent } = wire()
-    await expect(adapter.customers.create(entity, 'customer:entity_1')).rejects.toBeInstanceOf(ProviderUnsupportedError)
-    await expect(adapter.customers.delete('cust_1')).rejects.toBeInstanceOf(ProviderUnsupportedError)
+    await expect(adapter.customers.create(entity, 'customer:entity_1')).rejects.toBeInstanceOf(BillingUnsupportedError)
+    await expect(adapter.customers.delete('cust_1')).rejects.toBeInstanceOf(BillingUnsupportedError)
     expect(sent).toEqual([])
   })
 

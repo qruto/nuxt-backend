@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, defineTable, type FunctionReference, httpActionGeneric, httpRouter, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import backendTest, { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import componentKit, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { setupStorage } from '#hub/storage'
@@ -196,7 +196,7 @@ const http = httpRouter()
 http.route({ pathPrefix: '/storage/', method: 'GET', handler: storage.fileRoute })
 http.route({ path: '/noop', method: 'GET', handler: httpActionGeneric(async () => new Response('')) })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './storage.js': () => Promise.resolve(storage.api),
   './strips.js': () => Promise.resolve({ create, addPhoto, addOwnPhoto, attachFile, remove, shared, downloadUrl, dropUpload, dropUploadLater, expirePhoto, expireFile, shareEvents, checkCover, keepCover, acceptCover }),
@@ -207,7 +207,7 @@ type App = ReturnType<typeof testApp>
 /** The app under test, with the component's test-only module beside its own. */
 function appUnderTest(): App {
   const t = testApp()
-  t.registerComponent('backend', backendTest.schema, { ...backendTest.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
+  t.registerComponent('backend', componentKit.schema, { ...componentKit.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
   return t
 }
 

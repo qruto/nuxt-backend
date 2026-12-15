@@ -6,7 +6,7 @@ import { applyProviderChanges, planSettingChanges, readProviderAccount, readProv
 import { type PolarResult, polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import { verifyWebhookSignature } from '../../src/convex/core/webhook-signatures'
 import { polarEvent } from '../../src/convex/billing/providers/polar/read'
 import { createBillingProvider } from '../../src/convex/billing/providers/index'
@@ -41,7 +41,7 @@ const BASE = 'http://127.0.0.1:4747'
 const ENDPOINT = 'http://127.0.0.1:3211/billing/events'
 const root = join(import.meta.dirname, '../..')
 
-const catalog: BillingCatalog = {
+const catalog: Catalog = {
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
     pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], quotas: { projects: 3 } },

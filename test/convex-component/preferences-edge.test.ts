@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { setupEmail } from '#hub/email'
@@ -89,7 +89,7 @@ const forget = mutationGeneric({
   handler: async (ctx, target) => ctx.runMutation(components.backend.account.forget, target),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api }),
   './test.js': () => Promise.resolve({ sendUnder, oneClick, softOptIn, engaged, providerChange, providerContact, saveIds, readAs, changeAddress, signUp, consentsOf, exportOf, forget }),

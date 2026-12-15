@@ -2,7 +2,7 @@
  * Polar's webhook event names, every one it sends: an email event under
  * one of them is a billing event, which email never tracks.
  */
-export const ALL_BILLING_EVENTS = [
+export const BILLING_EVENTS = [
   'checkout.created',
   'checkout.updated',
   'checkout.expired',

@@ -2,7 +2,7 @@ import { readCappedBody, type WebhookNote } from '../../core/webhook-guard.js'
 import type { BillingProvider } from '../providers/provider.js'
 import { StaleDelivery } from '../providers/http.js'
 import type { BillingDelivery } from '../providers/records.js'
-import { ProviderHttpError } from '../providers/types.js'
+import { BillingHttpError } from '../providers/types.js'
 import type { ApplicableEvent, ApplyDeliveryArgs, ApplyDeliveryResult, DeliveredEvent, Refetch, UnreadableEvent } from './apply.js'
 import { deliveredEvents, readOf } from './deliver.js'
 
@@ -130,7 +130,7 @@ export interface ReadLoop {
 }
 
 /** Whether a read failure may pass on a retry: a timeout, 408, 429 or 5xx. Anything else failed for good. */
-const retryable = (error: unknown): boolean => error instanceof ProviderHttpError && error.retryable
+const retryable = (error: unknown): boolean => error instanceof BillingHttpError && error.retryable
 
 /**
  * The HTTP action's part of a delivery: call the mutation, read from the

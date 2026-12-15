@@ -47,7 +47,7 @@ export interface ModerationInput {
  * escalated verdict is always blocked too: content an administrator is to
  * look at is held back, never published while it waits.
  */
-export interface ModerationVerdict {
+export interface Moderation {
   /** Whether it found anything: a category at its threshold, or a classifier's code. */
   flagged: boolean
   /** The shared categories at or above their threshold (`sexual`, `violence`…); empty when none is. */
@@ -78,7 +78,7 @@ export interface ModerationSubject {
   stage?: string
 }
 
-/** A flagged check as the Moderation tab lists it (`listModerationFlags`). */
+/** A flagged check as the Moderation tab lists it (`listAdminModerationFlags`). */
 export interface ModerationFlag extends ModerationSubject {
   id: string
   /** When it was checked, in epoch ms. */
@@ -136,7 +136,7 @@ export interface ModerationLog {
 }
 
 /** `defineBackend({ ai: { moderation } })`: the classifier content is checked with, and the policy over its verdicts. */
-export interface ModerationConfig {
+export interface ModerationOptions {
   /**
    * The classifier, a `provider/model` id or a model object, always used
    * when named. By default, the one the gateway that answers serves:
@@ -256,7 +256,7 @@ function entriesOf(list: unknown): string[] | null {
 const covers = (block: readonly string[], entry: string): boolean => block.includes(entry) || block.some(blocked => llamaGuardCategory(blocked) === entry || llamaGuardCategory(entry) === blocked)
 
 /** A policy's lists, checked where it is set: `block`'s entries (`null` for 'all') and `escalate`'s, each one `block` covers. */
-function policyLists(config: ModerationConfig | undefined): { blockEntries: string[] | null, escalate: string[] } {
+function policyLists(config: ModerationOptions | undefined): { blockEntries: string[] | null, escalate: string[] } {
   const block = config?.block ?? 'all'
   const blockEntries = block === 'all' ? null : entriesOf(block)
   if (block !== 'all' && !blockEntries) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `block` is \'all\' or a list of categories or Llama Guard\'s codes `S1` to `S14`, such as [\'sexual\', \'S4\'].')
@@ -274,7 +274,7 @@ function policyLists(config: ModerationConfig | undefined): { blockEntries: stri
  * material seen before: new material is then caught as `sexual`, or by the
  * classifier where it reads images, so `block` must cover `sexual`.
  */
-function requireMinorsCovered(config: ModerationConfig | undefined, blockEntries: readonly string[] | null): void {
+function requireMinorsCovered(config: ModerationOptions | undefined, blockEntries: readonly string[] | null): void {
   const images = config?.images ?? []
   if (images.length === 0 || blockEntries === null) return
   if (images.some(provider => provider.imageCategories?.includes('minors_sexual'))) return
@@ -283,14 +283,14 @@ function requireMinorsCovered(config: ModerationConfig | undefined, blockEntries
 }
 
 /** Refuse a moderation config the AI domain cannot keep, where it is set: its thresholds, classifier and policy version. */
-function requireModerationConfig(config: ModerationConfig | undefined): void {
+function requireModerationConfig(config: ModerationOptions | undefined): void {
   requireThresholds(config?.thresholds)
   if (config?.model !== undefined && config.text !== undefined) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): name the text classifier once, as `text` or as `model`.')
   if (config?.policy !== undefined && (typeof config.policy?.version !== 'string' || !config.policy.version.trim())) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `policy.version` names your moderation policy\'s version, such as \'2026-11-08\'.')
 }
 
 /** How many days flags are kept: `moderation.log`'s, the default, or `false` for none, which takes no escalation. */
-function flagDays(log: ModerationConfig['log'], escalating: boolean): number | false {
+function flagDays(log: ModerationOptions['log'], escalating: boolean): number | false {
   const days = log === false ? false : (log?.days ?? DEFAULT_FLAG_DAYS)
   if (days !== false && !(Number.isInteger(days) && days >= 1 && days <= MAX_FLAG_DAYS)) throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation } }): \`log.days\` is a whole number of days from 1 to ${MAX_FLAG_DAYS}, or \`log: false\` to keep no flags.`)
   if (days === false && escalating) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `escalate` needs the flags `log` keeps, so an escalation leaves a record: drop `log: false`, or `escalate`.')
@@ -298,7 +298,7 @@ function flagDays(log: ModerationConfig['log'], escalating: boolean): number | f
 }
 
 /** The policy `defineBackend({ ai: { moderation } })` sets, checked where it is set. */
-export function moderationPolicy(config: ModerationConfig | undefined): { judge: (verdict: { flagged: boolean, categories: readonly string[], codes?: readonly string[] }) => { blocked: boolean, escalate: boolean, legalHold: boolean }, days: number | false, snapshot: string } {
+export function moderationPolicy(config: ModerationOptions | undefined): { judge: (verdict: { flagged: boolean, categories: readonly string[], codes?: readonly string[] }) => { blocked: boolean, escalate: boolean, legalHold: boolean }, days: number | false, snapshot: string } {
   requireModerationConfig(config)
   const { blockEntries, escalate } = policyLists(config)
   const days = flagDays(config?.log, escalate.length > 0)
@@ -474,7 +474,7 @@ export function withheldFromUploader(flag: Pick<ModerationFlag, 'playbook' | 'le
 }
 
 /** A decision as its record keeps it: who and what it was about, what was found, and how it was reached. */
-function flagRecord(verdict: ModerationVerdict, about: ModerationSubject, decision: Decision, policyVersion: string | undefined): Omit<ModerationFlag, 'id' | 'at'> {
+function flagRecord(verdict: Moderation, about: ModerationSubject, decision: Decision, policyVersion: string | undefined): Omit<ModerationFlag, 'id' | 'at'> {
   const subject = Object.fromEntries(Object.entries({ userId: about.userId, owner: about.owner, subject: about.subject, stage: about.stage }).filter(([, value]) => value)) as ModerationSubject
   return {
     ...subject,
@@ -513,7 +513,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
  * Match every image against the known-abuse list, before any other provider
  * sees it: the first match decides, and no other image is sent anywhere.
  */
-async function matchKnownAbuse(provider: KnownAbuseProvider, images: readonly ModerationImage[]): Promise<(Omit<ModerationVerdict, 'blocked' | 'escalate'> & { hash: string }) | undefined> {
+async function matchKnownAbuse(provider: KnownAbuseProvider, images: readonly ModerationImage[]): Promise<(Omit<Moderation, 'blocked' | 'escalate'> & { hash: string }) | undefined> {
   for (const image of images) {
     const { matched, code } = await provider.match(image, runtimeEnv())
     // Only a plain `false` clears an image: an answer that says neither is none.
@@ -536,7 +536,7 @@ async function matchKnownAbuse(provider: KnownAbuseProvider, images: readonly Mo
  * The check the AI domain builds: `moderate` answers the verdict, `requireSafe`
  * throws the refusal a flagged prompt gets.
  */
-export function createModeration(config: { moderation?: ModerationConfig, routing: ModelRouting }, storage: StorageBytesRef | undefined, recordCost?: RecordCost, flags?: FlagRefs) {
+export function createModeration(config: { moderation?: ModerationOptions, routing: ModelRouting }, storage: StorageBytesRef | undefined, recordCost?: RecordCost, flags?: FlagRefs) {
   const named = config.moderation?.model ?? config.moderation?.text
   const imageProviders = config.moderation?.images ?? []
   const { secondOpinion, knownAbuse } = config.moderation ?? {}
@@ -549,7 +549,7 @@ export function createModeration(config: { moderation?: ModerationConfig, routin
   const policy = moderationPolicy(config.moderation)
 
   /** Record a flagged check: its id, or `undefined` when none is kept or the record failed, which is logged. */
-  async function storeFlag(ctx: ModerationCtx, verdict: ModerationVerdict, legalHold: boolean, about: ModerationSubject, decision: Decision): Promise<string | undefined> {
+  async function storeFlag(ctx: ModerationCtx, verdict: Moderation, legalHold: boolean, about: ModerationSubject, decision: Decision): Promise<string | undefined> {
     if (policy.days === false || !flags) return undefined
     try {
       // In a job's step, nobody is signed in: the job's starter and owner, unless the check names its own.
@@ -570,7 +570,7 @@ export function createModeration(config: { moderation?: ModerationConfig, routin
    * check: the verdict stands, and an escalated verdict is blocked already,
    * so content an administrator was to see is never let through unrecorded.
    */
-  async function recordFlag(ctx: ModerationCtx, verdict: ModerationVerdict, legalHold: boolean, about: ModerationSubject, decision: Decision): Promise<void> {
+  async function recordFlag(ctx: ModerationCtx, verdict: Moderation, legalHold: boolean, about: ModerationSubject, decision: Decision): Promise<void> {
     const flagId = await storeFlag(ctx, verdict, legalHold, about, decision)
     if (!verdict.escalate) return
     const where = [about.subject && `subject ${about.subject}`, about.stage && `at ${about.stage}`, flagId ? `flag ${flagId}` : 'no flag recorded'].filter(Boolean).join(', ')
@@ -614,17 +614,17 @@ export function createModeration(config: { moderation?: ModerationConfig, routin
     return images
   }
 
-  const moderate = async (ctx: ModerationCtx, input: ModerationInput, about: ModerationSubject = {}): Promise<ModerationVerdict> => {
+  const moderate = async (ctx: ModerationCtx, input: ModerationInput, about: ModerationSubject = {}): Promise<Moderation> => {
     const { decision, ...read } = await classify(ctx, input, about.stage)
     const { legalHold, ...judged } = policy.judge(read)
     // A known-abuse match is blocked and escalated whatever the policy says, and held.
-    const verdict: ModerationVerdict = { ...read, ...(read.knownAbuse ? { blocked: true, escalate: true } : judged) }
+    const verdict: Moderation = { ...read, ...(read.knownAbuse ? { blocked: true, escalate: true } : judged) }
     if (verdict.flagged) await recordFlag(ctx, verdict, legalHold || verdict.knownAbuse === true, about, decision)
     return verdict
   }
 
   /** Every provider's reading of the content, before the policy, and what the record keeps of how it was decided. */
-  const classify = async (ctx: ModerationCtx, input: ModerationInput, stage: string | undefined): Promise<Omit<ModerationVerdict, 'blocked' | 'escalate'> & { decision: Decision }> => {
+  const classify = async (ctx: ModerationCtx, input: ModerationInput, stage: string | undefined): Promise<Omit<Moderation, 'blocked' | 'escalate'> & { decision: Decision }> => {
     const text = typeof input?.text === 'string' ? input.text.trim() : ''
     const imageIds = Array.isArray(input?.images) ? input.images.filter(image => typeof image === 'string' && image) : []
     const thresholds = thresholdsFor(config.moderation?.thresholds, stage)
@@ -751,4 +751,4 @@ export function createModeration(config: { moderation?: ModerationConfig, routin
   return { moderate, requireSafe, modelId: modelIdOf(named) ?? DEFAULT_MODERATION_MODEL }
 }
 
-export type Moderation = ReturnType<typeof createModeration>
+export type ModerationDomain = ReturnType<typeof createModeration>

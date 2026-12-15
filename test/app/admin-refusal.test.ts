@@ -3,7 +3,7 @@ import { defineComponent, h, nextTick, type ComputedRef } from 'vue'
 import { enableAutoUnmount } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { ConvexError } from 'convex/values'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import type { BackendError } from '../../src/runtime/core/utils/backend-error'
 import { useAdminAccess } from '../../src/runtime/access/composables/use-access'
 import { useAdminWaitlist } from '../../src/runtime/access/composables/use-admin-waitlist'
@@ -39,14 +39,14 @@ const refusal = () => new ConvexError({ code: 'forbidden', reason: 'admin_only' 
 
 describe('an administrator\'s composable whose page is refused after an action failed', () => {
   it('says forbidden, not the older failure', async () => {
-    const backend = createBackendMock({ user: {}, queries: { 'backend:listFlags': [{ key: 'pause_checkout' }] } })
+    const backend = mockBackend({ user: {}, queries: { 'backend:listAdminFlags': [{ key: 'pause_checkout' }] } })
     backend.fail('backend:setFlag', new ConvexError({ code: 'invalid_input', field: 'key' }))
     const flags = await inPage(() => useAdminFlags())
     await expect(flags.setFlag('pause_checkout', { enabled: true })).rejects.toBeTruthy()
     expect(flags.error.value?.code).toBe('invalid_input')
 
     // The role is taken away: the page is refused now, and that is what error says.
-    backend.fail('backend:listFlags', refusal())
+    backend.fail('backend:listAdminFlags', refusal())
     await nextTick()
     expect(flags.error.value).toMatchObject(FORBIDDEN)
   })
@@ -56,19 +56,19 @@ describe('an administrator\'s composable for someone who is no administrator', (
   /** What each case reads: the refusal, the readiness and what the composable shows. */
   const view = <R extends { error: ComputedRef<BackendError | null>, isReady: ComputedRef<boolean> }>(result: R, shown: (result: R) => unknown) => ({ error: result.error, isReady: result.isReady, shown: () => shown(result) })
   const cases = [
-    { name: 'useAdminAccess', query: 'backend:getAccessConsole', run: () => view(useAdminAccess(), r => r.console.value), empty: null },
-    { name: 'useAdminWaitlist', query: 'backend:getWaitlistConsole', run: () => view(useAdminWaitlist(), r => r.console.value), empty: null },
-    { name: 'useAdminFlags', query: 'backend:listFlags', run: () => view(useAdminFlags(), r => r.flags.value), empty: [] },
+    { name: 'useAdminAccess', query: 'backend:getAdminAccess', run: () => view(useAdminAccess(), r => r.console.value), empty: null },
+    { name: 'useAdminWaitlist', query: 'backend:getAdminWaitlist', run: () => view(useAdminWaitlist(), r => r.console.value), empty: null },
+    { name: 'useAdminFlags', query: 'backend:listAdminFlags', run: () => view(useAdminFlags(), r => r.flags.value), empty: [] },
     { name: 'useAdminReferrals', query: 'backend:getAdminReferrals', run: () => view(useAdminReferrals(), r => r.console.value), empty: null },
-    { name: 'useAdminAnnouncements', query: 'backend:getAnnouncementsConsole', run: () => view(useAdminAnnouncements(), r => r.console.value), empty: null },
-    { name: 'useAdminInbox', query: 'backend:getInboxConsole', run: () => view(useAdminInbox(), r => r.console.value), empty: null },
-    { name: 'useAdminSuppressions', query: 'backend:getSuppressions', run: () => view(useAdminSuppressions(), r => r.suppressions.value), empty: null },
-    { name: 'useWebhookLog', query: 'backend:getWebhookDeliveries', run: () => view(useWebhookLog(), r => r.deliveries.value), empty: null },
+    { name: 'useAdminAnnouncements', query: 'backend:getAdminAnnouncements', run: () => view(useAdminAnnouncements(), r => r.console.value), empty: null },
+    { name: 'useAdminInbox', query: 'backend:getAdminInbox', run: () => view(useAdminInbox(), r => r.console.value), empty: null },
+    { name: 'useAdminSuppressions', query: 'backend:listAdminSuppressions', run: () => view(useAdminSuppressions(), r => r.suppressions.value), empty: null },
+    { name: 'useWebhookLog', query: 'backend:listAdminWebhooks', run: () => view(useWebhookLog(), r => r.deliveries.value), empty: null },
   ] as const
 
   for (const { name, query, run, empty } of cases) {
     it(`${name}: shows nothing, with forbidden in error, and is not ready; a visitor signed out sees no error`, async () => {
-      const backend = createBackendMock({ user: {} })
+      const backend = mockBackend({ user: {} })
       backend.fail(query, refusal())
       const result = await inPage(run)
       expect(result.shown()).toEqual(empty)
@@ -82,7 +82,7 @@ describe('an administrator\'s composable for someone who is no administrator', (
     })
 
     it(`${name}: is never forbidden while its read loads or the session settles`, async () => {
-      const backend = createBackendMock({ user: {}, isLoading: true, queries: { [query]: undefined } })
+      const backend = mockBackend({ user: {}, isLoading: true, queries: { [query]: undefined } })
       const result = await inPage(run)
       expect(result.error.value).toBeNull()
       backend.state.isLoading = false

@@ -12,39 +12,6 @@ navigation:
 
 ## Interfaces
 
-### InstallableOptions
-
-`backend.installable` in nuxt.config: what the manifest says beyond the
-brand's name, or `false` for no manifest at all.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="themecolor"></a> `themeColor?` | \| `string` \| \{ `light`: `string`; `dark`: `string`; \} | The colour of the browser's title bar and the task switcher for the installed app, and of the address bar on Android: one colour, or one per scheme (`{ light, dark }`), which the pages also carry as `theme-color` meta tags. Default: none, the browser's own. |
-| <a id="backgroundcolor"></a> `backgroundColor?` | `string` | The splash screen's background while the installed app opens. Default: the theme colour, its light one. |
-| <a id="description"></a> `description?` | `string` | One line on what the app does, in the install dialog. |
-| <a id="id"></a> `id?` | `string` | The app's identity, a path on the site (`/`, `/?app`): what a browser tells one installed app from another by. Set it before the first install and never change it, or every install becomes a second app. Default: none, which a browser reads as `start_url` (`/`). |
-| <a id="lang"></a> `lang?` | `string` | The language the manifest's name and description are in, a language tag (`en`, `pt-BR`). Default: none. |
-| <a id="orientation"></a> `orientation?` | \| `"any"` \| `"natural"` \| `"landscape"` \| `"landscape-primary"` \| `"landscape-secondary"` \| `"portrait"` \| `"portrait-primary"` \| `"portrait-secondary"` | The orientation the installed app opens in: `any`, `natural`, `portrait` or `landscape`, or a `-primary` or `-secondary` one of the last two. Default: none, the device's. |
-| <a id="icons"></a> `icons?` | `Readonly`\<`Record`\<`192` \| `512`, `string`\>\> | The two icons, by their path on the site (`/icons/app-192.png`) when they are not where the module looks: `icon-192.png` and `icon-512.png` in `public/`, else RealFaviconGenerator's `web-app-manifest-192x192.png` and `web-app-manifest-512x512.png`. |
-| <a id="maskable"></a> `maskable?` | `boolean` \| `Readonly`\<`Record`\<`192` \| `512`, `string`\>\> | Maskable icons: full-bleed artwork a platform crops to its own shape. Their two paths; or `true` when the two icons are full-bleed already, so each is listed for both purposes. Default: `icon-maskable-192.png` and `icon-maskable-512.png` when `public/` holds them, else none. |
-| <a id="browserbanner"></a> `browserBanner?` | `boolean` | Chrome's own install banner on Android (the mini-infobar), which it shows on a visit once the app is installable: `false` stops it, so the app's own button (`useInstallPrompt()`) offers the install instead. The module then cancels `beforeinstallprompt` as the event fires, which no component can do once it mounts. Default: `true`, the banner shows, and `useInstallPrompt()` opens the dialog from a button all the same. |
-
-***
-
-### ModuleRedirectsOptions
-
-Where the ready-made pages send a person once they are done.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="aftersignin"></a> `afterSignIn?` | `string` | Where the sign-in page sends a person after they sign in, when the `?redirect=` the page guard added names no page of this site. A path of this site, such as `/app`. Default `/`. |
-
-***
-
 ### ModuleOptions
 
 #### Properties
@@ -52,46 +19,12 @@ Where the ready-made pages send a person once they are done.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="url"></a> `url?` | `string` | The deployment's URL (the `.convex.cloud` origin). Else `NUXT_PUBLIC_BACKEND_URL`, else derived from `CONVEX_DEPLOYMENT`. The HTTP-routes origin (`.convex.site`) derives from it; a custom domain in front of them goes in `NUXT_PUBLIC_BACKEND_SITE_URL`. |
-| <a id="pages"></a> `pages?` | [`ModulePagesOptions`](#modulepagesoptions) | Where the ready-made pages mount (sign-in, pricing, settings, profile, security and the invitation pages), and `auth`, the auth route. Every page is on; give a key a path to move it, or `false` to turn it off. To replace a page, put an app page at its path: an app page always wins over the module's. `auth` takes a path only. |
-| <a id="redirects"></a> `redirects?` | [`ModuleRedirectsOptions`](#moduleredirectsoptions) | Where the ready-made pages send a person once they are done. See [ModuleRedirectsOptions](#moduleredirectsoptions). |
+| <a id="pages"></a> `pages?` | `ModulePagesOptions` | Where the ready-made pages mount (sign-in, pricing, settings, profile, security and the invitation pages), and `auth`, the auth route. Every page is on; give a key a path to move it, or `false` to turn it off. To replace a page, put an app page at its path: an app page always wins over the module's. `auth` takes a path only. |
+| <a id="redirects"></a> `redirects?` | `ModuleRedirectsOptions` | Where the ready-made pages send a person once they are done. See `ModuleRedirectsOptions`. |
 | <a id="devtools"></a> `devtools?` | `boolean` | The Backend tab in Nuxt DevTools (dev only): the deployment and its env names, live checks and doctor on demand, the signed-in account, billing, email and the webhook delivery log. Enabled by default whenever Nuxt DevTools is; set `false` to disable just the Backend tab. |
 | <a id="css"></a> `css?` | `boolean` | The package's stylesheets (default `true`): the `--bk-*` tokens and the shared rules on every page, and each component's own styles in its chunk, for the capabilities the build detects; all inside `@layer nuxt-backend`, so any rule of the app's wins. `false` drops every package stylesheet from the client and server builds, but for the rules that hide words meant for screen readers: the components keep their markup, `data-*` hooks and accessibility attributes, unstyled. |
-| <a id="installable"></a> `installable?` | `false` \| [`InstallableOptions`](#installableoptions) | The web app manifest the module serves once `public/` holds two icons and app config names the brand: its theme and background colours, a description, the icons' paths and maskable icons. `false` serves none. See [InstallableOptions](#installableoptions). |
+| <a id="installable"></a> `installable?` | `false` \| `InstallableOptions` | The web app manifest the module serves once `public/` holds two icons and app config names the brand: its theme and background colours, a description, the icons' paths and maskable icons. `false` serves none. See `InstallableOptions`. |
 | <a id="chunkrecovery"></a> `chunkRecovery?` | `boolean` | Reload a page once when its code fails to load before the app has started, its first page rendered in full, hydration included (default `true`): a module script or stylesheet from `app.buildAssetsDir` that fails before the page has loaded, or a dynamic import that fails before the first render resolves, as a flaky connection or a deploy that replaced the chunks under an open page leaves it. An inline script first in the head of a production build, with the request's nonce, and a guard of its own in `sessionStorage`, so a page reloads once, never in a loop. `false` leaves it out. With `security: false` the package sends no Content-Security-Policy, and the script carries no nonce. A policy of the app's own must then allow it, with `'unsafe-inline'` in `script-src` or a nonce of its own put on every script in the head, or the browser blocks it and reports a violation on every page; such an app sets `chunkRecovery: false` otherwise. |
-
-***
-
-### ModulePagesOptions
-
-The ready-made pages, by key. Every page mounts at its default path; give a
-key a path to mount the page there instead, or `false` to turn it off. An
-app page at a page's path always wins: the module detects it and mounts
-nothing there. `auth` is the auth route's path, never `false`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="auth"></a> `auth?` | `string` | The same-origin auth proxy and the auth routes behind it, which the backend serves under the same path and its emails link through. A path only: auth is always on. Default `/api/auth`. |
-| <a id="acceptinvitation"></a> `acceptInvitation?` | `string` \| `false` | Where an invited person accepts a workspace invitation (private). Default `/accept-invitation`; the module writes it into the functions directory's `config.generated.ts`, which invitation emails link from. |
-| <a id="accessibility"></a> `accessibility?` | `string` \| `false` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". Default `/legal/accessibility`. |
-| <a id="admin"></a> `admin?` | `string` \| `false` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). Default `/admin`. |
-| <a id="gifts"></a> `gifts?` | `string` \| `false` | The gifts a person sent and received, with resend, change, cancel and claim (private). Default `/gifts`. |
-| <a id="invite"></a> `invite?` | `string` \| `false` | Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. Default `/invite`. |
-| <a id="keepaccount"></a> `keepAccount?` | `string` \| `false` | Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). Default `/account/keep`; the module writes it into the functions directory's `config.generated.ts`, which the deletion email links from. |
-| <a id="login"></a> `login?` | `string` \| `false` | The sign-in page (public, kept out of search indexes), and where the page guard sends a signed-out visitor. Default `/login`. |
-| <a id="pricing"></a> `pricing?` | `string` \| `false` | The pricing page (public). Default `/pricing`. |
-| <a id="privacy"></a> `privacy?` | `string` \| `false` | The privacy policy (public): who runs the app, the data map, the subprocessors, the cookies and how a person exports or deletes their data, filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". Default `/legal/privacy`. |
-| <a id="profile"></a> `profile?` | `string` \| `false` | The account profile (private). Default `/profile`. |
-| <a id="referral"></a> `referral?` | `string` \| `false` | Where a referral link lands (`/r/<code>`; public, kept out of search indexes): it says who invited the visitor and what they get, and signing up there claims the referral. Default `/r/:code`. |
-| <a id="report"></a> `report?` | `string` \| `false` | The public notice form (DSA Art. 16, the TAKE IT DOWN Act's removal request), open to people without an account, and where a statement of reasons' appeal link lands (`#appeal=<token>`). Default `/report`. |
-| <a id="security"></a> `security?` | `string` \| `false` | Passkeys, sessions, account deletion and the account's recent activity (private). Default `/security`. |
-| <a id="settings"></a> `settings?` | `string` \| `false` | Workspace, plan and credit settings, and the workspace's activity for its owners and admins (private). Default `/settings`. |
-| <a id="subprocessors"></a> `subprocessors?` | `string` \| `false` | The subprocessor list (public): each service that processes personal data for the capabilities the app uses, what it handles, where, and its agreement; marked "not legal advice". Default `/legal/subprocessors`. |
-| <a id="terms"></a> `terms?` | `string` \| `false` | The terms of service (public): the company and contact, accounts and sign-in, plans and renewal, the merchant of record's role and the content rules, filled from `appConfig.backend.legal` and the capabilities the app uses, and marked "not legal advice". Default `/legal/terms`. |
-| <a id="unsubscribe"></a> `unsubscribe?` | `string` \| `false` | Where a topic email's unsubscribe link and a double opt-in's confirmation link land (public, kept out of search indexes and caches): one press leaves the topic, or confirms it. Default `/unsubscribe`. |
-| <a id="waitlist"></a> `waitlist?` | `string` \| `false` | The waitlist (public, kept out of search indexes): the join in early access, and a person's place in the line, read from the signed token in a status link's fragment; it follows the launch phase. Default `/waitlist`. |
-| <a id="welcome"></a> `welcome?` | `string` \| `false` | The first run a new account sees once after its first sign-in: name, workspace, teammates and a plan, with steps of your own (private). Default `/welcome`. |
 
 ***
 
@@ -127,7 +60,7 @@ with their `roles` and `feature`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="admin-1"></a> `admin?` | `true` | The app's administrators alone, by the server's own rule: the backend's `adminRoles` and `adminUserIds` (`useAuth().isAdmin`). For everything an administrator opens, your tabs of the admin console included: a `role: 'admin'` there leaves out the administrators the app names by another role or by id. An administrator visiting an account is not one. |
+| <a id="admin"></a> `admin?` | `true` | The app's administrators alone, by the server's own rule: the backend's `adminRoles` and `adminUserIds` (`useAuth().isAdmin`). For everything an administrator opens, your tabs of the admin console included: a `role: 'admin'` there leaves out the administrators the app names by another role or by id. An administrator visiting an account is not one. |
 | <a id="role"></a> `role?` | `string` \| readonly `string`[] | An app-wide role of your own, or several: any one passes (`useAuth().hasRole`). For administrators, use `admin: true`. |
 | <a id="workspace"></a> `workspace?` | `string` \| `true` \| readonly `string`[] | The active workspace: `true` lets in any member, a built-in role or a list of them (`'owner'`, `['owner', 'admin']`) only those who hold one there. Read fresh from the auth server on each guarded navigation. Without an active workspace the page is refused. |
 | <a id="feature"></a> `feature?` | `string` | A feature the active workspace's plan includes, by its catalog key (`useFeatures().has`). |
@@ -143,18 +76,8 @@ What the guard's 403 carries in `error.data`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="reason"></a> `reason` | [`AccessDeniedReason`](#accessdeniedreason) | The rule the person failed. |
+| <a id="reason"></a> `reason` | `AccessDeniedReason` | The rule the person failed. |
 | <a id="path"></a> `path` | `string` | The page they asked for, as a path of this site: where signing in as someone else returns to. |
-
-## Type Aliases
-
-### AccessDeniedReason
-
-```ts
-type AccessDeniedReason = "role" | "workspace" | "feature" | "banned";
-```
-
-Why the page guard refused a signed-in person: the rule they failed (`role` for `admin` too).
 
 ## Variables
 

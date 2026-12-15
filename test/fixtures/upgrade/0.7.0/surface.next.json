@@ -395,7 +395,9 @@
     },
     "nuxt-backend/_generated/component": {
       "values": [],
-      "types": []
+      "types": [
+        "ComponentApi"
+      ]
     },
     "nuxt-backend/auth.config": {
       "values": [
@@ -437,7 +439,8 @@
       "values": [
         "backendVitest",
         "mockBackend",
-        "renderEmail"
+        "renderEmail",
+        "unawaited"
       ],
       "types": [
         "MockBackend",

@@ -7,7 +7,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { notConfigured } from './billing-provider'
-import type { BillingApi, WithdrawalPeriod } from './use-billing'
+import type { BillingApi, Withdrawal } from './use-billing'
 
 /** Options for {@link useWithdrawal}. */
 export interface UseWithdrawalOptions {
@@ -23,7 +23,7 @@ export interface UseWithdrawalReturn {
    * billing, or `billing.lifecycle.withdrawal` off),
    * `undefined` while it loads. It closes by itself when the period ends.
    */
-  period: ComputedRef<WithdrawalPeriod | null | undefined>
+  period: ComputedRef<Withdrawal | null | undefined>
   /** `true` while a period is open: what shows a withdrawal section of your own. */
   isOpen: ComputedRef<boolean>
   /** When the period ends, `null` without one. */
@@ -83,7 +83,7 @@ export function useWithdrawal(options: UseWithdrawalOptions = {}): UseWithdrawal
   const withdrawnAt = ref<number | null>(null)
   // The read can't watch the clock, so this does: a period is open until its end.
   const now = useNow({ scheduler: tick => useIntervalFn(tick, 60_000) })
-  const period = computed<WithdrawalPeriod | null | undefined>(() => {
+  const period = computed<Withdrawal | null | undefined>(() => {
     if (signedOut.value || !billing.getWithdrawal || read.error.value) return null
     if (read.data.value === undefined) return undefined
     const found = read.data.value?.period ?? null

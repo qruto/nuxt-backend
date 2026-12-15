@@ -6,7 +6,7 @@ import { liveGrants } from './features.js'
 import type { BillingPricing } from './pricing.js'
 import type { RunQueryCtx } from './types/base.js'
 import type { FeatureCheckOptions } from './types/options.js'
-import type { QuotaUsage } from './types/records.js'
+import type { Quota } from './types/records.js'
 import type { BillingDomain } from './types/surface.js'
 
 /** A granted benefit as a quota read takes it: its metadata, live where the cache has a snapshot. */
@@ -79,7 +79,7 @@ export function createQuotas(
     [...new Set([...Object.keys(catalogIds?.quotas ?? {}), ...limits.keys(), ...Object.keys(stored)])].filter(key => !isSeatLikeQuota(key))
 
   /** A quota as a read answers it: its limit, its count, and what it counts when the catalog says. */
-  const usageOf = (key: string, limit: number, used: number): QuotaUsage => {
+  const usageOf = (key: string, limit: number, used: number): Quota => {
     const description = ownEntry(catalogIds?.quotas, key)
     return { limit: quotaLimit(limit), used, ...(description === undefined ? {} : { description }) }
   }
@@ -88,7 +88,7 @@ export function createQuotas(
    * Every quota of an entity whose granted benefits (with their live
    * metadata) are already read: what `getFeatures` answers beside them.
    */
-  const readQuotas = async (ctx: RunQueryCtx, entityId: string, benefits: QuotaBenefit[]): Promise<Record<string, QuotaUsage>> => {
+  const readQuotas = async (ctx: RunQueryCtx, entityId: string, benefits: QuotaBenefit[]): Promise<Record<string, Quota>> => {
     const limits = grantedQuotas(benefits)
     const holdings = await holdingsOf(ctx, entityId)
     return Object.fromEntries(reportedKeys(limits, holdings.stored).map(key => [key, usageOf(key, limits.get(key) ?? 0, usedIn(holdings, key))]))

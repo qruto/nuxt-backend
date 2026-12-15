@@ -5,7 +5,7 @@ import type { Activation, ActivationLookup, ActivationView } from './activation.
 import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
 import { type AppEventType, type BackendEventData, type BackendEventType, type EventDeliveries, eventProblem, type EventRow, type LateRecord } from './catalog.js'
-import { type CampaignTouch, isEventKind, SOURCE_DETAIL_MAX } from './funnel.js'
+import { type Campaign, isEventKind, SOURCE_DETAIL_MAX } from './funnel.js'
 import { logBackend } from '../core/log.js'
 import type { NotificationPlan, NotifyEvent } from '../email/notifications/rules.js'
 import { type AdapterFindOne, createAccessReads } from '../core/policy.js'
@@ -18,24 +18,16 @@ import { vActivationView, vAuditPage } from './validators.js'
 /** The activation checklist: `defineActivation` declares it, `defineBackend({ events: { checklist } })` serves it. */
 export { defineActivation } from './activation.js'
 /** The UTM values of a campaign link, as `recordSource` takes them. */
-export type { CampaignTouch } from './funnel.js'
-export type { Activation, ActivationScope, ActivationTask, ActivationTaskView, ActivationView } from './activation.js'
+export type { Campaign } from './funnel.js'
+export type { Activation, ActivationTask, ActivationView } from './activation.js'
 
 /** The event catalog: every kind the package records, with its fields, who reads it and what it derives. */
 export { BACKEND_EVENTS } from './catalog.js'
 export type {
   AppEventType,
   BackendEventData,
-  BackendEventDefinition,
   BackendEventType,
-  EventChannel,
-  EventDataValue,
   EventDeliveries,
-  EventFieldsOf,
-  EventFieldType,
-  EventFieldValue,
-  EventReader,
-  EventScope,
 } from './catalog.js'
 
 /**
@@ -46,14 +38,14 @@ export type {
 export const vBackendEvent = vRecordedEvent
 
 /** An event as `onEvent` receives it ({@link vBackendEvent}). */
-export type RecordedBackendEvent = typeof vBackendEvent.type
+export type BackendEvent = typeof vBackendEvent.type
 
 /**
  * Your internal action that hears of every event once it is recorded: an
  * `internalAction` taking `{ event: vBackendEvent }`, passed by its
  * reference (`internal.growth.onEvent`, from a `backend/growth.ts` of yours).
  */
-export type OnBackendEvent = FunctionReference<'action', 'internal', { event: RecordedBackendEvent }>
+export type OnBackendEvent = FunctionReference<'action', 'internal', { event: BackendEvent }>
 
 /** Who acted, when the event says it rather than the caller's identity. */
 export interface BackendEventActor {
@@ -142,7 +134,7 @@ export interface AuditApi {
   /** The active workspace's activity, for its owners and admins (`workspaceRoles`), read fresh. `null` for anyone else. */
   listWorkspaceActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
   /** Every event, for the app's administrators (`adminRoles` and `adminUserIds`), in person. Refused (`forbidden`) to anyone else. */
-  listAllActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage>>
+  listAdminActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage>>
   /**
    * The activation checklist as the caller reads it: each task with whether its event landed, the progress and whether it was dismissed. `null` when nobody is signed in; with no `checklist` set up, a view with no tasks. While an administrator visits the account, the progress reads but `readOnly` is `true`.
    */
@@ -154,7 +146,7 @@ export interface AuditApi {
    * answer and first campaign: what `<HowDidYouHear>` reads so nobody is
    * asked twice. `null` when nobody is signed in.
    */
-  getSource: RegisteredQuery<'public', Record<string, never>, Promise<SourceView | null>>
+  getSource: RegisteredQuery<'public', Record<string, never>, Promise<Source | null>>
   /**
    * Record how the caller found the app: `answer` (an option's name, or
    * `null` for "Skip", once), `detail` (an "Other" answer's own words) and
@@ -163,11 +155,11 @@ export interface AuditApi {
    * `unauthenticated` for nobody signed in, and as `forbidden`
    * (`impersonating`) for an administrator's visit: it is the person's own.
    */
-  recordSource: RegisteredMutation<'public', { answer?: string | null, detail?: string, touch?: CampaignTouch }, Promise<SourceView>>
+  recordSource: RegisteredMutation<'public', { answer?: string | null, detail?: string, touch?: Campaign }, Promise<Source>>
 }
 
 /** Where a person stands with "How did you hear about us?". */
-export interface SourceView {
+export interface Source {
   /** They answered or skipped it: it is not asked again. */
   asked: boolean
   /** Their answer's name; `null` for none or a skip. */
@@ -233,13 +225,13 @@ export interface SetupAuditOptions {
   /**
    * The inbox (the notifications domain), so an event of your own that its `notify`
    * names reaches the people it is about as it is recorded, and email and
-   * push notifications go out through its `deliverNotification`. The
+   * push notifications go out through its `runDelivery`. The
    * package's own kinds reach the inbox without it.
    */
   notifications?: { plan: (event: NotifyEvent) => NotificationPlan | null, deliver?: () => Promise<string | undefined> }
   /** The workspace roles that read a workspace's activity (`listWorkspaceActivity`). Default `['owner', 'admin']`. */
   workspaceRoles?: string[]
-  /** The app-wide roles that read every event (`listAllActivity`), read fresh. Default `['admin']`. */
+  /** The app-wide roles that read every event (`listAdminActivity`), read fresh. Default `['admin']`. */
   adminRoles?: readonly string[]
   /** The accounts that read every event by id, whatever their role. */
   adminUserIds?: readonly string[]
@@ -275,8 +267,8 @@ interface AuditRefs {
     firstEvents: FunctionReference<'query', 'internal', { userId: string, workspaceId?: string, tasks: ActivationLookup[] }, Array<{ key: string, at: number | null }>>
   }
   funnel: {
-    source: FunctionReference<'query', 'internal', { userId: string }, SourceView>
-    recordSource: FunctionReference<'mutation', 'internal', { userId: string, answer?: string | null, detail?: string, touch?: CampaignTouch }, SourceView>
+    source: FunctionReference<'query', 'internal', { userId: string }, Source>
+    recordSource: FunctionReference<'mutation', 'internal', { userId: string, answer?: string | null, detail?: string, touch?: Campaign }, Source>
   }
   onboarding: {
     marks: FunctionReference<'query', 'internal', { userId: string }, { onboardedAt: number | null, activationDismissedAt: number | null }>
@@ -371,7 +363,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
     if (problem) throw backendError('invalid_input', { field: problem.field, reason: problem.reason }, `[nuxt-backend] recordBackendEvent: ${problem.field} must be ${problem.reason}.`)
     const forwardTo = await forward(row.type)
     const notify = options.notifications?.plan(row)
-    // Email and push notifications go through the app's deliverNotification, by its handle.
+    // Email and push notifications go through the app's runDelivery, by its handle.
     const deliver = await options.notifications?.deliver?.()
     return ctx.runMutation(refs.audit.record, { event: row, ...(forwardTo ? { forward: forwardTo } : {}), ...(notify ? { notify } : {}), ...(deliver ? { deliver } : {}), ...(activation ? { activation } : {}), ...(late ? { late } : {}) })
   }
@@ -406,7 +398,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
   // Every event, for an administrator whose role is read fresh, in person,
   // held on a sandbox to the package's admin rule (a passkey-only account,
   // signed in to this session with a passkey).
-  const listAllActivity = fn.query('listAllActivity', {
+  const listAdminActivity = fn.query('listAdminActivity', {
     policy: { access: 'admin' },
     args: { paginationOpts: paginationOptsValidator },
     returns: vAuditPage,
@@ -503,6 +495,6 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
     forgetSubject: async (ctx, userId) => {
       await ctx.runMutation(refs.audit.forgetSubject, { userId })
     },
-    api: { listActivity, listWorkspaceActivity, listAllActivity, getActivation, dismissActivation, getSource, recordSource } as unknown as AuditApi,
+    api: { listActivity, listWorkspaceActivity, listAdminActivity, getActivation, dismissActivation, getSource, recordSource } as unknown as AuditApi,
   }
 }

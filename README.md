@@ -126,7 +126,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useAdminAccess` — the admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/backend.ts`
 - `useAdminAnnouncements` — the admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/backend.ts`
 - `useAdminDirectory` — the admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account
-- `useAdminFlags` — the admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/backend.ts`
+- `useAdminFlags` — the admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`
 - `useAdminInbox` — the admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/backend.ts` (experimental)
 - `useAdminReferrals` — the admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, and the decision an administrator makes on a flagged referral
 - `useAdminUsers` — `<AdminUsers>` without its markup: every account a page at a time, the search, the account open in the drawer, and what an administrator does to it (its role, a ban, its sessions, acting as it), one at a time, behind a recent sign-in where it needs one
@@ -180,7 +180,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `useNotifications` — the signed-in account's in-app notifications, live: newest first, paged with `loadMore`, with the unread count and the actions that mark them read
 - `useOnboarding` — the first run at `/welcome` without its markup: the steps in order, where the person is, moving between them, and the stamp that ends it
 - `useOnboardingFlow` — `<OnboardingFlow>` without its markup: `useOnboarding` with the package's steps, where the `plan` step stays only while the catalog sells a plan
-- `useOrders` — the signed-in customer's billing history — past charges straight from the provider's orders API, plus the per-order invoice link
+- `useOrders` — the signed-in customer's billing history — past charges from the records the backend keeps of every paid order, plus the per-order invoice link
 - `usePagePath` — where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy)
 - `usePasskeys` — passkey management over the auth client — list, register, rename, remove
 - `usePricing` — the app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through `backend:getPricing`, in the visitor's currency where the catalog prices it
@@ -233,7 +233,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `<AuthForm>` — the complete passwordless sign-in flow (passkeys + email OTP) in one component: semantic markup where every element carries a `data-auth` attribute, built from parts (`AuthFormChoose`, `AuthFormCode`, …) that a same-named component of the app's replaces, and a slot per step
 - `<BackendNotices>` — one region for every notice that holds for the whole session, on every page: an administrator acting as the account, maintenance, a failed payment, a scheduled deletion, low credits, a gift to claim and announcements
 - `<BillingCheckoutLink>` — a link that opens a checkout for the caller's billing entity
-- `<BillingHistory>` — the customer's past charges with their invoice links — every row read live from the billing provider (this package stores no order ledger), so what renders is what the provider will show on the invoice
+- `<BillingHistory>` — the customer's past charges with their invoice links — every row read from the records the backend keeps of every paid order
 - `<BillingPortalLink>` — a link that opens the billing customer portal for the caller's billing entity, through the app's `createPortal`, on click
 - `<CancelFlow>` — cancelling takes one step; a save offer is one optional step
 - `<ConnectionStatus>` — the live connection's state, in words, for a person: nothing while it is up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as soon as the browser is; and how many changes wait to be sent meanwhile
@@ -291,7 +291,7 @@ Errors from the browser, the Nuxt server and the backend's actions go to Sentry 
 
 ### Testing
 
-`nuxt-backend/test` runs your Convex functions in `convex-test` with every component mounted and callers signed in as a real session leaves them. `nuxt-backend/test-utils` puts a fake backend under the composables for page and component tests: `createBackendMock({ user, queries })`, with `backendVitest()` in the Vitest project, and no `vi.mock`; `renderEmail` renders an email the package sends, in a recipient's language, with no deployment. **Experimental** (see [Testing](https://nuxt-backend.dev/docs/develop/testing)).
+`nuxt-backend/test` runs your Convex functions in `convex-test` with every component mounted and callers signed in as a real session leaves them. `nuxt-backend/test-utils` puts a fake backend under the composables for page and component tests: `mockBackend({ user, queries })`, with `backendVitest()` in the Vitest project, and no `vi.mock`; `renderEmail` renders an email the package sends, in a recipient's language, with no deployment. **Experimental** (see [Testing](https://nuxt-backend.dev/docs/develop/testing)).
 
 ### Linting
 
@@ -313,14 +313,14 @@ On dev startup the module checks your environment — missing site URL, weak `AU
 
 The scaffolded `backend/` files compose the backend from `nuxt-backend/*`:
 
-- `convex.config.ts` — the explicit app definition, scaffolded for you: declares the env contract (`backendEnv` from `nuxt-backend/app`), mounts the all-in-one `backend` component (auth + email + billing cache + gifts, with the email provider nested inside) and the upstream components one `app.use` each, and forwards the email and monitoring config
+- `convex.config.ts` — the explicit app definition, scaffolded for you: declares the env contract (`env` from `nuxt-backend/app`), mounts the all-in-one `backend` component (auth + email + billing cache + gifts, with the email provider nested inside) and the upstream components one `app.use` each, and forwards the email and monitoring config
 - `setupAuth` — passwordless Better Auth (OTP + passkey plugins), workspaces with emailed invitations, its email sent through `setupEmail`
 - `setupBilling` — products, checkout, webhook handlers, entitlement cache, prepaid credits (`spendCredits`), and gift purchases (`createGiftCheckout` / `claimGift`)
 - `setupAi` (`nuxt-backend/ai`) — metered actions and persisted token streams: rate-limited, prepaid-credit-metered with reserve → run → settle (a failed run costs nothing), usage ingested into the billing provider; models named as `provider/model` ids reach the AI Gateway through the AI SDK (`ai`, an optional peer), each call charged at the cost it reports, through the Convex AI Gateway on a paid Convex plan or the Vercel AI Gateway with `AI_GATEWAY_API_KEY`
 - `registerBackendRoutes` — one call mounts every inbound route: auth routes, `/billing/events`, `/email/events`, `/ai/stream`, the agent token exchange at `/mcp/exchange`, and the backend's health at `/backend/health`
 - `setupEmail` — transactional and marketing email, and the templates of every email the package sends (auth and billing send through it), in one layout with your brand and in each recipient's language (`messages`, `user.locale`)
 - `verifyHuman` (`nuxt-backend/server`) — checks that a person makes a call of your own (a waitlist join, a form): a proof the app's server signed after its bot check, or a challenge answer verified on the deployment
-- `nuxt-backend/server` — `reportError`, `reportingErrors` and `checkIn`: error reports and cron check-ins from your own actions, posted with `fetch` (no SDK in the backend; experimental)
+- `nuxt-backend/server` — `reportError`, `withReporting` and `checkIn`: error reports and cron check-ins from your own actions, posted with `fetch` (no SDK in the backend; experimental)
 - `setupRateLimiter`, `setupWorkflows`, `defineSearch`. Counters, workpools, cached actions, aggregates, crons and migrations: import the Convex component directly
 
 ### CLI

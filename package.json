@@ -67,8 +67,8 @@
       "default": "./dist/convex/entries/auth.js"
     },
     "./billing": {
-      "types": "./dist/convex/billing/index.d.ts",
-      "default": "./dist/convex/billing/index.js"
+      "types": "./dist/convex/entries/billing.d.ts",
+      "default": "./dist/convex/entries/billing.js"
     },
     "./email": {
       "types": "./dist/convex/entries/email.d.ts",

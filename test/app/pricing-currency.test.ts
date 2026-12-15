@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
 import type { Pricing } from '#hub/billing-records'
-import { createBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { usePricing, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 
 // The currency usePricing reads the pricing in, over the backend mock: the
@@ -18,7 +18,7 @@ beforeEach(() => {
   clearNuxtData()
   asked.length = 0
   useState('backend:pricing:currency').value = null
-  createBackendMock({
+  mockBackend({
     queries: {
       // As getPricing answers: in the currency asked for when the catalog prices it, else its own.
       'backend:getPricing': (args: { currency?: string }): Pricing => {

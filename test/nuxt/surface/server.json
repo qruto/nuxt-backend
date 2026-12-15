@@ -12,14 +12,34 @@
     "SECOND",
     "backendError",
     "checkIn",
-    "checkingIn",
     "defineBackend",
     "defineRetention",
     "getBackendError",
     "isReportable",
     "reportError",
-    "reportingErrors",
     "scheduleRetention",
-    "verifyHuman"
+    "verifyHuman",
+    "withCheckIn",
+    "withReporting"
+  ],
+  "types": [
+    "AuthorizationWorkspace",
+    "Backend",
+    "BackendError",
+    "BackendErrorCode",
+    "BackendErrorData",
+    "BackendHooks",
+    "BackendOptions",
+    "CheckInOptions",
+    "CronSchedule",
+    "FunctionDeclaration",
+    "FunctionUser",
+    "FunctionWorkspace",
+    "LimitsOptions",
+    "OnBackendEvent",
+    "Policy",
+    "Register",
+    "ReportErrorOptions",
+    "RetentionOptions"
   ]
 }

@@ -8,7 +8,7 @@ export const auditPolicies: Record<string, Policy> = {
   // else `null`; the administrator's refuses them as `forbidden`.
   'backend:listActivity': { access: 'authed' },
   'backend:listWorkspaceActivity': { access: 'manage' },
-  'backend:listAllActivity': { access: 'admin', impersonation: 'refused' },
+  'backend:listAdminActivity': { access: 'admin', impersonation: 'refused' },
   // The activation checklist: the caller's own progress, which an
   // administrator's visit reads too (read-only); dismissing it is in person.
   'backend:getActivation': { access: 'authed' },

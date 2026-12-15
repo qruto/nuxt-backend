@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { useNuxtApp } from '#imports'
 import { backendError } from '#hub/errors'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import AppShell from '../../src/runtime/shell/components/AppShell.vue'
 import PageFrame from '../../src/runtime/shell/components/PageFrame.vue'
 import { registerComponents } from '../helpers/register-components'
@@ -17,7 +17,7 @@ import { registerComponents } from '../helpers/register-components'
 // The shell's parts and the components it places, by name, as Nuxt registers them.
 await registerComponents('AppShell', 'PageFrame')
 
-let backend: BackendMock
+let backend: MockBackend
 
 const WORKSPACES = [
   { id: 'ws-1', name: 'Personal', slug: 'personal', role: 'owner' },
@@ -33,7 +33,7 @@ const toggle = async (panel: { element: Element }, state: 'open' | 'closed') => 
 const brand = () => h('a', { href: '/' }, 'Panels')
 
 beforeEach(() => {
-  backend = createBackendMock({ user: { name: 'Ada Lovelace', email: 'ada@example.com' }, workspaces: WORKSPACES, activeWorkspace: 'ws-1' })
+  backend = mockBackend({ user: { name: 'Ada Lovelace', email: 'ada@example.com' }, workspaces: WORKSPACES, activeWorkspace: 'ws-1' })
   // The role of the person in a workspace, as the auth client's member list answers it.
   backend.stub('organization.listMembers', (args: { query: { organizationId: string } }) => ({ members: [{ role: WORKSPACES.find(workspace => workspace.id === args.query.organizationId)!.role }] }))
   backend.stub('organization.listUserInvitations', () => [])
@@ -78,7 +78,7 @@ describe('<AppShell> for a signed-in person', () => {
     admin.unmount()
 
     // An administrator the app names by a role of its own, or by id: the server says so, not the role's name.
-    const linked = async (user: Parameters<BackendMock['signIn']>[0]) => {
+    const linked = async (user: Parameters<MockBackend['signIn']>[0]) => {
       backend.signIn(user)
       const mounted = await mountSuspended(AppShell, { slots: { brand } })
       await flushPromises()
@@ -248,7 +248,7 @@ describe('<AppShell> for a visitor', () => {
   })
 
   it('says it waits, and shows no way in, while the session is read', async () => {
-    backend = createBackendMock({ user: { name: 'Ada' }, isLoading: true })
+    backend = mockBackend({ user: { name: 'Ada' }, isLoading: true })
     const shell = await mountSuspended(AppShell, { slots: { brand } })
     expect(shell.find('[data-shell="root"]').attributes('aria-busy')).toBe('true')
     expect(shell.find('[data-shell="root"] > [data-shell="status"]').text()).toBe('Loading…')

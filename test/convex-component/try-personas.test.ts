@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, makeFunctionReference } from 'convex/server'
-import { defineBackendTestApp } from 'nuxt-backend/test'
+import { backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { PERSONAS } from '../../scripts/try/personas.mjs'
 import { fixturePanels } from '../../scripts/try/seeds.mjs'
@@ -16,7 +16,7 @@ import schema from '../../website/backend/schema'
 // reported, an answer, and the canned ideas queued through
 // Panels' own internal entry.
 
-const testApp = defineBackendTestApp(schema, import.meta.glob(['../../website/backend/**/*.ts', '../../website/backend/_generated/*.js', '!**/*.d.ts']))
+const testApp = backendTest(schema, import.meta.glob(['../../website/backend/**/*.ts', '../../website/backend/_generated/*.js', '!**/*.d.ts']))
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 
 type Seeded = { key: string, userId: string, workspaceId: string, created: boolean }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import type { BillingContext } from '../../src/convex/billing/context'
 import { createLedgerMirror, MIRROR_BATCH, MIRROR_RETRY_MS } from '../../src/convex/billing/ledger-mirror'
-import { ProviderHttpError } from '../../src/convex/billing/providers/types'
+import { BillingHttpError } from '../../src/convex/billing/providers/types'
 
 // The meter mirror (billing/ledger-mirror.ts) against a stubbed component
 // and provider: which spends it queues, what one batch sends and marks,
@@ -83,10 +83,10 @@ describe('the meter mirror', () => {
     const mirror = createLedgerMirror(contextOf(true))
     pending = [row(1)]
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    ingest.mockRejectedValueOnce(new ProviderHttpError('stripe', 'usage report', 503))
+    ingest.mockRejectedValueOnce(new BillingHttpError('stripe', 'usage report', 503))
     expect(await mirror.mirrorBatch(ctx)).toBe(NOW + MIRROR_RETRY_MS)
     expect(calls.some(([reference]) => reference === 'markMirrored')).toBe(false)
-    ingest.mockRejectedValueOnce(new ProviderHttpError('stripe', 'usage report', 400))
+    ingest.mockRejectedValueOnce(new BillingHttpError('stripe', 'usage report', 400))
     expect(await mirror.mirrorBatch(ctx)).toBeNull()
     expect(calls.filter(([reference]) => reference === 'markMirrored').map(([, args]) => args)).toEqual([{ externalIds: ['s1'], refused: true }])
   })
@@ -96,7 +96,7 @@ describe('the meter mirror', () => {
     const mirror = createLedgerMirror(contextOf(true))
     pending = Array.from({ length: 4 }, (_, index) => row(index))
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    ingest.mockRejectedValue(new ProviderHttpError('polar', 'usage report', status))
+    ingest.mockRejectedValue(new BillingHttpError('polar', 'usage report', status))
     expect(await mirror.mirrorBatch(ctx)).toBe(NOW + MIRROR_RETRY_MS)
     // One send, never split: the batch waits whole.
     expect(ingest).toHaveBeenCalledTimes(1)
@@ -109,7 +109,7 @@ describe('the meter mirror', () => {
     pending = Array.from({ length: 8 }, (_, index) => row(index))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     ingest.mockImplementation(async (sent: Array<{ id: string }>) => {
-      if (sent.some(each => each.id === 's5')) throw new ProviderHttpError('stripe', 'usage report', 400)
+      if (sent.some(each => each.id === 's5')) throw new BillingHttpError('stripe', 'usage report', 400)
     })
     expect(await mirror.mirrorBatch(ctx)).toBeNull()
     const marked = calls.filter(([reference]) => reference === 'markMirrored').map(([, args]) => args as { externalIds: string[], refused?: boolean })

@@ -68,7 +68,7 @@ export interface EntitlementMeter {
  * A user's full billing entitlement state — active plans, granted benefits, and
  * credit-meter balances — normalized for caching into the reactive component table.
  */
-export interface CustomerEntitlements {
+export interface Entitlements {
   customerId: string | null
   activeProductIds: string[]
   benefits: EntitlementBenefit[]
@@ -78,7 +78,7 @@ export interface CustomerEntitlements {
 /**
  * A named credit meter: how a spend by friendly name (`meter: 'credits'`)
  * resolves to the provider meter and its ingestion shape. Declared in
- * `setupBilling({ credits })` or generated into `billing.generated.ts` by
+ * `defineBackend({ billing: { credits } })` or generated into `billing.generated.ts` by
  * `nuxt-backend billing sync`.
  */
 export interface CreditMeterConfig {
@@ -101,7 +101,7 @@ export interface CreditMeterConfig {
  * its terms, which checkout applies by key and `getPricing` shows. Dates
  * are ISO strings, amounts in the currency's smallest unit.
  */
-export interface BillingCatalogDiscount {
+export interface Discount {
   /** The provider's discount id. */
   id: string
   /** The name the customer sees at checkout. */
@@ -128,7 +128,7 @@ export interface CatalogPassIds {
 }
 
 /** The environment-keyed id map `nuxt-backend billing sync` generates. */
-export interface BillingCatalogIds {
+export interface CatalogIds {
   /**
    * Product key → provider product id: packs by their catalog key, a plan's
    * monthly price by the plan's key and its yearly one as `<plan>:year`.
@@ -184,11 +184,11 @@ export interface BillingCatalogIds {
    */
   currency?: string
   /** Discount key → the discount and its terms. A retired one is left out: nothing applies it again. */
-  discounts?: Record<string, BillingCatalogDiscount>
+  discounts?: Record<string, Discount>
 }
 
 /** A prepaid-credit consumption event (drawn from the customer's meter balance). */
-export interface SpendCreditsEvent {
+export interface SpendCreditsOptions {
   /**
    * The billing entity id — the workspace id (`billTo: 'workspace'`, the
    * default) or the auth user id (`billTo: 'user'`). Omit to resolve it from
@@ -196,7 +196,7 @@ export interface SpendCreditsEvent {
    */
   userId?: string
   /**
-   * A configured credit meter name (`setupBilling({ credits })` / catalog key)
+   * A configured credit meter name (`defineBackend({ billing: { credits } })` / catalog key)
    * — the preferred spend target: resolves the meter id, event name, and
    * ingestion shape in one word.
    */
@@ -239,7 +239,7 @@ export interface SpendCreditsEvent {
  * dispatcher does exactly that). Being plain data, it is checked again when it
  * settles: a `value` that is not a finite number above zero is refused.
  */
-export interface SpendReservation {
+export interface Reservation {
   /** The billing entity the spend belongs to. */
   entityId: string
   /** Idempotency key shared by the reservation, the ledger's spend and its mirror at the provider. */
@@ -255,7 +255,7 @@ export interface SpendReservation {
 }
 
 /** A prepaid-credit refund: a grant in the credit ledger, on a sum meter. */
-export interface RefundCreditsEvent {
+export interface RefundCreditsOptions {
   /** The billing entity id; omit to resolve from the caller's identity. */
   userId?: string
   /** The configured credit meter name to refund on (must be a sum meter). */
@@ -269,13 +269,13 @@ export interface RefundCreditsEvent {
 }
 
 /** The cached entitlement state served by the component (`getByUser` shape). */
-export type CachedEntitlements = Omit<CustomerEntitlements, 'customerId'> & { customerId: string | null }
+export type CachedEntitlements = Omit<Entitlements, 'customerId'> & { customerId: string | null }
 
 /**
  * A gift purchase record, as stored by the `backend` component
  * (`components.backend.gifts.*`).
  */
-export interface GiftRecord {
+export interface Gift {
   id: string
   recipientEmail: string
   purchaserUserId: string
@@ -369,7 +369,7 @@ export interface PricedTrial {
 }
 
 /** One of a plan's prices: its product, at one billing interval. */
-export interface PricedPlanPrice {
+export interface Price {
   productId: string
   /** What one interval costs, in the currency's smallest unit: in {@link Pricing.currency} when the product is priced in it. */
   amount: number
@@ -424,7 +424,7 @@ export interface PricedPromotion {
 }
 
 /** A plan as a pricing page shows it, from its live products. */
-export interface PricedPlan {
+export interface Plan {
   /** The catalog key. */
   key: string
   /** The product's name at the provider. */
@@ -448,10 +448,10 @@ export interface PricedPlan {
    */
   welcome?: Omit<PricedCredits, 'rollover'>
   /** One entry per interval the plan is priced at. */
-  prices: Partial<Record<CatalogInterval, PricedPlanPrice>>
+  prices: Partial<Record<CatalogInterval, Price>>
   /**
    * The names of the feature benefits the plan grants, at the provider. A
-   * benefit that carries quotas is listed in {@link PricedPlan.quotas}
+   * benefit that carries quotas is listed in {@link Plan.quotas}
    * instead.
    */
   features: string[]
@@ -487,8 +487,6 @@ export interface PricedPlan {
  * One length a plan is gifted for, as a pass, from its private purchase
  * product: what it costs, in {@link Pricing.currency} when the product is
  * priced in it.
- *
- * @experimental
  */
 export interface PricedGiftLength {
   /** How many months the pass holds the plan: 1, 3 or 12. */
@@ -509,8 +507,6 @@ export interface PricedGiftLength {
 
 /**
  * A plan's gift as a pass: the lengths it is sold for.
- *
- * @experimental
  */
 export interface PricedPlanGift {
   /** One entry per length on sale, shortest first. */
@@ -518,7 +514,7 @@ export interface PricedPlanGift {
 }
 
 /** A credit pack as a pricing page shows it, from its live product. */
-export interface PricedPack {
+export interface Pack {
   key: string
   productId: string
   name: string
@@ -550,7 +546,7 @@ export interface PricedPack {
  *
  * @experimental
  */
-export interface QuotaUsage {
+export interface Quota {
   limit: number | 'unlimited'
   /** How many are counted: what `requireQuota` claimed, less what `releaseQuota` gave back. */
   used: number
@@ -564,8 +560,8 @@ export interface QuotaUsage {
 
 /** What `getPricing` answers: the plans and packs on sale, in catalog order. */
 export interface Pricing {
-  plans: PricedPlan[]
-  packs: PricedPack[]
+  plans: Plan[]
+  packs: Pack[]
   /**
    * The currency the prices are in, lower-case ISO 4217: the one asked
    * for when the catalog prices it, else the catalog's own. A product with

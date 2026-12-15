@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, onMounted, ref, type Ref, toValue } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { AppealView } from '../../../convex/ai/reports/index.js'
+import type { Appeal } from '../../../convex/ai/reports/index.js'
 import { appealTokenOf } from '../../../convex/ai/reports/rules.js'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -10,7 +10,7 @@ import { formatDate } from '../../core/utils/format'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
 
-export type { AppealView } from '../../../convex/ai/reports/index.js'
+export type { Appeal } from '../../../convex/ai/reports/index.js'
 
 /**
  * Where an appeal is: no token to read (`none`), reading the decision
@@ -22,7 +22,7 @@ export type ReportAppealState = 'none' | 'checking' | 'unknown' | 'expired' | 'f
 
 /** The functions the appeal calls. */
 export interface ReportAppealApiRefs {
-  getAppeal?: FunctionReference<'query', 'public', { token: string }, AppealView | null>
+  getAppeal?: FunctionReference<'query', 'public', { token: string }, Appeal | null>
   appealDecision?: FunctionReference<'mutation', 'public', { token: string, text: string }, null>
 }
 
@@ -43,7 +43,7 @@ export interface UseReportAppealReturn {
   /** Where the appeal is. */
   state: ComputedRef<ReportAppealState>
   /** The decision and its reason, until when it may be appealed, and the appeal sent, if any: `undefined` while it is read, `null` for no token or a link that names no decision. */
-  decision: ComputedRef<AppealView | null | undefined>
+  decision: ComputedRef<Appeal | null | undefined>
   /** Why the decision should change: up to 4,000 characters. */
   text: Ref<string>
   /** `true` while the appeal is on its way. */

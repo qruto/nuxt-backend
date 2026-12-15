@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAccount } from '#hub/account'
@@ -30,7 +30,7 @@ const account = setupAccount(components as never, {
 const consentedFn = queryGeneric({ args: { userId: v.string(), kind: v.string() }, handler: async (ctx, args) => account.consented(ctx as never, args) })
 const requireFn = mutationGeneric({ args: { userId: v.string() }, handler: async (ctx, args) => account.requireConsent(ctx as never, args) })
 const signUpFn = mutationGeneric({ args: { userId: v.string(), email: v.string(), agreed: v.optional(v.boolean()) }, handler: async (ctx, args) => account.gate.signUp(ctx as never, args) })
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './account.js': () => Promise.resolve({ ...account.api, consented: consentedFn, requireConsent: requireFn, signUp: signUpFn }),
 })

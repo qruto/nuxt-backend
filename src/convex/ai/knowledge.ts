@@ -12,7 +12,7 @@ import {
   type RegisteredQuery,
 } from 'convex/server'
 import { v } from 'convex/values'
-import type { SpendReservation } from '../billing/index.js'
+import type { Reservation } from '../billing/types/records.js'
 import { BILLING_ACCESS } from '../billing/context.js'
 import type { MeteredUsage, RunCtx } from './config.js'
 import type { AiContext } from './context.js'
@@ -55,7 +55,7 @@ export interface KnowledgePassage {
 export type KnowledgeAddCost = number | ((document: { characters: number }) => number)
 
 /** What `ai.knowledge` takes. */
-export interface KnowledgeConfig {
+export interface KnowledgeOptions {
   /** The embedding model: a `provider/model` id from the gateway's model list, or an AI SDK embedding model of your own. */
   model: AiEmbeddingModel
   /** The length of the model's vectors: `1536` for `openai/text-embedding-3-small`. */
@@ -240,7 +240,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
   const rows = context.requests as unknown as DocumentRefs
   const ragRefs = ragComponent as RagRefs
 
-  const knowledge = (definition: KnowledgeConfig): Knowledge => {
+  const knowledge = (definition: KnowledgeOptions): Knowledge => {
     requireEmbeddingModel(definition.model, 'ai.knowledge')
     const { dimension } = definition
     if (!(Number.isInteger(dimension) && dimension > 0)) throw new Error('[nuxt-backend] ai.knowledge: `dimension` is the length of the model\'s vectors, such as 1536.')
@@ -382,7 +382,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       args: { documentId: v.string(), text: v.optional(v.string()), storageId: v.optional(v.string()), reservation: v.any(), usage: v.any() },
       returns: v.null(),
       handler: async (ctx, args): Promise<null> => {
-        const { reservation, usage } = args as { reservation: SpendReservation, usage: MeteredUsage }
+        const { reservation, usage } = args as { reservation: Reservation, usage: MeteredUsage }
         const metered = definition.meter !== false
         const row = await ctx.runQuery(rows.getDocument, { documentId: args.documentId })
         const fail = async (why: string) => {

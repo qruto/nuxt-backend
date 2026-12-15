@@ -46,7 +46,7 @@ export const AUDIT_PAGE_MAX = 100
  * kind that activates an account; without one, its first `app.*` event
  * does), and schedule the app's `onEvent` action (`forward`, a function
  * handle) with it, fire and forget. `deliver` is the handle of the
- * app's `deliverNotification`, which email and push notifications go
+ * app's `runDelivery`, which email and push notifications go
  * through. An event recorded `late` is dated when it happened; one
  * `overtaken` since notifies nobody and starts or stops no lifecycle flow,
  * while the funnel counts it and `onEvent` hears of it: it did happen.

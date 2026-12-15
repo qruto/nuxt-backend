@@ -49,7 +49,7 @@ const EXPERIMENTAL: Record<string, string[]> = {
   '`useSandboxInbox`': ['/docs/develop/dev-inbox'],
   '`<Gate quota>`': ['/docs/build/billing/subscriptions/quotas'],
   '`setupPresence`': ['/docs/build/data/read-write/presence'],
-  '`billingProviderName`': ['/docs/services/merchants'],
+  '`BillingUnsupportedError`': ['/docs/services/merchants'],
 }
 
 describe('stability chips', () => {

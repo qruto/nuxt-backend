@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAccount } from '#hub/account'
@@ -29,7 +29,7 @@ const recorder = mutationGeneric({
   handler: async (ctx, { event }) => audit.recordBackendEvent(ctx as never, event),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './account.js': () => Promise.resolve({ ...account.api }),
   './audit.js': () => Promise.resolve({ ...audit.api, recorder }),

@@ -22,7 +22,7 @@ import { type AdapterFindOne, type Administrators, createAccessReads } from '../
 import { callerId, packagedBuilders } from '../../core/packaged.js'
 import { vAppealView, vReason, vReportsConsole, vSubject } from './validators.js'
 import { type EventTrail, setupAudit } from '../../events/index.js'
-import type { EmailTemplateData } from '../../email/templates.js'
+import type { EmailData } from '../../email/templates.js'
 import type { Email } from '../../email/index.js'
 import { verifyHuman } from '../../core/functions.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
@@ -31,7 +31,7 @@ import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
 // one-click report a signed-in person makes (`reportContent`), the public
 // notice form behind the `report` page (`sendNotice`, DSA Art. 16, with the
 // TAKE IT DOWN Act's removal request among its reasons), the Reports tab
-// (`getReports`, `decideReport`, `flagCrime`, `decideAppeal`), and the
+// (`getAdminReports`, `decideReport`, `flagCrime`, `decideAppeal`), and the
 // author's appeal (`getAppeal`, `appealDecision`). The rows live in the
 // backend component (`components/backend/reports.ts`); the app's own
 // `describe`, `hide` and `restore` say what a reported thing is and how it
@@ -144,7 +144,7 @@ export interface ReportAppeal {
 }
 
 /** Everything the Reports tab shows. */
-export interface ReportsConsole {
+export interface AdminReports {
   /** Intimate-image removal requests first, by their deadline, then the most reported. */
   subjects: ReportedSubject[]
   /** Open notices the app could not place on a thing of its own: intimate-image removal requests first, by their deadline, then the newest. */
@@ -153,7 +153,7 @@ export interface ReportsConsole {
 }
 
 /** A decision as its appeal page reads it. */
-export interface AppealView {
+export interface Appeal {
   /** What was decided on, as `describe` names it; `null` once it is gone. */
   title: string | null
   action: 'hidden' | 'dismissed'
@@ -199,11 +199,11 @@ export interface ReportsApi {
   /** The public notice form's send, for anyone: the bot check, the `report` limit per address and `reportGlobal`, and a receipt by email. */
   sendNotice: RegisteredAction<'public', NoticeInput, Promise<null>>
   /** A decision by its appeal link's token; `null` for a token no decision has. */
-  getAppeal: RegisteredQuery<'public', { token: string }, Promise<AppealView | null>>
+  getAppeal: RegisteredQuery<'public', { token: string }, Promise<Appeal | null>>
   /** Appeal a decision by its token: once, within six months. */
   appealDecision: RegisteredMutation<'public', { token: string, text: string }, Promise<null>>
   /** The Reports tab. Refused (`forbidden`) to anyone who is not an administrator now. */
-  getReports: RegisteredQuery<'public', Record<string, never>, Promise<ReportsConsole>>
+  getAdminReports: RegisteredQuery<'public', Record<string, never>, Promise<AdminReports>>
   /** Hide a thing or dismiss its reports, with the reason: an administrator's, in person, with a recent sign-in. */
   decideReport: RegisteredMutation<'public', { subject?: { table: string, id: string }, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, Promise<null>>
   /** Flag a suspected crime that threatens life or safety (DSA Art. 18): an administrator's, in person, with a recent sign-in. */
@@ -244,7 +244,7 @@ interface ReportRefs {
     until: number
     subject: { table: string, id: string } | null
     authorId: string | null
-    appeal: AppealView['appeal']
+    appeal: Appeal['appeal']
   } | null>
   fileAppeal: FunctionReference<'mutation', 'internal', { tokenHash: string, text: string }, 'appealed' | 'unknown' | 'expired' | 'appealed_already'>
   decideAppeal: FunctionReference<'mutation', 'internal', { appeal: string, outcome: 'upheld' | 'reversed', reason: string, by: string }, { action: 'hidden' | 'dismissed', subject: { table: string, id: string } | null, authorId: string | null, restore: boolean } | null>
@@ -447,7 +447,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   }
 
   /** Send one of the duty emails; a failure is logged, never thrown: the decision stands, and the log says who to write to. */
-  async function send<Name extends 'noticeReceived' | 'noticeDecided' | 'contentRestricted' | 'appealDecided'>(ctx: Parameters<Email['sendTemplate']>[0], template: Name, data: EmailTemplateData<Name>, options: { locale?: string, idempotencyKey: string }): Promise<void> {
+  async function send<Name extends 'noticeReceived' | 'noticeDecided' | 'contentRestricted' | 'appealDecided'>(ctx: Parameters<Email['sendTemplate']>[0], template: Name, data: EmailData<Name>, options: { locale?: string, idempotencyKey: string }): Promise<void> {
     try {
       await email.sendTemplate(ctx, template as never, data as never, { ...(options.locale ? { locale: options.locale } : {}), idempotencyKey: options.idempotencyKey })
     }
@@ -535,7 +535,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     policy: { access: 'public' },
     args: { token: v.string() },
     returns: v.union(vAppealView, v.null()),
-    handler: async (ctx, { token }): Promise<AppealView | null> => {
+    handler: async (ctx, { token }): Promise<Appeal | null> => {
       if (typeof token !== 'string' || token.length < 16 || token.length > 128) return null
       const found = await ctx.runQuery(refs.appealOf, { tokenHash: await sha256Hex(token) })
       if (!found) return null
@@ -561,12 +561,12 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
   })
 
-  const getReports = fn.query('getReports', {
+  const getAdminReports = fn.query('getAdminReports', {
     policy: { access: 'admin' },
     args: {},
     // Refused (`forbidden`) to anyone but an administrator now, in person.
     returns: vReportsConsole,
-    handler: async (ctx): Promise<ReportsConsole> => {
+    handler: async (ctx): Promise<AdminReports> => {
       const rows = await ctx.runQuery(refs.reportsConsole, {})
       const subjects: ReportedSubject[] = rows.subjects.map(subjectView)
       const described = describedOnce(ctx)
@@ -741,5 +741,5 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
     },
   })
 
-  return { reportContent, sendNotice, getAppeal, appealDecision, getReports, decideReport, flagCrime, decideAppeal } as unknown as ReportsApi
+  return { reportContent, sendNotice, getAppeal, appealDecision, getAdminReports, decideReport, flagCrime, decideAppeal } as unknown as ReportsApi
 }

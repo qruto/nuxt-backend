@@ -4,7 +4,7 @@ import { backendError } from '#hub/errors'
 import { failureOf } from '../../src/runtime/core/utils/backend-error'
 import { patchWebhookFeed, webhookFeedAnswer } from '../../src/runtime/devtools/webhook-feed'
 
-// The delivery feed is admin-only: `getWebhookDeliveries` refuses everyone
+// The delivery feed is admin-only: `listAdminWebhooks` refuses everyone
 // else as `forbidden`. The bridge must say so, not show a log with nothing in
 // it, and the log an admin then reads is state, not a burst of new deliveries.
 

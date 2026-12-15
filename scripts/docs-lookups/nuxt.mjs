@@ -22,8 +22,8 @@ export const USE_FOR = {
   './api': 'Every packaged function under its one name: `export * from \'nuxt-backend/api\'` in `backend/backend.ts` deploys each as `backend:<name>`',
   './http': 'The router of an app `defineBackend` wires, as its default export: the auth routes, both webhooks, the one-click unsubscribe, `/ai/stream`, the health route and the signed file URLs, where the `routes` key of `defineBackend` puts them',
   './auth': 'The names of sign-in, the account and the admin console: the options of the `auth`, `account` and `admin` keys, the sensitive-action table, and `APIError` for hooks that refuse',
-  './app': '`backendEnv`: the typed deployment env contract `convex.config.ts` passes to `defineApp`; `env`, `forwardEnv` and `stage` for the managed `convex.config.ts` of an app `defineBackend` wires',
-  './billing': '`setupBilling` and `defineCatalog`: subscriptions, credits, gifts and the catalog',
+  './app': 'For the managed `convex.config.ts`: `env`, the typed deployment env contract it passes to `defineApp`, `forwardEnv`, which hands the component its own, and `stage`, which environment the deployment is',
+  './billing': 'The names of billing: the options of the `billing` and `referrals` keys, `defineCatalog` and the catalog\'s types, and what plans, credits, orders, gifts and referrals read as',
   './email': 'The names of email and notifications: the options of the `email` and `notifications` keys, the event catalog and every template the package sends',
   './ai': 'The names of AI: the options of the `ai` key, `defineJobQueue`, the moderation providers and the reports, for metered actions and persisted streams, reserved and settled in credits',
   './data': 'The names of files, search, workflows and presence: the options of the `storage` key, `defineSearch` and `search`, `defineEmailSequence`, and `setupPresence` for `presence.ts`, behind the sign-in, for `useRoomPresence`',
@@ -33,8 +33,8 @@ export const USE_FOR = {
   './convex.config': 'The all-in-one `backend` component, which `convex.config.ts` mounts',
   './_generated/component': 'The `ComponentApi` type of the `backend` component (types only)',
   './auth.config': '`defineAuthConfig`: the default export of `auth.config.ts`, from the generated `config`',
-  './test': '`defineBackendTestApp`, `asUser`, `seedWorkspace`, `upload`, `drain`, `seedBilling`, `seedCredits`, `stubStorageFetch` and `register` for `convex-test`',
-  './test-utils': '`createBackendMock` and `backendVitest`: a fake backend under the composables in component and page tests',
+  './test': '`backendTest`, `asUser`, `seedWorkspace`, `upload`, `drain`, `seedBilling`, `seedCredits`, `stubStorage` and `register` for `convex-test`',
+  './test-utils': '`mockBackend` and `backendVitest`: a fake backend under the composables in component and page tests',
   './eslint': '`backendEslint`: the platform\'s lint rules for the functions directory',
 }
 

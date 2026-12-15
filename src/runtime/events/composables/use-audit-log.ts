@@ -28,7 +28,7 @@ export type AuditPageArgs = {
 export interface AuditLogApi {
   listActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage | null>
   listWorkspaceActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage | null>
-  listAllActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage>
+  listAdminActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage>
 }
 
 export interface UseAuditLogOptions {
@@ -76,7 +76,7 @@ export interface UseAuditLogReturn {
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
 
-const QUERIES = { mine: 'listActivity', workspace: 'listWorkspaceActivity', all: 'listAllActivity' } as const satisfies Record<AuditScope, keyof AuditLogApi>
+const QUERIES = { mine: 'listActivity', workspace: 'listWorkspaceActivity', all: 'listAdminActivity' } as const satisfies Record<AuditScope, keyof AuditLogApi>
 
 /**
  * Why a person's scope answered `null`: the workspace's trail is for its

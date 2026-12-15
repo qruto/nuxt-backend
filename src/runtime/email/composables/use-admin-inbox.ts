@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
-import type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index.js'
+import type { AdminInbox, InboxRow } from '../../../convex/email/inbound/index.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -9,11 +9,11 @@ import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
-export type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index.js'
+export type { AdminInbox, InboxRow } from '../../../convex/email/inbound/index.js'
 
 /** The functions the Inbox tab reads and calls. */
 export interface InboxApiRefs {
-  getInboxConsole?: FunctionReference<'query', 'public', Record<string, never>, InboxConsole>
+  getAdminInbox?: FunctionReference<'query', 'public', Record<string, never>, AdminInbox>
   replyToInbox?: FunctionReference<'action', 'public', { kind: 'contact' | 'inbound', id: string, text: string }, null>
 }
 
@@ -24,7 +24,7 @@ export interface UseAdminInboxOptions {
 
 export interface UseAdminInboxReturn {
   /** The Inbox tab's data, live. `null` for a caller who is no administrator, `undefined` while it is read. */
-  console: ComputedRef<InboxConsole | null | undefined>
+  console: ComputedRef<AdminInbox | null | undefined>
   /** `true` while it is first read. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
@@ -52,7 +52,7 @@ export function useAdminInbox(options: UseAdminInboxOptions = {}): UseAdminInbox
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getInboxConsole, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.getAdminInbox, () => (signedOut.value ? 'skip' : {}))
   const send = api.replyToInbox ? useAction(api.replyToInbox) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

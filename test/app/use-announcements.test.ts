@@ -4,8 +4,8 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
-import type { LiveAnnouncement } from '../../src/convex/email/announcements/index'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import type { Announcement } from '../../src/convex/email/announcements/index'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAnnouncements, useAdminAnnouncements, type AnnouncementsApiRefs, type UseAnnouncementsReturn } from '../../src/runtime/email/composables/use-announcements'
 
 // useAnnouncements over the backend mock: the notices an administrator
@@ -16,10 +16,10 @@ import { useAnnouncements, useAdminAnnouncements, type AnnouncementsApiRefs, typ
 enableAutoUnmount(afterEach)
 afterEach(() => resetBackendMock())
 
-const LIST = 'backend:getAnnouncements'
+const LIST = 'backend:listAnnouncements'
 const DAY = 86_400_000
 
-const notice = (id: string, fields: Partial<LiveAnnouncement> = {}): LiveAnnouncement => ({ id, message: `Notice ${id}`, expiresAt: Date.now() + DAY, publishedAt: Date.now(), ...fields })
+const notice = (id: string, fields: Partial<Announcement> = {}): Announcement => ({ id, message: `Notice ${id}`, expiresAt: Date.now() + DAY, publishedAt: Date.now(), ...fields })
 
 /** Run a composable inside a page of the test's Nuxt app. */
 async function inPage<T>(composable: () => T): Promise<T> {
@@ -37,7 +37,7 @@ const ids = (state: UseAnnouncementsReturn) => state.announcements.value.map(ite
 
 describe('useAnnouncements', () => {
   it('lists what the person has not dismissed and has not expired, live, and nothing once signed out', async () => {
-    const backend = createBackendMock({ user: {}, queries: { [LIST]: [notice('a'), notice('old', { expiresAt: Date.now() - 1 })] } })
+    const backend = mockBackend({ user: {}, queries: { [LIST]: [notice('a'), notice('old', { expiresAt: Date.now() - 1 })] } })
     const state = await inPage(() => useAnnouncements())
     expect(ids(state)).toEqual(['a'])
 
@@ -52,7 +52,7 @@ describe('useAnnouncements', () => {
   })
 
   it('takes a dismissed notice away at once, before the backend answers, and keeps it away', async () => {
-    const backend = createBackendMock({ user: {}, queries: { [LIST]: [notice('a'), notice('b')] } })
+    const backend = mockBackend({ user: {}, queries: { [LIST]: [notice('a'), notice('b')] } })
     let land!: () => void
     backend.stub('backend:dismissAnnouncement', () => new Promise((resolve) => {
       land = () => resolve(null)
@@ -72,7 +72,7 @@ describe('useAnnouncements', () => {
   })
 
   it('puts a notice back when its dismissal is refused, and says why', async () => {
-    const backend = createBackendMock({ user: {}, queries: { [LIST]: [notice('a')] } })
+    const backend = mockBackend({ user: {}, queries: { [LIST]: [notice('a')] } })
     backend.fail('backend:dismissAnnouncement', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     const state = await inPage(() => useAnnouncements())
     await expect(state.dismiss('a')).rejects.toThrow()
@@ -81,7 +81,7 @@ describe('useAnnouncements', () => {
   })
 
   it('links a page of the app in place and an https address as leaving it; a notice without a link has none', async () => {
-    createBackendMock({ user: {} })
+    mockBackend({ user: {} })
     const { linkOf } = await inPage(() => useAnnouncements())
     expect(linkOf(notice('a', { link: { url: '/pricing', label: 'See plans' } }))).toEqual({ href: '/pricing', external: false })
     expect(linkOf(notice('b', { link: { url: 'https://status.example.com' } }))).toEqual({ href: 'https://status.example.com', external: true })
@@ -89,8 +89,8 @@ describe('useAnnouncements', () => {
   })
 
   it('reads nothing, and says what is missing on a dismissal, for an app without the dismiss function', async () => {
-    const backend = createBackendMock({ user: {}, queries: { [LIST]: [notice('a')] } })
-    const api: AnnouncementsApiRefs = { getAnnouncements: makeFunctionReference<'query'>(LIST) as AnnouncementsApiRefs['getAnnouncements'] }
+    const backend = mockBackend({ user: {}, queries: { [LIST]: [notice('a')] } })
+    const api: AnnouncementsApiRefs = { listAnnouncements: makeFunctionReference<'query'>(LIST) as AnnouncementsApiRefs['listAnnouncements'] }
     const state = await inPage(() => useAnnouncements({ api }))
     expect(ids(state)).toEqual(['a'])
     await expect(state.dismiss('a')).rejects.toThrow('needs `dismissAnnouncement`')
@@ -105,7 +105,7 @@ describe('useAnnouncements', () => {
 
 describe('useAdminAnnouncements', () => {
   it('rejects each change the backend does not export, naming the function to re-export', async () => {
-    createBackendMock({ user: { role: 'admin' } })
+    mockBackend({ user: { role: 'admin' } })
     const admin = await inPage(() => useAdminAnnouncements({ api: {} }))
     await expect(admin.publish({ message: 'x', expiresAt: Date.now() + DAY })).rejects.toThrow('`publishAnnouncement`')
     await expect(admin.end('a')).rejects.toThrow('`endAnnouncement`')
@@ -119,8 +119,8 @@ describe('useAdminAnnouncements', () => {
   })
 
   it('reads nothing for a visitor: no console, no refusal, no error', async () => {
-    const backend = createBackendMock()
-    backend.state.queries['backend:getAnnouncementsConsole'] = null
+    const backend = mockBackend()
+    backend.state.queries['backend:getAdminAnnouncements'] = null
     const admin = await inPage(() => useAdminAnnouncements())
     expect(admin.console.value).toBeNull()
     expect(admin.isLoading.value).toBe(false)
@@ -128,7 +128,7 @@ describe('useAdminAnnouncements', () => {
   })
 
   it('reads as loading while the session does, and answers what each change resolves', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' }, isLoading: true })
+    const backend = mockBackend({ user: { role: 'admin' }, isLoading: true })
     backend.stub('backend:publishAnnouncement', () => ({ id: 'a1' }))
     backend.stub('backend:endAnnouncement', () => ({ ended: false }))
     backend.stub('backend:sendAnnouncement', () => ({ sendAt: null }))
@@ -138,7 +138,7 @@ describe('useAdminAnnouncements', () => {
     expect(admin.isLoading.value).toBe(true)
 
     backend.state.isLoading = false
-    backend.state.queries['backend:getAnnouncementsConsole'] = { announcements: [], topics: [], audiences: { accounts: false, waitlist: false }, canBroadcast: false, postalAddress: false }
+    backend.state.queries['backend:getAdminAnnouncements'] = { announcements: [], topics: [], audiences: { accounts: false, waitlist: false }, canBroadcast: false, postalAddress: false }
     await flushPromises()
     expect(admin.isLoading.value).toBe(false)
     expect(await admin.publish({ message: 'Hi', expiresAt: 1 })).toBe('a1')

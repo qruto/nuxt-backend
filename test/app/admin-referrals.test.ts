@@ -3,8 +3,8 @@ import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import type { ReferralConsole, ReferralConsoleRow } from '../../src/convex/billing/referrals/index'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import type { AdminReferrals, ReferralConsoleRow } from '#hub/referrals'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { useAdminReferrals } from '../../src/runtime/billing/composables/use-admin-referrals'
 import { registerComponents } from '../helpers/register-components'
 
@@ -24,7 +24,7 @@ const CONSOLE = 'backend:getAdminReferrals'
 
 const row = (id: string, fields: Partial<ReferralConsoleRow> = {}): ReferralConsoleRow => ({ id, referrerId: 'u_ada', state: 'held', claimedAt: AT, paidAt: AT, holdUntil: AT + 30 * 86_400_000, rewardedAt: null, flags: [], released: false, capped: false, voidedFor: null, ...fields })
 
-function consoleOf(fields: Partial<ReferralConsole> = {}): ReferralConsole {
+function consoleOf(fields: Partial<AdminReferrals> = {}): AdminReferrals {
   return {
     totals: { claimed: 7, held: 3, rewarded: 2, voided: 1, capped: 1, flagged: 1 },
     top: [{ referrerId: 'u_ada', name: 'Ada', referrals: 5, rewarded: 2 }, { referrerId: 'u_bob', name: null, referrals: 2, rewarded: 0 }],
@@ -36,8 +36,8 @@ function consoleOf(fields: Partial<ReferralConsole> = {}): ReferralConsole {
 }
 
 /** An administrator; the console answers by its arguments, one referrer's history when one is named. */
-function administrator(fields: Partial<ReferralConsole> = {}): BackendMock {
-  const backend = createBackendMock({ user: { role: 'admin' } })
+function administrator(fields: Partial<AdminReferrals> = {}): MockBackend {
+  const backend = mockBackend({ user: { role: 'admin' } })
   backend.stub(CONSOLE, (args: { referrerId?: string }) => consoleOf({
     ...fields,
     ...(args.referrerId ? { history: [row('h1', { referrerId: args.referrerId, state: 'rewarded' }), row('h2', { referrerId: args.referrerId, state: 'claimed', capped: true })] } : {}),
@@ -157,7 +157,7 @@ describe('the Referrals tab', () => {
   })
 
   it('says it is loading until the console lands, why a read failed, and that the tab is for administrators', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
+    const backend = mockBackend({ user: { role: 'admin' } })
     const wrapper = await tab()
     expect(wrapper.find('[data-admin="loading"]').attributes()).toMatchObject({ 'role': 'status', 'aria-live': 'polite' })
     expect(wrapper.find('[data-admin="referrals"]').attributes('aria-busy')).toBe('true')
@@ -196,7 +196,7 @@ describe('useAdminReferrals', () => {
   })
 
   it('waits on the session, and shows a visitor no console, no refusal and no error', async () => {
-    const backend = createBackendMock({ isLoading: true })
+    const backend = mockBackend({ isLoading: true })
     backend.stub(CONSOLE, () => null)
     const admin = await inPage(() => useAdminReferrals())
     expect(admin.console.value).toBeUndefined()

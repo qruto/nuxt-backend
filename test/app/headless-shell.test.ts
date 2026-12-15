@@ -6,7 +6,7 @@ import { defineComponent, h, isReadonly, nextTick } from 'vue'
 import { createError } from 'h3'
 import { backendError } from '#hub/errors'
 import { HEALTH_ROUTE } from '#hub/constants'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { useAccessDenied } from '../../src/runtime/shell/composables/use-access-denied'
 import { useBackendNotices } from '../../src/runtime/shell/composables/use-backend-notices'
 import { useLegalProcessors, useLegalStorage, useLegalVersion } from '../../src/runtime/shell/composables/use-legal'
@@ -15,7 +15,7 @@ import { useConnectionStatus } from '../../src/runtime/data/composables/use-conn
 // The shell's headless composables, over the backend mock: each one's
 // loading, ready and failed states, and how its actions end.
 
-let backend: BackendMock
+let backend: MockBackend
 let health: () => unknown = () => ({ status: 'ok', capabilities: {} })
 registerEndpoint(HEALTH_ROUTE, () => health())
 
@@ -33,7 +33,7 @@ async function setup<T>(use: () => T): Promise<T> {
 beforeEach(() => {
   clearNuxtData()
   health = () => ({ status: 'ok', capabilities: {} })
-  backend = createBackendMock({ user: { email: 'ada@example.com' } })
+  backend = mockBackend({ user: { email: 'ada@example.com' } })
 })
 afterEach(() => resetBackendMock())
 

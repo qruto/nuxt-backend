@@ -1,6 +1,6 @@
 import { computed, reactive, ref, useId, watch } from 'vue'
 import { formatDate } from '../../../core/utils/format'
-import { useAdminWaitlist, type WaitlistCaps, type WaitlistEntryRow, type WaitlistStatus } from '../../../access/composables/use-admin-waitlist'
+import { useAdminWaitlist, type WaitlistCaps, type WaitlistEntry, type WaitlistStatus } from '../../../access/composables/use-admin-waitlist'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
 
@@ -32,7 +32,7 @@ export function useWaitlistTab(confirm?: () => ConfirmFn | undefined) {
   const next = ref('50')
   const caps = ref<WaitlistCaps | null | undefined>(undefined)
 
-  const entries = computed<WaitlistEntryRow[]>(() => waitlist.console.value?.entries ?? [])
+  const entries = computed<WaitlistEntry[]>(() => waitlist.console.value?.entries ?? [])
   const questions = computed(() => waitlist.console.value?.questions ?? {})
   // Only rows on screen stay ticked: one a wave or another administrator
   // moved out of the list must not ride along with the next decline.
@@ -133,7 +133,7 @@ export function useWaitlistTab(confirm?: () => ConfirmFn | undefined) {
     confirmation,
     statusName: (status: WaitlistStatus) => t(`waitlist.statuses.${status}`),
     date: (at: number) => formatDate(at, { dateStyle: 'medium' }, locale.value),
-    answersText: (entry: WaitlistEntryRow) => Object.entries(entry.answers).map(([question, answer]) => `${question}: ${answer}`).join(', '),
+    answersText: (entry: WaitlistEntry) => Object.entries(entry.answers).map(([question, answer]) => `${question}: ${answer}`).join(', '),
     filter,
     applyFilter,
     clearFilter,

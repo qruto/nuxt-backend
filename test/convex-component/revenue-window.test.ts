@@ -2,13 +2,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
-import { setupBilling } from 'nuxt-backend/billing'
-import type { BillingCatalogIds } from '#hub/billing-records'
+import { setupBilling } from '#hub/billing'
+import type { CatalogIds } from '#hub/billing-records'
 import type { AdminRevenue } from '../../src/convex/billing/types/revenue'
 import { setupEmail } from '#hub/email'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { seedOrder } from '../helpers/billing-records'
 
 // The window the Revenue view reads, as an administrator asks for it: whole
@@ -22,12 +22,12 @@ const NOW = Date.parse('2027-03-15T12:00:00Z')
 const TODAY = Date.parse('2027-03-15T00:00:00Z')
 const PRO = 'prod_pro'
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: { pro: { name: 'Pro', prices: { month: 1200 } } },
 }
 
-const GENERATED: BillingCatalogIds = {
+const GENERATED: CatalogIds = {
   products: { pro: PRO },
 }
 
@@ -41,7 +41,7 @@ const tokenless = setupBilling(components as never, { email, catalog: CATALOG, p
 vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_fake')
 const billing = setupBilling(components as never, { email, catalog: CATALOG, products: { sandbox: { polar: GENERATED } } })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve(billing.api),
   './tokenless.js': () => Promise.resolve(tokenless.api),

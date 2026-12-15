@@ -4,12 +4,12 @@ import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionRe
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { AUTH_TIME_CLAIM } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
-import type { ReferralConsole, ReferralsView } from '../../src/convex/billing/referrals/index'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { AdminReferrals, ReferralsView } from '#hub/referrals'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // The referral program end to end on the fake provider: a person's code made on
@@ -27,7 +27,7 @@ const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
 
 // The catalog in code, as the scaffold's billing.catalog.ts declares it. Hoisted above the imports, for its mock.
-const CATALOG: BillingCatalog = vi.hoisted(() => ({
+const CATALOG: Catalog = vi.hoisted(() => ({
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
@@ -38,7 +38,7 @@ const CATALOG: BillingCatalog = vi.hoisted(() => ({
   discounts: {
     friend: { name: 'A friend\'s welcome', percentOff: 25, duration: 'once', products: { plans: ['pro'] } },
   },
-}) satisfies BillingCatalog)
+}) satisfies Catalog)
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 // What `billing sync` writes as the fake provider's entry (checked against the real sync below).
@@ -84,7 +84,7 @@ vi.stubEnv('AUTH_SECRET', 'referrals-suite-secret-0123456789abcdefghijklmnop')
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })
@@ -134,7 +134,7 @@ type Caller = Awaited<ReturnType<typeof asUser>>
 type Claim = { claimed: true } | { claimed: false, reason: string }
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
-const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:getReferralCode'), {}) as { code: string }).code
+const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:ensureReferralCode'), {}) as { code: string }).code
 const claim = (caller: Caller, code: string) => caller.mutation(fn<'mutation'>('backend:claimReferral'), { code }) as Promise<Claim>
 const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<ReferralsView | null>
 const sweep = () => t.action(internalFn('backend:runReferralSweep'), { op: 'sweep' })
@@ -183,7 +183,7 @@ async function rewardsOf(caller: Caller): Promise<string[]> {
 describe('a person\'s code', () => {
   test('is made on the first ask, stays the same, and a stranger previews it by first name and program', async () => {
     const ada = await asUser(t, { email: 'ada@example.com', name: 'Ada Lovelace' })
-    const first = await ada.mutation(fn<'mutation'>('backend:getReferralCode'), {}) as { code: string, sharePages: boolean, program: { referred: unknown, referrer: unknown, holdDays: number } }
+    const first = await ada.mutation(fn<'mutation'>('backend:ensureReferralCode'), {}) as { code: string, sharePages: boolean, program: { referred: unknown, referrer: unknown, holdDays: number } }
     expect(first.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{8}$/)
     expect(first).toMatchObject({ sharePages: true, program: { holdDays: 14, referred: { kind: 'discount', name: 'A friend\'s welcome', percentOff: 25 }, referrer: { kind: 'pack', name: '500 credits' } } })
     expect(await codeOf(ada)).toBe(first.code)
@@ -200,7 +200,7 @@ describe('a person\'s code', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const code = await codeOf(ada)
     await ada.mutation(fn<'mutation'>('backend:setReferralSharing'), { share: false })
-    expect(await ada.mutation(fn<'mutation'>('backend:getReferralCode'), {})).toMatchObject({ code, sharePages: false })
+    expect(await ada.mutation(fn<'mutation'>('backend:ensureReferralCode'), {})).toMatchObject({ code, sharePages: false })
     expect(await claim(await asUser(t, { email: 'bob@example.com' }), code)).toEqual({ claimed: true })
   })
 })
@@ -361,7 +361,7 @@ describe('abuse checks', () => {
     // The fifth claim in the hour was flagged: held, not rewarded.
     expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
     const admin = await asUser(t, { email: 'root@example.com', role: 'admin' })
-    const view = await admin.query(fn<'query'>('backend:getAdminReferrals'), {}) as ReferralConsole
+    const view = await admin.query(fn<'query'>('backend:getAdminReferrals'), {}) as AdminReferrals
     expect(view.totals).toMatchObject({ claimed: 4, held: 1, flagged: 1 })
     expect(view.flagged[0]).toMatchObject({ flags: ['burst'], state: 'held' })
     // Anyone else is refused the console, and cannot resolve a flag.

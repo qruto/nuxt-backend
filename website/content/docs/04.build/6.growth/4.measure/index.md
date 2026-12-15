@@ -55,10 +55,10 @@ Record the event where it happens, with your own `app.*` kind ([Record and revie
 
 ## Show it
 
-The Growth view appears once `backend/admin.ts` re-exports `getFunnel`, and the question below once `backend/audit.ts` re-exports `getSource` and `recordSource`, as the scaffold does:
+The Growth view appears once `backend/admin.ts` re-exports `getAdminFunnel`, and the question below once `backend/audit.ts` re-exports `getSource` and `recordSource`, as the scaffold does:
 
 ```ts [backend/admin.ts]
-export const { listUsers, getUser, listWorkspaces, getWorkspace, getFunnel } = admin.api
+export const { listAdminUsers, getAdminUser, listAdminWorkspaces, getAdminWorkspace, getAdminFunnel } = admin.api
 ```
 
 ```ts [backend/audit.ts]
@@ -69,7 +69,7 @@ export const {
 } = audit.api
 ```
 
-`getFunnel({ weeks, until })` is a live query for administrators: `weeks` is 1 to 26, and `until` any moment of the last week (the view passes now; without it, the newest week anything was counted in). It answers each step's count, `breakdowns` by dimension, `cohorts` with each week's active people, and `otherAnswers`, what people typed under "Somewhere else". Pick the last 4, 12 or 26 weeks in the view.
+`getAdminFunnel({ weeks, until })` is a live query for administrators: `weeks` is 1 to 26, and `until` any moment of the last week (the view passes now; without it, the newest week anything was counted in). It answers each step's count, `breakdowns` by dimension, `cohorts` with each week's active people, and `otherAnswers`, what people typed under "Somewhere else". Pick the last 4, 12 or 26 weeks in the view.
 
 ## Ask how people found you
 
@@ -114,7 +114,7 @@ The counts live next to your data, updated as each event is recorded:
 
 | Situation | Result |
 |---|---|
-| A non-administrator opens the Growth view or calls `getFunnel` | Refused as `forbidden`, reason `admin_only` ([Errors](/docs/reference/backend/errors#forbidden)); an administrator's visit to an account, reason `impersonating` |
+| A non-administrator opens the Growth view or calls `getAdminFunnel` | Refused as `forbidden`, reason `admin_only` ([Errors](/docs/reference/backend/errors#forbidden)); an administrator's visit to an account, reason `impersonating` |
 | `activation` names no event kind | `setupAudit` throws when the deployment loads |
 | `activation` names a kind no code records | The activation step stays at zero, and `doctor` warns ([`analytics-activation`](/docs/reference/cli/diagnostics#analytics-activation)) |
 | A campaign link is opened more than a day after the sign-up | Nothing changes: the first campaign stays |
@@ -132,19 +132,19 @@ The counts live next to your data, updated as each event is recorded:
 ## Test it
 
 ```ts [backend/funnel.test.ts]
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { expect, test } from 'vitest'
 import { api } from './_generated/api'
 import schema from './schema'
 
-const testApp = defineBackendTestApp(schema, import.meta.glob('./**/*.ts'))
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
 
 test('a published strip counts as activation', async () => {
   const t = testApp()
   const ada = await asUser(t)
   await ada.mutation(api.strips.publish, { title: 'First strip' })
   const admin = await asUser(t, { role: 'admin' })
-  const funnel = await admin.query(api.admin.getFunnel, { weeks: 1 })
+  const funnel = await admin.query(api.admin.getAdminFunnel, { weeks: 1 })
   expect(funnel.activation).toBe(1)
 })
 ```

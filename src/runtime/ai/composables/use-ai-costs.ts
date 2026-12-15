@@ -2,11 +2,11 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject, ref, type Ref, watch } from 'vue'
 import { useAsyncState } from '@vueuse/core'
 import { ConvexAuthStateKey, useConvex } from 'nuxt-convex-module/client'
-import type { AiCosts, PersonCost } from '../../../convex/ai/config'
+import type { AdminCosts, PersonCost } from '../../../convex/ai/config'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
-export type { AiCosts, PersonCost } from '../../../convex/ai/config'
+export type { AdminCosts, PersonCost } from '../../../convex/ai/config'
 
 /** The windows the Costs tab offers, in days; the first is the default. */
 export const COST_WINDOWS = [30, 7, 90] as const
@@ -16,7 +16,7 @@ export type CostWindow = typeof COST_WINDOWS[number]
 
 /** The function the Costs tab reads. */
 export interface AiCostsApiRefs {
-  getCosts?: FunctionReference<'query', 'public', { since: number }, AiCosts>
+  getAdminCosts?: FunctionReference<'query', 'public', { since: number }, AdminCosts>
 }
 
 export interface UseAiCostsOptions {
@@ -30,7 +30,7 @@ export interface UseAiCostsReturn {
   /** The window in days: set it to read another. */
   days: Ref<CostWindow>
   /** What AI cost over the window, as of the last read. `null` for a caller who is no administrator, `undefined` until it is read. */
-  costs: ComputedRef<AiCosts | null | undefined>
+  costs: ComputedRef<AdminCosts | null | undefined>
   /** `true` while a read is on its way. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
@@ -53,7 +53,7 @@ export function costWindowStart(days: number, now = Date.now()): number {
 
 /**
  * The admin console's Costs tab, as data: what each person's AI calls cost
- * over the last 7, 30 or 90 days, through `backend/backend.ts`'s `getCosts`,
+ * over the last 7, 30 or 90 days, through `backend/backend.ts`'s `getAdminCosts`,
  * which only answers administrators. A read, not a subscription: it runs
  * when the tab opens, when the window changes and on `refresh()`, since
  * every AI call that ends would rerun a live one.
@@ -69,7 +69,7 @@ export function useAiCosts(options: UseAiCostsOptions = {}): UseAiCostsReturn {
   const days = ref<CostWindow>(options.days ?? COST_WINDOWS[0])
   // The last read's answer stays while the next one is on its way; a late answer for an older window is dropped.
   const read = useAsyncState(
-    async (): Promise<AiCosts | undefined> => (convex && api.getCosts && !signedOut.value ? await convex.query(api.getCosts, { since: costWindowStart(days.value) }) : undefined),
+    async (): Promise<AdminCosts | undefined> => (convex && api.getAdminCosts && !signedOut.value ? await convex.query(api.getAdminCosts, { since: costWindowStart(days.value) }) : undefined),
     undefined,
     { immediate: false, resetOnExecute: false, onError: () => {} },
   )
@@ -84,7 +84,7 @@ export function useAiCosts(options: UseAiCostsOptions = {}): UseAiCostsReturn {
     days,
     costs: computed(() => (signedOut.value || error.value?.code === 'forbidden' ? null : read.state.value)),
     isLoading: computed(() => !signedOut.value && read.isLoading.value),
-    isReady: computed(() => (signedOut.value ? auth?.isLoading.value !== true : !api.getCosts || (read.isReady.value && !read.isLoading.value && error.value === null))),
+    isReady: computed(() => (signedOut.value ? auth?.isLoading.value !== true : !api.getAdminCosts || (read.isReady.value && !read.isLoading.value && error.value === null))),
     error,
     refresh,
   }

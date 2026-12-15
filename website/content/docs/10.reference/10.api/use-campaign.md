@@ -21,7 +21,7 @@ What [useCampaign](#usecampaign) returns.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="discountcode"></a> `discountCode` | `ComputedRef`\<`string` \| `undefined`\> | The discount code the address carries (`?discount=` or the provider's own `?discount_code=`), when it could be a code at all. The checkout applies it; a page never repeats it, and whether it is valid is the provider's to say, at checkout. |
-| <a id="attribution"></a> `attribution` | `ComputedRef`\<[`CampaignAttribution`](/docs/reference/api/use-billing#campaignattribution) \| `undefined`\> | The address's `utm_*` parameters, trimmed, or `undefined` without any. |
+| <a id="attribution"></a> `attribution` | `ComputedRef`\<[`Campaign`](/docs/reference/api/use-billing#campaign) \| `undefined`\> | The address's `utm_*` parameters, trimmed, or `undefined` without any. |
 | <a id="checkoutoptions"></a> `checkoutOptions` | `ComputedRef`\<`Pick`\<[`CheckoutOptions`](/docs/reference/api/use-billing#checkoutoptions), `"discountCode"` \| `"utm"`\>\> | Both, as checkout options: spread them into `checkout` or `topUp`. |
 
 ## Functions

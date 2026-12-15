@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { SaveOffer } from '../../src/convex/billing/types/lifecycle'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { planRead, pricingRead } from '../helpers/billing-reads'
 import { registerComponents } from '../helpers/register-components'
 
@@ -22,8 +22,8 @@ const PERIOD_END = Date.UTC(2026, 11, 1)
 const long = (at: number) => new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(at)
 
 /** A signed-in subscriber whose cancellation the server answers with `outcome`. */
-function subscriber(outcome: unknown = { canceled: true, endsAt: PERIOD_END }): BackendMock {
-  const backend = createBackendMock({
+function subscriber(outcome: unknown = { canceled: true, endsAt: PERIOD_END }): MockBackend {
+  const backend = mockBackend({
     user: {},
     queries: { 'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]) },
   })

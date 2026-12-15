@@ -5,13 +5,29 @@
   "exports": [
     "DEFAULT_ACCEPTED_TYPES",
     "DEFAULT_MAX_FILE_SIZE",
-    "SIGNED_URL_TTL_MAX_MS",
-    "SIGNED_URL_TTL_MS",
+    "MAX_SIGNED_URL_TTL",
+    "SIGNED_URL_TTL",
     "defineEmailSequence",
     "defineSearch",
     "search",
     "setupPresence",
     "sniffContentType",
     "stripImageMetadata"
+  ],
+  "types": [
+    "AcceptUploadOptions",
+    "FileOwner",
+    "PresenceComponents",
+    "PresenceOptions",
+    "PresenceSetup",
+    "ResolvedShareLink",
+    "RoomMember",
+    "SearchConfig",
+    "ShareLink",
+    "ShareableOptions",
+    "StorageOptions",
+    "StoredFile",
+    "WorkflowId",
+    "WorkflowStatus"
   ]
 }

@@ -4,10 +4,10 @@ import { defineSchema, makeFunctionReference, type FunctionReference } from 'con
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import type { Pricing, Billing, Subscription } from '#hub/billing-records'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { catalogItem } from '../helpers/catalog-item'
 
@@ -28,7 +28,7 @@ const SECRET = signingSecret()
 
 // The catalog, and the same once `legacy` is retired: what the scaffold's billing.catalog.ts holds in this suite, hoisted for its mock.
 const { CATALOG, RETIRED } = vi.hoisted(() => {
-  const CATALOG: BillingCatalog = {
+  const CATALOG: Catalog = {
     meters: { credits: { eventName: 'credits', property: 'amount' } },
     plans: {
       pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], trial: { interval: 'day', count: 14 } },
@@ -40,7 +40,7 @@ const { CATALOG, RETIRED } = vi.hoisted(() => {
     },
     features: { priority: { description: 'Priority support' } },
   }
-  const RETIRED: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, legacy: { ...CATALOG.plans!.legacy!, retired: true } } }
+  const RETIRED: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, legacy: { ...CATALOG.plans!.legacy!, retired: true } } }
   return { CATALOG, RETIRED }
 })
 
@@ -70,7 +70,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'pricing-suite-secret-0123456789abcdefghijklmnopqr')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })
@@ -100,7 +100,7 @@ beforeEach(async () => {
   })
   vi.stubGlobal('fetch', routeToFake(fake, FAKE))
   fake.ensureEndpoint(ENDPOINT, SECRET)
-  const sync = (catalog: BillingCatalog) => syncBillingCatalog(catalog, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
+  const sync = (catalog: Catalog) => syncBillingCatalog(catalog, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
   // Sold first, then retired: the second sync archives what the first created.
   await sync(CATALOG)
   const { ids, log } = await sync(RETIRED)

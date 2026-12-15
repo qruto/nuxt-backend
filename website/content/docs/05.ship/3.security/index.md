@@ -131,7 +131,7 @@ Both inbound webhooks, `/billing/events` and `/email/events`, share one fail-clo
 | Redelivery while the first one runs (email) | `409`, so the provider retries later | `duplicate` |
 | Success | `2xx` | `ok` |
 
-Each delivery is claimed by an id its signature covers, before any of it runs, so a forged request naming a processed id is refused `403` like any other. A handler that throws answers `5xx` and gives the claim up, and the provider retries against idempotent handlers; nothing is swallowed. The routes have **no rate limit** on purpose: the signature is the gate, and a limiter would drop the provider's retry burst after an incident. A forged request still runs the route up to the signature check, which costs a function call and writes only a count. Every outcome lands in the component's [delivery log](/docs/ship/security/webhooks#the-delivery-log), which `getWebhookDeliveries` serves to administrators only. A verified delivery gets its own row, kept as long as its provider redelivers: 90 days for Polar, 30 for the others. A request refused before verification is counted per kind, so a flood of forged requests can't push a real delivery out. `doctor` probes both routes, and fails on `404` (not mounted) and `503` (mounted, but no secret).
+Each delivery is claimed by an id its signature covers, before any of it runs, so a forged request naming a processed id is refused `403` like any other. A handler that throws answers `5xx` and gives the claim up, and the provider retries against idempotent handlers; nothing is swallowed. The routes have **no rate limit** on purpose: the signature is the gate, and a limiter would drop the provider's retry burst after an incident. A forged request still runs the route up to the signature check, which costs a function call and writes only a count. Every outcome lands in the component's [delivery log](/docs/ship/security/webhooks#the-delivery-log), which `listAdminWebhooks` serves to administrators only. A verified delivery gets its own row, kept as long as its provider redelivers: 90 days for Polar, 30 for the others. A request refused before verification is counted per kind, so a flood of forged requests can't push a real delivery out. `doctor` probes both routes, and fails on `404` (not mounted) and `503` (mounted, but no secret).
 
 ## Passwordless sign-in and its rate limits
 
@@ -207,7 +207,7 @@ The time counts from the session's own `createdAt`, carried on its token as `aut
 
 The scaffold's `send` is an **internal action**. As a public action, it would be an open relay on your verified domain. To send to an address someone types, declare a function on the `admin` tier of [`functions.ts`](/docs/build/auth/access/functions) that calls it. `test/unit/scaffold-relay.test.ts` fails if a function a browser can call ever takes a recipient. `setUserRole` is internal for the same reason.
 
-Reads are gated by identity. `getEmailStatus` (recipient and error detail) and every billing read return `null` to anonymous callers. `getWebhookDeliveries` names every account's event types, provider ids and handler errors, so it returns `null` to anyone but an administrator.
+Reads are gated by identity. `getEmailStatus` (recipient and error detail) and every billing read return `null` to anonymous callers. `listAdminWebhooks` names every account's event types, provider ids and handler errors, so it returns `null` to anyone but an administrator.
 
 ## Origins in development
 

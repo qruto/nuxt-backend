@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend-ship
-description: Testing and shipping a Nuxt app on nuxt-backend. Convex function tests with defineBackendTestApp and asUser, page tests over a mock backend, the lint preset, deploying the Convex backend and the Nuxt app together with convex deploy, the env split between the host and the deployment, pushing production and preview env with env push, the production catalog sync, doctor --prod and the launch checklist, webhooks, rate limits and custom domains. Use when writing tests, setting up CI or a host's build, deploying, preparing a production launch, rotating a secret, or debugging a production setup. Read the nuxt-backend core skill first.
+description: Testing and shipping a Nuxt app on nuxt-backend. Convex function tests with backendTest and asUser, page tests over a mock backend, the lint preset, deploying the Convex backend and the Nuxt app together with convex deploy, the env split between the host and the deployment, pushing production and preview env with env push, the production catalog sync, doctor --prod and the launch checklist, webhooks, rate limits and custom domains. Use when writing tests, setting up CI or a host's build, deploying, preparing a production launch, rotating a secret, or debugging a production setup. Read the nuxt-backend core skill first.
 ---
 
 # nuxt-backend: test and ship
@@ -11,11 +11,11 @@ the rules every change follows. Commands that write production run only when the
 
 ## Test and lint
 
-- `defineBackendTestApp(schema, modules)` from `nuxt-backend/test` builds the app in
+- `backendTest(schema, modules)` from `nuxt-backend/test` builds the app in
   `convex-test`; `asUser(t, { role, workspace, agent })` signs a caller in with real claims and a
-  personal workspace; `t.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorageFetch()` beside it.
+  personal workspace; `t.upload()`, `drain(t, vi)`, `seedBilling`, `stubStorage()` beside it.
 - `plugins: [backendVitest()]` from `nuxt-backend/test-utils` in each Vitest project: it lets
-  `nuxt-backend/test` run from the installed package. Page tests: `createBackendMock()` beside it.
+  `nuxt-backend/test` run from the installed package. Page tests: `mockBackend()` beside it.
 - `backendEslint()` from `nuxt-backend/eslint` applies Convex's lint rules to `backend/`:
   `export default withNuxt(backendEslint())`. It needs `@convex-dev/eslint-plugin` installed.
 
@@ -132,7 +132,7 @@ unless the user asks. Overrides, rollouts, key rules and the audit trail are in
 - [Vercel](https://nuxt-backend.dev/docs/services/vercel): Set up Vercel to host the Nuxt app: the account, the project, its environments, preview deployments, the function region and the env it needs from the backend.
 - [Sentry](https://nuxt-backend.dev/docs/services/sentry): Set up Sentry for errors, logs, replays, feedback, alerts and uptime: the account and its data region, the project, the DSN for the app and the deployment, source maps, cron monitors, the alert rules and the health monitor.
 - [Bot protection](https://nuxt-backend.dev/docs/services/bot-protection): Set up the bot check that guards sign-in and sign-up: Vercel BotID on Vercel, or a Cloudflare Turnstile challenge on any other host, with its keys.
-- [Billing providers](https://nuxt-backend.dev/docs/services/merchants): The 0.7.0 billing contract: four merchants of record behind one provider interface, one webhook pipeline ordered by the provider's own clock, the billing records every provider shares, and the capability matrix. Reach for `billingProviderName()` from `nuxt-backend/billing`.
+- [Billing providers](https://nuxt-backend.dev/docs/services/merchants): The 0.7.0 billing contract: four merchants of record behind one provider interface, one webhook pipeline ordered by the provider's own clock, the billing records every provider shares, and the capability matrix.
 
 **Develop**
 

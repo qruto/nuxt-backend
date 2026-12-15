@@ -2,7 +2,7 @@ import {
   createEmailRenderer,
   type EmailMessage,
   type EmailRenderOptions,
-  type EmailTemplateData,
+  type EmailData,
   type EmailTemplateName,
 } from '../../convex/email/templates.js'
 
@@ -34,7 +34,7 @@ export interface RenderEmailOptions extends EmailRenderOptions {
  * expect(message.subject).toBe('Willkommen')
  * ```
  */
-export async function renderEmail<Name extends EmailTemplateName>(name: Name, data: EmailTemplateData<Name>, options: RenderEmailOptions = {}): Promise<EmailMessage> {
+export async function renderEmail<Name extends EmailTemplateName>(name: Name, data: EmailData<Name>, options: RenderEmailOptions = {}): Promise<EmailMessage> {
   const { locale, siteUrl = 'https://app.example.com', from, ...rendering } = options
   return await createEmailRenderer(rendering, () => ({ siteUrl, from })).render(name, data, locale)
 }

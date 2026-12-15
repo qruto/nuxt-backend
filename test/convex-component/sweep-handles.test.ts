@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { afterAll, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, queryGeneric } from 'convex/server'
-import backendTest, { defineBackendTestApp } from 'nuxt-backend/test'
+import componentKit, { backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 
 // The handles the component's gift and referral sweeps wake the app by name
@@ -24,7 +24,7 @@ afterAll(() => {
   vi.unstubAllEnvs()
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts']),
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })
@@ -40,7 +40,7 @@ test.each([
   { name: 'runReferralSweep', table: 'referralSweep', stale: components.backend.referrals.registerSweep },
 ])('$name with `register` replaces a handle an earlier release registered', async ({ name, table, stale }) => {
   const t = testApp()
-  t.registerComponent('backend', backendTest.schema, { ...backendTest.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
+  t.registerComponent('backend', componentKit.schema, { ...componentKit.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
   const handle = () => t.query(components.backend.testing.handle, { table })
   await t.mutation(stale, { wake: 'function://0.6' })
   expect(await handle()).toBe('function://0.6')

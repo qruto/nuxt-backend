@@ -3,7 +3,7 @@ import { computed, h, nextTick, reactive, ref, toValue, type MaybeRefOrGetter } 
 import { config, flushPromises, mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexError } from 'convex/values'
-import type { PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, Subscription } from '#hub/billing-records'
+import type { Pack, Plan, Price, PricedPromotion, PricedTrial, Subscription } from '#hub/billing-records'
 import type { MeterUnit } from '#hub/catalog'
 
 // ── Controllable composable state ───────────────────────────────────────────
@@ -80,7 +80,7 @@ const credits = {
 // ── The live pricing, as usePricing reads getPricing ──────────────────────
 
 /** One price of a plan at an interval. */
-function priceOf(productId: string, amount: number, interval: 'month' | 'year', extra: { trial?: PricedTrial, credits?: number, savings?: number, retired?: boolean } = {}): PricedPlanPrice {
+function priceOf(productId: string, amount: number, interval: 'month' | 'year', extra: { trial?: PricedTrial, credits?: number, savings?: number, retired?: boolean } = {}): Price {
   return {
     productId,
     amount,
@@ -95,7 +95,7 @@ function priceOf(productId: string, amount: number, interval: 'month' | 'year', 
 }
 
 /** A plan as getPricing reads it: its monthly price, and a yearly one when given. */
-function planOf(key: string, name: string, month: number | undefined, extra: { year?: number, savings?: number, trial?: PricedTrial, credits?: number, retired?: boolean, features?: string[] } = {}): PricedPlan {
+function planOf(key: string, name: string, month: number | undefined, extra: { year?: number, savings?: number, trial?: PricedTrial, credits?: number, retired?: boolean, features?: string[] } = {}): Plan {
   return {
     key,
     name,
@@ -110,12 +110,12 @@ function planOf(key: string, name: string, month: number | undefined, extra: { y
   }
 }
 
-const defaultPlans = (): PricedPlan[] => [planOf('starter', 'Starter', 0), planOf('pro', 'Pro', 900)]
-const defaultPacks = (): PricedPack[] => [
+const defaultPlans = (): Plan[] => [planOf('starter', 'Starter', 0), planOf('pro', 'Pro', 900)]
+const defaultPacks = (): Pack[] => [
   { key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { meter: 'credits', units: 100, rollover: true }, isBestValue: false },
 ]
-const pricingPlans = ref<PricedPlan[] | undefined>(defaultPlans())
-const pricingPacks = ref<PricedPack[] | undefined>(defaultPacks())
+const pricingPlans = ref<Plan[] | undefined>(defaultPlans())
+const pricingPacks = ref<Pack[] | undefined>(defaultPacks())
 const pricingError = ref<{ code: string, data: Record<string, unknown>, message: string } | null>(null)
 // The currency the pricing reads in, and every one the catalog prices: none named until a test names them.
 const pricingCurrency = ref<string | undefined>(undefined)
@@ -1130,7 +1130,7 @@ describe('PricingTable: yearly prices, retired plans, campaign links', () => {
 })
 
 describe('CreditsLowBanner: the pack that covers the shortfall', () => {
-  const packs = (): PricedPack[] => [
+  const packs = (): Pack[] => [
     { key: 'credits100', productId: 'prod_100', name: '100 credits', description: null, amount: 1000, currency: 'eur', credits: { meter: 'credits', units: 100, rollover: true }, isBestValue: false },
     { key: 'credits500', productId: 'prod_500', name: '500 credits', description: null, amount: 4000, currency: 'eur', credits: { meter: 'credits', units: 500, rollover: true }, isBestValue: true },
   ]

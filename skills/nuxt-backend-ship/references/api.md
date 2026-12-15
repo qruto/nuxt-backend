@@ -12,7 +12,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | Composable | What it does |
 |---|---|
 | `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it. |
-| `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/backend.ts`. |
+| `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`. |
 | `useReportForm()` | A report about content of the app's, without its markup. |
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
 | `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
@@ -47,24 +47,23 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 |---|---|
 | `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
 | `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
-| `FLAG_TARGETS_MAX` | The most ids (or plan keys) one target list of an override names. |
+| `MAX_FLAG_TARGETS` | The most ids (or plan keys) one target list of an override names. |
 | `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1: a 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by MurmurHash3's finalizer. |
-| `MAINTENANCE_MESSAGE_MAX` | The longest maintenance message, in characters. |
 | `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
 
-Types: `AdminFlag`, `BackendFlag`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `Flags`, `FlagsApi`, `FlagSubject`, `FlagValues`.
+Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`.
 
 ### `nuxt-backend/test`
 
 | Export | What it is |
 |---|---|
 | `register()` | Register the nuxt-backend all-in-one `backend` component with a test Convex instance, the way the app mounts it: under its name, with its real schema (indexes and document validation included), and with its children registered beneath it: the email provider at `<name>/resend`, the package's migrations at `<name>/migrations`, the waitlist's queue and mirror at `<name>/waitlistRank` and `<name>/waitlistMirror`, and the growth funnel's counts at `<name>/funnelCounts` — convex-test resolves a component's own child calls to those paths. |
-| `defineBackendTestApp()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, persistent text streaming, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
+| `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, persistent text streaming, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
 | `TEST_PNG` | A valid 2 × 2 PNG: what the storage check sniffs, strips and serves. |
 | `upload()` | Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. |
 | `fileExists()` | Whether a file is in the `backend` component's storage, by its storage id: what a test of a deletion, a sweep or an erasure checks. |
 | `TEST_STORAGE_URL` | Where convex-test's `ctx.storage.getUrl` points: a deployment that does not exist. |
-| `stubStorageFetch()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
+| `stubStorage()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
 | `drain()` | Run every scheduled function to the end, one at a time: storage checks, the job queue and its steps, workflows, deliveries and retries. |
 | `seedBilling()` | Give a billing entity the plans, features and credits a sync from the provider would leave it: the entitlement cache every gate, `hasFeature`, quota and credit spend reads. |
 | `seedCredits()` | Set one meter's credit balance for a billing entity, as a sync from the provider leaves it, keeping its plans, features and other meters. |
@@ -74,23 +73,23 @@ Types: `AdminFlag`, `BackendFlag`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions
 | `TEST_KNOWN_ABUSE` | The marker the known-abuse fake matches. |
 | `TEST_UNSAFE()` | The marker that finds a category at full strength. |
 | `TEST_UNSAFE_CODE()` | The marker that has the mock safety classifier answer chosen Llama Guard codes: `TEST_UNSAFE_CODE('S7')` is `[[unsafe:S7]]`, answered `unsafe\nS7`; several codes join with a comma (`'S1,S10'`). |
-| `stubBillingProvider()` | Answer the billing provider's usage-event ingest in `fetch`, as its API would: every spend the ledger's mirror sends is taken and kept once by its idempotency key, and reported back in `events` and `charges`. |
+| `stubBilling()` | Answer the billing provider's usage-event ingest in `fetch`, as its API would: every spend the ledger's mirror sends is taken and kept once by its idempotency key, and reported back in `events` and `charges`. |
 | `default` | The default export. |
 
-Types: `ComponentTestKit`, `BackendTestAppOptions`, `TestFile`, `TestUploadOptions`, `BackendTestApp`, `StubStorageFetchOptions`, `TestTimers`, `DrainOptions`, `TestBilling`, `TestUserOptions`, `TestUser`, `StubBillingProviderOptions`, `TestBillingProvider`, `TestUsageEvent`.
+Types: `BackendTestOptions`, `TestUploadOptions`, `BackendTest`, `StubStorageOptions`, `DrainOptions`, `TestBilling`, `TestUserOptions`, `TestUser`, `StubBillingOptions`.
 
 ### `nuxt-backend/test-utils`
 
 | Export | What it is |
 |---|---|
-| `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `createBackendMock`. |
+| `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `mockBackend`. |
 | `renderEmail()` | Render one of the emails the package sends, as your backend would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
 | `backendMockProvides()` | The mock's client and auth state under the base module's keys and its function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the Nuxt app, where each new mock is provided, but `mount()` starts an app of its own. |
-| `createBackendMock()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
+| `mockBackend()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
 | `resetBackendMock()` | Forget every mock: the active one, the signed-out fallback and the session token the auth layer cached. |
 | `unawaited()` | A composable's return without its `then`, for an `async` test helper that hands one back. |
 
-Types: `RenderEmailOptions`, `BackendMock`, `BackendMockCall`, `BackendMockInit`, `BackendMockInvitation`, `BackendMockName`, `BackendMockState`, `BackendMockUser`, `BackendMockWorkspace`.
+Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.
 
 ### `nuxt-backend/eslint`
 
@@ -207,5 +206,5 @@ Run the developer MCP server for your coding agent over stdio: doctor, the capab
 
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
-- flags: `getFlags`, `listFlags`, `setFlag`
-- webhooks: `getWebhookDeliveries`, `replayWebhookDelivery`
+- flags: `getFlags`, `listAdminFlags`, `setFlag`
+- webhooks: `listAdminWebhooks`, `replayWebhook`

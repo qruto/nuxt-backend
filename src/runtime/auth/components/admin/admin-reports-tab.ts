@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, reactive, useId } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { ReportedSubject, ReportNotice, ReportsConsole } from '../../../../convex/ai/reports/index'
+import type { ReportedSubject, ReportNotice, AdminReports } from '../../../../convex/ai/reports/index'
 import type { ReportReason } from '../../../../convex/ai/reports/rules'
 import { formatDate } from '../../../core/utils/format'
 import { useAdminChanges } from '../../utils/admin-changes'
@@ -19,7 +19,7 @@ type Subject = { table: string, id: string }
 
 /** The report functions `backend/backend.ts` deploys. */
 interface ReportsAdminRefs {
-  getReports?: FunctionReference<'query', 'public', Record<string, never>, ReportsConsole>
+  getAdminReports?: FunctionReference<'query', 'public', Record<string, never>, AdminReports>
   decideReport?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, null>
   flagCrime?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, note?: string }, null>
   decideAppeal?: FunctionReference<'mutation', 'public', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, null>
@@ -40,7 +40,7 @@ export type ReportsQueueItem = { subject: ReportedSubject, notice?: undefined } 
  * first, then the rest of the things as the console orders them (the most
  * reported first). The notices without a deadline stay on their own.
  */
-export function reportsQueue(data: Pick<ReportsConsole, 'subjects' | 'notices'>): { queue: ReportsQueueItem[], unplaced: ReportNotice[] } {
+export function reportsQueue(data: Pick<AdminReports, 'subjects' | 'notices'>): { queue: ReportsQueueItem[], unplaced: ReportNotice[] } {
   const items: ReportsQueueItem[] = [
     ...data.subjects.map(subject => ({ subject })),
     ...data.notices.filter(notice => notice.deadline !== null).map(notice => ({ notice })),
@@ -66,7 +66,7 @@ export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
   const api = useBackendNamespace<ReportsAdminRefs>('admin', 'AdminReports')
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const read = useLiveQuery(api.getReports, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.getAdminReports, () => (signedOut.value ? 'skip' : {}))
   const decideReport = api.decideReport ? useMutation(api.decideReport) : null
   const flagCrime = api.flagCrime ? useMutation(api.flagCrime) : null
   const decideAppeal = api.decideAppeal ? useMutation(api.decideAppeal) : null

@@ -4,7 +4,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#app'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock, unawaited } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, unawaited } from 'nuxt-backend/test-utils'
 import { useAdminAccess, useAccessPhase, useInvite, useMemberTicket } from '../../src/runtime/access/composables/use-access'
 import { forgetInvite, keepInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
@@ -43,7 +43,7 @@ async function inPage<T>(composable: () => T): Promise<T> {
 
 describe('useAccessPhase', () => {
   it('reads the launch phase for anyone, signed in or not, and follows it live', async () => {
-    const backend = createBackendMock({ queries: { 'backend:getAccessPhase': { phase: 'invite-only' } } })
+    const backend = mockBackend({ queries: { 'backend:getAccessPhase': { phase: 'invite-only' } } })
     const access = await inPage(() => useAccessPhase())
     await flushPromises()
     expect(access.phase.value).toBe('invite-only')
@@ -57,7 +57,7 @@ describe('useAccessPhase', () => {
   })
 
   it('is loading, with no error, until the phase is read', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     const access = await inPage(() => useAccessPhase())
     await flushPromises()
     expect([access.phase.value, access.isLoading.value, access.error.value]).toEqual([undefined, true, null])
@@ -68,7 +68,7 @@ describe('useAccessPhase', () => {
   })
 
   it('says why the phase could not be read, never throwing, and is done loading', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     backend.fail('backend:getAccessPhase', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     const access = await inPage(() => useAccessPhase())
     await flushPromises()
@@ -78,7 +78,7 @@ describe('useAccessPhase', () => {
   })
 
   it('reads an app without backend/access.ts as public', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     const access = await inPage(() => useAccessPhase({ api: {} }))
     expect([access.phase.value, access.isPublic.value, access.isLoading.value, access.error.value]).toEqual(['public', true, false, null])
     expect(backend.calls).toEqual([])
@@ -87,7 +87,7 @@ describe('useAccessPhase', () => {
 
 describe('useInvite', () => {
   it('answers `unknown` for nothing to check, without asking the backend', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     const invite = await inPage(() => useInvite())
     expect(await invite.check('   ')).toBe('unknown')
     expect(invite.status.value).toBe('unknown')
@@ -96,7 +96,7 @@ describe('useInvite', () => {
   })
 
   it('checks the code this tab keeps when given none, and forgets it on request', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     backend.stub('backend:checkInvite', () => ({ status: 'valid' }))
     keepInvite('KEPT1-CODE2')
     const invite = await inPage(() => useInvite())
@@ -110,7 +110,7 @@ describe('useInvite', () => {
   })
 
   it('keeps the code and says what is missing when the app exports no check', async () => {
-    createBackendMock()
+    mockBackend()
     const invite = await inPage(() => useInvite({ api: {} }))
     expect(await invite.check('7KQ2M-XW9PA')).toBeNull()
     // Production words it for a person; development says what to export.
@@ -126,7 +126,7 @@ describe('useInvite', () => {
 
 describe('useAdminAccess', () => {
   it('rejects each change the backend does not export, naming the function to re-export', async () => {
-    createBackendMock({ user: { role: 'admin' } })
+    mockBackend({ user: { role: 'admin' } })
     const admin = await inPage(() => useAdminAccess({ api: {} }))
     await expect(admin.setPhase('public')).rejects.toThrow('`setAccessPhase`')
     await expect(admin.createInvite({ kind: 'code', label: 'x', maxUses: 1 })).rejects.toThrow('`createInvite`')
@@ -142,8 +142,8 @@ describe('useAdminAccess', () => {
   })
 
   it('waits on the session, then shows a visitor no console, no refusal and no error', async () => {
-    const backend = createBackendMock({ isLoading: true })
-    backend.state.queries['backend:getAccessConsole'] = null
+    const backend = mockBackend({ isLoading: true })
+    backend.state.queries['backend:getAdminAccess'] = null
     const admin = await inPage(() => useAdminAccess())
     expect(admin.console.value).toBeUndefined()
     expect(admin.isLoading.value).toBe(true)
@@ -160,7 +160,7 @@ describe('useMemberTicket', () => {
   const issued = { state: 'issued' as const, token: '0123456789ABCDEFGHJKMNPQRS', uses: 3, left: 2, expiresAt: 1_900_000_000_000 }
 
   it('reads the ticket of the member and the link to share, on the invite page', async () => {
-    createBackendMock({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': issued } })
+    mockBackend({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': issued } })
     const ticket = await inPage(() => useMemberTicket())
     await flushPromises()
     expect(ticket.ticket.value).toEqual(issued)
@@ -170,14 +170,14 @@ describe('useMemberTicket', () => {
 
   it('carries the token alone, never a referral code: the ticket says who let a friend in, not the link', async () => {
     // A deployment from before answering a code with the ticket.
-    createBackendMock({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': { ...issued, referral: 'ADA23456' } } })
+    mockBackend({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': { ...issued, referral: 'ADA23456' } } })
     const ticket = await inPage(() => useMemberTicket())
     await flushPromises()
     expect(ticket.link.value).toBe(`${window.location.origin}/invite#0123456789ABCDEFGHJKMNPQRS`)
   })
 
   it('builds the same link on the server as in the browser, so it hydrates unchanged', async () => {
-    createBackendMock({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': issued } })
+    mockBackend({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': issued } })
     const linked = async (request: typeof serverRequest.current) => {
       serverRequest.current = request
       const ticket = await inPage(() => useMemberTicket())
@@ -194,7 +194,7 @@ describe('useMemberTicket', () => {
   })
 
   it('mints one on issue, and shows it until the live read catches up', async () => {
-    const backend = createBackendMock({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': { state: 'none', uses: 3 } } })
+    const backend = mockBackend({ user: { name: 'Ada' }, queries: { 'backend:getMemberTicket': { state: 'none', uses: 3 } } })
     backend.stub('backend:issueMemberTicket', () => issued)
     const ticket = await inPage(() => useMemberTicket())
     await flushPromises()
@@ -205,11 +205,11 @@ describe('useMemberTicket', () => {
   })
 
   it('reads nothing for a visitor, and names the function an app without it re-exports', async () => {
-    createBackendMock()
+    mockBackend()
     const visitor = await inPage(() => useMemberTicket())
     await flushPromises()
     expect(visitor.ticket.value).toBeNull()
-    createBackendMock({ user: { name: 'Ada' } })
+    mockBackend({ user: { name: 'Ada' } })
     const bare = await inPage(() => useMemberTicket({ api: {} }))
     await expect(bare.issue()).rejects.toThrow('`issueMemberTicket`')
   })

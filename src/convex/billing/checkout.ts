@@ -4,7 +4,7 @@ import { planPricesByCurrency, providerTrialOf, trialDaysOf } from './catalog.js
 import { adapterCall, adapterFailure, type CatalogProduct, catalogProductOf, pricesManyCurrencies } from './adapter.js'
 import type { CheckoutInput } from './providers/provider.js'
 import { sha256Hex } from './providers/http.js'
-import { ProviderHttpError } from './providers/types.js'
+import { BillingHttpError } from './providers/types.js'
 import { productOfItem } from './catalog-keys.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
@@ -165,11 +165,8 @@ export function createCheckoutFunctions(
    * recurring product, no `subscriptionId` to act on) is refused while the
    * entity holds one, so a stale or failed read in the browser can never
    * bill a subscriber twice. A plan change goes through
-   * `updateSubscription`. The free plan is no plan held: its checkout
-   * upgrades it — but only while no other plan is held beside it, so a
-   * free plan that started late never lets a second paid plan in. Checked
-   * on what the caller asked, before the free subscription is filled in.
-   * Packs stay on sale, and `multipleSubscriptions` lifts the rule.
+   * `updateSubscription`. The free plan is no plan held: it has
+   * no subscription at the provider, so a checkout starts one. Packs stay on sale, and `multipleSubscriptions` lifts the rule.
    */
   const requireNoHeldSubscription = async (ctx: RunWriteCtx, userId: string, options: ServerCheckoutOptions): Promise<void> => {
     if (config.multipleSubscriptions || options.subscriptionId) return
@@ -208,7 +205,7 @@ export function createCheckoutFunctions(
   }
 
   /**
-   * The discount `setupBilling`'s `checkoutDiscount` picks for a checkout
+   * The discount `billing.checkoutDiscount` picks for a checkout
    * of a catalog plan that names none of its own; `undefined` without one,
    * or for one that applies to none of the checkout's products. A key the
    * catalog does not have is the app's mistake, and throws.
@@ -221,7 +218,7 @@ export function createCheckoutFunctions(
     const key = await pick(ctx as unknown as GenericActionCtx<GenericDataModel>, { userId: identity?.subject ?? entity.userId, entityId: entity.userId, ...priced })
     if (key == null) return undefined
     const found = discounts.discountOf(key)
-    if (!found) throw new Error(`[nuxt-backend] setupBilling's checkoutDiscount picked '${key}', which is no discount of the catalog: declare it in billing.catalog.ts and run \`npx nuxt-backend billing sync\`.`)
+    if (!found) throw new Error(`[nuxt-backend] \`billing.checkoutDiscount\` picked '${key}', which is no discount of the catalog: declare it in billing.catalog.ts and run \`npx nuxt-backend billing sync\`.`)
     return options.productIds.some(productId => found.productIds.includes(productId)) ? found : undefined
   }
 
@@ -281,7 +278,7 @@ export function createCheckoutFunctions(
     }
     catch (error) {
       const offered = input.discountCode !== undefined || input.discountId !== undefined
-      if (offered && error instanceof ProviderHttpError && !error.retryable && error.statusCode >= 400 && error.statusCode < 500) throw new RefusedOffer()
+      if (offered && error instanceof BillingHttpError && !error.retryable && error.statusCode >= 400 && error.statusCode < 500) throw new RefusedOffer()
       throw adapterFailure(error, 'checkout')
     }
   }

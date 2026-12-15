@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { defineSchema, internalActionGeneric, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import { Webhook } from 'standardwebhooks'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { defineBackend } from 'nuxt-backend/server'
 import type { OnBackendEvent } from 'nuxt-backend/server'
 
@@ -20,7 +20,7 @@ const backend = defineBackend({
 
 const listNotifications = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: null } }, { page: Array<{ type: string }> }>('backend:listNotifications')
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './backend.js': async () => ({ ...await import('nuxt-backend/api'), backend }),
   './http.js': () => import('nuxt-backend/http'),

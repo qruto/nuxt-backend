@@ -75,40 +75,7 @@ const ABOUT_0_6 = [
  * Files that still name 0.6, each with how many it may: lower a number as
  * you fix a file, and take the line out at none. Add none.
  */
-const REMAINING: Readonly<Record<string, number>> = {
-  'src/convex/billing/activity.ts': 3,
-  'src/convex/billing/adapter.ts': 1,
-  'src/convex/billing/catalog-keys.ts': 1,
-  'src/convex/billing/checkout.ts': 2,
-  'src/convex/billing/context.ts': 9,
-  'src/convex/billing/credits.ts': 2,
-  'src/convex/billing/customers.ts': 1,
-  'src/convex/billing/discounts.ts': 1,
-  'src/convex/billing/erasure.ts': 1,
-  'src/convex/billing/free-plan.ts': 5,
-  'src/convex/billing/functions.ts': 2,
-  'src/convex/billing/gifts.ts': 1,
-  'src/convex/billing/index.ts': 6,
-  'src/convex/billing/launch.ts': 1,
-  'src/convex/billing/ledger-events.ts': 1,
-  'src/convex/billing/ledger-gifts.ts': 1,
-  'src/convex/billing/lifecycle.ts': 5,
-  'src/convex/billing/passes.ts': 3,
-  'src/convex/billing/pricing.ts': 1,
-  'src/convex/billing/purchase.ts': 7,
-  'src/convex/billing/referral-orders.ts': 1,
-  'src/convex/billing/resync.ts': 1,
-  'src/convex/billing/rewards.ts': 3,
-  'src/convex/billing/welcome.ts': 1,
-  'src/convex/billing/types/base.ts': 1,
-  'src/convex/billing/types/lifecycle.ts': 1,
-  'src/convex/billing/types/options.ts': 1,
-  'src/convex/billing/types/records.ts': 2,
-  'src/convex/billing/types/setup.ts': 12,
-  'src/convex/billing/types/surface.ts': 15,
-  'src/convex/billing/referrals/index.ts': 21,
-  'src/convex/billing/referrals/rules.ts': 5,
-}
+const REMAINING: Readonly<Record<string, number>> = {}
 
 const found = new Map(globSync(['src/**/*.{ts,mjs,vue,json}', 'devtools-client-app/app/**/*.{ts,vue}'], { cwd: root })
   .map(file => file.replaceAll('\\', '/'))
@@ -118,10 +85,10 @@ const found = new Map(globSync(['src/**/*.{ts,mjs,vue,json}', 'devtools-client-a
 
 describe('what the package says to a 0.7 app', () => {
   it('reads strings and doc comments, not code', () => {
-    const source = '/** Pass `setupEmail` one. */\nimport { setupEmail } from \'./setup\'\n// setupEmail here\nexport const hint = `see backend/email.ts`\nsetupEmail(\'npx convex run account:eraseAccountData\', \'email:inbox\')\n'
-    expect(saidIn('x.ts', source).flatMap(oldNames)).toEqual(['setupEmail', 'account:eraseAccountData', 'backend/email.ts'].sort((left, right) => source.indexOf(left) - source.indexOf(right)))
+    const source = '/** Pass `setupEmail` one. */\nimport { setupEmail } from \'./setup\'\n// setupEmail here\nexport const hint = `see backend/email.ts`\nsetupEmail(\'npx convex run account:runErasure\', \'email:inbox\')\n'
+    expect(saidIn('x.ts', source).flatMap(oldNames)).toEqual(['setupEmail', 'account:runErasure', 'backend/email.ts'].sort((left, right) => source.indexOf(left) - source.indexOf(right)))
     expect(saidIn('x.vue', `<script setup lang="ts">\n/** \`api.billing.getCredits\` */\n</script>\n<template>paths.generated.ts</template>`).flatMap(oldNames)).toEqual(['api.billing.getCredits', 'paths.generated'])
-    expect(oldNames('export const { getCosts } = ai.api, auth.api.getSession, jobs.api')).toEqual(['ai.api'])
+    expect(oldNames('export const { getAdminCosts } = ai.api, auth.api.getSession, jobs.api')).toEqual(['ai.api'])
     expect(oldNames('nuxt-backend/email, src/convex/components/backend/email.ts, backend:syncEmail, access:staleInvites')).toEqual([])
   })
 

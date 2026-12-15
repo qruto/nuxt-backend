@@ -13,7 +13,7 @@ navigation:
 **`Experimental`**
 
 Test helpers for an app's Vue side — `nuxt-backend/test-utils`:
-[createBackendMock](#createbackendmock), a fake backend and session that the package's
+[mockBackend](#mockbackend-1), a fake backend and session that the package's
 composables and components, and the base module's, read in a component or
 page test; [resetBackendMock](#resetbackendmock), which forgets it;
 [backendMockProvides](#backendmockprovides), what a plain `mount()` provides it with;
@@ -43,12 +43,12 @@ What [renderEmail](#renderemail) renders with: the rendering options of `defineB
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="templates"></a> `templates?` | [`EmailTemplateOverrides`](/docs/reference/api/email#emailtemplateoverrides) | **`Experimental`** Overrides by template name; see [EmailTemplateOverrides](/docs/reference/api/email#emailtemplateoverrides). | `EmailRenderOptions.templates` |
-| <a id="messages"></a> `messages?` | [`EmailMessages`](/docs/reference/api/email#emailmessages) | **`Experimental`** The words in other languages; see [EmailMessages](/docs/reference/api/email#emailmessages). | `EmailRenderOptions.messages` |
+| <a id="templates"></a> `templates?` | `EmailTemplateOverrides` | **`Experimental`** Overrides by template name; see `EmailTemplateOverrides`. | `EmailRenderOptions.templates` |
+| <a id="messages"></a> `messages?` | `EmailMessages` | **`Experimental`** The words in other languages; see `EmailMessages`. | `EmailRenderOptions.messages` |
 | <a id="defaultlocale"></a> `defaultLocale?` | `string` | **`Experimental`** The language for a recipient whose own has no messages, and for one nobody knows. Default `'en'`. | `EmailRenderOptions.defaultLocale` |
 | <a id="locales"></a> `locales?` | readonly `string`[] | **`Experimental`** The languages the app serves, as its `@nuxtjs/i18n` `locales` codes. An email is written, and its links prefixed, only in one of these or `defaultLocale`. Default: the languages `messages` carries; without `messages`, the package's own translations, unless `localePaths` prefixes the links. | `EmailRenderOptions.locales` |
-| <a id="localepaths"></a> `localePaths?` | [`EmailLocalePaths`](/docs/reference/api/email#emaillocalepaths) | **`Experimental`** Whether email links carry the language in their path; see [EmailLocalePaths](/docs/reference/api/email#emaillocalepaths). | `EmailRenderOptions.localePaths` |
-| <a id="brand"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; \} | **`Experimental`** The app's name and logo; see [EmailBrand](/docs/reference/api/email#emailbrand-1). | `EmailRenderOptions.brand` |
+| <a id="localepaths"></a> `localePaths?` | `EmailLocalePaths` | **`Experimental`** Whether email links carry the language in their path; see `EmailLocalePaths`. | `EmailRenderOptions.localePaths` |
+| <a id="brand"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; \} | **`Experimental`** The app's name and logo; see `EmailBrand`. | `EmailRenderOptions.brand` |
 | `brand.name?` | `string` | - | - |
 | `brand.logo?` | `string` | - | - |
 | <a id="theme"></a> `theme?` | [`EmailTheme`](/docs/reference/api/email#emailtheme) | **`Experimental`** The layout's colors in each scheme and its fonts; see [EmailTheme](/docs/reference/api/email#emailtheme). Every key is optional. | `EmailRenderOptions.theme` |
@@ -59,180 +59,46 @@ What [renderEmail](#renderemail) renders with: the rendering options of `defineB
 
 ***
 
-### BackendMockUser
+### MockBackendOptions
 
 **`Experimental`**
 
-The signed-in account: Better Auth's user fields, with the admin plugin's `role` and `banned`.
-
-#### Indexable
-
-```ts
-[field: string]: unknown
-```
-
-**`Experimental`**
+What [mockBackend](#mockbackend-1) starts from: every field optional, the account partial.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | **`Experimental`** Default: `'user-1'`. |
-| <a id="name"></a> `name` | `string` | **`Experimental`** Default: `'Ada Lovelace'`. |
-| <a id="email"></a> `email` | `string` | **`Experimental`** Default: `'ada@example.com'`. |
-| <a id="emailverified"></a> `emailVerified` | `boolean` | **`Experimental`** Default: `true`. |
-| <a id="image"></a> `image?` | `string` \| `null` | **`Experimental`** |
-| <a id="role"></a> `role` | `string` | **`Experimental`** The app-wide role (`'admin'`, or several comma-separated); `'user'` by default. |
-| <a id="administrator"></a> `administrator?` | `boolean` | **`Experimental`** Whether the account is an administrator (`useAuth().isAdmin`, a page's `admin: true`). Default: whether `role` holds `'admin'`, as with the backend's default `adminRoles`. |
-| <a id="banned"></a> `banned?` | `boolean` | **`Experimental`** |
-| <a id="lastloginmethod"></a> `lastLoginMethod?` | `string` \| `null` | **`Experimental`** How the account last signed in (`'passkey'`, `'email-otp'`); the built-in sign-in answers set it. |
-
-***
-
-### BackendMockWorkspace
-
-**`Experimental`**
-
-A workspace the account belongs to, with its role there and, optionally, who else is in it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | **`Experimental`** |
-| <a id="name-1"></a> `name` | `string` | **`Experimental`** |
-| <a id="slug"></a> `slug` | `string` | **`Experimental`** |
-| <a id="logo"></a> `logo?` | `string` \| `null` | **`Experimental`** |
-| <a id="createdat"></a> `createdAt` | `number` | **`Experimental`** |
-| <a id="role-1"></a> `role` | `string` | **`Experimental`** The signed-in account's role here. Default: `'owner'`. |
-| <a id="members"></a> `members?` | [`WorkspaceMember`](/docs/reference/api/use-workspace#workspacemember)[] | **`Experimental`** Everyone in it. Default: the signed-in account alone, with `role`. |
-| <a id="invitations"></a> `invitations?` | [`WorkspaceInvitation`](/docs/reference/api/use-workspace#workspaceinvitation)[] | **`Experimental`** The invitations it has sent. Default: none. |
-
-***
-
-### BackendMockInvitation
-
-**`Experimental`**
-
-An invitation sent to the account, with what the invitation page shows about it.
-
-#### Extends
-
-- [`ReceivedInvitation`](/docs/reference/api/use-workspace#receivedinvitation)
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | **`Experimental`** | `ReceivedInvitation.id` |
-| <a id="email-1"></a> `email` | `string` | **`Experimental`** | `ReceivedInvitation.email` |
-| <a id="role-2"></a> `role?` | `string` \| `null` | **`Experimental`** | `ReceivedInvitation.role` |
-| <a id="status"></a> `status` | `string` | **`Experimental`** | `ReceivedInvitation.status` |
-| <a id="workspaceid"></a> `workspaceId` | `string` | **`Experimental`** | `ReceivedInvitation.workspaceId` |
-| <a id="inviterid"></a> `inviterId` | `string` | **`Experimental`** | `ReceivedInvitation.inviterId` |
-| <a id="expiresat"></a> `expiresAt` | `string` \| `number` \| `Date` | **`Experimental`** | `ReceivedInvitation.expiresAt` |
-| <a id="workspacename"></a> `workspaceName?` | `string` | **`Experimental`** Default: the workspace's name when the account knows it, else its id. | - |
-| <a id="workspaceslug"></a> `workspaceSlug?` | `string` | **`Experimental`** Default: the workspace's slug when the account knows it, else its id. | - |
-| <a id="inviteremail"></a> `inviterEmail?` | `string` | **`Experimental`** Default: `'inviter@example.com'`. | - |
-
-***
-
-### BackendMockState
-
-**`Experimental`**
-
-Everything the mock answers from. Reactive: change a field and every
-composable reading it follows, as it would follow the live backend.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="user"></a> `user` | [`BackendMockUser`](#backendmockuser) \| `null` | **`Experimental`** The signed-in account, or `null` while signed out. |
-| <a id="session"></a> `session` | \{ \[`field`: `string`\]: `unknown`; `id?`: `string`; `impersonatedBy?`: `string` \| `null`; \} | **`Experimental`** Session fields beyond the ones the mock derives (`userId`, `activeOrganizationId`); `id` defaults to `session-<user id>`. |
+| <a id="user"></a> `user?` | `Partial`\<`BackendMockUser`\> \| `null` | **`Experimental`** Signed in as this account, its missing fields filled in; `null` or left out: signed out. |
+| <a id="session"></a> `session?` | \{ \[`field`: `string`\]: `unknown`; `id?`: `string`; `impersonatedBy?`: `string` \| `null`; \} | **`Experimental`** |
 | `session.id?` | `string` | - |
 | `session.impersonatedBy?` | `string` \| `null` | - |
-| <a id="isloading"></a> `isLoading` | `boolean` | **`Experimental`** `true` while the session is still being read: the session reads as pending, with no account yet. |
-| <a id="workspaces"></a> `workspaces` | [`BackendMockWorkspace`](#backendmockworkspace)[] | **`Experimental`** The account's workspaces. |
-| <a id="activeworkspace"></a> `activeWorkspace` | `string` \| `null` | **`Experimental`** The id of the active workspace, or `null` for none. |
-| <a id="invitations-1"></a> `invitations` | [`BackendMockInvitation`](#backendmockinvitation)[] | **`Experimental`** Invitations sent to the account, which it can accept or decline. |
-| <a id="passkeys"></a> `passkeys` | [`Passkey`](/docs/reference/api/use-passkeys#passkey)[] | **`Experimental`** The account's passkeys. |
-| <a id="queries"></a> `queries` | `Record`\<`string`, `unknown`\> | **`Experimental`** Query results by function name (`'backend:getCredits'`): a value, or a function of the query's arguments. A query with no entry, or whose function returns `undefined`, is still loading. |
+| <a id="isloading"></a> `isLoading?` | `boolean` | **`Experimental`** |
+| <a id="workspaces"></a> `workspaces?` | (`Partial`\<`BackendMockWorkspace`\> & \{ `id`: `string`; \})[] | **`Experimental`** Default: one personal workspace the account owns. |
+| <a id="activeworkspace"></a> `activeWorkspace?` | `string` \| `null` | **`Experimental`** Default: the first workspace. |
+| <a id="invitations"></a> `invitations?` | `BackendMockInvitation`[] | **`Experimental`** |
+| <a id="passkeys"></a> `passkeys?` | [`Passkey`](/docs/reference/api/use-passkeys#passkey)[] | **`Experimental`** |
+| <a id="queries"></a> `queries?` | `Record`\<`string`, `unknown`\> | **`Experimental`** |
 
 ***
 
-### BackendMockInit
+### MockBackend
 
 **`Experimental`**
 
-What [createBackendMock](#createbackendmock) starts from: every field optional, the account partial.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="user-1"></a> `user?` | `Partial`\<[`BackendMockUser`](#backendmockuser)\> \| `null` | **`Experimental`** Signed in as this account, its missing fields filled in; `null` or left out: signed out. |
-| <a id="session-1"></a> `session?` | \{ \[`field`: `string`\]: `unknown`; `id?`: `string`; `impersonatedBy?`: `string` \| `null`; \} | **`Experimental`** |
-| `session.id?` | `string` | - |
-| `session.impersonatedBy?` | `string` \| `null` | - |
-| <a id="isloading-1"></a> `isLoading?` | `boolean` | **`Experimental`** |
-| <a id="workspaces-1"></a> `workspaces?` | (`Partial`\<[`BackendMockWorkspace`](#backendmockworkspace)\> & \{ `id`: `string`; \})[] | **`Experimental`** Default: one personal workspace the account owns. |
-| <a id="activeworkspace-1"></a> `activeWorkspace?` | `string` \| `null` | **`Experimental`** Default: the first workspace. |
-| <a id="invitations-2"></a> `invitations?` | [`BackendMockInvitation`](#backendmockinvitation)[] | **`Experimental`** |
-| <a id="passkeys-1"></a> `passkeys?` | [`Passkey`](/docs/reference/api/use-passkeys#passkey)[] | **`Experimental`** |
-| <a id="queries-1"></a> `queries?` | `Record`\<`string`, `unknown`\> | **`Experimental`** |
-
-***
-
-### BackendMockCall
-
-**`Experimental`**
-
-One call the mock answered: a backend function by its name, or an auth client method by its path.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="kind"></a> `kind` | `"query"` \| `"action"` \| `"mutation"` \| `"auth"` | **`Experimental`** |
-| <a id="name-2"></a> `name` | `string` | **`Experimental`** `'backend:createCheckout'` for a function, `'organization.setActive'` for an auth client method. |
-| <a id="args"></a> `args` | `unknown` | **`Experimental`** |
-
-***
-
-### BackendMock
-
-**`Experimental`**
-
-The fake backend [createBackendMock](#createbackendmock) returns.
+The fake backend [mockBackend](#mockbackend-1) returns.
 
 #### Properties
 
 | Property | Modifier | Type | Description |
 | ------ | ------ | ------ | ------ |
-| <a id="state"></a> `state` | `readonly` | [`BackendMockState`](#backendmockstate) | **`Experimental`** The reactive state every read answers from. |
-| <a id="calls"></a> `calls` | `readonly` | [`BackendMockCall`](#backendmockcall)[] | **`Experimental`** Every mutation, action, one-off query and auth client call, in order. |
+| <a id="state"></a> `state` | `readonly` | `BackendMockState` | **`Experimental`** The reactive state every read answers from. |
+| <a id="calls"></a> `calls` | `readonly` | `BackendMockCall`[] | **`Experimental`** Every mutation, action, one-off query and auth client call, in order. |
 | <a id="callsto"></a> `callsTo` | `public` | (`name`) => `unknown`[] | **`Experimental`** The arguments of each call to `name`, in order. |
-| <a id="stub"></a> `stub` | `public` | (`name`, `answer`) => [`BackendMock`](#backendmock) | **`Experimental`** Answer `name` with `answer(args)` from now on: a query's result, a mutation's or action's return value, an auth client method's `data`. A throw (or a rejection) fails the call. Clears a `fail` on the name. |
-| <a id="fail"></a> `fail` | `public` | (`name`, `error`) => [`BackendMock`](#backendmock) | **`Experimental`** Fail `name` with `error` from now on: a query reads it as its error, a mutation or action rejects with it, and an auth client method answers `{ data: null, error }` the way Better Auth's client does. An auth read fails by its hook's name (`'useActiveOrganization'`; `'useSession'` reads as signed out). |
-| <a id="signin"></a> `signIn` | `public` | (`fields?`) => [`BackendMockUser`](#backendmockuser) | **`Experimental`** Sign in, as the account the mock started with or a default one, with `fields` over it. |
+| <a id="stub"></a> `stub` | `public` | (`name`, `answer`) => [`MockBackend`](#mockbackend) | **`Experimental`** Answer `name` with `answer(args)` from now on: a query's result, a mutation's or action's return value, an auth client method's `data`. A throw (or a rejection) fails the call. Clears a `fail` on the name. |
+| <a id="fail"></a> `fail` | `public` | (`name`, `error`) => [`MockBackend`](#mockbackend) | **`Experimental`** Fail `name` with `error` from now on: a query reads it as its error, a mutation or action rejects with it, and an auth client method answers `{ data: null, error }` the way Better Auth's client does. An auth read fails by its hook's name (`'useActiveOrganization'`; `'useSession'` reads as signed out). |
+| <a id="signin"></a> `signIn` | `public` | (`fields?`) => `BackendMockUser` | **`Experimental`** Sign in, as the account the mock started with or a default one, with `fields` over it. |
 | <a id="signout"></a> `signOut` | `public` | () => `void` | **`Experimental`** Sign out. |
-
-## Type Aliases
-
-### BackendMockName
-
-```ts
-type BackendMockName = 
-  | string
-| FunctionReference<"query" | "mutation" | "action", "public" | "internal">;
-```
-
-**`Experimental`**
-
-A backend function by name (`'backend:getCredits'`) or reference
-(`api.backend.getCredits`), or an auth client method by its path
-(`'organization.setActive'`, `'signIn.emailOtp'`).
 
 ## Functions
 
@@ -267,7 +133,7 @@ Experimental, with the rest of `nuxt-backend/test-utils`.
 | Parameter | Type |
 | ------ | ------ |
 | `name` | `Name` |
-| `data` | [`EmailTemplateData`](/docs/reference/api/email#emailtemplatedata)\<`Name`\> |
+| `data` | [`EmailData`](/docs/reference/api/email#emaildata)\<`Name`\> |
 | `options?` | [`RenderEmailOptions`](#renderemailoptions) |
 
 #### Returns
@@ -286,10 +152,10 @@ expect(message.subject).toBe('Willkommen')
 
 ***
 
-### createBackendMock()
+### mockBackend()
 
 ```ts
-function createBackendMock(init?): BackendMock;
+function mockBackend(init?): MockBackend;
 ```
 
 **`Experimental`**
@@ -311,23 +177,23 @@ The newest mock is the one everything reads, so make one per test, in a
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `init?` | [`BackendMockInit`](#backendmockinit) | The starting state: the account, its workspaces, query results. |
+| `init?` | [`MockBackendOptions`](#mockbackendoptions) | The starting state: the account, its workspaces, query results. |
 
 #### Returns
 
-[`BackendMock`](#backendmock)
+[`MockBackend`](#mockbackend)
 
 #### Example
 
 ```ts
-import { createBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { expect, test } from 'vitest'
 import CreditsPage from '~/pages/credits.vue'
 
 test('the balance follows the backend', async () => {
-  const backend = createBackendMock({
+  const backend = mockBackend({
     user: { name: 'Ada' },
     queries: { 'backend:getCredits': { meters: [{ meterId: 'm1', name: 'credits', balance: 42 }] } },
   })
@@ -382,9 +248,9 @@ the Vitest project.
 
 ```ts
 import { mount } from '@vue/test-utils'
-import { backendMockProvides, createBackendMock } from 'nuxt-backend/test-utils'
+import { backendMockProvides, mockBackend } from 'nuxt-backend/test-utils'
 
-createBackendMock({ user: { name: 'Ada' } })
+mockBackend({ user: { name: 'Ada' } })
 const page = mount(Dashboard, { global: { provide: backendMockProvides() } })
 ```
 
@@ -460,7 +326,7 @@ function backendVitest(): {
 The Vitest preset for an app's tests, as a Vite plugin:
 `plugins: [backendVitest()]` in each project that tests your Convex
 functions with `nuxt-backend/test` or your components and pages over
-[createBackendMock](#createbackendmock). It does two things:
+[mockBackend](#mockbackend-1). It does two things:
 
 - inlines `nuxt-backend`, so Vite transforms `nuxt-backend/test` where
   the package is installed: its `import.meta.glob` of the component's

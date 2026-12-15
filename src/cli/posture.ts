@@ -1,7 +1,7 @@
 import { runConvex } from '../convex-cli'
 import type { EmailPosture, EmailProviderReadout } from '../convex/email/posture'
 import { isLoopbackUrl } from '../convex/core/loopback'
-import type { BackendEnvironment } from '../convex/core/environment'
+import type { Stage } from '../convex/core/environment'
 import { deploymentBackendEnvironment, deploymentSiteOrigin } from '../env-push'
 import { readDeployedProvider, type DeployedProvider } from './billing/target'
 import { finding, type FindingGroup, type PreflightFinding } from '../diagnostics/findings'
@@ -21,7 +21,7 @@ type Read<T> = T | 'unset' | 'unread'
 /** What `doctor --prod` reads off production beyond its env names. */
 export interface ProductionPosture {
   /** `BACKEND_ENVIRONMENT`, as the backend tells it apart. */
-  environment: Read<BackendEnvironment>
+  environment: Read<Stage>
   /** `SITE_URL`'s origin: the site the live probes check. */
   siteOrigin: Read<{ origin: string } | 'malformed'>
   /** The deployment's own email facts (`posture:email`). */

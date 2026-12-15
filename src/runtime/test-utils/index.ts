@@ -1,6 +1,6 @@
 /**
  * Test helpers for an app's Vue side — `nuxt-backend/test-utils`:
- * {@link createBackendMock}, a fake backend and session that the package's
+ * {@link mockBackend}, a fake backend and session that the package's
  * composables and components, and the base module's, read in a component or
  * page test; {@link resetBackendMock}, which forgets it;
  * {@link backendMockProvides}, what a plain `mount()` provides it with;
@@ -19,17 +19,5 @@
  */
 export { backendVitest } from './vitest.js'
 export { renderEmail, type RenderEmailOptions } from './email.js'
-export {
-  backendMockProvides,
-  createBackendMock,
-  resetBackendMock,
-  type BackendMock,
-  type BackendMockCall,
-  type BackendMockInit,
-  type BackendMockInvitation,
-  type BackendMockName,
-  type BackendMockState,
-  type BackendMockUser,
-  type BackendMockWorkspace,
-} from './mock.js'
+export { backendMockProvides, mockBackend, resetBackendMock, type MockBackend, type MockBackendOptions } from './mock.js'
 export { unawaited } from './unawaited.js'

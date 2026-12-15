@@ -294,7 +294,7 @@ const ROWS = {
   // An administrator lifts the email provider's suppression of an address, in person: mail reaches it again.
   'backend:liftSuppression': STEP_UP,
   // An administrator asks a provider to send a webhook delivery again, in person: it changes state as the first did.
-  'backend:replayWebhookDelivery': STEP_UP,
+  'backend:replayWebhook': STEP_UP,
   // The contact form takes anyone's message, but none from a visit: it would be words the account never wrote.
   'backend:submitContactMessage': { ...OWN, limit: { caller: 'contact', address: 'contact', global: 'contactGlobal' } },
   // An administrator answers a person by email, in person.
@@ -327,7 +327,7 @@ const ROWS = {
   'backend:noteWaitlist': STEP_UP,
   'backend:planWaitlistWave': STEP_UP,
   // A read, and an action only because it asks the email provider how much it may still send.
-  'backend:getWaitlistCaps': OWN,
+  'backend:getAdminWaitlistCaps': OWN,
 
   // A person's uploads and shared rows. Support work may upload and take a link
   // back for them; putting a row on a public link is the person's own.
@@ -336,8 +336,8 @@ const ROWS = {
   // Taking a link back is a way out: it spends no `write`.
   'backend:revokeShareLink': VISIT,
 
-  // A person's referrals are theirs. `getReferralCode` writes the code the first time it is asked for.
-  'backend:getReferralCode': { ...OWN, limit: WRITE },
+  // A person's referrals are theirs. `ensureReferralCode` writes the code the first time it is asked for.
+  'backend:ensureReferralCode': { ...OWN, limit: WRITE },
   'backend:claimReferral': { ...OWN, limit: WRITE },
   // Spends `write` turning sharing on; turning it off is a way out and spends nothing.
   'backend:setReferralSharing': { ...OWN, limit: WRITE },

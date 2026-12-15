@@ -7,7 +7,7 @@ import { v } from 'convex/values'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setupAi, type AiComponents } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import type { SpendReservation } from 'nuxt-backend/billing'
+import type { Reservation } from 'nuxt-backend/billing'
 import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, type ModelCall } from '../../src/convex/ai/models'
 import { embeddingReachable } from '../../src/convex/ai/embeddings'
 import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/ai/moderation'
@@ -104,7 +104,7 @@ const components = {
 } as unknown as AiComponents
 
 function makeBilling(value = 50): Billing {
-  const reservation: SpendReservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value }
+  const reservation: Reservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value }
   return {
     requireEntity: vi.fn(async () => ({ userId: 'org_1', email: 'a@b.co' })),
     reserveCredits: vi.fn(async () => reservation),

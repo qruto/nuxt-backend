@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getBackendError } from '#hub/errors'
 import { planOfProduct, productOfItem, subscriptionOf, type CatalogItem, type HeldSubscription } from '../../src/convex/billing/catalog-keys'
-import type { BillingCatalogIds } from '#hub/billing-records'
+import type { CatalogIds } from '#hub/billing-records'
 
 /**
  * The catalog's keys and a provider's product ids, both ways: what the
@@ -9,7 +9,7 @@ import type { BillingCatalogIds } from '#hub/billing-records'
  * asked is an id. A free plan, a plan sold monthly and yearly, one sold
  * yearly only, a pack, and a yearly price the catalog no longer sells.
  */
-const ids: BillingCatalogIds = {
+const ids: CatalogIds = {
   products: { 'free': 'local:plan:free', 'pro': 'prod_pro', 'pro:year': 'prod_pro_year', 'annual:year': 'prod_annual_year', 'credits100': 'prod_credits' },
   plans: {
     free: { month: 'local:plan:free' },
@@ -22,7 +22,7 @@ const ids: BillingCatalogIds = {
 }
 
 /** The refusal `productOfItem` throws for `item`: its code and the field it names. */
-function refusal(item: CatalogItem, catalog: BillingCatalogIds | undefined = ids) {
+function refusal(item: CatalogItem, catalog: CatalogIds | undefined = ids) {
   try {
     productOfItem(catalog, item)
   }

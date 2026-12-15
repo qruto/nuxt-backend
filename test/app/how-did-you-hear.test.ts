@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { createBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import HowDidYouHear from '../../src/runtime/events/components/HowDidYouHear.vue'
 
 // <HowDidYouHear> on the backend mock. The deployment updates the live
 // `getSource` before `recordSource` resolves, as Convex does: the answer this
 // form just gave is not "asked before", so `answered` fires once, with the answer.
 
-let backend: ReturnType<typeof createBackendMock>
+let backend: ReturnType<typeof mockBackend>
 
 beforeEach(() => {
-  backend = createBackendMock({ user: { name: 'Ada' } })
+  backend = mockBackend({ user: { name: 'Ada' } })
   backend.state.queries['backend:getSource'] = { asked: false, answer: null, campaign: null }
   backend.stub('backend:recordSource', ({ answer }: { answer?: string | null }) => {
     const view = { asked: true, answer: answer ?? null, campaign: null }

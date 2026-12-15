@@ -15,7 +15,7 @@ import { ownCaller } from '../../core/policy.js'
 import { type AuditCtx, type EventTrail, setupAudit } from '../../events/index.js'
 import type { AccountBillingErasure, AccountBillingExport } from '../../billing/types/surface.js'
 import type { Email } from '../../email/index.js'
-import type { EmailTemplateData } from '../../email/templates.js'
+import type { EmailData } from '../../email/templates.js'
 
 // Export and complete erasure of an account, for the app: one file with
 // everything the package and the app keep of a person, behind a link that
@@ -24,11 +24,10 @@ import type { EmailTemplateData } from '../../email/templates.js'
 // until nothing of the account is left.
 
 /** The consents an app declares, and the purposes of optional storage the consent manager asks about. */
-export type { ConsentDeclaration, ConsentDeclarations, StorageChoice, StoragePurpose } from './consent.js'
+export type { ConsentDeclarations, CookieChoice, StoragePurpose } from './consent.js'
 
 /** The registry of what the package keeps of a person, which the Privacy and data inventory page lists. */
 export { ACCOUNT_DATA_SOURCES } from './data.js'
-export type { AccountDataRecord, AccountDataSourceKey, ErasureAction, ErasureKey } from './data.js'
 
 /** How many times a participant of the app's runs in a row before the erasure gives up on it. */
 const ERASURE_ATTEMPTS = 5
@@ -143,7 +142,7 @@ export interface SetupAccountOptions {
 }
 
 /** Where an account is in the first run at `/welcome`. */
-export interface OnboardingState {
+export interface Onboarding {
   /** When the account finished or skipped it, epoch ms; `null` while it has not. */
   onboardedAt: number | null
 }
@@ -169,7 +168,7 @@ export interface AccountGate {
 }
 
 /** One kind of the app's, as the caller reads it. */
-export interface ConsentView {
+export interface Consent {
   kind: string
   /** The latest version the app declares. */
   version: string
@@ -194,8 +193,8 @@ export interface ConsentTerms {
 }
 
 /** What a signed-in person has agreed to, against what the app declares now. */
-export interface ConsentsView {
-  consents: ConsentView[]
+export interface Consents {
+  consents: Consent[]
   /** The required kinds not yet accepted at their latest version, with `age` when the minimum age was raised or never answered. */
   missing: string[]
   /** The purposes of optional storage the caller allowed, `null` when they never chose. */
@@ -277,7 +276,7 @@ const vErasureArgs = v.object({
   failed: v.optional(v.array(v.string())),
   /** The late round this run belongs to, from 1; absent in an erasure's first run. */
   round: v.optional(v.number()),
-  /** Run every erasure whose app part gave up again, from its kept plan (`npx convex run backend:eraseAccountData '{"retryFailed":true}'`). */
+  /** Run every erasure whose app part gave up again, from its kept plan (`npx convex run backend:runErasure '{"retryFailed":true}'`). */
   retryFailed: v.optional(v.boolean()),
   /** The call scheduled for the end of a grace period: the account to erase unless its deletion was cancelled. */
   due: v.optional(v.string()),
@@ -330,7 +329,7 @@ export interface Account {
      * erasure unless the deletion was cancelled.
      * Exported from `backend/backend.ts`, where an erasure finds it by name.
      */
-    eraseAccountData: RegisteredAction<'internal', ErasureArgs, Promise<null>>
+    runErasure: RegisteredAction<'internal', ErasureArgs, Promise<null>>
     /**
      * What the caller agreed to, against what `consents` declares now: each
      * kind with its latest version and whether they accepted it, the
@@ -338,7 +337,7 @@ export interface Account {
      * allowed and the minimum age. `null` for nobody signed in and an
      * administrator acting as the account.
      */
-    getConsents: RegisteredQuery<'public', Record<string, never>, Promise<ConsentsView | null>>
+    getConsents: RegisteredQuery<'public', Record<string, never>, Promise<Consents | null>>
     /**
      * The required kinds an app declares, with their versions and links, for
      * the agreement line of a sign-in form. Nothing about a person, so it
@@ -372,13 +371,13 @@ export interface Account {
      * own state. Read by `useOnboarding`, and by the one redirect that leads
      * a new account to `/welcome`.
      */
-    getOnboarding: RegisteredQuery<'public', Record<string, never>, Promise<OnboardingState | null>>
+    getOnboarding: RegisteredQuery<'public', Record<string, never>, Promise<Onboarding | null>>
     /**
      * The caller finished or skipped the first run: stamps `onboardedAt`
      * once, and keeps the first time on a second call. Refused as `forbidden`
      * (reason `impersonating`) for an administrator's visit.
      */
-    completeOnboarding: RegisteredMutation<'public', Record<string, never>, Promise<OnboardingState>>
+    completeOnboarding: RegisteredMutation<'public', Record<string, never>, Promise<Onboarding>>
   }
   /**
    * Erase an account completely, or someone without one by address: the
@@ -586,7 +585,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     const forward = await options.audit?.forward?.()
     return forward ? { forward } : {}
   }
-  // The scaffold's `eraseAccountData`, by the module name every account function goes by.
+  // The scaffold's `runErasure`, by the module name every account function goes by.
   const eraseByName = makeFunctionReference<'action', ErasureArgs>(ERASE_ACCOUNT_FUNCTION) as unknown as FunctionReference<'action', 'internal', ErasureArgs>
   const appPart = Boolean(options.billing || options.email || sources.some(([, source]) => source.forget))
 
@@ -660,7 +659,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     return null
   }
 
-  const eraseAccountData = fn.action('eraseAccountData', {
+  const runErasure = fn.action('runErasure', {
     policy: { access: 'internal' },
     args: vErasureArgs,
     returns: v.null(),
@@ -714,7 +713,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     const plan = { ...target, deleted: args.deleted ?? [], left: args.left ?? [], done, failed, rounds: round }
     await ctx.runMutation(refs.erasures.keepFailure, plan)
     if (round <= ERASURE_LATE_ROUNDS) await scheduleRound(ctx, plan, round + 1, Date.now() + lateRetryMs(round))
-    else logBackend('error', 'account.erasure_failed', `An account's erasure still fails at ${failed.join(', ')} after ${round} rounds; its plan is kept: run \`npx convex run backend:eraseAccountData '{"retryFailed":true}'\` once the cause is fixed.`)
+    else logBackend('error', 'account.erasure_failed', `An account's erasure still fails at ${failed.join(', ')} after ${round} rounds; its plan is kept: run \`npx convex run backend:runErasure '{"retryFailed":true}'\` once the cause is fixed.`)
   }
 
   /** Run every kept plan again, from the participants it has left, with its late rounds afresh. */
@@ -765,7 +764,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   }
 
   /** Email the account about its deletion, best effort: a deletion stands without its email. */
-  const announce = async <Name extends 'deletionScheduled' | 'deletionCanceled'>(ctx: AccountWriteCtx, userId: string, name: Name, data: (email: string) => EmailTemplateData<Name> | null, idempotencyKey: string): Promise<void> => {
+  const announce = async <Name extends 'deletionScheduled' | 'deletionCanceled'>(ctx: AccountWriteCtx, userId: string, name: Name, data: (email: string) => EmailData<Name> | null, idempotencyKey: string): Promise<void> => {
     try {
       const sendTemplate = options.email?.sendTemplate
       const recipient = await recipientOf(ctx, userId)
@@ -904,9 +903,9 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   }
 
   /** What the account agreed to, against what the app declares now. */
-  const viewOf = async (ctx: AccountReadCtx, userId: string): Promise<ConsentsView> => {
+  const viewOf = async (ctx: AccountReadCtx, userId: string): Promise<Consents> => {
     const decisions = new Map((await ctx.runQuery(refs.consents.state, { userId })).map(row => [row.kind, row]))
-    const consents = Object.entries(declared).map(([kind, declaration]): ConsentView => {
+    const consents = Object.entries(declared).map(([kind, declaration]): Consent => {
       const held = decisions.get(kind)
       return {
         kind,
@@ -945,7 +944,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     policy: { access: 'user', sensitive: true },
     args: {},
     returns: v.union(vConsentView, v.null()),
-    handler: async (ctx): Promise<ConsentsView | null> => {
+    handler: async (ctx): Promise<Consents | null> => {
       const identity = (await ctx.auth.getUserIdentity())!
       return viewOf(ctx, identity.subject)
     },
@@ -1080,7 +1079,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     policy: { access: 'user' },
     args: {},
     returns: v.union(vOnboarding, v.null()),
-    handler: async (ctx): Promise<OnboardingState | null> => {
+    handler: async (ctx): Promise<Onboarding | null> => {
       const identity = (await ctx.auth.getUserIdentity())!
       const { onboardedAt } = await ctx.runQuery(refs.onboarding.marks, { userId: identity.subject })
       return { onboardedAt }
@@ -1091,14 +1090,14 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     policy: { access: 'user', sensitive: true },
     args: {},
     returns: vOnboarding,
-    handler: async (ctx): Promise<OnboardingState> => {
+    handler: async (ctx): Promise<Onboarding> => {
       const userId = await callerId(ctx)
       return { onboardedAt: await ctx.runMutation(refs.onboarding.complete, { userId }) }
     },
   })
 
   return {
-    api: { exportAccountData, getAccountExport, getAccountDeletion, cancelAccountDeletion, eraseAccountData, getConsents, getConsentTerms, grantConsent, withdrawConsent, chooseStorage, getOnboarding, completeOnboarding } as Account['api'],
+    api: { exportAccountData, getAccountExport, getAccountDeletion, cancelAccountDeletion, runErasure, getConsents, getConsentTerms, grantConsent, withdrawConsent, chooseStorage, getOnboarding, completeOnboarding } as Account['api'],
     scheduleDeletion,
     cancelDeletion,
     forget,

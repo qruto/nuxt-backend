@@ -9,7 +9,7 @@ import { GIFT_ACCESS, giftCaller } from './gift-access.js'
 import { giftDeliverAt } from './gift-rules.js'
 import type { BillingPasses } from './passes.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
-import type { GiftRecord } from './types/records.js'
+import type { Gift } from './types/records.js'
 
 // What a purchaser does with a gift they sent, until it is claimed (resend
 // the notice, change the recipient, move the delivery date, cancel it and
@@ -35,10 +35,10 @@ export type SentGiftStatus = 'scheduled' | 'delivered' | 'claimed' | 'refunded'
 /** What the pieces of the gift flow hand the purchaser's actions. */
 export interface GiftKit {
   passes: BillingPasses
-  delivered: (gift: Pick<GiftRecord, 'deliveredAt' | 'deliverAt'>) => boolean
-  deliver: (ctx: RunWriteCtx, gift: GiftRecord) => Promise<void>
-  remind: (ctx: RunWriteCtx, gift: GiftRecord) => Promise<void>
-  notifyRecipient: (ctx: RunWriteCtx, gift: GiftRecord, kind?: 'first' | 'reminder' | 'again') => Promise<boolean>
+  delivered: (gift: Pick<Gift, 'deliveredAt' | 'deliverAt'>) => boolean
+  deliver: (ctx: RunWriteCtx, gift: Gift) => Promise<void>
+  remind: (ctx: RunWriteCtx, gift: Gift) => Promise<void>
+  notifyRecipient: (ctx: RunWriteCtx, gift: Gift, kind?: 'first' | 'reminder' | 'again') => Promise<boolean>
   askCanGift: (ctx: never, input: { recipientEmail: string, purchaserUserId: string, purchaserEntityId: string }) => Promise<void>
   requireAddressAllowance: (ctx: RunQueryCtx, recipientEmail: string) => Promise<void>
   recordGift: (ctx: RunWriteCtx, entityId: string | undefined, event: Parameters<BillingContext['recordEvent']>[2]) => Promise<void>
@@ -48,11 +48,11 @@ export interface GiftKit {
   /** The same, failing when it cannot. */
   keepSweep: (ctx: RunWriteCtx) => Promise<void>
   /** The refund of a gift's purchase in full (ledger-gifts.ts). */
-  refundLedger: (gift: GiftRecord, orderId: string, reason: 'cancel') => Promise<void>
+  refundLedger: (gift: Gift, orderId: string, reason: 'cancel') => Promise<void>
 }
 
 /** A gift as the purchaser reads it in their sent list: never a billing id, nor the recipient's account. */
-function sentOf(gift: GiftRecord, delivered: GiftKit['delivered']) {
+function sentOf(gift: Gift, delivered: GiftKit['delivered']) {
   const status: SentGiftStatus = gift.status === 'refunded' ? 'refunded' : gift.status === 'claimed' ? 'claimed' : delivered(gift) ? 'delivered' : 'scheduled'
   return {
     id: gift.id,
@@ -86,14 +86,14 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
   }
 
   /** Refuse a gift that is over: refunded, or already claimed. */
-  const requireOpen = (gift: GiftRecord, what: string): void => {
+  const requireOpen = (gift: Gift, what: string): void => {
     if (gift.status === 'refunded') throw backendError('forbidden', { reason: 'gift_refunded' }, `[nuxt-backend] ${what}: this gift was refunded.`)
     if (gift.status === 'claimed') throw backendError('forbidden', { reason: 'gift_claimed' }, `[nuxt-backend] ${what}: this gift was claimed, so it can't be changed.`)
     if (gift.status !== 'paid') throw backendError('not_ready', { reason: 'not_paid' }, `[nuxt-backend] ${what}: this gift is not paid for yet.`)
   }
 
   /** Refuse a gift whose recipient has started a claim, so the gift is theirs. */
-  const requireUnstarted = async (gift: GiftRecord, what: string): Promise<void> => {
+  const requireUnstarted = async (gift: Gift, what: string): Promise<void> => {
     if (gift.claimingUserId !== undefined) {
       throw backendError('forbidden', { reason: 'gift_claimed' }, `[nuxt-backend] ${what}: this gift is being claimed, so it can't be changed.`)
     }

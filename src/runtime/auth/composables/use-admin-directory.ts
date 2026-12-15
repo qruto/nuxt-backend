@@ -21,10 +21,10 @@ export type AdminPageArgs = { search?: string, paginationOpts: { numItems: numbe
 
 /** The reads `backend/backend.ts` deploys. */
 export interface AdminApiRefs {
-  listUsers?: FunctionReference<'query', 'public', AdminPageArgs, AdminUserPage>
-  getUser?: FunctionReference<'query', 'public', { userId: string }, AdminUserDetail | null>
-  listWorkspaces?: FunctionReference<'query', 'public', AdminPageArgs, AdminWorkspacePage>
-  getWorkspace?: FunctionReference<'query', 'public', { workspaceId: string }, AdminWorkspaceDetail | null>
+  listAdminUsers?: FunctionReference<'query', 'public', AdminPageArgs, AdminUserPage>
+  getAdminUser?: FunctionReference<'query', 'public', { userId: string }, AdminUserDetail | null>
+  listAdminWorkspaces?: FunctionReference<'query', 'public', AdminPageArgs, AdminWorkspacePage>
+  getAdminWorkspace?: FunctionReference<'query', 'public', { workspaceId: string }, AdminWorkspaceDetail | null>
 }
 
 /** How long a ban lasts, and why. */
@@ -196,15 +196,15 @@ export function useAdminDirectory(options: UseAdminDirectoryOptions = {}): UseAd
   const pageArgs = (which: AdminList) => () => signedOut.value || list.value !== which
     ? 'skip' as const
     : { ...(search.value ? { search: search.value } : {}), paginationOpts: { numItems: limit.value, cursor: pages.cursor.value } }
-  const users = useLiveQuery(api.listUsers, pageArgs('users'))
-  const workspaces = useLiveQuery(api.listWorkspaces, pageArgs('workspaces'))
+  const users = useLiveQuery(api.listAdminUsers, pageArgs('users'))
+  const workspaces = useLiveQuery(api.listAdminWorkspaces, pageArgs('workspaces'))
   const read: ComputedRef<LiveQuery<AdminUserPage | AdminWorkspacePage>> = computed(() => (list.value === 'users' ? users : workspaces))
   const data = computed(() => read.value.data.value)
 
   const userId = computed(() => toValue(options.userId) ?? null)
   const workspaceId = computed(() => toValue(options.workspaceId) ?? null)
-  const user = useLiveQuery(api.getUser, () => (signedOut.value || !userId.value ? 'skip' as const : { userId: userId.value }))
-  const workspace = useLiveQuery(api.getWorkspace, () => (signedOut.value || !workspaceId.value ? 'skip' as const : { workspaceId: workspaceId.value }))
+  const user = useLiveQuery(api.getAdminUser, () => (signedOut.value || !userId.value ? 'skip' as const : { userId: userId.value }))
+  const workspace = useLiveQuery(api.getAdminWorkspace, () => (signedOut.value || !workspaceId.value ? 'skip' as const : { workspaceId: workspaceId.value }))
 
   const listLoading = computed(() => authLoading.value || (!signedOut.value && read.value.isLoading.value))
   const isLoading = computed(() => listLoading.value || user.isLoading.value || workspace.isLoading.value)

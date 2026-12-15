@@ -1,5 +1,6 @@
 import { LAYOUT_FOOTER_END } from './preferences/rules.js'
 import { type EmailBlock, renderBlocks } from './blocks.js'
+import { plainName } from './helpers.js'
 import { escapeHtml } from './html.js'
 import { type EmailTheme, layoutStyles, type ResolvedEmailTheme, resolveEmailTheme } from './theme.js'
 import { deletionCanceled } from './emails/deletion-canceled.js'
@@ -38,9 +39,8 @@ import { baseLanguage, matchLocale, normalizeLocale, textDirection } from '../co
 // functions of their data, so they render anywhere: a preview, a test, a
 // Convex mutation.
 
-export { escapeHtml }
 export type { EmailBlock }
-export type { EmailColors, EmailFonts, EmailScheme, EmailTheme, ResolvedEmailTheme } from './theme.js'
+export type { EmailTheme, ResolvedEmailTheme } from './theme.js'
 
 /**
  * A rendered email. `to` travels with the message because the template knows
@@ -160,7 +160,7 @@ export interface OtpEmailData {
 export interface EmailChangedEmailData {
   /** The address the account had: the notice goes there. */
   email: string
-  /** The address it has now, as the person typed it: escape it in HTML ({@link escapeHtml}). */
+  /** The address it has now, as the person typed it: write your HTML with the `html` tag, which escapes it. */
   newEmail: string
 }
 
@@ -201,7 +201,7 @@ export interface DeletionCanceledEmailData {
 /** Data for the `welcome` template. */
 export interface WelcomeEmailData {
   email: string
-  /** The name the person signed up with: their own text, so escape it in HTML ({@link escapeHtml}). */
+  /** The name the person signed up with: their own text, so write your HTML with the `html` tag, which escapes it. */
   name: string
 }
 
@@ -209,10 +209,14 @@ export interface WelcomeEmailData {
 export interface InviteEmailData {
   email: string
   url: string
-  /** The inviter's own name: user text, so escape it in HTML ({@link escapeHtml}). */
+  /**
+   * The inviter's own name, at most 40 characters, with links and domains
+   * taken out; empty when nothing is left. Still user text, so write your
+   * HTML with the `html` tag, which escapes it.
+   */
   inviterName: string
   inviterEmail: string
-  /** The workspace's name, as a member typed it: escape it in HTML. */
+  /** The workspace's name, as a member typed it, cleaned the same way, at most 60 characters. */
   workspaceName: string
   role: string
 }
@@ -226,7 +230,7 @@ export interface GiftEmailData {
   recipientEmail: string
   /**
    * The sender's name: at most 40 characters with links and domains taken
-   * out, but still their own text, so escape it in HTML ({@link escapeHtml}).
+   * out, but still their own text, so write your HTML with the `html` tag, which escapes it.
    */
   purchaserName?: string
   /** What the gift is: the credit pack's product name, or the plan's name for a plan pass. */
@@ -420,8 +424,8 @@ export interface NotificationEmailData {
   /**
    * The kind's own fields, as the event recorded them (`{ role }`,
    * `{ balance }`): an email of your own can show what the words leave out.
-   * Values a person typed are their own text, so escape them in HTML
-   * ({@link escapeHtml}).
+   * Values a person typed are their own text, so write your HTML
+   * with the `html` tag, which escapes them.
    */
   fields: Record<string, string | number | boolean | string[]>
 }
@@ -498,7 +502,7 @@ export interface EmailTemplates {
 export type EmailTemplateName = keyof EmailTemplates
 
 /** The data a template renders from. */
-export type EmailTemplateData<Name extends EmailTemplateName> = Parameters<EmailTemplates[Name]>[0]
+export type EmailData<Name extends EmailTemplateName> = Parameters<EmailTemplates[Name]>[0]
 
 /**
  * Overrides for any template in {@link EmailTemplates}. Each gets the same
@@ -510,8 +514,8 @@ export type EmailTemplateData<Name extends EmailTemplateName> = Parameters<Email
  */
 export type EmailTemplateOverrides = {
   [Name in EmailTemplateName]?: (
-    data: EmailTemplateData<Name>,
-    context: EmailRenderContext & { byDefault: (data: EmailTemplateData<Name>) => EmailMessage },
+    data: EmailData<Name>,
+    context: EmailRenderContext & { byDefault: (data: EmailData<Name>) => EmailMessage },
   ) => EmailMessage | Promise<EmailMessage>
 }
 
@@ -534,9 +538,9 @@ export type EmailLocalePaths = 'no_prefix' | 'prefix_except_default' | 'prefix' 
 
 /** Everything a rendering depends on beyond its data: what the email domain takes, and `renderEmail` in tests. */
 export interface EmailRenderOptions {
-  /** Overrides by template name; see {@link EmailTemplateOverrides}. */
+  /** Overrides by template name; see `EmailTemplateOverrides`. */
   templates?: EmailTemplateOverrides
-  /** The words in other languages; see {@link EmailMessages}. */
+  /** The words in other languages; see `EmailMessages`. */
   messages?: EmailMessages
   /** The language for a recipient whose own has no messages, and for one nobody knows. Default `'en'`. */
   defaultLocale?: string
@@ -548,9 +552,9 @@ export interface EmailRenderOptions {
    * prefixes the links.
    */
   locales?: readonly string[]
-  /** Whether email links carry the language in their path; see {@link EmailLocalePaths}. */
+  /** Whether email links carry the language in their path; see `EmailLocalePaths`. */
   localePaths?: EmailLocalePaths
-  /** The app's name and logo; see {@link EmailBrand}. */
+  /** The app's name and logo; see `EmailBrand`. */
   brand?: { name?: string, logo?: string }
   /** The layout's colors in each scheme and its fonts; see {@link EmailTheme}. Every key is optional. */
   theme?: EmailTheme
@@ -604,7 +608,7 @@ function interpolate(value: unknown): string {
 
 /**
  * A tagged template for an email's HTML: every value it interpolates is
- * escaped ({@link escapeHtml}), so a name or anything else a user typed
+ * escaped, so a name or anything else a user typed
  * cannot put markup into an email your domain sends. An array is joined, and
  * `null`, `undefined` and `false` leave nothing; wrap markup that must go in
  * as it is with {@link trustedHtml}.
@@ -727,7 +731,7 @@ export function withLayout(message: EmailMessage, context: EmailRenderContext): 
  *
  * @internal
  */
-export const PACKAGED_EMAIL_TEMPLATES: { [Name in EmailTemplateName]: (data: EmailTemplateData<Name>, context: EmailRenderContext) => EmailMessage } = {
+export const PACKAGED_EMAIL_TEMPLATES: { [Name in EmailTemplateName]: (data: EmailData<Name>, context: EmailRenderContext) => EmailMessage } = {
   otp: inLayout(otp),
   passkeyRecovered: inLayout(passkeyRecovered),
   newDevice: inLayout(newDevice),
@@ -772,7 +776,7 @@ export function emailTemplateFile(name: EmailTemplateName): string {
  *
  * @internal
  */
-export function recipientOf<Name extends EmailTemplateName>(name: Name, data: EmailTemplateData<Name>): string | undefined {
+export function recipientOf<Name extends EmailTemplateName>(name: Name, data: EmailData<Name>): string | undefined {
   const value = name === 'gift' ? (data as GiftEmailData).recipientEmail : (data as { email?: string }).email
   return typeof value === 'string' ? value : undefined
 }
@@ -979,7 +983,7 @@ interface PreviewSample<Name extends EmailTemplateName = EmailTemplateName> {
   variant?: string
   note: string
   /** The sample's data, from the site's URL and, for words a template takes worded, the preview's `t`. */
-  data: (site: string, t: Translate) => EmailTemplateData<Name>
+  data: (site: string, t: Translate) => EmailData<Name>
 }
 
 const SAMPLE_EMAIL = 'ada@example.com'
@@ -1048,7 +1052,7 @@ export interface EmailRenderer {
   /** The context a message for a reader of `locale` renders with. */
   context: (locale?: string | null) => EmailRenderContext
   /** Render one email the package sends, the override in effect included. */
-  render: <Name extends EmailTemplateName>(name: Name, data: EmailTemplateData<Name>, locale?: string | null) => Promise<EmailMessage>
+  render: <Name extends EmailTemplateName>(name: Name, data: EmailData<Name>, locale?: string | null) => Promise<EmailMessage>
   /** Render every packaged email with sample data. */
   previews: (locale?: string | null) => Promise<EmailPreview[]>
   /** Build an email of the app's own in the layout, in the reader's language; `null` from `build` comes back as is. */
@@ -1068,6 +1072,14 @@ function servedLocales(options: EmailRenderOptions, messageLocales: readonly str
   if (options.locales) return options.locales
   if (options.messages) return messageLocales
   return localePaths === 'no_prefix' ? [...TRANSLATED_LOCALES, 'en'] : []
+}
+
+/**
+ * An invitation with the names its sender typed as an email may show them,
+ * so no template, the app's own included, mails a link from them.
+ */
+function plainInvite(data: InviteEmailData): InviteEmailData {
+  return { ...data, inviterName: plainName(data.inviterName, 40) ?? '', workspaceName: plainName(data.workspaceName, 60) ?? '' }
 }
 
 /**
@@ -1104,7 +1116,7 @@ export function createEmailRenderer(options: EmailRenderOptions, env: () => Emai
   }
 
   const render: EmailRenderer['render'] = async (name, data, locale) =>
-    await (templates[name] as (data: unknown, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>)(data, context(locale))
+    await (templates[name] as (data: unknown, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>)(name === 'invite' ? plainInvite(data as InviteEmailData) : data, context(locale))
 
   return {
     locales,

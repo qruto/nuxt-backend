@@ -4,9 +4,9 @@
  * @module
  */
 export { ACCOUNT_DATA_SOURCES } from '../auth/account/index.js'
-export type { AccountConsentCtx, AccountDataRecord, AccountDataSource, AccountDataSourceKey, AccountDeletion, AccountErasureTarget, AccountExport, AccountExportPart, AccountExportStatus, AccountReadCtx, AccountWriteCtx, ConsentDeclaration, ConsentDeclarations, ConsentsView, ConsentTerms, ConsentView, ErasureAction, ErasureKey, OnboardingState, StorageChoice, StoragePurpose } from '../auth/account/index.js'
+export type { AccountDataSource, AccountDeletion, AccountErasureTarget, AccountExport, AccountExportStatus, Consents, ConsentTerms, Consent, Onboarding, CookieChoice } from '../auth/account/index.js'
 export { IMPERSONATION_SESSION_SECONDS } from '../auth/admin/index.js'
-export type { AdminInvitation, AdminMembership, AdminSession, AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspaceMember, AdminWorkspacePage, WebhookDeliveryRow, WebhookOutcome, WebhookReplay, WebhookService } from '../auth/admin/index.js'
+export type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspace, AdminWorkspaceDetail, AdminWorkspacePage, WebhookDelivery, WebhookReplay } from '../auth/admin/index.js'
 /**
  * The auth layer's request error, re-exported so an app needs no direct
  * dependency on the auth library. Throw it from a hook the `auth` key passes
@@ -18,8 +18,7 @@ export type { AdminInvitation, AdminMembership, AdminSession, AdminUser, AdminUs
  * reads it with `getBackendError` like the package's own refusals.
  */
 export { APIError } from 'better-auth/api'
-export { storesLastSignInCookie } from '../auth/index.js'
-export type { AdminPluginOptions, AuthCreatedUser, AuthDeletedUser, AuthMutationCtx, AuthRateLimitName, BackendPaths, CanSignIn, CanSignInInput, CanSignInPurpose, CanSignInVerdict, DeviceSession, OnUserCreated, OnUserDeleted, SignInAlert, WorkspaceCreatedEvent, WorkspaceHook, WorkspaceHookWorkspace, WorkspaceInviteInput, WorkspaceMemberEvent, WorkspaceOptions } from '../auth/index.js'
+export type { AuthCreatedUser, AuthDeletedUser, Session, SignInAlert, WorkspaceCreatedEvent, WorkspaceHook, WorkspaceHookWorkspace, WorkspaceMemberEvent, WorkspaceOptions } from '../auth/index.js'
 export { RECENT_SIGN_IN_TTL, SENSITIVE_ACTIONS } from '../core/functions.js'
-export type { SensitiveAction, SensitiveLimit } from '../core/functions.js'
+export type { SensitiveAction } from '../core/functions.js'
 export type { AccountOptions, AdminOptions, AuthOptions } from '../core/options.js'

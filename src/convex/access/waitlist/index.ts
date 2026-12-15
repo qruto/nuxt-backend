@@ -78,7 +78,7 @@ export interface WaitlistPlace extends WaitlistStatusView {
 }
 
 /** One entry as the Waitlist tab lists it. */
-export interface WaitlistEntryRow {
+export interface WaitlistEntry {
   id: string
   email: string
   status: WaitlistStatus
@@ -99,12 +99,12 @@ export interface WaitlistEntryRow {
 }
 
 /** Everything the Waitlist tab shows. */
-export interface WaitlistConsole {
+export interface AdminWaitlist {
   counts: Record<WaitlistStatus, number>
   /** The contacts waiting to be written to the email provider, and those that drifted from their entries. */
   mirror: { pending: number, drift: number }
   /** The oldest entries of the chosen status (waiting by default), at most 200. */
-  entries: WaitlistEntryRow[]
+  entries: WaitlistEntry[]
   /** The questions the app asks, with their choices: the filter's. */
   questions: WaitlistQuestions
   /** The next wave as planned: how many from the front of the line, and when it opens; `null` when none is planned. */
@@ -136,11 +136,11 @@ export interface WaitlistApi {
    */
   joinWaitlist: RegisteredAction<'public', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, Promise<{ join: string }>>
   /** A person's standing, by the signed token of their status link; `null` for a token that was not signed here or an entry that is gone. */
-  waitlistStatus: RegisteredQuery<'public', { token: string }, Promise<WaitlistStatusView | null>>
+  getWaitlistStatus: RegisteredQuery<'public', { token: string }, Promise<WaitlistStatusView | null>>
   /** Leave the list by the signed token: the entry and the contact are removed. */
   leaveWaitlist: RegisteredMutation<'public', { token: string }, Promise<null>>
   /** The Waitlist tab. Refused (`forbidden`) to anyone who is not an administrator now. */
-  getWaitlistConsole: RegisteredQuery<'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, Promise<WaitlistConsole>>
+  getAdminWaitlist: RegisteredQuery<'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, Promise<AdminWaitlist>>
   /** Admit entries by id, or the next `next` in line. An administrator's, in person, with a recent sign-in; each gets one "You're in" email. */
   admitWaitlist: RegisteredMutation<'public', { ids?: string[], next?: number }, Promise<{ admitted: number }>>
   /** Decline entries, or remove them as abuse (which takes back what they gave the friends who shared with them). An administrator's, in person, with a recent sign-in. */
@@ -148,7 +148,7 @@ export interface WaitlistApi {
   /** Keep a note on an entry. An administrator's, in person, with a recent sign-in. */
   noteWaitlist: RegisteredMutation<'public', { id: string, note: string }, Promise<null>>
   /** The room a wave has. Refused (`forbidden`) to anyone who is not an administrator now. */
-  getWaitlistCaps: RegisteredAction<'public', Record<string, never>, Promise<WaitlistCaps>>
+  getAdminWaitlistCaps: RegisteredAction<'public', Record<string, never>, Promise<WaitlistCaps>>
   /**
    * Plan the next wave: `size` people from the front of the line, opening at
    * `opensAt` (epoch ms) if a date is set; `size: null` clears the plan.
@@ -205,7 +205,7 @@ interface WaitlistRefs {
     admit: FunctionReference<'mutation', 'internal', { ids: string[], max?: number, label?: string, createdBy?: string }, Array<{ id: string, email: string, locale: string | null }>>
     decline: FunctionReference<'mutation', 'internal', { ids: string[], abuse?: boolean }, number>
     note: FunctionReference<'mutation', 'internal', { id: string, note: string }, null>
-    consoleRows: FunctionReference<'query', 'internal', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, Omit<WaitlistConsole, 'questions'>>
+    consoleRows: FunctionReference<'query', 'internal', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, Omit<AdminWaitlist, 'questions'>>
     audience: FunctionReference<'query', 'internal', Record<string, never>, { segmentId: string, topicId: string } | null>
   }
 }
@@ -356,7 +356,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     },
   })
 
-  const waitlistStatus = fn.query('waitlistStatus', {
+  const getWaitlistStatus = fn.query('getWaitlistStatus', {
     policy: { access: 'public' },
     args: { token: v.string() },
     returns: v.union(vWaitlistStatusView, v.null()),
@@ -380,7 +380,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     },
   })
 
-  const getWaitlistConsole = fn.query('getWaitlistConsole', {
+  const getAdminWaitlist = fn.query('getAdminWaitlist', {
     policy: { access: 'admin' },
     args: { status: v.optional(vWaitlistStatus), domain: v.optional(v.string()), source: v.optional(v.string()), question: v.optional(v.string()), answer: v.optional(v.string()) },
     // Refused (`forbidden`) to anyone but an administrator now, in person.
@@ -440,7 +440,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     },
   })
 
-  const getWaitlistCaps = fn.action('getWaitlistCaps', {
+  const getAdminWaitlistCaps = fn.action('getAdminWaitlistCaps', {
     policy: { access: 'admin' },
     args: {},
     returns: vWaitlistCaps,
@@ -465,7 +465,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     questions,
     rule,
     launchAudience: ctx => ctx.runQuery(refs.waitlist.audience, {}),
-    api: { getWaitlistQuestions, joinWaitlist, waitlistStatus, leaveWaitlist, getWaitlistConsole, admitWaitlist, declineWaitlist, noteWaitlist, getWaitlistCaps, planWaitlistWave } as unknown as WaitlistApi,
+    api: { getWaitlistQuestions, joinWaitlist, getWaitlistStatus, leaveWaitlist, getAdminWaitlist, admitWaitlist, declineWaitlist, noteWaitlist, getAdminWaitlistCaps, planWaitlistWave } as unknown as WaitlistApi,
   }
 }
 

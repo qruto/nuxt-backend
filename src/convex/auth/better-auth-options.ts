@@ -354,7 +354,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
         await account.forget(emailCtx as never, { userId: user.id, ...(user.email ? { email: user.email } : {}) })
       }
       catch (error) {
-        logBackend('error', 'account.erasure_failed', 'A deleted account\'s erasure could not start; run account.forget for its id.', error)
+        logBackend('error', 'account.erasure_failed', 'A deleted account\'s erasure could not start; run backend.account.forget for its id.', error)
       }
     }
     : undefined

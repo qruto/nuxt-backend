@@ -5,6 +5,12 @@
   "exports": [
     "default"
   ],
+  "types": [
+    "AccessDeniedData",
+    "AdminTabMeta",
+    "ModuleOptions",
+    "PageAccessRules"
+  ],
   "registry": {
     "composables": [
       "getBackendError",

@@ -1,4 +1,4 @@
-import { backendEnvironment } from 'nuxt-backend/app'
+import { stage } from 'nuxt-backend/app'
 import { defineRetention, DAY } from 'nuxt-backend/server'
 import { v } from 'convex/values'
 import { components, internal } from './_generated/api'
@@ -20,7 +20,7 @@ import { captionsFor, deleteStrip, panelFor } from './strips'
 const { storage } = backend
 
 /** Whether this deployment is the public demo. */
-export const isDemo = () => backendEnvironment() === 'sandbox'
+export const isDemo = () => stage() === 'sandbox'
 
 /** Where the demo sends someone who wants what it turns off. */
 export const TEMPLATE_URL = 'https://github.com/qruto/nuxt-backend/tree/main/templates/panels'

@@ -1,7 +1,7 @@
-import type { EmailMessage, EmailRenderContext, WelcomeEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 
 /** The `welcome` email: sent once, right after an account is created, greeting the person by the name they signed up with. */
-export function welcome({ email, name }: WelcomeEmailData, context: EmailRenderContext): EmailMessage {
+export function welcome({ email, name }: EmailData<'welcome'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const greeting = name ? t('email.welcome.greetingNamed', { name }) : t('email.welcome.greeting')
   const body = t('email.welcome.body')

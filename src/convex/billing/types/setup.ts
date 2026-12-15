@@ -1,6 +1,6 @@
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
-import type { BillingCatalog, CatalogInterval } from '../catalog.js'
+import type { Catalog, CatalogInterval } from '../catalog.js'
 import type { Order, Refund, ProviderSubscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 import type { CallerRule } from '../../core/policy.js'
@@ -12,12 +12,12 @@ import type { BillingRateLimiter, RunQueryCtx, RunWriteCtx } from './base.js'
 import type { BillingLifecycle } from './lifecycle.js'
 import type { BackendPaths } from '../../core/paths.js'
 import type {
-  BillingCatalogIds,
+  CatalogIds,
   CachedEntitlements,
   CreditMeterConfig,
   EntitlementBenefit,
   EntitlementMeter,
-  GiftRecord,
+  Gift,
   GiftTask,
 } from './records.js'
 
@@ -31,10 +31,10 @@ export interface SaveOfferTerms {
   discount?: string
 }
 
-// What `setupBilling` takes: the component handles and the configuration.
+// What billing is built from: the component handles and the configuration.
 
 /**
- * The component handles `setupBilling` reads from your generated `components`
+ * The component handles billing reads from your generated `components`
  * object. Pass the whole object — each key is picked structurally:
  *
  * - `backend` — the package's all-in-one component: `billing` is the reactive
@@ -167,12 +167,12 @@ export interface BillingComponents {
       refuseCancel: FunctionReference<'mutation', 'internal', { giftId: string }, null>
       markClaimed: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, claimOrderId?: string }, null>
       markRefunded: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
-      listByEmail: FunctionReference<'query', 'internal', { email: string, status?: 'paid' | 'claimed' }, GiftRecord[]>
+      listByEmail: FunctionReference<'query', 'internal', { email: string, status?: 'paid' | 'claimed' }, Gift[]>
       countBought: FunctionReference<'query', 'internal', { purchaserUserId: string, since: number, pendingSince: number, excludeGiftId?: string }, { count: number, oldest: number | null }>
-      get: FunctionReference<'query', 'internal', { giftId: string }, GiftRecord | null>
-      getByOrder: FunctionReference<'query', 'internal', { billingOrderId: string }, GiftRecord | null>
+      get: FunctionReference<'query', 'internal', { giftId: string }, Gift | null>
+      getByOrder: FunctionReference<'query', 'internal', { billingOrderId: string }, Gift | null>
       personalEntity: FunctionReference<'query', 'internal', { userId: string }, string | null>
-      listByPurchaser: FunctionReference<'query', 'internal', { purchaserUserId: string }, GiftRecord[]>
+      listByPurchaser: FunctionReference<'query', 'internal', { purchaserUserId: string }, Gift[]>
       countToAddress: FunctionReference<'query', 'internal', { email: string, since: number, pendingSince: number, excludeGiftId?: string }, number>
       markDelivered: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       noteNotice: FunctionReference<'mutation', 'internal', { giftId: string, reminder?: boolean }, null>
@@ -254,9 +254,9 @@ export interface EntityProfile {
   ownedEntityIds: string[]
 }
 
-/** What billing sends its email through: the app's `setupEmail` instance. */
+/** What billing sends its email through: the backend's own email. */
 export type BillingEmail = Pick<Email, 'sendTemplate'> & {
-  /** The soft opt-in a paid checkout joins its customer to (`setupEmail({ topics: { <key>: { softOptIn: true } } })`). */
+  /** The soft opt-in a paid checkout joins its customer to (`defineBackend({ email: { topics: { <key>: { softOptIn: true } } } })`). */
   preferences?: Pick<Email['preferences'], 'softOptIn' | 'topics'>
 }
 
@@ -295,7 +295,7 @@ export interface BillingAccessRule extends CallerRule {
 }
 
 /**
- * The context {@link SetupBillingConfig.resolveEntity} receives: the caller's
+ * The context `billing.resolveEntity` receives: the caller's
  * auth, and `runQuery` to read the app's own tables. Queries, mutations and
  * actions all provide both, so one resolver serves the reactive reads and the
  * provider calls alike. `auth` is always there; an internal call with no
@@ -307,15 +307,16 @@ export interface BillingEntityCtx {
 }
 
 /**
- * Billing configuration: every option `setupBilling` reads, and nothing else.
+ * Billing configuration: every option the `billing` key takes, and
+ * what the backend passes beside them.
  * The access token and webhook secret default to the
  * `BILLING_ACCESS_TOKEN` / `BILLING_WEBHOOK_SECRET` env vars, and the
  * provider environment follows `BACKEND_ENVIRONMENT` (the provider's
- * production on `production`, its sandbox everywhere else), so `setupBilling(components, { email })` needs no env plumbing.
+ * production on `production`, its sandbox everywhere else), so it needs no env plumbing.
  *
  * The billing entity resolves from identity claims out of the box — the
  * active workspace (`billTo: 'workspace'`, the default) or the signed-in
- * user (`billTo: 'user'`) — so {@link SetupBillingConfig.resolveEntity} is an
+ * user (`billTo: 'user'`) — so `billing.resolveEntity` is an
  * override, not required wiring.
  */
 
@@ -354,16 +355,15 @@ export interface SetupBillingConfig {
    */
   hooks?: { 'billing:event'?: BillingEventHook }
   /**
-   * The app's `setupEmail` instance. A gift's recipient hears of it through
-   * its `gift` template once the purchase is paid; restyle it there, with
-   * `setupEmail(components, { templates: { gift } })`. Checked when
-   * `setupBilling` runs: an import cycle through `email.ts` can hand it over
-   * as `undefined` despite the type, and that fails the deploy instead of the
-   * first paid gift.
+   * The backend's email. A gift's recipient hears of it through its `gift`
+   * template once the purchase is paid; restyle it with
+   * `defineBackend({ email: { templates: { gift } } })`. Checked when billing
+   * is built, so a missing one fails the deploy instead of the first paid
+   * gift.
    */
   email: BillingEmail
   /**
-   * The app's `setupAudit` instance (`backend/audit.ts`): billing records
+   * The backend's activity trail: billing records
    * its events through it — a checkout opened, the plan changed, a webhook's
    * subscription, order, refund and benefit, a gift, a credit balance at its
    * mark — so they reach its `onEvent` too. Without it they are recorded on
@@ -371,8 +371,8 @@ export interface SetupBillingConfig {
    */
   audit?: BillingAudit
   /**
-   * The app's paths, from the `paths.generated.ts` the Nuxt module writes
-   * from nuxt.config: the plan-pass and renewal emails link billing managers
+   * The app's paths, from the `backend/config.generated.ts` the Nuxt module
+   * writes from nuxt.config: the plan-pass and renewal emails link billing managers
    * to `{SITE_URL}{paths.settings}` (`pages.settings`, `/settings` by default).
    */
   paths?: Partial<BackendPaths>
@@ -454,7 +454,7 @@ export interface SetupBillingConfig {
    * purchaser's checkout — only addresses on your own domain, say, or only
    * sandbox addresses on a public demo. It adds to the package's own rules,
    * which always hold: no gift to the purchaser's own address, an earlier
-   * paid order of the purchaser's first, and {@link SetupBillingConfig.giftLimit}.
+   * paid order of the purchaser's first, and `billing.giftLimit`.
    * Return `true` to allow, or a refusal whose `message` `createGiftCheckout`
    * throws as a `ConvexError`, so it reaches the purchaser even where
    * production redacts other errors (default: "This address can't receive
@@ -519,7 +519,7 @@ export interface SetupBillingConfig {
    * the one source of what billing sells on every provider, its plans,
    * packs, meters, features, quotas and credit grants.
    */
-  catalog?: BillingCatalog
+  catalog?: Catalog
   /**
    * The provider's id of each catalog product, by billing environment and
    * then by provider, as `nuxt-backend billing sync` writes them
@@ -536,7 +536,7 @@ export interface SetupBillingConfig {
    * defineBackend({ ...config, billing: { catalog, products } })
    * ```
    */
-  products?: Partial<Record<'sandbox' | 'production', Partial<Record<BillingProviderName, BillingCatalogIds | undefined>> | undefined>>
+  products?: Partial<Record<'sandbox' | 'production', Partial<Record<BillingProviderName, CatalogIds | undefined>> | undefined>>
   /**
    * The billing lifecycle beyond the provider's own: save offers
    * by cancellation reason for the cancel flow, the abandoned-checkout
@@ -545,14 +545,15 @@ export interface SetupBillingConfig {
    *
    * @example
    * ```ts
-   * setupBilling(components, {
-   *   catalog,
-   *   email,
-   *   lifecycle: {
-   *     saveOffers: { too_expensive: { discount: 'stay30' }, unused: { pause: { months: 2 } } },
-   *     abandonedCheckout: true,
-   *     renewalReminders: true,
-   *     withdrawal: true,
+   * defineBackend({
+   *   billing: {
+   *     catalog,
+   *     lifecycle: {
+   *       saveOffers: { too_expensive: { discount: 'stay30' }, unused: { pause: { months: 2 } } },
+   *       abandonedCheckout: true,
+   *       renewalReminders: true,
+   *       withdrawal: true,
+   *     },
    *   },
    * })
    * ```

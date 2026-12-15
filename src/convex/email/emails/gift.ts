@@ -1,8 +1,8 @@
-import type { EmailMessage, EmailRenderContext, GiftEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { linkBlocks } from '../helpers.js'
 
 /** The `gift` email: who sent what, and the link where the recipient signs in to claim it. It names neither the purchaser's address nor their message. */
-export function gift({ recipientEmail, purchaserName, item, months, claimUrl, reminder }: GiftEmailData, context: EmailRenderContext): EmailMessage {
+export function gift({ recipientEmail, purchaserName, item, months, claimUrl, reminder }: EmailData<'gift'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const sender = purchaserName || t('email.gift.sender')
   const what = months === undefined ? item : t('email.gift.itemPass', { count: months, plan: item })

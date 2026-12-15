@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { DirectAggregate } from '@convex-dev/aggregate'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { type FunnelReport, weekOf } from '../../src/convex/events/funnel'
+import { type AdminFunnel, weekOf } from '../../src/convex/events/funnel'
 import { setupAdmin } from '#hub/admin'
-import type { AuditPage, SourceView } from 'nuxt-backend/events'
+import type { AuditPage, Source } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
 import { lifecycleSettings } from '../../src/convex/email/lifecycle/index'
 
@@ -37,7 +37,7 @@ const recordRow = mutationGeneric({
 /** An account's erasure, as the auth layer runs it once the account is deleted. */
 const erase = mutationGeneric({ args: { userId: v.string() }, handler: async (ctx, { userId }) => ctx.runMutation(components.backend.account.forget, { userId }) })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve(audit.api),
   './admin.js': () => Promise.resolve(admin.api),
@@ -47,9 +47,9 @@ type App = ReturnType<typeof testApp>
 type Caller = Awaited<ReturnType<typeof asUser>>
 
 const ref = <K extends 'query' | 'mutation'>(_kind: K, name: string) => makeFunctionReference<K>(name)
-const getFunnel = makeFunctionReference<'query', { weeks: number, until?: number }, FunnelReport>('admin:getFunnel')
-const getSource = makeFunctionReference<'query', Record<string, never>, SourceView | null>('audit:getSource')
-const recordSource = makeFunctionReference<'mutation', Record<string, unknown>, SourceView>('audit:recordSource')
+const getAdminFunnel = makeFunctionReference<'query', { weeks: number, until?: number }, AdminFunnel>('admin:getAdminFunnel')
+const getSource = makeFunctionReference<'query', Record<string, never>, Source | null>('audit:getSource')
+const recordSource = makeFunctionReference<'mutation', Record<string, unknown>, Source>('audit:recordSource')
 const listActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listActivity')
 
 let t: App
@@ -69,9 +69,9 @@ const recordAs = (caller: Caller | App, event: Record<string, unknown>, plain = 
   (caller as Pick<Caller, 'mutation'>).mutation(ref('mutation', 'app:record'), { event, ...(plain ? { unnamed: true } : {}) })
 
 /** The funnel over the last weeks, as an administrator reads it. */
-async function funnel(weeks = 4): Promise<FunnelReport> {
+async function funnel(weeks = 4): Promise<AdminFunnel> {
   const root = await asUser(t, { role: 'admin' })
-  return root.query(getFunnel, { weeks, until: Date.now() })
+  return root.query(getAdminFunnel, { weeks, until: Date.now() })
 }
 
 /** The refusal a call threw, as the client reads it. */
@@ -196,16 +196,16 @@ describe('the funnel', () => {
     const ada = await asUser(t)
     await recordAs(ada, { type: 'app.strip_published' })
     const root = await asUser(t, { role: 'admin' })
-    expect(await root.query(getFunnel, { weeks: 1 })).toMatchObject({ until: weekOf(Date.now()), signup: 1, activation: 1 })
+    expect(await root.query(getAdminFunnel, { weeks: 1 })).toMatchObject({ until: weekOf(Date.now()), signup: 1, activation: 1 })
   })
 
   test('is for administrators in person', async () => {
     const ada = await asUser(t)
-    expect(await refusalOf(ada.query(getFunnel, { weeks: 4 }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
-    expect(await refusalOf(t.query(getFunnel, { weeks: 4 }))).toMatchObject({ code: 'unauthenticated' })
+    expect(await refusalOf(ada.query(getAdminFunnel, { weeks: 4 }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusalOf(t.query(getAdminFunnel, { weeks: 4 }))).toMatchObject({ code: 'unauthenticated' })
     const root = await asUser(t, { role: 'admin' })
     const visit = await asUser(t, { role: 'admin', impersonatedBy: root.userId })
-    expect(await refusalOf(visit.query(getFunnel, { weeks: 4 }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
+    expect(await refusalOf(visit.query(getAdminFunnel, { weeks: 4 }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
   })
 
   test('keeps every count when an account is erased, and nothing of who it was', async () => {

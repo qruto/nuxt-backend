@@ -2,7 +2,7 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
 import type { WebhookService } from '../../../convex/core/webhook-guard.js'
-import type { WebhookDeliveryRow, WebhookReplay } from '../../../convex/auth/admin/webhooks.js'
+import type { WebhookDelivery, WebhookReplay } from '../../../convex/auth/admin/webhooks.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -11,15 +11,15 @@ import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { WebhookService } from '../../../convex/core/webhook-guard.js'
-export type { WebhookDeliveryRow, WebhookReplay } from '../../../convex/auth/admin/webhooks.js'
+export type { WebhookDelivery, WebhookReplay } from '../../../convex/auth/admin/webhooks.js'
 
 /** The rows the Webhooks tab reads: the whole ring. */
 const LOG_SIZE = 200
 
 /** The functions `backend/backend.ts` deploys. */
 export interface WebhookLogApiRefs {
-  getWebhookDeliveries?: FunctionReference<'query', 'public', { limit?: number }, WebhookDeliveryRow[]>
-  replayWebhookDelivery?: FunctionReference<'action', 'public', { service: WebhookService, deliveryId: string }, WebhookReplay>
+  listAdminWebhooks?: FunctionReference<'query', 'public', { limit?: number }, WebhookDelivery[]>
+  replayWebhook?: FunctionReference<'action', 'public', { service: WebhookService, deliveryId: string }, WebhookReplay>
 }
 
 export interface UseWebhookLogOptions {
@@ -29,7 +29,7 @@ export interface UseWebhookLogOptions {
 
 export interface UseWebhookLogReturn {
   /** The delivery log, newest first, live. `null` for a caller who is no administrator, `undefined` until it is read. */
-  deliveries: ComputedRef<WebhookDeliveryRow[] | null | undefined>
+  deliveries: ComputedRef<WebhookDelivery[] | null | undefined>
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
   isReady: ComputedRef<boolean>
@@ -38,7 +38,7 @@ export interface UseWebhookLogReturn {
   /** Why the last replay failed, else why the log could not be read (`forbidden` for a caller who is no administrator), else `null`. */
   error: ComputedRef<BackendError | null>
   /** Ask the delivery's provider to send it again. Rejects with the failure, which `error` holds too. */
-  replay: (row: Pick<WebhookDeliveryRow, 'service' | 'deliveryId'>) => Promise<WebhookReplay>
+  replay: (row: Pick<WebhookDelivery, 'service' | 'deliveryId'>) => Promise<WebhookReplay>
 }
 
 /**
@@ -55,8 +55,8 @@ export function useWebhookLog(options: UseWebhookLogOptions = {}): UseWebhookLog
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api?.getWebhookDeliveries, () => (signedOut.value ? 'skip' : { limit: LOG_SIZE }))
-  const send = api?.replayWebhookDelivery ? useAction(api.replayWebhookDelivery) : null
+  const read = useLiveQuery(api?.listAdminWebhooks, () => (signedOut.value ? 'skip' : { limit: LOG_SIZE }))
+  const send = api?.replayWebhook ? useAction(api.replayWebhook) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
 
@@ -72,7 +72,7 @@ export function useWebhookLog(options: UseWebhookLogOptions = {}): UseWebhookLog
     isPending,
     error: state.error,
     replay: row => run(async () => {
-      if (!send) throw missingFunction('replayWebhookDelivery', 'useWebhookLog()')
+      if (!send) throw missingFunction('replayWebhook', 'useWebhookLog()')
       return await send({ service: row.service as WebhookService, deliveryId: row.deliveryId })
     }),
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backendEnv } from 'nuxt-backend/app'
+import { env } from 'nuxt-backend/app'
 import { collectPreflightFindings, formatPreflightSummary, needsSetup, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../../src/diagnostics/preflight'
 
 function byId(findings: PreflightFinding[], id: string): PreflightFinding {
@@ -20,12 +20,12 @@ const fullEnv = {
 }
 
 describe('deployment env contract', () => {
-  it('names every backendEnv var exactly once across the required and optional tiers', () => {
+  it('names every env var exactly once across the required and optional tiers', () => {
     // `env push`, `doctor`, and the DevTools env tab iterate these two lists —
-    // a var declared in `backendEnv` but missing here is silently never
+    // a var declared in `env` but missing here is silently never
     // pushed or reported.
     const tiers = [...REQUIRED_DEPLOYMENT_ENV, ...Object.keys(OPTIONAL_DEPLOYMENT_ENV)].sort()
-    expect(tiers).toEqual(Object.keys(backendEnv).sort())
+    expect(tiers).toEqual(Object.keys(env).sort())
     expect(new Set(tiers).size).toBe(tiers.length)
   })
 

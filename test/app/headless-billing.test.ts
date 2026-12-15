@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { billingRead } from '../helpers/billing-reads'
 import { useBillingCheckoutLink, useBillingPortalLink } from '../../src/runtime/billing/composables/use-billing-links'
 import { useUpgradePrompt } from '../../src/runtime/billing/composables/use-upgrade-prompt'
@@ -17,7 +17,7 @@ import { useGiftList } from '../../src/runtime/billing/composables/use-gift-list
 // action rejects with its failure in `error`; a step machine (the cancel
 // flow, the withdrawal button) never rejects and keeps the failure.
 
-let backend: BackendMock
+let backend: MockBackend
 
 /** Run `use` in a mounted component and hand back what it returned. */
 async function setup<T>(use: () => T): Promise<T> {
@@ -36,7 +36,7 @@ const unavailable = () => backendError('unavailable', { service: 'billing', reas
 
 beforeEach(() => {
   clearNuxtData()
-  backend = createBackendMock({
+  backend = mockBackend({
     user: {},
     queries: {
       'backend:getBilling': billingRead(),

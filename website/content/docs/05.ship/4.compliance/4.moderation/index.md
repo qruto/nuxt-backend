@@ -85,9 +85,9 @@ const admin = setupAdmin(components, {
 })
 
 export const {
-  listUsers, getUser, listWorkspaces, getWorkspace,
+  listAdminUsers, getAdminUser, listAdminWorkspaces, getAdminWorkspace,
   reportContent, sendNotice, getAppeal, appealDecision,
-  getReports, decideReport, flagCrime, decideAppeal,
+  getAdminReports, decideReport, flagCrime, decideAppeal,
 } = admin.api
 ```
 

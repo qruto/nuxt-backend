@@ -31,7 +31,7 @@ async function copyCommand() {
       <span>{{ account?.isAuthenticated ? `${account.email ?? 'This account'} is not an admin.` : 'Sign in to the inspected app as an admin.' }}</span>
     </div>
     <span class="op65">
-      The log holds every account's deliveries, so <code>getWebhookDeliveries</code> answers only an account with the
+      The log holds every account's deliveries, so <code>listAdminWebhooks</code> answers only an account with the
       <code>admin</code> role, or one that <code>admin.adminUserIds</code> in <code>backend.ts</code> names.
       To make an account an admin on the dev deployment, run this, then sign in again:
     </span>
@@ -49,7 +49,7 @@ async function copyCommand() {
     v-else-if="feed === 'unavailable'"
     class="op50"
   >
-    The app has no <code>getWebhookDeliveries</code>, so the log cannot be read. <code>backend/backend.ts</code> deploys it
+    The app has no <code>listAdminWebhooks</code>, so the log cannot be read. <code>backend/backend.ts</code> deploys it
     with <code>export * from 'nuxt-backend/api'</code>: run <code>npx nuxt-backend dev</code> once it does.
   </div>
 </template>

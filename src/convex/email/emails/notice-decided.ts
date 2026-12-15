@@ -1,7 +1,7 @@
-import type { EmailMessage, EmailRenderContext, NoticeDecidedEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 
 /** The `noticeDecided` email: the decision on a notice, why, and where the notifier may take it (DSA Art. 16(5)). */
-export function noticeDecided({ email, url, outcome, reason }: NoticeDecidedEmailData, context: EmailRenderContext): EmailMessage {
+export function noticeDecided({ email, url, outcome, reason }: EmailData<'noticeDecided'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const intro = url ? t(`email.noticeDecided.${outcome}`, { url }) : t(`email.noticeDecided.${outcome}Unlinked`)
   const why = t('email.noticeDecided.reason', { reason })

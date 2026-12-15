@@ -29,19 +29,19 @@ export const emailPolicies: Record<string, Policy> = {
   },
   // Announcements: every signed-in page shows the live ones; the console and
   // its writes are an administrator's, in person.
-  'backend:getAnnouncements': {
+  'backend:listAnnouncements': {
     access: 'public',
     byDesign: 'The live notices every signed-in account sees, less the ones the caller dismissed; a signed-out caller reads an empty list.',
   },
   'backend:dismissAnnouncement': { access: 'authed', impersonation: 'refused' },
-  'backend:getAnnouncementsConsole': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminAnnouncements': { access: 'admin', impersonation: 'refused' },
   'backend:publishAnnouncement': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:endAnnouncement': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:previewAnnouncement': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:sendAnnouncement': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:cancelAnnouncement': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   // Suppressions: the provider's list, mirrored, and its lift, an administrator's in person.
-  'backend:getSuppressions': { access: 'admin', impersonation: 'refused' },
+  'backend:listAdminSuppressions': { access: 'admin', impersonation: 'refused' },
   'backend:liftSuppression': { access: 'admin', impersonation: 'refused', recentSignIn: true },
 }
 
@@ -60,6 +60,6 @@ export const emailOptInPolicies: Record<string, Policy> = {
     access: 'public',
     byDesign: 'The dev inbox for test addresses, published only with EMAIL_DEV_INBOX set and never in production; anywhere else it answers an empty list.',
   },
-  'backend:getInboxConsole': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminInbox': { access: 'admin', impersonation: 'refused' },
   'backend:replyToInbox': { access: 'admin', impersonation: 'refused', recentSignIn: true },
 }

@@ -9,11 +9,11 @@ import { backendError } from './errors.js'
 import { logBackend } from './log.js'
 import { CALL_METHOD, deploymentAudience, isActionName, isProofFormat, proofSubject, proofVisitor, protectionEnv, TEST_CHALLENGE_SECRET_KEYS, verifyProof, VISITOR_METHOD } from './proof.js'
 import { rememberVisitor } from './visitor.js'
-import { reportingErrors } from './monitoring/index.js'
+import { withReporting } from './monitoring/index.js'
 
 // The error catalog: throw a refusal by code, read one back from anything a call threw.
 export { BACKEND_ERRORS, backendError, getBackendError } from './errors.js'
-export type { BackendError, BackendErrorArgs, BackendErrorCode, BackendErrorData, BackendErrorPayload } from './errors.js'
+export type { BackendError, BackendErrorCode, BackendErrorData } from './errors.js'
 
 /**
  * The sensitive-action table, and the one window a recent sign-in counts
@@ -26,10 +26,10 @@ export { SENSITIVE_ACTIONS } from './sensitive-actions.js'
 
 // Data that ages out, and the token helpers: a secret in a table is stored as its hash.
 export { defineRetention, scheduleRetention } from './retention.js'
-export type { RetentionOptions, RetentionResult, RetentionSchedule } from './retention.js'
+export type { RetentionOptions, RetentionResult } from './retention.js'
 export { normalizeEmail, randomToken, sha256Hex } from './tokens.js'
-export type { SensitiveAction, SensitiveLimit } from './sensitive-actions.js'
-export type { AuthorizationComponents, AuthorizationCtx, AuthorizationUser as FunctionUser, AuthorizationWorkspace, CallerRule } from './authorization.js'
+export type { SensitiveAction } from './sensitive-actions.js'
+export type { AuthorizationComponents, AuthorizationCtx, AuthorizationUser as FunctionUser, AuthorizationWorkspace } from './authorization.js'
 
 /** The workspace context the `member` builder injects as `ctx.workspace`. */
 export interface FunctionWorkspace {
@@ -230,15 +230,15 @@ type ActionHandler = (ctx: unknown, ...args: unknown[]) => Promise<unknown>
 
 /**
  * A tier's action builder whose handlers report what they throw to the
- * monitoring service (`reportingErrors`), then rethrow it. Only an action
+ * monitoring service (`withReporting`), then rethrow it. Only an action
  * can post a report; the tier's own refusals happen before the handler and
  * are never reported. The builder's types pass through untouched.
  */
 function reportingActions<Builder>(builder: Builder): Builder {
   const build = builder as unknown as (definition: unknown) => unknown
   return ((definition: ActionHandler | { handler: ActionHandler }) => typeof definition === 'function'
-    ? build(reportingErrors(definition))
-    : build({ ...definition, handler: reportingErrors(definition.handler) })) as unknown as Builder
+    ? build(withReporting(definition))
+    : build({ ...definition, handler: withReporting(definition.handler) })) as unknown as Builder
 }
 
 /**

@@ -1,7 +1,7 @@
-import type { EmailMessage, EmailRenderContext, WithdrawalReceiptEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 
 /** The `withdrawalReceipt` email: the withdrawal from this plan was received on this date, at this time, and what follows. */
-export function withdrawalReceipt({ email, plan, withdrawnAt }: WithdrawalReceiptEmailData, context: EmailRenderContext): EmailMessage {
+export function withdrawalReceipt({ email, plan, withdrawnAt }: EmailData<'withdrawalReceipt'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const at = new Intl.DateTimeFormat(context.locale, { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }).format(withdrawnAt)
   const intro = t('email.withdrawalReceipt.intro', { plan, at })

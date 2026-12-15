@@ -1,6 +1,6 @@
-import { type BillingCatalog, type CatalogPlan, freePlanOf, PASS_LENGTHS, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, TRIAL_PASS_MAX_DAYS, trialPassDays } from '../../convex/billing/catalog'
+import { type Catalog, type CatalogPlan, freePlanOf, PASS_LENGTHS, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, TRIAL_PASS_MAX_DAYS, trialPassDays } from '../../convex/billing/catalog'
 import type { ProductPriceWrite, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
-import { isManaged, type CatalogIds } from './provider'
+import { isManaged, type ProviderIds } from './provider'
 
 // A plan's gift in `billing sync`: one private purchase product per length,
 // a one-time product at the months' price with none of the plan's features.
@@ -9,7 +9,7 @@ import { isManaged, type CatalogIds } from './provider'
 // catalog entry may not take one.
 
 /** The plans the catalog offers as gifts, with the lengths each is sold for. */
-export function giftablePlans(catalog: BillingCatalog): Array<[string, CatalogPlan, number[]]> {
+export function giftablePlans(catalog: Catalog): Array<[string, CatalogPlan, number[]]> {
   return Object.entries(catalog.plans ?? {}).flatMap(([key, plan]) => {
     if (plan.retired || !plan.gift) return []
     const lengths = [...new Set(plan.gift.months)].sort((a, b) => a - b)
@@ -18,7 +18,7 @@ export function giftablePlans(catalog: BillingCatalog): Array<[string, CatalogPl
 }
 
 /** Every key a plan's gift derives, for the catalog's collision and drift checks. */
-export function derivedPassKeys(catalog: BillingCatalog): string[] {
+export function derivedPassKeys(catalog: Catalog): string[] {
   return giftablePlans(catalog).flatMap(([key, , lengths]) => lengths.map(months => passPurchaseKey(key, months)))
 }
 
@@ -39,7 +39,7 @@ function trialPassProblem(key: string, plan: CatalogPlan, freeKey: string | unde
  * plan, which a pass returns to; a plan with no monthly price for the lengths
  * that count months; and a derived key a catalog entry already has.
  */
-export function refuseInvalidGifts(catalog: BillingCatalog, keys: ReadonlySet<string>): void {
+export function refuseInvalidGifts(catalog: Catalog, keys: ReadonlySet<string>): void {
   const free = freePlanOf(catalog)
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) {
     const problem = (plan.gift ? giftProblem(key, plan, plan.gift, free?.[0]) : undefined) ?? trialPassProblem(key, plan, free?.[0])
@@ -70,7 +70,7 @@ function giftProblem(key: string, plan: CatalogPlan, gift: NonNullable<CatalogPl
 
 /** What a gift sync needs from the sync run it belongs to: its id map and its find-or-create helpers. */
 export interface PassSyncContext {
-  ids: CatalogIds
+  ids: ProviderIds
   managedProducts: ProviderProduct[]
   ensureProduct: (key: string, features: Array<string | null>, create: () => ProductWrite, existing: ProviderProduct | undefined, record?: (id: string) => void) => Promise<ProviderProduct | undefined>
   /** A plan's fixed prices, one per currency, as a product's write takes them. */
@@ -84,7 +84,7 @@ export interface PassSyncContext {
  * on its own: private and outside `products`, and the generated map lists
  * them under `passes`.
  */
-export async function syncPassProducts(catalog: BillingCatalog, context: PassSyncContext): Promise<void> {
+export async function syncPassProducts(catalog: Catalog, context: PassSyncContext): Promise<void> {
   const { ids, managedProducts, ensureProduct, price, currency } = context
   for (const [key, plan, lengths] of giftablePlans(catalog)) {
     const entry = { months: {} as Record<string, string> }

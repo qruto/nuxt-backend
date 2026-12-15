@@ -31,11 +31,9 @@ import { registerSearchIndexing } from './nuxt/site'
 
 // The page guard's vocabulary: the rules `definePageMeta({ auth })` takes, and
 // what its 403 carries in `error.data`, for a typed `error.vue`.
-export type { AccessDeniedData, AccessDeniedReason, PageAccessRules } from './runtime/auth/utils/access-rules'
+export type { AccessDeniedData, PageAccessRules } from './runtime/auth/utils/access-rules'
 export type { AdminTabMeta } from './runtime/auth/components/admin/admin-tabs'
-export type { InstallableOptions } from './installable'
-export type { ModulePagesOptions } from './pages'
-export type { ModuleOptions, ModuleRedirectsOptions } from './nuxt/options'
+export type { ModuleOptions } from './nuxt/options'
 
 /** The install and upgrade steps a published build declares (see `runsFromSource`). */
 const lifecycleHooks = {
@@ -142,7 +140,7 @@ export default defineNuxtModule<ModuleOptions>({
           // The base module rewrites a plain `nuxt dev` script to
           // `convex dev --start "nuxt dev"` on `nuxt dev` and `nuxt prepare`.
           // Here that command never starts Nuxt on a new deployment: the
-          // scaffold's `backendEnv` requires AUTH_SECRET and SITE_URL, the
+          // scaffold's `env` requires AUTH_SECRET and SITE_URL, the
           // first push fails without them, Convex only starts the child after a
           // successful push, and the values come from `nuxt-backend dev`'s env
           // provisioning, which runs before Convex does. So the scripts stay the

@@ -4,7 +4,7 @@ import { actionGeneric, componentsGeneric, defineSchema, defineTable, type Funct
 import { v } from 'convex/values'
 import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
-import backendTest, { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { arachnidShield, azureContentSafety, defineJobQueue, openaiModeration } from 'nuxt-backend/ai'
@@ -248,7 +248,7 @@ const savePanel = mutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './jobs.js': () => Promise.resolve(jobs.api),
   './safety.js': () => Promise.resolve({ check, checkTextOnly, checkById, checkAlone, caption, upload, readBytes, checkPoliced, checkUnlogged, checkProvided, checkUnmatched, uploadMarked }),
@@ -273,7 +273,7 @@ const ref = {
   getJob: makeFunctionReference<'query', { jobId: string }, Record<string, unknown> | null>('jobs:getJob'),
   checkPoliced: makeFunctionReference<'action', { text?: string, images?: string[], require?: boolean }, Record<string, unknown> | null>('safety:checkPoliced'),
   checkUnlogged: makeFunctionReference<'action', { text: string }, Record<string, unknown>>('safety:checkUnlogged'),
-  listModerationFlags: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, { page: Array<Record<string, unknown>>, isDone: boolean }>('ai:listModerationFlags'),
+  listAdminModerationFlags: makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, { page: Array<Record<string, unknown>>, isDone: boolean }>('ai:listAdminModerationFlags'),
 }
 
 const firstPage = { numItems: 10, cursor: null }
@@ -287,7 +287,7 @@ const testing = {
 /** The app under test, with the component's test-only module beside its own. */
 function appUnderTest(): App {
   const t = testApp()
-  t.registerComponent('backend', backendTest.schema, { ...backendTest.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
+  t.registerComponent('backend', componentKit.schema, { ...componentKit.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
   return t
 }
 
@@ -538,11 +538,11 @@ describe('the moderation policy', () => {
     vi.advanceTimersByTime(1000)
     await ada.action(ref.checkPoliced, { images: [gif] })
 
-    expect(await refusal(ada.query(ref.listModerationFlags, { paginationOpts: firstPage }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
-    const all = await admin.query(ref.listModerationFlags, { paginationOpts: firstPage })
+    expect(await refusal(ada.query(ref.listAdminModerationFlags, { paginationOpts: firstPage }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    const all = await admin.query(ref.listAdminModerationFlags, { paginationOpts: firstPage })
     expect(all.page.map(flag => flag.codes)).toEqual([['S12', 'S4'], ['S10']])
     expect(all.page[0]).toMatchObject({ id: expect.any(String), at: expect.any(Number), userId: ada.userId, subject: 'comic-1', stage: 'title', categories: ['minors_sexual', 'sexual'], codes: ['S12', 'S4'], blocked: true, escalate: true, model: 'meta-llama/llama-guard-4-12b', policy: 'block S10,S4; escalate S4', legalHold: true })
-    const escalated = (await admin.query(ref.listModerationFlags, { paginationOpts: firstPage, escalated: true }))!
+    const escalated = (await admin.query(ref.listAdminModerationFlags, { paginationOpts: firstPage, escalated: true }))!
     expect(escalated.page.map(flag => flag.codes)).toEqual([['S12', 'S4']])
   })
 

@@ -22,8 +22,6 @@ const FACTORIES: Readonly<Record<BillingProviderName, (options: BillingProviderO
  * The provider `BILLING_PROVIDER` names, `polar` when it is unset. A name
  * the package does not know is refused, so a typo never sells through the
  * wrong provider.
- *
- * @experimental
  */
 export function billingProviderName(value: string | undefined): BillingProviderName {
   const name = (value ?? '').trim().toLowerCase() || 'polar'

@@ -1,4 +1,4 @@
-import type { BillingCatalog, CatalogCustomField } from '../../convex/billing/catalog'
+import type { Catalog, CatalogCustomField } from '../../convex/billing/catalog'
 import type { CheckoutFieldWrite, ProviderMeter } from '../../convex/billing/providers/objects'
 import type { BillingProvider, ProductPriceWrite, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { SyncLogEntry } from './provider'
@@ -107,7 +107,7 @@ async function readOrganizationCurrency(provider: Pick<BillingProvider, 'account
  * only when the organization cannot be read (a token without the
  * organizations scope): the log calls that out for a catalog that pins none.
  */
-export async function resolvePriceCurrency(catalog: BillingCatalog, provider: Pick<BillingProvider, 'account'>, log: SyncLogEntry[]): Promise<{ currency: string | undefined, organizationCurrency: string | undefined }> {
+export async function resolvePriceCurrency(catalog: Catalog, provider: Pick<BillingProvider, 'account'>, log: SyncLogEntry[]): Promise<{ currency: string | undefined, organizationCurrency: string | undefined }> {
   const pinned = catalog.currency ? catalog.currency.toLowerCase() : undefined
   if (!catalog.plans && !catalog.packs) return { currency: pinned, organizationCurrency: undefined }
   const organizationCurrency = await readOrganizationCurrency(provider)

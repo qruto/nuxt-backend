@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { generateText } from 'ai'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { defineJobQueue } from 'nuxt-backend/ai'
@@ -206,7 +206,7 @@ const savePanel = mutationGeneric({
 })
 const get = queryGeneric({ args: { id: v.id('strips') }, handler: async (ctx, { id }) => ctx.db.get(id) })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
   './jobs.js': () => Promise.resolve(jobs.api),
@@ -226,7 +226,7 @@ const ref = {
   setQueue: makeFunctionReference<'mutation', Record<string, unknown>, null>('jobs:setQueue'),
   retryJob: makeFunctionReference<'mutation', { jobId: string }, null>('jobs:retryJob'),
   discardJob: makeFunctionReference<'mutation', { jobId: string }, null>('jobs:discardJob'),
-  getCosts: makeFunctionReference<'query', { since: number }, Record<string, unknown>>('ai:getCosts'),
+  getAdminCosts: makeFunctionReference<'query', { since: number }, Record<string, unknown>>('ai:getAdminCosts'),
 }
 
 /** Give a workspace credits, and the priority feature when it pays for it. */
@@ -546,16 +546,16 @@ describe('pricing', () => {
 })
 
 describe('the admin side', () => {
-  test('getCosts shows administrators what each person\'s jobs cost, and nobody else', async () => {
+  test('getAdminCosts shows administrators what each person\'s jobs cost, and nobody else', async () => {
     const t = testApp()
     const ada = await asUser(t)
     await fund(t, ada.workspaceId!, 100)
     await ada.mutation(ref.create, { idea: 'A fox who wants to fly', panels: 2 })
     await drain(t)
 
-    expect(await refusal(ada.query(ref.getCosts, { since: Date.now() - DAY }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusal(ada.query(ref.getAdminCosts, { since: Date.now() - DAY }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const admin = await asUser(t, { role: 'admin' })
-    const costs = await admin.query(ref.getCosts, { since: Date.now() - DAY })
+    const costs = await admin.query(ref.getAdminCosts, { since: Date.now() - DAY })
     expect(costs).toMatchObject({ runs: 1, people: [expect.objectContaining({ who: ada.userId, runs: 1 })] })
     const [person] = (costs as { people: Array<{ input: number }> }).people
     expect(person!.input).toBeGreaterThan(0)
@@ -564,12 +564,12 @@ describe('the admin side', () => {
   test('an account named by id is an administrator here, whatever its role: the costs and the queue answer it', async () => {
     const t = testApp()
     const named = await asUser(t)
-    expect(await refusal(named.query(ref.getCosts, { since: Date.now() - DAY }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusal(named.query(ref.getAdminCosts, { since: Date.now() - DAY }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(await refusal(named.query(ref.getQueue, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
 
     namedAdministrators.push(named.userId)
     try {
-      expect(await named.query(ref.getCosts, { since: Date.now() - DAY })).toMatchObject({ runs: 0 })
+      expect(await named.query(ref.getAdminCosts, { since: Date.now() - DAY })).toMatchObject({ runs: 0 })
       expect(await named.query(ref.getQueue, {})).toMatchObject({ concurrency: 2, paused: false })
       expect(await named.query(ref.listJobs, { paginationOpts: { numItems: 10, cursor: null } })).toMatchObject({ page: [], isDone: true })
     }

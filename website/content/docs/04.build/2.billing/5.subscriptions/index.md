@@ -323,18 +323,18 @@ Each action takes an optional `subscriptionId`. You need it only with `setupBill
 
 ## Test it
 
-`createBackendMock` from `nuxt-backend/test-utils` answers the billing read and the catalog, so the billing section renders a state with no deployment:
+`mockBackend` from `nuxt-backend/test-utils` answers the billing read and the catalog, so the billing section renders a state with no deployment:
 
 ```ts [test/app/plan-state.test.ts]
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import { WorkspaceSettings } from '#components'
 
 afterEach(() => resetBackendMock())
 
 test('a failed payment asks for a new card', async () => {
-  createBackendMock({
+  mockBackend({
     queries: {
       'billing:getPricing': {
         plans: [{ key: 'creator', name: 'Creator', description: null, retired: false, features: [], featureKeys: [], prices: { month: { productId: 'prod_creator', amount: 900, currency: 'eur', monthly: 900 } } }],

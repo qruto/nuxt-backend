@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, internalActionGeneric, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { vBackendEvent } from 'nuxt-backend/events'
 import type { OnBackendEvent } from 'nuxt-backend/server'
 import { setupAccount } from '#hub/account'
@@ -28,7 +28,7 @@ function trailApp() {
   const email = { forgetContact: () => Promise.reject(new Error('provider down')), sendTemplate: async () => null }
   const account = setupAccount(components, { audit: trail, email })
   const ai = createAiContext(components, { billing: {} as never, audit: trail, spendLimit: { usdPerDay: 1 } })
-  return defineBackendTestApp(defineSchema({ heard: defineTable({ type: v.string() }) }), {
+  return backendTest(defineSchema({ heard: defineTable({ type: v.string() }) }), {
     './_generated/api.js': () => Promise.resolve({}),
     './trail.js': () => Promise.resolve({
       onEvent: internalActionGeneric({

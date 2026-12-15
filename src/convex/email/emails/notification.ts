@@ -1,4 +1,4 @@
-import type { EmailMessage, EmailRenderContext, NotificationEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { linkBlocks } from '../helpers.js'
 
 /**
@@ -7,7 +7,7 @@ import { linkBlocks } from '../helpers.js'
  * opens it, and where they choose which notifications reach them by email.
  * Every kind sends this one; switch on `type` to give a kind its own.
  */
-export function notification({ email, words, link }: NotificationEmailData, context: EmailRenderContext): EmailMessage {
+export function notification({ email, words, link }: EmailData<'notification'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   return {
     to: email,

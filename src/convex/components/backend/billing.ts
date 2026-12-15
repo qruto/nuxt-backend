@@ -6,9 +6,9 @@ import type { vPendingCredit } from './schema.js'
 import { vEntitlementBenefit, vEntitlementMeter } from './schema.js'
 
 /**
- * How long an unsettled spend reservation stays effective. A flow that
- * crashed between `debit` and `settle`/`release` self-heals: its reservation
- * is pruned on the next touch and the balance re-syncs from the provider.
+ * How long an unsettled spend reservation can still be closed. One a flow
+ * that crashed left behind is pruned on the next touch, and its debit stays
+ * spent: the ledger is the balance, and no provider read restores it.
  */
 const PENDING_SPEND_TTL_MS = 10 * 60 * 1000
 

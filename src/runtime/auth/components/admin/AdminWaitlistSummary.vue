@@ -8,10 +8,10 @@
  *
  * @internal
  */
-import type { WaitlistConsole } from '../../../access/composables/use-waitlist'
+import type { AdminWaitlist } from '../../../access/composables/use-waitlist'
 import type { WaitlistTab } from './admin-waitlist-tab'
 
-defineProps<{ tab: WaitlistTab, data: WaitlistConsole }>()
+defineProps<{ tab: WaitlistTab, data: AdminWaitlist }>()
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import StripsPage from '~/pages/strips/index.vue'
 
@@ -7,7 +7,7 @@ import StripsPage from '~/pages/strips/index.vue'
 afterEach(() => resetBackendMock())
 
 test('the list shows the workspace\'s strips', async () => {
-  createBackendMock({
+  mockBackend({
     user: { name: 'Ada' },
     queries: {
       'strips:list': [{ _id: 'strip_1', idea: 'A cat learns to surf', status: 'ready', panels: [] }],

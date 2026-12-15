@@ -1,7 +1,7 @@
 import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, shallowRef, toValue, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { formatDate } from '../../core/utils/format'
-import type { WithdrawalPeriod } from '../composables/use-billing'
+import type { Withdrawal } from '../composables/use-billing'
 import { usePricing } from '../composables/use-pricing'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useWithdrawal } from '../composables/use-withdrawal'
@@ -19,7 +19,7 @@ export interface UseWithdrawalButtonOptions {
 /** `useWithdrawalButton()`: the EU withdrawal button's state, its actions and what its controls carry. */
 export interface UseWithdrawalButtonReturn {
   /** The purchase inside its withdrawal period, for a billing manager; `null` without one, `undefined` while it loads. */
-  period: ComputedRef<WithdrawalPeriod | null | undefined>
+  period: ComputedRef<Withdrawal | null | undefined>
   /** Whether the confirm step is open. */
   confirming: Ref<boolean>
   /** `true` while the period is read. */

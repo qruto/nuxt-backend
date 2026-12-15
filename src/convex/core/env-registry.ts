@@ -5,7 +5,7 @@
  * one app capability, which lists it (src/convex/core/capabilities/registry.ts) and groups it in
  * `.env.example`.
  *
- * The deployment's contract (`backendEnv` in `src/convex/app.ts`) keeps its
+ * The deployment's contract (`env` in `src/convex/app.ts`) keeps its
  * own literal validators so its types stay exact; test/unit/env-registry.test.ts
  * holds it, `ENV_EXAMPLE` and the findings to this list. The preflight, `env
  * push` and the DevTools panel read their lists from here.
@@ -276,7 +276,7 @@ export type BackendEnvName = keyof typeof BACKEND_ENV
 
 type Entry<N extends BackendEnvName> = (typeof BACKEND_ENV)[N]
 
-/** The deployment's contract: the names `backendEnv` declares. */
+/** The deployment's contract: the names `env` declares. */
 type ContractName = { [N in BackendEnvName]: Entry<N> extends { side: 'deployment' | 'both' } ? N : never }[BackendEnvName]
 
 type RequiredName = { [N in ContractName]: Entry<N> extends { required: true } ? N : never }[ContractName]
@@ -286,7 +286,7 @@ type OptionalName = Exclude<ContractName, RequiredName>
 const names = Object.keys(BACKEND_ENV) as BackendEnvName[]
 const entry = (name: BackendEnvName): BackendEnvEntry => BACKEND_ENV[name]
 
-/** The names `backendEnv` declares, in registry order. */
+/** The names `env` declares, in registry order. */
 export const CONTRACT_ENV_NAMES = names.filter(name => entry(name).side !== 'app') as ContractName[]
 
 /** Deployment env that must exist before a deploy succeeds. */

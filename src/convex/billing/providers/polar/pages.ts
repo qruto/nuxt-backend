@@ -1,7 +1,7 @@
 import type { ProviderCall } from '../http.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
 import type { ProviderPage } from '../provider.js'
-import { ProviderAnswerError, ProviderHttpError } from '../types.js'
+import { ProviderAnswerError, BillingHttpError } from '../types.js'
 
 // How the Polar adapter reads an answer: a record or a failure, a list page
 // by page.
@@ -16,7 +16,7 @@ export function readAs<T>(operation: string, read: T | null): T {
 }
 
 /** Whether a failure is the provider saying the thing is not there. */
-export const notFound = (error: unknown): boolean => error instanceof ProviderHttpError && error.statusCode === 404
+export const notFound = (error: unknown): boolean => error instanceof BillingHttpError && error.statusCode === 404
 
 /** One page of a Polar list; the cursor is the page number. */
 export async function pageOf<T>(call: ProviderCall, listing: Listing<T, Record<string, string>>, cursor?: string): Promise<ProviderPage<T>> {

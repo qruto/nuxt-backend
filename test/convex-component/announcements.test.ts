@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
-import type { AnnouncementsConsole, LiveAnnouncement } from '../../src/convex/email/announcements/index'
+import type { AdminAnnouncements, Announcement } from '../../src/convex/email/announcements/index'
 import { setupEmail } from '#hub/email'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 
@@ -28,7 +28,7 @@ const saveIds = mutationGeneric({
   handler: async (ctx, { ids }) => ctx.runMutation(components.backend.preferences.saveProviderIds, { ids }),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api }),
   './audit.js': () => Promise.resolve(audit.api),
@@ -36,9 +36,9 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 })
 type App = ReturnType<typeof testApp>
 
-const getAnnouncements = makeFunctionReference<'query', Record<string, never>, LiveAnnouncement[]>('email:getAnnouncements')
+const listAnnouncements = makeFunctionReference<'query', Record<string, never>, Announcement[]>('email:listAnnouncements')
 const dismiss = makeFunctionReference<'mutation', { id: string }, null>('email:dismissAnnouncement')
-const consoleRef = makeFunctionReference<'query', Record<string, never>, AnnouncementsConsole>('email:getAnnouncementsConsole')
+const consoleRef = makeFunctionReference<'query', Record<string, never>, AdminAnnouncements>('email:getAdminAnnouncements')
 const publish = makeFunctionReference<'mutation', Record<string, unknown>, { id: string }>('email:publishAnnouncement')
 const end = makeFunctionReference<'mutation', { id: string }, { ended: boolean }>('email:endAnnouncement')
 const preview = makeFunctionReference<'mutation', { id: string }, { emailId: string | null }>('email:previewAnnouncement')
@@ -93,11 +93,11 @@ describe('the notice', () => {
     vi.advanceTimersByTime(1000)
     await root.mutation(publish, { message: 'Dark mode too.', link: { url: '/changelog' }, expiresAt: Date.now() + 24 * HOUR })
     const ada = await asUser(t)
-    expect((await ada.query(getAnnouncements, {})).map(item => item.message)).toEqual(['Dark mode too.', 'Boards are here.'])
-    expect((await ada.query(getAnnouncements, {}))[0]).toMatchObject({ link: { url: '/changelog' } })
-    expect(await t.query(getAnnouncements, {})).toEqual([])
+    expect((await ada.query(listAnnouncements, {})).map(item => item.message)).toEqual(['Dark mode too.', 'Boards are here.'])
+    expect((await ada.query(listAnnouncements, {}))[0]).toMatchObject({ link: { url: '/changelog' } })
+    expect(await t.query(listAnnouncements, {})).toEqual([])
     vi.advanceTimersByTime(3 * HOUR)
-    expect((await ada.query(getAnnouncements, {})).map(item => item.id)).not.toContain(first.id)
+    expect((await ada.query(listAnnouncements, {})).map(item => item.id)).not.toContain(first.id)
   })
 
   test('stays dismissed for the person who dismissed it, and only for them', async () => {
@@ -107,8 +107,8 @@ describe('the notice', () => {
     const bob = await asUser(t)
     await ada.mutation(dismiss, { id })
     await ada.mutation(dismiss, { id })
-    expect(await ada.query(getAnnouncements, {})).toEqual([])
-    expect(await bob.query(getAnnouncements, {})).toHaveLength(1)
+    expect(await ada.query(listAnnouncements, {})).toEqual([])
+    expect(await bob.query(listAnnouncements, {})).toHaveLength(1)
     expect(await refusal(t.mutation(dismiss, { id }))).toMatchObject({ code: 'unauthenticated' })
   })
 
@@ -117,7 +117,7 @@ describe('the notice', () => {
     const { id } = await root.mutation(publish, { message: 'Boards are here.', expiresAt: Date.now() + HOUR })
     expect(await root.mutation(end, { id })).toEqual({ ended: true })
     expect(await root.mutation(end, { id })).toEqual({ ended: false })
-    expect(await (await asUser(t)).query(getAnnouncements, {})).toEqual([])
+    expect(await (await asUser(t)).query(listAnnouncements, {})).toEqual([])
     expect((await root.query(consoleRef, {})).announcements[0]).toMatchObject({ id, endedAt: expect.any(Number) })
   })
 })

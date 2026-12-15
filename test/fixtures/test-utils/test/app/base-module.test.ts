@@ -4,7 +4,7 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import axe from 'axe-core'
-import { backendMockProvides, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { backendMockProvides, mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import { Authenticated, PricingTable } from '#components'
 
@@ -12,7 +12,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => resetBackendMock())
 
 test('the table passes axe-core\'s WCAG A and AA rules', async () => {
-  createBackendMock({
+  mockBackend({
     user: {},
     queries: {
       'backend:getPricing': {
@@ -29,7 +29,7 @@ test('the table passes axe-core\'s WCAG A and AA rules', async () => {
 })
 
 test('the base module\'s <Authenticated> follows the mock, mounted either way', async () => {
-  createBackendMock({ user: {} })
+  mockBackend({ user: {} })
   const slots = { default: () => 'signed in' }
   expect((await mountSuspended(Authenticated, { slots })).text()).toBe('signed in')
   expect(mount(Authenticated, { slots, global: { provide: backendMockProvides() } }).text()).toBe('signed in')

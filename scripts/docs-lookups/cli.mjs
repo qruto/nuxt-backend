@@ -628,7 +628,7 @@ export const FINDING_DOCS = {
     fix: 'A missing lock: `npx nuxt-backend doctor --fix` writes it only when it is missing. A stale one: review the difference, run `npx nuxt-backend upgrade` (it rewrites the lock and prints each change) and commit the lock; `doctor --fix` never writes over it.',
   },
   'api-overrides': {
-    checks: 'What `backend.ts` exports under a packaged function\'s name, which wins over the star: an internal packaged function (one of the seven the package schedules by name among them, such as `startFreePlan` or `deliverNotification`) fails; a public one warns until `api.lock.json` lists it under `overrides`; a name two whole re-exports share fails. A name the file exports by name from `nuxt-backend/api` wins over every star, so it is no clash. What the rule cannot read is `api-exports`.',
+    checks: 'What `backend.ts` exports under a packaged function\'s name, which wins over the star: an internal packaged function (one of the seven the package schedules by name among them, such as `startFreePlan` or `runDelivery`) fails; a public one warns until `api.lock.json` lists it under `overrides`; a name two whole re-exports share fails. A name the file exports by name from `nuxt-backend/api` wins over every star, so it is no clash. What the rule cannot read is `api-exports`.',
     fails: 'an internal packaged function is overridden, or two whole re-exports share a name',
     prodFails: 'a public packaged function is replaced and `overrides` does not list it',
     why: 'The package and its CLI call their own internal functions, and would run the app\'s. A replaced public function changes what every page that calls it gets. Convex deploys a name two stars share from neither, and only the type checker says so.',

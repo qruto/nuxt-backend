@@ -3,7 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { ConvexError } from 'convex/values'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import Gate from '../../src/runtime/shell/components/Gate.vue'
 import { registerComponents } from '../helpers/register-components'
 
@@ -13,7 +13,7 @@ await registerComponents('Gate')
 // real useFeatures reads `backend:getFeatures` from the mock's queries, as
 // it would read the deployment's.
 
-let backend: BackendMock
+let backend: MockBackend
 
 const features = {
   plans: ['prod_pro'],
@@ -40,7 +40,7 @@ async function mountBoundary(props: { feature?: string | string[] }, extra: Reco
 const shown = (wrapper: { find: Awaited<ReturnType<typeof mountBoundary>>['find'] }) => wrapper.find('[data-slot]').attributes('data-slot')
 
 beforeEach(() => {
-  backend = createBackendMock({ user: {} })
+  backend = mockBackend({ user: {} })
 })
 
 describe('<Gate feature>', () => {

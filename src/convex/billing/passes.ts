@@ -11,7 +11,7 @@ import { readEnv } from '../core/delivery.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import { trialAddress } from './welcome.js'
-import type { BillingCatalogIds, GiftRecord } from './types/records.js'
+import type { CatalogIds, Gift } from './types/records.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 
 // Plan passes: a plan held for a time with no card and no renewal (a plan
@@ -45,7 +45,7 @@ export interface Manager { userId: string, email: string }
 export interface ActivePass { id: string, plan: string, months?: number, startedAt: number, endsAt: number, trial?: true, rewardId?: string }
 
 /** The product a pass holds its plan by: the plan's monthly one, else its first priced one. */
-export function passProductOf(catalogIds: BillingCatalogIds | undefined, plan: string): string | undefined {
+export function passProductOf(catalogIds: CatalogIds | undefined, plan: string): string | undefined {
   const products = catalogIds?.plans?.[plan]
   return products?.month ?? Object.values(products ?? {})[0]
 }
@@ -63,7 +63,7 @@ export async function heldPass(ctx: RunQueryCtx, { components, catalogIds }: Pic
   return pass ? { ...pass, productId: passProductOf(catalogIds, pass.plan) ?? null } : null
 }
 
-/** The pass logic of one `setupBilling` call. */
+/** The pass logic of one billing instance. */
 export function createPasses(
   context: BillingContext,
   { profileOf }: Pick<BillingCustomers, 'profileOf'>,
@@ -72,7 +72,7 @@ export function createPasses(
   registerSweep: (ctx: RunWriteCtx) => Promise<void>,
 ) {
   const { components, config, billTo, adapter, catalogIds, reads, recordEvent } = context
-  const settingsPath = resolveBackendPaths(config.paths, 'setupBilling').settings
+  const settingsPath = resolveBackendPaths(config.paths, 'defineBackend').settings
   const gifts = components.backend.gifts
   const ledger = components.backend.ledger
 
@@ -130,7 +130,7 @@ export function createPasses(
    * lasts `months` from now; its first month of the plan's credits is
    * granted at once, and each later one on the day it begins.
    */
-  const claimPass = async (ctx: RunWriteCtx, gift: GiftRecord, recipient: { userId: string }, entityId: string): Promise<void> => {
+  const claimPass = async (ctx: RunWriteCtx, gift: Gift, recipient: { userId: string }, entityId: string): Promise<void> => {
     if (!gift.plan || !gift.months || !context.freePlan || !passProductOf(catalogIds, gift.plan)) {
       throw backendError('not_ready', { reason: 'no_catalog' }, '[nuxt-backend] claimGift: this plan pass cannot be applied — the catalog has no product for its plan, or no free plan for it to return to.')
     }
@@ -172,7 +172,7 @@ export function createPasses(
    * by email, with the one offer: keep the plan. The email is the package's:
    * no provider tells a workspace its gifted plan is ending.
    */
-  const noticeEnding = async (ctx: RunWriteCtx, gift: GiftRecord): Promise<void> => {
+  const noticeEnding = async (ctx: RunWriteCtx, gift: Gift): Promise<void> => {
     const entityId = gift.claimedEntityId
     if (!entityId || !gift.plan || gift.passEndsAt === undefined) return
     const site = readEnv('SITE_URL')
@@ -207,7 +207,7 @@ export function createPasses(
   }
 
   /** The sweep's `end_pass`: a pass whose end date came is over, the entity back on the free plan. */
-  const follow = async (ctx: RunWriteCtx, gift: GiftRecord): Promise<void> => {
+  const follow = async (ctx: RunWriteCtx, gift: Gift): Promise<void> => {
     if (gift.passEndedAt !== undefined || gift.passEndsAt === undefined || gift.passEndsAt > Date.now()) return
     await finish(ctx, gift, 'returned')
   }
@@ -299,5 +299,5 @@ export function createPasses(
   return { claimPass, follow, noticeEnding, paidPlanStarted, planName, managersOf, startReverseTrial, rewardMonths }
 }
 
-/** The passes of one `setupBilling` call. */
+/** The passes of one billing instance. */
 export type BillingPasses = ReturnType<typeof createPasses>

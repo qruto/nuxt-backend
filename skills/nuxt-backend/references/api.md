@@ -27,7 +27,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `usePricingTable()` | `<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown. |
 | `useWorkspaceBilling()` | The billing section of `/settings` without its markup: the state the plan is in, in the order the section tries them (a gifted plan, a failed payment, a pause, a cancellation or a plan change set for the period's end, a trial, else active), a read that failed as a failure rather than a plan, a return from checkout still finishing as busy, and what each state calls for, with the rules each offer follows: a switch only while nothing is scheduled, a pause only while none is, and its resume date counted the way the provider counts months. |
 | `useCampaign()` | The campaign a visitor arrived with, read from the address: a campaign link's discount code and its UTM attribution, ready for checkout. |
-| `useOrders()` | The signed-in customer's billing history — past charges straight from the provider's orders API, plus the per-order invoice link. |
+| `useOrders()` | The signed-in customer's billing history — past charges from the records the backend keeps of every paid order, plus the per-order invoice link. |
 | `useUsage()` | Consumption history for a credit meter, read from the deployment's credit ledger — each spend your server settled, on every provider. |
 | `useGifts()` | Gifts, from both sides. |
 | `useGiftList()` | The gift lists without their markup: what a person received and sent, with names, dates and states in their language, and every action over `useGifts()`, a cancel behind a recent sign-in. |
@@ -52,7 +52,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
 | `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
 | `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it. |
-| `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/backend.ts`. |
+| `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`. |
 | `useAccessPhase()` | The app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public. |
 | `useInvite()` | Redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code. |
 | `useMemberTicket()` | A member's ticket (`access.memberTickets`), on markup of your own: the access link a member shares while the app is closed, admitting a few friends past the waitlist. |
@@ -138,7 +138,7 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<PricingTable>` | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, which reads `backend:getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
 | `<BillingCheckoutLink>` | A link that opens a checkout for the caller's billing entity. |
 | `<BillingPortalLink>` | A link that opens the billing customer portal for the caller's billing entity, through the app's `createPortal`, on click. |
-| `<BillingHistory>` | The customer's past charges with their invoice links — every row read live from the billing provider (this package stores no order ledger), so what renders is what the provider will show on the invoice. |
+| `<BillingHistory>` | The customer's past charges with their invoice links — every row read from the records the backend keeps of every paid order. |
 | `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
 | `<CancelFlow>` | Cancelling takes one step; a save offer is one optional step. |
@@ -204,7 +204,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 |---|---|
 | `default` | The Nuxt module: list `'nuxt-backend'` in `modules`. |
 
-Types: `AccessDeniedData`, `AccessDeniedReason`, `PageAccessRules`, `AdminTabMeta`, `InstallableOptions`, `ModulePagesOptions`, `ModuleOptions`, `ModuleRedirectsOptions`.
+Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 
 ### `nuxt-backend/server`
 
@@ -226,10 +226,10 @@ Types: `AccessDeniedData`, `AccessDeniedReason`, `PageAccessRules`, `AdminTabMet
 | `SECOND` | Re-exported from `@convex-dev/rate-limiter`. |
 | `defineRetention()` | Delete a table's rows once they pass an age, a batch per transaction, until none is left. |
 | `scheduleRetention()` | Start every retention rule that has a `schedule` from your `backend/crons.ts`: one cron each, named after the rule's `fn`. |
-| `checkingIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
-| `reportingErrors()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
+| `withCheckIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
+| `withReporting()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
 
-Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `BackendHooks`, `BackendBuilders`, `LimitsOptions`, `BackendOptions`, `BackendRoutes`, `BackendFunctions`, `BackendAuth`, `BackendEmail`, `BackendAccess`, `Backend`, `PackagedApi`, `Account`, `Admin`, `AdminWithReports`, `Policy`, `AuthorizationCtx`, `AuthorizationWorkspace`, `BackendError`, `BackendErrorArgs`, `BackendErrorCode`, `BackendErrorData`, `BackendErrorPayload`, `CallerRule`, `FunctionBuilder`, `FunctionDeclaration`, `MemberFunctionDeclaration`, `FunctionUser`, `FunctionWorkspace`, `RetentionOptions`, `RetentionSchedule`, `BackendCronSchedule`, `CheckInOptions`, `CheckInStatus`, `CronInterval`, `ReportErrorOptions`, `RateLimitConfig`, `Storage`, `Notifications`, `Audit`, `OnBackendEvent`.
+Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Policy`, `AuthorizationWorkspace`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `FunctionUser`, `FunctionWorkspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`, `OnBackendEvent`.
 
 ### `nuxt-backend/api`
 
@@ -260,33 +260,38 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `decideAppeal` | `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. |
 | `decideReport` | `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. |
 | `declineWaitlist` | `backend:declineWaitlist`: a public mutation of waitlist. |
-| `deliverNotification` | `backend:deliverNotification`: an internal action of notifications. |
 | `dismissActivation` | `backend:dismissActivation`: a public mutation of events. |
 | `dismissAnnouncement` | `backend:dismissAnnouncement`: a public mutation of email. |
 | `emailInvitations` | `backend:emailInvitations`: an internal action of access. |
 | `enableShareLink` | `backend:enableShareLink`: a public mutation of storage. |
 | `endAnnouncement` | `backend:endAnnouncement`: a public mutation of email. |
-| `eraseAccountData` | `backend:eraseAccountData`: an internal action of account. |
+| `ensureReferralCode` | `backend:ensureReferralCode`: a public mutation of referrals, with the `referrals` key. |
 | `exportAccountData` | `backend:exportAccountData`: a public action of account. |
 | `flagCrime` | `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. |
 | `generateUploadUrl` | `backend:generateUploadUrl`: a public mutation of storage. |
-| `getAccessConsole` | `backend:getAccessConsole`: a public query of access. |
 | `getAccessPhase` | `backend:getAccessPhase`: a public query of access. |
 | `getAccountDeletion` | `backend:getAccountDeletion`: a public query of account. |
 | `getAccountExport` | `backend:getAccountExport`: a public query of account. |
 | `getActivation` | `backend:getActivation`: a public query of events. |
+| `getAdminAccess` | `backend:getAdminAccess`: a public query of access. |
+| `getAdminAnnouncements` | `backend:getAdminAnnouncements`: a public query of email. |
 | `getAdminBilling` | `backend:getAdminBilling`: a public query of billing, with the `billing` key. |
+| `getAdminCosts` | `backend:getAdminCosts`: a public query of ai, with the `ai` key. |
+| `getAdminFunnel` | `backend:getAdminFunnel`: a public query of admin. |
+| `getAdminInbox` | `backend:getAdminInbox`: a public query of email. |
 | `getAdminReferrals` | `backend:getAdminReferrals`: a public query of referrals, with the `referrals` key. |
+| `getAdminReports` | `backend:getAdminReports`: a public query of admin, with the `admin.reports` key. |
 | `getAdminRevenue` | `backend:getAdminRevenue`: a public action of billing, with the `billing` key. |
-| `getAnnouncements` | `backend:getAnnouncements`: a public query of email. |
-| `getAnnouncementsConsole` | `backend:getAnnouncementsConsole`: a public query of email. |
+| `getAdminUser` | `backend:getAdminUser`: a public query of admin. |
+| `getAdminWaitlist` | `backend:getAdminWaitlist`: a public query of waitlist. |
+| `getAdminWaitlistCaps` | `backend:getAdminWaitlistCaps`: a public action of waitlist. |
+| `getAdminWorkspace` | `backend:getAdminWorkspace`: a public query of admin. |
 | `getAppeal` | `backend:getAppeal`: a public query of admin, with the `admin.reports` key. |
 | `getAuthUser` | `backend:getAuthUser`: a public query of auth. |
 | `getBilling` | `backend:getBilling`: a public query of billing, with the `billing` key. |
 | `getCancelFlow` | `backend:getCancelFlow`: a public query of billing, with the `billing` key. |
 | `getConsentTerms` | `backend:getConsentTerms`: a public query of account. |
 | `getConsents` | `backend:getConsents`: a public query of account. |
-| `getCosts` | `backend:getCosts`: a public query of ai, with the `ai` key. |
 | `getCredits` | `backend:getCredits`: a public query of billing, with the `billing` key. |
 | `getEmailLink` | `backend:getEmailLink`: a public query of email. |
 | `getEmailPreferences` | `backend:getEmailPreferences`: a public query of email. |
@@ -294,47 +299,41 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `getFeatures` | `backend:getFeatures`: a public query of billing, with the `billing` key. |
 | `getFileUrl` | `backend:getFileUrl`: a public query of storage. |
 | `getFlags` | `backend:getFlags`: a public query of flags. |
-| `getFunnel` | `backend:getFunnel`: a public query of admin. |
-| `getInboxConsole` | `backend:getInboxConsole`: a public query of email. |
 | `getInvoiceUrl` | `backend:getInvoiceUrl`: a public action of billing, with the `billing` key. |
 | `getModerationStatement` | `backend:getModerationStatement`: a public query of ai, with the `ai` key. |
 | `getNotificationChannels` | `backend:getNotificationChannels`: a public query of notifications. |
 | `getOnboarding` | `backend:getOnboarding`: a public query of account. |
 | `getPricing` | `backend:getPricing`: a public query of billing, with the `billing` key. |
 | `getPushConfig` | `backend:getPushConfig`: a public query of notifications. |
-| `getReferralCode` | `backend:getReferralCode`: a public mutation of referrals, with the `referrals` key. |
 | `getReferralPreview` | `backend:getReferralPreview`: a public query of referrals, with the `referrals` key. |
 | `getReferrals` | `backend:getReferrals`: a public query of referrals, with the `referrals` key. |
-| `getReports` | `backend:getReports`: a public query of admin, with the `admin.reports` key. |
 | `getSandboxInbox` | `backend:getSandboxInbox`: a public action of email. |
 | `getShareLink` | `backend:getShareLink`: a public query of storage. |
 | `getSource` | `backend:getSource`: a public query of events. |
-| `getSuppressions` | `backend:getSuppressions`: a public query of email. |
 | `getUnreadCount` | `backend:getUnreadCount`: a public query of notifications. |
-| `getUser` | `backend:getUser`: a public query of admin. |
-| `getWaitlistCaps` | `backend:getWaitlistCaps`: a public action of waitlist. |
-| `getWaitlistConsole` | `backend:getWaitlistConsole`: a public query of waitlist. |
 | `getWaitlistQuestions` | `backend:getWaitlistQuestions`: a public query of waitlist. |
-| `getWebhookDeliveries` | `backend:getWebhookDeliveries`: a public query of webhooks. |
+| `getWaitlistStatus` | `backend:getWaitlistStatus`: a public query of waitlist. |
 | `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
-| `getWorkspace` | `backend:getWorkspace`: a public query of admin. |
 | `grantConsent` | `backend:grantConsent`: a public mutation of account. |
 | `joinWaitlist` | `backend:joinWaitlist`: a public action of waitlist. |
 | `leaveWaitlist` | `backend:leaveWaitlist`: a public mutation of waitlist. |
 | `liftSuppression` | `backend:liftSuppression`: a public action of email. |
 | `listActivity` | `backend:listActivity`: a public query of events. |
-| `listAllActivity` | `backend:listAllActivity`: a public query of events. |
-| `listFlags` | `backend:listFlags`: a public query of flags. |
+| `listAdminActivity` | `backend:listAdminActivity`: a public query of events. |
+| `listAdminFlags` | `backend:listAdminFlags`: a public query of flags. |
+| `listAdminModerationFlags` | `backend:listAdminModerationFlags`: a public query of ai, with the `ai` key. |
+| `listAdminSuppressions` | `backend:listAdminSuppressions`: a public query of email. |
+| `listAdminUsers` | `backend:listAdminUsers`: a public query of admin. |
+| `listAdminWebhooks` | `backend:listAdminWebhooks`: a public query of webhooks. |
+| `listAdminWorkspaces` | `backend:listAdminWorkspaces`: a public query of admin. |
+| `listAnnouncements` | `backend:listAnnouncements`: a public query of email. |
 | `listGifts` | `backend:listGifts`: a public query of billing, with the `billing` key. |
-| `listModerationFlags` | `backend:listModerationFlags`: a public query of ai, with the `ai` key. |
 | `listNotifications` | `backend:listNotifications`: a public query of notifications. |
 | `listOrders` | `backend:listOrders`: a public action of billing, with the `billing` key. |
 | `listSessions` | `backend:listSessions`: a public query of auth. |
 | `listSignInAlerts` | `backend:listSignInAlerts`: a public query of auth. |
 | `listUsageEvents` | `backend:listUsageEvents`: a public action of billing, with the `billing` key. |
-| `listUsers` | `backend:listUsers`: a public query of admin. |
 | `listWorkspaceActivity` | `backend:listWorkspaceActivity`: a public query of events. |
-| `listWorkspaces` | `backend:listWorkspaces`: a public query of admin. |
 | `markNotificationsRead` | `backend:markNotificationsRead`: a public mutation of notifications. |
 | `noteWaitlist` | `backend:noteWaitlist`: a public mutation of waitlist. |
 | `pauseSubscription` | `backend:pauseSubscription`: a public action of billing, with the `billing` key. |
@@ -345,7 +344,7 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `recordSource` | `backend:recordSource`: a public mutation of events. |
 | `recordTimeZone` | `backend:recordTimeZone`: a public mutation of email. |
 | `refundOrder` | `backend:refundOrder`: a public action of billing, with the `billing` key. |
-| `replayWebhookDelivery` | `backend:replayWebhookDelivery`: a public action of webhooks. |
+| `replayWebhook` | `backend:replayWebhook`: a public action of webhooks. |
 | `replyToInbox` | `backend:replyToInbox`: a public action of email. |
 | `reportContent` | `backend:reportContent`: a public mutation of admin, with the `admin.reports` key. |
 | `rescheduleGift` | `backend:rescheduleGift`: a public action of billing, with the `billing` key. |
@@ -357,6 +356,8 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `revokeSession` | `backend:revokeSession`: a public mutation of auth. |
 | `revokeShareLink` | `backend:revokeShareLink`: a public mutation of storage. |
 | `runBillingEffects` | `backend:runBillingEffects`: an internal action of billing, with the `billing` key. |
+| `runDelivery` | `backend:runDelivery`: an internal action of notifications. |
+| `runErasure` | `backend:runErasure`: an internal action of account. |
 | `runGiftSweep` | `backend:runGiftSweep`: an internal action of billing, with the `billing` key. |
 | `runReferralSweep` | `backend:runReferralSweep`: an internal action of referrals, with the `referrals` key. |
 | `sendAnnouncement` | `backend:sendAnnouncement`: a public action of email. |
@@ -379,7 +380,6 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `unsubscribeByLink` | `backend:unsubscribeByLink`: a public mutation of email. |
 | `unsubscribePush` | `backend:unsubscribePush`: a public mutation of notifications. |
 | `updateProfile` | `backend:updateProfile`: a public mutation of auth. |
-| `waitlistStatus` | `backend:waitlistStatus`: a public query of waitlist. |
 | `withdraw` | `backend:withdraw`: a public action of billing, with the `billing` key. |
 | `withdrawConsent` | `backend:withdrawConsent`: a public mutation of account. |
 
@@ -396,46 +396,37 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
 | `IMPERSONATION_SESSION_SECONDS` | How long a session an administrator opens by impersonating an account lasts, in seconds: thirty minutes, the longest the package allows. |
 | `APIError` | Re-exported from `better-auth/api`. |
-| `storesLastSignInCookie()` | Whether the browser that signs in allowed the `preferences` purpose of optional storage: its choice rides in a first-party cookie of the consent manager (`backend.storage`), which the request carries. |
 | `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDataSourceKey`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportPart`, `AccountExportStatus`, `AccountReadCtx`, `AccountWriteCtx`, `ConsentDeclaration`, `ConsentDeclarations`, `ConsentsView`, `ConsentTerms`, `ConsentView`, `ErasureAction`, `ErasureKey`, `OnboardingState`, `StorageChoice`, `StoragePurpose`, `AdminInvitation`, `AdminMembership`, `AdminSession`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspaceMember`, `AdminWorkspacePage`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookReplay`, `WebhookService`, `AdminPluginOptions`, `AuthCreatedUser`, `AuthDeletedUser`, `AuthMutationCtx`, `AuthRateLimitName`, `BackendPaths`, `CanSignIn`, `CanSignInInput`, `CanSignInPurpose`, `CanSignInVerdict`, `DeviceSession`, `OnUserCreated`, `OnUserDeleted`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceInviteInput`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `SensitiveLimit`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `AuthCreatedUser`, `AuthDeletedUser`, `Session`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/billing`
 
 | Export | What it is |
 |---|---|
 | `defineCatalog()` | Declare the billing catalog (typed identity: its keys stay literal, so `keyof typeof catalog.discounts` names its promotions). |
-| `ALL_BILLING_EVENTS` | Polar's webhook event names, every one it sends: an email event under one of them is a billing event, which email never tracks. |
+| `BILLING_EVENTS` | Polar's webhook event names, every one it sends: an email event under one of them is a billing event, which email never tracks. |
 | `BILLING_CAPABILITIES` | What each provider's API can do, as values: the one source the runtime, the doctor and the docs read. |
-| `billingProviderName()` | The provider `BILLING_PROVIDER` names, `polar` when it is unset. |
-| `consentFromMetadata()` | The proof an order's metadata carries back in a webhook, or `null` when the checkout had none. |
-| `consentMetadata()` | The proof as checkout metadata. |
 | `DIGITAL_CONTENT_CONSENT_TEXT` | The checkbox's text, in English. |
 | `DIGITAL_CONTENT_CONSENT_VERSION` | The version of the wording below: bump it whenever the text changes, so a record names what was shown. |
-| `ProviderHttpError` | A provider's HTTP answer that was not a success. |
-| `ProviderUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |
-| `recordDigitalContentConsent()` | The proof for a checkout of digital content, from what the page sent: it refuses unless `accepted` is the literal `true` (a pre-ticked box or a missing field is no consent), and hashes the text the page showed. |
-| `setupReferrals()` | Set the referral program up in its own backend file (`backend/referrals.ts`). |
-| `setupBilling()` | Configure billing for subscriptions, discounts, prepaid credits, and gift purchases — linked to your auth users and cached reactively inside the `backend` component (so consumers add nothing to their own schema). |
+| `BillingHttpError` | A provider's HTTP answer that was not a success. |
+| `BillingUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |
 
-Types: `BillingRateLimiter`, `ProrationBehavior`, `ClientProrationBehavior`, `CancellationReason`, `ProviderDiscount`, `UpdatedSubscription`, `RefundReason`, `SubscriptionTarget`, `UpdateSubscriptionOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `OrdersOptions`, `BillingOrder`, `BillingPage`, `UsageHistoryOptions`, `UsageEvent`, `RefundOrderOptions`, `RefundRecord`, `DiscountListOptions`, `BillingDiscounts`, `ApplyDiscountOptions`, `CheckoutPrefill`, `CampaignAttribution`, `CheckoutTrial`, `CheckoutOptions`, `ServerCheckoutOptions`, `FeatureCheckOptions`, `BenefitKind`, `EntitlementBenefit`, `EntitlementMeter`, `CustomerEntitlements`, `CreditMeterConfig`, `BillingCatalogIds`, `CatalogPassIds`, `BillingCatalogDiscount`, `SpendCreditsEvent`, `SpendReservation`, `RefundCreditsEvent`, `GiftRecord`, `GiftTask`, `PricedCredits`, `PricedTrial`, `PricedPlanPrice`, `PricedPlan`, `PricedPlanGift`, `PricedGiftLength`, `PricedPack`, `PricedOffer`, `PricedPromotion`, `Pricing`, `QuotaUsage`, `Billing`, `Subscription`, `PlanChange`, `PlanPass`, `CreditBalance`, `OpenCheckout`, `SaveOfferTerms`, `BillingComponents`, `BillingEmail`, `BillingEntity`, `BillingAccessRule`, `BillingEntityCtx`, `BillingEventHook`, `BillingEvent`, `EntityProfile`, `SetupBillingConfig`, `AccountBillingErasure`, `AccountBillingErasureInput`, `AccountBillingExport`, `AccountBillingRecord`, `BillingAudit`, `BillingLifecycle`, `CancelFlowState`, `CancelOutcome`, `AdminBilling`, `SaveOffer`, `SaveOfferRule`, `WithdrawalPeriod`, `MeterUsage`, `RevenueCancellations`, `RevenueInterval`, `RevenueMetric`, `RevenueOptions`, `RevenuePeriod`, `AdminRevenue`, `RevenueValues`, `BillingCatalog`, `CatalogCreditGrant`, `CatalogCurrencyPrices`, `CatalogDiscount`, `CatalogDiscountDuration`, `CatalogDiscountProducts`, `CatalogDiscountTerms`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPackPrices`, `CatalogPlan`, `CatalogPlanCreditGrant`, `CatalogPlanGift`, `CatalogPlanPrices`, `CatalogQuota`, `MeterUnit`, `BillingCapabilities`, `BillingProviderName`, `DigitalContentConsent`, `ProviderEnvironment`, `Order`, `OrderReason`, `PendingChange`, `ProviderSubscription`, `Refund`, `SubscriptionStatus`, `BillingLaunch`, `BillingLaunchReason`, `ClaimRefusal`, `DueReferral`, `ReferralCodeView`, `ReferralComponents`, `ReferralRefs`, `ReferralConsole`, `ReferralConsoleRow`, `ReferralConsoleRows`, `ReferralEntry`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralsApi`, `ReferralsView`, `ReferredOffer`, `ReferrerOffer`, `SetupReferralsOptions`, `StoredTerms`, `ReferralCaps`, `ReferralRewards`, `ReferralState`, `ReferralTerms`, `ReferredReward`, `ReferrerReward`.
+Types: `Proration`, `CancellationReason`, `RefundReason`, `UpdateSubscriptionOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `OrdersOptions`, `BillingOrder`, `BillingPage`, `UsageOptions`, `UsageEvent`, `RefundOrderOptions`, `RefundRecord`, `DiscountListOptions`, `ApplyDiscountOptions`, `CheckoutOptions`, `ServerCheckoutOptions`, `FeatureCheckOptions`, `Entitlements`, `CatalogIds`, `Discount`, `SpendCreditsOptions`, `Reservation`, `RefundCreditsOptions`, `Gift`, `Price`, `Plan`, `Pack`, `Pricing`, `Quota`, `Billing`, `Subscription`, `PlanChange`, `PlanPass`, `CreditBalance`, `OpenCheckout`, `BillingEntity`, `BillingEvent`, `CancelFlow`, `AdminBilling`, `SaveOffer`, `Withdrawal`, `RevenueMetric`, `RevenueOptions`, `AdminRevenue`, `Catalog`, `CatalogDiscount`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPlan`, `CatalogQuota`, `BillingCapabilities`, `BillingProviderName`, `DigitalConsent`, `Order`, `ProviderSubscription`, `Refund`, `SubscriptionStatus`, `BillingLaunch`, `ReferralCode`, `AdminReferrals`, `Referral`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralsView`, `ReferredOffer`, `ReferrerOffer`, `BillingOptions`, `ReferralsOptions`.
 
 ### `nuxt-backend/email`
 
 | Export | What it is |
 |---|---|
-| `ALL_EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
+| `EMAIL_EVENTS` | The provider's full webhook event catalog: every transactional delivery state, plus the contact and domain events the marketing surface (segments/contacts/broadcasts) generates. |
 | `describeOrigin()` | Where a request came from, in the reader's language: `Requested from Chrome on macOS, near Lisbon, Portugal, at 27 Oct 2026, 14:02 WET.` Each part the request did not give is left out; the time is always there, in the requester's time zone when the host named one, else in UTC. |
-| `escapeHtml()` | Escape text for HTML: `&`, `<`, `>`, `"` and `'`. |
 | `forceColorScheme()` | A rendered email as a reader in `scheme` sees it, whatever the previewing page prefers: `dark` applies the layout's dark styles unconditionally, `light` drops them. |
-| `html()` | A tagged template for an email's HTML: every value it interpolates is escaped (`escapeHtml`), so a name or anything else a user typed cannot put markup into an email your domain sends. |
+| `html()` | A tagged template for an email's HTML: every value it interpolates is escaped, so a name or anything else a user typed cannot put markup into an email your domain sends. |
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
-| `plainName()` | A name someone typed as an email shows it: every link and bare domain taken out, whitespace collapsed, at most `max` characters; `undefined` when nothing is left. |
 | `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
 
-Types: `EmailSequenceStep`, `AnnouncementAudience`, `AnnouncementBroadcastState`, `AnnouncementRow`, `AnnouncementsApi`, `AnnouncementsConsole`, `AppealDecidedEmailData`, `AppLabels`, `AppNotificationLabels`, `ClockTime`, `ContactEventData`, `ContactOptions`, `ContactTopicsEventData`, `ContentRestrictedEmailData`, `DeletionCanceledEmailData`, `DeletionScheduledEmailData`, `DomainEventData`, `Email`, `EmailAutomations`, `EmailBlock`, `EmailBrand`, `EmailCaps`, `EmailChangedEmailData`, `EmailColors`, `EmailContactProperty`, `EmailEventData`, `EmailFonts`, `EmailLifecycle`, `EmailLinkView`, `EmailLocalePaths`, `EmailMessage`, `EmailMessages`, `EmailPreferencesApi`, `EmailPreview`, `EmailRecord`, `EmailRenderContext`, `EmailRetention`, `EmailRunCtx`, `EmailScheme`, `EmailStatus`, `EmailSyncAction`, `EmailSyncLogEntry`, `EmailSyncReport`, `EmailTemplateData`, `EmailTemplateName`, `EmailTemplateOverrides`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailTopics`, `EmailWebhookEvent`, `EmailWebhookEventHandlers`, `EmailWebhookEventType`, `GiftEmailData`, `GiftPassEndingEmailData`, `InboundAuthentication`, `InboundMessage`, `InboundOptions`, `InboundSyncReport`, `InboxConsole`, `InboxEmailEventData`, `InboxRow`, `InviteEmailData`, `LabelParams`, `LifecycleFlow`, `LifecycleFlowOptions`, `LifecycleKind`, `LiveAnnouncement`, `NewDeviceEmailData`, `NoticeDecidedEmailData`, `NoticeReceivedEmailData`, `NotificationEmailData`, `OtpEmailData`, `OtpPurpose`, `PasskeyRecoveredEmailData`, `PublishAnnouncementInput`, `RenewalReminderEmailData`, `RequestOrigin`, `ResolvedEmailTheme`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionEventData`, `SuppressionOrigin`, `SuppressionsApi`, `SuppressionsPage`, `TopicConfirmationEmailData`, `TopicEventData`, `TopicSource`, `TopicState`, `Translate`, `TrustedHtml`, `WaitlistAdmittedEmailData`, `WaitlistConfirmationEmailData`, `WaitlistFriendJoinedEmailData`, `WelcomeEmailData`, `WithdrawalReceiptEmailData`, `ChannelGate`, `ChannelHandler`, `Delivery`, `NotificationAudience`, `NotificationChannel`, `NotificationDestination`, `NotificationEntity`, `NotificationEntry`, `NotificationFeature`, `NotificationKind`, `NotificationKindChoice`, `NotificationParty`, `NotificationsPage`, `NotificationsWriteCtx`, `NotificationType`, `NotifyEvent`, `NotifyKind`, `NotifyOptions`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
+Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `EmailWebhookEventHandlers`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
 
 ### `nuxt-backend/ai`
 
@@ -451,7 +442,7 @@ Types: `EmailSequenceStep`, `AnnouncementAudience`, `AnnouncementBroadcastState`
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
 | `vJobEnd` | How a job ended, as `onJobEnd` receives it: use these as your function's `args` (`internalMutation({ args: vJobEnd, handler })`). |
 
-Types: `AdminJobView`, `Ai`, `AiApi`, `AiBudget`, `AiCosts`, `AiCreditsConfig`, `AiEmbeddingModel`, `AiGateway`, `AiGuestConfig`, `AiImageModel`, `AiModel`, `AiSpendLimit`, `AzureContentSafetyOptions`, `CancelOptions`, `CategoryScore`, `Chat`, `ChatConfig`, `ChatMessage`, `ChatReply`, `ChatThread`, `CreditsBalanceEvent`, `DefineJobQueueOptions`, `EnqueueOptions`, `FinalizedCost`, `GeneratedImage`, `GuestClaim`, `GuestJobs`, `ImageStoreContext`, `InferenceRegion`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobModelLimit`, `JobProgress`, `JobProvenance`, `JobQueue`, `JobQueueApi`, `JobRecord`, `JobStepContext`, `JobStepDefinition`, `JobTier`, `JobView`, `Knowledge`, `KnowledgeAddCost`, `KnowledgeApi`, `KnowledgeConfig`, `KnowledgeDocument`, `KnowledgePassage`, `KnownAbuseProvider`, `MeteredActionConfig`, `MeteredContext`, `MeteredCost`, `MeteredModel`, `MeteredStreamConfig`, `MeteredUsage`, `ModelPrice`, `ModelRoutes`, `ModelStatus`, `ModerationCategory`, `ModerationConfig`, `ModerationCtx`, `ModerationFlag`, `ModerationImage`, `ModerationInput`, `ModerationLog`, `ModerationProvider`, `ModerationStatement`, `ModerationSubject`, `ModerationVerdict`, `OnJobEnd`, `PersonCost`, `ProvenanceConfig`, `ProviderEnv`, `ProviderInput`, `ProviderReading`, `QueueChange`, `ReportedCost`, `StepJob`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `AppealView`, `DescribedSubject`, `ReportAppeal`, `ReportedSubject`, `ReportNotice`, `ReportReason`, `ReportsConsole`, `ReportsOptions`, `ReportSubject`, `AiOptions`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `AzureContentSafetyOptions`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `CreditsBalanceEvent`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobQueueApi`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeApi`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `KnownAbuseProvider`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `OnJobEnd`, `ProviderEnv`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
 ### `nuxt-backend/data`
 
@@ -462,21 +453,22 @@ Types: `AdminJobView`, `Ai`, `AiApi`, `AiBudget`, `AiCosts`, `AiCreditsConfig`, 
 | `search()` | A fluent, type-safe builder over Convex's native full-text search. |
 | `DEFAULT_ACCEPTED_TYPES` | The types the storage domain keeps by default: raster images whose metadata it strips. |
 | `DEFAULT_MAX_FILE_SIZE` | The largest file the storage domain keeps by default: 10 MB. |
-| `SIGNED_URL_TTL_MAX_MS` | The longest a signed URL works: seven days. |
-| `SIGNED_URL_TTL_MS` | How long a signed URL works by default: an hour. |
+| `MAX_SIGNED_URL_TTL` | The longest a signed URL works: seven days. |
+| `SIGNED_URL_TTL` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
 | `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
 | `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
 
-Types: `PresenceComponents`, `PresenceRoomCheck`, `PresenceSetup`, `RoomMember`, `SetupPresenceOptions`, `SearchConfig`, `AcceptUploadOptions`, `EnabledShareLink`, `FileOwner`, `MintedShareLink`, `ResolvedShareLink`, `ShareableOptions`, `ShareCtx`, `ShareLinkState`, `ShareMutationCtx`, `StorageQuota`, `StorageReadCtx`, `StorageWriteCtx`, `StoredFile`, `UploadSafety`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
+Types: `PresenceComponents`, `PresenceSetup`, `RoomMember`, `PresenceOptions`, `SearchConfig`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
 
 ### `nuxt-backend/access`
 
 | Export | What it is |
 |---|---|
 | `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
+| `MAX_MAINTENANCE_MESSAGE` | The longest maintenance message, in characters. |
 
-Types: `Access`, `AccessAdmission`, `AccessApi`, `AccessConsole`, `AccessCtx`, `AccessInvite`, `AccessMemberTicket`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `AccessWriteCtx`, `AdmitResult`, `InviteKind`, `InviteStatus`, `MemberTicket`, `MemberTickets`, `MemberTicketsApi`, `MemberTicketsOptions`, `Waitlist`, `WaitlistApi`, `WaitlistBoostOptions`, `WaitlistBoostRule`, `WaitlistCaps`, `WaitlistConsole`, `WaitlistEntryRow`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistQuestions`, `WaitlistRule`, `WaitlistStatus`, `WaitlistStatusView`, `WaitlistWaveStanding`, `PausableService`, `AccessOptions`.
+Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `WaitlistStatusView`, `PausableService`, `AccessOptions`.
 
 ### `nuxt-backend/flags`
 
@@ -484,12 +476,11 @@ Types: `Access`, `AccessAdmission`, `AccessApi`, `AccessConsole`, `AccessCtx`, `
 |---|---|
 | `BACKEND_FLAGS` | The package's own flags, which the package itself honors: three kill switches and the maintenance banner. |
 | `defineFlags()` | Declare the app's flags: each key with its default and what it turns on. |
-| `FLAG_TARGETS_MAX` | The most ids (or plan keys) one target list of an override names. |
+| `MAX_FLAG_TARGETS` | The most ids (or plan keys) one target list of an override names. |
 | `flagBucket()` | A subject's bucket for a flag, from 0 to `ROLLOUT_BUCKETS` − 1: a 32-bit FNV-1a hash of the flag's key and the subject's id, mixed by MurmurHash3's finalizer. |
-| `MAINTENANCE_MESSAGE_MAX` | The longest maintenance message, in characters. |
 | `ROLLOUT_BUCKETS` | How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. |
 
-Types: `AdminFlag`, `BackendFlag`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions`, `FlagOverride`, `FlagRolloutSubject`, `Flags`, `FlagsApi`, `FlagSubject`, `FlagValues`.
+Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubject`, `FlagValues`.
 
 ### `nuxt-backend/events`
 
@@ -499,19 +490,17 @@ Types: `AdminFlag`, `BackendFlag`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it happened (epoch ms). |
 
-Types: `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, `FunnelStep`, `PersonStep`, `Activation`, `ActivationScope`, `ActivationTask`, `ActivationTaskView`, `ActivationView`, `AppEventType`, `AuditCtx`, `AuditEntry`, `AuditPage`, `AuditParty`, `BackendEventActor`, `BackendEventData`, `BackendEventDefinition`, `BackendEventInput`, `BackendEventType`, `CampaignTouch`, `EventChannel`, `EventDataValue`, `EventDeliveries`, `EventFieldsOf`, `EventFieldType`, `EventFieldValue`, `EventReader`, `EventScope`, `RecordedBackendEvent`, `SourceView`, `AuditOptions`.
+Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `ActivationView`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `AuditOptions`.
 
 ### `nuxt-backend/app`
 
 | Export | What it is |
 |---|---|
-| `backendEnv` | Environment variables the backend reads, in two tiers. |
-| `backendEnvironment()` | The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT` says: `development`, `preview`, `sandbox` or `production`. |
-| `env` | `backendEnv` by the name the managed `convex.config.ts` of an app `defineBackend` wires imports it under: `defineApp({ env })`. |
-| `stage` | `backendEnvironment` by the name the managed `convex.config.ts` reads the deployment's stage under. |
+| `env` | Environment variables the backend reads, in two tiers. |
+| `stage()` | The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT` says: `development`, `preview`, `sandbox` or `production`. |
 | `forwardEnv()` | The app's env references the `backend` component reads, for the managed `convex.config.ts`: `app.use(backend, { env: forwardEnv(app.env) })`. |
 
-Types: `BackendEnv`, `BackendEnvironment`, `ForwardedEnv`.
+Types: `Stage`.
 
 ### `nuxt-backend/convex.config`
 
@@ -530,19 +519,19 @@ Types only: the generated API of the `backend` component.
 | `defineAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.pages.auth`). |
 | `default` | The default export. |
 
-Types: `BackendPaths`, `AuthConfigOptions`.
+Types: `AuthConfigOptions`.
 
 ### `nuxt-backend/test`
 
 | Export | What it is |
 |---|---|
 | `register()` | Register the nuxt-backend all-in-one `backend` component with a test Convex instance, the way the app mounts it: under its name, with its real schema (indexes and document validation included), and with its children registered beneath it: the email provider at `<name>/resend`, the package's migrations at `<name>/migrations`, the waitlist's queue and mirror at `<name>/waitlistRank` and `<name>/waitlistMirror`, and the growth funnel's counts at `<name>/funnelCounts` — convex-test resolves a component's own child calls to those paths. |
-| `defineBackendTestApp()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, persistent text streaming, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
+| `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, persistent text streaming, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
 | `TEST_PNG` | A valid 2 × 2 PNG: what the storage check sniffs, strips and serves. |
 | `upload()` | Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. |
 | `fileExists()` | Whether a file is in the `backend` component's storage, by its storage id: what a test of a deletion, a sweep or an erasure checks. |
 | `TEST_STORAGE_URL` | Where convex-test's `ctx.storage.getUrl` points: a deployment that does not exist. |
-| `stubStorageFetch()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
+| `stubStorage()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
 | `drain()` | Run every scheduled function to the end, one at a time: storage checks, the job queue and its steps, workflows, deliveries and retries. |
 | `seedBilling()` | Give a billing entity the plans, features and credits a sync from the provider would leave it: the entitlement cache every gate, `hasFeature`, quota and credit spend reads. |
 | `seedCredits()` | Set one meter's credit balance for a billing entity, as a sync from the provider leaves it, keeping its plans, features and other meters. |
@@ -552,23 +541,23 @@ Types: `BackendPaths`, `AuthConfigOptions`.
 | `TEST_KNOWN_ABUSE` | The marker the known-abuse fake matches. |
 | `TEST_UNSAFE()` | The marker that finds a category at full strength. |
 | `TEST_UNSAFE_CODE()` | The marker that has the mock safety classifier answer chosen Llama Guard codes: `TEST_UNSAFE_CODE('S7')` is `[[unsafe:S7]]`, answered `unsafe\nS7`; several codes join with a comma (`'S1,S10'`). |
-| `stubBillingProvider()` | Answer the billing provider's usage-event ingest in `fetch`, as its API would: every spend the ledger's mirror sends is taken and kept once by its idempotency key, and reported back in `events` and `charges`. |
+| `stubBilling()` | Answer the billing provider's usage-event ingest in `fetch`, as its API would: every spend the ledger's mirror sends is taken and kept once by its idempotency key, and reported back in `events` and `charges`. |
 | `default` | The default export. |
 
-Types: `ComponentTestKit`, `BackendTestAppOptions`, `TestFile`, `TestUploadOptions`, `BackendTestApp`, `StubStorageFetchOptions`, `TestTimers`, `DrainOptions`, `TestBilling`, `TestUserOptions`, `TestUser`, `StubBillingProviderOptions`, `TestBillingProvider`, `TestUsageEvent`.
+Types: `BackendTestOptions`, `TestUploadOptions`, `BackendTest`, `StubStorageOptions`, `DrainOptions`, `TestBilling`, `TestUserOptions`, `TestUser`, `StubBillingOptions`.
 
 ### `nuxt-backend/test-utils`
 
 | Export | What it is |
 |---|---|
-| `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `createBackendMock`. |
+| `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `mockBackend`. |
 | `renderEmail()` | Render one of the emails the package sends, as your backend would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
 | `backendMockProvides()` | The mock's client and auth state under the base module's keys and its function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the Nuxt app, where each new mock is provided, but `mount()` starts an app of its own. |
-| `createBackendMock()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
+| `mockBackend()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
 | `resetBackendMock()` | Forget every mock: the active one, the signed-out fallback and the session token the auth layer cached. |
 | `unawaited()` | A composable's return without its `then`, for an `async` test helper that hands one back. |
 
-Types: `RenderEmailOptions`, `BackendMock`, `BackendMockCall`, `BackendMockInit`, `BackendMockInvitation`, `BackendMockName`, `BackendMockState`, `BackendMockUser`, `BackendMockWorkspace`.
+Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.
 
 ### `nuxt-backend/eslint`
 
@@ -1018,10 +1007,10 @@ Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentU
 
 - auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
 - billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
-- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `getAnnouncements`, `dismissAnnouncement`, `getAnnouncementsConsole`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `getSuppressions`, `liftSuppression`
-- audit: `listActivity`, `listWorkspaceActivity`, `listAllActivity`, `getActivation`, `dismissActivation`
-- notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `deliverNotification`
-- account: `exportAccountData`, `getAccountExport`, `eraseAccountData`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
-- admin: `listUsers`, `getUser`, `listWorkspaces`, `getWorkspace`
-- flags: `getFlags`, `listFlags`, `setFlag`
-- webhooks: `getWebhookDeliveries`, `replayWebhookDelivery`
+- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
+- audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`
+- notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `runDelivery`
+- account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
+- admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`
+- flags: `getFlags`, `listAdminFlags`, `setFlag`
+- webhooks: `listAdminWebhooks`, `replayWebhook`

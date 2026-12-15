@@ -29,21 +29,7 @@ The component handles `setupPresence` reads: pass the whole generated `component
 
 ***
 
-### PresenceRoomCheck
-
-Who a room may let in, asked on every heartbeat.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="roomid"></a> `roomId` | `string` | The room the browser names, as `useRoomPresence` was given it. |
-| <a id="userid"></a> `userId` | `string` | The signed-in account. |
-| <a id="claims"></a> `claims` | `Record`\<`string`, `unknown`\> | Its identity claims: its role, its active workspace (`activeOrganizationId`) and the rest. |
-
-***
-
-### SetupPresenceOptions
+### PresenceOptions
 
 Options for [setupPresence](#setuppresence).
 
@@ -64,7 +50,7 @@ One person in a room, as `useRoomPresence` and the base module's `<FacePile>` re
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="userid-1"></a> `userId` | `string` | - |
+| <a id="userid"></a> `userId` | `string` | - |
 | <a id="online"></a> `online` | `boolean` | - |
 | <a id="lastdisconnected"></a> `lastDisconnected` | `number` | - |
 | <a id="name"></a> `name?` | `string` | Their name, when the account has one. |
@@ -116,7 +102,7 @@ Who owns a file: the account, and the workspace whose members read it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="userid-2"></a> `userId` | `string` | - |
+| <a id="userid-1"></a> `userId` | `string` | - |
 | <a id="workspaceid"></a> `workspaceId?` | `string` | The workspace the file belongs to: every member reads it, and it stays when the uploader leaves. Absent for a file of the account's own. |
 
 ***
@@ -149,7 +135,7 @@ A share link a public page resolved: the row, who shared it, and its preview car
 
 ***
 
-### ShareLinkState
+### ShareLink
 
 A row's share link as its page reads it.
 
@@ -161,76 +147,15 @@ A row's share link as its page reads it.
 
 ***
 
-### MintedShareLink
-
-A link just minted: its token and the URL built from it, shown once.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="token"></a> `token` | `string` |
-| <a id="url"></a> `url` | `string` |
-
-***
-
-### StorageReadCtx
-
-A context that reads: any query, mutation or action.
-
-#### Extended by
-
-- [`StorageWriteCtx`](#storagewritectx)
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
-| <a id="auth"></a> `auth?` | `Auth` |
-
-***
-
-### StorageWriteCtx
-
-A context that writes: a mutation (or an action, which is no transaction).
-
-#### Extends
-
-- [`StorageReadCtx`](#storagereadctx)
-
-#### Properties
-
-| Property | Type | Inherited from |
-| ------ | ------ | ------ |
-| <a id="runquery-1"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [`StorageReadCtx`](#storagereadctx).[`runQuery`](#runquery) |
-| <a id="auth-1"></a> `auth?` | `Auth` | [`StorageReadCtx`](#storagereadctx).[`auth`](#auth) |
-| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | - |
-
-***
-
-### EnabledShareLink
-
-What `onEnable` learns about the link it follows.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="url-1"></a> `url` | `string` | The link, as `enableShareLink` returns it to the caller: a bearer secret, opening the row to anyone who holds it. Hand it on (an email to the author, say), never store or log it: the package keeps only its hash, so a copy in a table or a log is what would leak it. |
-| <a id="rotated"></a> `rotated` | `boolean` | Whether it replaced a live link, which stopped working. |
-
-***
-
 ### ShareableOptions
 
-How a table's rows are shared, for [Storage.shareable](/docs/reference/api/server#shareable).
+How a table's rows are shared, for `backend.storage.shareable`.
 
 #### Type Parameters
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-dm-5"></a> `DM` *extends* `GenericDataModel` |
+| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` |
 | <a id="type-parameter-t-3"></a> `T` *extends* `TableNamesInDataModel`\<`DM`\> |
 
 #### Properties
@@ -244,21 +169,9 @@ How a table's rows are shared, for [Storage.shareable](/docs/reference/api/serve
 
 ***
 
-### UploadSafety
-
-The content check [Storage.acceptUpload](/docs/reference/api/server#acceptupload) runs: the app's `ai`, from the AI domain.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="requiresafe"></a> `requireSafe` | (`ctx`, `input`, `about?`) => `Promise`\<`void`\> | `ai.requireSafe`: refuses an image the moderation policy blocks, `invalid_input` with reason `content_blocked`. |
-
-***
-
 ### AcceptUploadOptions
 
-What [Storage.acceptUpload](/docs/reference/api/server#acceptupload) runs around the content check: your check first, your keep last.
+What `backend.storage.acceptUpload` runs around the content check: your check first, your keep last.
 
 #### Type Parameters
 
@@ -271,8 +184,8 @@ What [Storage.acceptUpload](/docs/reference/api/server#acceptupload) runs around
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="check"></a> `check?` | () => `boolean` \| `void` \| `Promise`\<`boolean` \| `void` \| `null`\> \| `null` | Your check that the upload may go where it is headed, before the content check reads it: the caller's row, room on it, not a file kept already. A check that refuses here costs no classifier call. Refuse by throwing, or by returning `false`, which refuses the upload as `invalid_input` on `file`; pass by returning nothing, `null` or `true`. A query that returns a row doesn't type as a check, since the row is never read: wrap it, `check: async () => { await ctx.runQuery(…) }`. **Guarantee** - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (an internal query of yours, a rate limit) - Delivery: once per `acceptUpload`; a person's retry calls `acceptUpload` again, and with it this - Order: first, before the content check and `keep` - When it throws: `acceptUpload` throws its error, and neither the content check nor `keep` runs; an `invalid_input` on `file` or `images`, or a `quota_exceeded`, discards the upload, any other error keeps it for a retry. A check that returns `false` is refused as `invalid_input` on `file`, so the upload is discarded - Idempotency: a check: it may run again for the same upload, so it should write nothing a second run would trip over |
-| <a id="safety"></a> `safety` | `false` \| [`UploadSafety`](#uploadsafety) | The content check: your `ai` (the AI domain), whose `requireSafe` reads the upload as an image; a file that is no image is refused `unsupported_type` on `images`, and discarded. `false` keeps the upload with no content check, for files that are no images. |
-| <a id="about"></a> `about?` | [`ModerationSubject`](/docs/reference/api/ai#moderationsubject) | What the content check records about the upload, for its flag: `{ subject, stage }`, and `userId` or `owner` when it is not the signed-in person's. Default stage `'upload'`. |
+| <a id="safety"></a> `safety` | `false` \| `UploadSafety` | The content check: your `ai` (the AI domain), whose `requireSafe` reads the upload as an image; a file that is no image is refused `unsupported_type` on `images`, and discarded. `false` keeps the upload with no content check, for files that are no images. |
+| <a id="about"></a> `about?` | `ModerationSubject` | What the content check records about the upload, for its flag: `{ subject, stage }`, and `userId` or `owner` when it is not the signed-in person's. Default stage `'upload'`. |
 | <a id="keep"></a> `keep` | () => `Kept` \| `Promise`\<`Kept`\> | Keep the upload: your internal mutation that claims it with `storage.claim` and writes your row, in one transaction. What it returns, `acceptUpload` returns. **Guarantee** - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (`ctx.runMutation` of your mutation) - Delivery: once per `acceptUpload` whose check and content check passed - Order: last, after `check` and the content check passed - When it throws: `acceptUpload` throws its error; your mutation rolled back, the claim with it, so a refusal of the file (the claim's own `invalid_input` on `file`, the type or the size, or the quota's `quota_exceeded`) discards the upload, and any other error, an `invalid_input` on a field of yours among them, keeps it for a retry - Idempotency: your mutation's transaction: its claim and your row commit together or not at all, and a second keep of a claimed upload is refused `upload_claimed` |
 
 ## Type Aliases
@@ -324,70 +237,6 @@ type StorageOptions = Omit<SetupStorageOptions, "billing" | "rateLimiter">;
 
 Files, the `storage` key of `defineBackend`: accepted types, sizes, quotas.
 
-***
-
-### ShareCtx
-
-```ts
-type ShareCtx<DM> = (GenericQueryCtx<DM> | GenericMutationCtx<DM>) & {
-  user: {
-     id: string;
-  };
-};
-```
-
-The context `canShare` receives: the mutation's or the query's own, and the signed-in caller.
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` |
-
-#### Type Declaration
-
-| Name | Type |
-| ------ | ------ |
-| `user` | \{ `id`: `string`; \} |
-| `user.id` | `string` |
-
-***
-
-### ShareMutationCtx
-
-```ts
-type ShareMutationCtx<DM> = GenericMutationCtx<DM> & {
-  user: {
-     id: string;
-  };
-};
-```
-
-The context `onEnable` receives: `enableShareLink`'s mutation, and the signed-in caller who turned the link on.
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-dm-4"></a> `DM` *extends* `GenericDataModel` |
-
-#### Type Declaration
-
-| Name | Type |
-| ------ | ------ |
-| `user` | \{ `id`: `string`; \} |
-| `user.id` | `string` |
-
-***
-
-### StorageQuota
-
-```ts
-type StorageQuota = number | string;
-```
-
-A quota: a number, or a quota key of the billing catalog.
-
 ## Variables
 
 ### DEFAULT\_MAX\_FILE\_SIZE
@@ -410,20 +259,20 @@ The types the storage domain keeps by default: raster images whose metadata it s
 
 ***
 
-### SIGNED\_URL\_TTL\_MS
+### SIGNED\_URL\_TTL
 
 ```ts
-const SIGNED_URL_TTL_MS: number;
+const SIGNED_URL_TTL: number;
 ```
 
 How long a signed URL works by default: an hour.
 
 ***
 
-### SIGNED\_URL\_TTL\_MAX\_MS
+### MAX\_SIGNED\_URL\_TTL
 
 ```ts
-const SIGNED_URL_TTL_MAX_MS: number;
+const MAX_SIGNED_URL_TTL: number;
 ```
 
 The longest a signed URL works: seven days.
@@ -494,7 +343,7 @@ signed-in person in the room and lists who else is there.
 | Parameter | Type |
 | ------ | ------ |
 | `components` | [`PresenceComponents`](#presencecomponents) |
-| `options?` | [`SetupPresenceOptions`](#setuppresenceoptions) |
+| `options?` | [`PresenceOptions`](#presenceoptions) |
 
 #### Returns
 
@@ -652,10 +501,10 @@ passed it.
 | ------ | ------ | ------ |
 | `workflow` | `WorkflowManager` | - |
 | `components` | `SequenceEmailComponents` | - |
-| `options` | \{ `args`: `Args`; `steps`: [`EmailSequenceStep`](/docs/reference/api/email#emailsequencestep)\<`ObjectType`\<`Args`\>\>[]; `email?`: `Pick`\<[`Email`](/docs/reference/api/email#email-5), `"compose"`\>; \} | - |
+| `options` | \{ `args`: `Args`; `steps`: [`EmailSequenceStep`](/docs/reference/api/email#emailsequencestep)\<`ObjectType`\<`Args`\>\>[]; `email?`: `Pick`\<`Email`, `"compose"`\>; \} | - |
 | `options.args` | `Args` | - |
 | `options.steps` | [`EmailSequenceStep`](/docs/reference/api/email#emailsequencestep)\<`ObjectType`\<`Args`\>\>[] | - |
-| `options.email?` | `Pick`\<[`Email`](/docs/reference/api/email#email-5), `"compose"`\> | The app's email domain: its brand and `messages` reach every step. |
+| `options.email?` | `Pick`\<`Email`, `"compose"`\> | The app's email domain: its brand and `messages` reach every step. |
 
 #### Returns
 

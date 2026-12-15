@@ -1,4 +1,4 @@
-import type { EmailBlock, EmailMessage, EmailRenderContext, OtpEmailData } from '../templates.js'
+import type { EmailBlock, EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { describeOrigin } from '../helpers.js'
 
 /**
@@ -8,7 +8,7 @@ import { describeOrigin } from '../helpers.js'
  * nobody asked for. The code stays out of the preheader, which a locked
  * screen shows.
  */
-export function otp({ email, otp, type, reason, requestedFrom }: OtpEmailData, context: EmailRenderContext): EmailMessage {
+export function otp({ email, otp, type, reason, requestedFrom }: EmailData<'otp'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   // Who asked: the device, an approximate place and the time.
   const origin = requestedFrom ? describeOrigin(requestedFrom, context) : ''

@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setupWebhooks, type SetupWebhooksOptions } from '../../src/convex/auth/admin/webhooks'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 
-// The log's own module, setupWebhooks. `getWebhookDeliveries` serves the
+// The log's own module, setupWebhooks. `listAdminWebhooks` serves the
 // deployment-wide delivery log — every account's provider delivery ids,
 // event types, outcomes and handler errors —
 // so it answers an administrator now, in person, the role read fresh from
 // the user table, never from the token. Anyone else is refused in words
 // (`unauthenticated`, `forbidden`), which the console and DevTools read
-// from the query's error. `replayWebhookDelivery` is an
+// from the query's error. `replayWebhook` is an
 // administrator's write: in person, recently signed in, and only for a
 // delivery the log holds.
 
@@ -42,10 +42,10 @@ function read(claims: Record<string, unknown> | null, options: SetupWebhooksOpti
     auth: { getUserIdentity: vi.fn(async () => claims) },
     runQuery: vi.fn(async (ref: unknown, _args?: unknown) => ref === listRecent ? log : ref === findOne ? stored : null),
   }
-  return { ctx, result: (webhooks.api.getWebhookDeliveries as unknown as Handler)._handler(ctx, args) }
+  return { ctx, result: (webhooks.api.listAdminWebhooks as unknown as Handler)._handler(ctx, args) }
 }
 
-describe('getWebhookDeliveries — admin-only', () => {
+describe('listAdminWebhooks — admin-only', () => {
   it('refuses a signed-out caller, without reading the log', async () => {
     const { ctx, result } = read(null)
 
@@ -90,7 +90,7 @@ describe('getWebhookDeliveries — admin-only', () => {
   })
 })
 
-describe('replayWebhookDelivery', () => {
+describe('replayWebhook', () => {
   // A replay runs on a production or development deployment alone.
   beforeEach(() => {
     vi.stubEnv('BACKEND_ENVIRONMENT', 'development')
@@ -108,7 +108,7 @@ describe('replayWebhookDelivery', () => {
       runQuery: vi.fn(async (ref: unknown) => ref === findOne ? { role: claims?.role } : ref === entry ? held : null),
       runMutation: vi.fn(async (ref: unknown) => ref === markReplayed ? 42 : null),
     }
-    return { ctx, recordBackendEvent, result: (webhooks.api.replayWebhookDelivery as unknown as Handler)._handler(ctx, args) }
+    return { ctx, recordBackendEvent, result: (webhooks.api.replayWebhook as unknown as Handler)._handler(ctx, args) }
   }
 
   it.each([

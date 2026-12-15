@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { EVENT_VALUE_MAX } from '../../src/convex/events/catalog'
-import type { AppealView, ReportsConsole, ReportsOptions } from 'nuxt-backend/ai'
+import type { Appeal, AdminReports, ReportsOptions } from 'nuxt-backend/ai'
 import { setupAdmin } from '#hub/admin'
 import { setupAudit } from '#hub/audit'
 
@@ -74,7 +74,7 @@ const ban = mutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './admin.js': () => Promise.resolve(admin.api),
   './plain.js': () => Promise.resolve(unlocated.api),
@@ -86,10 +86,10 @@ type Subject = { table: string, id: string }
 const refsOf = (module: string) => ({
   reportContent: makeFunctionReference<'mutation', { subject: Subject, reason: string, details?: string }, null>(`${module}:reportContent`),
   sendNotice: makeFunctionReference<'action', Record<string, unknown>, null>(`${module}:sendNotice`),
-  getReports: makeFunctionReference<'query', Record<string, never>, ReportsConsole | null>(`${module}:getReports`),
+  getAdminReports: makeFunctionReference<'query', Record<string, never>, AdminReports | null>(`${module}:getAdminReports`),
   decideReport: makeFunctionReference<'mutation', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, null>(`${module}:decideReport`),
   flagCrime: makeFunctionReference<'mutation', { subject?: Subject, notice?: string, note?: string }, null>(`${module}:flagCrime`),
-  getAppeal: makeFunctionReference<'query', { token: string }, AppealView | null>(`${module}:getAppeal`),
+  getAppeal: makeFunctionReference<'query', { token: string }, Appeal | null>(`${module}:getAppeal`),
   appealDecision: makeFunctionReference<'mutation', { token: string, text: string }, null>(`${module}:appealDecision`),
   decideAppeal: makeFunctionReference<'mutation', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, null>(`${module}:decideAppeal`),
 })
@@ -100,7 +100,7 @@ const strips = {
   draft: makeFunctionReference<'mutation', Record<string, never>, string>('strips:createDraft'),
   ban: makeFunctionReference<'mutation', { userId: string }, null>('strips:ban'),
 }
-const listAllActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<{ type: string, data: Record<string, unknown> }> } | null>('audit:listAllActivity')
+const listAdminActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<{ type: string, data: Record<string, unknown> }> } | null>('audit:listAdminActivity')
 
 async function refusal(call: Promise<unknown>) {
   return getBackendError(await call.then(() => null, (error: unknown) => error))
@@ -190,7 +190,7 @@ describe('who may report', () => {
     expect(await refusal(visit.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'abuse' }))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
     await t.mutation(strips.ban, { userId: ada.userId })
     expect(await refusal(ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'abuse' }))).toMatchObject({ code: 'forbidden', data: { reason: 'banned' } })
-    expect((await root.query(ref.getReports, {}))!.subjects).toEqual([])
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([])
   })
 })
 
@@ -208,7 +208,7 @@ describe('the Reports tab', () => {
     await reporters[1]!.mutation(ref.reportContent, { subject: { table: 'strips', id: latest }, reason: 'spam' })
     vi.advanceTimersByTime(1000)
     await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id: intimate }, reason: 'intimate', signature: 'Grace Hopper' }))
-    const order = (await root.query(ref.getReports, {}))!.subjects.map(entry => entry.described?.title)
+    const order = (await root.query(ref.getAdminReports, {}))!.subjects.map(entry => entry.described?.title)
     expect(order).toEqual(['Intimate', 'Busy', 'Latest', 'Older'])
   })
 
@@ -221,7 +221,7 @@ describe('the Reports tab', () => {
     // A notice may name any table: describe decides what it is.
     await t.action(ref.sendNotice, notice({ subject: { table: 'drafts', id: draft } }))
     await ada.mutation(ref.reportContent, { subject: { table: 'strips', id: orphan }, reason: 'spam' })
-    const { subjects, notices } = (await root.query(ref.getReports, {}))!
+    const { subjects, notices } = (await root.query(ref.getAdminReports, {}))!
     expect(subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id: orphan }, described: { title: 'Nobody\'s', url: `/strips/${orphan}` }, author: null })])
     // The notice describe threw on stays on its own, as one the app could not place.
     expect(notices).toEqual([expect.objectContaining({ details: 'It shows my home address.' })])
@@ -237,7 +237,7 @@ describe('the Reports tab', () => {
     await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'abuse' })
     await t.action(ref.sendNotice, notice({ url: `https://app.example.com/strips/${id}` }))
     await t.action(ref.sendNotice, notice({ url: 'https://app.example.com/boom', email: 'linus@example.com' }))
-    const { subjects, notices } = (await root.query(ref.getReports, {}))!
+    const { subjects, notices } = (await root.query(ref.getAdminReports, {}))!
     expect(subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 2, reasons: { abuse: 1, illegal: 1 }, notices: [expect.objectContaining({ url: `https://app.example.com/strips/${id}` })] })])
     expect(notices).toEqual([expect.objectContaining({ url: 'https://app.example.com/boom' })])
   })
@@ -250,9 +250,9 @@ describe('the Reports tab', () => {
     const id = await author.mutation(strips.create, { idea: 'A fox' })
     await ada.mutation(plain.reportContent, { subject: { table: 'strips', id }, reason: 'abuse' })
     await t.action(plain.sendNotice, notice({ url: `https://app.example.com/strips/${id}` }))
-    expect((await root.query(plain.getReports, {}))!.notices).toEqual([expect.objectContaining({ url: `https://app.example.com/strips/${id}` })])
+    expect((await root.query(plain.getAdminReports, {}))!.notices).toEqual([expect.objectContaining({ url: `https://app.example.com/strips/${id}` })])
     await root.mutation(plain.decideReport, { subject: { table: 'strips', id }, action: 'dismiss', reason: 'Fine.' })
-    const after = (await root.query(plain.getReports, {}))!
+    const after = (await root.query(plain.getAdminReports, {}))!
     expect(after.subjects).toEqual([])
     expect(after.notices).toHaveLength(1)
   })
@@ -276,7 +276,7 @@ describe('the duty emails', () => {
     failNext = true
     await t.action(ref.sendNotice, notice({ url: 'https://elsewhere.example.com/page' }))
     expect(vi.mocked(console.error).mock.calls.flat().join(' ')).toContain('reports.email_unsent')
-    expect((await root.query(ref.getReports, {}))!.notices).toHaveLength(1)
+    expect((await root.query(ref.getAdminReports, {}))!.notices).toHaveLength(1)
   })
 
   test('carry no link at all while SITE_URL is unset, so none of a stranger\'s choosing goes out', async () => {
@@ -302,7 +302,7 @@ describe('an appeal on a thing since deleted', () => {
     await t.run(ctx => ctx.db.delete(id as never))
 
     expect(await t.query(ref.getAppeal, { token })).toMatchObject({ title: null, action: 'hidden', appeal: { status: 'open' } })
-    const [appeal] = (await root.query(ref.getReports, {}))!.appeals
+    const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
     expect(appeal).toMatchObject({ subject: { table: 'strips', id }, described: null })
     sent.length = 0
     await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'uphold', reason: 'Kept.' })
@@ -319,7 +319,7 @@ describe('the activity trail', () => {
     const id = await author.mutation(strips.create, { idea: 'A fox' })
     await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'abuse', details: 'Ada finds it cruel.' })
     await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'Harassment of a named person.' })
-    const page = (await root.query(listAllActivity, { paginationOpts: { numItems: 20, cursor: null } }))!.page
+    const page = (await root.query(listAdminActivity, { paginationOpts: { numItems: 20, cursor: null } }))!.page
     const decided = page.find(row => row.type === 'report.decided')!
     expect(decided).toMatchObject({ targetId: id, data: { action: 'hidden', ground: 'terms', reports: 1, reason: 'Harassment of a named person.', table: 'strips' } })
     expect(JSON.stringify(page)).not.toContain(ada.userId)
@@ -337,11 +337,11 @@ describe('the activity trail', () => {
     await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: long })
     const url = sent.find(mail => mail.name === 'contentRestricted')!.data.appealUrl as string
     await t.mutation(ref.appealDecision, { token: url.slice(url.indexOf('#appeal=') + '#appeal='.length), text: 'It is my own character.' })
-    const [appeal] = (await root.query(ref.getReports, {}))!.appeals
+    const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
     // Two code units a fox: a cut at an odd length would leave half of one.
     const foxes = '🦊'.repeat(100)
     await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'uphold', reason: foxes })
-    const page = (await root.query(listAllActivity, { paginationOpts: { numItems: 20, cursor: null } }))!.page
+    const page = (await root.query(listAdminActivity, { paginationOpts: { numItems: 20, cursor: null } }))!.page
     expect(page.find(row => row.type === 'report.decided')).toMatchObject({ data: { action: 'hidden', reason: `${long.slice(0, EVENT_VALUE_MAX - 1)}…` } })
     expect(page.find(row => row.type === 'report.appeal_decided')).toMatchObject({ data: { outcome: 'upheld', reason: `${'🦊'.repeat((EVENT_VALUE_MAX - 2) / 2)}…` } })
     expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).not.toContain('audit.record_failed')

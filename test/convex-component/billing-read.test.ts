@@ -4,12 +4,12 @@ import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionRe
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { Billing } from '#hub/billing-records'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
 // The billing read and the actions keyed by catalog key, end to end on the
@@ -38,7 +38,7 @@ const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
     basic: { name: 'Basic', prices: { year: 9000 }, credits: { meter: 'credits', units: 100 } },
   },
   packs: { credits500: { name: '500 credits', price: 4000, credits: { meter: 'credits', units: 500 } } },
-} as BillingCatalog }))
+} as Catalog }))
 
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
@@ -65,7 +65,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'billing-read-suite-secret-0123456789abcdefghijkl')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })

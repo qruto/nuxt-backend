@@ -41,7 +41,7 @@ rules every change follows.
   call that reports none, else the run settles at the reservation (`ai.cost_unreported`).
 - When no gateway in the order answers, a call is refused with
   `unavailable` (`not_configured`), in development as in production. `ai.modelStatus()` says
-  which route answers. Under Vitest, `defineBackendTestApp` answers every id with the AI SDK's
+  which route answers. Under Vitest, `backendTest` answers every id with the AI SDK's
   mock, which repeats the prompt at a fixed cost.
 - `streamText` never throws on a failed call; a run whose every model call failed is refused
   `unavailable` (`provider_refused`) and released anyway. Read a stream to its end: one left

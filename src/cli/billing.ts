@@ -35,7 +35,7 @@
 import { writeFileSync } from 'node:fs'
 import { readTextIfPresent } from '../source-text'
 import { join } from 'node:path'
-import { billingEnvironment, type BackendEnvironment } from '../convex/core/environment'
+import { billingEnvironment, type Stage } from '../convex/core/environment'
 import { deployKeyType, deploymentBackendEnvironment, executeEnvPush } from '../env-push'
 import { readEnvFiles } from '../deployment'
 import { resolveFunctionsDir } from '../functions-dir'
@@ -43,7 +43,7 @@ import { deploymentLabel, planWebhook, readSyncDeployment, type SyncDeployment, 
 import { loadCatalog } from './billing/doctor'
 import { type GeneratedIds, loadGenerated, renderGenerated } from './billing/generated'
 import { type LeftoverProducts, loadLeftoverProducts, settleLeftover } from './billing/leftover'
-import type { CatalogIds, Environment, SyncLogEntry } from './billing/provider'
+import type { ProviderIds, Environment, SyncLogEntry } from './billing/provider'
 import type { BillingProviderName } from '../convex/billing/providers/types'
 import { keyOwner } from './billing/target'
 import { type BillingResetReport, runBillingReset } from './billing/reset'
@@ -114,7 +114,7 @@ export interface BillingSyncDeps {
   /** The sync on Stripe, Dodo and Creem (`BILLING_PROVIDER`), through the provider's `catalog`. */
   syncAdapter?: typeof syncAdapterCatalog
   /** Reads the `BACKEND_ENVIRONMENT` of the deployment the Convex CLI will write: `null` when unset or unreadable. */
-  readEnvironment?: (rootDir: string) => Promise<BackendEnvironment | null>
+  readEnvironment?: (rootDir: string) => Promise<Stage | null>
   /** Reads the deployment the sync writes, before anything is written. */
   readDeployment?: (rootDir: string, prod: boolean) => Promise<SyncDeployment>
   /** Sets one variable on the deployment, through the `env push` engine. */
@@ -166,7 +166,7 @@ function parseAdopt(raw: string | undefined): Record<string, string> {
  * key for a deployment whose `BACKEND_ENVIRONMENT` is `sandbox` takes a
  * sandbox sync, since the sandbox is what that deployment bills in.
  */
-function deployKeyRefusal(type: string | null, prod: boolean, deployed: BackendEnvironment | null): string | null {
+function deployKeyRefusal(type: string | null, prod: boolean, deployed: Stage | null): string | null {
   if (type === null) return null
   const reachesProduction = type === 'prod' || type === 'project'
   if (prod && !reachesProduction) {
@@ -186,7 +186,7 @@ function deployKeyRefusal(type: string | null, prod: boolean, deployed: BackendE
  * only on `production`, its sandbox for every other value), else the
  * sandbox. Production is only ever synced as asked or as the deployment says.
  */
-function resolveSyncEnvironment(options: BillingSyncCommandOptions, deployed: BackendEnvironment | null): Environment {
+function resolveSyncEnvironment(options: BillingSyncCommandOptions, deployed: Stage | null): Environment {
   const environment = options.environment || billingEnvironment(deployed ?? undefined)
   if (environment === 'sandbox' || environment === 'production') return environment
   throw refusal(`unknown billing environment '${environment}' — use sandbox or production.`)
@@ -256,7 +256,7 @@ async function pushCatalog(options: BillingSyncOptions, { catalog }: SyncInputs,
 }
 
 /** Write the run's ids into billing.generated.ts, then settle 0.6's billing.products.ts against it; resolves as writeGenerated does. */
-async function writeIds(rootDir: string, { environment, provider, leftover }: SyncInputs, ids: CatalogIds, print: Print): Promise<string | null> {
+async function writeIds(rootDir: string, { environment, provider, leftover }: SyncInputs, ids: ProviderIds, print: Print): Promise<string | null> {
   const path = await writeGenerated(rootDir, environment, provider, ids, print)
   if (leftover) settleLeftoverFile(leftover, await loadGenerated(rootDir), provider, print)
   return path
@@ -285,7 +285,7 @@ function settleLeftoverFile(leftover: LeftoverProducts, generated: GeneratedIds,
 }
 
 /** Merge this environment's ids for this provider into billing.generated.ts; resolves with its path once written, or null when it held them already. */
-async function writeGenerated(rootDir: string, environment: Environment, provider: BillingProviderName, ids: CatalogIds, print: Print): Promise<string | null> {
+async function writeGenerated(rootDir: string, environment: Environment, provider: BillingProviderName, ids: ProviderIds, print: Print): Promise<string | null> {
   const generated = await loadGenerated(rootDir)
   generated[environment] = { ...generated[environment], [provider]: ids }
   const path = join(rootDir, resolveFunctionsDir(rootDir), 'billing.generated.ts')

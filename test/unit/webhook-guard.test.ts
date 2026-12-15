@@ -1,15 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { reportError } from '#hub/monitoring'
 import { Webhook } from 'standardwebhooks'
-import { setupEmail, type EmailComponents } from '#hub/email'
-import type { Email, EmailWebhookEvent } from 'nuxt-backend/email'
+import { type Email, type EmailComponents, setupEmail } from '#hub/email'
+import type { EmailEvent } from 'nuxt-backend/email'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 import { verifiedWebhookId, verifyWebhookSignature } from '../../src/convex/core/webhook-signatures'
 import {
   handleWebhookDelivery,
   parseSecretList,
   parseWebhookJson,
-  type WebhookDelivery,
+  type GuardedWebhook,
   type WebhookLogRefs,
   type WebhookOutcome,
   type WebhookService,
@@ -118,7 +118,7 @@ const claimed = async (body: string) => ({ outcome: 'claimed' as const, delivery
  * `verify` (by default: claimed as `d1`) and run by `run` (by default: ok).
  * `body` is shorthand for a request carrying it.
  */
-function delivery({ body = '{"type":"order.paid"}', ...overrides }: Partial<WebhookDelivery<Ctx>> & { body?: string } = {}): WebhookDelivery<Ctx> {
+function delivery({ body = '{"type":"order.paid"}', ...overrides }: Partial<GuardedWebhook<Ctx>> & { body?: string } = {}): GuardedWebhook<Ctx> {
   return {
     service: service() as WebhookService,
     claimedId: 'h1',
@@ -612,7 +612,7 @@ describe('/email/events on the edge — what its route decides', () => {
   it('success → the typed handler runs with the parsed event and the claim is settled ok', async () => {
     const ctx = makeCtx()
     ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered', deliveryId: 'msg_1', lease: LEASE })
-    const delivered = vi.fn(async (_ctx: unknown, _event: EmailWebhookEvent<'email.delivered'>) => {})
+    const delivered = vi.fn(async (_ctx: unknown, _event: EmailEvent<'email.delivered'>) => {})
 
     const response = await setupEmail(components, { events: { 'email.delivered': delivered } })
       .webhookHandler(asCtx(ctx), request('{"type":"email.delivered","data":{"email_id":"re_1"}}'))

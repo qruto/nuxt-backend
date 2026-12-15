@@ -3,7 +3,7 @@ import type { CancellationReason, ClientProrationBehavior, UpdatedSubscription, 
 import type { CatalogInterval } from '../catalog.js'
 import type { BillingLaunch } from '../launch.js'
 import type { RecordBillingEvent } from '../activity.js'
-import type { CancelFlowState, CancelOutcome, AdminBilling, WithdrawalPeriod } from './lifecycle.js'
+import type { CancelFlow, CancelOutcome, AdminBilling, Withdrawal } from './lifecycle.js'
 import type { RevenueInterval, AdminRevenue } from './revenue.js'
 import type {
   ApplyDiscountOptions,
@@ -21,12 +21,12 @@ import type {
   SubscriptionTarget,
   UpdateSubscriptionOptions,
   UsageEvent,
-  UsageHistoryOptions,
+  UsageOptions,
 } from './options.js'
-import type { Billing, CustomerEntitlements, Pricing, QuotaUsage, RefundCreditsEvent, SpendCreditsEvent, SpendReservation } from './records.js'
+import type { Billing, Entitlements, Pricing, Quota, RefundCreditsOptions, SpendCreditsOptions, Reservation } from './records.js'
 import type { BillingAccessRule, BillingEntity, BillingEntityCtx } from './setup.js'
 
-// What `setupBilling` returns.
+// What billing builds, as `backend.billing`.
 
 /** What an account's erasure hands billing: the account, the workspaces that go with it, and the ones it leaves. */
 export interface AccountBillingErasureInput {
@@ -98,8 +98,8 @@ export interface BillingDomain {
      * Internal: put one billing entity on the catalog's free plan
      * (`{ entityId }`), once — what the free plan's queue runs. Without an
      * `entityId` it queues every existing entity, a page at a time: the
-     * backfill, `npx convex run billing:startFreePlan '{}'`. Exported from
-     * `billing.ts`, where the queue finds it by name.
+     * backfill, `npx convex run backend:startFreePlan '{}'`. Exported from
+     * `backend/backend.ts`, where the queue finds it by name.
      */
     startFreePlan: ReturnType<typeof internalActionGeneric>
     /**
@@ -155,11 +155,11 @@ export interface BillingDomain {
      */
     cancelSubscription: RegisteredAction<'public', { subscriptionId?: string, atPeriodEnd?: boolean, reason?: CancellationReason, comment?: string, offer?: false }, Promise<CancelOutcome>>
     /** What the cancel flow reads before it asks: whether a save offer could stand, and for which reasons; `null` for anyone who may not manage the billing. */
-    getCancelFlow: RegisteredQuery<'public', { subscriptionId?: string }, Promise<CancelFlowState | null>>
+    getCancelFlow: RegisteredQuery<'public', { subscriptionId?: string }, Promise<CancelFlow | null>>
     /** Apply the save offer the cancel flow made, by its id. */
     acceptSaveOffer: RegisteredAction<'public', { offerId: string }, Promise<null>>
     /** The caller's purchase inside its EU withdrawal period, for the withdrawal button (`period`, `null` without one); `null` for anyone who may not manage the billing. */
-    getWithdrawal: RegisteredQuery<'public', Record<string, never>, Promise<{ period: WithdrawalPeriod | null } | null>>
+    getWithdrawal: RegisteredQuery<'public', Record<string, never>, Promise<{ period: Withdrawal | null } | null>>
     /** Withdraw from a purchase inside its 14 days: it ends at once, and a receipt goes out. */
     withdraw: RegisteredAction<'public', { subscriptionId?: string }, Promise<{ withdrawnAt: number }>>
     /** Undo a scheduled cancellation. */
@@ -189,7 +189,7 @@ export interface BillingDomain {
     getAdminRevenue: RegisteredAction<'public', { since: number, until?: number, interval?: RevenueInterval }, Promise<AdminRevenue>>
   }
   /**
-   * The guarded `/billing/events` endpoint `registerBackendRoutes` mounts:
+   * The guarded `/billing/events` endpoint `backend.routes()` mounts:
    * fail-closed (503 while the secret is unset, 413 over the size cap,
    * 403 on bad signatures across the rotation list, 200 on redeliveries of
    * processed ids, 202 for authentic-but-unknown types) with every delivery
@@ -201,7 +201,7 @@ export interface BillingDomain {
    * active plans, the catalog's features and credit grants they carry, and
    * its balances) from the records and the credit ledger.
    */
-  getCustomerState: (ctx: RunQueryCtx, args: { userId: string }) => Promise<CustomerEntitlements>
+  getCustomerState: (ctx: RunQueryCtx, args: { userId: string }) => Promise<Entitlements>
   /**
    * A checkout for the caller's billing entity, from server code — the
    * `createCheckout` checks, plus what only the server chooses: a
@@ -216,11 +216,11 @@ export interface BillingDomain {
    * ```ts
    * // A 30-day trial for people who came through a partner. The product is
    * // still checked against the catalog, and the URLs against the site.
-   * export const partnerCheckout = action({
+   * export const partnerCheckout = user.action({
    *   args: { productId: v.string(), origin: v.string(), successUrl: v.string() },
    *   handler: async (ctx, { productId, ...urls }) => {
    *     if (!(await cameThroughPartner(ctx))) throw backendError('forbidden', { reason: 'permission' })
-   *     return billing.checkout(ctx, { productIds: [productId], ...urls, trial: { interval: 'day', count: 30 } })
+   *     return backend.billing.checkout(ctx, { productIds: [productId], ...urls, trial: { interval: 'day', count: 30 } })
    *   },
    * })
    * ```
@@ -237,9 +237,9 @@ export interface BillingDomain {
    *
    * @example
    * ```ts
-   * export const openBilling = action({
+   * export const openBilling = user.action({
    *   args: {},
-   *   handler: ctx => billing.portal(ctx, { returnUrl: `${process.env.SITE_URL}/app/billing` }),
+   *   handler: ctx => backend.billing.portal(ctx, { returnUrl: `${process.env.SITE_URL}/app/billing` }),
    * })
    * ```
    */
@@ -256,7 +256,7 @@ export interface BillingDomain {
    * one way, keyed by `externalId`: nothing waits on the provider. A failed
    * run releases the reservation and consumes nothing.
    */
-  spendCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsEvent) => Promise<void>
+  spendCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsOptions) => Promise<void>
   /**
    * Give credits back on a **sum** meter: a grant in the deployment's credit
    * ledger, which the balance counts at once. Count meters cannot be
@@ -264,10 +264,10 @@ export interface BillingDomain {
    * Nothing is sent to the provider's meter, which keeps the spend the
    * ledger mirrored.
    */
-  refundCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: RefundCreditsEvent) => Promise<void>
+  refundCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: RefundCreditsOptions) => Promise<void>
   /**
    * The reserve step of a spend, alone — for flows that run work between the
-   * guard and the charge (`setupAi().meteredAction` / streaming). Atomically
+   * guard and the charge (`backend.ai.meteredAction` / streaming). Atomically
    * reserves against the cached balance (throws when insufficient) and
    * returns serializable addressing data for `billing.settleSpend` /
    * `billing.releaseSpend`. `allowRefresh: false` skips the cold-cache
@@ -275,7 +275,7 @@ export interface BillingDomain {
    * `hold`, in ms, keeps the reservation that long instead of ten minutes
    * (a week at most): a queued job's credits, held until it starts.
    */
-  reserveCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsEvent & { allowRefresh?: boolean, hold?: number }) => Promise<SpendReservation>
+  reserveCredits: (ctx: RunWriteCtx & { auth?: Auth }, event: SpendCreditsOptions & { allowRefresh?: boolean, hold?: number }) => Promise<Reservation>
   /**
    * Finalize the spend in the deployment's own credit ledger, at
    * `finalAmount` when given (never above the reservation), and record its
@@ -283,12 +283,12 @@ export interface BillingDomain {
    * provider's meter later, one way, keyed by the reservation's
    * `externalId`. Settling at `0` hands the reservation back.
    */
-  settleSpend: (ctx: RunWriteCtx, reservation: SpendReservation, options?: { name?: string, metadata?: Record<string, string | number | boolean>, timestamp?: Date, finalAmount?: number }) => Promise<void>
+  settleSpend: (ctx: RunWriteCtx, reservation: Reservation, options?: { name?: string, metadata?: Record<string, string | number | boolean>, timestamp?: Date, finalAmount?: number }) => Promise<void>
   /** Undo a reservation whose work failed — nothing is charged. */
-  releaseSpend: (ctx: RunWriteCtx, reservation: SpendReservation) => Promise<void>
+  releaseSpend: (ctx: RunWriteCtx, reservation: Reservation) => Promise<void>
   /**
    * Resolve the caller's billing entity the way every billing function does:
-   * `setupBilling`'s `resolveEntity` when given, else identity claims — the
+   * `billing.resolveEntity` when given, else identity claims — the
    * active workspace (`billTo: 'workspace'`) or the signed-in user.
    * `null` when signed out. Any query, mutation or action context will do.
    * It checks nobody: to act for the entity, check the caller with
@@ -309,10 +309,10 @@ export interface BillingDomain {
    * ```ts
    * // Only the billing managers of the workspace that pays set its invoice
    * // address, and only in person.
-   * export const setInvoiceAddress = mutation({
+   * export const setInvoiceAddress = user.mutation({
    *   args: { address: v.string() },
    *   handler: async (ctx, { address }) => {
-   *     const { userId: workspaceId } = await billing.requireEntity(ctx, { access: 'manage', impersonation: 'refused' })
+   *     const { userId: workspaceId } = await backend.billing.requireEntity(ctx, { access: 'manage', impersonation: 'refused' })
    *     await ctx.db.insert('invoiceAddresses', { workspaceId, address })
    *   },
    * })
@@ -330,21 +330,21 @@ export interface BillingDomain {
    *
    * @example
    * ```ts
-   * export const salesOpen = query({ args: {}, handler: () => billing.launch.launched })
+   * export const salesOpen = query({ args: {}, handler: () => backend.billing.launch.launched })
    * ```
    */
   launch: BillingLaunch
   /**
    * Queue the catalog's free plan for one billing entity: the app's own
    * plan, with nothing at the provider, started through the scaffold's workpool
-   * (else the scheduler) by `billing:startFreePlan`. Nothing happens for
+   * (else the scheduler) by `backend:startFreePlan`. Nothing happens for
    * an entity that holds a plan already, or when the catalog has no free
    * plan. Every workspace (or user, with `billTo: 'user'`) the auth layer
-   * makes is queued — through `registerBackendRoutes` where the auth routes
+   * makes is queued — through `backend.routes()` where the auth routes
    * are mounted, by the function's name anywhere else — and a subscription
    * that ends queues it again; call it yourself for a billing entity the
    * auth layer did not make (one your own code writes, or a migration's),
-   * or run the backfill, `npx convex run billing:startFreePlan '{}'`. The
+   * or run the backfill, `npx convex run backend:startFreePlan '{}'`. The
    * first start of an entity brings the catalog's reverse trial and welcome
    * credits, once per person: call it before your code grants the entity
    * credits, since one that has billing state already is no longer new.
@@ -360,7 +360,7 @@ export interface BillingDomain {
   /**
    * Queue the free plan for a workspace or an account the auth layer just
    * made, when it is the kind of entity billing bills: what
-   * `registerBackendRoutes` connects to the auth routes.
+   * `backend.routes()` connects to the auth routes.
    *
    * @internal
    */
@@ -368,7 +368,7 @@ export interface BillingDomain {
   /**
    * Why the auth layer may not delete a workspace (or, with `billTo:
    * 'user'`, an account) now, or `null`: `paid_subscription` while it holds
-   * a paid subscription set to renew. What `registerBackendRoutes` connects
+   * a paid subscription set to renew. What `backend.routes()` connects
    * to the workspace delete route, which refuses it (`forbidden`).
    *
    * @internal
@@ -376,7 +376,7 @@ export interface BillingDomain {
   deletionRefusal: (ctx: RunQueryCtx, entity: { kind: 'workspace' | 'user', id: string }) => Promise<'paid_subscription' | null>
   /**
    * Record a billing event for one billing entity on the shared event
-   * path, never failing the caller: what `setupAi` records a credit
+   * path, never failing the caller: what the AI kit records a credit
    * balance's crossing through.
    *
    * @internal
@@ -394,11 +394,11 @@ export interface BillingDomain {
    *
    * @example
    * ```ts
-   * export const report = workspace.query({
+   * export const report = member.query({
    *   args: {},
    *   handler: async ctx => ({
    *     totals: await totalsOf(ctx),
-   *     breakdown: await billing.hasFeature(ctx, 'reports') ? await breakdownOf(ctx) : null,
+   *     breakdown: await backend.billing.hasFeature(ctx, 'reports') ? await breakdownOf(ctx) : null,
    *   }),
    * })
    * ```
@@ -412,17 +412,17 @@ export interface BillingDomain {
    * `userId` the caller is checked first, as `requireEntity` checks a
    * member, and refused as it refuses. An empty `feature` is refused as
    * `invalid_input` (field `feature`). The `withFeature(key)` tier of
-   * `createFunctions` runs it for a whole function.
+   * `backend.functions` runs it for a whole function.
    *
    * @guarantee Reads the entitlement cache and the catalog only: no provider call, on any path.
    * @guarantee A caller who may not read the entity's billing is refused for that, never as `feature_required`.
    *
    * @example
    * ```ts
-   * export const exportReport = action({
+   * export const exportReport = user.action({
    *   args: {},
    *   handler: async (ctx) => {
-   *     await billing.requireFeature(ctx, 'reports')
+   *     await backend.billing.requireFeature(ctx, 'reports')
    *     return await buildExport(ctx)
    *   },
    * })
@@ -436,7 +436,7 @@ export interface BillingDomain {
    * mutation or action. Without `userId` it reads the caller's entity,
    * checked as `hasFeature` checks it, and answers `[]` for a caller with
    * none instead of refusing. What a feature flag's plan targets match
-   * (`setupFlags({ billing })`).
+   * (`defineBackend({ flags })`).
    *
    * @guarantee Reads the entitlement cache only: no provider call.
    */
@@ -454,7 +454,7 @@ export interface BillingDomain {
    * @experimental
    * @guarantee Reads the entitlement cache and the counter only: no provider call.
    */
-  getQuota: (ctx: RunQueryCtx & { auth?: Auth }, quota: string, options?: FeatureCheckOptions) => Promise<QuotaUsage>
+  getQuota: (ctx: RunQueryCtx & { auth?: Auth }, quota: string, options?: FeatureCheckOptions) => Promise<Quota>
   /**
    * Count `amount` (default 1) against the billing entity's `quota`, or
    * refuse the call when it does not fit what the plan allows:
@@ -479,16 +479,16 @@ export interface BillingDomain {
    *
    * @example
    * ```ts
-   * export const createProject = workspace.mutation({
+   * export const createProject = member.mutation({
    *   args: { name: v.string() },
    *   handler: async (ctx, { name }) => {
-   *     await billing.requireQuota(ctx, 'projects')
+   *     await backend.billing.requireQuota(ctx, 'projects')
    *     return ctx.db.insert('projects', { name, workspaceId: ctx.workspace.id })
    *   },
    * })
    * ```
    */
-  requireQuota: (ctx: RunWriteCtx & { auth?: Auth }, quota: string, amount?: number, options?: FeatureCheckOptions) => Promise<QuotaUsage>
+  requireQuota: (ctx: RunWriteCtx & { auth?: Auth }, quota: string, amount?: number, options?: FeatureCheckOptions) => Promise<Quota>
   /**
    * Give back `amount` (default 1) of the billing entity's `quota`, in the
    * mutation that removes the thing: the count never goes below zero.
@@ -499,19 +499,19 @@ export interface BillingDomain {
    *
    * @example
    * ```ts
-   * export const deleteProject = workspace.mutation({
+   * export const deleteProject = member.mutation({
    *   args: { projectId: v.id('projects') },
    *   handler: async (ctx, { projectId }) => {
    *     await ctx.db.delete(projectId)
-   *     await billing.releaseQuota(ctx, 'projects')
+   *     await backend.billing.releaseQuota(ctx, 'projects')
    *   },
    * })
    * ```
    */
-  releaseQuota: (ctx: RunWriteCtx & { auth?: Auth }, quota: string, amount?: number, options?: FeatureCheckOptions) => Promise<QuotaUsage>
+  releaseQuota: (ctx: RunWriteCtx & { auth?: Auth }, quota: string, amount?: number, options?: FeatureCheckOptions) => Promise<Quota>
   /**
    * The plans on sale whose quota allows `needed`, by catalog key, in
-   * pricing order: what a `quota_exceeded` offers. `setupStorage` names
+   * pricing order: what a `quota_exceeded` offers. File storage names
    * them when a file does not fit a catalog quota it counts itself.
    *
    * @internal
@@ -527,9 +527,9 @@ export interface BillingDomain {
    */
   forgetEntity: (ctx: RunWriteCtx, userId: string) => Promise<void>
   /**
-   * Billing's part of an account's erasure, which `setupAccount` runs in
-   * the app: the provider customer of every billing entity that goes with
-   * the account (its personal workspace and any it was the only member
+   * Billing's part of an account's erasure, which `backend.account`
+   * runs: the provider customer of every billing entity that goes with the
+   * account (its personal workspace and any it was the only member
    * of, or the account itself with `billTo: 'user'`) is deleted and
    * anonymized at the provider, which keeps its orders for its books, and
    * its quota counts and cache are forgotten. A workspace the account
@@ -538,16 +538,17 @@ export interface BillingDomain {
    */
   forgetAccount: AccountBillingErasure
   /**
-   * Billing's part of an account's export, which `setupAccount` runs: the
+   * Billing's part of an account's export, which `backend.account` runs: the
    * subscriptions and the newest orders of every billing entity the
    * account owns alone. `orders` is `null` when the provider could not
    * be read.
    */
   exportAccount: AccountBillingExport
   /**
-   * Discount (coupon) management: `create`, `list`, `remove`. Server-side by
-   * design — minting discounts is privileged, so wire it through an
-   * `internalAction` or your own admin-tier action.
+   * The provider's discounts: `list` and `remove`. A discount is made by
+   * declaring it in the catalog (`discounts`), then `npx nuxt-backend
+   * billing sync`. Neither method checks a caller, so call them from an
+   * internal function or an `admin` one.
    */
   discounts: BillingDiscounts
   /**
@@ -568,7 +569,7 @@ export interface BillingDomain {
    * ```ts
    * export const winBack = internalAction({
    *   args: { workspaceId: v.string() },
-   *   handler: (ctx, { workspaceId }) => billing.applyDiscount(ctx, { entityId: workspaceId, discount: 'winback' }),
+   *   handler: (ctx, { workspaceId }) => backend.billing.applyDiscount(ctx, { entityId: workspaceId, discount: 'winback' }),
    * })
    * ```
    */
@@ -608,20 +609,16 @@ export interface BillingDomain {
   /**
    * Pause a subscription at the end of the current period, optionally with an
    * automatic resume date.
-   *
-   * Pause/resume are newer than the rest of the lifecycle: the provider's
-   * `subscription.paused` / `subscription.resumed` webhooks are known to the
-   * installed SDK but not confirmed live here, so entitlement reads treat a
-   * paused subscription as still live rather than assuming an event will
-   * arrive to say so.
+   * The plan's features and credits last until the period already paid for
+   * ends; after it the entity reads as on the free plan until it resumes.
    */
   pauseSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: PauseSubscriptionOptions) => Promise<UpdatedSubscription>
   /** Resume a paused subscription immediately, starting a new billing period. */
   resumeSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: SubscriptionTarget) => Promise<UpdatedSubscription>
   /**
-   * The billing entity's order history, read **live** from the provider — this
-   * package keeps no local order table (that would be a ledger, and the
-   * provider already is one). `null` when no access token is configured.
+   * The billing entity's order history, from the records the backend keeps
+   * of every paid order: no provider call. `null` when no access token is
+   * configured.
    * The history lists charges: a subscription's order that charged nothing
    * (a free plan's cycle, a trial's start, a cycle a full discount brought
    * to nothing) is left out, while the provider's pages and `pagination`
@@ -640,7 +637,7 @@ export interface BillingDomain {
    * deployment's credit ledger: each spend it settled. The ledger is the
    * record; the provider's meter receives a one-way mirror of it.
    */
-  getUsageHistory: (ctx: RunWriteCtx & { auth?: Auth }, options?: UsageHistoryOptions) => Promise<BillingPage<UsageEvent> | null>
+  getUsageHistory: (ctx: RunWriteCtx & { auth?: Auth }, options?: UsageOptions) => Promise<BillingPage<UsageEvent> | null>
   /**
    * Refund an order: an administrator by the list `admin` names, in
    * person, signed in within the last ten minutes. Omit `amount` to

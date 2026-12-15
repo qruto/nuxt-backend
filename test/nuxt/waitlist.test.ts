@@ -78,7 +78,7 @@ const { default: WaitlistStatus } = await import('../../src/runtime/access/compo
 const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 
-const api = { getWaitlistQuestions: 'waitlist:getWaitlistQuestions', joinWaitlist: 'waitlist:joinWaitlist', waitlistStatus: 'waitlist:waitlistStatus', leaveWaitlist: 'waitlist:leaveWaitlist' }
+const api = { getWaitlistQuestions: 'waitlist:getWaitlistQuestions', joinWaitlist: 'waitlist:joinWaitlist', getWaitlistStatus: 'waitlist:getWaitlistStatus', leaveWaitlist: 'waitlist:leaveWaitlist' }
 const provide = { [BackendApiKey as symbol]: { waitlist: api } }
 const QUESTIONS = { role: ['Writer', 'Illustrator'] }
 const VIEW: WaitlistStatusView = { status: 'waiting', position: 48, total: 1204, joinedAt: Date.UTC(2026, 10, 12), friends: 2, cap: 10, credit: 2 * 24 * 60 * 60 * 1000, perFriend: 24 * 60 * 60 * 1000, wave: null, shareCode: 'ABCD2345', launchNews: true }
@@ -206,7 +206,7 @@ describe('useWaitlist', () => {
     waitlist.email.value = 'mo@panels.example'
     waitlist.code.value = ' 123456 '
     client.signIn.emailOtp.mockResolvedValueOnce(ticketRequired('early-access', { position: 48, total: 1204, token: 'entry.signature' }))
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     const place = await waitlist.verify()
     expect(client.signIn.emailOtp.mock.calls[0]![0]).toEqual({ email: 'mo@panels.example', otp: '123456' })
     expect(place).toMatchObject({ position: 48, total: 1204, token: 'entry.signature' })
@@ -259,7 +259,7 @@ describe('useWaitlist', () => {
 
   it('follows a status link, and leaves with its token', async () => {
     const waitlist = inSetup(() => useWaitlist())
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     waitlist.status(' entry.signature ')
     await nextTick()
     expect(waitlist.step.value).toBe('status')
@@ -272,7 +272,7 @@ describe('useWaitlist', () => {
 
   it('opens a status link with statusLink: the token leaves the address, the tab keeps it, and a leave drops it', async () => {
     window.history.replaceState(null, '', '/waitlist#entry.signature')
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     const waitlist = inSetup(() => useWaitlist({ statusLink: true }))
     await nextTick()
     expect(window.location.hash).toBe('')
@@ -289,7 +289,7 @@ describe('useWaitlist', () => {
 
   it('reads the token the tab kept on a reload, and keeps a join\'s once its code checks', async () => {
     window.sessionStorage.setItem('nuxt-backend:waitlist', 'kept.signature')
-    answers.set(key('waitlist:waitlistStatus', { token: 'kept.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'kept.signature' }), VIEW)
     const reloaded = inSetup(() => useWaitlist({ statusLink: true }))
     await nextTick()
     expect(reloaded.step.value).toBe('status')
@@ -313,7 +313,7 @@ describe('useWaitlist', () => {
     document.body.append(section)
     try {
       window.sessionStorage.setItem('nuxt-backend:waitlist', 'kept.signature')
-      answers.set(key('waitlist:waitlistStatus', { token: 'kept.signature' }), VIEW)
+      answers.set(key('waitlist:getWaitlistStatus', { token: 'kept.signature' }), VIEW)
       window.history.replaceState(null, '', '/waitlist#how-it-works')
       const waitlist = inSetup(() => useWaitlist({ statusLink: true }))
       await nextTick()
@@ -334,13 +334,13 @@ describe('useWaitlist', () => {
     expect(waitlist.linkChecked.value).toBe(true)
     expect(waitlist.step.value).toBe('join')
     expect(window.location.hash).toBe('#entry.signature')
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     waitlist.status('entry.signature')
     expect(window.sessionStorage.getItem('nuxt-backend:waitlist')).toBeNull()
   })
 
   it('builds the link a waiting person shares: the page it runs on, or the one asked for, with their code', async () => {
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     const here = inSetup(() => useWaitlist())
     expect(here.shareLink.value).toBeNull()
     here.status('entry.signature')
@@ -351,13 +351,13 @@ describe('useWaitlist', () => {
     await nextTick()
     expect(elsewhere.shareLink.value).toBe(`${window.location.origin}/launch?from=post&ref=ABCD2345`)
     // Admitted, there is nothing left to share.
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), { ...VIEW, status: 'admitted' })
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), { ...VIEW, status: 'admitted' })
     await nextTick()
     expect(here.shareLink.value).toBeNull()
   })
 
   it('builds the same share link on the server as in the browser, so it hydrates unchanged', async () => {
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     const shared = (request: typeof serverRequest.current) => {
       serverRequest.current = request
       const waitlist = inSetup(() => useWaitlist())
@@ -518,7 +518,7 @@ describe('<WaitlistForm>', () => {
 
 describe('the /waitlist page', () => {
   it('reads a place from the link\'s token, takes the token off the address for the tab to keep, and offers a link to share', async () => {
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     window.location.hash = '#entry.signature'
     const wrapper = render(WaitlistStatus)
     await flushPromises()
@@ -538,7 +538,7 @@ describe('the /waitlist page', () => {
 
   it('shows the day a person joined, their friends\' credit and the next wave where rank is private, never a place or a count', async () => {
     const day = 24 * 60 * 60 * 1000
-    answers.set(key('waitlist:waitlistStatus', { token: 'private.signature' }), { ...VIEW, position: null, total: 0, cap: null, credit: 21 * day, perFriend: 7 * day, wave: { opensAt: Date.UTC(2026, 11, 15), included: false, friendsShort: 2 } })
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'private.signature' }), { ...VIEW, position: null, total: 0, cap: null, credit: 21 * day, perFriend: 7 * day, wave: { opensAt: Date.UTC(2026, 11, 15), included: false, friendsShort: 2 } })
     window.location.hash = '#private.signature'
     const wrapper = render(WaitlistStatus)
     await flushPromises()
@@ -560,7 +560,7 @@ describe('the /waitlist page', () => {
   it('shows a credit of less than a day in hours or minutes', async () => {
     const hour = 60 * 60 * 1000
     for (const [credit, line] of [[5 * hour, 'Your friends moved you 5 hours up the line.'], [30 * 60 * 1000, 'Your friends moved you 30 minutes up the line.']] as const) {
-      answers.set(key('waitlist:waitlistStatus', { token: 'private.signature' }), { ...VIEW, position: null, total: 0, cap: null, credit, perFriend: hour, wave: null })
+      answers.set(key('waitlist:getWaitlistStatus', { token: 'private.signature' }), { ...VIEW, position: null, total: 0, cap: null, credit, perFriend: hour, wave: null })
       window.location.hash = '#private.signature'
       const wrapper = render(WaitlistStatus)
       await flushPromises()
@@ -570,7 +570,7 @@ describe('the /waitlist page', () => {
   })
 
   it('says a link that names nobody does not work', async () => {
-    answers.set(key('waitlist:waitlistStatus', { token: 'forged.signature' }), null)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'forged.signature' }), null)
     window.location.hash = '#forged.signature'
     const wrapper = render(WaitlistStatus)
     await flushPromises()
@@ -579,7 +579,7 @@ describe('the /waitlist page', () => {
   })
 
   it('shows the way in for an admitted person', async () => {
-    answers.set(key('waitlist:waitlistStatus', { token: 'in.signature' }), { ...VIEW, status: 'admitted', position: null })
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'in.signature' }), { ...VIEW, status: 'admitted', position: null })
     window.location.hash = '#in.signature'
     const admitted = render(WaitlistStatus)
     await flushPromises()
@@ -589,7 +589,7 @@ describe('the /waitlist page', () => {
   })
 
   it('removes the entry on Leave and says so', async () => {
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     window.location.hash = '#entry.signature'
     const wrapper = render(WaitlistStatus)
     await flushPromises()
@@ -627,7 +627,7 @@ describe('the /waitlist page', () => {
     await flushPromises()
     expect(joinCall).toHaveBeenCalledWith(expect.objectContaining({ source: 'waitlist', ref: 'FRND2345' }))
     client.signIn.emailOtp.mockResolvedValueOnce(ticketRequired('early-access', { position: 48, total: 1204, token: 'entry.signature' }))
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     await wrapper.find('[data-waitlist="input-code"]').setValue('123456')
     await wrapper.find('[data-waitlist="verify"]').trigger('submit')
     await flushPromises()
@@ -643,7 +643,7 @@ describe('the /waitlist page', () => {
   })
 
   it('offers the join again under a link that does not work', async () => {
-    answers.set(key('waitlist:waitlistStatus', { token: 'forged.signature' }), null)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'forged.signature' }), null)
     window.location.hash = '#forged.signature'
     const wrapper = render(WaitlistStatus)
     await flushPromises()
@@ -658,7 +658,7 @@ describe('the /waitlist page', () => {
     expect(closed.find('[data-waitlist="status"]').text()).toBe('The waitlist is closed. Signing up takes an invite right now.')
     expect(closed.find('[data-waitlist="page-invite"]').attributes('href')).toBe('/invite')
     expect(closed.find('[data-waitlist="join"]').exists()).toBe(false)
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     window.location.hash = '#entry.signature'
     const held = render(WaitlistStatus)
     await flushPromises()
@@ -668,7 +668,7 @@ describe('the /waitlist page', () => {
 
   it('confirms a leave while invite only, and offers the invite page there, not a join', async () => {
     launch.value = 'invite-only'
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     window.location.hash = '#entry.signature'
     const wrapper = render(WaitlistStatus)
     await flushPromises()
@@ -681,7 +681,7 @@ describe('the /waitlist page', () => {
 
   it('has no line once the app is public, only the way to sign up, whatever the link', async () => {
     launch.value = 'public'
-    answers.set(key('waitlist:waitlistStatus', { token: 'entry.signature' }), VIEW)
+    answers.set(key('waitlist:getWaitlistStatus', { token: 'entry.signature' }), VIEW)
     window.location.hash = '#entry.signature'
     const wrapper = render(WaitlistStatus)
     await flushPromises()

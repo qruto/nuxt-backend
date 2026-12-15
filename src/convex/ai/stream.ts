@@ -1,8 +1,8 @@
 import { httpActionGeneric, type GenericActionCtx, type GenericDataModel } from 'convex/server'
 import { v, type PropertyValidators } from 'convex/values'
 import type { StreamId } from '@convex-dev/persistent-text-streaming'
-import type { SpendReservation } from '../billing/index.js'
-import type { Ai, MeteredStreamConfig, MeteredUsage } from './config.js'
+import type { Reservation } from '../billing/types/records.js'
+import type { Ai, MeteredStreamOptions, MeteredUsage } from './config.js'
 import type { AiContext } from './context.js'
 import type { AiMetering } from './metering.js'
 import { failedRun, type ModelCall } from './models.js'
@@ -24,7 +24,7 @@ export function createStreams(
     if (streamRegistry.has(definition.name)) {
       throw new Error(`[nuxt-backend] Duplicate ai.stream name '${definition.name}'.`)
     }
-    streamRegistry.set(definition.name, definition as unknown as MeteredStreamConfig<PropertyValidators, unknown>)
+    streamRegistry.set(definition.name, definition as unknown as MeteredStreamOptions<PropertyValidators, unknown>)
 
     // Starting one spends the caller's credits, so it is theirs alone: a visit is refused.
     const start = fn.action('stream.start', {
@@ -100,7 +100,7 @@ export function createStreams(
       return new Response('Stream already started', { status: 409, headers })
     }
 
-    const reservation: SpendReservation = {
+    const reservation: Reservation = {
       entityId: row.entityId,
       externalId: row.externalId,
       reserved: row.meterId !== undefined,
@@ -130,10 +130,10 @@ export function createStreams(
         await ctx.runMutation(requests.markSettled, { streamId })
       }
       catch (error) {
-        // `closeSpend` only throws when the provider event never landed, and
-        // it releases the reservation itself before rethrowing — so the stream
-        // genuinely consumed nothing and `markReleased` is the truth.
-        logBackend('error', 'ai.stream_spend_lost', 'Stream delivered but the spend never ingested — the reservation was released.', error)
+        // `closeSpend` only throws when the spend was not recorded, and it
+        // releases the reservation itself before rethrowing: the stream
+        // cost nothing, and `markReleased` is the truth.
+        logBackend('error', 'ai.stream_spend_lost', 'A stream was delivered but its spend could not be recorded; its reservation was released, so nobody was charged.', error)
         await ctx.runMutation(requests.markReleased, { streamId })
       }
     }

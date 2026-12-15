@@ -1,8 +1,10 @@
-import type { HttpRouter } from 'convex/server'
+import type { GenericActionCtx, GenericMutationCtx, HttpRouter } from 'convex/server'
 import { v } from 'convex/values'
 import { describe, expectTypeOf, test } from 'vitest'
 import type { AuthCreatedUser, AuthDeletedUser } from '../../src/convex/auth/types'
-import type { Backend, BackendHookCtx, BackendHooks, BackendOptions, PackagedApi, RegisteredDataModel } from 'nuxt-backend/server'
+import type { Backend, BackendHooks, BackendOptions } from 'nuxt-backend/server'
+import type { PackagedApi } from '../../src/convex/core/packaged-api'
+import type { RegisteredDataModel } from '../../src/convex/core/register'
 import { defineBackend } from 'nuxt-backend/server'
 import { forwardEnv } from 'nuxt-backend/app'
 import router from 'nuxt-backend/http'
@@ -52,8 +54,8 @@ describe('nuxt-backend/server', () => {
   })
 
   test('a hook takes the event\'s ctx and may return anything', () => {
-    expectTypeOf<Parameters<NonNullable<BackendHooks['user:created']>>>().toEqualTypeOf<[ctx: BackendHookCtx, user: AuthCreatedUser]>()
-    expectTypeOf<Parameters<NonNullable<BackendHooks['user:deleted']>>>().toEqualTypeOf<[ctx: BackendHookCtx, user: AuthDeletedUser]>()
+    expectTypeOf<Parameters<NonNullable<BackendHooks['user:created']>>>().toEqualTypeOf<[ctx: GenericMutationCtx<DataModel> | GenericActionCtx<DataModel>, user: AuthCreatedUser]>()
+    expectTypeOf<Parameters<NonNullable<BackendHooks['user:deleted']>>>().toEqualTypeOf<[ctx: GenericMutationCtx<DataModel> | GenericActionCtx<DataModel>, user: AuthDeletedUser]>()
     expectTypeOf<ReturnType<NonNullable<BackendHooks['user:created']>>>().toBeUnknown()
     // Expression-bodied, block-bodied, sync and async all fit.
     const hooks = {
@@ -87,7 +89,7 @@ describe('nuxt-backend/server', () => {
 
   test('every domain is on the instance, the optional ones included', () => {
     expectTypeOf(backend.billing.api.getPricing).toEqualTypeOf<PackagedApi['getPricing']>()
-    expectTypeOf(backend.ai.api).toHaveProperty('getCosts')
+    expectTypeOf(backend.ai.api).toHaveProperty('getAdminCosts')
     expectTypeOf(backend.referrals.api).toHaveProperty('runReferralSweep')
     expectTypeOf(backend.access.waitlist.api).toHaveProperty('joinWaitlist')
     expectTypeOf(backend.email.defineSequence).toBeFunction()

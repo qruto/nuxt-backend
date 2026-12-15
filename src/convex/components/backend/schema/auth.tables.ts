@@ -227,7 +227,7 @@ export const deviceTables = {
 
 /**
  * The call of the app's an erasure waits on: the function's name
- * (`backend:eraseAccountData`), and when it was scheduled. Convex keeps the
+ * (`backend:runErasure`), and when it was scheduled. Convex keeps the
  * name a call was scheduled under, and a call to a name the app no longer
  * deploys never runs: a row that names another function than today's, or
  * none, has lost its call (`erasures.lostDeletions`, `lostPlans`).

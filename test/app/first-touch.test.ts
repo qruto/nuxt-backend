@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useNuxtApp } from '#imports'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 
 // The growth funnel's first-touch plugin on the test's own Nuxt app, over
 // the backend mock: on an address with `utm_*` parameters, a signed-in
@@ -40,13 +40,13 @@ const TOUCH = { touch: { source: 'newsletter', campaign: 'launch' } }
 
 // The page remembers which campaigns it sent, by account, for as long as it is open: a new account per test.
 let account = 0
-let backend: BackendMock
+let backend: MockBackend
 let mounted: () => Promise<void>
 
 /** Install the plugin on the app, as Nuxt does at start, with the person `user` says signed in. */
-function start(user: Record<string, unknown> | null = {}, init: Parameters<typeof createBackendMock>[0] = {}): void {
+function start(user: Record<string, unknown> | null = {}, init: Parameters<typeof mockBackend>[0] = {}): void {
   router.hooks.length = 0
-  backend = createBackendMock({ ...init, ...(user ? { user: { id: `user-${++account}`, ...user } } : {}) })
+  backend = mockBackend({ ...init, ...(user ? { user: { id: `user-${++account}`, ...user } } : {}) })
   backend.stub(RECORD, () => ({ source: 'newsletter' }))
   const nuxtApp = useNuxtApp()
   const hooks: Array<() => void> = []

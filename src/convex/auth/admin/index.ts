@@ -4,17 +4,16 @@ import { DEFAULT_ADMIN_ROLES } from '../../core/constants.js'
 import { type Administrators, isAdministrator } from '../../core/policy.js'
 import { packagedBuilders } from '../../core/packaged.js'
 import { vAdminUserDetail, vAdminUserPage, vAdminWorkspaceDetail, vAdminWorkspacePage, vFunnelReport } from './validators.js'
-import type { FunnelReport } from '../../events/funnel.js'
+import type { AdminFunnel } from '../../events/funnel.js'
 import type { EventTrail } from '../../events/index.js'
 import type { Email } from '../../email/index.js'
 import { createReports, type ReportsApi, type ReportsOptions, type ReportsRateLimiter } from '../../ai/reports/index.js'
 import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
 
-export type { WebhookDeliveryRow, WebhookOutcome, WebhookReplay } from './webhooks.js'
-export type { WebhookService } from '../../core/webhook-guard.js'
-export type { FunnelBreakdownRow, FunnelCohort, FunnelDimension, FunnelReport, FunnelStep, PersonStep } from '../../events/funnel.js'
+export type { WebhookDelivery, WebhookReplay } from './webhooks.js'
+export type { AdminFunnel, FunnelStep } from '../../events/funnel.js'
 
-export type { AppealView, DescribedSubject, ReportAppeal, ReportedSubject, ReportNotice, ReportReason, ReportsApi, ReportsConsole, ReportsOptions, ReportSubject } from '../../ai/reports/index.js'
+export type { Appeal, ReportReason, ReportsApi, AdminReports, ReportsOptions } from '../../ai/reports/index.js'
 
 /**
  * How long an administrator's visit of an account lasts at most, in
@@ -161,16 +160,16 @@ export interface AdminApi {
    * contains it, in lower case. Refused (`forbidden`) to anyone who is
    * not an administrator.
    */
-  listUsers: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminUserPage>>
+  listAdminUsers: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminUserPage>>
   /** One account with its workspaces and device sessions, `null` for an account that does not exist. Refused (`forbidden`) to anyone who is not an administrator. */
-  getUser: RegisteredQuery<'public', { userId: string }, Promise<AdminUserDetail | null>>
+  getAdminUser: RegisteredQuery<'public', { userId: string }, Promise<AdminUserDetail | null>>
   /**
    * A page of workspaces, newest first; `search` keeps those whose name
    * contains it, as typed. Refused (`forbidden`) to anyone who is not an administrator.
    */
-  listWorkspaces: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminWorkspacePage>>
+  listAdminWorkspaces: RegisteredQuery<'public', { search?: string, paginationOpts: PaginationArgs }, Promise<AdminWorkspacePage>>
   /** One workspace with its members and open invitations, `null` for a workspace that does not exist. Refused (`forbidden`) to anyone who is not an administrator. */
-  getWorkspace: RegisteredQuery<'public', { workspaceId: string }, Promise<AdminWorkspaceDetail | null>>
+  getAdminWorkspace: RegisteredQuery<'public', { workspaceId: string }, Promise<AdminWorkspaceDetail | null>>
   /**
    * The growth funnel over the last `weeks` (1 to 26) up to the week
    * `until` falls in (default: the newest week anything was counted in):
@@ -180,7 +179,7 @@ export interface AdminApi {
    * from the event path. Refused as `forbidden` (`admin_only`) for anyone
    * who is not an administrator, and (`impersonating`) during a visit.
    */
-  getFunnel: RegisteredQuery<'public', { weeks: number, until?: number }, Promise<FunnelReport>>
+  getAdminFunnel: RegisteredQuery<'public', { weeks: number, until?: number }, Promise<AdminFunnel>>
 }
 
 /** The admin console's server half: `backend.admin`, from the `admin` key of `defineBackend`. */
@@ -407,7 +406,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     return { rows: result.page as T[], more: !result.isDone }
   }
 
-  const listUsers = fn.query('listUsers', {
+  const listAdminUsers = fn.query('listAdminUsers', {
     policy: { access: 'admin' },
     args: { search: v.optional(v.string()), paginationOpts: paginationOptsValidator },
     returns: vAdminUserPage,
@@ -423,7 +422,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     },
   })
 
-  const getUser = fn.query('getUser', {
+  const getAdminUser = fn.query('getAdminUser', {
     policy: { access: 'admin' },
     args: { userId: v.string() },
     returns: v.union(vAdminUserDetail, v.null()),
@@ -453,7 +452,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     },
   })
 
-  const listWorkspaces = fn.query('listWorkspaces', {
+  const listAdminWorkspaces = fn.query('listAdminWorkspaces', {
     policy: { access: 'admin' },
     args: { search: v.optional(v.string()), paginationOpts: paginationOptsValidator },
     returns: vAdminWorkspacePage,
@@ -469,7 +468,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     },
   })
 
-  const getWorkspace = fn.query('getWorkspace', {
+  const getAdminWorkspace = fn.query('getAdminWorkspace', {
     policy: { access: 'admin' },
     args: { workspaceId: v.string() },
     returns: v.union(vAdminWorkspaceDetail, v.null()),
@@ -499,14 +498,14 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     },
   })
 
-  const funnelReport = (components.backend as { funnel: { report: FunctionReference<'query', 'internal', { weeks: number, until?: number }, FunnelReport> } }).funnel.report
+  const funnelReport = (components.backend as { funnel: { report: FunctionReference<'query', 'internal', { weeks: number, until?: number }, AdminFunnel> } }).funnel.report
 
   // Counted inside the deployment; the window comes from the caller, so the read stays a pure function of the data.
-  const getFunnel = fn.query('getFunnel', {
+  const getAdminFunnel = fn.query('getAdminFunnel', {
     policy: { access: 'admin' },
     args: { weeks: v.number(), until: v.optional(v.number()) },
     returns: vFunnelReport,
-    handler: async (ctx, { weeks, until }): Promise<FunnelReport> => {
+    handler: async (ctx, { weeks, until }): Promise<AdminFunnel> => {
       return ctx.runQuery(funnelReport, { weeks, ...(until === undefined ? {} : { until }) })
     },
   })
@@ -516,7 +515,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
     : undefined
 
   return {
-    api: { listUsers, getUser, listWorkspaces, getWorkspace, getFunnel, ...reports } as AdminApi,
+    api: { listAdminUsers, getAdminUser, listAdminWorkspaces, getAdminWorkspace, getAdminFunnel, ...reports } as AdminApi,
     adminRoles,
     adminUserIds: administrators.userIds,
   }

@@ -1,6 +1,7 @@
 import { componentsGeneric } from 'convex/server'
 import { describe, expect, it } from 'vitest'
-import { setupBilling, setupReferrals } from 'nuxt-backend/billing'
+import { setupBilling } from '#hub/billing'
+import { setupReferrals } from '#hub/referrals'
 import { setupEmail } from '#hub/email'
 import { codeFromInput, DEFAULT_REFERRAL_HOLD_MS, mailboxOf, MIN_REFERRAL_HOLD_MS, monthKey, newShareCode, normalizeShareCode } from '../../src/convex/billing/referrals/rules'
 
@@ -14,9 +15,9 @@ const billing = setupBilling(components as never, { email: setupEmail(components
 const termsOf = (options: Omit<Parameters<typeof setupReferrals>[1], 'billing'>) => setupReferrals(components as never, { billing, ...options }).terms
 
 describe('setupReferrals', () => {
-  it('refuses anything but the app\'s setupBilling instance', () => {
+  it('refuses anything but the backend\'s own billing', () => {
     for (const given of [undefined, {}, { api: billing.api }]) {
-      expect(() => setupReferrals(components as never, { billing: given as never })).toThrow(/`billing` is not a setupBilling instance/)
+      expect(() => setupReferrals(components as never, { billing: given as never })).toThrow(/paid through the backend's own billing, and was given none/)
     }
   })
 
@@ -59,7 +60,7 @@ describe('setupReferrals', () => {
   it('refuses a referrer reward with a billing setup that resolves its own entities, which hides where the reward would land', () => {
     const own = setupBilling(components as never, { email: setupEmail(components as never), resolveEntity: async () => null })
     for (const referrer of [{ pack: 'credits-100' }, { months: 1 }]) {
-      expect(() => setupReferrals(components as never, { billing: own, rewards: { referrer } })).toThrow(/setupReferrals: rewards\.referrer .*setupBilling's `resolveEntity`.* Drop `resolveEntity`.* or `rewards\.referrer`/)
+      expect(() => setupReferrals(components as never, { billing: own, rewards: { referrer } })).toThrow(/referrals\.rewards\.referrer .*`billing\.resolveEntity` .*Drop one of the two from defineBackend/)
     }
     // The person referred has theirs at checkout, from their own billing: it is kept.
     expect(setupReferrals(components as never, { billing: own, rewards: { referred: { trialDays: 7 } } }).terms.rewards).toEqual({ referred: { trialDays: 7 } })

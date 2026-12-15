@@ -2,7 +2,6 @@ import { getAuthConfigProvider } from '@convex-dev/better-auth/auth-config'
 import type { AuthConfig } from 'convex/server'
 import { type BackendPaths, resolveBackendPaths } from './core/paths.js'
 
-export type { BackendPaths } from './core/paths.js'
 
 /** Where the backend's tokens come from. */
 export interface AuthConfigOptions {

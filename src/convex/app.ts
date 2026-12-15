@@ -1,6 +1,6 @@
 import type { EnvDefinition } from 'convex/server'
 import { v } from 'convex/values'
-import { type BackendEnvironment, parseBackendEnvironment } from './core/environment.js'
+import { parseBackendEnvironment, type Stage } from './core/environment.js'
 import { FORWARDED_ENV } from './core/forwarded-env.js'
 
 // This module imports NOTHING from any `convex.config` — no component
@@ -83,12 +83,12 @@ import { FORWARDED_ENV } from './core/forwarded-env.js'
  * providers behind the general capability (auth, email, billing, protection).
  *
  * The scaffolded `convex.config.ts` declares these with
- * `defineApp({ env: backendEnv })` and forwards the `EMAIL_*`,
+ * `defineApp({ env })` and forwards the `EMAIL_*`,
  * `BACKEND_ENVIRONMENT` and `MONITORING_DSN` refs to the `backend` component.
  * Extend the set for your own vars (the env proxy throws on undeclared ones):
- * `defineApp({ env: { ...backendEnv, MY_VAR: v.optional(v.string()) } })`.
+ * `defineApp({ env: { ...env, MY_VAR: v.optional(v.string()) } })`.
  */
-export const backendEnv = {
+export const env = {
   // Auth — required.
   AUTH_SECRET: v.string(),
   SITE_URL: v.string(),
@@ -128,10 +128,7 @@ export const backendEnv = {
   MONITORING_DSN: v.optional(v.string()),
 } satisfies EnvDefinition
 
-/** The env declaration the scaffolded `convex.config.ts` passes to `defineApp`. */
-export type BackendEnv = typeof backendEnv
-
-export type { BackendEnvironment } from './core/environment.js'
+export type { Stage } from './core/environment.js'
 
 /**
  * The kind of deployment your functions run on, as its `BACKEND_ENVIRONMENT`
@@ -143,33 +140,21 @@ export type { BackendEnvironment } from './core/environment.js'
  *
  * @example
  * ```ts [backend/strips.ts]
- * import { backendEnvironment } from 'nuxt-backend/app'
+ * import { stage } from 'nuxt-backend/app'
  *
  * // A public demo draws from canned ideas only.
- * const demo = backendEnvironment() === 'sandbox'
+ * const demo = stage() === 'sandbox'
  * ```
  */
-export function backendEnvironment(): BackendEnvironment | undefined {
+export function stage(): Stage | undefined {
   return parseBackendEnvironment((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.BACKEND_ENVIRONMENT)
 }
-
-/**
- * {@link backendEnv} by the name the managed `convex.config.ts` of an app
- * `defineBackend` wires imports it under: `defineApp({ env })`.
- */
-export const env = backendEnv
-
-/**
- * {@link backendEnvironment} by the name the managed `convex.config.ts`
- * reads the deployment's stage under.
- */
-export const stage = backendEnvironment
 
 /**
  * The variables the `backend` component declares for itself
  * (components/backend/convex.config.ts), each as the app hands it over.
  */
-export interface ForwardedEnv<Ref = unknown> {
+interface ForwardedEnv<Ref = unknown> {
   BACKEND_ENVIRONMENT: Ref
   EMAIL_API_KEY: Ref
   EMAIL_FROM: Ref

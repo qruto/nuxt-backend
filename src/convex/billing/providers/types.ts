@@ -19,8 +19,8 @@ export type ProviderEnvironment = 'sandbox' | 'production'
  *
  * @experimental
  */
-export class ProviderUnsupportedError extends Error {
-  override readonly name = 'ProviderUnsupportedError'
+export class BillingUnsupportedError extends Error {
+  override readonly name = 'BillingUnsupportedError'
   readonly provider: BillingProviderName
   readonly operation: string
   constructor(provider: BillingProviderName, operation: string, hint: string) {
@@ -37,8 +37,8 @@ export class ProviderUnsupportedError extends Error {
  *
  * @experimental
  */
-export class ProviderHttpError extends Error {
-  override readonly name = 'ProviderHttpError'
+export class BillingHttpError extends Error {
+  override readonly name = 'BillingHttpError'
   readonly provider: BillingProviderName
   readonly operation: string
   readonly statusCode: number
@@ -67,12 +67,12 @@ export class ProviderHttpError extends Error {
 /**
  * A provider's successful answer the adapter cannot use: a body that is
  * not JSON, an object with a field missing or a status the package has no
- * word for, a URL that is not a plain `https:` one. A `ProviderHttpError`
+ * word for, a URL that is not a plain `https:` one. A `BillingHttpError`
  * with the answer's status and the code `unreadable_answer`, never
  * retryable; nothing of the body is kept. `objectId` names the object when
  * the answer was read that far, so a listing that fails says on which.
  */
-export class ProviderAnswerError extends ProviderHttpError {
+export class ProviderAnswerError extends BillingHttpError {
   readonly objectId: string | undefined
   constructor(provider: BillingProviderName, operation: string, statusCode = 200, objectId?: string) {
     super(provider, operation, statusCode, 'unreadable_answer')

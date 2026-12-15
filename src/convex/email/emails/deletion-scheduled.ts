@@ -1,8 +1,8 @@
-import type { DeletionScheduledEmailData, EmailMessage, EmailRenderContext } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { linkBlocks } from '../helpers.js'
 
 /** The `deletionScheduled` email: the account is deleted on this date unless it is kept, and the link that keeps it with no sign-in. */
-export function deletionScheduled({ email, deletesAt, keepUrl }: DeletionScheduledEmailData, context: EmailRenderContext): EmailMessage {
+export function deletionScheduled({ email, deletesAt, keepUrl }: EmailData<'deletionScheduled'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const date = new Intl.DateTimeFormat(context.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(deletesAt)
   const intro = t('email.deletionScheduled.intro', { date })

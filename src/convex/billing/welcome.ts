@@ -1,6 +1,6 @@
 import { PENDING_CREDIT_TTL_MS } from '../core/constants.js'
 import { backendEnvironment, isSandboxAddress } from '../core/delivery.js'
-import { type BackendEnvironment, isLive } from '../core/environment.js'
+import { type Stage, isLive } from '../core/environment.js'
 import { getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { sha256Hex } from '../core/tokens.js'
@@ -32,7 +32,7 @@ import type { RunWriteCtx } from './types/base.js'
  * its own, as the playground's identities and a test's are, where the rule
  * would make them all one. Production keeps the rule for them too.
  */
-export function trialAddress(email: string, environment: BackendEnvironment | undefined = backendEnvironment()): string {
+export function trialAddress(email: string, environment: Stage | undefined = backendEnvironment()): string {
   const address = email.trim().toLowerCase()
   if (!isLive(environment) && isSandboxAddress(address)) return address
   const [local = '', domain = ''] = address.split('@')
@@ -42,12 +42,12 @@ export function trialAddress(email: string, environment: BackendEnvironment | un
 /** How long after the grant its balance is read back: past the window the cache keeps the credit in, by half a minute. */
 const WELCOME_CHECK_DELAY_MS = PENDING_CREDIT_TTL_MS + 30_000
 
-/** The provider event key of an entity's welcome credits: one per entity, ever. */
+/** The credit ledger's key of an entity's welcome credits: one per entity, ever. */
 export function welcomeKey(entityId: string): string {
   return `welcome:${entityId}`
 }
 
-/** The welcome credits of one `setupBilling` call: claimed per person, queued after the first start, granted on the workpool. */
+/** The welcome credits of one billing instance: claimed per person, queued after the first start, granted on the workpool. */
 export function createWelcomeCredits(
   { catalogIds, entityDeleting, cache }: Pick<BillingContext, 'catalogIds' | 'entityDeleting' | 'cache'>,
   { refund }: Pick<BillingCredits, 'refund'>,

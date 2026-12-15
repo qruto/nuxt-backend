@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, onMounted, ref, type Ref, shallowRef, watch } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { ClaimRefusal, ReferralCodeView, ReferralConsole, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
+import type { ClaimRefusal, ReferralCode, AdminReferrals, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
 import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -12,16 +12,16 @@ import { usePageOrigin } from '../../core/utils/page-origin'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 
-export type { ClaimRefusal, ReferralCodeView, ReferralConsole, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
+export type { ClaimRefusal, ReferralCode, AdminReferrals, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
 
 /** The referral program's functions, which `backend/backend.ts` deploys once `defineBackend` has the `referrals` key. */
 export interface ReferralsApiRefs {
-  getReferralCode?: FunctionReference<'mutation', 'public', Record<string, never>, ReferralCodeView>
+  ensureReferralCode?: FunctionReference<'mutation', 'public', Record<string, never>, ReferralCode>
   getReferrals?: FunctionReference<'query', 'public', Record<string, never>, ReferralsView | null>
   claimReferral?: FunctionReference<'mutation', 'public', { code: string, fromSignIn?: boolean }, { claimed: true } | { claimed: false, reason: ClaimRefusal }>
   getReferralPreview?: FunctionReference<'query', 'public', { code: string }, ReferralPreview | null>
   setReferralSharing?: FunctionReference<'mutation', 'public', { share: boolean }, null>
-  getAdminReferrals?: FunctionReference<'query', 'public', { referrerId?: string }, ReferralConsole>
+  getAdminReferrals?: FunctionReference<'query', 'public', { referrerId?: string }, AdminReferrals>
   resolveReferral?: FunctionReference<'mutation', 'public', { id: string, resolution: 'release' | 'void' }, { resolved: boolean }>
 }
 
@@ -93,7 +93,7 @@ export function useReferrals(options: UseReferralsOptions = {}): UseReferralsRet
   const { t } = useLabels('referral')
   const landing = usePagePath('referral')
 
-  const runCode = api.getReferralCode ? useMutation(api.getReferralCode) : null
+  const runCode = api.ensureReferralCode ? useMutation(api.ensureReferralCode) : null
   const runSharing = api.setReferralSharing ? useMutation(api.setReferralSharing) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

@@ -30,7 +30,7 @@ export const access = setupAccess(components, {
 })
 
 // The reads behind useAccessPhase and useInvite, and the Access tab.
-export const { getAccessPhase, checkInvite, getAccessConsole, setAccessPhase, createInvite, revokeInvite, admitEmails } = access.api
+export const { getAccessPhase, checkInvite, getAdminAccess, setAccessPhase, createInvite, revokeInvite, admitEmails } = access.api
 ```
 
 Pass it to `setupAuth`, as you pass `audit` and `account`:
@@ -152,12 +152,12 @@ A closed beta gated with your own [`canSignIn`](/docs/build/auth/sign-in/hooks#g
 A new deployment starts on its first phase:
 
 ```ts [backend/access.test.ts]
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { expect, test } from 'vitest'
 import { api } from './_generated/api'
 import schema from './schema'
 
-const testApp = defineBackendTestApp(schema, import.meta.glob('./**/*.ts'))
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
 
 test('a new deployment opens in early access', async () => {
   const ada = await asUser(testApp(), { email: 'ada@panels.example' })

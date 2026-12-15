@@ -17,7 +17,7 @@ import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect
 import { resyncReads } from './pipeline/deliver.js'
 import { handleBillingDelivery, readAndApply } from './pipeline/route.js'
 import type { Order, Refund, ProviderSubscription } from './providers/records.js'
-import { ProviderHttpError } from './providers/types.js'
+import { BillingHttpError } from './providers/types.js'
 import type { RewardOrders } from './referral-orders.js'
 import type { BillingSubscription } from './reads.js'
 import type { RunWriteCtx } from './types/base.js'
@@ -299,7 +299,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     }
   }
 
-  /** The outbox runner (`billing:runBillingEffects`): one batch, then itself again while effects are due. */
+  /** The outbox runner (`backend:runBillingEffects`): one batch, then itself again while effects are due. */
   const runBillingEffects = fn.action('runBillingEffects', {
     policy: { access: 'internal' },
     args: {},
@@ -424,7 +424,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       order = await client.getOrder(paid)
     }
     catch (error) {
-      if (error instanceof ProviderHttpError && error.retryable) throw error
+      if (error instanceof BillingHttpError && error.retryable) throw error
       logBackend('warn', 'billing.return_unread', 'A completed checkout\'s order could not be read as paid (its payment may still be processing): the checkout stays open, and its order applies when its webhook arrives.', error)
       return false
     }

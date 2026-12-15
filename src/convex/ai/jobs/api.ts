@@ -6,11 +6,11 @@ import { logBackend } from '../../core/log.js'
 import { callerId } from '../../core/packaged.js'
 import { isAdministratorNow, requireAdministratorInPerson } from '../../core/policy.js'
 import { vAdminJobPage, vJobView, vQueueOverview } from '../validators.js'
-import { APP_OWNER, type JobQueueComponents, type DefineJobQueueOptions, type JobView, type AdminJobView, type QueueChange, type JobQueueApi, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine } from './queue.js'
+import { APP_OWNER, type JobQueueComponents, type JobQueueOptions, type Job, type AdminJob, type QueueChange, type JobQueueApi, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine } from './queue.js'
 import { createBilling } from './billing.js'
 import { createRun, type QueueRun } from './run.js'
 
-export type { JobTier, JobQueueComponents, GuestJobs, JobEnd, OnJobEnd, JobModelLimit, DefineJobQueueOptions, JobProgress, JobChargeOptions, JobContext, StepResult, JobDefinition, JobStepContext, StepJob, JobStepDefinition, JobView, JobRecord, CancelOptions, AdminJobView, QueueChange, JobQueueApi, EnqueueOptions, JobQueue } from './queue.js'
+export type { JobQueueComponents, JobEnd, OnJobEnd, JobQueueOptions, JobProgress, JobChargeOptions, JobContext, StepResult, JobDefinition, JobStepContext, JobStepDefinition, Job, CancelOptions, AdminJob, QueueChange, JobQueueApi, EnqueueOptions, JobQueue } from './queue.js'
 export { vJobEnd } from './queue.js'
 
 /**
@@ -36,7 +36,7 @@ export { vJobEnd } from './queue.js'
  * export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } = jobs.api
  * ```
  */
-export function defineJobQueue(components: JobQueueComponents, options: DefineJobQueueOptions): JobQueue {
+export function defineJobQueue(components: JobQueueComponents, options: JobQueueOptions): JobQueue {
   const core = createQueueCore(components, options)
   const { enqueue, countBudget, holdCredits } = joinLine(core)
   const { billStep, requireRefundableMeter, billJob } = createBilling(core)
@@ -83,7 +83,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
     job.userId === userId || (await callerEntity(ctx)) === job.owner || await isAdmin(ctx, 'getJob')
 
   /** A job as its readers see it: its standing while it waits, its provenance once done. */
-  const viewOf = async (ctx: ReadCtx, job: JobRow, canCancel: boolean): Promise<JobView> => {
+  const viewOf = async (ctx: ReadCtx, job: JobRow, canCancel: boolean): Promise<Job> => {
     const standing = job.status === 'queued'
       ? await ctx.runQuery(queue.standing, { jobId: job._id, policy, pausedAi: await paused(ctx, 'ai'), now: Date.now() })
       : null
@@ -98,7 +98,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
     policy: { access: 'user' },
     args: { jobId: v.string() },
     returns: v.union(vJobView, v.null()),
-    handler: async (ctx, { jobId }): Promise<JobView | null> => {
+    handler: async (ctx, { jobId }): Promise<Job | null> => {
       const identity = await ctx.auth.getUserIdentity()
       const job = identity ? await ctx.runQuery(queue.get, { jobId }) as JobRow | null : null
       if (!identity || !job || !await mayRead(ctx, job, identity.subject)) return null
@@ -255,12 +255,12 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
 }
 
 /** A job as `getJob` reads it: its standing while it waits, its result once done, its refusal once failed. */
-function jobViewOf(job: JobRow, standing: { waitingOn: string, position: number | null, estimatedWait?: number } | null, canCancel: boolean): JobView {
+function jobViewOf(job: JobRow, standing: { waitingOn: string, position: number | null, estimatedWait?: number } | null, canCancel: boolean): Job {
   return defined({
     id: job._id,
     kind: job.kind,
     status: job.status,
-    waitingOn: standing?.waitingOn as JobView['waitingOn'],
+    waitingOn: standing?.waitingOn as Job['waitingOn'],
     position: standing?.position,
     estimatedWait: standing?.estimatedWait,
     progress: job.progress,
@@ -276,7 +276,7 @@ function jobViewOf(job: JobRow, standing: { waitingOn: string, position: number 
 }
 
 /** A job as the admin console lists it. */
-function adminViewOf(job: JobRow): AdminJobView {
+function adminViewOf(job: JobRow): AdminJob {
   return defined({
     id: job._id,
     kind: job.kind,

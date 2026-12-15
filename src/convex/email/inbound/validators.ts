@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 
 // The return validators the Inbox tab's rows share: the component's rows
-// (`components/backend/inbound.ts`) and the app's `getInboxConsole`, which
+// (`components/backend/inbound.ts`) and the app's `getAdminInbox`, which
 // names the account where the component has its id.
 
 /** Where a contact message went. */

@@ -6,7 +6,7 @@ import { v } from 'convex/values'
 import { backendError } from '../core/errors.js'
 import { vAuthUser, vSignInAlert } from './validators.js'
 import { packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
-import type { AuthBuildOptions, AuthIntegrations, AuthSetupComponents, DeviceSession, SetupAuthOptions, SignInAlert } from './types.js'
+import type { AuthBuildOptions, AuthIntegrations, AuthSetupComponents, Session, SetupAuthOptions, SignInAlert } from './types.js'
 import { buildAuthOptions } from './better-auth-options.js'
 import { type BackendPaths, resolveBackendPaths } from '../core/paths.js'
 import { componentAdapterRefs, createAuthComponent, resolveIntegrations } from './component.js'
@@ -27,7 +27,6 @@ import { userSessions } from './sessions.js'
 export { APIError }
 
 /** The app's paths: the `paths` of the generated `config.generated.ts`. */
-export type { BackendPaths } from '../core/paths.js'
 
 /** The consent check an app's own `lastLoginMethod` passes as `beforeStoreCookie`. */
 export { storesLastSignInCookie } from './plugins.js'
@@ -37,29 +36,19 @@ export { storesLastSignInCookie } from './plugins.js'
 // declaration order; the rest of the implementation sits next to this file,
 // one responsibility per module.
 export type {
-  AuthMutationCtx,
-  AuthRateLimitName,
   AuthCreatedUser,
-  OnUserCreated,
   AuthDeletedUser,
-  OnUserDeleted,
-  CanSignInPurpose,
-  CanSignInInput,
-  CanSignInVerdict,
-  CanSignIn,
-  AdminPluginOptions,
   WorkspaceOptions,
   WorkspaceHook,
   WorkspaceHookWorkspace,
   WorkspaceCreatedEvent,
   WorkspaceMemberEvent,
-  WorkspaceInviteInput,
   SetupAuthOptions,
   AuthSetupComponents,
-  DeviceSession,
+  Session,
   SignInAlert,
 } from './types.js'
-/** One of the caller's device sessions (`DeviceSession`). */
+/** One of the caller's device sessions (`Session`). */
 const vDeviceSession = v.object({ id: v.string(), userAgent: v.union(v.string(), v.null()), createdAt: v.number(), updatedAt: v.number(), expiresAt: v.number(), current: v.boolean() })
 
 /** The app's paths the deployment links to and serves on (`BackendPaths`). */
@@ -159,7 +148,7 @@ function authApi<DM extends GenericDataModel>(
     policy: { access: 'user' },
     args: {},
     returns: v.union(v.array(vDeviceSession), v.null()),
-    handler: async (ctx): Promise<DeviceSession[] | null> => {
+    handler: async (ctx): Promise<Session[] | null> => {
       const identity = (await ctx.auth.getUserIdentity())!
       const sessionId = identitySessionId(identity)
       if (!sessionId) return null

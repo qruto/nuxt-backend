@@ -1,7 +1,7 @@
 import { computed, onMounted, ref, type ComputedRef, type Ref } from 'vue'
 import { navigateTo, useRoute, useRouter } from '#imports'
 import { MESSAGE_LENGTH } from '../../../convex/billing/gift-rules.js'
-import type { PricedGiftLength, PricedPack, PricedPlan } from '../../../convex/billing/types/records.js'
+import type { PricedGiftLength, Pack, Plan } from '../../../convex/billing/types/records.js'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { failureOf, type BackendError } from '../../core/utils/backend-error'
@@ -57,16 +57,16 @@ export interface UseGiftFormReturn {
   /** The kinds on sale: `pack` with a pack to give, `pass` with a giftable plan. */
   kinds: ComputedRef<GiftKind[]>
   /** The credit packs on sale, in catalog order. */
-  packs: ComputedRef<PricedPack[]>
+  packs: ComputedRef<Pack[]>
   /** The plans a pass can be bought for: paid, on sale, with gift lengths (`gift: { months }` in the catalog). */
-  plans: ComputedRef<PricedPlan[]>
+  plans: ComputedRef<Plan[]>
   /** The pack chosen, by key: the address's `?pack=`, else the first on sale. */
   pack: Ref<string>
   /** The plan chosen for a pass, by key: the address's `?plan=`, else the first giftable. */
   plan: Ref<string>
   /** The pass's length in months: the address's `?months=`, else the plan's first length. */
   months: Ref<number>
-  /** The lengths the chosen plan is gifted for, each at its live price: `PricedPlan.gift.lengths`. */
+  /** The lengths the chosen plan is gifted for, each at its live price: `Plan.gift.lengths`. */
   lengths: ComputedRef<PricedGiftLength[]>
   /** Who receives it. */
   recipientEmail: Ref<string>

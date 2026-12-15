@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, ref, toValue, type MaybeRefOrGetter } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { EmailLinkView } from '../../../convex/email/preferences/index'
+import type { EmailLink } from '../../../convex/email/preferences/index'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -10,7 +10,7 @@ import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-
 
 /** The link functions `backend/backend.ts` deploys. */
 export interface EmailLinkApiRefs {
-  getEmailLink?: FunctionReference<'query', 'public', { token?: string, confirm?: string }, EmailLinkView | null>
+  getEmailLink?: FunctionReference<'query', 'public', { token?: string, confirm?: string }, EmailLink | null>
   unsubscribeByLink?: FunctionReference<'mutation', 'public', { token: string, all?: boolean }, boolean>
   confirmEmailTopic?: FunctionReference<'mutation', 'public', { confirm: string }, 'confirmed' | 'nothing'>
 }
@@ -36,7 +36,7 @@ export interface UseEmailLinkOptions {
 export interface UseEmailLinkReturn {
   state: ComputedRef<EmailLinkState>
   /** What the link names. */
-  link: ComputedRef<EmailLinkView | null>
+  link: ComputedRef<EmailLink | null>
   /** The topic's name, or `''` for every topic. */
   topicName: ComputedRef<string>
   /** `true` until the link has been read. */

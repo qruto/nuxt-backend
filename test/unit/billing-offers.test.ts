@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { getBackendError } from '#hub/errors'
 import { createCatalogDiscounts, offerOf, promotionOf } from '../../src/convex/billing/discounts'
 import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
-import type { BillingCatalogDiscount } from '#hub/billing-records'
+import type { Discount } from '#hub/billing-records'
 
 // What a promotion takes off a price, which provider refusals are a
 // discount's, what a pricing page may show of a promotion, how a checkout
@@ -10,8 +10,8 @@ import type { BillingCatalogDiscount } from '#hub/billing-records'
 // prices with no figure, a year that saves nothing, credits on a meter the
 // catalog does not name, and a deployment with no catalog yet.
 
-const percent = (percentOff: number): BillingCatalogDiscount => ({ id: 'd_pct', name: 'Percent', percentOff, duration: 'once', productIds: ['prod_pro'] })
-const flat = (amountOff: Record<string, number>): BillingCatalogDiscount => ({ id: 'd_flat', name: 'Flat', amountOff, duration: 'once', productIds: ['prod_pack'] })
+const percent = (percentOff: number): Discount => ({ id: 'd_pct', name: 'Percent', percentOff, duration: 'once', productIds: ['prod_pro'] })
+const flat = (amountOff: Record<string, number>): Discount => ({ id: 'd_flat', name: 'Flat', amountOff, duration: 'once', productIds: ['prod_pack'] })
 
 describe('offerOf', () => {
   it('takes a percentage off, rounded to the cent', () => {

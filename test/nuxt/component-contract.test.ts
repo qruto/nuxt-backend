@@ -3,7 +3,7 @@ import { computed, h, nextTick, reactive, ref, watch, type Component } from 'vue
 import { config as testUtils, flushPromises, mount, RouterLinkStub, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import type { StorageId, UploadQueueItem, UseUploadQueueOptions } from 'nuxt-convex-module/client'
-import type { PricedPack, PricedPlan, PricedPromotion } from '#hub/billing-records'
+import type { Pack, Plan, PricedPromotion } from '#hub/billing-records'
 import { COMPONENT_CONTRACT, type ContractState, type ContractedComponent } from './component-contract'
 import { backendError } from '#hub/errors'
 
@@ -43,11 +43,11 @@ const forbidden: Failure = { code: 'forbidden', data: { reason: 'admin_only' }, 
 const never = () => new Promise<never>(() => {})
 
 const price = (productId: string, amount: number, interval: 'month' | 'year') => ({ productId, amount, currency: 'eur', monthly: interval === 'year' ? amount / 12 : amount })
-const PLANS: PricedPlan[] = [
+const PLANS: Plan[] = [
   { key: 'starter', name: 'Starter', description: null, retired: false, features: [], featureKeys: [], quotas: { projects: 3 }, prices: { month: price('prod_starter', 500, 'month') } },
   { key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: ['reports'], quotas: { projects: 'unlimited' }, prices: { month: price('prod_pro', 900, 'month'), year: { ...price('prod_pro_year', 9000, 'year'), savings: 16 } } },
 ]
-const PACKS: PricedPack[] = [
+const PACKS: Pack[] = [
   { key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { units: 100, rollover: true }, perCredit: 5, isBestValue: false },
   { key: 'credits500', productId: 'prod_pack_500', name: '500 credits', description: null, amount: 2000, currency: 'eur', credits: { units: 500, rollover: true }, perCredit: 4, lessPerCredit: 20, isBestValue: true },
 ]
@@ -62,8 +62,8 @@ const world = {
   authed: ref(true),
   authLoading: ref(false),
   role: ref('admin'),
-  plans: ref<PricedPlan[] | undefined>(PLANS),
-  packs: ref<PricedPack[] | undefined>(PACKS),
+  plans: ref<Plan[] | undefined>(PLANS),
+  packs: ref<Pack[] | undefined>(PACKS),
   pricingError: ref<Failure | null>(null),
   // The currencies the catalog prices in: two make the currency switch.
   currencies: ref<string[]>(['usd']),

@@ -48,7 +48,7 @@ Make the first four anew for each provider. A trial is given once per person, an
 | admin, one for the whole run | refunds, the webhook log |
 
 1. Open `<origin>/login` and sign in with `delivered+<label>@resend.dev`. The label is 16 or more lowercase letters and digits, random: whoever knows it can read the codes.
-2. Read the code: `pnpm cli email inbox <address> --json`, field `code`.
+2. Read the code: `pnpm cli email inbox <address> --json`, field `data.code`.
 3. Give the admin the role, after the first sign-in: `npx convex run backend:setUserRole '{"email":"<address>","role":"admin"}'`. If your permissions refuse `convex run`, hand this line to the person.
 
 Keep each person in a browser session of their own (`agent-browser --session <person>`).

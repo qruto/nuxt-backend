@@ -3,8 +3,8 @@ import { computed, type ComputedRef, inject, ref } from 'vue'
 import { ConvexAuthStateKey, useAction, useMutation } from 'nuxt-convex-module/client'
 import type {
   AnnouncementRow,
-  AnnouncementsConsole,
-  LiveAnnouncement,
+  AdminAnnouncements,
+  Announcement,
   PublishAnnouncementInput,
 } from '../../../convex/email/announcements/index'
 import { useActions } from '../../core/utils/actions'
@@ -18,16 +18,16 @@ import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace
 export type {
   AnnouncementAudience,
   AnnouncementRow,
-  AnnouncementsConsole,
-  LiveAnnouncement,
+  AdminAnnouncements,
+  Announcement,
   PublishAnnouncementInput,
 } from '../../../convex/email/announcements/index'
 
 /** The announcement functions `backend/backend.ts` deploys. */
 export interface AnnouncementsApiRefs {
-  getAnnouncements?: FunctionReference<'query', 'public', Record<string, never>, LiveAnnouncement[]>
+  listAnnouncements?: FunctionReference<'query', 'public', Record<string, never>, Announcement[]>
   dismissAnnouncement?: FunctionReference<'mutation', 'public', { id: string }, null>
-  getAnnouncementsConsole?: FunctionReference<'query', 'public', Record<string, never>, AnnouncementsConsole>
+  getAdminAnnouncements?: FunctionReference<'query', 'public', Record<string, never>, AdminAnnouncements>
   publishAnnouncement?: FunctionReference<'mutation', 'public', PublishAnnouncementInput, { id: string }>
   endAnnouncement?: FunctionReference<'mutation', 'public', { id: string }, { ended: boolean }>
   previewAnnouncement?: FunctionReference<'mutation', 'public', { id: string }, { emailId: string | null }>
@@ -42,7 +42,7 @@ export interface UseAnnouncementsOptions {
 
 export interface UseAnnouncementsReturn {
   /** The announcements the person sees now, the newest first, live: `[]` signed out, while they load, and while the app's api is not generated. */
-  announcements: ComputedRef<LiveAnnouncement[]>
+  announcements: ComputedRef<Announcement[]>
   /** `true` while a dismissal is saved. */
   isPending: ComputedRef<boolean>
   /** Why the last dismissal failed, else `null`. */
@@ -50,7 +50,7 @@ export interface UseAnnouncementsReturn {
   /** Dismiss one announcement: it goes at once, and stays dismissed for the person. Rejects on failure. */
   dismiss: (id: string) => Promise<void>
   /** Where an announcement's link goes: its path on the app, or its `https:` URL; and whether it leaves the app. */
-  linkOf: (announcement: LiveAnnouncement) => { href: string, external: boolean } | null
+  linkOf: (announcement: Announcement) => { href: string, external: boolean } | null
 }
 
 /**
@@ -76,7 +76,7 @@ export function useAnnouncements(options: UseAnnouncementsOptions = {}): UseAnno
   const api = options.api ?? useApiNamespace<AnnouncementsApiRefs>('email') ?? {}
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
-  const read = useLiveQuery(api.getAnnouncements, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.listAnnouncements, () => (signedOut.value ? 'skip' : {}))
   const runDismiss = api.dismissAnnouncement ? useMutation(api.dismissAnnouncement) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
@@ -118,7 +118,7 @@ export interface UseAdminAnnouncementsOptions {
 
 export interface UseAdminAnnouncementsReturn {
   /** The Announcements tab's data, live. `null` for a caller who is no administrator, `undefined` while it is read. */
-  console: ComputedRef<AnnouncementsConsole | null | undefined>
+  console: ComputedRef<AdminAnnouncements | null | undefined>
   /** The announcements, newest first. */
   announcements: ComputedRef<AnnouncementRow[]>
   isLoading: ComputedRef<boolean>
@@ -152,7 +152,7 @@ export function useAdminAnnouncements(options: UseAdminAnnouncementsOptions = {}
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getAnnouncementsConsole, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.getAdminAnnouncements, () => (signedOut.value ? 'skip' : {}))
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const missing = (name: string): never => {

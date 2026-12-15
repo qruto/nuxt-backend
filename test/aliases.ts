@@ -36,6 +36,8 @@ export const HUBS = {
   '#hub/labels': 'src/convex/labels/index.ts',
   '#hub/component-schema': 'src/convex/components/backend/schema.ts',
   '#hub/component-api': 'src/convex/components/backend/_generated/api.ts',
+  '#hub/billing': 'src/convex/billing/index.ts',
+  '#hub/referrals': 'src/convex/billing/referrals/index.ts',
   '#hub/billing-records': 'src/convex/billing/types/records.ts',
   '#hub/billing-sync': 'src/cli/billing/sync.ts',
   '#hub/convex-cli': 'src/convex-cli.ts',
@@ -61,6 +63,7 @@ export const HUBS = {
   '#hub/workflows': 'src/convex/data/workflows.ts',
   // The builders as the built package holds them, for a suite that shares the build the scaffold's backends run.
   '#hub/built-functions': 'dist/convex/core/functions.js',
+  '#hub/built-billing': 'dist/convex/billing/index.js',
 } as const satisfies Record<`#hub/${string}`, string>
 
 type ExportTarget = string | { types?: string, import?: string, default?: string }

@@ -6,13 +6,13 @@ import { adapterBillingFindings, adapterIdFindings, adapterProductKeys, adapterP
 import { productionBillingLaunch } from '../../src/cli/billing/launch'
 import { runDoctorChecks } from '../../src/diagnostics/engine'
 import { billingCatalogFindings } from '../../src/diagnostics/checks/billing'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 
 // Doctor on Stripe, Dodo and Creem: the catalog against billing.generated.ts,
 // the key against the environment billed, and the catalog's promotions,
 // which are Polar's.
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   currency: 'usd',
   meters: { credits: {} },
   plans: {
@@ -123,14 +123,14 @@ describe('billing-adapter-token and billing-adapter-promotions', () => {
   })
 
   it('warns at a meter nothing funds, as on Polar', async () => {
-    const funded: BillingCatalog = { ...CATALOG, meters: { credits: {}, minutes: {} } }
+    const funded: Catalog = { ...CATALOG, meters: { credits: {}, minutes: {} } }
     const meter = (await adapterBillingFindings(root, funded, {}, 'stripe', 'sandbox')).find(entry => entry.id === 'billing-meter-usage')
     expect(meter).toMatchObject({ status: 'warn' })
     expect(meter!.message).toMatch(/minutes/)
   })
 
   it('names the catalog\'s running promotions as Polar\'s', async () => {
-    const promoted: BillingCatalog = { ...CATALOG, discounts: { launch: { name: 'Launch', duration: 'once', code: 'LAUNCH', percentOff: 20, products: { plans: ['studio'] } }, old: { name: 'Old', duration: 'once', code: 'OLD', percentOff: 10, retired: true, products: { plans: ['studio'] } } } }
+    const promoted: Catalog = { ...CATALOG, discounts: { launch: { name: 'Launch', duration: 'once', code: 'LAUNCH', percentOff: 20, products: { plans: ['studio'] } }, old: { name: 'Old', duration: 'once', code: 'OLD', percentOff: 10, retired: true, products: { plans: ['studio'] } } } }
     const findings = await adapterBillingFindings(root, promoted, {}, 'stripe', 'sandbox')
     const promotions = findings.find(entry => entry.id === 'billing-adapter-promotions')
     expect(promotions).toMatchObject({ status: 'warn' })
@@ -139,7 +139,7 @@ describe('billing-adapter-token and billing-adapter-promotions', () => {
 
   it('names a plan still sold that prices usage past its credits, which nothing bills there', async () => {
     const usage = [{ meter: 'credits', unitAmount: 5 }]
-    const metered: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, studio: { ...CATALOG.plans!.studio!, usage }, legacy: { ...CATALOG.plans!.legacy!, usage } } }
+    const metered: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, studio: { ...CATALOG.plans!.studio!, usage }, legacy: { ...CATALOG.plans!.legacy!, usage } } }
     const found = (await adapterBillingFindings(root, metered, {}, 'dodo', 'sandbox')).find(entry => entry.id === 'billing-adapter-usage')
     expect(found).toMatchObject({ status: 'warn', message: expect.stringMatching(/^studio prices usage past the credits .* on Dodo Payments a spend with `allowOverage` takes the balance below zero for free\.$/) })
     expect((await adapterBillingFindings(root, CATALOG, {}, 'dodo', 'sandbox')).some(entry => entry.id === 'billing-adapter-usage')).toBe(false)

@@ -164,7 +164,7 @@ push of a new deployment fails until `AUTH_SECRET` and `SITE_URL` are on it, and
 3. Request `/login` with `curl` and check for HTTP 200. With no email provider connected, sign-in
    codes are printed in the `dev` output instead of being emailed. To sign in yourself, use a
    sandbox address such as `delivered+agent@resend.dev` and read its code with
-   `npx nuxt-backend email inbox delivered+agent@resend.dev --json` (the `code` field). Sign-in works
+   `npx nuxt-backend email inbox delivered+agent@resend.dev --json` (the `data.code` field). Sign-in works
    on the origin `SITE_URL` names, `http://localhost:3000` on a dev deployment. When Nuxt
    started on another port (3000 was taken), sign-in answers "Invalid origin": tell the user, and
    suggest setting `SITE_URL` in `.env.local` to that origin, followed by `npx nuxt-backend env push --force SITE_URL`

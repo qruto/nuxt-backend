@@ -4,7 +4,7 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#app'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { forgetInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
 import { registerComponents } from '../helpers/register-components'
 
@@ -32,8 +32,8 @@ beforeEach(() => {
 })
 afterEach(() => resetBackendMock())
 
-function backendWith(options: { phase?: string, user?: Record<string, unknown>, valid?: string[] } = {}): BackendMock {
-  const backend = createBackendMock({ ...(options.user ? { user: options.user } : {}), queries: { 'backend:getAccessPhase': { phase: options.phase ?? 'early-access' } } })
+function backendWith(options: { phase?: string, user?: Record<string, unknown>, valid?: string[] } = {}): MockBackend {
+  const backend = mockBackend({ ...(options.user ? { user: options.user } : {}), queries: { 'backend:getAccessPhase': { phase: options.phase ?? 'early-access' } } })
   const valid = options.valid ?? [TOKEN]
   backend.stub('backend:checkInvite', (args: { code: string }) => ({ status: valid.includes(args.code) ? 'valid' : 'unknown' }))
   return backend

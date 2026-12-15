@@ -30,10 +30,10 @@
  */
 import { readEnv } from '../delivery.js'
 import { logBackend } from '../log.js'
-import { type BackendCronSchedule, checkInEnvelope, type CheckInStatus, errorEvent, eventEnvelope, isReportable, monitoringTags, monitorSlug, parseMonitoringDsn, postEnvelope, reportingDeployment } from './envelope.js'
+import { type CronSchedule, checkInEnvelope, type CheckInStatus, errorEvent, eventEnvelope, isReportable, monitoringTags, monitorSlug, parseMonitoringDsn, postEnvelope, reportingDeployment } from './envelope.js'
 
 export { isReportable, MONITORING_TAGS } from './envelope.js'
-export type { BackendCronSchedule, CheckInStatus, CronInterval } from './envelope.js'
+export type { CronSchedule, CheckInStatus } from './envelope.js'
 
 /** What a report says about where an error happened. */
 export interface ReportErrorOptions {
@@ -116,7 +116,7 @@ export interface CheckInOptions {
    * check-in creates the monitor, and every later one keeps its schedule in
    * step with the code.
    */
-  schedule?: BackendCronSchedule
+  schedule?: CronSchedule
   /** How long the run took, in milliseconds. */
   durationMs?: number
 }
@@ -194,15 +194,15 @@ export async function checkIn(job: string, options: CheckInOptions = {}): Promis
  *
  * @example
  * ```ts [backend/imports.ts]
- * import { reportingErrors } from 'nuxt-backend/server'
+ * import { withReporting } from 'nuxt-backend/server'
  *
  * export const run = internalAction({
  *   args: { url: v.string() },
- *   handler: reportingErrors(async (ctx, { url }) => importFrom(url), { function: 'imports:run' }),
+ *   handler: withReporting(async (ctx, { url }) => importFrom(url), { function: 'imports:run' }),
  * })
  * ```
  */
-export function reportingErrors<Ctx, Args extends unknown[], Result>(
+export function withReporting<Ctx, Args extends unknown[], Result>(
   handler: (ctx: Ctx, ...args: Args) => Promise<Result>,
   options: ReportErrorOptions = {},
 ): (ctx: Ctx, ...args: Args) => Promise<Result> {
@@ -226,19 +226,19 @@ export function reportingErrors<Ctx, Args extends unknown[], Result>(
  *
  * @example
  * ```ts [backend/digest.ts]
- * import { checkingIn } from 'nuxt-backend/server'
+ * import { withCheckIn } from 'nuxt-backend/server'
  *
  * export const send = internalAction({
  *   args: {},
- *   handler: checkingIn('send weekly digest', { cron: '15 8 * * 1' }, async (ctx) => {
+ *   handler: withCheckIn('send weekly digest', { cron: '15 8 * * 1' }, async (ctx) => {
  *     await deliverDigests(ctx)
  *   }),
  * })
  * ```
  */
-export function checkingIn<Ctx, Args extends unknown[], Result>(
+export function withCheckIn<Ctx, Args extends unknown[], Result>(
   job: string,
-  schedule: BackendCronSchedule,
+  schedule: CronSchedule,
   handler: (ctx: Ctx, ...args: Args) => Promise<Result>,
 ): (ctx: Ctx, ...args: Args) => Promise<Result> {
   return async (ctx, ...args) => {

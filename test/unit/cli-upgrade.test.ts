@@ -101,7 +101,7 @@ const statuses = (state: PackageMigrationStatus['state'], extra: Partial<Package
 const LISTING = ['run', '--component', '__nuxt_backend_component_listing__', '--inline-query', 'return null']
 
 /** The count of the account deletions and retries that lost their call. */
-const LOST = ['run', '--component', 'backend', 'erasures:lost', '{"timer":"backend:eraseAccountData"}']
+const LOST = ['run', '--component', 'backend', 'erasures:lost', '{"timer":"backend:runErasure"}']
 
 /** The Convex CLI's refusal of an unknown component path, which lists the ones mounted. */
 const listed = (components: string[]) => new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: 'Omit `--component` to target the app root.', components })
@@ -450,7 +450,7 @@ describe('the data migrations', () => {
     expect((await upgradeJson('--dry-run')).erasures).toEqual({ state: 'pending', deletions: 3, due: 1, retries: 0, sweeps: [] })
     expect(ran).toEqual([])
     expect((await upgradeJson()).erasures).toEqual({ state: 'rescheduled', deletions: 3, due: 1, retries: 0, sweeps: [] })
-    expect(ran).toEqual(['backend:eraseAccountData {"reschedule":true}'])
+    expect(ran).toEqual(['backend:runErasure {"reschedule":true}'])
   })
 
   it('wait for a push when the deployment cannot count those deletions, and fail --prod then', async () => {

@@ -1,8 +1,8 @@
-import type { EmailMessage, EmailRenderContext, GiftPassEndingEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { linkBlocks } from '../helpers.js'
 
 /** The `giftPassEnding` email: the plan a pass holds ends on this date, and the link that keeps it with an ordinary checkout. */
-export function giftPassEnding({ email, plan, workspace, endsAt, keepUrl, trial }: GiftPassEndingEmailData, context: EmailRenderContext): EmailMessage {
+export function giftPassEnding({ email, plan, workspace, endsAt, keepUrl, trial }: EmailData<'giftPassEnding'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const date = new Date(endsAt).toLocaleDateString(context.locale, { dateStyle: 'long' })
   // A reverse trial's pass was nobody's gift: it says the trial ends.

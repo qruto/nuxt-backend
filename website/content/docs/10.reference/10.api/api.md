@@ -262,16 +262,6 @@ const declineWaitlist: PackagedApi["declineWaitlist"];
 
 ***
 
-### deliverNotification
-
-```ts
-const deliverNotification: PackagedApi["deliverNotification"];
-```
-
-`backend:deliverNotification`: an internal action of notifications.
-
-***
-
 ### dismissActivation
 
 ```ts
@@ -322,13 +312,13 @@ const endAnnouncement: PackagedApi["endAnnouncement"];
 
 ***
 
-### eraseAccountData
+### ensureReferralCode
 
 ```ts
-const eraseAccountData: PackagedApi["eraseAccountData"];
+const ensureReferralCode: PackagedApi["ensureReferralCode"];
 ```
 
-`backend:eraseAccountData`: an internal action of account.
+`backend:ensureReferralCode`: a public mutation of referrals, with the `referrals` key.
 
 ***
 
@@ -359,16 +349,6 @@ const generateUploadUrl: PackagedApi["generateUploadUrl"];
 ```
 
 `backend:generateUploadUrl`: a public mutation of storage.
-
-***
-
-### getAccessConsole
-
-```ts
-const getAccessConsole: PackagedApi["getAccessConsole"];
-```
-
-`backend:getAccessConsole`: a public query of access.
 
 ***
 
@@ -412,6 +392,26 @@ const getActivation: PackagedApi["getActivation"];
 
 ***
 
+### getAdminAccess
+
+```ts
+const getAdminAccess: PackagedApi["getAdminAccess"];
+```
+
+`backend:getAdminAccess`: a public query of access.
+
+***
+
+### getAdminAnnouncements
+
+```ts
+const getAdminAnnouncements: PackagedApi["getAdminAnnouncements"];
+```
+
+`backend:getAdminAnnouncements`: a public query of email.
+
+***
+
 ### getAdminBilling
 
 ```ts
@@ -419,6 +419,36 @@ const getAdminBilling: PackagedApi["getAdminBilling"];
 ```
 
 `backend:getAdminBilling`: a public query of billing, with the `billing` key.
+
+***
+
+### getAdminCosts
+
+```ts
+const getAdminCosts: PackagedApi["getAdminCosts"];
+```
+
+`backend:getAdminCosts`: a public query of ai, with the `ai` key.
+
+***
+
+### getAdminFunnel
+
+```ts
+const getAdminFunnel: PackagedApi["getAdminFunnel"];
+```
+
+`backend:getAdminFunnel`: a public query of admin.
+
+***
+
+### getAdminInbox
+
+```ts
+const getAdminInbox: PackagedApi["getAdminInbox"];
+```
+
+`backend:getAdminInbox`: a public query of email.
 
 ***
 
@@ -432,6 +462,16 @@ const getAdminReferrals: PackagedApi["getAdminReferrals"];
 
 ***
 
+### getAdminReports
+
+```ts
+const getAdminReports: PackagedApi["getAdminReports"];
+```
+
+`backend:getAdminReports`: a public query of admin, with the `admin.reports` key.
+
+***
+
 ### getAdminRevenue
 
 ```ts
@@ -442,23 +482,43 @@ const getAdminRevenue: PackagedApi["getAdminRevenue"];
 
 ***
 
-### getAnnouncements
+### getAdminUser
 
 ```ts
-const getAnnouncements: PackagedApi["getAnnouncements"];
+const getAdminUser: PackagedApi["getAdminUser"];
 ```
 
-`backend:getAnnouncements`: a public query of email.
+`backend:getAdminUser`: a public query of admin.
 
 ***
 
-### getAnnouncementsConsole
+### getAdminWaitlist
 
 ```ts
-const getAnnouncementsConsole: PackagedApi["getAnnouncementsConsole"];
+const getAdminWaitlist: PackagedApi["getAdminWaitlist"];
 ```
 
-`backend:getAnnouncementsConsole`: a public query of email.
+`backend:getAdminWaitlist`: a public query of waitlist.
+
+***
+
+### getAdminWaitlistCaps
+
+```ts
+const getAdminWaitlistCaps: PackagedApi["getAdminWaitlistCaps"];
+```
+
+`backend:getAdminWaitlistCaps`: a public action of waitlist.
+
+***
+
+### getAdminWorkspace
+
+```ts
+const getAdminWorkspace: PackagedApi["getAdminWorkspace"];
+```
+
+`backend:getAdminWorkspace`: a public query of admin.
 
 ***
 
@@ -519,16 +579,6 @@ const getConsents: PackagedApi["getConsents"];
 ```
 
 `backend:getConsents`: a public query of account.
-
-***
-
-### getCosts
-
-```ts
-const getCosts: PackagedApi["getCosts"];
-```
-
-`backend:getCosts`: a public query of ai, with the `ai` key.
 
 ***
 
@@ -602,26 +652,6 @@ const getFlags: PackagedApi["getFlags"];
 
 ***
 
-### getFunnel
-
-```ts
-const getFunnel: PackagedApi["getFunnel"];
-```
-
-`backend:getFunnel`: a public query of admin.
-
-***
-
-### getInboxConsole
-
-```ts
-const getInboxConsole: PackagedApi["getInboxConsole"];
-```
-
-`backend:getInboxConsole`: a public query of email.
-
-***
-
 ### getInvoiceUrl
 
 ```ts
@@ -682,16 +712,6 @@ const getPushConfig: PackagedApi["getPushConfig"];
 
 ***
 
-### getReferralCode
-
-```ts
-const getReferralCode: PackagedApi["getReferralCode"];
-```
-
-`backend:getReferralCode`: a public mutation of referrals, with the `referrals` key.
-
-***
-
 ### getReferralPreview
 
 ```ts
@@ -709,16 +729,6 @@ const getReferrals: PackagedApi["getReferrals"];
 ```
 
 `backend:getReferrals`: a public query of referrals, with the `referrals` key.
-
-***
-
-### getReports
-
-```ts
-const getReports: PackagedApi["getReports"];
-```
-
-`backend:getReports`: a public query of admin, with the `admin.reports` key.
 
 ***
 
@@ -752,16 +762,6 @@ const getSource: PackagedApi["getSource"];
 
 ***
 
-### getSuppressions
-
-```ts
-const getSuppressions: PackagedApi["getSuppressions"];
-```
-
-`backend:getSuppressions`: a public query of email.
-
-***
-
 ### getUnreadCount
 
 ```ts
@@ -769,36 +769,6 @@ const getUnreadCount: PackagedApi["getUnreadCount"];
 ```
 
 `backend:getUnreadCount`: a public query of notifications.
-
-***
-
-### getUser
-
-```ts
-const getUser: PackagedApi["getUser"];
-```
-
-`backend:getUser`: a public query of admin.
-
-***
-
-### getWaitlistCaps
-
-```ts
-const getWaitlistCaps: PackagedApi["getWaitlistCaps"];
-```
-
-`backend:getWaitlistCaps`: a public action of waitlist.
-
-***
-
-### getWaitlistConsole
-
-```ts
-const getWaitlistConsole: PackagedApi["getWaitlistConsole"];
-```
-
-`backend:getWaitlistConsole`: a public query of waitlist.
 
 ***
 
@@ -812,13 +782,13 @@ const getWaitlistQuestions: PackagedApi["getWaitlistQuestions"];
 
 ***
 
-### getWebhookDeliveries
+### getWaitlistStatus
 
 ```ts
-const getWebhookDeliveries: PackagedApi["getWebhookDeliveries"];
+const getWaitlistStatus: PackagedApi["getWaitlistStatus"];
 ```
 
-`backend:getWebhookDeliveries`: a public query of webhooks.
+`backend:getWaitlistStatus`: a public query of waitlist.
 
 ***
 
@@ -829,16 +799,6 @@ const getWithdrawal: PackagedApi["getWithdrawal"];
 ```
 
 `backend:getWithdrawal`: a public query of billing, with the `billing` key.
-
-***
-
-### getWorkspace
-
-```ts
-const getWorkspace: PackagedApi["getWorkspace"];
-```
-
-`backend:getWorkspace`: a public query of admin.
 
 ***
 
@@ -892,23 +852,83 @@ const listActivity: PackagedApi["listActivity"];
 
 ***
 
-### listAllActivity
+### listAdminActivity
 
 ```ts
-const listAllActivity: PackagedApi["listAllActivity"];
+const listAdminActivity: PackagedApi["listAdminActivity"];
 ```
 
-`backend:listAllActivity`: a public query of events.
+`backend:listAdminActivity`: a public query of events.
 
 ***
 
-### listFlags
+### listAdminFlags
 
 ```ts
-const listFlags: PackagedApi["listFlags"];
+const listAdminFlags: PackagedApi["listAdminFlags"];
 ```
 
-`backend:listFlags`: a public query of flags.
+`backend:listAdminFlags`: a public query of flags.
+
+***
+
+### listAdminModerationFlags
+
+```ts
+const listAdminModerationFlags: PackagedApi["listAdminModerationFlags"];
+```
+
+`backend:listAdminModerationFlags`: a public query of ai, with the `ai` key.
+
+***
+
+### listAdminSuppressions
+
+```ts
+const listAdminSuppressions: PackagedApi["listAdminSuppressions"];
+```
+
+`backend:listAdminSuppressions`: a public query of email.
+
+***
+
+### listAdminUsers
+
+```ts
+const listAdminUsers: PackagedApi["listAdminUsers"];
+```
+
+`backend:listAdminUsers`: a public query of admin.
+
+***
+
+### listAdminWebhooks
+
+```ts
+const listAdminWebhooks: PackagedApi["listAdminWebhooks"];
+```
+
+`backend:listAdminWebhooks`: a public query of webhooks.
+
+***
+
+### listAdminWorkspaces
+
+```ts
+const listAdminWorkspaces: PackagedApi["listAdminWorkspaces"];
+```
+
+`backend:listAdminWorkspaces`: a public query of admin.
+
+***
+
+### listAnnouncements
+
+```ts
+const listAnnouncements: PackagedApi["listAnnouncements"];
+```
+
+`backend:listAnnouncements`: a public query of email.
 
 ***
 
@@ -919,16 +939,6 @@ const listGifts: PackagedApi["listGifts"];
 ```
 
 `backend:listGifts`: a public query of billing, with the `billing` key.
-
-***
-
-### listModerationFlags
-
-```ts
-const listModerationFlags: PackagedApi["listModerationFlags"];
-```
-
-`backend:listModerationFlags`: a public query of ai, with the `ai` key.
 
 ***
 
@@ -982,16 +992,6 @@ const listUsageEvents: PackagedApi["listUsageEvents"];
 
 ***
 
-### listUsers
-
-```ts
-const listUsers: PackagedApi["listUsers"];
-```
-
-`backend:listUsers`: a public query of admin.
-
-***
-
 ### listWorkspaceActivity
 
 ```ts
@@ -999,16 +999,6 @@ const listWorkspaceActivity: PackagedApi["listWorkspaceActivity"];
 ```
 
 `backend:listWorkspaceActivity`: a public query of events.
-
-***
-
-### listWorkspaces
-
-```ts
-const listWorkspaces: PackagedApi["listWorkspaces"];
-```
-
-`backend:listWorkspaces`: a public query of admin.
 
 ***
 
@@ -1112,13 +1102,13 @@ const refundOrder: PackagedApi["refundOrder"];
 
 ***
 
-### replayWebhookDelivery
+### replayWebhook
 
 ```ts
-const replayWebhookDelivery: PackagedApi["replayWebhookDelivery"];
+const replayWebhook: PackagedApi["replayWebhook"];
 ```
 
-`backend:replayWebhookDelivery`: a public action of webhooks.
+`backend:replayWebhook`: a public action of webhooks.
 
 ***
 
@@ -1229,6 +1219,26 @@ const runBillingEffects: PackagedApi["runBillingEffects"];
 ```
 
 `backend:runBillingEffects`: an internal action of billing, with the `billing` key.
+
+***
+
+### runDelivery
+
+```ts
+const runDelivery: PackagedApi["runDelivery"];
+```
+
+`backend:runDelivery`: an internal action of notifications.
+
+***
+
+### runErasure
+
+```ts
+const runErasure: PackagedApi["runErasure"];
+```
+
+`backend:runErasure`: an internal action of account.
 
 ***
 
@@ -1449,16 +1459,6 @@ const updateProfile: PackagedApi["updateProfile"];
 ```
 
 `backend:updateProfile`: a public mutation of auth.
-
-***
-
-### waitlistStatus
-
-```ts
-const waitlistStatus: PackagedApi["waitlistStatus"];
-```
-
-`backend:waitlistStatus`: a public query of waitlist.
 
 ***
 

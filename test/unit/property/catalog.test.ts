@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { collectBillingFindings, type BillingOrganizationState } from '../../../src/cli/billing/doctor'
-import { type BillingCatalog, type CatalogPack, type CatalogPlan, pricedIntervals } from '#hub/catalog'
+import { type Catalog, type CatalogPack, type CatalogPlan, pricedIntervals } from '#hub/catalog'
 import type { PreflightFinding } from '../../../src/diagnostics/findings'
 
 // Property tests (fast-check) for how doctor reads a billing catalog against
@@ -43,7 +43,7 @@ const pack: fc.Arbitrary<CatalogPack> = fc.record({
   credits: grant,
 })
 
-const catalog: fc.Arbitrary<BillingCatalog> = fc.record({
+const catalog: fc.Arbitrary<Catalog> = fc.record({
   meters: fc.dictionary(meterKey, fc.constant({}), { maxKeys: 4 }),
   plans: fc.dictionary(fc.constantFrom('free', 'pro', 'team', 'scale'), plan, { maxKeys: 4 }),
   packs: fc.dictionary(fc.constantFrom('credits100', 'credits500', 'boost'), pack, { maxKeys: 3 }),

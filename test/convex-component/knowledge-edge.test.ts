@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, internalActionGeneric, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { MockEmbeddingModelV4 } from 'ai/test'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { setupAi } from '#hub/ai'
@@ -69,7 +69,7 @@ const publish = internalActionGeneric({
   handler: async (ctx, document) => library.add(ctx, document),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './library.js': () => Promise.resolve(library.api),
   './notes.js': () => Promise.resolve(notes.api),

@@ -1,6 +1,6 @@
 import { markRateLimited } from '../rate-limit.js'
 import type { BillingProviderOptions } from './provider.js'
-import { type BillingProviderName, ProviderAnswerError, ProviderHttpError } from './types.js'
+import { type BillingProviderName, ProviderAnswerError, BillingHttpError } from './types.js'
 
 // The one HTTP path every commerce adapter calls its provider through, and
 // the signature primitives their webhooks need, on Web Crypto alone.
@@ -58,7 +58,7 @@ function encodedBody(body: unknown): { body?: string, headers: Record<string, st
  * asks for, server side only, for the code that paces many requests. The
  * body itself goes to `onRefusal` alone, never on the error.
  */
-async function refusalOf(provider: BillingProviderName, operation: string, response: Response, onRefusal: BillingProviderOptions['onRefusal']): Promise<ProviderHttpError> {
+async function refusalOf(provider: BillingProviderName, operation: string, response: Response, onRefusal: BillingProviderOptions['onRefusal']): Promise<BillingHttpError> {
   const body = await response.text().catch(() => '')
   let code: string | undefined
   try {
@@ -67,7 +67,7 @@ async function refusalOf(provider: BillingProviderName, operation: string, respo
   catch {
     // No JSON body: the status says enough.
   }
-  const error = markRateLimited(new ProviderHttpError(provider, operation, response.status, code), { statusCode: response.status, headers: response.headers })
+  const error = markRateLimited(new BillingHttpError(provider, operation, response.status, code), { statusCode: response.status, headers: response.headers })
   onRefusal?.(error, body)
   return error
 }
@@ -107,8 +107,8 @@ async function answerOf<T>(provider: BillingProviderName, operation: string, res
  * `onRefusal` alone, as a refusal's body does: what `fetch` throws can name
  * the URL, and a customer search has an email in it.
  */
-function unanswered(provider: BillingProviderName, operation: string, why: string, onRefusal: BillingProviderOptions['onRefusal']): ProviderHttpError {
-  const error = new ProviderHttpError(provider, operation, 0)
+function unanswered(provider: BillingProviderName, operation: string, why: string, onRefusal: BillingProviderOptions['onRefusal']): BillingHttpError {
+  const error = new BillingHttpError(provider, operation, 0)
   onRefusal?.(error, why)
   return error
 }
@@ -117,7 +117,7 @@ function unanswered(provider: BillingProviderName, operation: string, why: strin
  * One exchange under a deadline: the request, and the reading of its
  * answer's body, which can stall after the headers arrived. No whole
  * answer in time (the connection failed, or `timeoutMs` passed and the
- * request was aborted) is a `ProviderHttpError` with status 0, which is
+ * request was aborted) is a `BillingHttpError` with status 0, which is
  * retryable. Without a deadline the exchange runs as it always did, and a
  * failed connection throws what `fetch` throws.
  */
@@ -136,7 +136,7 @@ async function within<T>(provider: BillingProviderName, operation: string, { tim
   }
   catch (error) {
     // The provider's own refusal, or an answer that cannot be read, as it is; anything else is no answer.
-    if (error instanceof ProviderHttpError) throw error
+    if (error instanceof BillingHttpError) throw error
     throw unanswered(provider, operation, error instanceof Error ? error.message : 'no answer', onRefusal)
   }
   finally {

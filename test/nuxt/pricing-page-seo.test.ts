@@ -3,21 +3,21 @@ import { computed, defineComponent, h, toValue } from 'vue'
 import { mount } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
-import type { PricedPack, PricedPlan } from '#hub/billing-records'
+import type { Pack, Plan } from '#hub/billing-records'
 import { pricingStructuredData } from '../../src/runtime/billing/utils/pricing-seo'
 
 // The pricing page's head: its meta description always, and with an SEO
 // module installed (`runtimeConfig.public.backend.seo`) Open Graph tags and
 // its plans and packs as schema.org products, one offer per price.
 
-const PLANS: PricedPlan[] = [
+const PLANS: Plan[] = [
   { key: 'pro', name: 'Pro', description: 'For teams.', retired: false, features: [], featureKeys: [], prices: {
     month: { productId: 'p_m', amount: 2900, currency: 'usd', monthly: 2900 },
     year: { productId: 'p_y', amount: 29000, currency: 'usd', monthly: 29000 / 12, savings: 16 },
   } },
   { key: 'legacy', name: 'Legacy', description: null, retired: true, features: [], featureKeys: [], prices: { month: { productId: 'l_m', amount: 1900, currency: 'usd', monthly: 1900 } } },
 ]
-const PACKS: PricedPack[] = [{ key: 'credits500', productId: 'c', name: '500 credits', description: null, amount: 4000, currency: 'eur', isBestValue: false }]
+const PACKS: Pack[] = [{ key: 'credits500', productId: 'c', name: '500 credits', description: null, amount: 4000, currency: 'eur', isBestValue: false }]
 
 const { useSeoMeta, useHead } = vi.hoisted(() => ({ useSeoMeta: vi.fn(), useHead: vi.fn() }))
 mockNuxtImport('useSeoMeta', () => useSeoMeta)
@@ -74,13 +74,13 @@ describe('the pricing page\'s head', () => {
 
 describe('pricingStructuredData', () => {
   it('leaves out a plan\'s archived price: nobody new can buy it', () => {
-    const archived: PricedPlan = { ...PLANS[0]!, prices: { ...PLANS[0]!.prices, year: { ...PLANS[0]!.prices.year!, archived: true } } }
+    const archived: Plan = { ...PLANS[0]!, prices: { ...PLANS[0]!.prices, year: { ...PLANS[0]!.prices.year!, archived: true } } }
     const graph = pricingStructuredData({ plans: [archived], packs: [] })['@graph'] as Array<{ offers: Array<{ priceSpecification?: { billingDuration: string } }> }>
     expect(graph[0]!.offers.map(offer => offer.priceSpecification?.billingDuration)).toEqual(['P1M'])
   })
 
   it('states a price in the currency\'s main unit, with its own digits: none for JPY', () => {
-    const yen: PricedPack = { ...PACKS[0]!, amount: 1500, currency: 'jpy' }
+    const yen: Pack = { ...PACKS[0]!, amount: 1500, currency: 'jpy' }
     const graph = pricingStructuredData({ plans: [], packs: [yen] })['@graph'] as Array<{ offers: Array<{ price: string, priceCurrency: string }> }>
     expect(graph[0]!.offers[0]).toMatchObject({ price: '1500', priceCurrency: 'JPY' })
   })

@@ -14,7 +14,7 @@ import {
   type RegisteredQuery,
 } from 'convex/server'
 import { v } from 'convex/values'
-import type { SpendReservation } from '../billing/index.js'
+import type { Reservation } from '../billing/types/records.js'
 import { BILLING_ACCESS } from '../billing/context.js'
 import { refuseCaller } from '../core/policy.js'
 import type { AiModel, MeteredCost, MeteredUsage, RunCtx } from './config.js'
@@ -63,7 +63,7 @@ export interface ChatReply {
 }
 
 /** What `ai.chat` takes. */
-export interface ChatConfig {
+export interface ChatOptions {
   /** The chat's name, unique per app; each reply's usage event records it. */
   name: string
   /** The model that replies; defaults to the AI domain's. */
@@ -279,7 +279,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
   const agentRefs = agentComponent as AgentRefs
   const names = new Set<string>()
 
-  const chat = (definition: ChatConfig): Chat => {
+  const chat = (definition: ChatOptions): Chat => {
     const { name } = definition
     if (!name || typeof name !== 'string') throw new Error('[nuxt-backend] ai.chat: give the chat a `name`.')
     if (names.has(name)) throw new Error(`[nuxt-backend] ai.chat: two chats are named '${name}'.`)
@@ -424,7 +424,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
     })
 
     /** A reply the app pays for: signed in, `pause_ai` off, the model reachable, the caller's `ai` limit and the app-wide `aiGlobal` one. */
-    const prepareAppReply = async (ctx: MutationCtx, userId: string): Promise<{ usage: MeteredUsage, reservation: SpendReservation }> => {
+    const prepareAppReply = async (ctx: MutationCtx, userId: string): Promise<{ usage: MeteredUsage, reservation: Reservation }> => {
       await refuseAi(ctx as never)
       if (model !== undefined) {
         const route = routeModel(model, undefined, routing)
@@ -466,7 +466,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
       },
       returns: v.null(),
       handler: async (ctx, args): Promise<null> => {
-        const reservation = args.reservation as SpendReservation
+        const reservation = args.reservation as Reservation
         const usage = args.usage as MeteredUsage
         const metered = meter !== false
         // The model's calls decide whether the reply failed; the search's embedding is priced with them.

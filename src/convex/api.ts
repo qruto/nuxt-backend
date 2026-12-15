@@ -4,7 +4,7 @@
 // Every packaged function under its one name. `export * from 'nuxt-backend/api'`
 // in an app's backend/backend.ts deploys each as backend:<name>.
 import { forward } from './core/forward.js'
-import type { PackagedApi } from './server.js'
+import type { PackagedApi } from './core/packaged-api.js'
 
 /** `backend:acceptSaveOffer`: a public action of billing, with the `billing` key. */
 export const acceptSaveOffer: PackagedApi['acceptSaveOffer'] = /* @__PURE__ */ forward('billing', 'acceptSaveOffer', 'action', 'public', 'billing')
@@ -56,8 +56,6 @@ export const decideAppeal: PackagedApi['decideAppeal'] = /* @__PURE__ */ forward
 export const decideReport: PackagedApi['decideReport'] = /* @__PURE__ */ forward('admin', 'decideReport', 'mutation', 'public', 'admin.reports')
 /** `backend:declineWaitlist`: a public mutation of waitlist. */
 export const declineWaitlist: PackagedApi['declineWaitlist'] = /* @__PURE__ */ forward('waitlist', 'declineWaitlist', 'mutation', 'public')
-/** `backend:deliverNotification`: an internal action of notifications. */
-export const deliverNotification: PackagedApi['deliverNotification'] = /* @__PURE__ */ forward('notifications', 'deliverNotification', 'action', 'internal')
 /** `backend:dismissActivation`: a public mutation of events. */
 export const dismissActivation: PackagedApi['dismissActivation'] = /* @__PURE__ */ forward('events', 'dismissActivation', 'mutation', 'public')
 /** `backend:dismissAnnouncement`: a public mutation of email. */
@@ -68,16 +66,14 @@ export const emailInvitations: PackagedApi['emailInvitations'] = /* @__PURE__ */
 export const enableShareLink: PackagedApi['enableShareLink'] = /* @__PURE__ */ forward('storage', 'enableShareLink', 'mutation', 'public')
 /** `backend:endAnnouncement`: a public mutation of email. */
 export const endAnnouncement: PackagedApi['endAnnouncement'] = /* @__PURE__ */ forward('email', 'endAnnouncement', 'mutation', 'public')
-/** `backend:eraseAccountData`: an internal action of account. */
-export const eraseAccountData: PackagedApi['eraseAccountData'] = /* @__PURE__ */ forward('account', 'eraseAccountData', 'action', 'internal')
+/** `backend:ensureReferralCode`: a public mutation of referrals, with the `referrals` key. */
+export const ensureReferralCode: PackagedApi['ensureReferralCode'] = /* @__PURE__ */ forward('referrals', 'ensureReferralCode', 'mutation', 'public', 'referrals')
 /** `backend:exportAccountData`: a public action of account. */
 export const exportAccountData: PackagedApi['exportAccountData'] = /* @__PURE__ */ forward('account', 'exportAccountData', 'action', 'public')
 /** `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. */
 export const flagCrime: PackagedApi['flagCrime'] = /* @__PURE__ */ forward('admin', 'flagCrime', 'mutation', 'public', 'admin.reports')
 /** `backend:generateUploadUrl`: a public mutation of storage. */
 export const generateUploadUrl: PackagedApi['generateUploadUrl'] = /* @__PURE__ */ forward('storage', 'generateUploadUrl', 'mutation', 'public')
-/** `backend:getAccessConsole`: a public query of access. */
-export const getAccessConsole: PackagedApi['getAccessConsole'] = /* @__PURE__ */ forward('access', 'getAccessConsole', 'query', 'public')
 /** `backend:getAccessPhase`: a public query of access. */
 export const getAccessPhase: PackagedApi['getAccessPhase'] = /* @__PURE__ */ forward('access', 'getAccessPhase', 'query', 'public')
 /** `backend:getAccountDeletion`: a public query of account. */
@@ -86,16 +82,32 @@ export const getAccountDeletion: PackagedApi['getAccountDeletion'] = /* @__PURE_
 export const getAccountExport: PackagedApi['getAccountExport'] = /* @__PURE__ */ forward('account', 'getAccountExport', 'query', 'public')
 /** `backend:getActivation`: a public query of events. */
 export const getActivation: PackagedApi['getActivation'] = /* @__PURE__ */ forward('events', 'getActivation', 'query', 'public')
+/** `backend:getAdminAccess`: a public query of access. */
+export const getAdminAccess: PackagedApi['getAdminAccess'] = /* @__PURE__ */ forward('access', 'getAdminAccess', 'query', 'public')
+/** `backend:getAdminAnnouncements`: a public query of email. */
+export const getAdminAnnouncements: PackagedApi['getAdminAnnouncements'] = /* @__PURE__ */ forward('email', 'getAdminAnnouncements', 'query', 'public')
 /** `backend:getAdminBilling`: a public query of billing, with the `billing` key. */
 export const getAdminBilling: PackagedApi['getAdminBilling'] = /* @__PURE__ */ forward('billing', 'getAdminBilling', 'query', 'public', 'billing')
+/** `backend:getAdminCosts`: a public query of ai, with the `ai` key. */
+export const getAdminCosts: PackagedApi['getAdminCosts'] = /* @__PURE__ */ forward('ai', 'getAdminCosts', 'query', 'public', 'ai')
+/** `backend:getAdminFunnel`: a public query of admin. */
+export const getAdminFunnel: PackagedApi['getAdminFunnel'] = /* @__PURE__ */ forward('admin', 'getAdminFunnel', 'query', 'public')
+/** `backend:getAdminInbox`: a public query of email. */
+export const getAdminInbox: PackagedApi['getAdminInbox'] = /* @__PURE__ */ forward('email', 'getAdminInbox', 'query', 'public')
 /** `backend:getAdminReferrals`: a public query of referrals, with the `referrals` key. */
 export const getAdminReferrals: PackagedApi['getAdminReferrals'] = /* @__PURE__ */ forward('referrals', 'getAdminReferrals', 'query', 'public', 'referrals')
+/** `backend:getAdminReports`: a public query of admin, with the `admin.reports` key. */
+export const getAdminReports: PackagedApi['getAdminReports'] = /* @__PURE__ */ forward('admin', 'getAdminReports', 'query', 'public', 'admin.reports')
 /** `backend:getAdminRevenue`: a public action of billing, with the `billing` key. */
 export const getAdminRevenue: PackagedApi['getAdminRevenue'] = /* @__PURE__ */ forward('billing', 'getAdminRevenue', 'action', 'public', 'billing')
-/** `backend:getAnnouncements`: a public query of email. */
-export const getAnnouncements: PackagedApi['getAnnouncements'] = /* @__PURE__ */ forward('email', 'getAnnouncements', 'query', 'public')
-/** `backend:getAnnouncementsConsole`: a public query of email. */
-export const getAnnouncementsConsole: PackagedApi['getAnnouncementsConsole'] = /* @__PURE__ */ forward('email', 'getAnnouncementsConsole', 'query', 'public')
+/** `backend:getAdminUser`: a public query of admin. */
+export const getAdminUser: PackagedApi['getAdminUser'] = /* @__PURE__ */ forward('admin', 'getAdminUser', 'query', 'public')
+/** `backend:getAdminWaitlist`: a public query of waitlist. */
+export const getAdminWaitlist: PackagedApi['getAdminWaitlist'] = /* @__PURE__ */ forward('waitlist', 'getAdminWaitlist', 'query', 'public')
+/** `backend:getAdminWaitlistCaps`: a public action of waitlist. */
+export const getAdminWaitlistCaps: PackagedApi['getAdminWaitlistCaps'] = /* @__PURE__ */ forward('waitlist', 'getAdminWaitlistCaps', 'action', 'public')
+/** `backend:getAdminWorkspace`: a public query of admin. */
+export const getAdminWorkspace: PackagedApi['getAdminWorkspace'] = /* @__PURE__ */ forward('admin', 'getAdminWorkspace', 'query', 'public')
 /** `backend:getAppeal`: a public query of admin, with the `admin.reports` key. */
 export const getAppeal: PackagedApi['getAppeal'] = /* @__PURE__ */ forward('admin', 'getAppeal', 'query', 'public', 'admin.reports')
 /** `backend:getAuthUser`: a public query of auth. */
@@ -108,8 +120,6 @@ export const getCancelFlow: PackagedApi['getCancelFlow'] = /* @__PURE__ */ forwa
 export const getConsentTerms: PackagedApi['getConsentTerms'] = /* @__PURE__ */ forward('account', 'getConsentTerms', 'query', 'public')
 /** `backend:getConsents`: a public query of account. */
 export const getConsents: PackagedApi['getConsents'] = /* @__PURE__ */ forward('account', 'getConsents', 'query', 'public')
-/** `backend:getCosts`: a public query of ai, with the `ai` key. */
-export const getCosts: PackagedApi['getCosts'] = /* @__PURE__ */ forward('ai', 'getCosts', 'query', 'public', 'ai')
 /** `backend:getCredits`: a public query of billing, with the `billing` key. */
 export const getCredits: PackagedApi['getCredits'] = /* @__PURE__ */ forward('billing', 'getCredits', 'query', 'public', 'billing')
 /** `backend:getEmailLink`: a public query of email. */
@@ -124,10 +134,6 @@ export const getFeatures: PackagedApi['getFeatures'] = /* @__PURE__ */ forward('
 export const getFileUrl: PackagedApi['getFileUrl'] = /* @__PURE__ */ forward('storage', 'getFileUrl', 'query', 'public')
 /** `backend:getFlags`: a public query of flags. */
 export const getFlags: PackagedApi['getFlags'] = /* @__PURE__ */ forward('flags', 'getFlags', 'query', 'public')
-/** `backend:getFunnel`: a public query of admin. */
-export const getFunnel: PackagedApi['getFunnel'] = /* @__PURE__ */ forward('admin', 'getFunnel', 'query', 'public')
-/** `backend:getInboxConsole`: a public query of email. */
-export const getInboxConsole: PackagedApi['getInboxConsole'] = /* @__PURE__ */ forward('email', 'getInboxConsole', 'query', 'public')
 /** `backend:getInvoiceUrl`: a public action of billing, with the `billing` key. */
 export const getInvoiceUrl: PackagedApi['getInvoiceUrl'] = /* @__PURE__ */ forward('billing', 'getInvoiceUrl', 'action', 'public', 'billing')
 /** `backend:getModerationStatement`: a public query of ai, with the `ai` key. */
@@ -140,38 +146,24 @@ export const getOnboarding: PackagedApi['getOnboarding'] = /* @__PURE__ */ forwa
 export const getPricing: PackagedApi['getPricing'] = /* @__PURE__ */ forward('billing', 'getPricing', 'query', 'public', 'billing')
 /** `backend:getPushConfig`: a public query of notifications. */
 export const getPushConfig: PackagedApi['getPushConfig'] = /* @__PURE__ */ forward('notifications', 'getPushConfig', 'query', 'public')
-/** `backend:getReferralCode`: a public mutation of referrals, with the `referrals` key. */
-export const getReferralCode: PackagedApi['getReferralCode'] = /* @__PURE__ */ forward('referrals', 'getReferralCode', 'mutation', 'public', 'referrals')
 /** `backend:getReferralPreview`: a public query of referrals, with the `referrals` key. */
 export const getReferralPreview: PackagedApi['getReferralPreview'] = /* @__PURE__ */ forward('referrals', 'getReferralPreview', 'query', 'public', 'referrals')
 /** `backend:getReferrals`: a public query of referrals, with the `referrals` key. */
 export const getReferrals: PackagedApi['getReferrals'] = /* @__PURE__ */ forward('referrals', 'getReferrals', 'query', 'public', 'referrals')
-/** `backend:getReports`: a public query of admin, with the `admin.reports` key. */
-export const getReports: PackagedApi['getReports'] = /* @__PURE__ */ forward('admin', 'getReports', 'query', 'public', 'admin.reports')
 /** `backend:getSandboxInbox`: a public action of email. */
 export const getSandboxInbox: PackagedApi['getSandboxInbox'] = /* @__PURE__ */ forward('email', 'getSandboxInbox', 'action', 'public')
 /** `backend:getShareLink`: a public query of storage. */
 export const getShareLink: PackagedApi['getShareLink'] = /* @__PURE__ */ forward('storage', 'getShareLink', 'query', 'public')
 /** `backend:getSource`: a public query of events. */
 export const getSource: PackagedApi['getSource'] = /* @__PURE__ */ forward('events', 'getSource', 'query', 'public')
-/** `backend:getSuppressions`: a public query of email. */
-export const getSuppressions: PackagedApi['getSuppressions'] = /* @__PURE__ */ forward('email', 'getSuppressions', 'query', 'public')
 /** `backend:getUnreadCount`: a public query of notifications. */
 export const getUnreadCount: PackagedApi['getUnreadCount'] = /* @__PURE__ */ forward('notifications', 'getUnreadCount', 'query', 'public')
-/** `backend:getUser`: a public query of admin. */
-export const getUser: PackagedApi['getUser'] = /* @__PURE__ */ forward('admin', 'getUser', 'query', 'public')
-/** `backend:getWaitlistCaps`: a public action of waitlist. */
-export const getWaitlistCaps: PackagedApi['getWaitlistCaps'] = /* @__PURE__ */ forward('waitlist', 'getWaitlistCaps', 'action', 'public')
-/** `backend:getWaitlistConsole`: a public query of waitlist. */
-export const getWaitlistConsole: PackagedApi['getWaitlistConsole'] = /* @__PURE__ */ forward('waitlist', 'getWaitlistConsole', 'query', 'public')
 /** `backend:getWaitlistQuestions`: a public query of waitlist. */
 export const getWaitlistQuestions: PackagedApi['getWaitlistQuestions'] = /* @__PURE__ */ forward('waitlist', 'getWaitlistQuestions', 'query', 'public')
-/** `backend:getWebhookDeliveries`: a public query of webhooks. */
-export const getWebhookDeliveries: PackagedApi['getWebhookDeliveries'] = /* @__PURE__ */ forward('webhooks', 'getWebhookDeliveries', 'query', 'public')
+/** `backend:getWaitlistStatus`: a public query of waitlist. */
+export const getWaitlistStatus: PackagedApi['getWaitlistStatus'] = /* @__PURE__ */ forward('waitlist', 'getWaitlistStatus', 'query', 'public')
 /** `backend:getWithdrawal`: a public query of billing, with the `billing` key. */
 export const getWithdrawal: PackagedApi['getWithdrawal'] = /* @__PURE__ */ forward('billing', 'getWithdrawal', 'query', 'public', 'billing')
-/** `backend:getWorkspace`: a public query of admin. */
-export const getWorkspace: PackagedApi['getWorkspace'] = /* @__PURE__ */ forward('admin', 'getWorkspace', 'query', 'public')
 /** `backend:grantConsent`: a public mutation of account. */
 export const grantConsent: PackagedApi['grantConsent'] = /* @__PURE__ */ forward('account', 'grantConsent', 'mutation', 'public')
 /** `backend:joinWaitlist`: a public action of waitlist. */
@@ -182,14 +174,24 @@ export const leaveWaitlist: PackagedApi['leaveWaitlist'] = /* @__PURE__ */ forwa
 export const liftSuppression: PackagedApi['liftSuppression'] = /* @__PURE__ */ forward('email', 'liftSuppression', 'action', 'public')
 /** `backend:listActivity`: a public query of events. */
 export const listActivity: PackagedApi['listActivity'] = /* @__PURE__ */ forward('events', 'listActivity', 'query', 'public')
-/** `backend:listAllActivity`: a public query of events. */
-export const listAllActivity: PackagedApi['listAllActivity'] = /* @__PURE__ */ forward('events', 'listAllActivity', 'query', 'public')
-/** `backend:listFlags`: a public query of flags. */
-export const listFlags: PackagedApi['listFlags'] = /* @__PURE__ */ forward('flags', 'listFlags', 'query', 'public')
+/** `backend:listAdminActivity`: a public query of events. */
+export const listAdminActivity: PackagedApi['listAdminActivity'] = /* @__PURE__ */ forward('events', 'listAdminActivity', 'query', 'public')
+/** `backend:listAdminFlags`: a public query of flags. */
+export const listAdminFlags: PackagedApi['listAdminFlags'] = /* @__PURE__ */ forward('flags', 'listAdminFlags', 'query', 'public')
+/** `backend:listAdminModerationFlags`: a public query of ai, with the `ai` key. */
+export const listAdminModerationFlags: PackagedApi['listAdminModerationFlags'] = /* @__PURE__ */ forward('ai', 'listAdminModerationFlags', 'query', 'public', 'ai')
+/** `backend:listAdminSuppressions`: a public query of email. */
+export const listAdminSuppressions: PackagedApi['listAdminSuppressions'] = /* @__PURE__ */ forward('email', 'listAdminSuppressions', 'query', 'public')
+/** `backend:listAdminUsers`: a public query of admin. */
+export const listAdminUsers: PackagedApi['listAdminUsers'] = /* @__PURE__ */ forward('admin', 'listAdminUsers', 'query', 'public')
+/** `backend:listAdminWebhooks`: a public query of webhooks. */
+export const listAdminWebhooks: PackagedApi['listAdminWebhooks'] = /* @__PURE__ */ forward('webhooks', 'listAdminWebhooks', 'query', 'public')
+/** `backend:listAdminWorkspaces`: a public query of admin. */
+export const listAdminWorkspaces: PackagedApi['listAdminWorkspaces'] = /* @__PURE__ */ forward('admin', 'listAdminWorkspaces', 'query', 'public')
+/** `backend:listAnnouncements`: a public query of email. */
+export const listAnnouncements: PackagedApi['listAnnouncements'] = /* @__PURE__ */ forward('email', 'listAnnouncements', 'query', 'public')
 /** `backend:listGifts`: a public query of billing, with the `billing` key. */
 export const listGifts: PackagedApi['listGifts'] = /* @__PURE__ */ forward('billing', 'listGifts', 'query', 'public', 'billing')
-/** `backend:listModerationFlags`: a public query of ai, with the `ai` key. */
-export const listModerationFlags: PackagedApi['listModerationFlags'] = /* @__PURE__ */ forward('ai', 'listModerationFlags', 'query', 'public', 'ai')
 /** `backend:listNotifications`: a public query of notifications. */
 export const listNotifications: PackagedApi['listNotifications'] = /* @__PURE__ */ forward('notifications', 'listNotifications', 'query', 'public')
 /** `backend:listOrders`: a public action of billing, with the `billing` key. */
@@ -200,12 +202,8 @@ export const listSessions: PackagedApi['listSessions'] = /* @__PURE__ */ forward
 export const listSignInAlerts: PackagedApi['listSignInAlerts'] = /* @__PURE__ */ forward('auth', 'listSignInAlerts', 'query', 'public')
 /** `backend:listUsageEvents`: a public action of billing, with the `billing` key. */
 export const listUsageEvents: PackagedApi['listUsageEvents'] = /* @__PURE__ */ forward('billing', 'listUsageEvents', 'action', 'public', 'billing')
-/** `backend:listUsers`: a public query of admin. */
-export const listUsers: PackagedApi['listUsers'] = /* @__PURE__ */ forward('admin', 'listUsers', 'query', 'public')
 /** `backend:listWorkspaceActivity`: a public query of events. */
 export const listWorkspaceActivity: PackagedApi['listWorkspaceActivity'] = /* @__PURE__ */ forward('events', 'listWorkspaceActivity', 'query', 'public')
-/** `backend:listWorkspaces`: a public query of admin. */
-export const listWorkspaces: PackagedApi['listWorkspaces'] = /* @__PURE__ */ forward('admin', 'listWorkspaces', 'query', 'public')
 /** `backend:markNotificationsRead`: a public mutation of notifications. */
 export const markNotificationsRead: PackagedApi['markNotificationsRead'] = /* @__PURE__ */ forward('notifications', 'markNotificationsRead', 'mutation', 'public')
 /** `backend:noteWaitlist`: a public mutation of waitlist. */
@@ -226,8 +224,8 @@ export const recordSource: PackagedApi['recordSource'] = /* @__PURE__ */ forward
 export const recordTimeZone: PackagedApi['recordTimeZone'] = /* @__PURE__ */ forward('email', 'recordTimeZone', 'mutation', 'public')
 /** `backend:refundOrder`: a public action of billing, with the `billing` key. */
 export const refundOrder: PackagedApi['refundOrder'] = /* @__PURE__ */ forward('billing', 'refundOrder', 'action', 'public', 'billing')
-/** `backend:replayWebhookDelivery`: a public action of webhooks. */
-export const replayWebhookDelivery: PackagedApi['replayWebhookDelivery'] = /* @__PURE__ */ forward('webhooks', 'replayWebhookDelivery', 'action', 'public')
+/** `backend:replayWebhook`: a public action of webhooks. */
+export const replayWebhook: PackagedApi['replayWebhook'] = /* @__PURE__ */ forward('webhooks', 'replayWebhook', 'action', 'public')
 /** `backend:replyToInbox`: a public action of email. */
 export const replyToInbox: PackagedApi['replyToInbox'] = /* @__PURE__ */ forward('email', 'replyToInbox', 'action', 'public')
 /** `backend:reportContent`: a public mutation of admin, with the `admin.reports` key. */
@@ -250,6 +248,10 @@ export const revokeSession: PackagedApi['revokeSession'] = /* @__PURE__ */ forwa
 export const revokeShareLink: PackagedApi['revokeShareLink'] = /* @__PURE__ */ forward('storage', 'revokeShareLink', 'mutation', 'public')
 /** `backend:runBillingEffects`: an internal action of billing, with the `billing` key. */
 export const runBillingEffects: PackagedApi['runBillingEffects'] = /* @__PURE__ */ forward('billing', 'runBillingEffects', 'action', 'internal', 'billing')
+/** `backend:runDelivery`: an internal action of notifications. */
+export const runDelivery: PackagedApi['runDelivery'] = /* @__PURE__ */ forward('notifications', 'runDelivery', 'action', 'internal')
+/** `backend:runErasure`: an internal action of account. */
+export const runErasure: PackagedApi['runErasure'] = /* @__PURE__ */ forward('account', 'runErasure', 'action', 'internal')
 /** `backend:runGiftSweep`: an internal action of billing, with the `billing` key. */
 export const runGiftSweep: PackagedApi['runGiftSweep'] = /* @__PURE__ */ forward('billing', 'runGiftSweep', 'action', 'internal', 'billing')
 /** `backend:runReferralSweep`: an internal action of referrals, with the `referrals` key. */
@@ -294,8 +296,6 @@ export const unsubscribeByLink: PackagedApi['unsubscribeByLink'] = /* @__PURE__ 
 export const unsubscribePush: PackagedApi['unsubscribePush'] = /* @__PURE__ */ forward('notifications', 'unsubscribePush', 'mutation', 'public')
 /** `backend:updateProfile`: a public mutation of auth. */
 export const updateProfile: PackagedApi['updateProfile'] = /* @__PURE__ */ forward('auth', 'updateProfile', 'mutation', 'public')
-/** `backend:waitlistStatus`: a public query of waitlist. */
-export const waitlistStatus: PackagedApi['waitlistStatus'] = /* @__PURE__ */ forward('waitlist', 'waitlistStatus', 'query', 'public')
 /** `backend:withdraw`: a public action of billing, with the `billing` key. */
 export const withdraw: PackagedApi['withdraw'] = /* @__PURE__ */ forward('billing', 'withdraw', 'action', 'public', 'billing')
 /** `backend:withdrawConsent`: a public mutation of account. */

@@ -6,7 +6,7 @@ import { withCheckoutReturn } from './checkout.js'
 import { adapterCall, type BillingAdapter, notOffered, pricesManyCurrencies } from './adapter.js'
 import type { BillingContext } from './context.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
-import type { GiftRecord } from './types/records.js'
+import type { Gift } from './types/records.js'
 
 // Gifts on the credit ledger, on every provider: a credit pack, or a plan
 // pass (passes.ts), bought as its plan's private gift product for the
@@ -40,16 +40,16 @@ export interface GiftPaidOrder {
 
 /** What the rest of the gift flow hands the adapter's half. */
 export interface LedgerGiftKit {
-  deliver: (ctx: RunWriteCtx, gift: GiftRecord) => Promise<void>
+  deliver: (ctx: RunWriteCtx, gift: Gift) => Promise<void>
   recordGift: (ctx: RunWriteCtx, entityId: string | undefined, event: Parameters<BillingContext['recordEvent']>[2]) => Promise<void>
-  recordClaimed: (ctx: RunWriteCtx, gift: GiftRecord, entityId: string, userId: string | undefined) => Promise<void>
-  overCap: (ctx: RunWriteCtx, gift: GiftRecord, order: GiftPaidOrder) => Promise<boolean>
+  recordClaimed: (ctx: RunWriteCtx, gift: Gift, entityId: string, userId: string | undefined) => Promise<void>
+  overCap: (ctx: RunWriteCtx, gift: Gift, order: GiftPaidOrder) => Promise<boolean>
 }
 
 /** What the purchaser reads when they have not paid for anything yet. */
 const NO_EARLIER_ORDER = 'Gifts open after your first purchase. Buy a plan or a credit pack first, then send one.'
 
-/** The half of gifts where the backend keeps the records, for one `setupBilling` call. */
+/** The half of gifts where the backend keeps the records, for one billing instance. */
 export function createLedgerGifts(context: BillingContext, adapter: BillingAdapter, kit: LedgerGiftKit) {
   const { gifts, records, ledger } = context.components.backend
   const { name } = adapter
@@ -102,7 +102,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   }
 
   /** A pack's credits as the catalog has them now: what a gift bought today holds. */
-  const packCredits = (packKey: string | undefined): NonNullable<GiftRecord['packCredits']> | undefined => {
+  const packCredits = (packKey: string | undefined): NonNullable<Gift['packCredits']> | undefined => {
     const pack = packKey ? adapter.catalog.packs?.[packKey] : undefined
     return pack ? { meter: pack.credits.meter, units: pack.credits.units, rollover: pack.credits.rollover ?? true } : undefined
   }
@@ -117,7 +117,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
    * is voided whatever the refund does: a refusal there is logged for the
    * operator to refund by hand, so its webhook never loops on it.
    */
-  const refund = async (gift: GiftRecord, orderId: string, reason: 'cap' | 'cancel'): Promise<void> => {
+  const refund = async (gift: Gift, orderId: string, reason: 'cap' | 'cancel'): Promise<void> => {
     // A cancellation after a failed refund is a new attempt: under the same key Stripe would answer the failed one again.
     const idempotencyKey = `gift:${gift.id}:refund${gift.refundFailedAt === undefined ? '' : `:${gift.refundFailedAt}`}`
     try {
@@ -153,7 +153,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
    * cancellation, then the pack's credits granted to the entity once,
    * under the gift's key, and the gift marked claimed.
    */
-  const claim = async (ctx: RunWriteCtx, gift: GiftRecord, recipient: { userId: string }, entityId: string): Promise<{ url: null }> => {
+  const claim = async (ctx: RunWriteCtx, gift: Gift, recipient: { userId: string }, entityId: string): Promise<{ url: null }> => {
     // The terms bought; a gift from before they were kept reads the catalog.
     const credits = gift.packCredits ?? packCredits(gift.pack)
     if (!credits) {
@@ -172,7 +172,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   }
 
   /** End an unclaimed gift whose purchase was refunded or disputed. */
-  const voidGift = async (ctx: RunWriteCtx, gift: GiftRecord): Promise<void> => {
+  const voidGift = async (ctx: RunWriteCtx, gift: Gift): Promise<void> => {
     if (await ctx.runMutation(gifts.markRefunded, { giftId: gift.id })) await kit.recordGift(ctx, gift.purchaserEntityId, { type: 'gift.refunded', actor: null, targetId: gift.id })
   }
 
@@ -201,7 +201,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
   }
 
   /** Whether `order` is the gift's own purchase: its pack, on the purchaser's entity, above zero, and no other order paid it. */
-  const isPurchase = (gift: GiftRecord, order: GiftOrder): boolean =>
+  const isPurchase = (gift: Gift, order: GiftOrder): boolean =>
     order.productId === gift.giftProductId && order.entityId === gift.purchaserEntityId && order.amount > 0
     && (gift.billingOrderId === undefined || gift.billingOrderId === order.orderId)
 
@@ -211,7 +211,7 @@ export function createLedgerGifts(context: BillingContext, adapter: BillingAdapt
    * refunded when the order is no longer paid in the records by then.
    * Returns the gift as it now stands, `null` once it is settled here.
    */
-  const payPending = async (ctx: RunWriteCtx, gift: GiftRecord, order: GiftOrder & { status: string }): Promise<GiftRecord | null> => {
+  const payPending = async (ctx: RunWriteCtx, gift: Gift, order: GiftOrder & { status: string }): Promise<Gift | null> => {
     if (order.status !== 'paid') {
       await voidGift(ctx, gift)
       return null

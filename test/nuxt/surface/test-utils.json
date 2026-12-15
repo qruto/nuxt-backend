@@ -5,9 +5,14 @@
   "exports": [
     "backendMockProvides",
     "backendVitest",
-    "createBackendMock",
+    "mockBackend",
     "renderEmail",
     "resetBackendMock",
     "unawaited"
+  ],
+  "types": [
+    "MockBackend",
+    "MockBackendOptions",
+    "RenderEmailOptions"
   ]
 }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import type { Subscription } from '#hub/billing-records'
 import { billingRead, planRead, pricingRead, subscriptionRead } from '../helpers/billing-reads'
 import WorkspaceSettings from '../../src/runtime/auth/components/workspaces/WorkspaceSettings.vue'
@@ -15,7 +15,7 @@ await registerComponents('WorkspaceSettings', 'CancelFlow')
 // the mock, so each state is the subscription row the deployment answers,
 // and each button is the action the app's backend receives.
 
-let backend: BackendMock
+let backend: MockBackend
 
 const PRO = { id: 'prod_pro', name: 'Pro' }
 
@@ -31,7 +31,7 @@ async function mountSection() {
 }
 
 beforeEach(() => {
-  backend = createBackendMock({
+  backend = mockBackend({
     user: {},
     queries: {
       'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]),

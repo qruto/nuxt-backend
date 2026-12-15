@@ -2,7 +2,7 @@ import type { FunctionReference } from 'convex/server'
 import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { useRequestHeaders, useRoute, useState } from '#imports'
 import { CATALOG_INTERVALS, type CatalogInterval } from '../../../convex/billing/catalog.js'
-import type { PricedPack, PricedPlan, PricedPromotion, Pricing } from '../../../convex/billing/types/records.js'
+import type { Pack, Plan, PricedPromotion, Pricing } from '../../../convex/billing/types/records.js'
 import type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
 import type { BackendError } from '../../core/utils/backend-error'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
@@ -14,7 +14,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 import { askedInterval, promotionRuns, usePageClock } from '../utils/pricing-bindings'
 import { pricingStructuredData } from '../utils/pricing-seo'
 
-export type { PricedCredits, PricedOffer, PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, Pricing } from '../../../convex/billing/types/records.js'
+export type { PricedCredits, PricedOffer, Pack, Plan, Price, PricedPromotion, PricedTrial, Pricing } from '../../../convex/billing/types/records.js'
 
 /** A billing interval a plan is priced at. */
 export type PricingInterval = CatalogInterval
@@ -59,9 +59,9 @@ export interface UsePricingReturn {
    * The plans, in catalog order, retired ones included and marked (their
    * subscribers still see their card): `undefined` until the pricing loads.
    */
-  plans: ComputedRef<PricedPlan[] | undefined>
+  plans: ComputedRef<Plan[] | undefined>
   /** The credit packs on sale, in catalog order: `undefined` until the pricing loads. */
-  packs: ComputedRef<PricedPack[] | undefined>
+  packs: ComputedRef<Pack[] | undefined>
   /**
    * The intervals a plan on sale is priced at by a price that still sells,
    * monthly first: what a monthly / yearly switch offers.
@@ -112,7 +112,7 @@ export interface UsePricingReturn {
    * (`credits: { once: true }` in the catalog), with the meter's unit.
    * `undefined` while the pricing loads, or when the catalog grants none.
    */
-  welcome: ComputedRef<PricedPlan['welcome']>
+  welcome: ComputedRef<Plan['welcome']>
   /**
    * What the provider can do, for anyone, signed in or not: a pricing page
    * hides what it cannot (`pause`, `trials`). `undefined` until the
@@ -134,7 +134,7 @@ export interface UsePricingReturn {
    * What an `insufficient_credits` refusal's call to action preselects
    * (`need - balance`), and the low-credits notice too.
    */
-  packFor: (units: number, meter?: string) => PricedPack | undefined
+  packFor: (units: number, meter?: string) => Pack | undefined
   /** Read the pricing again. It is live already; this is for a retry after a failure. */
   refresh: () => Promise<void>
   /**
@@ -158,7 +158,7 @@ export interface UsePricingReturn {
 }
 
 /** The smallest pack whose credits cover `units`, else the largest; packs without credits never. */
-function smallestCovering(packs: PricedPack[], units: number, meter?: string): PricedPack | undefined {
+function smallestCovering(packs: Pack[], units: number, meter?: string): Pack | undefined {
   const candidates = packs
     .filter(pack => pack.credits && (meter === undefined || pack.credits.meter === meter))
     .sort((a, b) => a.credits!.units - b.credits!.units || a.amount - b.amount)

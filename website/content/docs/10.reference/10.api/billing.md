@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/billing"
-description: "Every export of nuxt-backend/billing, with its signature and where it is defined."
+description: "Plans, checkout, credits, quotas, gifts and referrals: the names of nuxt-backend/billing. The domain is wired by defineBackend({ billing, referrals })…"
 kind: reference
 navigation:
   title: "nuxt-backend/billing"
@@ -10,9 +10,11 @@ navigation:
 
 # nuxt-backend/billing
 
+Plans, checkout, credits, quotas, gifts and referrals: the names of `nuxt-backend/billing`. The domain is wired by `defineBackend({ billing, referrals })` (`nuxt-backend/server`).
+
 ## Classes
 
-### ProviderUnsupportedError
+### BillingUnsupportedError
 
 **`Experimental`**
 
@@ -27,11 +29,11 @@ A call a provider's API does not offer: the app shows the dashboard or the porta
 ##### Constructor
 
 ```ts
-new ProviderUnsupportedError(
+new BillingUnsupportedError(
    provider, 
    operation, 
    hint
-): ProviderUnsupportedError;
+): BillingUnsupportedError;
 ```
 
 **`Experimental`**
@@ -40,13 +42,13 @@ new ProviderUnsupportedError(
 
 | Parameter | Type |
 | ------ | ------ |
-| `provider` | [`BillingProviderName`](#billingprovidername-3) |
+| `provider` | [`BillingProviderName`](#billingprovidername) |
 | `operation` | `string` |
 | `hint` | `string` |
 
 ###### Returns
 
-[`ProviderUnsupportedError`](#providerunsupportederror)
+[`BillingUnsupportedError`](#billingunsupportederror)
 
 ###### Overrides
 
@@ -56,8 +58,8 @@ new ProviderUnsupportedError(
 
 | Property | Modifier | Type | Default value | Description | Overrides | Inherited from |
 | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| <a id="name-3"></a> `name` | `readonly` | `"ProviderUnsupportedError"` | `'ProviderUnsupportedError'` | **`Experimental`** | `Error.name` | - |
-| <a id="provider"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername-3) | `undefined` | **`Experimental`** | - | - |
+| <a id="name-2"></a> `name` | `readonly` | `"BillingUnsupportedError"` | `'BillingUnsupportedError'` | **`Experimental`** | `Error.name` | - |
+| <a id="provider"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername) | `undefined` | **`Experimental`** | - | - |
 | <a id="operation"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - |
 | <a id="cause"></a> `cause?` | `public` | `unknown` | `undefined` | **`Experimental`** | - | `Error.cause` |
 | <a id="message"></a> `message` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.message` |
@@ -65,7 +67,7 @@ new ProviderUnsupportedError(
 
 ***
 
-### ProviderHttpError
+### BillingHttpError
 
 **`Experimental`**
 
@@ -82,12 +84,12 @@ The body is never kept: it echoes the request.
 ##### Constructor
 
 ```ts
-new ProviderHttpError(
+new BillingHttpError(
    provider, 
    operation, 
    statusCode, 
    code?
-): ProviderHttpError;
+): BillingHttpError;
 ```
 
 **`Experimental`**
@@ -96,14 +98,14 @@ new ProviderHttpError(
 
 | Parameter | Type |
 | ------ | ------ |
-| `provider` | [`BillingProviderName`](#billingprovidername-3) |
+| `provider` | [`BillingProviderName`](#billingprovidername) |
 | `operation` | `string` |
 | `statusCode` | `number` |
 | `code?` | `string` |
 
 ###### Returns
 
-[`ProviderHttpError`](#providerhttperror)
+[`BillingHttpError`](#billinghttperror)
 
 ###### Overrides
 
@@ -113,52 +115,17 @@ new ProviderHttpError(
 
 | Property | Modifier | Type | Default value | Description | Overrides | Inherited from |
 | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| <a id="name-4"></a> `name` | `readonly` | `"ProviderHttpError"` | `'ProviderHttpError'` | **`Experimental`** | `Error.name` | - |
-| <a id="provider-1"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername-3) | `undefined` | **`Experimental`** | - | - |
+| <a id="name-3"></a> `name` | `readonly` | `"BillingHttpError"` | `'BillingHttpError'` | **`Experimental`** | `Error.name` | - |
+| <a id="provider-1"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername) | `undefined` | **`Experimental`** | - | - |
 | <a id="operation-1"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - |
 | <a id="statuscode"></a> `statusCode` | `readonly` | `number` | `undefined` | **`Experimental`** | - | - |
-| <a id="code-1"></a> `code` | `readonly` | `string` \| `undefined` | `undefined` | **`Experimental`** | - | - |
+| <a id="code"></a> `code` | `readonly` | `string` \| `undefined` | `undefined` | **`Experimental`** | - | - |
 | <a id="retryable"></a> `retryable` | `readonly` | `boolean` | `undefined` | **`Experimental`** Whether the same request may pass later: no answer at all (`statusCode` 0: the connection failed or the request timed out), 408, 429 or a 5xx. `false` is the provider refusing the request itself, which no retry changes. It never says the request is safe to repeat. A write that got no answer may have been carried out: a refund's POST that timed out on a provider with no idempotency key (Polar, Creem) is not sent again, and the pipeline learns what happened from the provider's delivery. | - | - |
 | <a id="cause-1"></a> `cause?` | `public` | `unknown` | `undefined` | **`Experimental`** | - | `Error.cause` |
 | <a id="message-1"></a> `message` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.message` |
 | <a id="stack-1"></a> `stack?` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.stack` |
 
 ## Interfaces
-
-### CatalogCreditGrant
-
-A credit grant a plan or pack carries, which the credit ledger grants.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="meter"></a> `meter` | `string` | The catalog meter key the credits land on. |
-| <a id="units"></a> `units` | `number` | Units granted (per cycle for plans, once for packs). |
-| <a id="rollover"></a> `rollover?` | `boolean` | Carry unused credits into the next cycle. Defaults to `false` for plan grants (use-it-or-lose-it monthly allowances) and `true` for packs (purchased credits keep). |
-
-***
-
-### MeterUnit
-
-What a meter counts, as the packaged labels name it: its word for each
-plural category of the language (`Intl.PluralRules`), `one` and
-`other` at least — `{ one: 'page', other: 'pages' }`. A language with
-more forms names them too (`few` and `many` in Russian); a category it
-leaves out reads as `other`, and a heading as `other` with a capital.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="one"></a> `one` | `string` |
-| <a id="other"></a> `other` | `string` |
-| <a id="zero"></a> `zero?` | `string` |
-| <a id="two"></a> `two?` | `string` |
-| <a id="few"></a> `few?` | `string` |
-| <a id="many"></a> `many?` | `string` |
-
-***
 
 ### CatalogMeter
 
@@ -171,58 +138,7 @@ A usage meter, keyed by the event name spends use (`spendCredits({ meter })`).
 | <a id="aggregation"></a> `aggregation?` | `"count"` \| `"sum"` | How events aggregate: `'sum'` (default) sums `property` across events — multi-credit spends in one event; `'count'` counts events (1 credit per event, not refundable). |
 | <a id="property"></a> `property?` | `string` | The metadata property summed by `'sum'` meters. Default `'amount'`. |
 | <a id="eventname"></a> `eventName?` | `string` | Event name the meter filters on. Defaults to the catalog key. |
-| <a id="unit"></a> `unit?` | [`MeterUnit`](#meterunit) | The unit it counts in, for the packaged labels ("Buy pages", "120 pages left."): `billing sync` writes it to the generated map, and the balance, pricing and usage reads carry it. Without it they say "credits", in every language the package speaks. |
-
-***
-
-### CatalogPlanPrices
-
-A plan's prices in cents, one per billing interval it is sold at. Each
-becomes a product of its own at the provider, tagged with the plan's key
-and the interval, so a subscriber switches between them like between
-plans. At least one is required. A plan priced `{ month: 0 }` is the
-catalog's free plan (see [CatalogPlan.prices](#prices)).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="month"></a> `month?` | `number` | Billed every month. |
-| <a id="year"></a> `year?` | `number` | Billed every year. |
-
-***
-
-### CatalogPlanCreditGrant
-
-A plan's credit grant, given every billing cycle — a month on the monthly
-price, a year on the yearly one. `units` as a number is the monthly
-allowance, and the yearly product grants twelve times it once a year;
-`{ month, year }` sets each cycle's grant yourself.
-
-#### Extends
-
-- `Omit`\<[`CatalogCreditGrant`](#catalogcreditgrant), `"units"`\>
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="meter-1"></a> `meter` | `string` | The catalog meter key the credits land on. | [`CatalogCreditGrant`](#catalogcreditgrant).[`meter`](#meter) |
-| <a id="rollover-1"></a> `rollover?` | `boolean` | Carry unused credits into the next cycle. Defaults to `false` for plan grants (use-it-or-lose-it monthly allowances) and `true` for packs (purchased credits keep). | [`CatalogCreditGrant`](#catalogcreditgrant).[`rollover`](#rollover) |
-| <a id="units-1"></a> `units` | \| `number` \| `Partial`\<`Record`\<[`CatalogInterval`](#cataloginterval), `number`\>\> | - | - |
-| <a id="once"></a> `once?` | `boolean` | Grant the credits once, as welcome credits, instead of every cycle: the free plan's alone. Each person gets `units` (a whole number) once, when the first billing entity they own first starts on the free plan, as soon as the reverse trial begins if the catalog has one (not when it ends), and never again: not for a second workspace, an account made again with their address, a retry or a concurrent start. The person is the owner's address, tags and dots taken out, kept as a hash, as the reverse trial counts it (outside production, a `delivered+<label>@resend.dev` sandbox address whole). `billing sync` pushes no credit benefit for them: they land as a refund-shaped usage event on a sum meter (`meter` needs a `property`), keyed `welcome:<entityId>`. | - |
-
-***
-
-### CatalogPlanGift
-
-A plan's gift as a pass: the lengths it is sold for.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="months"></a> `months` | readonly (`1` \| `3` \| `12`)[] | Which of 1, 3 and 12 months the plan can be gifted for. |
+| <a id="unit"></a> `unit?` | `MeterUnit` | The unit it counts in, for the packaged labels ("Buy pages", "120 pages left."): `billing sync` writes it to the generated map, and the balance, pricing and usage reads carry it. Without it they say "credits", in every language the package speaks. |
 
 ***
 
@@ -236,17 +152,17 @@ A subscription plan: one recurring product per priced interval.
 | ------ | ------ | ------ |
 | <a id="name"></a> `name` | `string` | - |
 | <a id="description"></a> `description?` | `string` | - |
-| <a id="prices"></a> `prices` | \| [`CatalogPlanPrices`](#catalogplanprices) \| [`CatalogCurrencyPrices`](#catalogcurrencyprices) | Price in cents per interval: `{ month: 2900, year: 29000 }`, in the catalog's [BillingCatalog.currency](#currency); or per currency, `{ usd: { month: 2900 }, eur: { month: 2700 } }`. `{ month: 0 }` makes the plan the catalog's free plan: a real subscription the provider holds, started for every new billing entity and again whenever a paid plan ends, so its credits and features are granted like any plan's. A catalog has at most one, priced by the month only, with no trial and no `usage`; it is never checked out, and a checkout of a paid plan upgrades it in place. |
-| <a id="credits"></a> `credits?` | [`CatalogPlanCreditGrant`](#catalogplancreditgrant) | Credits included with the plan, granted every cycle (see [CatalogPlanCreditGrant](#catalogplancreditgrant)). |
-| <a id="features"></a> `features?` | `string`[] | Feature-benefit keys (from [BillingCatalog.features](#features-1)) this plan grants. |
+| <a id="prices"></a> `prices` | `CatalogPlanPrices` \| `CatalogCurrencyPrices` | Price in cents per interval: `{ month: 2900, year: 29000 }`, in the catalog's [Catalog.currency](#currency); or per currency, `{ usd: { month: 2900 }, eur: { month: 2700 } }`. `{ month: 0 }` makes the plan the catalog's free plan: what a billing entity has while it holds no paid plan. It is the app's own, with nothing at the provider: no subscription, no customer and no card. Its features come from the catalog, and the credit ledger grants its credits a calendar month at a time. A catalog has at most one, priced by the month only, with no trial and no `usage`; it is never checked out. |
+| <a id="credits"></a> `credits?` | `CatalogPlanCreditGrant` | Credits included with the plan, granted every cycle (see `CatalogPlanCreditGrant`). |
+| <a id="features"></a> `features?` | `string`[] | Feature-benefit keys (from [Catalog.features](#features-1)) this plan grants. |
 | <a id="trial"></a> `trial?` | `CatalogTrial` | Free trial before the first charge, on every interval. `billing sync` pushes a change to it. `{ pass: true }` makes it a reverse trial: a pass every new workspace starts on, with no card. |
-| <a id="metercycle"></a> `meterCycle?` | `"month"` | Run the plan's meters on a monthly cycle on every price: a yearly price then charges once a year while its credits are granted, and its usage invoiced, every month (the provider's meter cycle). `billing sync` sets it on the plan's yearly product as it creates it; the provider never changes a product's meter cycle afterwards. |
+| <a id="metercycle"></a> `meterCycle?` | `"month"` | Grant the plan's credits a month at a time on its yearly price too: the price is charged once a year, and the credit ledger grants a month of credits at each month of it. The plan stays a yearly one, so a cancellation takes effect when the paid year ends. On Polar, `billing sync` also sets the yearly product's own meter cycle as it creates the product, so `usage` is invoiced every month; Polar never changes a product's meter cycle afterwards. |
 | <a id="usage"></a> `usage?` | `CatalogUsagePrice`[] | Metered prices charged on top of the fixed price (pay-as-you-go overage), every cycle. |
-| <a id="gift"></a> `gift?` | [`CatalogPlanGift`](#catalogplangift) | **`Experimental`** Make the plan giftable as a pass, for these lengths: someone buys it once and a workspace on the free plan holds it for that long, with no card and no renewal. `billing sync` makes two private products for it: a one-time purchase product per length (the months at the monthly price, 12 at the yearly one when the plan has it) and one free pass product carrying the plan's benefits. Needs a free plan to return to. |
+| <a id="gift"></a> `gift?` | `CatalogPlanGift` | **`Experimental`** Make the plan giftable as a pass, for these lengths: someone buys it once and a workspace on the free plan holds it for that long, with no card and no renewal. The pass is the backend's own record, with no subscription at the provider. What the buyer pays for is a private one-time product per length, which `billing sync` makes (the months at the monthly price, 12 at the yearly one when the plan has it) and which carries none of the plan's benefits; on Creem it makes none. Needs a free plan to return to. |
 | <a id="taxbehavior"></a> `taxBehavior?` | `CatalogTaxBehavior` | Tax treatment of the price. Defaults to the organization's setting. |
-| <a id="customfields"></a> `customFields?` | `string`[] | Checkout field keys (from [BillingCatalog.customFields](#customfields-2)) to collect. |
+| <a id="customfields"></a> `customFields?` | `string`[] | Checkout field keys (from [Catalog.customFields](#customfields-2)) to collect. |
 | <a id="retired"></a> `retired?` | `boolean` | Retire the plan: `billing sync` archives its products, so nobody new can check out or switch to it, while everyone subscribed keeps it, renews on it and can switch away. Keep a retired plan in the catalog — its ids stay in the generated map, so a subscriber's plan still reads back by its key. |
-| <a id="quotas"></a> `quotas?` | `Record`\<`string`, `number` \| `"unlimited"`\> | **`Experimental`** How many of each quota (keys from [BillingCatalog.quotas](#quotas-1)) the plan allows: a whole number, or `'unlimited'`. A quota the plan leaves out allows none. `billing sync` pushes them as one feature-flag benefit on the plan's products, `<plan>-quotas`, and pushes a change to them; a plan that drops them all keeps the benefit, its limits cleared. |
+| <a id="quotas"></a> `quotas?` | `Record`\<`string`, `number` \| `"unlimited"`\> | **`Experimental`** How many of each quota (keys from [Catalog.quotas](#quotas-1)) the plan allows: a whole number, or `'unlimited'`. A quota the plan leaves out allows none. `billing sync` pushes them as one feature-flag benefit on the plan's products, `<plan>-quotas`, and pushes a change to them; a plan that drops them all keeps the benefit, its limits cleared. |
 
 ***
 
@@ -260,10 +176,10 @@ A one-time credit pack.
 | ------ | ------ | ------ |
 | <a id="name-1"></a> `name` | `string` | - |
 | <a id="description-1"></a> `description?` | `string` | - |
-| <a id="price"></a> `price` | `number` \| [`CatalogPackPrices`](#catalogpackprices) | Price in cents, in the catalog's [BillingCatalog.currency](#currency); or per currency, `{ usd: 2000, eur: 1800 }`. A pack's gift twin carries every one of them. |
-| <a id="credits-1"></a> `credits` | [`CatalogCreditGrant`](#catalogcreditgrant) | Credits granted once at purchase. |
+| <a id="price"></a> `price` | `number` \| `CatalogPackPrices` | Price in cents, in the catalog's [Catalog.currency](#currency); or per currency, `{ usd: 2000, eur: 1800 }`. A gift of the pack sells the pack itself, at the same price. |
+| <a id="credits-1"></a> `credits` | `CatalogCreditGrant` | Credits granted once at purchase. |
 | <a id="taxbehavior-1"></a> `taxBehavior?` | `CatalogTaxBehavior` | Tax treatment of the price. Defaults to the organization's setting. |
-| <a id="customfields-1"></a> `customFields?` | `string`[] | Checkout field keys (from [BillingCatalog.customFields](#customfields-2)) to collect. |
+| <a id="customfields-1"></a> `customFields?` | `string`[] | Checkout field keys (from [Catalog.customFields](#customfields-2)) to collect. |
 
 ***
 
@@ -303,43 +219,7 @@ guests or people is refused, since a plan here is never priced per seat.
 
 ***
 
-### CatalogDiscountProducts
-
-What a discount applies to: the catalog's plans and packs, by key. Never
-every product: one the discount does not list is never discounted, and
-a product created later is not either.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="plans"></a> `plans?` | `string`[] | Plan keys. Their prices at every interval, or at `interval` only. |
-| <a id="interval"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | Only the plans' prices at this interval. |
-| <a id="packs"></a> `packs?` | `string`[] | Pack keys. |
-
-***
-
-### CatalogDiscountTerms
-
-What every catalog discount says beside its amount (see [CatalogDiscount](#catalogdiscount)).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="name-2"></a> `name` | `string` | The name the customer sees at checkout and on the invoice. |
-| <a id="duration"></a> `duration` | [`CatalogDiscountDuration`](#catalogdiscountduration) | How long it takes money off (see [CatalogDiscountDuration](#catalogdiscountduration)). |
-| <a id="code"></a> `code?` | `string` | A code customers type at checkout and a campaign link carries: 3 to 64 letters and digits, unique among the catalog's discounts. A discount with a code is public: anyone who knows the code can use it, and a client may name it by key (`useBilling().checkout(id, { discount })`). One without a code is the server's alone: `billing.checkout(ctx, { discount })` or the `checkoutDiscount` hook applies it. |
-| <a id="maxredemptions"></a> `maxRedemptions?` | `number` | How many times it may be redeemed in all. |
-| <a id="percustomer"></a> `perCustomer?` | `number` | How many times one customer may redeem it. |
-| <a id="startsat"></a> `startsAt?` | `string` \| `Date` | When it can first be redeemed: an ISO date-time (a date alone is the start of that day, UTC). |
-| <a id="endsat"></a> `endsAt?` | `string` \| `Date` | When it can no longer be redeemed: the real end of the offer, which `<PricingTable>` shows as a date. Customers who redeemed it keep it for its duration. |
-| <a id="products"></a> `products` | [`CatalogDiscountProducts`](#catalogdiscountproducts) | The plans and packs it applies to: at least one. |
-| <a id="retired-1"></a> `retired?` | `boolean` | Retire it: `billing sync` ends it now and frees its code, so nobody new redeems it, while everyone who did keeps it for its duration. A changed amount or duration after the first redemption is published this way: retire the key and declare the new terms under another. |
-
-***
-
-### BillingCatalog
+### Catalog
 
 #### Properties
 
@@ -347,8 +227,8 @@ What every catalog discount says beside its amount (see [CatalogDiscount](#catal
 | ------ | ------ | ------ |
 | <a id="currency"></a> `currency?` | `string` | ISO 4217 currency every single-currency `price` is created in, lowercase (`'usd'`, `'eur'`), and the one a visitor pays in when the catalog does not price their own. Defaults to the organization's default presentment currency, which the provider requires on every product: a per-currency price names it too. |
 | <a id="meters"></a> `meters?` | `Record`\<`string`, [`CatalogMeter`](#catalogmeter)\> | - |
-| <a id="plans-1"></a> `plans?` | `Record`\<`string`, [`CatalogPlan`](#catalogplan)\> | - |
-| <a id="packs-1"></a> `packs?` | `Record`\<`string`, [`CatalogPack`](#catalogpack)\> | - |
+| <a id="plans"></a> `plans?` | `Record`\<`string`, [`CatalogPlan`](#catalogplan)\> | - |
+| <a id="packs"></a> `packs?` | `Record`\<`string`, [`CatalogPack`](#catalogpack)\> | - |
 | <a id="features-1"></a> `features?` | `Record`\<`string`, [`CatalogFeature`](#catalogfeature)\> | - |
 | <a id="quotas-1"></a> `quotas?` | `Record`\<`string`, [`CatalogQuota`](#catalogquota)\> | **`Experimental`** The quotas plans set, keyed by what `billing.requireQuota`, `useFeatures().quota()` and `<Gate quota>` name them by. |
 | <a id="customfields-2"></a> `customFields?` | `Record`\<`string`, `CatalogCustomField`\> | Checkout fields plans and packs can collect, keyed by catalog key. |
@@ -356,7 +236,7 @@ What every catalog discount says beside its amount (see [CatalogDiscount](#catal
 
 ***
 
-### DigitalContentConsent
+### DigitalConsent
 
 What the buyer agreed to, as a checkout records it.
 
@@ -367,19 +247,6 @@ What the buyer agreed to, as a checkout records it.
 | <a id="at"></a> `at` | `number` | When they ticked it, in Unix milliseconds. |
 | <a id="version"></a> `version` | `string` | - |
 | <a id="texthash"></a> `textHash` | `string` | The SHA-256 hex of the exact text shown, in the language shown. |
-
-***
-
-### PendingChange
-
-A plan change the provider holds for a later date: a downgrade at the period's end.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="productid"></a> `productId` | `string` |
-| <a id="appliesat"></a> `appliesAt` | `number` |
 
 ***
 
@@ -394,7 +261,7 @@ A subscription as an adapter reads one, from a webhook or from the API.
 | <a id="id"></a> `id` | `string` | The provider's id: Polar a UUID, Stripe `sub_…`, Dodo `sub_…`, Creem `sub_…`. |
 | <a id="customerid"></a> `customerId` | `string` | The provider's customer. Always present on a subscription the provider returns whole. |
 | <a id="entityid"></a> `entityId` | `string` \| `null` | The entity the checkout named, as the provider carries it back: the customer's external id on Polar, the `entity_id` metadata key on the others. A claim, not a fact: the pipeline checks it against `billingCustomers` before it writes anything by it (S15). `null` when the provider's object names none (a subscription made in its dashboard). |
-| <a id="productid-1"></a> `productId` | `string` | - |
+| <a id="productid"></a> `productId` | `string` | - |
 | <a id="status"></a> `status` | [`SubscriptionStatus`](/docs/reference/api/use-billing#subscriptionstatus) | - |
 | <a id="cancelatperiodend"></a> `cancelAtPeriodEnd` | `boolean` | Whether it ends at the period's end instead of renewing. |
 | <a id="currentperiodstart"></a> `currentPeriodStart` | `number` | When the current period started. A grant of plan credits is keyed by it (`(subscriptionId, periodStart)`), so every adapter must report it: Polar `current_period_start`, Stripe the item's `current_period_start` (API 2025-03-31 moved it off the subscription), Dodo `previous_billing_date`, Creem `current_period_start_date`. |
@@ -403,7 +270,7 @@ A subscription as an adapter reads one, from a webhook or from the API.
 | <a id="endedat"></a> `endedAt` | `number` \| `null` | When it ended; `null` while it runs. |
 | <a id="amount"></a> `amount` | `number` \| `null` | What each renewal charges before tax, as the provider bills it; `null` where its payload does not say (Creem). |
 | <a id="currency-1"></a> `currency` | `string` \| `null` | - |
-| <a id="pendingchange-1"></a> `pendingChange` | [`PendingChange`](#pendingchange) \| `null` | The scheduled plan change, `null` for none. Stripe keeps it on a subscription schedule the adapter reads with the subscription. |
+| <a id="pendingchange"></a> `pendingChange` | `PendingChange` \| `null` | The scheduled plan change, `null` for none. Stripe keeps it on a subscription schedule the adapter reads with the subscription. |
 | <a id="resumesat"></a> `resumesAt` | `number` \| `null` | When a paused subscription resumes: Polar's pause always has a date, Dodo's and Creem's none (`null` until resumed by a call). Polar pauses at the period's end: an `active` subscription with a date here has a pause scheduled. |
 | <a id="updatedat"></a> `updatedAt` | `number` \| `null` | The provider's own time of the last change to this object, when the object carries one: Polar `modified_at` (`created_at` on an object never modified), Creem `updated_at`. `null` on Dodo and Stripe, whose objects carry none. It is what a read of the object is ordered by (else when the read started); a delivery is ordered by its event's `version`, which the adapter sets. |
 
@@ -420,10 +287,10 @@ A paid charge: a one-time purchase, or one invoice of a subscription.
 | <a id="id-1"></a> `id` | `string` | Polar the order's UUID, Stripe the invoice id for a subscription's charge and the PaymentIntent for a one-time one, Dodo `pay_…`, Creem the transaction of `subscription.paid` or the order of `checkout.completed`. |
 | <a id="customerid-1"></a> `customerId` | `string` | - |
 | <a id="entityid-1"></a> `entityId` | `string` \| `null` | As [ProviderSubscription.entityId](#entityid): a claim the pipeline checks. |
-| <a id="productid-2"></a> `productId` | `string` \| `null` | - |
+| <a id="productid-1"></a> `productId` | `string` \| `null` | - |
 | <a id="subscriptionid"></a> `subscriptionId` | `string` \| `null` | - |
 | <a id="checkoutid"></a> `checkoutId` | `string` \| `null` | The checkout that led to it, where the provider says: closes the open `billingCheckouts` row. |
-| <a id="reason"></a> `reason` | [`OrderReason`](#orderreason) | - |
+| <a id="reason"></a> `reason` | `OrderReason` | - |
 | <a id="amount-1"></a> `amount` | `number` | Charged, tax included. A €0 order is real on Polar (a trial's start, a 100 % discount) and never a card update: Dodo's zero-amount `payment.succeeded` for a new payment method reads as `ignored`. |
 | <a id="taxamount"></a> `taxAmount` | `number` \| `null` | - |
 | <a id="currency-2"></a> `currency` | `string` | - |
@@ -457,65 +324,7 @@ was never run live on any.
 
 ***
 
-### ReferralRefs
-
-The component functions the program calls (structural: the generated references satisfy it).
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="codefor"></a> `codeFor` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, \{ `code`: `string`; `sharePages`: `boolean`; \}\> |
-| <a id="peekcode"></a> `peekCode` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `code`: `string`; `sharePages`: `boolean`; \} \| `null`\> |
-| <a id="setsharing"></a> `setSharing` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `share`: `boolean`; \}, `null`\> |
-| <a id="preview"></a> `preview` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `code`: `string`; \}, \| \{ `inviter`: `string` \| `null`; \} \| `null`\> |
-| <a id="claim"></a> `claim` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `code`: `string`; `userId`: `string`; `terms`: [`StoredTerms`](#storedterms); \}, \| \{ `claimed`: `true`; `id`: `string`; `referrerId`: `string`; \} \| \{ `claimed`: `false`; `reason`: [`ClaimRefusal`](#claimrefusal); \}\> |
-| <a id="mine"></a> `mine` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `referrals`: [`ReferralEntry`](#referralentry)[]; \}\> |
-| <a id="consolerows"></a> `consoleRows` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `referrerId?`: `string`; \}, [`ReferralConsoleRows`](#referralconsolerows)\> |
-| <a id="resolveflag"></a> `resolveFlag` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `resolution`: `"release"` \| `"void"`; \}, `boolean`\> |
-| <a id="registersweep"></a> `registerSweep` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\> |
-| <a id="due"></a> `due` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `ids`: `string`[]; `more`: `boolean`; \}\> |
-| <a id="get"></a> `get` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `id`: `string`; \}, [`DueReferral`](#duereferral) \| `null`\> |
-| <a id="beginreward"></a> `beginReward` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `now`: `number`; \}, `"skip"` \| `"capped"` \| `"grant"`\> |
-| <a id="notegrant"></a> `noteGrant` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `grant`: \{ `discountId?`: `string`; `endsAt?`: `number`; `done?`: `boolean`; \}; \}, `null`\> |
-| <a id="finishreward"></a> `finishReward` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; \}, `boolean`\> |
-| <a id="deferreward"></a> `deferReward` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `until`: `number`; \}, `null`\> |
-| <a id="closeunrewarded"></a> `closeUnrewarded` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `now`: `number`; \}, `boolean`\> |
-| <a id="voidreferral"></a> `voidReferral` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `id`: `string`; `reason`: `"refunded"` \| `"administrator"` \| `"account_erased"`; \}, `boolean`\> |
-
-***
-
-### ReferralComponents
-
-The components `setupReferrals` is given: the app's generated `components`.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="backend"></a> `backend` | \{ `referrals`: [`ReferralRefs`](#referralrefs); \} |
-| `backend.referrals` | [`ReferralRefs`](#referralrefs) |
-
-***
-
-### StoredTerms
-
-The terms a referral keeps from its claim.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="referred"></a> `referred?` | \| \{ `discount`: `string`; \} \| \{ `trialDays`: `number`; \} |
-| <a id="referrer"></a> `referrer?` | \| \{ `pack`: `string`; \} \| \{ `months`: `number`; `plan?`: `string`; \} |
-| <a id="holdms"></a> `holdMs` | `number` |
-| <a id="caps"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} |
-| `caps.perReferrer` | `number` \| `null` |
-| `caps.perMonth` | `number` \| `null` |
-
-***
-
-### ReferralEntry
+### Referral
 
 One referral as its referrer reads it: a state and a time, never who the other person is.
 
@@ -524,104 +333,35 @@ One referral as its referrer reads it: a state and a time, never who the other p
 | Property | Type |
 | ------ | ------ |
 | <a id="id-3"></a> `id` | `string` |
-| <a id="state"></a> `state` | [`ReferralState`](#referralstate) |
+| <a id="state"></a> `state` | `ReferralState` |
 | <a id="claimedat"></a> `claimedAt` | `number` |
 | <a id="rewardedat"></a> `rewardedAt` | `number` \| `null` |
 
 ***
 
-### DueReferral
-
-A referral as the sweep grants it.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="id-4"></a> `id` | `string` |
-| <a id="state-1"></a> `state` | `string` |
-| <a id="referrerid"></a> `referrerId` | `string` |
-| <a id="referredid"></a> `referredId` | `string` |
-| <a id="orderid-2"></a> `orderId` | `string` |
-| <a id="entityid-2"></a> `entityId` | `string` |
-| <a id="terms"></a> `terms` | [`StoredTerms`](#storedterms) |
-| <a id="grant"></a> `grant?` | \{ `discountId?`: `string`; `endsAt?`: `number`; `done?`: `boolean`; \} |
-| `grant.discountId?` | `string` |
-| `grant.endsAt?` | `number` |
-| `grant.done?` | `boolean` |
-
-***
-
-### ReferralConsoleRow
-
-One referral row of the admin console.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="id-5"></a> `id` | `string` |
-| <a id="referrerid-1"></a> `referrerId` | `string` |
-| <a id="state-2"></a> `state` | [`ReferralState`](#referralstate) |
-| <a id="claimedat-1"></a> `claimedAt` | `number` |
-| <a id="paidat-1"></a> `paidAt` | `number` \| `null` |
-| <a id="holduntil"></a> `holdUntil` | `number` \| `null` |
-| <a id="rewardedat-1"></a> `rewardedAt` | `number` \| `null` |
-| <a id="flags"></a> `flags` | `string`[] |
-| <a id="released"></a> `released` | `boolean` |
-| <a id="capped"></a> `capped` | `boolean` |
-| <a id="voidedfor"></a> `voidedFor` | `string` \| `null` |
-
-***
-
-### ReferralConsoleRows
-
-What the component answers the console.
-
-#### Extended by
-
-- [`ReferralConsole`](#referralconsole)
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="totals"></a> `totals` | \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `voided`: `number`; `capped`: `number`; `flagged`: `number`; \} |
-| `totals.claimed` | `number` |
-| `totals.held` | `number` |
-| `totals.rewarded` | `number` |
-| `totals.voided` | `number` |
-| `totals.capped` | `number` |
-| `totals.flagged` | `number` |
-| <a id="top"></a> `top` | \{ `referrerId`: `string`; `name`: `string` \| `null`; `referrals`: `number`; `rewarded`: `number`; \}[] |
-| <a id="flagged"></a> `flagged` | [`ReferralConsoleRow`](#referralconsolerow)[] |
-| <a id="history"></a> `history` | [`ReferralConsoleRow`](#referralconsolerow)[] |
-
-***
-
-### ReferralConsole
+### AdminReferrals
 
 The referrals view of the admin console.
 
 #### Extends
 
-- [`ReferralConsoleRows`](#referralconsolerows)
+- `ReferralConsoleRows`
 
 #### Properties
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="totals-1"></a> `totals` | \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `voided`: `number`; `capped`: `number`; `flagged`: `number`; \} | - | [`ReferralConsoleRows`](#referralconsolerows).[`totals`](#totals) |
+| <a id="totals"></a> `totals` | \{ `claimed`: `number`; `held`: `number`; `rewarded`: `number`; `voided`: `number`; `capped`: `number`; `flagged`: `number`; \} | - | `ReferralConsoleRows.totals` |
 | `totals.claimed` | `number` | - | - |
 | `totals.held` | `number` | - | - |
 | `totals.rewarded` | `number` | - | - |
 | `totals.voided` | `number` | - | - |
 | `totals.capped` | `number` | - | - |
 | `totals.flagged` | `number` | - | - |
-| <a id="top-1"></a> `top` | \{ `referrerId`: `string`; `name`: `string` \| `null`; `referrals`: `number`; `rewarded`: `number`; \}[] | - | [`ReferralConsoleRows`](#referralconsolerows).[`top`](#top) |
-| <a id="flagged-1"></a> `flagged` | [`ReferralConsoleRow`](#referralconsolerow)[] | - | [`ReferralConsoleRows`](#referralconsolerows).[`flagged`](#flagged) |
-| <a id="history-1"></a> `history` | [`ReferralConsoleRow`](#referralconsolerow)[] | - | [`ReferralConsoleRows`](#referralconsolerows).[`history`](#history) |
-| <a id="program"></a> `program` | [`ReferralProgram`](#referralprogram) | The program's terms, as `setupReferrals` was given them. | - |
+| <a id="top"></a> `top` | \{ `referrerId`: `string`; `name`: `string` \| `null`; `referrals`: `number`; `rewarded`: `number`; \}[] | - | `ReferralConsoleRows.top` |
+| <a id="flagged"></a> `flagged` | `ReferralConsoleRow`[] | - | `ReferralConsoleRows.flagged` |
+| <a id="history"></a> `history` | `ReferralConsoleRow`[] | - | `ReferralConsoleRows.history` |
+| <a id="program"></a> `program` | [`ReferralProgram`](#referralprogram) | The program's terms, as the `referrals` key of `defineBackend` was given them. | - |
 
 ***
 
@@ -633,16 +373,16 @@ The program a page describes: what each side gets. `null` for a side with no rew
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="referred-1"></a> `referred` | [`ReferredOffer`](#referredoffer) \| `null` | - |
-| <a id="referrer-1"></a> `referrer` | [`ReferrerOffer`](#referreroffer) \| `null` | - |
+| <a id="referred"></a> `referred` | [`ReferredOffer`](#referredoffer) \| `null` | - |
+| <a id="referrer"></a> `referrer` | [`ReferrerOffer`](#referreroffer) \| `null` | - |
 | <a id="holddays"></a> `holdDays` | `number` | The hold, in days. |
-| <a id="caps-1"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} | - |
+| <a id="caps"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} | - |
 | `caps.perReferrer` | `number` \| `null` | - |
 | `caps.perMonth` | `number` \| `null` | - |
 
 ***
 
-### ReferralCodeView
+### ReferralCode
 
 A person's own code and the program it belongs to.
 
@@ -650,7 +390,7 @@ A person's own code and the program it belongs to.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="code-2"></a> `code` | `string` | The code, `/r/<code>` or `?ref=<code>`. |
+| <a id="code-1"></a> `code` | `string` | The code, `/r/<code>` or `?ref=<code>`. |
 | <a id="sharepages"></a> `sharePages` | `boolean` | Whether the share pages the person's rows have carry the code. |
 | <a id="program-1"></a> `program` | [`ReferralProgram`](#referralprogram) | - |
 
@@ -667,7 +407,7 @@ A person's referrals.
 | <a id="claimed"></a> `claimed` | `number` |
 | <a id="held"></a> `held` | `number` |
 | <a id="rewarded"></a> `rewarded` | `number` |
-| <a id="referrals"></a> `referrals` | [`ReferralEntry`](#referralentry)[] |
+| <a id="referrals"></a> `referrals` | [`Referral`](#referral)[] |
 
 ***
 
@@ -684,185 +424,18 @@ What a visitor reads on the page a referral link opens.
 
 ***
 
-### ReferralsApi
-
-The public functions `backend/referrals.ts` re-exports.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="getreferralcode"></a> `getReferralCode` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReferralCodeView`](#referralcodeview)\>\> | The signed-in person's code, made on the first call, and the program it belongs to. |
-| <a id="getreferrals"></a> `getReferrals` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ReferralsView`](#referralsview) \| `null`\>\> | The signed-in person's referrals: counts, and each one's state. `null` when signed out. |
-| <a id="claimreferral"></a> `claimReferral` | `RegisteredMutation`\<`"public"`, \{ `code`: `string`; `fromSignIn?`: `boolean`; \}, `Promise`\< \| \{ `claimed`: `true`; \} \| \{ `claimed`: `false`; `reason`: [`ClaimRefusal`](#claimrefusal); \}\>\> | Claim a code for the signed-in account, the explicit step of a referral. A code that cannot be used is ignored, never an error: `claimed` is `false` and `reason` says why, and the sign-up goes on. `fromSignIn` is the claim a link's page runs on its own after the sign-in it sent the visitor to: it needs a sign-in from the last ten minutes (`reauthentication_required` else), so a crafted link opened by someone signed in earlier claims nothing by itself. |
-| <a id="getreferralpreview"></a> `getReferralPreview` | `RegisteredQuery`\<`"public"`, \{ `code`: `string`; \}, `Promise`\<[`ReferralPreview`](#referralpreview) \| `null`\>\> | What a link's code offers, for the page it opens. Anyone may read it. `null` for a code that is none, or of someone who cannot invite. |
-| <a id="setreferralsharing"></a> `setReferralSharing` | `RegisteredMutation`\<`"public"`, \{ `share`: `boolean`; \}, `Promise`\<`null`\>\> | Choose whether share pages carry the signed-in person's code. |
-| <a id="getadminreferrals"></a> `getAdminReferrals` | `RegisteredQuery`\<`"public"`, \{ `referrerId?`: `string`; \}, `Promise`\<[`ReferralConsole`](#referralconsole)\>\> | The admin console's referrals view. `null` for anyone who is not an administrator now. |
-| <a id="resolvereferral"></a> `resolveReferral` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; `resolution`: `"release"` \| `"void"`; \}, `Promise`\<\{ `resolved`: `boolean`; \}\>\> | Release or void a flagged referral's reward. An administrator's, in person, with a recent sign-in. |
-| <a id="runreferralsweep"></a> `runReferralSweep` | `RegisteredAction`\<`"internal"`, \{ `op?`: `"sweep"` \| `"register"`; `referralId?`: `string`; \}, `Promise`\<`null`\>\> | The sweep that rewards what is due; woken by the component's cron. Internal. |
-
-***
-
-### SetupReferralsOptions
-
-What `setupReferrals` takes.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="billing-1"></a> `billing` | `BillingDomain` | The app's `setupBilling` instance: it grants the rewards and reports the payments and refunds. |
-| <a id="rewards"></a> `rewards?` | [`ReferralRewards`](#referralrewards) | What each side gets. With none, the program still attributes sign-ups. |
-| <a id="hold"></a> `hold?` | `number` | How long a reward waits after the first payment (milliseconds). 30 days by default, 14 at the least. |
-| <a id="caps-2"></a> `caps?` | [`ReferralCaps`](#referralcaps) | How many rewards one referrer earns, and the program grants in a month. |
-
-***
-
 ### Referrals
 
-The app's referral program, from [setupReferrals](#setupreferrals).
+The app's referral program, as `backend.referrals`.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api` | [`ReferralsApi`](#referralsapi) | The public functions `backend/referrals.ts` re-exports. |
-| <a id="codefor-1"></a> `codeFor` | (`ctx`, `userId`) => `Promise`\<`string` \| `null`\> | A person's code, for a page that carries it (a share page's badge). Made on the first call from a mutation or an action; a query reads the code that exists. `null` when the person has none, or turned the code off for their share pages. |
-| <a id="claimfor"></a> `claimFor` | (`ctx`, `input`) => `Promise`\< \| \{ `claimed`: `true`; \} \| \{ `claimed`: `false`; `reason`: [`ClaimRefusal`](#claimrefusal); \}\> | Claim a new account's referral for `referrerId` from server code, in a mutation or an action: what a member's ticket does for the friend it admits (`access.memberTickets`). The referrer's code is made if they have none. The checks are the claim's own: the first referral claimed wins, an account older than a day is past attribution, an address that is the referrer's is refused, and the reward still waits for the first paid order and the hold. Never an error for a referral that cannot be claimed: `claimed` is `false` and `reason` says why. |
-| <a id="terms-1"></a> `terms` | [`ReferralTerms`](#referralterms) | The program's terms as checked, with their defaults. |
-
-***
-
-### ReferralRewards
-
-The rewards of a program; either side may be left out.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="referred-2"></a> `referred?` | [`ReferredReward`](#referredreward) |
-| <a id="referrer-2"></a> `referrer?` | [`ReferrerReward`](#referrerreward) |
-
-***
-
-### ReferralCaps
-
-The caps of a program.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="perreferrer"></a> `perReferrer?` | `number` | The most rewards one referrer earns. |
-| <a id="permonth"></a> `perMonth?` | `number` | The most rewards the program grants in a calendar month. |
-
-***
-
-### ReferralTerms
-
-A program's terms as `setupReferrals` checks them: the rewards, the hold in milliseconds and the caps (`null` for none).
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="rewards-1"></a> `rewards` | [`ReferralRewards`](#referralrewards) |
-| <a id="holdms-1"></a> `holdMs` | `number` |
-| <a id="caps-3"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} |
-| `caps.perReferrer` | `number` \| `null` |
-| `caps.perMonth` | `number` \| `null` |
-
-***
-
-### BillingRateLimiter
-
-A structural rate limiter for throttling `syncEntitlements` — satisfied by
-`setupRateLimiter(...)` from `nuxt-backend/rate-limit`, which seeds the
-`billingSync` limit by default. Kept structural (rather than importing the
-rate-limiter's own type) so any compatible limiter is assignable.
-
-#### Methods
-
-##### limit()
-
-```ts
-limit(
-   ctx, 
-   name, 
-   options?
-): Promise<{
-  ok: boolean;
-  retryAfter?: number;
-}>;
-```
-
-###### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `RunWriteCtx` |
-| `name` | `"billingSync"` |
-| `options?` | \{ `key?`: `string`; `throws?`: `boolean`; \} |
-| `options.key?` | `string` |
-| `options.throws?` | `boolean` |
-
-###### Returns
-
-`Promise`\<\{
-  `ok`: `boolean`;
-  `retryAfter?`: `number`;
-\}\>
-
-***
-
-### UpdatedSubscription
-
-A subscription as a lifecycle change left it at the provider, read back. Times are epoch ms, as in every billing read.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-6"></a> `id` | `string` | - |
-| <a id="productid-3"></a> `productId` | `string` | - |
-| <a id="status-2"></a> `status` | `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"` | - |
-| <a id="cancelatperiodend-1"></a> `cancelAtPeriodEnd` | `boolean` | - |
-| <a id="currentperiodend-1"></a> `currentPeriodEnd` | `number` \| `null` | - |
-| <a id="endsat-1"></a> `endsAt` | `number` \| `null` | When it ends: now for one ended, the period's end for one set to cancel, else `null`. |
-| <a id="pendingchange-2"></a> `pendingChange` | \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null` | The plan change the provider holds for the period's end, `null` for none. |
-| <a id="resumesat-1"></a> `resumesAt` | `number` \| `null` | When a paused subscription resumes by itself, `null` when nothing is scheduled. |
-| <a id="updatedat-3"></a> `updatedAt` | `number` | When the provider answered the change. |
-
-***
-
-### ProviderDiscount
-
-One discount as the provider's discounts API lists it: its catalog key, when the package made it.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="id-7"></a> `id` | `string` |
-| <a id="code-3"></a> `code` | `string` \| `null` |
-| <a id="key"></a> `key` | `string` \| `null` |
-
-***
-
-### BillingLifecycle
-
-`setupBilling({ lifecycle })`: what the package does around a
-subscription's life beyond the provider's own.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="saveoffers"></a> `saveOffers?` | `Partial`\<`Record`\<[`CancellationReason`](#cancellationreason), [`SaveOfferRule`](#saveofferrule)\>\> | Save offers by cancellation reason: cancelling stays one step, and a reason with an entry gets one optional step first, its offer. None in the withdrawal period, on a past-due plan or a trial, and one per billing entity in 12 months. |
-| <a id="abandonedcheckout"></a> `abandonedCheckout?` | `boolean` | Record `billing.checkout_abandoned` once per checkout that expired unpaid, which the `checkoutAbandoned` lifecycle email starts from. |
-| <a id="renewalreminders"></a> `renewalReminders?` | `boolean` | Email the billing managers a yearly reminder of a renewing subscription's terms, as California's automatic renewal law asks, on cycles the provider's own reminder does not cover (under six months). |
-| <a id="withdrawal"></a> `withdrawal?` | `boolean` | The EU withdrawal button (Art. 11a of the Consumer Rights Directive): `getWithdrawal` and `withdraw`, which `<WithdrawalButton>` calls, and the `withdrawalReceipt` email. For where the provider does not offer it. |
+| <a id="api"></a> `api` | `ReferralsApi` | The program's functions, which deploy from `backend/backend.ts`. |
+| <a id="codefor"></a> `codeFor` | (`ctx`, `userId`) => `Promise`\<`string` \| `null`\> | A person's code, for a page that carries it (a share page's badge). Made on the first call from a mutation or an action; a query reads the code that exists. `null` when the person has none, or turned the code off for their share pages. |
+| <a id="claimfor"></a> `claimFor` | (`ctx`, `input`) => `Promise`\< \| \{ `claimed`: `true`; \} \| \{ `claimed`: `false`; `reason`: `ClaimRefusal`; \}\> | Claim a new account's referral for `referrerId` from server code, in a mutation or an action: what a member's ticket does for the friend it admits (`access.memberTickets`). The referrer's code is made if they have none. The checks are the claim's own: the first referral claimed wins, an account older than a day is past attribution, an address that is the referrer's is refused, and the reward still waits for the first paid order and the hold. Never an error for a referral that cannot be claimed: `claimed` is `false` and `reason` says why. |
+| <a id="terms"></a> `terms` | `ReferralTerms` | The program's terms as checked, with their defaults. |
 
 ***
 
@@ -877,27 +450,9 @@ Each names the billing entity: a workspace's id, or an account's with
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="saveoffers-1"></a> `saveOffers` | \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `kind`: `"downgrade"` \| `"pause"` \| `"discount"`; `months`: `number` \| `null`; `plan`: `string` \| `null`; `discount`: `string` \| `null`; `madeAt`: `number`; `acceptedAt`: `number` \| `null`; \}[] | The save offers the cancel flow made: for which reason, what, and whether it was taken. |
+| <a id="saveoffers"></a> `saveOffers` | \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `kind`: `"downgrade"` \| `"pause"` \| `"discount"`; `months`: `number` \| `null`; `plan`: `string` \| `null`; `discount`: `string` \| `null`; `madeAt`: `number`; `acceptedAt`: `number` \| `null`; \}[] | The save offers the cancel flow made: for which reason, what, and whether it was taken. |
 | <a id="withdrawals"></a> `withdrawals` | \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `plan`: `string`; `at`: `number`; \}[] | The EU withdrawals: who withdrew from which plan, and when. |
 | <a id="consents"></a> `consents` | \{ `entityId`: `string`; `subscriptionId`: `string` \| `null`; `userId`: `string` \| `null`; `plan`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion`: `string` \| `null`; `consentedAt`: `number`; \}[] | The confirmed renewal consent proofs: what the checkout showed (the plan, the price and its interval, the terms version), who agreed and when. |
-
-***
-
-### SubscriptionTarget
-
-Shared addressing for the subscription-lifecycle operations.
-
-#### Extended by
-
-- [`UpdateSubscriptionOptions`](#updatesubscriptionoptions)
-- [`CancelSubscriptionOptions`](#cancelsubscriptionoptions)
-- [`PauseSubscriptionOptions`](#pausesubscriptionoptions)
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="subscriptionid-1"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. |
 
 ***
 
@@ -907,15 +462,15 @@ Options for `billing.updateSubscription` (upgrade / downgrade).
 
 #### Extends
 
-- [`SubscriptionTarget`](#subscriptiontarget)
+- `SubscriptionTarget`
 
 #### Properties
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-2"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [`SubscriptionTarget`](#subscriptiontarget).[`subscriptionId`](#subscriptionid-1) |
-| <a id="productid-4"></a> `productId?` | `string` | The product to switch to. | - |
-| <a id="proration"></a> `proration?` | [`ProrationBehavior`](#prorationbehavior) | How to settle the mid-period money difference. | - |
+| <a id="subscriptionid-1"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` (the `billing` key) is on and an entity can hold several at once. | `SubscriptionTarget.subscriptionId` |
+| <a id="productid-2"></a> `productId?` | `string` | The product to switch to. | - |
+| <a id="proration-1"></a> `proration?` | [`Proration`](#proration) | How to settle the mid-period money difference. | - |
 
 ***
 
@@ -925,13 +480,13 @@ Options for `billing.cancelSubscription`.
 
 #### Extends
 
-- [`SubscriptionTarget`](#subscriptiontarget)
+- `SubscriptionTarget`
 
 #### Properties
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-3"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [`SubscriptionTarget`](#subscriptiontarget).[`subscriptionId`](#subscriptionid-1) |
+| <a id="subscriptionid-2"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` (the `billing` key) is on and an entity can hold several at once. | `SubscriptionTarget.subscriptionId` |
 | <a id="atperiodend"></a> `atPeriodEnd?` | `boolean` | Keep the subscription running until the period it is paid for ends (default). `false` revokes it immediately — benefits are withdrawn on the spot and the remainder is not refunded. | - |
 | <a id="reason-2"></a> `reason?` | [`CancellationReason`](#cancellationreason) | The customer's own churn reason. | - |
 | <a id="comment"></a> `comment?` | `string` | The customer's own words. Never an internal note — they can read it back. | - |
@@ -944,14 +499,14 @@ Options for `billing.pauseSubscription`.
 
 #### Extends
 
-- [`SubscriptionTarget`](#subscriptiontarget)
+- `SubscriptionTarget`
 
 #### Properties
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-4"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` ([SetupBillingConfig](#setupbillingconfig)) is on and an entity can hold several at once. | [`SubscriptionTarget`](#subscriptiontarget).[`subscriptionId`](#subscriptionid-1) |
-| <a id="resumesat-2"></a> `resumesAt?` | `Date` | When the paused subscription resumes by itself (must be after the current period ends). Omit to pause until it is resumed by hand. | - |
+| <a id="subscriptionid-3"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` (the `billing` key) is on and an entity can hold several at once. | `SubscriptionTarget.subscriptionId` |
+| <a id="resumesat-1"></a> `resumesAt?` | `Date` | When the paused subscription resumes by itself (must be after the current period ends). Omit to pause until it is resumed by hand. | - |
 
 ***
 
@@ -963,7 +518,7 @@ Options for `billing.getOrders`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="limit-1"></a> `limit?` | `number` | Orders per page (1–100, default 10). |
+| <a id="limit"></a> `limit?` | `number` | Orders per page (1–100, default 10). |
 | <a id="cursor"></a> `cursor?` | `string` | An opaque page token from a previous page's `nextCursor`. |
 | <a id="page"></a> `page?` | `number` | The provider's 1-based page number — the raw form of `cursor`. |
 
@@ -979,9 +534,9 @@ provider: every date an ISO string (Convex cannot serialize `Date`).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-8"></a> `id` | `string` | - |
+| <a id="id-4"></a> `id` | `string` | - |
 | <a id="createdat-1"></a> `createdAt` | `string` | - |
-| <a id="status-3"></a> `status` | `string` | - |
+| <a id="status-2"></a> `status` | `string` | - |
 | <a id="totalamount"></a> `totalAmount` | `number` | Amount in the currency's minor unit (cents), after discounts and taxes. |
 | <a id="currency-4"></a> `currency` | `string` | - |
 | <a id="paid"></a> `paid` | `boolean` | - |
@@ -989,8 +544,8 @@ provider: every date an ISO string (Convex cannot serialize `Date`).
 | <a id="isinvoicegenerated"></a> `isInvoiceGenerated` | `boolean` | Whether an invoice PDF exists yet — `billing.getInvoiceUrl` needs one. |
 | <a id="refundedamount"></a> `refundedAmount` | `number` | How much of it was refunded, in the same minor unit. |
 | <a id="taxamount-1"></a> `taxAmount?` | `number` | The tax in it, in the same minor unit, where the provider reported it. |
-| <a id="productid-5"></a> `productId` | `string` \| `null` | The provider's product the order bought; `null` for one that names none. |
-| <a id="subscriptionid-5"></a> `subscriptionId` | `string` \| `null` | The subscription the order paid for; `null` for a one-time purchase. |
+| <a id="productid-3"></a> `productId` | `string` \| `null` | The provider's product the order bought; `null` for one that names none. |
+| <a id="subscriptionid-4"></a> `subscriptionId` | `string` \| `null` | The subscription the order paid for; `null` for a one-time purchase. |
 
 ***
 
@@ -1016,7 +571,7 @@ A page of provider records, plus the token that reads the next one.
 
 ***
 
-### UsageHistoryOptions
+### UsageOptions
 
 Options for `billing.getUsageHistory`.
 
@@ -1024,8 +579,8 @@ Options for `billing.getUsageHistory`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="meter-2"></a> `meter?` | `string` | Which meter's consumption to read: a configured credit-meter name (`'credits'`) or a raw meter id. Omit for every spend on the account. |
-| <a id="limit-2"></a> `limit?` | `number` | Events per page (1–100, default 10). |
+| <a id="meter"></a> `meter?` | `string` | Which meter's consumption to read: a configured credit-meter name (`'credits'`) or a raw meter id. Omit for every spend on the account. |
+| <a id="limit-1"></a> `limit?` | `number` | Events per page (1–100, default 10). |
 | <a id="cursor-1"></a> `cursor?` | `string` | An opaque page token from a previous page's `nextCursor`. |
 | <a id="page-1"></a> `page?` | `number` | The provider's 1-based page number — the raw form of `cursor`. |
 | <a id="starttimestamp"></a> `startTimestamp?` | `Date` | Only events at or after this moment. |
@@ -1044,11 +599,11 @@ when the catalog names it, and `metadata.meterId` the meter it was spent on.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="id-9"></a> `id` | `string` |
+| <a id="id-5"></a> `id` | `string` |
 | <a id="timestamp"></a> `timestamp` | `string` |
-| <a id="name-5"></a> `name` | `string` |
-| <a id="units-2"></a> `units?` | `number` |
-| <a id="unit-1"></a> `unit?` | [`MeterUnit`](#meterunit) |
+| <a id="name-4"></a> `name` | `string` |
+| <a id="units"></a> `units?` | `number` |
+| <a id="unit-1"></a> `unit?` | `MeterUnit` |
 | <a id="metadata-1"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> |
 
 ***
@@ -1061,7 +616,7 @@ Options for `billing.refundOrder`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="orderid-3"></a> `orderId` | `string` | - |
+| <a id="orderid-2"></a> `orderId` | `string` | - |
 | <a id="amount-3"></a> `amount?` | `number` | Amount to refund in the currency's minor unit (cents). Omit to refund everything still refundable on the order. |
 | <a id="reason-3"></a> `reason` | [`RefundReason`](#refundreason-1) | - |
 | <a id="revokebenefits"></a> `revokeBenefits?` | `boolean` | Withdraw the order's benefits as well. The provider only allows this for one-time purchases — a subscription's benefits are withdrawn when the subscription itself is revoked. |
@@ -1077,9 +632,9 @@ The outcome of `billing.refundOrder`, JSON-normalized.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-10"></a> `id` | `string` | - |
-| <a id="orderid-4"></a> `orderId` | `string` | - |
-| <a id="status-4"></a> `status` | `string` | - |
+| <a id="id-6"></a> `id` | `string` | - |
+| <a id="orderid-3"></a> `orderId` | `string` | - |
+| <a id="status-3"></a> `status` | `string` | - |
 | <a id="reason-4"></a> `reason` | `string` | - |
 | <a id="amount-4"></a> `amount` | `number` | Refunded amount in the currency's minor unit (cents). |
 | <a id="currency-5"></a> `currency` | `string` | - |
@@ -1089,31 +644,15 @@ The outcome of `billing.refundOrder`, JSON-normalized.
 
 ### DiscountListOptions
 
-Filters for [BillingDiscounts.list](#list).
+Filters for `backend.billing.discounts.list`.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="query"></a> `query?` | `string` | Match part of the discount's catalog key or its code, letter case aside. |
-| <a id="limit-3"></a> `limit?` | `number` | Discounts per page (1–100, default 10). |
+| <a id="limit-2"></a> `limit?` | `number` | Discounts per page (1–100, default 10). |
 | <a id="page-2"></a> `page?` | `number` | The provider's 1-based page number. |
-
-***
-
-### BillingDiscounts
-
-Discount (coupon) management. Privileged by design — a public action that
-mints discounts would let anyone create a 100%-off code — so these are
-server-side methods, not registered functions: call them from an
-`internalAction` or an admin-tier action of your own.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="list"></a> `list` | (`options?`) => `Promise`\<[`BillingPage`](#billingpage)\<[`ProviderDiscount`](#providerdiscount)\>\> | List the provider's discounts, one page at a time. A discount is made by declaring it in the catalog, then `billing sync`. |
-| <a id="remove"></a> `remove` | (`discountId`) => `Promise`\<`void`\> | Delete a discount: nobody redeems it any more, and its code is free for another. The provider keeps it for the subscriptions that hold it: they keep taking it off for its duration. |
 
 ***
 
@@ -1125,57 +664,9 @@ What `billing.applyDiscount` takes.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="entityid-3"></a> `entityId` | `string` | The billing entity whose subscription takes the discount, by id: the workspace id (`billTo: 'workspace'`, the default) or the user id. Server code that passes it has decided the entity qualifies; never pass an id a caller sent. |
+| <a id="entityid-2"></a> `entityId` | `string` | The billing entity whose subscription takes the discount, by id: the workspace id (`billTo: 'workspace'`, the default) or the user id. Server code that passes it has decided the entity qualifies; never pass an id a caller sent. |
 | <a id="discount"></a> `discount` | `string` \| `null` | A catalog discount's key, or `null` to remove the subscription's discount. |
-| <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | The subscription, when the entity holds several (`multipleSubscriptions`). |
-
-***
-
-### CheckoutPrefill
-
-Pre-filled customer details for a checkout session. Every field is only a
-default the customer can still change — the provider owns the form.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="name-6"></a> `name?` | `string` | Sent where the provider's checkout takes a name (`capabilities.prefillName`). |
-| <a id="email"></a> `email?` | `string` | - |
-
-***
-
-### CampaignAttribution
-
-Campaign attribution a checkout carries, as a campaign link's UTM
-parameters. Stored on the order or subscription as flat `utm_source`,
-`utm_medium`, … metadata, the way the provider's own checkout links store
-it; each value is trimmed and cut to 100 characters.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="source"></a> `source?` | `string` |
-| <a id="medium"></a> `medium?` | `string` |
-| <a id="campaign"></a> `campaign?` | `string` |
-| <a id="term"></a> `term?` | `string` |
-| <a id="content"></a> `content?` | `string` |
-
-***
-
-### CheckoutTrial
-
-A trial the server grants at checkout in place of the product's own: 1 to
-30 days, in days or weeks. No months: the provider counts a month as a
-calendar month, up to 31 days.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="interval-1"></a> `interval` | `"day"` \| `"week"` | - |
-| <a id="count"></a> `count?` | `number` | Number of intervals. Defaults to 1. |
+| <a id="subscriptionid-5"></a> `subscriptionId?` | `string` | The subscription, when the entity holds several (`multipleSubscriptions`). |
 
 ***
 
@@ -1192,44 +683,7 @@ beside the feature, and the quota reads and counts beside the quota.
 
 ***
 
-### EntitlementBenefit
-
-A single granted benefit (entitlement) in a customer's billing state.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-11"></a> `id` | `string` | The grant's id. |
-| <a id="benefitid"></a> `benefitId` | `string` | - |
-| <a id="type"></a> `type` | `string` | The provider's own benefit type; `kind` says the same in neutral words. |
-| <a id="kind-1"></a> `kind?` | [`BenefitKind`](#benefitkind) | What the benefit gives (see [BenefitKind](#benefitkind)). |
-| <a id="name-7"></a> `name?` | `string` | The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. |
-| <a id="grantedat"></a> `grantedAt?` | `number` | When it was granted (epoch ms). |
-| <a id="metadata-4"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | The benefit's **live** provider metadata (read from the benefit, not the grant-time snapshot in customer state). Lets consumers feature-gate by a friendly key — set e.g. `{ key: 'premium' }` on the benefit and check `useFeatures().has('premium')`. |
-
-***
-
-### EntitlementMeter
-
-A credit-meter balance in a customer's billing state (prepaid credits).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="meterid"></a> `meterId` | `string` | - |
-| <a id="unit-2"></a> `unit?` | [`MeterUnit`](#meterunit) | What the meter counts, when the catalog names its unit (`getCredits` adds it). |
-| <a id="consumedunits"></a> `consumedUnits` | `number` | - |
-| <a id="creditedunits"></a> `creditedUnits` | `number` | - |
-| <a id="balance"></a> `balance` | `number` | - |
-| <a id="cyclestart"></a> `cycleStart?` | `number` | The granting subscription's current period (epoch ms) — a meter has no period of its own in the provider's model. Absent for meters granted only by one-time credit packs. |
-| <a id="cycleend"></a> `cycleEnd?` | `number` | - |
-| <a id="rollover-2"></a> `rollover?` | `boolean` | Whether any of the balance carries into the next cycle: `false` only when all of it is a plan's month that expires at [cycleEnd](#cycleend). |
-
-***
-
-### CustomerEntitlements
+### Entitlements
 
 A user's full billing entitlement state — active plans, granted benefits, and
 credit-meter balances — normalized for caching into the reactive component table.
@@ -1240,30 +694,12 @@ credit-meter balances — normalized for caching into the reactive component tab
 | ------ | ------ |
 | <a id="customerid-2"></a> `customerId` | `string` \| `null` |
 | <a id="activeproductids"></a> `activeProductIds` | `string`[] |
-| <a id="benefits"></a> `benefits` | [`EntitlementBenefit`](#entitlementbenefit)[] |
-| <a id="meters-1"></a> `meters` | [`EntitlementMeter`](#entitlementmeter)[] |
+| <a id="benefits"></a> `benefits` | `EntitlementBenefit`[] |
+| <a id="meters-1"></a> `meters` | `EntitlementMeter`[] |
 
 ***
 
-### CreditMeterConfig
-
-A named credit meter: how a spend by friendly name (`meter: 'credits'`)
-resolves to the provider meter and its ingestion shape. Declared in
-`setupBilling({ credits })` or generated into `billing.generated.ts` by
-`nuxt-backend billing sync`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="meterid-1"></a> `meterId` | `string` | The provider meter id the balance guard runs against. |
-| <a id="eventname-1"></a> `eventName?` | `string` | Event name the meter's filter matches. Defaults to the config key. |
-| <a id="property-1"></a> `property?` | `string` | For sum-aggregation meters: the metadata property carrying the amount — ingested as `metadata[property] = value`. Omit for count meters (which count events, so each spend is exactly 1 credit). |
-| <a id="unit-3"></a> `unit?` | [`MeterUnit`](#meterunit) | What the meter counts, as the catalog's `unit` names it: the packaged labels' word for its units. |
-
-***
-
-### BillingCatalogDiscount
+### Discount
 
 A catalog discount as `billing sync` left it at the provider: its id and
 its terms, which checkout applies by key and `getPricing` shows. Dates
@@ -1273,32 +709,20 @@ are ISO strings, amounts in the currency's smallest unit.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-12"></a> `id` | `string` | The provider's discount id. |
-| <a id="name-8"></a> `name` | `string` | The name the customer sees at checkout. |
-| <a id="code-4"></a> `code?` | `string` | Its code: a public promotion. Absent on one only the server applies. |
+| <a id="id-7"></a> `id` | `string` | The provider's discount id. |
+| <a id="name-5"></a> `name` | `string` | The name the customer sees at checkout. |
+| <a id="code-2"></a> `code?` | `string` | Its code: a public promotion. Absent on one only the server applies. |
 | <a id="percentoff"></a> `percentOff?` | `number` | Percent off, `20` for 20%. |
 | <a id="amountoff"></a> `amountOff?` | `Record`\<`string`, `number`\> | A fixed amount off per currency, lower-case ISO 4217 code → cents. |
-| <a id="duration-1"></a> `duration` | `"once"` \| `"forever"` \| `"repeating"` | - |
-| <a id="months-1"></a> `months?` | `number` | The months a `repeating` discount lasts. |
-| <a id="startsat-1"></a> `startsAt?` | `string` | - |
-| <a id="endsat-2"></a> `endsAt?` | `string` | - |
+| <a id="duration"></a> `duration` | `"once"` \| `"forever"` \| `"repeating"` | - |
+| <a id="months"></a> `months?` | `number` | The months a `repeating` discount lasts. |
+| <a id="startsat"></a> `startsAt?` | `string` | - |
+| <a id="endsat"></a> `endsAt?` | `string` | - |
 | <a id="productids"></a> `productIds` | `string`[] | The products it applies to: every one a checkout may take it on. |
 
 ***
 
-### CatalogPassIds
-
-A plan's gift products in the generated map: what a purchaser buys to give the plan for some months.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="months-2"></a> `months` | `Record`\<`string`, `string`\> | The private purchase product per gift length in months, keyed `'3'`. |
-
-***
-
-### BillingCatalogIds
+### CatalogIds
 
 The environment-keyed id map `nuxt-backend billing sync` generates.
 
@@ -1306,24 +730,24 @@ The environment-keyed id map `nuxt-backend billing sync` generates.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="products-1"></a> `products?` | `Record`\<`string`, `string`\> | Product key → provider product id: packs by their catalog key, a plan's monthly price by the plan's key and its yearly one as `<plan>:year`. A retired plan's products stay listed, so a subscriber's plan still reads back by its key; the checkout never sells them. |
-| <a id="plans-2"></a> `plans?` | `Record`\<`string`, `Partial`\<`Record`\<[`CatalogInterval`](#cataloginterval), `string`\>\>\> | Plan key → its product per priced interval, retired plans included. |
-| <a id="retired-2"></a> `retired?` | `string`[] | The keys of retired plans: archived at the provider, never sold again. |
+| <a id="products"></a> `products?` | `Record`\<`string`, `string`\> | Product key → provider product id: packs by their catalog key, a plan's monthly price by the plan's key and its yearly one as `<plan>:year`. A retired plan's products stay listed, so a subscriber's plan still reads back by its key; the checkout never sells them. |
+| <a id="plans-1"></a> `plans?` | `Record`\<`string`, `Partial`\<`Record`\<[`CatalogInterval`](#cataloginterval), `string`\>\>\> | Plan key → its product per priced interval, retired plans included. |
+| <a id="retired-1"></a> `retired?` | `string`[] | The keys of retired plans: archived at the provider, never sold again. |
 | <a id="superseded"></a> `superseded?` | `Record`\<`string`, `string`\> | A provider id the catalog no longer sells → the product key it sold (`pro`, `pro:year`, a pack's). Stripe makes a new price when a price changes, and the subscribers of the old one stay on it: their plan, its features, quotas and credits read through this map. Never sold again. |
-| <a id="packs-2"></a> `packs?` | `string`[] | The catalog keys of `products` that are credit packs: what a gift may buy. |
-| <a id="passes"></a> `passes?` | `Record`\<`string`, [`CatalogPassIds`](#catalogpassids)\> | Plan key → its gift: the private purchase product per length in months (`months`, keyed `'3'`), never sold on its own. The claim holds the plan in the backend's own records, so the pass needs no product, and neither does a reverse trial. |
-| <a id="meters-2"></a> `meters?` | `Record`\<`string`, [`CreditMeterConfig`](#creditmeterconfig)\> | Catalog key → credit meter config. |
+| <a id="packs-1"></a> `packs?` | `string`[] | The catalog keys of `products` that are credit packs: what a gift may buy. |
+| <a id="passes"></a> `passes?` | `Record`\<`string`, `CatalogPassIds`\> | Plan key → its gift: the private purchase product per length in months (`months`, keyed `'3'`), never sold on its own. The claim holds the plan in the backend's own records, so the pass needs no product, and neither does a reverse trial. |
+| <a id="meters-2"></a> `meters?` | `Record`\<`string`, `CreditMeterConfig`\> | Catalog key → credit meter config. |
 | <a id="quotas-2"></a> `quotas?` | `Record`\<`string`, `string`\> | **`Experimental`** Quota key → what it counts, as the catalog's `description` says it: each one is reported by `getFeatures` (as `useFeatures().quota()` reads it), granted or not. |
 | <a id="free"></a> `free?` | `string` | The free plan's key (`plans` holds its product): every billing entity starts on it, and returns to it when a paid plan ends. |
 | <a id="welcome"></a> `welcome?` | \{ `meter`: `string`; `units`: `number`; \} | The free plan's welcome credits (`credits: { once: true }` in the catalog): the meter they land on and how many, granted once per person as the first billing entity they own first starts on the free plan. |
 | `welcome.meter` | `string` | - |
 | `welcome.units` | `number` | - |
 | <a id="currency-7"></a> `currency?` | `string` | The currency a visitor pays in when the catalog does not price theirs, lower-case ISO 4217: written for a catalog that prices more than one. |
-| <a id="discounts-1"></a> `discounts?` | `Record`\<`string`, [`BillingCatalogDiscount`](#billingcatalogdiscount)\> | Discount key → the discount and its terms. A retired one is left out: nothing applies it again. |
+| <a id="discounts-1"></a> `discounts?` | `Record`\<`string`, [`Discount`](#discount-2)\> | Discount key → the discount and its terms. A retired one is left out: nothing applies it again. |
 
 ***
 
-### SpendCreditsEvent
+### SpendCreditsOptions
 
 A prepaid-credit consumption event (drawn from the customer's meter balance).
 
@@ -1332,18 +756,18 @@ A prepaid-credit consumption event (drawn from the customer's meter balance).
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="userid-1"></a> `userId?` | `string` | The billing entity id — the workspace id (`billTo: 'workspace'`, the default) or the auth user id (`billTo: 'user'`). Omit to resolve it from the caller's identity (the active workspace / signed-in user). |
-| <a id="meter-3"></a> `meter?` | `string` | A configured credit meter name (`setupBilling({ credits })` / catalog key) — the preferred spend target: resolves the meter id, event name, and ingestion shape in one word. |
-| <a id="name-9"></a> `name?` | `string` | The meter event name. Defaults to the configured meter's `eventName`/key. |
-| <a id="meterid-2"></a> `meterId?` | `string` | A raw credit meter id to guard against (escape hatch when no named meter config exists). When a meter resolves (by `meter` or `meterId`), the spend is **reserved** against the cached balance first and **blocked** (throws) if it is below `value` — keeping credits strictly prepaid (never billed as overage). The reservation settles in the deployment's credit ledger, or releases on failure, so a failed run never consumes credits. The ledger mirrors a settled spend to the provider's meter later, one way. |
+| <a id="meter-1"></a> `meter?` | `string` | A configured credit meter name (`defineBackend({ billing: { credits } })` / catalog key) — the preferred spend target: resolves the meter id, event name, and ingestion shape in one word. |
+| <a id="name-6"></a> `name?` | `string` | The meter event name. Defaults to the configured meter's `eventName`/key. |
+| <a id="meterid"></a> `meterId?` | `string` | A raw credit meter id to guard against (escape hatch when no named meter config exists). When a meter resolves (by `meter` or `meterId`), the spend is **reserved** against the cached balance first and **blocked** (throws) if it is below `value` — keeping credits strictly prepaid (never billed as overage). The reservation settles in the deployment's credit ledger, or releases on failure, so a failed run never consumes credits. The ledger mirrors a settled spend to the provider's meter later, one way. |
 | <a id="value"></a> `value?` | `number` | Credits required for this spend (default `1`): a finite number above zero. Anything else is refused before the balance or the provider sees it. |
 | <a id="allowoverage"></a> `allowOverage?` | `boolean` | Let the balance go negative instead of refusing the spend — the pay-as-you-go case: the meter has no credit benefit behind it, so every unit is overage the provider invoices at the end of the cycle. Off by default: credits stay strictly prepaid. |
-| <a id="metadata-5"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Event properties used by the meter's aggregation/filter. |
+| <a id="metadata-4"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Event properties used by the meter's aggregation/filter. |
 | <a id="externalid"></a> `externalId?` | `string` | Idempotency key to prevent double-counting (defaults to a random UUID). |
 | <a id="timestamp-1"></a> `timestamp?` | `Date` | Event time (defaults to now). |
 
 ***
 
-### SpendReservation
+### Reservation
 
 A credit reservation's addressing data — serializable, so a spend can
 reserve in one function and settle/release in another (the streaming HTTP
@@ -1354,16 +778,16 @@ settles: a `value` that is not a finite number above zero is refused.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="entityid-4"></a> `entityId` | `string` | The billing entity the spend belongs to. |
+| <a id="entityid-3"></a> `entityId` | `string` | The billing entity the spend belongs to. |
 | <a id="externalid-1"></a> `externalId` | `string` | Idempotency key shared by the reservation, the ledger's spend and its mirror at the provider. |
 | <a id="reserved"></a> `reserved` | `boolean` | Whether a meter guard actually reserved cached balance. |
-| <a id="meter-4"></a> `meter?` | `string` | The configured meter name (when reserved via one). |
-| <a id="meterid-3"></a> `meterId?` | `string` | The raw meter id (when reserved). |
+| <a id="meter-2"></a> `meter?` | `string` | The configured meter name (when reserved via one). |
+| <a id="meterid-1"></a> `meterId?` | `string` | The raw meter id (when reserved). |
 | <a id="value-1"></a> `value` | `number` | Credits reserved. |
 
 ***
 
-### RefundCreditsEvent
+### RefundCreditsOptions
 
 A prepaid-credit refund: a grant in the credit ledger, on a sum meter.
 
@@ -1372,14 +796,14 @@ A prepaid-credit refund: a grant in the credit ledger, on a sum meter.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="userid-2"></a> `userId?` | `string` | The billing entity id; omit to resolve from the caller's identity. |
-| <a id="meter-5"></a> `meter` | `string` | The configured credit meter name to refund on (must be a sum meter). |
+| <a id="meter-3"></a> `meter` | `string` | The configured credit meter name to refund on (must be a sum meter). |
 | <a id="value-2"></a> `value` | `number` | Credits to give back: a finite number above zero. |
-| <a id="metadata-6"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Extra event properties. |
+| <a id="metadata-5"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Extra event properties. |
 | <a id="externalid-2"></a> `externalId?` | `string` | Idempotency key (defaults to a random UUID). |
 
 ***
 
-### GiftRecord
+### Gift
 
 A gift purchase record, as stored by the `backend` component
 (`components.backend.gifts.*`).
@@ -1388,14 +812,14 @@ A gift purchase record, as stored by the `backend` component
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-13"></a> `id` | `string` | - |
+| <a id="id-8"></a> `id` | `string` | - |
 | <a id="recipientemail"></a> `recipientEmail` | `string` | - |
 | <a id="purchaseruserid"></a> `purchaserUserId` | `string` | - |
 | <a id="purchaseremail"></a> `purchaserEmail?` | `string` | Before 0.2 only: gifts no longer keep the purchaser's email. |
 | <a id="purchasername"></a> `purchaserName?` | `string` | - |
 | <a id="productids-1"></a> `productIds` | `string`[] | The credit pack's provider product: what the recipient's claim grants. |
 | <a id="message-2"></a> `message?` | `string` | - |
-| <a id="status-5"></a> `status` | `string` | `'pending'` (the purchaser's checkout is open) → `'paid'` (the purchase is paid and claimable) → `'claimed'`, or `'refunded'` when the purchase was refunded before the claim. |
+| <a id="status-4"></a> `status` | `string` | `'pending'` (the purchaser's checkout is open) → `'paid'` (the purchase is paid and claimable) → `'claimed'`, or `'refunded'` when the purchase was refunded before the claim. |
 | <a id="billingcustomerid"></a> `billingCustomerId?` | `string` | Before 0.2 only: the customer keyed by the recipient's email that the purchase was billed to. |
 | <a id="billingorderid-1"></a> `billingOrderId?` | `string` | The purchase order, on the purchaser's own customer. |
 | <a id="purchaserentityid"></a> `purchaserEntityId?` | `string` | The billing entity that paid. |
@@ -1407,20 +831,20 @@ A gift purchase record, as stored by the `backend` component
 | `packCredits.rollover` | `boolean` | - |
 | <a id="amount-5"></a> `amount?` | `number` | What the purchase charged, in the currency's smallest unit. |
 | <a id="currency-8"></a> `currency?` | `string` | - |
-| <a id="discountid"></a> `discountId?` | `string` | The single-use 100% discount the recipient claims the pack with. |
+| <a id="discountid-1"></a> `discountId?` | `string` | The single-use 100% discount the recipient claims the pack with. |
 | <a id="claimingentityid"></a> `claimingEntityId?` | `string` | - |
 | <a id="claiminguserid"></a> `claimingUserId?` | `string` | - |
 | <a id="claimorderid"></a> `claimOrderId?` | `string` | - |
 | <a id="claimedbyuserid"></a> `claimedByUserId?` | `string` | - |
 | <a id="claimedentityid"></a> `claimedEntityId?` | `string` | - |
 | <a id="createdat-2"></a> `createdAt` | `number` | - |
-| <a id="paidat-2"></a> `paidAt?` | `number` | - |
+| <a id="paidat-1"></a> `paidAt?` | `number` | - |
 | <a id="notifiedat"></a> `notifiedAt?` | `number` | When the recipient's notification email went out — stamped only after the send succeeded. |
-| <a id="claimedat-2"></a> `claimedAt?` | `number` | - |
+| <a id="claimedat-1"></a> `claimedAt?` | `number` | - |
 | <a id="refundedat"></a> `refundedAt?` | `number` | - |
 | <a id="refundfailedat"></a> `refundFailedAt?` | `number` | When an adapter provider refused a cancellation's refund at once: the next cancellation asks under a new key. |
 | <a id="plan-1"></a> `plan?` | `string` | A plan pass: the plan's catalog key, and the months the purchaser paid for. |
-| <a id="months-3"></a> `months?` | `number` | - |
+| <a id="months-1"></a> `months?` | `number` | - |
 | <a id="deliverat"></a> `deliverAt?` | `number` | The date the purchaser chose for the notice (the payment's own moment when none), and when it went out: the recipient sees and claims the gift from then. |
 | <a id="deliveredat"></a> `deliveredAt?` | `number` | - |
 | <a id="noticedat"></a> `noticedAt?` | `number` | The last notice sent (the first, the reminder or a resend), and how many. |
@@ -1435,53 +859,6 @@ A gift purchase record, as stored by the `backend` component
 
 ***
 
-### GiftTask
-
-A task the gift sweep found due.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="kind-2"></a> `kind` | `"deliver"` \| `"remind"` \| `"end_pass"` \| `"pass_notice"` |
-| <a id="giftid"></a> `giftId` | `string` |
-
-***
-
-### PricedGiftLength
-
-**`Experimental`**
-
-One length a plan is gifted for, as a pass, from its private purchase
-product: what it costs, in [Pricing.currency](/docs/reference/api/use-pricing#currency-2) when the product is
-priced in it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="months-4"></a> `months` | `number` | **`Experimental`** How many months the pass holds the plan: 1, 3 or 12. |
-| <a id="amount-6"></a> `amount` | `number` | **`Experimental`** What the gift costs, in the currency's smallest unit. |
-| <a id="currency-9"></a> `currency` | `string` | **`Experimental`** Lower-case ISO 4217 code. |
-| <a id="monthly"></a> `monthly` | `number` | **`Experimental`** The same per month: the amount divided by the months, unrounded. |
-| <a id="savings"></a> `savings?` | `number` | **`Experimental`** How many percent it saves against as many months at the plan's monthly price in the same currency, rounded down; absent when it saves nothing. |
-
-***
-
-### PricedPlanGift
-
-**`Experimental`**
-
-A plan's gift as a pass: the lengths it is sold for.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="lengths"></a> `lengths` | [`PricedGiftLength`](#pricedgiftlength)[] | **`Experimental`** One entry per length on sale, shortest first. |
-
-***
-
 ### PlanChange
 
 A plan change scheduled for a later date, by catalog key: a downgrade at the period's end.
@@ -1491,8 +868,8 @@ A plan change scheduled for a later date, by catalog key: a downgrade at the per
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="plan-2"></a> `plan` | `string` | The plan's catalog key. |
-| <a id="interval-3"></a> `interval` | [`CatalogInterval`](#cataloginterval) \| `null` | The interval of the price it moves to; `null` for a product the catalog no longer names. |
-| <a id="appliesat-1"></a> `appliesAt` | `number` | When it applies, epoch ms. |
+| <a id="interval-1"></a> `interval` | [`CatalogInterval`](#cataloginterval) \| `null` | The interval of the price it moves to; `null` for a product the catalog no longer names. |
+| <a id="appliesat"></a> `appliesAt` | `number` | When it applies, epoch ms. |
 
 ***
 
@@ -1505,9 +882,9 @@ A plan pass the billing entity holds: the plan, gifted until its end, with no ca
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="plan-3"></a> `plan` | `string` | The plan's catalog key. |
-| <a id="months-5"></a> `months?` | `number` | The months it was gifted for; absent for a reverse trial. |
+| <a id="months-2"></a> `months?` | `number` | The months it was gifted for; absent for a reverse trial. |
 | <a id="startedat"></a> `startedAt` | `number` | Epoch ms. |
-| <a id="endsat-3"></a> `endsAt` | `number` | Epoch ms. |
+| <a id="endsat-1"></a> `endsAt` | `number` | Epoch ms. |
 | <a id="trial-1"></a> `trial?` | `true` | The reverse trial's pass, not a gift. |
 
 ***
@@ -1520,11 +897,11 @@ One credit balance of the billing entity, on a meter the catalog names.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="meter-6"></a> `meter` | `string` | The meter's catalog name (`meters.<key>`). |
-| <a id="balance-1"></a> `balance` | `number` | - |
-| <a id="unit-4"></a> `unit?` | [`MeterUnit`](#meterunit) | What the meter counts, when the catalog names its unit. |
-| <a id="cycleend-1"></a> `cycleEnd?` | `number` | When the granting plan's period ends, epoch ms; absent for credits from packs alone. |
-| <a id="rollover-3"></a> `rollover?` | `boolean` | Whether any of the balance carries into the next cycle. |
+| <a id="meter-4"></a> `meter` | `string` | The meter's catalog name (`meters.<key>`). |
+| <a id="balance"></a> `balance` | `number` | - |
+| <a id="unit-2"></a> `unit?` | `MeterUnit` | What the meter counts, when the catalog names its unit. |
+| <a id="cycleend"></a> `cycleEnd?` | `number` | When the granting plan's period ends, epoch ms; absent for credits from packs alone. |
+| <a id="rollover"></a> `rollover?` | `boolean` | Whether any of the balance carries into the next cycle. |
 
 ***
 
@@ -1537,74 +914,10 @@ The checkout the billing entity has open: what a second `createCheckout` returns
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="plan-4"></a> `plan?` | `string` | The plan's catalog key, for a plan; absent for a pack. |
-| <a id="interval-4"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | - |
+| <a id="interval-2"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | - |
 | <a id="pack-2"></a> `pack?` | `string` | The pack's catalog key, for a pack. |
 | <a id="url"></a> `url` | `string` | - |
 | <a id="expiresat"></a> `expiresAt` | `number` | Epoch ms. |
-
-***
-
-### RevenuePeriod
-
-One period of a read: when it starts, and its values.
-
-#### Extends
-
-- [`RevenueValues`](#revenuevalues)
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="costs"></a> `costs` | `number` \| `null` | - | `RevenueValues.costs` |
-| <a id="revenue"></a> `revenue` | `number` \| `null` | - | `RevenueValues.revenue` |
-| <a id="activesubscriptions"></a> `activeSubscriptions` | `number` \| `null` | - | `RevenueValues.activeSubscriptions` |
-| <a id="churnrate"></a> `churnRate` | `number` \| `null` | - | `RevenueValues.churnRate` |
-| <a id="lifetimevalue"></a> `lifetimeValue` | `number` \| `null` | - | `RevenueValues.lifetimeValue` |
-| <a id="newsubscriptions"></a> `newSubscriptions` | `number` \| `null` | - | `RevenueValues.newSubscriptions` |
-| <a id="renewedsubscriptions"></a> `renewedSubscriptions` | `number` \| `null` | - | `RevenueValues.renewedSubscriptions` |
-| <a id="churnedsubscriptions"></a> `churnedSubscriptions` | `number` \| `null` | - | `RevenueValues.churnedSubscriptions` |
-| <a id="checkouts"></a> `checkouts` | `number` \| `null` | - | `RevenueValues.checkouts` |
-| <a id="costperuser"></a> `costPerUser` | `number` \| `null` | - | `RevenueValues.costPerUser` |
-| <a id="grossmargin"></a> `grossMargin` | `number` \| `null` | - | `RevenueValues.grossMargin` |
-| <a id="monthlyrecurringrevenue"></a> `monthlyRecurringRevenue` | `number` \| `null` | - | `RevenueValues.monthlyRecurringRevenue` |
-| <a id="annualrecurringrevenue"></a> `annualRecurringRevenue` | `number` \| `null` | - | `RevenueValues.annualRecurringRevenue` |
-| <a id="netrevenue"></a> `netRevenue` | `number` \| `null` | - | `RevenueValues.netRevenue` |
-| <a id="canceledsubscriptions"></a> `canceledSubscriptions` | `number` \| `null` | - | `RevenueValues.canceledSubscriptions` |
-| <a id="succeededcheckouts"></a> `succeededCheckouts` | `number` \| `null` | - | `RevenueValues.succeededCheckouts` |
-| <a id="checkoutsconversion"></a> `checkoutsConversion` | `number` \| `null` | - | `RevenueValues.checkoutsConversion` |
-| <a id="grossmarginpercentage"></a> `grossMarginPercentage` | `number` \| `null` | - | `RevenueValues.grossMarginPercentage` |
-| <a id="at-1"></a> `at` | `number` | The period's first moment, in epoch milliseconds. | - |
-
-***
-
-### MeterUsage
-
-What one metered feature consumed over a read's window.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="meter-7"></a> `meter` | `string` | The meter's key in the billing catalog: `credits`. |
-| <a id="total"></a> `total` | `number` | What it consumed over the whole window, in the meter's own units. |
-| <a id="periods"></a> `periods` | \{ `at`: `number`; `quantity`: `number`; \}[] | What it consumed in each period. |
-
-***
-
-### RevenueCancellations
-
-Why people cancelled over the window, and what the cancel flow saved.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="reasons"></a> `reasons` | `Record`\<[`CancellationReason`](#cancellationreason), `number`\> | Cancellations per reason the cancel flow asks about: zero, as the records hold no reasons. |
-| <a id="saveoffers-2"></a> `saveOffers` | \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \} | The cancel flow's save offers made in the window, and how many of them were accepted. |
-| `saveOffers.made` | `number` | - |
-| `saveOffers.accepted` | `number` | - |
-| `saveOffers.truncated` | `boolean` | The window held more offers than one read counts: the counts cover its oldest ones. |
 
 ***
 
@@ -1618,13 +931,13 @@ What `getAdminRevenue` answers: the sums of billing's records over a window, per
 | ------ | ------ | ------ |
 | <a id="since"></a> `since` | `number` | The window's first moment, in epoch milliseconds: the start of its first UTC day. |
 | <a id="until"></a> `until` | `number` | The window's end: the end of its last UTC day. |
-| <a id="interval-5"></a> `interval` | [`RevenueInterval`](#revenueinterval) | - |
-| <a id="currency-10"></a> `currency` | `string` | The currency every amount is in: the billing catalog's, as a lower-case ISO 4217 code (`usd`). |
-| <a id="totals-2"></a> `totals` | [`RevenueValues`](#revenuevalues) | Each metric over the whole window. |
-| <a id="periods-1"></a> `periods` | [`RevenuePeriod`](#revenueperiod)[] | Each metric per period, oldest first. |
-| <a id="cancellations"></a> `cancellations` | [`RevenueCancellations`](#revenuecancellations) | - |
-| <a id="meters-3"></a> `meters` | [`MeterUsage`](#meterusage)[] | Usage per meter of the billing catalog, credits included. |
-| <a id="capped-1"></a> `capped?` | `boolean` | `true` when the window held more records than one read sums: the sums leave the rest out, the oldest subscriptions first. Absent otherwise. |
+| <a id="interval-3"></a> `interval` | `RevenueInterval` | - |
+| <a id="currency-9"></a> `currency` | `string` | The currency every amount is in: the billing catalog's, as a lower-case ISO 4217 code (`usd`). |
+| <a id="totals-1"></a> `totals` | `RevenueValues` | Each metric over the whole window. |
+| <a id="periods"></a> `periods` | `RevenuePeriod`[] | Each metric per period, oldest first. |
+| <a id="cancellations"></a> `cancellations` | `RevenueCancellations` | - |
+| <a id="meters-3"></a> `meters` | `MeterUsage`[] | Usage per meter of the billing catalog, credits included. |
+| <a id="capped"></a> `capped?` | `boolean` | `true` when the window held more records than one read sums: the sums leave the rest out, the oldest subscriptions first. Absent otherwise. |
 
 ***
 
@@ -1638,190 +951,7 @@ What `getAdminRevenue` takes.
 | ------ | ------ | ------ |
 | <a id="since-1"></a> `since` | `number` | The window's start, in epoch milliseconds: read from the start of its UTC day. |
 | <a id="until-1"></a> `until?` | `number` | The window's end, in epoch milliseconds: read to the end of its UTC day. Default: now. |
-| <a id="interval-6"></a> `interval?` | [`RevenueInterval`](#revenueinterval) | How the periods are cut. Default `day`. |
-
-***
-
-### SaveOfferTerms
-
-A save offer's terms as the component keeps them.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="kind-3"></a> `kind` | `"downgrade"` \| `"pause"` \| `"discount"` |
-| <a id="months-6"></a> `months?` | `number` |
-| <a id="resumesat-3"></a> `resumesAt?` | `number` |
-| <a id="plan-5"></a> `plan?` | `string` |
-| <a id="productid-6"></a> `productId?` | `string` |
-| <a id="discount-2"></a> `discount?` | `string` |
-
-***
-
-### BillingComponents
-
-The component handles `setupBilling` reads from your generated `components`
-object. Pass the whole object — each key is picked structurally:
-
-- `backend` — the package's all-in-one component: `billing` is the reactive
-  entitlement cache, `gifts` the gift-purchase records, `email` (optional)
-  delivers gift notifications, and `adapter` reads the workspace members
-  and the roles every call is checked against, fresh.
-- `workpool` — the queue the scaffold mounts: the free plan starts for
-  each new billing entity through it, a few provider requests at a time.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="workpool"></a> `workpool?` | `WorkpoolComponent` | The workpool component the scaffold mounts. The free plan is started through it, so a wave of sign-ups queues its provider requests and retries a refused one; without it, through the scheduler. |
-| <a id="backend-1"></a> `backend` | \{ `adapter`: \{ `findOne`: `unknown`; `findMany?`: `unknown`; \}; `billing`: \{ `getByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `CachedEntitlements` \| `null`\>; `upsert`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `customerId?`: `string`; `activeProductIds`: `string`[]; `benefits`: [`EntitlementBenefit`](#entitlementbenefit)[]; `meters`: [`EntitlementMeter`](#entitlementmeter)[]; \}, `null`\>; `userByCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; \}, `string` \| `null`\>; `entityProfile`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, [`EntityProfile`](#entityprofile) \| `null`\>; `claimTrial`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; `holdMs`: `number`; \}, `boolean`\>; `markTrialUsed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; \}, `null`\>; `claimWelcome`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `entityId`: `string`; \}, `boolean`\>; `reserveDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `max`: `number`; `windowMs`: `number`; \}, \| \{ `reserved`: `true`; `windowStart`: `number`; \} \| \{ `reserved`: `false`; `retryAfter`: `number`; \}\>; `releaseDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `windowStart`: `number`; \}, `null`\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `spendOverage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `externalId`: `string`; `amount`: `number`; \}, `number`\>; `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `overage?`: `number`; `releaseJobId?`: `string`; \}\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `keep?`: `number`; \}, `null`\>; `credit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId?`: `string`; \}, `null`\>; `clearPendingSpends`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `deleteByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `getBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `benefitIds`: `string`[]; \}, \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; `updatedAt`: `number`; \}[]\>; `upsertBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entries`: \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; \}[]; \}, `null`\>; `recordSubscriptionChange`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}, `null`\>; `subscriptionChanges`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionIds`: `string`[]; \}, \{ `subscriptionId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}[]\>; \}; `referrals`: \{ `offerFor`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `id`: `string`; `discount?`: `string`; `trialDays?`: `number`; \} \| `null`\>; `orderPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerId`: `string`; `entityId`: `string`; `orderId`: `string`; \}, \| \{ `id`: `string`; `holdUntil`: `number`; \} \| `null`\>; `orderRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, `string` \| `null`\>; \}; `gifts`: \{ `create`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `recipientEmail`: `string`; `purchaserUserId`: `string`; `purchaserEntityId?`: `string`; `purchaserName?`: `string`; `pack?`: `string`; `plan?`: `string`; `months?`: `number`; `deliverAt?`: `number`; `productIds`: `string`[]; `giftProductId?`: `string`; `packCredits?`: \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \}; `message?`: `string`; \}, `string`\>; `markPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `billingOrderId?`: `string`; `amount?`: `number`; `currency?`: `string`; `provider?`: [`BillingProviderName`](#billingprovidername-3); \}, `null`\>; `setDiscount`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `discountId`: `string`; \}, `boolean`\>; `markNotified`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `startClaim`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; \}, `boolean`\>; `reservePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `"reserved"` \| `"closed"` \| `"busy"` \| `"taken"`\>; `releasePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `null`\>; `beginCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `until`: `number`; \}, `boolean`\>; `endCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `refuseCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `markClaimed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `claimOrderId?`: `string`; \}, `null`\>; `markRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `listByEmail`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `status?`: `"claimed"` \| `"paid"`; \}, [`GiftRecord`](#giftrecord)[]\>; `countBought`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, \{ `count`: `number`; `oldest`: `number` \| `null`; \}\>; `get`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `giftId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `getByOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `billingOrderId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `personalEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string` \| `null`\>; `listByPurchaser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; \}, [`GiftRecord`](#giftrecord)[]\>; `countToAddress`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, `number`\>; `markDelivered`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `noteNotice`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `reminder?`: `boolean`; \}, `null`\>; `setRecipient`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `boolean`\>; `setDeliverAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `boolean`\>; `startPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; `startedAt`: `number`; `endsAt`: `number`; \}, `boolean`\>; `notePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `step`: `"ended"` \| `"noticed"`; \}, `boolean`\>; `activePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `id`: `string`; `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `trial?`: `true`; `rewardId?`: `string`; \} \| `null`\>; `startTrialPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `productId`: `string`; `endsAt`: `number`; \}, `boolean`\>; `startRewardPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `rewardId`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `months`: `number`; `productId`: `string`; `endsAt`: `number`; \}, `boolean`\>; `trialPassTaken`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `address`: `string`; \}, `boolean`\>; `legacyPasses`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \{ `giftId`: `string`; `subscriptionId`: `string`; `startedAt`: `number`; `months?`: `number`; `endsAt?`: `number`; \}[]\>; `adoptLegacyPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `startedAt`: `number`; `endsAt`: `number`; \}, `boolean`\>; `due`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `tasks`: [`GiftTask`](#gifttask)[]; `more`: `boolean`; \}\>; `registerSweep`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\>; \}; `webhooks`: `WebhookLogRefs`; `subscriptions`: \{ `recordOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `since`: `number`; \}, `string` \| `null`\>; `lastOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `since`: `number`; \}, `number` \| `null`\>; `takeOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; `entityId`: `string`; \}, \| \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \} \| `null`\>; `releaseOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; \}, `null`\>; `offerCounts`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; `until`: `number`; \}, \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \}\>; `recordConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `userId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; \}, `null`\>; `confirmConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `subscriptionId`: `string`; `at`: `number`; `provider?`: [`BillingProviderName`](#billingprovidername-3); \}, `boolean`\>; `purchasedAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, `number` \| `null`\>; `markOnce`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; `every?`: `number`; \}, `boolean`\>; `recordWithdrawal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}, `boolean`\>; `withdrawalOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, \| \{ `at`: `number`; `userId`: `string`; \} \| `null`\>; `lifecycleConsole`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId?`: `string`; \}, \{ `saveOffers`: \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \}[]; `withdrawals`: \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}[]; `consents`: \{ `entityId`: `string`; `subscriptionId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; `userId?`: `string`; `consentedAt`: `number`; \}[]; \}\>; \}; `consents`: \{ `latest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `kind`: `string`; \}, \| \{ `kind`: `string`; `version`: `string`; `granted`: `boolean`; `at`: `number`; \} \| `null`\>; \}; `pipeline`: \{ `applyDelivery`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `catalog`: \{ `credits`: \{ `meterId`: `string`; `productId`: `string`; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"`; `units`: `number`; \}[]; `free`: `string`[]; \}; `deliveryId`: `string`; `events`: ( \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription`: \{ `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string` \| `null`; `id`: `string`; `pendingChange`: \| \{ `appliesAt`: `number`; `productId`: `string`; \} \| `null`; `productId`: `string`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `trialEnd`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `type`: `"subscription.updated"`; `version`: `number`; \} \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `history?`: `boolean`; `order`: \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string` \| `null`; `id`: `string`; `metadata`: `Record`\<`string`, `string`\>; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription?`: \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription`: \{ `amount`: ... \| ...; `cancelAtPeriodEnd`: `boolean`; `currency`: ... \| ...; `currentPeriodEnd`: ... \| ...; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: ... \| ...; `entityId`: ... \| ...; `id`: `string`; `pendingChange`: ... \| ...; `productId`: `string`; `resumesAt`: ... \| ...; `status`: ... \| ... \| ... \| ... \| ... \| ...; `trialEnd`: ... \| ...; `updatedAt`: ... \| ...; \}; `version`: `number`; \}; `type`: `"order.paid"`; `version`: `number`; \} \| \{ `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refund`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `id`: `string`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string` \| `null`; `reason`: `string` \| `null`; `status`: `"failed"` \| `"pending"` \| `"succeeded"`; `updatedAt`: `number` \| `null`; \}; `source`: `"read"` \| `"delivery"`; `type`: `"order.refunded"` \| `"order.disputed"`; `version`: `number`; \} \| \{ `customerId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"customer.deleted"`; \} \| \{ `amount?`: `number` \| `null`; `checkoutId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"checkout.expired"`; \} \| \{ `checkoutId`: `string`; `orderId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"checkout.completed"`; \} \| \{ `id`: `string`; `kind`: `"refund"` \| `"subscription"` \| `"order"`; `productId?`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"refetch"`; \})[]; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `quiet?`: `boolean`; `reads?`: ( \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription`: \{ `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string` \| `null`; `id`: `string`; `pendingChange`: \| \{ `appliesAt`: ...; `productId`: ...; \} \| `null`; `productId`: `string`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `trialEnd`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `type`: `"subscription.updated"`; `version`: `number`; \} \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `history?`: `boolean`; `order`: \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string` \| `null`; `id`: `string`; `metadata`: `Record`\<`string`, `string`\>; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription?`: \{ `entityId`: ... \| ...; `free?`: ... \| ... \| ...; `provider`: ... \| ... \| ... \| ...; `source`: ... \| ...; `subscription`: \{ `amount`: ...; `cancelAtPeriodEnd`: ...; `currency`: ...; `currentPeriodEnd`: ...; `currentPeriodStart`: ...; `customerId`: ...; `endedAt`: ...; `entityId`: ...; `id`: ...; `pendingChange`: ...; `productId`: ...; `resumesAt`: ...; `status`: ...; `trialEnd`: ...; `updatedAt`: ...; \}; `version`: `number`; \}; `type`: `"order.paid"`; `version`: `number`; \} \| \{ `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refund`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `id`: `string`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string` \| `null`; `reason`: `string` \| `null`; `status`: `"failed"` \| `"pending"` \| `"succeeded"`; `updatedAt`: `number` \| `null`; \}; `source`: `"read"` \| `"delivery"`; `type`: `"order.refunded"` \| `"order.disputed"`; `version`: `number`; \})[]; `receivedAt`: `number`; `runEffects?`: `string`; `type?`: `string`; `unreadable?`: \{ `kind?`: `"refund"` \| `"subscription"` \| `"order"`; `objectId`: `string` \| `null`; `providerType`: `string`; \}[]; \}, \{ `claimed`: `boolean`; `duplicate`: `boolean`; `effects`: `number`; `outcomes`: ( \| `"free"` \| `"refused"` \| `"stale"` \| `"refetch"` \| `"applied"` \| `"unchanged"` \| `"final"`)[]; `refetch`: \{ `id`: `string`; `kind`: `"refund"` \| `"subscription"` \| `"order"`; \}[]; \}, `string` \| `undefined`\>; `deferWake`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `at`: `number`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `subscriptionId`: `string`; \}, `null`, `string` \| `undefined`\>; `dueWakes`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `limit?`: `number`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \{ `subscriptionId`: `string`; `wakeAt`: `number`; \}[], `string` \| `undefined`\>; `leaseEffects`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `limit?`: `number`; \}, \{ `effects`: \{ `attempts`: `number`; `createdAt`: `number`; `data`: `Record`\<`string`, `string` \| `number` \| `boolean` \| `null`\>; `done`: `string`[]; `effectId`: `string`; `entityId`: `string`; `kind`: `string`; `orderId?`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refundId?`: `string`; `subscriptionId?`: `string`; \}[]; `leaseUntil`: `number`; \}, `string` \| `undefined`\>; `markEffectStep`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `effectId`: `string`; `leaseUntil`: `number`; `step`: `string`; \}, `null`, `string` \| `undefined`\>; `nextEffectAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `number` \| `null`, `string` \| `undefined`\>; `retryFailedEffects`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `limit?`: `number`; \}, \{ `more`: `boolean`; `retried`: `number`; \}, `string` \| `undefined`\>; `scheduleEffectRunner`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `at`: `number`; `handle`: `string`; \}, `null`, `string` \| `undefined`\>; `settleCheckout`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number` \| `null`; `key`: `string`; `orderId?`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `quiet?`: `boolean`; `status`: `"expired"` \| `"completed"` \| `"unread"`; \}, `boolean`, `string` \| `undefined`\>; `settleEffect`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `effectId`: `string`; `errorCode?`: `string`; `leaseUntil`: `number`; \}, `boolean`, `string` \| `undefined`\>; `sweepCheckouts`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \{ `due`: \{ `checkoutId`: `string`; `createdAt`: `number`; `entityId`: `string`; `key`: `string`; `productId`: `string`; \}[]; `expired`: `number`; \}, `string` \| `undefined`\>; `unreadableDeliveries`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `limit?`: `number`; `since`: `number`; \}, \{ `deliveryId`: `string`; `objects`: `string`; `receivedAt`: `number`; `type?`: `string`; \}[], `string` \| `undefined`\>; \}; `records`: \{ `carriedCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `string` \| `null`, `string` \| `undefined`\>; `checkoutOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `key`: `string`; \}, \| \{ `checkoutId`: `string` \| `null`; `createdAt`: `number`; `entityId`: `string`; `openedBy`: `string` \| `null`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `status`: `string`; \} \| `null`, `string` \| `undefined`\>; `customerOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `string` \| `null`, `string` \| `undefined`\>; `dropCheckout`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; \}, `null`, `string` \| `undefined`\>; `effectRecords`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId?`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refundId?`: `string`; `subscriptionId?`: `string`; \}, \{ `order`: \| \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string`; `invoiceFile?`: `string`; `metadata`: `Record`\<`string`, `string`\>; `orderId`: `string`; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `refundedAmount`: `number`; `refundsRefused?`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; \} \| `null`; `refund`: \| \{ `amount`: `number`; `counted`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string` \| `null`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: `string` \| `null`; `refundId`: `string`; `requestedBy?`: `string`; `status`: `"failed"` \| `"pending"` \| `"succeeded"`; \} \| `null`; `subscription`: \| \{ `activated`: `boolean`; `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `createdAt`: `number`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string`; `free`: `boolean`; `pendingChange`: \| \{ `appliesAt`: `number`; `productId`: `string`; \} \| `null`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `subscriptionId`: `string`; `trialEnd`: `number` \| `null`; \} \| `null`; \}, `string` \| `undefined`\>; `entityContact`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `email`: `string`; `kind`: `"user"` \| `"workspace"`; \} \| `null`, `string` \| `undefined`\>; `invoiceFilesOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `string`[], `string` \| `undefined`\>; `keepInvoice`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `file`: `string`; `orderId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `string` \| `null`, `string` \| `undefined`\>; `markMirrored`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalIds`: `string`[]; `refused?`: `boolean`; \}, `null`, `string` \| `undefined`\>; `mirrorDrift`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `before`: `number`; \}, \{ `mirrored`: `boolean`; `oldestAt`: `number` \| `null`; `pending`: `number`; \}, `string` \| `undefined`\>; `openCheckout`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `fingerprint`: `string`; `key`: `string`; `openedBy?`: `string`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \| \{ `checkoutId`: `string`; `createdAt`: `number`; `key`: `string`; `kind`: `"reuse"`; `url`: `string`; \} \| \{ `kind`: `"busy"`; `retryAfter`: `number`; \} \| \{ `kind`: `"open"`; \}, `string` \| `undefined`\>; `openCheckoutOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `openedBy`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \| \{ `expiresAt`: `number`; `productId`: `string`; `url`: `string`; \} \| `null`, `string` \| `undefined`\>; `orderOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \| \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string`; `invoiceFile?`: `string`; `metadata`: `Record`\<`string`, `string`\>; `orderId`: `string`; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `refundedAmount`: `number`; `refundsRefused?`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; \} \| `null`, `string` \| `undefined`\>; `ordersOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string`; `invoiceFile?`: `string`; `metadata`: `Record`\<`string`, `string`\>; `orderId`: `string`; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `refundedAmount`: `number`; `refundsRefused?`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; \}[]; \}, `string` \| `undefined`\>; `recordCheckout`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `expiresAt`: `number` \| `null`; `key`: `string`; `openedBy?`: `string`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `runEffects?`: `string`; `url`: `string`; \}, `null`, `string` \| `undefined`\>; `recordUsage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `externalId`: `string`; `meterId`: `string`; `mirror?`: \{ `customerId`: `string`; `runner`: `string`; \}; `name`: `string`; `overage?`: `number`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; `refundRefused`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `number`, `string` \| `undefined`\>; `revenueRows`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `meterIds`: `string`[]; `since`: `number`; `until`: `number`; \}, \{ `checkouts`: \{ `completed`: `boolean`; `createdAt`: `number`; \}[]; `orders`: \{ `amount`: `number`; `currency`: `string`; `paidAt`: `number`; `reason`: `string`; `refundedAmount`: `number`; `taxAmount`: `number` \| `null`; \}[]; `subscriptions`: \{ `amount`: `number` \| `null`; `createdAt`: `number`; `currency`: `string` \| `null`; `endedAt`: `number` \| `null`; `free`: `boolean`; `productId`: `string`; `status`: `string`; \}[]; `truncated`: `string`[]; `usage`: \{ `amount`: `number`; `at`: `number`; `meterId`: `string`; \}[]; \}, `string` \| `undefined`\>; `settleCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `customerId`: `string`; `entityId`: `string`; `known`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `null`, `string` \| `undefined`\>; `subscriptionsOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \{ `activated`: `boolean`; `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `createdAt`: `number`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string`; `free`: `boolean`; `pendingChange`: \| \{ `appliesAt`: `number`; `productId`: `string`; \} \| `null`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `subscriptionId`: `string`; `trialEnd`: `number` \| `null`; \}[], `string` \| `undefined`\>; `unmirroredUsage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `limit`: `number`; \}, \{ `amount`: `number`; `at`: `number`; `customerId`: `string`; `externalId`: `string`; `meterId`: `string`; `name`: `string`; \}[], `string` \| `undefined`\>; `usageOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `meterId?`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; `since?`: `number`; `until?`: `number`; `userId`: `string`; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `at`: `number`; `externalId`: `string`; `meterId`: `string`; `name`: `string`; \}[]; \}, `string` \| `undefined`\>; \}; `ledger`: \{ `forgetEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; \}, `null`, `string` \| `undefined`\>; `grantCredits`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `adopts?`: `string`; `amount`: `number`; `cycleEnd?`: `number`; `cycleStart?`: `number`; `externalId`: `string`; `keep?`: `string`[]; `meterId`: `string`; `orderId?`: `string`; `paidBy?`: \{ `since`: `number`; `subscriptionId`: `string`; \}; `pass?`: `string`; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"` \| `"grant"`; `userId`: `string`; \}, \{ `adopted?`: `boolean`; `balance`: `number`; `granted`: `boolean`; \}, `string` \| `undefined`\>; `grantedTo`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `externalId`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `lapsePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `giftId?`: `string`; \}, `null`, `string` \| `undefined`\>; `lapseSubscription`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `subscriptionId`: `string`; \}, `null`, `string` \| `undefined`\>; `revokeGrant`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `setPlanState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `activeProductIds`: `string`[]; `benefits`: \{ `benefitId`: `string`; `files?`: `number`; `grantedAt?`: `number`; `id`: `string`; `licenseKey?`: `string`; `metadata?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `repository?`: `string`; `type`: `string`; \}[]; `customerId?`: `string`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; \}; `quotas`: \{ `claim`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `key`: `string`; `limit`: `number`; `userId`: `string`; \}, \{ `claimed`: `boolean`; `used`: `number`; \}, `string` \| `undefined`\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `key`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `usage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \{ `claimed`: `Record`\<`string`, `number`\>; `stored`: `Record`\<`string`, `number`\>; \}, `string` \| `undefined`\>; \}; `account`: \{ `isDeleting`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `boolean`\>; \}; \} | - |
-| `backend.adapter` | \{ `findOne`: `unknown`; `findMany?`: `unknown`; \} | The auth tables' adapter: a member's role and an account's role are read through `findOne`; the free plan's backfill pages the workspaces (or the users) through `findMany`. |
-| `backend.adapter.findOne` | `unknown` | - |
-| `backend.adapter.findMany?` | `unknown` | - |
-| `backend.billing` | \{ `getByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `CachedEntitlements` \| `null`\>; `upsert`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `customerId?`: `string`; `activeProductIds`: `string`[]; `benefits`: [`EntitlementBenefit`](#entitlementbenefit)[]; `meters`: [`EntitlementMeter`](#entitlementmeter)[]; \}, `null`\>; `userByCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; \}, `string` \| `null`\>; `entityProfile`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, [`EntityProfile`](#entityprofile) \| `null`\>; `claimTrial`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; `holdMs`: `number`; \}, `boolean`\>; `markTrialUsed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; \}, `null`\>; `claimWelcome`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `entityId`: `string`; \}, `boolean`\>; `reserveDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `max`: `number`; `windowMs`: `number`; \}, \| \{ `reserved`: `true`; `windowStart`: `number`; \} \| \{ `reserved`: `false`; `retryAfter`: `number`; \}\>; `releaseDiscountCode`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `windowStart`: `number`; \}, `null`\>; `debit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\>; `settle`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\>; `spendOverage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `externalId`: `string`; `amount`: `number`; \}, `number`\>; `finalize`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `overage?`: `number`; `releaseJobId?`: `string`; \}\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `keep?`: `number`; \}, `null`\>; `credit`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId?`: `string`; \}, `null`\>; `clearPendingSpends`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `deleteByUser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\>; `getBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `benefitIds`: `string`[]; \}, \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; `updatedAt`: `number`; \}[]\>; `upsertBenefitMetadata`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entries`: \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; \}[]; \}, `null`\>; `recordSubscriptionChange`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}, `null`\>; `subscriptionChanges`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionIds`: `string`[]; \}, \{ `subscriptionId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}[]\>; \} | - |
-| `backend.billing.getByUser` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `CachedEntitlements` \| `null`\> | - |
-| `backend.billing.upsert` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `customerId?`: `string`; `activeProductIds`: `string`[]; `benefits`: [`EntitlementBenefit`](#entitlementbenefit)[]; `meters`: [`EntitlementMeter`](#entitlementmeter)[]; \}, `null`\> | - |
-| `backend.billing.userByCustomer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `customerId`: `string`; \}, `string` \| `null`\> | - |
-| `backend.billing.entityProfile` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, [`EntityProfile`](#entityprofile) \| `null`\> | Who stands behind a workspace entity: its name, whether it is personal, its owner and the workspaces that owner owns; `null` for anything else. |
-| `backend.billing.claimTrial` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; `holdMs`: `number`; \}, `boolean`\> | Hold the owner's one trial for this entity's checkout, or say no when it is spent or held for another entity. |
-| `backend.billing.markTrialUsed` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerUserId`: `string`; `entityId`: `string`; \}, `null`\> | Record that a subscription of this entity started its owner's trial. |
-| `backend.billing.claimWelcome` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `entityId`: `string`; \}, `boolean`\> | - |
-| `backend.billing.reserveDiscountCode` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `max`: `number`; `windowMs`: `number`; \}, \| \{ `reserved`: `true`; `windowStart`: `number`; \} \| \{ `reserved`: `false`; `retryAfter`: `number`; \}\> | Count one discount-code attempt for an entity before the provider is asked, in a fixed window of at most `max`: the window's start, or the wait once `max` are counted. |
-| `backend.billing.releaseDiscountCode` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `windowStart`: `number`; \}, `null`\> | Give back an attempt `reserveDiscountCode` counted, in the window it was counted in. |
-| `backend.billing.debit` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId`: `string`; `allowOverage?`: `boolean`; \}, \{ `ok`: `boolean`; `balance`: `number`; `reason?`: `"no-row"` \| `"no-meter"` \| `"insufficient"`; \}\> | - |
-| `backend.billing.settle` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, `null`\> | - |
-| `backend.billing.spendOverage` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `externalId`: `string`; `amount`: `number`; \}, `number`\> | What of a spend its credits could not cover: the overage the meter mirror sends. |
-| `backend.billing.finalize` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `finalAmount?`: `number`; \}, \{ `settled`: `boolean`; `released`: `number`; `balance`: `number`; `balanceBefore`: `number`; `overage?`: `number`; `releaseJobId?`: `string`; \}\> | settle, reporting whether a reservation was still there to close. |
-| `backend.billing.release` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `externalId`: `string`; `keep?`: `number`; \}, `null`\> | - |
-| `backend.billing.credit` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; `meterId`: `string`; `amount`: `number`; `externalId?`: `string`; \}, `null`\> | - |
-| `backend.billing.clearPendingSpends` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\> | Drop every in-flight spend reservation for one entity, without re-crediting: used after a refund, where the provider's balance is already the truth and re-subtracting local reservations would push the cache below it. |
-| `backend.billing.deleteByUser` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `userId`: `string`; \}, `null`\> | Delete one entity's entitlement cache row (account erasure). |
-| `backend.billing.getBenefitMetadata` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `benefitIds`: `string`[]; \}, \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; `updatedAt`: `number`; \}[]\> | - |
-| `backend.billing.upsertBenefitMetadata` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entries`: \{ `benefitId`: `string`; `metadata`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `description?`: `string`; \}[]; \}, `null`\> | - |
-| `backend.billing.recordSubscriptionChange` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `subscriptionId`: `string`; `userId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}, `null`\> | Record a subscription's scheduled plan change and resume date (epoch ms), unless a newer state is stored. |
-| `backend.billing.subscriptionChanges` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionIds`: `string`[]; \}, \{ `subscriptionId`: `string`; `pendingChange`: \| \{ `productId`: `string`; `appliesAt`: `number`; \} \| `null`; `resumesAt`: `number` \| `null`; `modifiedAt`: `number`; \}[]\> | The recorded plan changes and resume dates (epoch ms) of these subscriptions, with the provider time each was recorded at. |
-| `backend.referrals` | \{ `offerFor`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `id`: `string`; `discount?`: `string`; `trialDays?`: `number`; \} \| `null`\>; `orderPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerId`: `string`; `entityId`: `string`; `orderId`: `string`; \}, \| \{ `id`: `string`; `holdUntil`: `number`; \} \| `null`\>; `orderRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, `string` \| `null`\>; \} | The referral program: what the first paid checkout and the order webhooks ask of it. |
-| `backend.referrals.offerFor` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \| \{ `id`: `string`; `discount?`: `string`; `trialDays?`: `number`; \} \| `null`\> | - |
-| `backend.referrals.orderPaid` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `ownerId`: `string`; `entityId`: `string`; `orderId`: `string`; \}, \| \{ `id`: `string`; `holdUntil`: `number`; \} \| `null`\> | - |
-| `backend.referrals.orderRefunded` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; \}, `string` \| `null`\> | - |
-| `backend.gifts` | \{ `create`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `recipientEmail`: `string`; `purchaserUserId`: `string`; `purchaserEntityId?`: `string`; `purchaserName?`: `string`; `pack?`: `string`; `plan?`: `string`; `months?`: `number`; `deliverAt?`: `number`; `productIds`: `string`[]; `giftProductId?`: `string`; `packCredits?`: \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \}; `message?`: `string`; \}, `string`\>; `markPaid`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `billingOrderId?`: `string`; `amount?`: `number`; `currency?`: `string`; `provider?`: [`BillingProviderName`](#billingprovidername-3); \}, `null`\>; `setDiscount`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `discountId`: `string`; \}, `boolean`\>; `markNotified`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `startClaim`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; \}, `boolean`\>; `reservePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `"reserved"` \| `"closed"` \| `"busy"` \| `"taken"`\>; `releasePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `null`\>; `beginCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `until`: `number`; \}, `boolean`\>; `endCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `refuseCancel`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\>; `markClaimed`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `claimOrderId?`: `string`; \}, `null`\>; `markRefunded`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `listByEmail`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `status?`: `"claimed"` \| `"paid"`; \}, [`GiftRecord`](#giftrecord)[]\>; `countBought`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, \{ `count`: `number`; `oldest`: `number` \| `null`; \}\>; `get`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `giftId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `getByOrder`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `billingOrderId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\>; `personalEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string` \| `null`\>; `listByPurchaser`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; \}, [`GiftRecord`](#giftrecord)[]\>; `countToAddress`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, `number`\>; `markDelivered`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\>; `noteNotice`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `reminder?`: `boolean`; \}, `null`\>; `setRecipient`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `boolean`\>; `setDeliverAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `boolean`\>; `startPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; `startedAt`: `number`; `endsAt`: `number`; \}, `boolean`\>; `notePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `step`: `"ended"` \| `"noticed"`; \}, `boolean`\>; `activePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `id`: `string`; `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `trial?`: `true`; `rewardId?`: `string`; \} \| `null`\>; `startTrialPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `productId`: `string`; `endsAt`: `number`; \}, `boolean`\>; `startRewardPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `rewardId`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `months`: `number`; `productId`: `string`; `endsAt`: `number`; \}, `boolean`\>; `trialPassTaken`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `address`: `string`; \}, `boolean`\>; `legacyPasses`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \{ `giftId`: `string`; `subscriptionId`: `string`; `startedAt`: `number`; `months?`: `number`; `endsAt?`: `number`; \}[]\>; `adoptLegacyPass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `startedAt`: `number`; `endsAt`: `number`; \}, `boolean`\>; `due`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `tasks`: [`GiftTask`](#gifttask)[]; `more`: `boolean`; \}\>; `registerSweep`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\>; \} | - |
-| `backend.gifts.create` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `recipientEmail`: `string`; `purchaserUserId`: `string`; `purchaserEntityId?`: `string`; `purchaserName?`: `string`; `pack?`: `string`; `plan?`: `string`; `months?`: `number`; `deliverAt?`: `number`; `productIds`: `string`[]; `giftProductId?`: `string`; `packCredits?`: \{ `meter`: `string`; `units`: `number`; `rollover`: `boolean`; \}; `message?`: `string`; \}, `string`\> | - |
-| `backend.gifts.markPaid` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `billingOrderId?`: `string`; `amount?`: `number`; `currency?`: `string`; `provider?`: [`BillingProviderName`](#billingprovidername-3); \}, `null`\> | - |
-| `backend.gifts.setDiscount` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `discountId`: `string`; \}, `boolean`\> | - |
-| `backend.gifts.markNotified` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\> | - |
-| `backend.gifts.startClaim` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; \}, `boolean`\> | - |
-| `backend.gifts.reservePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `"reserved"` \| `"closed"` \| `"busy"` \| `"taken"`\> | - |
-| `backend.gifts.releasePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; \}, `null`\> | - |
-| `backend.gifts.beginCancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `until`: `number`; \}, `boolean`\> | - |
-| `backend.gifts.endCancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\> | - |
-| `backend.gifts.refuseCancel` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `null`\> | - |
-| `backend.gifts.markClaimed` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `claimOrderId?`: `string`; \}, `null`\> | - |
-| `backend.gifts.markRefunded` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\> | - |
-| `backend.gifts.listByEmail` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `status?`: `"claimed"` \| `"paid"`; \}, [`GiftRecord`](#giftrecord)[]\> | - |
-| `backend.gifts.countBought` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, \{ `count`: `number`; `oldest`: `number` \| `null`; \}\> | - |
-| `backend.gifts.get` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `giftId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\> | - |
-| `backend.gifts.getByOrder` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `billingOrderId`: `string`; \}, [`GiftRecord`](#giftrecord) \| `null`\> | - |
-| `backend.gifts.personalEntity` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, `string` \| `null`\> | - |
-| `backend.gifts.listByPurchaser` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `purchaserUserId`: `string`; \}, [`GiftRecord`](#giftrecord)[]\> | - |
-| `backend.gifts.countToAddress` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `email`: `string`; `since`: `number`; `pendingSince`: `number`; `excludeGiftId?`: `string`; \}, `number`\> | - |
-| `backend.gifts.markDelivered` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; \}, `boolean`\> | - |
-| `backend.gifts.noteNotice` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `reminder?`: `boolean`; \}, `null`\> | - |
-| `backend.gifts.setRecipient` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `recipientEmail`: `string`; \}, `boolean`\> | - |
-| `backend.gifts.setDeliverAt` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `deliverAt`: `number`; \}, `boolean`\> | - |
-| `backend.gifts.startPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `userId`: `string`; `entityId`: `string`; `until`: `number`; `startedAt`: `number`; `endsAt`: `number`; \}, `boolean`\> | - |
-| `backend.gifts.notePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `step`: `"ended"` \| `"noticed"`; \}, `boolean`\> | - |
-| `backend.gifts.activePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `id`: `string`; `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `trial?`: `true`; `rewardId?`: `string`; \} \| `null`\> | - |
-| `backend.gifts.startTrialPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `address`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `productId`: `string`; `endsAt`: `number`; \}, `boolean`\> | - |
-| `backend.gifts.startRewardPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `rewardId`: `string`; `userId`: `string`; `entityId`: `string`; `plan`: `string`; `months`: `number`; `productId`: `string`; `endsAt`: `number`; \}, `boolean`\> | - |
-| `backend.gifts.trialPassTaken` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `address`: `string`; \}, `boolean`\> | - |
-| `backend.gifts.legacyPasses` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \{ `giftId`: `string`; `subscriptionId`: `string`; `startedAt`: `number`; `months?`: `number`; `endsAt?`: `number`; \}[]\> | - |
-| `backend.gifts.adoptLegacyPass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `giftId`: `string`; `startedAt`: `number`; `endsAt`: `number`; \}, `boolean`\> | - |
-| `backend.gifts.due` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `now`: `number`; `limit?`: `number`; \}, \{ `tasks`: [`GiftTask`](#gifttask)[]; `more`: `boolean`; \}\> | - |
-| `backend.gifts.registerSweep` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `wake`: `string`; \}, `null`\> | - |
-| `backend.webhooks` | `WebhookLogRefs` | - |
-| `backend.subscriptions` | \{ `recordOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `since`: `number`; \}, `string` \| `null`\>; `lastOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `since`: `number`; \}, `number` \| `null`\>; `takeOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; `entityId`: `string`; \}, \| \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \} \| `null`\>; `releaseOffer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; \}, `null`\>; `offerCounts`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; `until`: `number`; \}, \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \}\>; `recordConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `userId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; \}, `null`\>; `confirmConsent`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `subscriptionId`: `string`; `at`: `number`; `provider?`: [`BillingProviderName`](#billingprovidername-3); \}, `boolean`\>; `purchasedAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, `number` \| `null`\>; `markOnce`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; `every?`: `number`; \}, `boolean`\>; `recordWithdrawal`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}, `boolean`\>; `withdrawalOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, \| \{ `at`: `number`; `userId`: `string`; \} \| `null`\>; `lifecycleConsole`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId?`: `string`; \}, \{ `saveOffers`: \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \}[]; `withdrawals`: \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}[]; `consents`: \{ `entityId`: `string`; `subscriptionId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; `userId?`: `string`; `consentedAt`: `number`; \}[]; \}\>; \} | The billing lifecycle's records: save offers, consent proofs, once-marks and withdrawals. |
-| `backend.subscriptions.recordOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `since`: `number`; \}, `string` \| `null`\> | - |
-| `backend.subscriptions.lastOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `since`: `number`; \}, `number` \| `null`\> | - |
-| `backend.subscriptions.takeOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; `entityId`: `string`; \}, \| \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \} \| `null`\> | - |
-| `backend.subscriptions.releaseOffer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `offerId`: `string`; \}, `null`\> | - |
-| `backend.subscriptions.offerCounts` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `since`: `number`; `until`: `number`; \}, \{ `made`: `number`; `accepted`: `number`; `truncated`: `boolean`; \}\> | The save offers made in a window, and how many were accepted: the Revenue view's count (analytics). |
-| `backend.subscriptions.recordConsent` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `userId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; \}, `null`\> | - |
-| `backend.subscriptions.confirmConsent` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `subscriptionId`: `string`; `at`: `number`; `provider?`: [`BillingProviderName`](#billingprovidername-3); \}, `boolean`\> | - |
-| `backend.subscriptions.purchasedAt` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, `number` \| `null`\> | - |
-| `backend.subscriptions.markOnce` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; `every?`: `number`; \}, `boolean`\> | - |
-| `backend.subscriptions.recordWithdrawal` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}, `boolean`\> | - |
-| `backend.subscriptions.withdrawalOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `subscriptionId`: `string`; \}, \| \{ `at`: `number`; `userId`: `string`; \} \| `null`\> | - |
-| `backend.subscriptions.lifecycleConsole` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId?`: `string`; \}, \{ `saveOffers`: \{ `id`: `string`; `entityId`: `string`; `subscriptionId`: `string`; `reason`: `string`; `offer`: [`SaveOfferTerms`](#saveofferterms); `madeAt`: `number`; `acceptedAt?`: `number`; \}[]; `withdrawals`: \{ `entityId`: `string`; `subscriptionId`: `string`; `userId`: `string`; `productId`: `string`; `at`: `number`; \}[]; `consents`: \{ `entityId`: `string`; `subscriptionId?`: `string`; `productId`: `string`; `amount`: `number`; `currency`: `string`; `interval`: `string`; `intervalCount`: `number`; `termsVersion?`: `string`; `userId?`: `string`; `consentedAt`: `number`; \}[]; \}\> | - |
-| `backend.consents` | \{ `latest`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `kind`: `string`; \}, \| \{ `kind`: `string`; `version`: `string`; `granted`: `boolean`; `at`: `number`; \} \| `null`\>; \} | The consent ledger: the terms version a renewal's consent proof names. |
-| `backend.consents.latest` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; `kind`: `string`; \}, \| \{ `kind`: `string`; `version`: `string`; `granted`: `boolean`; `at`: `number`; \} \| `null`\> | - |
-| `backend.pipeline` | \{ `applyDelivery`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `catalog`: \{ `credits`: \{ `meterId`: `string`; `productId`: `string`; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"`; `units`: `number`; \}[]; `free`: `string`[]; \}; `deliveryId`: `string`; `events`: ( \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription`: \{ `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string` \| `null`; `id`: `string`; `pendingChange`: \| \{ `appliesAt`: `number`; `productId`: `string`; \} \| `null`; `productId`: `string`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `trialEnd`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `type`: `"subscription.updated"`; `version`: `number`; \} \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `history?`: `boolean`; `order`: \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string` \| `null`; `id`: `string`; `metadata`: `Record`\<`string`, `string`\>; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription?`: \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription`: \{ `amount`: ... \| ...; `cancelAtPeriodEnd`: `boolean`; `currency`: ... \| ...; `currentPeriodEnd`: ... \| ...; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: ... \| ...; `entityId`: ... \| ...; `id`: `string`; `pendingChange`: ... \| ...; `productId`: `string`; `resumesAt`: ... \| ...; `status`: ... \| ... \| ... \| ... \| ... \| ...; `trialEnd`: ... \| ...; `updatedAt`: ... \| ...; \}; `version`: `number`; \}; `type`: `"order.paid"`; `version`: `number`; \} \| \{ `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refund`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `id`: `string`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string` \| `null`; `reason`: `string` \| `null`; `status`: `"failed"` \| `"pending"` \| `"succeeded"`; `updatedAt`: `number` \| `null`; \}; `source`: `"read"` \| `"delivery"`; `type`: `"order.refunded"` \| `"order.disputed"`; `version`: `number`; \} \| \{ `customerId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"customer.deleted"`; \} \| \{ `amount?`: `number` \| `null`; `checkoutId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"checkout.expired"`; \} \| \{ `checkoutId`: `string`; `orderId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"checkout.completed"`; \} \| \{ `id`: `string`; `kind`: `"refund"` \| `"subscription"` \| `"order"`; `productId?`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"refetch"`; \})[]; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `quiet?`: `boolean`; `reads?`: ( \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription`: \{ `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string` \| `null`; `id`: `string`; `pendingChange`: \| \{ `appliesAt`: ...; `productId`: ...; \} \| `null`; `productId`: `string`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `trialEnd`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `type`: `"subscription.updated"`; `version`: `number`; \} \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `history?`: `boolean`; `order`: \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string` \| `null`; `id`: `string`; `metadata`: `Record`\<`string`, `string`\>; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription?`: \{ `entityId`: ... \| ...; `free?`: ... \| ... \| ...; `provider`: ... \| ... \| ... \| ...; `source`: ... \| ...; `subscription`: \{ `amount`: ...; `cancelAtPeriodEnd`: ...; `currency`: ...; `currentPeriodEnd`: ...; `currentPeriodStart`: ...; `customerId`: ...; `endedAt`: ...; `entityId`: ...; `id`: ...; `pendingChange`: ...; `productId`: ...; `resumesAt`: ...; `status`: ...; `trialEnd`: ...; `updatedAt`: ...; \}; `version`: `number`; \}; `type`: `"order.paid"`; `version`: `number`; \} \| \{ `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refund`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `id`: `string`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string` \| `null`; `reason`: `string` \| `null`; `status`: `"failed"` \| `"pending"` \| `"succeeded"`; `updatedAt`: `number` \| `null`; \}; `source`: `"read"` \| `"delivery"`; `type`: `"order.refunded"` \| `"order.disputed"`; `version`: `number`; \})[]; `receivedAt`: `number`; `runEffects?`: `string`; `type?`: `string`; `unreadable?`: \{ `kind?`: `"refund"` \| `"subscription"` \| `"order"`; `objectId`: `string` \| `null`; `providerType`: `string`; \}[]; \}, \{ `claimed`: `boolean`; `duplicate`: `boolean`; `effects`: `number`; `outcomes`: ( \| `"free"` \| `"refused"` \| `"stale"` \| `"refetch"` \| `"applied"` \| `"unchanged"` \| `"final"`)[]; `refetch`: \{ `id`: `string`; `kind`: `"refund"` \| `"subscription"` \| `"order"`; \}[]; \}, `string` \| `undefined`\>; `deferWake`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `at`: `number`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `subscriptionId`: `string`; \}, `null`, `string` \| `undefined`\>; `dueWakes`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `limit?`: `number`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \{ `subscriptionId`: `string`; `wakeAt`: `number`; \}[], `string` \| `undefined`\>; `leaseEffects`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `limit?`: `number`; \}, \{ `effects`: \{ `attempts`: `number`; `createdAt`: `number`; `data`: `Record`\<`string`, `string` \| `number` \| `boolean` \| `null`\>; `done`: `string`[]; `effectId`: `string`; `entityId`: `string`; `kind`: `string`; `orderId?`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refundId?`: `string`; `subscriptionId?`: `string`; \}[]; `leaseUntil`: `number`; \}, `string` \| `undefined`\>; `markEffectStep`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `effectId`: `string`; `leaseUntil`: `number`; `step`: `string`; \}, `null`, `string` \| `undefined`\>; `nextEffectAt`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `number` \| `null`, `string` \| `undefined`\>; `retryFailedEffects`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `limit?`: `number`; \}, \{ `more`: `boolean`; `retried`: `number`; \}, `string` \| `undefined`\>; `scheduleEffectRunner`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `at`: `number`; `handle`: `string`; \}, `null`, `string` \| `undefined`\>; `settleCheckout`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number` \| `null`; `key`: `string`; `orderId?`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `quiet?`: `boolean`; `status`: `"expired"` \| `"completed"` \| `"unread"`; \}, `boolean`, `string` \| `undefined`\>; `settleEffect`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `effectId`: `string`; `errorCode?`: `string`; `leaseUntil`: `number`; \}, `boolean`, `string` \| `undefined`\>; `sweepCheckouts`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \{ `due`: \{ `checkoutId`: `string`; `createdAt`: `number`; `entityId`: `string`; `key`: `string`; `productId`: `string`; \}[]; `expired`: `number`; \}, `string` \| `undefined`\>; `unreadableDeliveries`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `limit?`: `number`; `since`: `number`; \}, \{ `deliveryId`: `string`; `objects`: `string`; `receivedAt`: `number`; `type?`: `string`; \}[], `string` \| `undefined`\>; \} | The billing pipeline: the mutation a verified delivery runs, and the outbox of what each change owes the app. |
-| `backend.pipeline.applyDelivery` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `catalog`: \{ `credits`: \{ `meterId`: `string`; `productId`: `string`; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"`; `units`: `number`; \}[]; `free`: `string`[]; \}; `deliveryId`: `string`; `events`: ( \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription`: \{ `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string` \| `null`; `id`: `string`; `pendingChange`: \| \{ `appliesAt`: `number`; `productId`: `string`; \} \| `null`; `productId`: `string`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `trialEnd`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `type`: `"subscription.updated"`; `version`: `number`; \} \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `history?`: `boolean`; `order`: \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string` \| `null`; `id`: `string`; `metadata`: `Record`\<`string`, `string`\>; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription?`: \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription`: \{ `amount`: ... \| ...; `cancelAtPeriodEnd`: `boolean`; `currency`: ... \| ...; `currentPeriodEnd`: ... \| ...; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: ... \| ...; `entityId`: ... \| ...; `id`: `string`; `pendingChange`: ... \| ...; `productId`: `string`; `resumesAt`: ... \| ...; `status`: ... \| ... \| ... \| ... \| ... \| ...; `trialEnd`: ... \| ...; `updatedAt`: ... \| ...; \}; `version`: `number`; \}; `type`: `"order.paid"`; `version`: `number`; \} \| \{ `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refund`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `id`: `string`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string` \| `null`; `reason`: `string` \| `null`; `status`: `"failed"` \| `"pending"` \| `"succeeded"`; `updatedAt`: `number` \| `null`; \}; `source`: `"read"` \| `"delivery"`; `type`: `"order.refunded"` \| `"order.disputed"`; `version`: `number`; \} \| \{ `customerId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"customer.deleted"`; \} \| \{ `amount?`: `number` \| `null`; `checkoutId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"checkout.expired"`; \} \| \{ `checkoutId`: `string`; `orderId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"checkout.completed"`; \} \| \{ `id`: `string`; `kind`: `"refund"` \| `"subscription"` \| `"order"`; `productId?`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `type`: `"refetch"`; \})[]; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `quiet?`: `boolean`; `reads?`: ( \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription`: \{ `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string` \| `null`; `id`: `string`; `pendingChange`: \| \{ `appliesAt`: ...; `productId`: ...; \} \| `null`; `productId`: `string`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `trialEnd`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `type`: `"subscription.updated"`; `version`: `number`; \} \| \{ `entityId`: `string` \| `null`; `free?`: `boolean`; `history?`: `boolean`; `order`: \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string` \| `null`; `id`: `string`; `metadata`: `Record`\<`string`, `string`\>; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; `updatedAt`: `number` \| `null`; \}; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `source`: `"read"` \| `"delivery"`; `subscription?`: \{ `entityId`: ... \| ...; `free?`: ... \| ... \| ...; `provider`: ... \| ... \| ... \| ...; `source`: ... \| ...; `subscription`: \{ `amount`: ...; `cancelAtPeriodEnd`: ...; `currency`: ...; `currentPeriodEnd`: ...; `currentPeriodStart`: ...; `customerId`: ...; `endedAt`: ...; `entityId`: ...; `id`: ...; `pendingChange`: ...; `productId`: ...; `resumesAt`: ...; `status`: ...; `trialEnd`: ...; `updatedAt`: ...; \}; `version`: `number`; \}; `type`: `"order.paid"`; `version`: `number`; \} \| \{ `free?`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refund`: \{ `amount`: `number`; `createdAt`: `number`; `currency`: `string`; `id`: `string`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string` \| `null`; `reason`: `string` \| `null`; `status`: `"failed"` \| `"pending"` \| `"succeeded"`; `updatedAt`: `number` \| `null`; \}; `source`: `"read"` \| `"delivery"`; `type`: `"order.refunded"` \| `"order.disputed"`; `version`: `number`; \})[]; `receivedAt`: `number`; `runEffects?`: `string`; `type?`: `string`; `unreadable?`: \{ `kind?`: `"refund"` \| `"subscription"` \| `"order"`; `objectId`: `string` \| `null`; `providerType`: `string`; \}[]; \}, \{ `claimed`: `boolean`; `duplicate`: `boolean`; `effects`: `number`; `outcomes`: ( \| `"free"` \| `"refused"` \| `"stale"` \| `"refetch"` \| `"applied"` \| `"unchanged"` \| `"final"`)[]; `refetch`: \{ `id`: `string`; `kind`: `"refund"` \| `"subscription"` \| `"order"`; \}[]; \}, `string` \| `undefined`\> | - |
-| `backend.pipeline.deferWake` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `at`: `number`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `subscriptionId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.pipeline.dueWakes` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `limit?`: `number`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \{ `subscriptionId`: `string`; `wakeAt`: `number`; \}[], `string` \| `undefined`\> | - |
-| `backend.pipeline.leaseEffects` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `limit?`: `number`; \}, \{ `effects`: \{ `attempts`: `number`; `createdAt`: `number`; `data`: `Record`\<`string`, `string` \| `number` \| `boolean` \| `null`\>; `done`: `string`[]; `effectId`: `string`; `entityId`: `string`; `kind`: `string`; `orderId?`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refundId?`: `string`; `subscriptionId?`: `string`; \}[]; `leaseUntil`: `number`; \}, `string` \| `undefined`\> | - |
-| `backend.pipeline.markEffectStep` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `effectId`: `string`; `leaseUntil`: `number`; `step`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.pipeline.nextEffectAt` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `number` \| `null`, `string` \| `undefined`\> | - |
-| `backend.pipeline.retryFailedEffects` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `limit?`: `number`; \}, \{ `more`: `boolean`; `retried`: `number`; \}, `string` \| `undefined`\> | - |
-| `backend.pipeline.scheduleEffectRunner` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `at`: `number`; `handle`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.pipeline.settleCheckout` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount?`: `number` \| `null`; `key`: `string`; `orderId?`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `quiet?`: `boolean`; `status`: `"expired"` \| `"completed"` \| `"unread"`; \}, `boolean`, `string` \| `undefined`\> | - |
-| `backend.pipeline.settleEffect` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `effectId`: `string`; `errorCode?`: `string`; `leaseUntil`: `number`; \}, `boolean`, `string` \| `undefined`\> | - |
-| `backend.pipeline.sweepCheckouts` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \{ `due`: \{ `checkoutId`: `string`; `createdAt`: `number`; `entityId`: `string`; `key`: `string`; `productId`: `string`; \}[]; `expired`: `number`; \}, `string` \| `undefined`\> | - |
-| `backend.pipeline.unreadableDeliveries` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `limit?`: `number`; `since`: `number`; \}, \{ `deliveryId`: `string`; `objects`: `string`; `receivedAt`: `number`; `type?`: `string`; \}[], `string` \| `undefined`\> | - |
-| `backend.records` | \{ `carriedCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `string` \| `null`, `string` \| `undefined`\>; `checkoutOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `key`: `string`; \}, \| \{ `checkoutId`: `string` \| `null`; `createdAt`: `number`; `entityId`: `string`; `openedBy`: `string` \| `null`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `status`: `string`; \} \| `null`, `string` \| `undefined`\>; `customerOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `string` \| `null`, `string` \| `undefined`\>; `dropCheckout`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; \}, `null`, `string` \| `undefined`\>; `effectRecords`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId?`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refundId?`: `string`; `subscriptionId?`: `string`; \}, \{ `order`: \| \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string`; `invoiceFile?`: `string`; `metadata`: `Record`\<`string`, `string`\>; `orderId`: `string`; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `refundedAmount`: `number`; `refundsRefused?`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; \} \| `null`; `refund`: \| \{ `amount`: `number`; `counted`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string` \| `null`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: `string` \| `null`; `refundId`: `string`; `requestedBy?`: `string`; `status`: `"failed"` \| `"pending"` \| `"succeeded"`; \} \| `null`; `subscription`: \| \{ `activated`: `boolean`; `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `createdAt`: `number`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string`; `free`: `boolean`; `pendingChange`: \| \{ `appliesAt`: `number`; `productId`: `string`; \} \| `null`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `subscriptionId`: `string`; `trialEnd`: `number` \| `null`; \} \| `null`; \}, `string` \| `undefined`\>; `entityContact`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `email`: `string`; `kind`: `"user"` \| `"workspace"`; \} \| `null`, `string` \| `undefined`\>; `invoiceFilesOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `string`[], `string` \| `undefined`\>; `keepInvoice`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `file`: `string`; `orderId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `string` \| `null`, `string` \| `undefined`\>; `markMirrored`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalIds`: `string`[]; `refused?`: `boolean`; \}, `null`, `string` \| `undefined`\>; `mirrorDrift`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `before`: `number`; \}, \{ `mirrored`: `boolean`; `oldestAt`: `number` \| `null`; `pending`: `number`; \}, `string` \| `undefined`\>; `openCheckout`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `fingerprint`: `string`; `key`: `string`; `openedBy?`: `string`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \| \{ `checkoutId`: `string`; `createdAt`: `number`; `key`: `string`; `kind`: `"reuse"`; `url`: `string`; \} \| \{ `kind`: `"busy"`; `retryAfter`: `number`; \} \| \{ `kind`: `"open"`; \}, `string` \| `undefined`\>; `openCheckoutOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `openedBy`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \| \{ `expiresAt`: `number`; `productId`: `string`; `url`: `string`; \} \| `null`, `string` \| `undefined`\>; `orderOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \| \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string`; `invoiceFile?`: `string`; `metadata`: `Record`\<`string`, `string`\>; `orderId`: `string`; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `refundedAmount`: `number`; `refundsRefused?`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; \} \| `null`, `string` \| `undefined`\>; `ordersOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string`; `invoiceFile?`: `string`; `metadata`: `Record`\<`string`, `string`\>; `orderId`: `string`; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `refundedAmount`: `number`; `refundsRefused?`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; \}[]; \}, `string` \| `undefined`\>; `recordCheckout`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `expiresAt`: `number` \| `null`; `key`: `string`; `openedBy?`: `string`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `runEffects?`: `string`; `url`: `string`; \}, `null`, `string` \| `undefined`\>; `recordUsage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `externalId`: `string`; `meterId`: `string`; `mirror?`: \{ `customerId`: `string`; `runner`: `string`; \}; `name`: `string`; `overage?`: `number`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; `refundRefused`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `number`, `string` \| `undefined`\>; `revenueRows`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `meterIds`: `string`[]; `since`: `number`; `until`: `number`; \}, \{ `checkouts`: \{ `completed`: `boolean`; `createdAt`: `number`; \}[]; `orders`: \{ `amount`: `number`; `currency`: `string`; `paidAt`: `number`; `reason`: `string`; `refundedAmount`: `number`; `taxAmount`: `number` \| `null`; \}[]; `subscriptions`: \{ `amount`: `number` \| `null`; `createdAt`: `number`; `currency`: `string` \| `null`; `endedAt`: `number` \| `null`; `free`: `boolean`; `productId`: `string`; `status`: `string`; \}[]; `truncated`: `string`[]; `usage`: \{ `amount`: `number`; `at`: `number`; `meterId`: `string`; \}[]; \}, `string` \| `undefined`\>; `settleCustomer`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `customerId`: `string`; `entityId`: `string`; `known`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `null`, `string` \| `undefined`\>; `subscriptionsOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \{ `activated`: `boolean`; `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `createdAt`: `number`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string`; `free`: `boolean`; `pendingChange`: \| \{ `appliesAt`: `number`; `productId`: `string`; \} \| `null`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `subscriptionId`: `string`; `trialEnd`: `number` \| `null`; \}[], `string` \| `undefined`\>; `unmirroredUsage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `limit`: `number`; \}, \{ `amount`: `number`; `at`: `number`; `customerId`: `string`; `externalId`: `string`; `meterId`: `string`; `name`: `string`; \}[], `string` \| `undefined`\>; `usageOf`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `meterId?`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; `since?`: `number`; `until?`: `number`; `userId`: `string`; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `at`: `number`; `externalId`: `string`; `meterId`: `string`; `name`: `string`; \}[]; \}, `string` \| `undefined`\>; \} | The records the pipeline keeps where the backend keeps them (`BILLING_PROVIDER` stripe, dodo or creem): subscriptions, customers, orders, checkouts and usage, as the app reads them. |
-| `backend.records.carriedCustomer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `string` \| `null`, `string` \| `undefined`\> | - |
-| `backend.records.checkoutOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `key`: `string`; \}, \| \{ `checkoutId`: `string` \| `null`; `createdAt`: `number`; `entityId`: `string`; `openedBy`: `string` \| `null`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `status`: `string`; \} \| `null`, `string` \| `undefined`\> | - |
-| `backend.records.customerOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `string` \| `null`, `string` \| `undefined`\> | - |
-| `backend.records.dropCheckout` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `key`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.records.effectRecords` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId?`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `refundId?`: `string`; `subscriptionId?`: `string`; \}, \{ `order`: \| \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string`; `invoiceFile?`: `string`; `metadata`: `Record`\<`string`, `string`\>; `orderId`: `string`; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `refundedAmount`: `number`; `refundsRefused?`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; \} \| `null`; `refund`: \| \{ `amount`: `number`; `counted`: `number`; `createdAt`: `number`; `currency`: `string`; `entityId`: `string` \| `null`; `kind`: `"refund"` \| `"dispute"`; `orderId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: `string` \| `null`; `refundId`: `string`; `requestedBy?`: `string`; `status`: `"failed"` \| `"pending"` \| `"succeeded"`; \} \| `null`; `subscription`: \| \{ `activated`: `boolean`; `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `createdAt`: `number`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string`; `free`: `boolean`; `pendingChange`: \| \{ `appliesAt`: `number`; `productId`: `string`; \} \| `null`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `subscriptionId`: `string`; `trialEnd`: `number` \| `null`; \} \| `null`; \}, `string` \| `undefined`\> | - |
-| `backend.records.entityContact` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \| \{ `email`: `string`; `kind`: `"user"` \| `"workspace"`; \} \| `null`, `string` \| `undefined`\> | - |
-| `backend.records.invoiceFilesOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `string`[], `string` \| `undefined`\> | - |
-| `backend.records.keepInvoice` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `file`: `string`; `orderId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `string` \| `null`, `string` \| `undefined`\> | - |
-| `backend.records.markMirrored` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalIds`: `string`[]; `refused?`: `boolean`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.records.mirrorDrift` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `before`: `number`; \}, \{ `mirrored`: `boolean`; `oldestAt`: `number` \| `null`; `pending`: `number`; \}, `string` \| `undefined`\> | - |
-| `backend.records.openCheckout` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `fingerprint`: `string`; `key`: `string`; `openedBy?`: `string`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \| \{ `checkoutId`: `string`; `createdAt`: `number`; `key`: `string`; `kind`: `"reuse"`; `url`: `string`; \} \| \{ `kind`: `"busy"`; `retryAfter`: `number`; \} \| \{ `kind`: `"open"`; \}, `string` \| `undefined`\> | - |
-| `backend.records.openCheckoutOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `openedBy`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \| \{ `expiresAt`: `number`; `productId`: `string`; `url`: `string`; \} \| `null`, `string` \| `undefined`\> | - |
-| `backend.records.orderOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `orderId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, \| \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string`; `invoiceFile?`: `string`; `metadata`: `Record`\<`string`, `string`\>; `orderId`: `string`; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `refundedAmount`: `number`; `refundsRefused?`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; \} \| `null`, `string` \| `undefined`\> | - |
-| `backend.records.ordersOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `checkoutId`: `string` \| `null`; `currency`: `string`; `customerId`: `string`; `entityId`: `string`; `invoiceFile?`: `string`; `metadata`: `Record`\<`string`, `string`\>; `orderId`: `string`; `paidAt`: `number`; `periodEnd`: `number` \| `null`; `periodStart`: `number` \| `null`; `productId`: `string` \| `null`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `reason`: \| `"purchase"` \| `"subscription_create"` \| `"subscription_cycle"` \| `"subscription_update"`; `refundedAmount`: `number`; `refundsRefused?`: `number`; `status`: `"refunded"` \| `"paid"` \| `"partially_refunded"` \| `"disputed"`; `subscriptionId`: `string` \| `null`; `taxAmount`: `number` \| `null`; \}[]; \}, `string` \| `undefined`\> | - |
-| `backend.records.recordCheckout` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `checkoutId`: `string`; `entityId`: `string`; `expiresAt`: `number` \| `null`; `key`: `string`; `openedBy?`: `string`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `runEffects?`: `string`; `url`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.records.recordUsage` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `externalId`: `string`; `meterId`: `string`; `mirror?`: \{ `customerId`: `string`; `runner`: `string`; \}; `name`: `string`; `overage?`: `number`; `userId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.records.refundRefused` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `orderId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `number`, `string` \| `undefined`\> | - |
-| `backend.records.revenueRows` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `meterIds`: `string`[]; `since`: `number`; `until`: `number`; \}, \{ `checkouts`: \{ `completed`: `boolean`; `createdAt`: `number`; \}[]; `orders`: \{ `amount`: `number`; `currency`: `string`; `paidAt`: `number`; `reason`: `string`; `refundedAmount`: `number`; `taxAmount`: `number` \| `null`; \}[]; `subscriptions`: \{ `amount`: `number` \| `null`; `createdAt`: `number`; `currency`: `string` \| `null`; `endedAt`: `number` \| `null`; `free`: `boolean`; `productId`: `string`; `status`: `string`; \}[]; `truncated`: `string`[]; `usage`: \{ `amount`: `number`; `at`: `number`; `meterId`: `string`; \}[]; \}, `string` \| `undefined`\> | - |
-| `backend.records.settleCustomer` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `customerId`: `string`; `entityId`: `string`; `known`: `boolean`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.records.subscriptionsOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, \{ `activated`: `boolean`; `amount`: `number` \| `null`; `cancelAtPeriodEnd`: `boolean`; `createdAt`: `number`; `currency`: `string` \| `null`; `currentPeriodEnd`: `number` \| `null`; `currentPeriodStart`: `number`; `customerId`: `string`; `endedAt`: `number` \| `null`; `entityId`: `string`; `free`: `boolean`; `pendingChange`: \| \{ `appliesAt`: `number`; `productId`: `string`; \} \| `null`; `productId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `providerUpdatedAt`: `number`; `resumesAt`: `number` \| `null`; `status`: `"incomplete"` \| `"trialing"` \| `"active"` \| `"past_due"` \| `"paused"` \| `"ended"`; `subscriptionId`: `string`; `trialEnd`: `number` \| `null`; \}[], `string` \| `undefined`\> | - |
-| `backend.records.unmirroredUsage` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `limit`: `number`; \}, \{ `amount`: `number`; `at`: `number`; `customerId`: `string`; `externalId`: `string`; `meterId`: `string`; `name`: `string`; \}[], `string` \| `undefined`\> | - |
-| `backend.records.usageOf` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `meterId?`: `string`; `paginationOpts`: \{ `cursor`: `string` \| `null`; `endCursor?`: `string` \| `null`; `id?`: `number`; `maximumBytesRead?`: `number`; `maximumRowsRead?`: `number`; `numItems`: `number`; \}; `since?`: `number`; `until?`: `number`; `userId`: `string`; \}, \{ `continueCursor`: `string`; `isDone`: `boolean`; `page`: \{ `amount`: `number`; `at`: `number`; `externalId`: `string`; `meterId`: `string`; `name`: `string`; \}[]; \}, `string` \| `undefined`\> | - |
-| `backend.ledger` | \{ `forgetEntity`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; \}, `null`, `string` \| `undefined`\>; `grantCredits`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `adopts?`: `string`; `amount`: `number`; `cycleEnd?`: `number`; `cycleStart?`: `number`; `externalId`: `string`; `keep?`: `string`[]; `meterId`: `string`; `orderId?`: `string`; `paidBy?`: \{ `since`: `number`; `subscriptionId`: `string`; \}; `pass?`: `string`; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"` \| `"grant"`; `userId`: `string`; \}, \{ `adopted?`: `boolean`; `balance`: `number`; `granted`: `boolean`; \}, `string` \| `undefined`\>; `grantedTo`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `externalId`: `string`; \}, `string` \| `null`, `string` \| `undefined`\>; `lapsePass`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `giftId?`: `string`; \}, `null`, `string` \| `undefined`\>; `lapseSubscription`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `subscriptionId`: `string`; \}, `null`, `string` \| `undefined`\>; `revokeGrant`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `setPlanState`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `activeProductIds`: `string`[]; `benefits`: \{ `benefitId`: `string`; `files?`: `number`; `grantedAt?`: `number`; `id`: `string`; `licenseKey?`: `string`; `metadata?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `repository?`: `string`; `type`: `string`; \}[]; `customerId?`: `string`; `userId`: `string`; \}, `null`, `string` \| `undefined`\>; \} | The credit ledger of those providers: grants, their lapse and their reversal. |
-| `backend.ledger.forgetEntity` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.ledger.grantCredits` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `adopts?`: `string`; `amount`: `number`; `cycleEnd?`: `number`; `cycleStart?`: `number`; `externalId`: `string`; `keep?`: `string`[]; `meterId`: `string`; `orderId?`: `string`; `paidBy?`: \{ `since`: `number`; `subscriptionId`: `string`; \}; `pass?`: `string`; `rollover`: `boolean`; `source`: `"plan"` \| `"pack"` \| `"grant"`; `userId`: `string`; \}, \{ `adopted?`: `boolean`; `balance`: `number`; `granted`: `boolean`; \}, `string` \| `undefined`\> | - |
-| `backend.ledger.grantedTo` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `externalId`: `string`; \}, `string` \| `null`, `string` \| `undefined`\> | - |
-| `backend.ledger.lapsePass` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `giftId?`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.ledger.lapseSubscription` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `entityId`: `string`; `provider`: `"polar"` \| `"stripe"` \| `"dodo"` \| `"creem"`; `subscriptionId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.ledger.revokeGrant` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `externalId`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\> | - |
-| `backend.ledger.setPlanState` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `activeProductIds`: `string`[]; `benefits`: \{ `benefitId`: `string`; `files?`: `number`; `grantedAt?`: `number`; `id`: `string`; `licenseKey?`: `string`; `metadata?`: `Record`\<`string`, `string` \| `number` \| `boolean`\>; `repository?`: `string`; `type`: `string`; \}[]; `customerId?`: `string`; `userId`: `string`; \}, `null`, `string` \| `undefined`\> | - |
-| `backend.quotas` | \{ `claim`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `key`: `string`; `limit`: `number`; `userId`: `string`; \}, \{ `claimed`: `boolean`; `used`: `number`; \}, `string` \| `undefined`\>; `release`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `key`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\>; `usage`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \{ `claimed`: `Record`\<`string`, `number`\>; `stored`: `Record`\<`string`, `number`\>; \}, `string` \| `undefined`\>; \} | The plan quotas' counts: what each billing entity claimed of a quota, beside what the storage module keeps under a quota key, so a quota shows one number (`billing.getQuota`, `requireQuota`, `releaseQuota`). |
-| `backend.quotas.claim` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `key`: `string`; `limit`: `number`; `userId`: `string`; \}, \{ `claimed`: `boolean`; `used`: `number`; \}, `string` \| `undefined`\> | - |
-| `backend.quotas.release` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, \{ `amount`: `number`; `key`: `string`; `userId`: `string`; \}, `number`, `string` \| `undefined`\> | - |
-| `backend.quotas.usage` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `userId`: `string`; \}, \{ `claimed`: `Record`\<`string`, `number`\>; `stored`: `Record`\<`string`, `number`\>; \}, `string` \| `undefined`\> | - |
-| `backend.account` | \{ `isDeleting`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `boolean`\>; \} | Export and erasure: a billing entity an account's erasure is deleting starts no free plan again. |
-| `backend.account.isDeleting` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`, \{ `entityId`: `string`; \}, `boolean`\> | - |
-
-***
-
-### EntityProfile
-
-A workspace entity as billing reads it: its name, whether it is personal,
-and its owner, whose one trial counts across every workspace they own.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="name-10"></a> `name` | `string` |
-| <a id="personal"></a> `personal` | `boolean` |
-| <a id="owner"></a> `owner` | \| \{ `userId`: `string`; `email`: `string`; `name`: `string`; `emailVerified`: `boolean`; \} \| `null` |
-| <a id="ownedentityids"></a> `ownedEntityIds` | `string`[] |
+| <a id="interval-4"></a> `interval?` | `RevenueInterval` | How the periods are cut. Default `day`. |
 
 ***
 
@@ -1837,126 +967,9 @@ way.
 | Property | Type |
 | ------ | ------ |
 | <a id="userid-3"></a> `userId` | `string` |
-| <a id="email-1"></a> `email` | `string` |
-
-***
-
-### BillingAccessRule
-
-Who a billing call is for, as each of the package's own functions names
-it, and as `billing.requireEntity` takes it from your own:
-
-- `access: 'member'` — any member of the workspace that pays: reading
-  the plan, the features, the credits and the usage, and spending credits;
-- `access: 'manage'` — its owner or an admin, the billing managers:
-  checkout, the portal, the plan's lifecycle, orders and invoices.
-
-Membership and the workspace role are read fresh from the member table
-once per call, and so is the account (a banned one is refused).
-`impersonation: 'refused'` (see [CallerRule](/docs/reference/api/server#callerrule)) also refuses a
-session an administrator opened as the caller.
-
-#### Extends
-
-- [`CallerRule`](/docs/reference/api/server#callerrule)
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="access"></a> `access` | `"member"` \| `"manage"` | - | - |
-| <a id="reread"></a> `reread?` | `boolean` | Read the member table and the account again even when this call already did: after the same call changed the caller's membership or role. | - |
-| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. | [`CallerRule`](/docs/reference/api/server#callerrule).[`impersonation`](/docs/reference/api/server#impersonation) |
-| <a id="recentsignin"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in milliseconds since the person signed in to the session (`RECENT_SIGN_IN_TTL`, the package's ten minutes, for its own): the one unit of every window the package takes. An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. | [`CallerRule`](/docs/reference/api/server#callerrule).[`recentSignIn`](/docs/reference/api/server#recentsignin-2) |
-
-***
-
-### BillingEntityCtx
-
-The context [SetupBillingConfig.resolveEntity](#resolveentity) receives: the caller's
-auth, and `runQuery` to read the app's own tables. Queries, mutations and
-actions all provide both, so one resolver serves the reactive reads and the
-provider calls alike. `auth` is always there; an internal call with no
-caller has a `null` identity.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="auth"></a> `auth` | `Auth` |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
-
-***
-
-### SetupBillingConfig
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="hooks"></a> `hooks?` | \{ `"billing:event"?`: [`BillingEventHook`](#billingeventhook); \} | The hooks billing calls: `billing:event` after each change of the records, on every provider. `defineBackend` passes its `hooks` here. |
-| `hooks.billing:event?` | [`BillingEventHook`](#billingeventhook) | - |
-| <a id="email-2"></a> `email` | [`BillingEmail`](#billingemail) | The app's `setupEmail` instance. A gift's recipient hears of it through its `gift` template once the purchase is paid; restyle it there, with `setupEmail(components, { templates: { gift } })`. Checked when `setupBilling` runs: an import cycle through `email.ts` can hand it over as `undefined` despite the type, and that fails the deploy instead of the first paid gift. |
-| <a id="audit"></a> `audit?` | [`BillingAudit`](#billingaudit) | The app's `setupAudit` instance (`backend/audit.ts`): billing records its events through it — a checkout opened, the plan changed, a webhook's subscription, order, refund and benefit, a gift, a credit balance at its mark — so they reach its `onEvent` too. Without it they are recorded on the component's own trail. A free plan's own events record nothing. |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes from nuxt.config: the plan-pass and renewal emails link billing managers to `{SITE_URL}{paths.settings}` (`pages.settings`, `/settings` by default). |
-| <a id="accesstoken"></a> `accessToken?` | `string` | Provider access token. Defaults to the required `BILLING_ACCESS_TOKEN` env var. |
-| <a id="webhooksecret"></a> `webhookSecret?` | `string` | Webhook signature secret. Defaults to the required `BILLING_WEBHOOK_SECRET` env var. |
-| <a id="trustedorigins"></a> `trustedOrigins?` | `string`[] | Origins, besides `SITE_URL`'s, a checkout, a gift checkout or the customer portal may send the buyer back to (`['https://app.example.com']`) — a second domain the app is served from, say. Every other return or embed URL is refused as `invalid_input`. On a `development` `BACKEND_ENVIRONMENT` local origins are trusted too: loopback on any port, and `.localhost` names over https. |
-| <a id="billto"></a> `billTo?` | `"user"` \| `"workspace"` | Who owns subscriptions and credits: the active workspace (`'workspace'`, the default — members share the workspace's plan and credits) or the individual user (`'user'`, for B2C apps without shared billing). With `'workspace'` the entity is a workspace, and every call checks the caller's membership and role in it, read fresh from the member table: members read and spend, its owner and admins also buy and manage (see [BillingAccessRule](#billingaccessrule)). With `'user'` the caller manages their own billing, or whatever entity your `resolveEntity` returns for them. |
-| <a id="resolveentity"></a> `resolveEntity?` | (`ctx`, `rule?`) => `Promise`\<[`BillingEntity`](#billingentity) \| `null`\> | Resolve the billing entity yourself, in place of the identity claims `billTo` reads. One resolver for every context: the reactive reads (`getBilling`, `getFeatures`, `getCredits`), checkout and the portal, spends and the subscription lifecycle. It is called with every context, signed in or not, so it must return `null` when `ctx.auth.getUserIdentity()` does: reads then answer `null`, and provider operations refuse. With `billTo: 'workspace'` what it returns must be a workspace the caller belongs to: every billing call, the gifts included, reads their membership and role in it fresh; an entity of your own (a team in your own tables) goes with `billTo: 'user'`, where your resolver is the check. When a call checks its caller it hands the resolver its [BillingAccessRule](#billingaccessrule) too: refuse a caller who may not have that access by throwing a refusal (`backendError('forbidden', { reason: 'not_billing_manager' })`), which the reads answer as `null`, or by returning `null`. Treat a missing rule as the strictest case: refuse anything but `access: 'member'` to a caller who may only read. `billing.resolveEntity`, which checks nobody, passes none. **Guarantee** - Runs: in every billing function's ctx: a query, a mutation or an action - Delivery: on every billing call, the reads included - Order: before the call reads or writes anything - When it throws: a refusal it throws answers the reads with `null` and refuses the rest - Idempotency: a read only; return `null` when there is no identity |
-| <a id="ratelimiter"></a> `rateLimiter?` | [`BillingRateLimiter`](#billingratelimiter) | The backend's one rate limiter, which `defineBackend` passes: every write of billing's spends the shared `write` limit, keyed by the caller, and the functions that reach the live provider (`syncEntitlements`, checkout, the subscription lifecycle, order history and invoices) spend `billingSync` too, keyed by the billing entity, so a caller can't loop one to amplify the provider fan-out. `createGiftCheckout` spends it keyed by the purchaser. Without one, nothing is throttled. |
-| <a id="multiplesubscriptions"></a> `multipleSubscriptions?` | `boolean` | Let one billing entity hold several live subscriptions at once (a plan plus add-ons, say): `getBilling` then lists every live one in `subscriptions`, the current one first, and `subscriptionId` is the way lifecycle actions pick their target. |
-| <a id="adminroles"></a> `adminRoles?` | readonly `string`[] | The app-wide roles that run billing's admin functions (the Billing and Revenue views, `refundOrder`, the referrals console), read fresh: `admin.adminRoles`, which `defineBackend` passes. Default `['admin']`. |
-| <a id="adminuserids"></a> `adminUserIds?` | readonly `string`[] | The accounts that run billing's admin functions by id, whatever their role: `admin.adminUserIds`, which `defineBackend` passes. |
-| <a id="cangift"></a> `canGift?` | (`ctx`, `input`) => \| `true` \| `Promise`\< \| `true` \| \{ `allowed`: `false`; `message?`: `string`; \}\> \| \{ `allowed`: `false`; `message?`: `string`; \} | Decide who may receive a gift, before `createGiftCheckout` opens the purchaser's checkout — only addresses on your own domain, say, or only sandbox addresses on a public demo. It adds to the package's own rules, which always hold: no gift to the purchaser's own address, an earlier paid order of the purchaser's first, and [SetupBillingConfig.giftLimit](#giftlimit). Return `true` to allow, or a refusal whose `message` `createGiftCheckout` throws as a `ConvexError`, so it reaches the purchaser even where production redacts other errors (default: "This address can't receive gifts."). Called with the action ctx, so it can read your own tables; `recipientEmail` is lower-cased, and `purchaserEntityId` is the billing entity that pays. **Guarantee** - Runs: in `createGiftCheckout`'s action ctx, after the package's own gift rules - Delivery: once per gift checkout - Order: before the purchaser's checkout opens - When it throws: the error fails the gift checkout; return a refusal instead, whose message reaches the purchaser as `forbidden`, reason `gift_refused` - Idempotency: a read only |
-| <a id="giftlimit"></a> `giftLimit?` | \{ `max?`: `number`; `days?`: `number`; \} | How many gifts one purchaser may buy in a window: `max` paid gifts in `days` days (default 10 in 30). A stolen card that can buy gifts for strangers is a way to cash it out, and a claimed gift can't be taken back, so the cap holds whatever rate limiter the app passes. A further purchase is `rate_limited` (`limit: 'gifts'`). |
-| `giftLimit.max?` | `number` | - |
-| `giftLimit.days?` | `number` | - |
-| <a id="checkoutdiscount"></a> `checkoutDiscount?` | (`ctx`, `input`) => \| `string` \| `Promise`\<`string` \| `null` \| `undefined`\> \| `null` \| `undefined` | Pick a server-side discount for a plan's checkout: the key of a catalog discount, or `null` for none. It runs on every checkout of a catalog plan that names no discount of its own (no `discount`, `discountCode` or `discountId`), from `<PricingTable>`, `useBilling().checkout` and `billing.checkout` alike: the place to give a cohort its price, such as founder pricing for accounts made before a launch. It decides who qualifies; the provider still checks the discount's dates, caps and per-customer limit, and one it no longer redeems (ended, used up) is dropped: the checkout opens again without it, at the regular price. A discount that applies to none of the checkout's products is never sent. A key the catalog does not have throws, naming it. `userId` is the person checking out, `entityId` the billing entity that pays (the workspace, with `billTo: 'workspace'`). **Guarantee** - Runs: in the checkout's action ctx, after the caller and every input are checked - Delivery: once per checkout of a catalog plan that names no discount of its own - Order: before the provider checkout is created - When it throws: the checkout fails with the error - Idempotency: a read only |
-| <a id="credits-2"></a> `credits?` | `Record`\<`string`, [`CreditMeterConfig`](#creditmeterconfig)\> | Named credit meters: spend by friendly name (`spendCredits({ meter: 'credits' })`, `useCredits({ meter: 'credits' })`) instead of provider meter ids. Usually read from the catalog's meters by `products`; explicit entries here win. |
-| <a id="catalog"></a> `catalog?` | [`BillingCatalog`](#billingcatalog) | The catalog, `billing.catalog.ts`'s default export (`defineCatalog`): the one source of what billing sells on every provider, its plans, packs, meters, features, quotas and credit grants. |
-| <a id="products-2"></a> `products?` | `Partial`\<`Record`\<`"sandbox"` \| `"production"`, \| `Partial`\<`Record`\<[`BillingProviderName`](#billingprovidername-3), [`BillingCatalogIds`](#billingcatalogids) \| `undefined`\>\> \| `undefined`\>\> | The provider's id of each catalog product, by billing environment and then by provider, as `nuxt-backend billing sync` writes them (`backend/billing.generated.ts`'s `products`). The deployment reads its own billing environment's, for the provider `BILLING_PROVIDER` names (Polar when it names none): one deployment may switch providers, and each sells with its own ids. **Example** `import catalog from './billing.catalog' import { products } from './billing.generated' defineBackend({ ...config, billing: { catalog, products } })` |
-| <a id="lifecycle"></a> `lifecycle?` | [`BillingLifecycle`](#billinglifecycle) | The billing lifecycle beyond the provider's own: save offers by cancellation reason for the cancel flow, the abandoned-checkout hand-off, the annual renewal reminder for short cycles, and the EU withdrawal button. Each is off until named. **Example** `setupBilling(components, { catalog, email, lifecycle: { saveOffers: { too_expensive: { discount: 'stay30' }, unused: { pause: { months: 2 } } }, abandonedCheckout: true, renewalReminders: true, withdrawal: true, }, })` |
-
-***
-
-### AccountBillingErasureInput
-
-What an account's erasure hands billing: the account, the workspaces that go with it, and the ones it leaves.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="userid-4"></a> `userId` | `string` | - |
-| <a id="deleted"></a> `deleted` | readonly `string`[] | The workspaces deleted with the account. |
-| <a id="left"></a> `left` | readonly `string`[] | The workspaces the account leaves, others staying. |
-
-***
-
-### AccountBillingRecord
-
-One billing entity's part of an account's export.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="entityid-5"></a> `entityId` | `string` | - |
-| <a id="subscriptions"></a> `subscriptions` | `unknown`[] | Its subscriptions, as the app synced them from the provider. |
-| <a id="orders"></a> `orders` | \| \{ `id`: `string`; `createdAt`: `string`; `status`: `string`; `productId`: `string` \| `null`; `amount`: `number`; `currency`: `string`; `billingReason`: `string`; \}[] \| `null` | Its newest orders at the provider; `null` when the provider could not be read. |
+| <a id="email"></a> `email` | `string` |
 
 ## Type Aliases
-
-### BillingAudit
-
-```ts
-type BillingAudit = Pick<Audit, "recordBackendEvent">;
-```
-
-Records events through the shared event path: the app's `setupAudit` instance, or the component's own.
-
-***
 
 ### CatalogInterval
 
@@ -1965,53 +978,6 @@ type CatalogInterval = "month" | "year";
 ```
 
 A billing interval a plan is sold at: a product per interval, each with its own price.
-
-***
-
-### CatalogCurrencyPrices
-
-```ts
-type CatalogCurrencyPrices = Record<string, CatalogPlanPrices>;
-```
-
-A plan's prices in several currencies: each lower-case ISO 4217 code to
-the plan's prices in it, `{ usd: { month: 2900 }, eur: { month: 2700 } }`.
-Every currency prices the same intervals, and one of them is the
-catalog's [BillingCatalog.currency](#currency) (the organization's default
-presentment currency when that is unset). Each becomes a native
-presentment price on the same product, so a visitor pays in their own
-currency and the subscription is the same plan.
-
-***
-
-### CatalogPackPrices
-
-```ts
-type CatalogPackPrices = Record<string, number>;
-```
-
-A pack's price in several currencies: each lower-case ISO 4217 code to
-the price in cents, `{ usd: 2000, eur: 1800 }`. One of them is the
-catalog's [BillingCatalog.currency](#currency).
-
-***
-
-### CatalogDiscountDuration
-
-```ts
-type CatalogDiscountDuration = 
-  | "once"
-  | "forever"
-  | {
-  months: number;
-};
-```
-
-How long a discount takes money off: the first payment only (`'once'`),
-every payment while the subscription lasts (`'forever'`), or the payments
-of the first `months` months. A one-time pack is paid once whatever the
-duration. On a yearly price `once` covers the whole first year, and
-`months` must be a whole number of years (12, 24, …).
 
 ***
 
@@ -2033,7 +999,7 @@ A promotion: a discount declared in the catalog and pushed by `billing
 sync` as the provider's own discount, found again by its key. A
 percentage of the price (`percentOff`, up to two decimals), or a fixed
 amount in cents (`amountOff`) — one per currency the catalog prices in,
-or a number in the catalog's [BillingCatalog.currency](#currency).
+or a number in the catalog's [Catalog.currency](#currency).
 
 #### Example
 
@@ -2046,18 +1012,6 @@ discounts: {
   },
 }
 ```
-
-***
-
-### BillingLaunchReason
-
-```ts
-type BillingLaunchReason = "no_access_token" | "no_catalog";
-```
-
-Why billing sells nothing yet on a production deployment: no provider
-token (`no_access_token`), or a catalog `billing sync` has not pushed to
-the provider's production (`no_catalog`).
 
 ***
 
@@ -2083,20 +1037,6 @@ other deployment billing runs on the provider's sandbox, and is launched.
 
 ***
 
-### OrderReason
-
-```ts
-type OrderReason = 
-  | "purchase"
-  | "subscription_create"
-  | "subscription_cycle"
-  | "subscription_update";
-```
-
-Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the new plan's in full, in place of what the period had.
-
-***
-
 ### BillingProviderName
 
 ```ts
@@ -2104,31 +1044,6 @@ type BillingProviderName = "polar" | "stripe" | "dodo" | "creem";
 ```
 
 The merchants of record the package sells through.
-
-***
-
-### ProviderEnvironment
-
-```ts
-type ProviderEnvironment = "sandbox" | "production";
-```
-
-The provider's environment: its sandbox (test mode) or production (live mode).
-
-***
-
-### ClaimRefusal
-
-```ts
-type ClaimRefusal = 
-  | "invalid"
-  | "own_code"
-  | "already_claimed"
-  | "too_late"
-  | "self_referral";
-```
-
-Why a claim recorded nothing.
 
 ***
 
@@ -2170,74 +1085,15 @@ What the referrer gets, in words a page can show.
 
 ***
 
-### ReferredReward
+### Proration
 
 ```ts
-type ReferredReward = 
-  | {
-  discount: string;
-}
-  | {
-  trialDays: number;
-};
-```
-
-What the person referred gets: a catalog discount without a code, or trial days, on their first paid checkout.
-
-***
-
-### ReferrerReward
-
-```ts
-type ReferrerReward = 
-  | {
-  pack: string;
-}
-  | {
-  months: number;
-  plan?: string;
-};
-```
-
-What the referrer gets: a credit pack, or free months of their plan.
-
-***
-
-### ReferralState
-
-```ts
-type ReferralState = "claimed" | "held" | "rewarded" | "voided";
-```
-
-The states a referral goes through: claimed, held (first payment made, waiting out the hold), rewarded, voided.
-
-***
-
-### ProrationBehavior
-
-```ts
-type ProrationBehavior = "invoice" | "prorate" | "next_period" | "reset";
+type Proration = "invoice" | "prorate" | "next_period" | "reset";
 ```
 
 How the provider settles the money difference when a subscription switches
 product mid-period (`proration_behavior`). Omit to use the organization's
 configured default.
-
-***
-
-### ClientProrationBehavior
-
-```ts
-type ClientProrationBehavior = "invoice" | "prorate";
-```
-
-The subset of [ProrationBehavior](#prorationbehavior) a **client** may choose. `invoice`
-and `prorate` both settle the difference now; `next_period` and `reset`
-hand over the new plan's credits and features immediately while deferring
-(or waiving) the charge, so letting a caller pick one is letting them
-upgrade themselves for free. Those two stay server-side: pass them from
-app code through `billing.updateSubscription(ctx, …)`, or make them the
-organization's configured default.
 
 ***
 
@@ -2277,30 +1133,6 @@ Why an order was refunded (provider `refunds.create` reason).
 
 ***
 
-### SaveOfferRule
-
-```ts
-type SaveOfferRule = 
-  | {
-  pause: {
-     months: 1 | 2 | 3;
-  };
-}
-  | {
-  downgrade: string;
-}
-  | {
-  discount: string;
-};
-```
-
-The one offer the cancel flow makes for a cancellation reason: a pause of
-1 to 3 months at the period's end, a switch to a cheaper plan of the
-catalog at the period's end (its key), or a discount of the catalog
-without a `code` (its key), put on the subscription by the server.
-
-***
-
 ### CheckoutOptions
 
 ```ts
@@ -2319,7 +1151,7 @@ type CheckoutOptions = {
   allowDiscountCodes?: boolean;
   discountCode?: string;
   discount?: string;
-  utm?: CampaignAttribution;
+  utm?: Campaign;
   emailOptOut?: boolean;
 };
 ```
@@ -2343,21 +1175,21 @@ a discount by id are the server's choice, through `billing.checkout`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="plan"></a> `plan?` | `string` | The plan's catalog key: a paid plan, never the free one. |
-| <a id="interval-2"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | The interval of the plan's price; its monthly one when omitted, else its only one. |
+| <a id="interval"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | The interval of the plan's price; its monthly one when omitted, else its only one. |
 | <a id="pack"></a> `pack?` | `string` | A credit pack's catalog key, instead of a plan. |
 | <a id="origin"></a> `origin` | `string` | The origin of the page embedding the checkout (for the iframe handshake). |
 | <a id="successurl"></a> `successUrl` | `string` | Where the buyer lands after paying. |
-| <a id="subscriptionid-7"></a> `subscriptionId?` | `string` | Upgrade one of the entity's own free subscriptions instead of starting a new one. A plan's checkout upgrades the entity's free plan without it: the server names it. |
+| <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | Refused: a checkout starts a subscription, and `changePlan` switches one. |
 | <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string`\> | The app's own keys: none the package reads back (see `RESERVED_METADATA_KEYS`). |
 | <a id="locale"></a> `locale?` | `string` | BCP-47 language tag for the checkout UI. |
 | <a id="currency-6"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices every product of the checkout in (`getPricing` lists them), else the checkout is refused as `invalid_input` (`currency`). Omit for the catalog's own. |
 | <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, a location hint for Polar alone: Polar picks the currency and pre-fills the billing country from the address that creates the checkout, which is otherwise the deployment's. A hint only: the buyer can change both, and it sets no price, entitlement or identity. The `useBilling` checkout reads it from the app's server (`/api/backend/visitor-ip`) and sends it; nothing keeps it, and Stripe, Dodo and Creem never receive it. |
-| <a id="prefill"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | Pre-filled customer details. |
+| <a id="prefill"></a> `prefill?` | `CheckoutPrefill` | Pre-filled customer details. |
 | <a id="allowdiscountcodes"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code into the provider's own checkout (default `true`). The provider validates it against the live catalog. |
 | <a id="discountcode"></a> `discountCode?` | `string` | A discount code to apply up front: a campaign link's code, say. The provider checks it like one the customer typed, and a code it does not know refuses the checkout as `invalid_input` (`discountCode`). |
 | <a id="discount-1"></a> `discount?` | `string` | A public promotion of the catalog to apply, by its key (`'launch'`): one with a `code`, for a product it applies to. Any other key is refused as `invalid_input` (`discount`), and so is one the provider no longer redeems (ended, used up), so the caller can check out without it. One discount per checkout: not beside `discountCode`. |
-| <a id="utm"></a> `utm?` | [`CampaignAttribution`](#campaignattribution) | Campaign attribution, stored as `utm_*` metadata. |
-| <a id="emailoptout"></a> `emailOptOut?` | `boolean` | The EU soft opt-in's box, where the checkout showed one (a topic of `setupEmail` has `softOptIn`): `true` when the person ticked "Don't email me", `false` when they left it. Paid, a checkout with `false` joins the person who opened it to those topics, recorded on the consent ledger with the checkout. Omit it where no box was shown: the order then joins nothing. |
+| <a id="utm"></a> `utm?` | [`Campaign`](/docs/reference/api/use-billing#campaign) | Campaign attribution, stored as `utm_*` metadata. |
+| <a id="emailoptout"></a> `emailOptOut?` | `boolean` | The EU soft opt-in's box, where the checkout showed one (when `email.topics` has a `softOptIn` topic): `true` when the person ticked "Don't email me", `false` when they left it. Paid, a checkout with `false` joins the person who opened it to those topics, recorded on the consent ledger with the checkout. Omit it where no box was shown: the order then joins nothing. |
 
 ***
 
@@ -2380,41 +1212,8 @@ discount of the catalog, one without a code included.
 | Name | Type | Description |
 | ------ | ------ | ------ |
 | `productIds` | `string`[] | Provider product ids, each one from the app's catalog. |
-| `trial?` | [`CheckoutTrial`](#checkouttrial) \| `false` | The trial for this checkout: `false` removes the product's own, an override grants at most 30 days. Omit to keep the product's own trial. |
+| `trial?` | `CheckoutTrial` \| `false` | The trial for this checkout: `false` removes the product's own, an override grants at most 30 days. Omit to keep the product's own trial. |
 | `discountId?` | `string` | Pre-apply a discount by **id** — the form the provider's checkout payload takes, and the server's to choose: a 100% discount minted for one claim must never be a client's to name. Prefer `discount` for a catalog promotion. |
-
-***
-
-### BenefitKind
-
-```ts
-type BenefitKind = 
-  | "license_key"
-  | "download"
-  | "community"
-  | "repository"
-  | "shared_channel"
-  | "custom"
-  | "credits"
-  | "feature"
-  | "other";
-```
-
-What a granted benefit gives, in the package's own words rather than the
-provider's benefit types: a license key, file downloads, a role in a
-community server, access to a code repository, a shared chat channel, a
-perk you deliver yourself (`custom`), prepaid credits, a feature of the
-catalog, or `other` for a type newer than the package.
-
-***
-
-### RevenueInterval
-
-```ts
-type RevenueInterval = "day" | "week" | "month";
-```
-
-How the periods of a read are cut: per day, week (from Monday) or month, in UTC.
 
 ***
 
@@ -2443,36 +1242,6 @@ type RevenueMetric =
 ```
 
 One metric a read returns: money in cents, a count, or a rate as a fraction.
-
-***
-
-### RevenueValues
-
-```ts
-type RevenueValues = Record<RevenueMetric, number | null>;
-```
-
-A value of every metric; `null` where the records say nothing: lifetime
-value, cancellations, costs and margin always, and a rate with nothing to
-divide.
-
-***
-
-### BillingEmail
-
-```ts
-type BillingEmail = Pick<Email, "sendTemplate"> & {
-  preferences?: Pick<Email["preferences"], "softOptIn" | "topics">;
-};
-```
-
-What billing sends its email through: the app's `setupEmail` instance.
-
-#### Type Declaration
-
-| Name | Type | Description |
-| ------ | ------ | ------ |
-| `preferences?` | `Pick`\<[`Email`](/docs/reference/api/email#email-5)\[`"preferences"`\], `"softOptIn"` \| `"topics"`\> | The soft opt-in a paid checkout joins its customer to (`setupEmail({ topics: { <key>: { softOptIn: true } } })`). |
 
 ***
 
@@ -2517,78 +1286,42 @@ key what the hook starts on `event.id`.
 | ------ | ------ | ------ |
 | `id` | `string` | The change's own id: the same however often the hook hears it, and another for each change (two renewals of a subscription are two). |
 | `change` | `string` | - |
-| `provider` | [`BillingProviderName`](#billingprovidername-3) | - |
+| `provider` | [`BillingProviderName`](#billingprovidername) | - |
 | `entityId` | `string` | - |
 
 ***
 
-### BillingEventHook
+### BillingOptions
 
 ```ts
-type BillingEventHook = (ctx, event) => unknown;
+type BillingOptions = Omit<SetupBillingConfig, 
+  | "email"
+  | "audit"
+  | "paths"
+  | "hooks"
+  | "rateLimiter"
+  | "adminRoles"
+| "adminUserIds">;
 ```
 
-The `billing:event` hook: what it returns is awaited and dropped, and a throw runs it again later.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `RunWriteCtx` |
-| `event` | [`BillingEvent`](#billingevent) |
-
-#### Returns
-
-`unknown`
+Plans, credits and checkout, the `billing` key of `defineBackend`: the catalog, who pays, gifts, the lifecycle.
 
 ***
 
-### AccountBillingErasure
+### ReferralsOptions
 
 ```ts
-type AccountBillingErasure = (ctx, erasure) => Promise<void>;
+type ReferralsOptions = Omit<SetupReferralsOptions, "billing">;
 ```
 
-See `billing.forgetAccount`.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `RunWriteCtx` |
-| `erasure` | [`AccountBillingErasureInput`](#accountbillingerasureinput) |
-
-#### Returns
-
-`Promise`\<`void`\>
-
-***
-
-### AccountBillingExport
-
-```ts
-type AccountBillingExport = (ctx, account) => Promise<AccountBillingRecord[]>;
-```
-
-See `billing.exportAccount`.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `RunQueryCtx` |
-| `account` | `Pick`\<[`AccountBillingErasureInput`](#accountbillingerasureinput), `"userId"` \| `"deleted"`\> |
-
-#### Returns
-
-`Promise`\<[`AccountBillingRecord`](#accountbillingrecord)[]\>
+The referral program, the `referrals` key of `defineBackend`. Needs `billing` beside it.
 
 ## Variables
 
-### ALL\_BILLING\_EVENTS
+### BILLING\_EVENTS
 
 ```ts
-const ALL_BILLING_EVENTS: readonly ["checkout.created", "checkout.updated", "checkout.expired", "customer.created", "customer.updated", "customer.deleted", "customer.state_changed", "customer_seat.assigned", "customer_seat.claimed", "customer_seat.revoked", "member.created", "member.updated", "member.deleted", "order.created", "order.updated", "order.paid", "order.refunded", "subscription.created", "subscription.updated", "subscription.active", "subscription.canceled", "subscription.uncanceled", "subscription.revoked", "subscription.past_due", "refund.created", "refund.updated", "product.created", "product.updated", "benefit.created", "benefit.updated", "benefit_grant.created", "benefit_grant.cycled", "benefit_grant.updated", "benefit_grant.revoked", "organization.updated", "subscription.paused", "subscription.resumed", "dispute.created", "dispute.updated"];
+const BILLING_EVENTS: readonly ["checkout.created", "checkout.updated", "checkout.expired", "customer.created", "customer.updated", "customer.deleted", "customer.state_changed", "customer_seat.assigned", "customer_seat.claimed", "customer_seat.revoked", "member.created", "member.updated", "member.deleted", "order.created", "order.updated", "order.paid", "order.refunded", "subscription.created", "subscription.updated", "subscription.active", "subscription.canceled", "subscription.uncanceled", "subscription.revoked", "subscription.past_due", "refund.created", "refund.updated", "product.created", "product.updated", "benefit.created", "benefit.updated", "benefit_grant.created", "benefit_grant.cycled", "benefit_grant.updated", "benefit_grant.revoked", "organization.updated", "subscription.paused", "subscription.resumed", "dispute.created", "dispute.updated"];
 ```
 
 Polar's webhook event names, every one it sends: an email event under
@@ -2656,7 +1389,7 @@ The checkbox's text, in English. Translate it with the app's labels; the record 
 ### defineCatalog()
 
 ```ts
-function defineCatalog<Catalog>(catalog): Catalog;
+function defineCatalog<T>(catalog): T;
 ```
 
 Declare the billing catalog (typed identity: its keys stay literal, so
@@ -2667,17 +1400,17 @@ Declare the billing catalog (typed identity: its keys stay literal, so
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-catalog"></a> `Catalog` *extends* [`BillingCatalog`](#billingcatalog) |
+| <a id="type-parameter-t"></a> `T` *extends* [`Catalog`](#catalog) |
 
 #### Parameters
 
 | Parameter | Type |
 | ------ | ------ |
-| `catalog` | `Catalog` |
+| `catalog` | `T` |
 
 #### Returns
 
-`Catalog`
+`T`
 
 #### Example
 
@@ -2697,239 +1430,23 @@ export default defineCatalog({
 })
 ```
 
-***
-
-### setupBilling()
-
-```ts
-function setupBilling(components, config): BillingDomain;
-```
-
-Configure billing for subscriptions, discounts, prepaid credits, and gift
-purchases — linked to your auth users and cached reactively inside the
-`backend` component (so consumers add nothing to their own schema).
-
-Subscription / feature / credit reads return `null`/empty until the provider
-has synced, so a mid-configuration deployment degrades gracefully; checkout /
-portal / credit / discount operations need the required
-`BILLING_ACCESS_TOKEN` env var.
-
-Billing follows the tenant: with the default `billTo: 'workspace'` the
-active workspace owns the subscription and credits (every member shares
-them); with `billTo: 'user'` each user is their own customer. Either way
-the entity resolves from identity claims — zero wiring — unless
-`resolveEntity` says otherwise.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `components` | [`BillingComponents`](#billingcomponents) |
-| `config` | [`SetupBillingConfig`](#setupbillingconfig) |
-
-#### Returns
-
-`BillingDomain`
-
-#### Example
-
-```ts
-import { setupBilling } from 'nuxt-backend/billing'
-import { components } from './_generated/api'
-import { email } from './email'
-
-const billing = setupBilling(components, { email })
-
-export const {
-  getBilling, getPricing, createCheckout, createPortal, createGiftCheckout,
-  getFeatures, getCredits, syncEntitlements,
-  startFreePlan, resyncEntitlements, listGifts, claimGift,
-} = billing.api
-```
-
-***
-
-### recordDigitalContentConsent()
-
-```ts
-function recordDigitalContentConsent(input): Promise<DigitalContentConsent>;
-```
-
-**`Experimental`**
-
-The proof for a checkout of digital content, from what the page sent: it
-refuses unless `accepted` is the literal `true` (a pre-ticked box or a
-missing field is no consent), and hashes the text the page showed.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `input` | \{ `accepted`: `unknown`; `text?`: `string`; `version?`: `string`; `now?`: `number`; \} |
-| `input.accepted` | `unknown` |
-| `input.text?` | `string` |
-| `input.version?` | `string` |
-| `input.now?` | `number` |
-
-#### Returns
-
-`Promise`\<[`DigitalContentConsent`](#digitalcontentconsent)\>
-
-***
-
-### consentMetadata()
-
-```ts
-function consentMetadata(consent): Record<string, string>;
-```
-
-**`Experimental`**
-
-The proof as checkout metadata.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `consent` | [`DigitalContentConsent`](#digitalcontentconsent) |
-
-#### Returns
-
-`Record`\<`string`, `string`\>
-
-***
-
-### consentFromMetadata()
-
-```ts
-function consentFromMetadata(metadata): DigitalContentConsent | null;
-```
-
-**`Experimental`**
-
-The proof an order's metadata carries back in a webhook, or `null` when the checkout had none.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `metadata` | `Readonly`\<`Record`\<`string`, `string`\>\> |
-
-#### Returns
-
-[`DigitalContentConsent`](#digitalcontentconsent) \| `null`
-
-***
-
-### billingProviderName()
-
-```ts
-function billingProviderName(value): BillingProviderName;
-```
-
-**`Experimental`**
-
-The provider `BILLING_PROVIDER` names, `polar` when it is unset. A name
-the package does not know is refused, so a typo never sells through the
-wrong provider.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `value` | `string` \| `undefined` |
-
-#### Returns
-
-[`BillingProviderName`](#billingprovidername-3)
-
-***
-
-### setupReferrals()
-
-```ts
-function setupReferrals(components, options): Referrals;
-```
-
-Set the referral program up in its own backend file (`backend/referrals.ts`).
-Each person gets a code of their own, made the first time they ask. A
-visitor who signs up through it claims the referral; the person's first
-paid order, on the billing entity they pay for, starts the hold, and a
-refund during it voids the referral. When the hold ends the program checks
-the order again, applies the caps and grants the rewards: the referrer's
-pack or free months here, and the person referred already had theirs at
-checkout (a catalog discount, locked on, or trial days).
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `components` | [`ReferralComponents`](#referralcomponents) |
-| `options` | [`SetupReferralsOptions`](#setupreferralsoptions) |
-
-#### Returns
-
-[`Referrals`](#referrals-1)
-
-#### Example
-
-```ts
-import { setupReferrals } from 'nuxt-backend/billing'
-import { DAY } from 'nuxt-backend/rate-limit'
-import { components } from './_generated/api'
-import { billing } from './billing'
-
-export const referrals = setupReferrals(components, {
-  billing,
-  rewards: { referred: { discount: 'friend' }, referrer: { pack: 'credits100' } },
-  hold: 30 * DAY,
-  caps: { perReferrer: 20, perMonth: 500 },
-})
-
-export const { getReferralCode, getReferrals, claimReferral } = referrals.api
-```
-
 ## References
 
-### PricedCredits
+### Price
 
-Re-exports [PricedCredits](/docs/reference/api/use-pricing#pricedcredits)
-
-***
-
-### PricedTrial
-
-Re-exports [PricedTrial](/docs/reference/api/use-pricing#pricedtrial)
+Re-exports [Price](/docs/reference/api/use-pricing#price)
 
 ***
 
-### PricedPlanPrice
+### Plan
 
-Re-exports [PricedPlanPrice](/docs/reference/api/use-pricing#pricedplanprice)
-
-***
-
-### PricedPlan
-
-Re-exports [PricedPlan](/docs/reference/api/use-pricing#pricedplan)
+Re-exports [Plan](/docs/reference/api/use-pricing#plan)
 
 ***
 
-### PricedPack
+### Pack
 
-Re-exports [PricedPack](/docs/reference/api/use-pricing#pricedpack)
-
-***
-
-### PricedOffer
-
-Re-exports [PricedOffer](/docs/reference/api/use-pricing#pricedoffer)
-
-***
-
-### PricedPromotion
-
-Re-exports [PricedPromotion](/docs/reference/api/use-pricing#pricedpromotion)
+Re-exports [Pack](/docs/reference/api/use-pricing#pack)
 
 ***
 
@@ -2939,9 +1456,9 @@ Re-exports [Pricing](/docs/reference/api/use-pricing#pricing)
 
 ***
 
-### QuotaUsage
+### Quota
 
-Re-exports [QuotaUsage](/docs/reference/api/use-features#quotausage)
+Re-exports [Quota](/docs/reference/api/use-features#quota)
 
 ***
 
@@ -2957,15 +1474,9 @@ Re-exports [Subscription](/docs/reference/api/use-billing#subscription)
 
 ***
 
-### CancelFlowState
+### CancelFlow
 
-Re-exports [CancelFlowState](/docs/reference/api/use-billing#cancelflowstate)
-
-***
-
-### CancelOutcome
-
-Re-exports [CancelOutcome](/docs/reference/api/use-billing#canceloutcome)
+Re-exports [CancelFlow](/docs/reference/api/use-billing#cancelflow)
 
 ***
 
@@ -2975,9 +1486,9 @@ Re-exports [SaveOffer](/docs/reference/api/use-billing#saveoffer)
 
 ***
 
-### WithdrawalPeriod
+### Withdrawal
 
-Re-exports [WithdrawalPeriod](/docs/reference/api/use-billing#withdrawalperiod)
+Re-exports [Withdrawal](/docs/reference/api/use-billing#withdrawal)
 
 ***
 

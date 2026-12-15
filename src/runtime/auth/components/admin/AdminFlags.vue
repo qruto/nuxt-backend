@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue'
-import { isTargeted, MAINTENANCE_MESSAGE_MAX } from '../../../../convex/flags/rules'
+import { isTargeted, MAX_MAINTENANCE_MESSAGE } from '../../../../convex/flags/rules'
 import { formatDate } from '../../../core/utils/format'
 import { type AdminFlag, type FlagOverride, useAdminFlags } from '../../../flags/composables/use-flags'
 import { useLabels, type BackendLabels, type LabelKey } from '../../../core/composables/use-labels'
@@ -272,7 +272,7 @@ const listFields = ['users', 'workspaces', 'plans'] as const
               v-model="messageText"
               data-admin="maintenance-message"
               rows="2"
-              :maxlength="MAINTENANCE_MESSAGE_MAX"
+              :maxlength="MAX_MAINTENANCE_MESSAGE"
               :aria-describedby="`${id}-message-hint`"
             />
             <p

@@ -176,7 +176,7 @@ export function apiText(rows) {
     '//',
     '// Every packaged function under its one name. `export * from \'nuxt-backend/api\'`',
     '// in an app\'s backend/backend.ts deploys each as backend:<name>.',
-    ...(forwardedRows.length > 0 ? ['import { forward } from \'./core/forward.js\'', 'import type { PackagedApi } from \'./server.js\''] : []),
+    ...(forwardedRows.length > 0 ? ['import { forward } from \'./core/forward.js\'', 'import type { PackagedApi } from \'./core/packaged-api.js\''] : []),
     ...(reExports.length > 0 ? ['', ...reExports] : []),
     ...(forwarders.length > 0 ? ['', ...forwarders] : []),
   ].join('\n')}\n`

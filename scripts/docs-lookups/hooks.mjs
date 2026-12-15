@@ -1,6 +1,6 @@
 /**
- * Reference › Backend › Hooks and guarantees: every function an app hands a
- * setup helper for the package to call, read from the helpers' option
+ * Reference › Backend › Hooks and guarantees: every function an app hands
+ * `defineBackend` for the package to call, read from its domains' option
  * types, with what the package promises about each call: the `@guarantee`
  * tag on the option's own doc comment, beside the code that keeps it. A hook
  * without a description, the tag, or one of its five items fails the lookup.
@@ -10,16 +10,16 @@ import { firstSentence, interfaceFields, tagItems, ts } from './source.mjs'
 
 /** The option types that carry hooks: the helper, the file, the interface and the prefix its members take, or how one is written. */
 const HOOK_SOURCES = [
-  ['setupAuth', 'src/convex/auth/types.ts', 'AuthIntegrations', ''],
-  ['setupBilling', 'src/convex/billing/types/setup.ts', 'SetupBillingConfig', ''],
-  ['setupEmail', 'src/convex/email/index.ts', 'SetupEmailOptions', ''],
-  ['setupEmail', 'src/convex/email/inbound/index.ts', 'InboundOptions', 'inbound.'],
-  ['setupAi', 'src/convex/ai/config.ts', 'AiCreditsConfig', 'credits.'],
-  ['setupAudit', 'src/convex/events/index.ts', 'SetupAuditOptions', ''],
+  ['defineBackend', 'src/convex/auth/types.ts', 'AuthIntegrations', name => `auth: { ${name} }`],
+  ['defineBackend', 'src/convex/billing/types/setup.ts', 'SetupBillingConfig', name => `billing: { ${name} }`],
+  ['defineBackend', 'src/convex/email/index.ts', 'SetupEmailOptions', name => `email: { ${name} }`],
+  ['defineBackend', 'src/convex/email/inbound/index.ts', 'InboundOptions', name => `email: { inbound: { ${name} } }`],
+  ['defineBackend', 'src/convex/ai/config.ts', 'AiCreditsConfig', name => `ai: { credits: { ${name} } }`],
+  ['defineBackend', 'src/convex/events/index.ts', 'SetupAuditOptions', name => `events: { ${name} }`],
   ['access.memberTickets', 'src/convex/access/index.ts', 'MemberTicketsOptions', ''],
   ['storage.shareable', 'src/convex/data/storage.ts', 'ShareableOptions', ''],
   ['storage.acceptUpload', 'src/convex/data/storage.ts', 'AcceptUploadOptions', ''],
-  ['defineJobQueue', 'src/convex/ai/jobs/queue.ts', 'DefineJobQueueOptions', ''],
+  ['defineJobQueue', 'src/convex/ai/jobs/queue.ts', 'JobQueueOptions', ''],
   ['defineBackend', 'src/convex/server.ts', 'BackendHooks', name => `hooks: { '${name}' }`],
 ]
 
@@ -46,7 +46,7 @@ function hookOf(helper, file, name, prefix, field) {
   return { helper, option: typeof prefix === 'function' ? prefix(field.name) : `${prefix}${field.name}`, doc: firstSentence(field.doc), guarantee }
 }
 
-/** Every hook the setup helpers take, in the order their option types declare them. */
+/** Every hook an app may pass, in the order their option types declare them. */
 function hooks() {
   return HOOK_SOURCES.flatMap(([helper, file, name, prefix]) => interfaceFields(file, name).filter(isHook).map(field => hookOf(helper, file, name, prefix, field)))
 }

@@ -1,6 +1,7 @@
 import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { type RenameMap, unpackRenames } from '../../src/guidance/renames/map'
 
 // The upgrade fixture. templates/starter as the last release shipped it, a
 // committed snapshot that scripts/upgrade-fixture.mjs writes from git history
@@ -105,9 +106,6 @@ export function customizeStarter(dir: string): void {
   writeFileSync(config, source.replace(modules, `${modules}  backend: { pages: { login: '${CUSTOM.login}' } },\n`))
 }
 
-/** A rename map entry, as the core skill's `references/renames.json` ships it. */
-interface ShippedRename { release?: string, from: string, to: string | null, scope?: string[], match?: string, auto?: boolean }
-
 /** Whether release `a` is later than `b`, both `major.minor.patch`. */
 function laterThan(a: string, b: string): boolean {
   const [x, y] = [a, b].map(version => version.split('.').map(Number))
@@ -124,9 +122,9 @@ function laterThan(a: string, b: string): boolean {
  * import path in its quotes) keeps the rest. Answers the files it changed.
  */
 export function applyAutoRenames(dir: string): string[] {
-  const shipped = JSON.parse(readFileSync(fileURLToPath(new URL('../../skills/nuxt-backend/references/renames.json', import.meta.url)), 'utf-8')) as { renames: ShippedRename[] }
+  const shipped = JSON.parse(readFileSync(fileURLToPath(new URL('../../skills/nuxt-backend/references/renames.json', import.meta.url)), 'utf-8')) as RenameMap
   const changed = new Set<string>()
-  for (const entry of shipped.renames) {
+  for (const entry of unpackRenames(shipped)) {
     if (!entry.auto || entry.to === null || !entry.match || !entry.scope || !entry.release || !laterThan(entry.release, UPGRADE_BASE)) continue
     const { from, to } = entry
     const pattern = new RegExp(entry.match, 'g')

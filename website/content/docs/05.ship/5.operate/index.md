@@ -44,7 +44,7 @@ Convex keeps every function's log lines; the dashboard's Logs page searches them
 
 ## Follow the webhooks
 
-Plans, credits and email statuses move when the providers' events arrive. The webhook delivery log keeps every verified delivery with its outcome, and counts the requests refused before any signature checked out. Read it in DevTools' Backend tab, signed in as an administrator, or with `getWebhookDeliveries` from an administrator's code. An outcome other than `ok` says what to fix: [Respond to incidents](/docs/ship/operate/runbooks#webhooks-fail).
+Plans, credits and email statuses move when the providers' events arrive. The webhook delivery log keeps every verified delivery with its outcome, and counts the requests refused before any signature checked out. Read it in DevTools' Backend tab, signed in as an administrator, or with `listAdminWebhooks` from an administrator's code. An outcome other than `ok` says what to fix: [Respond to incidents](/docs/ship/operate/runbooks#webhooks-fail).
 
 ## Review the activity
 

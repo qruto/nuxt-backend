@@ -14,7 +14,7 @@ import { vAdminFlag, vFlagValues } from './validators.js'
 // Feature flags and kill switches, for the app: read a flag inside a query
 // or a mutation (`isEnabled`, `requireFlag`), every flag's value for the
 // caller (`getFlags`, behind `useFlag` and the maintenance banner), and the
-// admin console's tab (`listFlags`, `setFlag`).
+// admin console's tab (`listAdminFlags`, `setFlag`).
 
 /** Every flag's value for the caller, as `getFlags` answers it. */
 export interface FlagValues {
@@ -53,7 +53,7 @@ export interface FlagsApi {
   /** Every flag's value for the caller, and the maintenance banner. Anyone may read it, signed in or not. */
   getFlags: RegisteredQuery<'public', Record<string, never>, Promise<FlagValues>>
   /** Every flag with its default and its override, the package's own first, then the app's, then overrides of flags the code no longer declares. Refused (`forbidden`) to anyone who is not an administrator now, in person. */
-  listFlags: RegisteredQuery<'public', Record<string, never>, Promise<AdminFlag[]>>
+  listAdminFlags: RegisteredQuery<'public', Record<string, never>, Promise<AdminFlag[]>>
   /**
    * Store a flag's override, or remove it with `null` so the flag holds its
    * default: any stored override, a flag the code no longer declares
@@ -234,7 +234,7 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     },
   })
 
-  const listFlags = fn.query('listFlags', {
+  const listAdminFlags = fn.query('listAdminFlags', {
     policy: { access: 'admin' },
     args: {},
     returns: v.array(vAdminFlag),
@@ -280,10 +280,10 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
     definitions,
     isEnabled,
     requireFlag,
-    api: { getFlags, listFlags, setFlag } as unknown as FlagsApi,
+    api: { getFlags, listAdminFlags, setFlag } as unknown as FlagsApi,
   }
 }
 
 // After the flags domain, so an export listing names the factory first.
-export { BACKEND_FLAGS, defineFlags, FLAG_TARGETS_MAX, flagBucket, MAINTENANCE_MESSAGE_MAX, ROLLOUT_BUCKETS } from './rules.js'
+export { BACKEND_FLAGS, defineFlags, MAX_FLAG_TARGETS, flagBucket, MAX_MAINTENANCE_MESSAGE, ROLLOUT_BUCKETS } from './rules.js'
 export type { BackendFlag, FlagDefinition, FlagDefinitions, FlagOverride, FlagRolloutSubject, FlagSubject, PausableService } from './rules.js'

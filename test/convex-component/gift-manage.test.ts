@@ -5,14 +5,14 @@ import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { AUTH_TIME_CLAIM } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
-import { setupBilling } from 'nuxt-backend/billing'
-import type { BillingCatalogIds } from '#hub/billing-records'
+import { setupBilling } from '#hub/billing'
+import type { CatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
-import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { catalogItem } from '../helpers/catalog-item'
 
@@ -32,14 +32,14 @@ const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
 const HOUR = 60 * 60 * 1000
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
 }
 
 const PACK = stableId('product', 'credits500')
-const GENERATED: BillingCatalogIds = {
+const GENERATED: CatalogIds = {
   products: { credits500: PACK },
   packs: ['credits500'],
   meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
@@ -80,7 +80,7 @@ const perUser = setupBilling(components as never, { email: gifts, catalog: CATAL
 const http = httpRouter()
 http.route({ path: '/billing/events', method: 'POST', handler: httpActionGeneric((ctx, request) => billing.webhookHandler(ctx as never, request)) })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve(billing.api),
   './perUser.js': () => Promise.resolve({ claimGift: perUser.api.claimGift }),

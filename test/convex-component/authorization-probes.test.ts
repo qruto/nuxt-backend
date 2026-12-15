@@ -4,10 +4,10 @@ import { componentsGeneric, defineSchema, defineTable, type FunctionReference, m
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import { RateLimiter } from '@convex-dev/rate-limiter'
-import { asUser, defineBackendTestApp, type TestUser, type TestUserOptions } from 'nuxt-backend/test'
+import { asUser, backendTest, type TestUser, type TestUserOptions } from 'nuxt-backend/test'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { type BackendErrorCode, getBackendError } from '#hub/errors'
-import { setupBilling } from 'nuxt-backend/billing'
+import { setupBilling } from '#hub/billing'
 import { setupEmail } from '#hub/email'
 import { confirmationToken, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import catalog from '../fixtures/registration/backend/billing.catalog'
@@ -38,7 +38,7 @@ const PACK = 'credits500'
 const schema = defineSchema({
   strips: defineTable({ title: v.string(), authorId: v.string(), hidden: v.optional(v.boolean()) }),
 })
-const testApp = defineBackendTestApp(schema, {
+const testApp = backendTest(schema, {
   ...scaffoldModules,
   ...ownModules,
   // convex-test finds the functions' root by its `_generated` directory.
@@ -276,19 +276,19 @@ function landing(input: InputRule | undefined) {
 
 /** The arguments each function is called with; `{}` when it takes none. */
 const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, unknown>> = {
-  'backend:listUsers': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'backend:listModerationFlags': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:listAdminUsers': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:listAdminModerationFlags': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:getModerationStatement': owned => ({ flagId: owned.optIn!.flagId }),
-  'backend:getUser': owned => ({ userId: owned.userId }),
-  'backend:listWorkspaces': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'backend:getWorkspace': owned => ({ workspaceId: owned.workspaceId }),
+  'backend:getAdminUser': owned => ({ userId: owned.userId }),
+  'backend:listAdminWorkspaces': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:getAdminWorkspace': owned => ({ workspaceId: owned.workspaceId }),
   // A kill switch the scaffold always has, back to its default.
   'backend:setFlag': () => ({ key: 'pause_ai', override: null }),
-  'backend:getFunnel': () => ({ weeks: 4 }),
+  'backend:getAdminFunnel': () => ({ weeks: 4 }),
   'backend:recordSource': () => ({ answer: 'friend' }),
   'backend:listActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:listWorkspaceActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
-  'backend:listAllActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:listAdminActivity': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:listNotifications': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   'backend:markNotificationsRead': () => ({ all: true }),
   'backend:setNotificationChannel': () => ({ type: 'auth.passkey_added', channel: 'email', enabled: true }),
@@ -296,7 +296,7 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:subscribePush': () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/probe', p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' }),
   'backend:unsubscribePush': () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/probe' }),
   'ai:transform': () => ({ prompt: 'probe' }),
-  'backend:getCosts': () => ({ since: 0 }),
+  'backend:getAdminCosts': () => ({ since: 0 }),
   // The scaffold declares no consents: a kind it doesn't know is refused past every gate.
   'backend:grantConsent': () => ({ kind: 'terms' }),
   'backend:withdrawConsent': () => ({ kind: 'gallery' }),
@@ -348,12 +348,12 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:previewAnnouncement': () => ({ id: 'announcement_probe' }),
   'backend:sendAnnouncement': () => ({ id: 'announcement_probe' }),
   'backend:cancelAnnouncement': () => ({ id: 'announcement_probe' }),
-  'backend:getSuppressions': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
+  'backend:listAdminSuppressions': () => ({ paginationOpts: { numItems: 10, cursor: null } }),
   // An address nobody suppressed: past every gate, nothing is lifted and no provider is called.
   'backend:liftSuppression': () => ({ email: 'probe@example.com' }),
-  'backend:getWebhookDeliveries': () => ({ limit: 10 }),
+  'backend:listAdminWebhooks': () => ({ limit: 10 }),
   // A delivery the log does not hold: past every gate, refused on its id, and no provider is called.
-  'backend:replayWebhookDelivery': () => ({ service: 'email', deliveryId: 'msg_probe' }),
+  'backend:replayWebhook': () => ({ service: 'email', deliveryId: 'msg_probe' }),
 
   // The opt-in setups, on the principal's seeded things (seedOptIn).
   'backend:reportContent': owned => ({ subject: { table: 'strips', id: owned.optIn!.stripId }, reason: 'abuse' }),
@@ -370,7 +370,7 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:revokeInvite': () => ({ id: 'invite_probe' }),
   'backend:admitEmails': () => ({ emails: ['admitted@example.com'] }),
   'backend:joinWaitlist': () => ({ email: 'joiner@example.com' }),
-  'backend:waitlistStatus': owned => ({ token: owned.optIn!.waitlistToken }),
+  'backend:getWaitlistStatus': owned => ({ token: owned.optIn!.waitlistToken }),
   'backend:leaveWaitlist': owned => ({ token: owned.optIn!.waitlistToken }),
   'backend:admitWaitlist': () => ({ ids: [] }),
   'backend:declineWaitlist': () => ({ ids: [] }),
@@ -496,7 +496,7 @@ const PAST_THE_GATE: Record<string, string[]> = {
   'backend:publishAnnouncement': ['message'],
   'backend:previewAnnouncement': ['id'],
   // The scaffold's log holds no delivery to replay.
-  'backend:replayWebhookDelivery': ['deliveryId'],
+  'backend:replayWebhook': ['deliveryId'],
   // The opt-in app has no support inbox to reply from.
   'backend:replyToInbox': ['id'],
   // The id names no entry: past every gate, nothing is noted.
@@ -737,7 +737,7 @@ describe.each(SANDBOX_ADMIN)('%s on a sandbox', (path, policy, surface) => {
 // function, the gifts included.
 const userComponents = componentsGeneric()
 const userBilling = setupBilling(userComponents as never, { email: setupEmail(userComponents as never), billTo: 'user', catalog, products })
-const userBillingApp = defineBackendTestApp(defineSchema({}), {
+const userBillingApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve({ ...userBilling.api }),
 })
@@ -795,7 +795,7 @@ const olderResolver = setupBilling(userComponents as never, {
     return identity?.activeOrganizationId ? { userId: identity.activeOrganizationId, email: '' } : null
   },
 })
-const olderResolverApp = defineBackendTestApp(defineSchema({}), {
+const olderResolverApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve({ ...olderResolver.api }),
 })

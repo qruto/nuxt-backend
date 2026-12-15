@@ -7,7 +7,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import type { ReferralConsole, ReferralsApiRefs } from './use-referrals'
+import type { AdminReferrals, ReferralsApiRefs } from './use-referrals'
 
 export interface UseAdminReferralsOptions {
   /** Override the injected `api.backend`. */
@@ -18,7 +18,7 @@ export interface UseAdminReferralsOptions {
 
 export interface UseAdminReferralsReturn {
   /** The Referrals tab's data, live. `null` for a caller who is no administrator, `undefined` while it is read. */
-  console: ComputedRef<ReferralConsole | null | undefined>
+  console: ComputedRef<AdminReferrals | null | undefined>
   /** `true` while it is first read. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */

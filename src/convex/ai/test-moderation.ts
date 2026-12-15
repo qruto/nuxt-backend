@@ -116,7 +116,7 @@ export function testModerationProvider(provider: string, request: ProviderReques
   return fake(request)
 }
 
-/** Answer every moderation provider with its fake, as `defineBackendTestApp` does. */
+/** Answer every moderation provider with its fake, as `backendTest` does. */
 export function installTestModerationProviders(): void {
   installTestDoubles({ moderation: testModerationProvider })
 }

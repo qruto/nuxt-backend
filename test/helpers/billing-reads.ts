@@ -1,6 +1,6 @@
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { CatalogInterval } from '#hub/catalog'
-import type { Billing, PricedPack, PricedPlan, PricedPlanPrice, Pricing, Subscription } from '#hub/billing-records'
+import type { Billing, Pack, Plan, Price, Pricing, Subscription } from '#hub/billing-records'
 
 // What the billing reads answer, for client tests that stub them: `getBilling`
 // (the entity's plan, subscription and what it may do) and `getPricing` (the
@@ -49,12 +49,12 @@ export function subscriptionRead(plan: string, fields: Partial<Subscription> = {
 }
 
 /** A price of a plan, sold as `productId`. */
-export function priceRead(productId: string, fields: Partial<PricedPlanPrice> = {}): PricedPlanPrice {
+export function priceRead(productId: string, fields: Partial<Price> = {}): Price {
   return { productId, amount: 900, currency: 'usd', monthly: 900, ...fields }
 }
 
 /** A plan of the catalog with its prices by interval: a product id each, or a full price. */
-export function planRead(key: string, prices: Partial<Record<CatalogInterval, string | PricedPlanPrice>>, fields: Partial<PricedPlan> = {}): PricedPlan {
+export function planRead(key: string, prices: Partial<Record<CatalogInterval, string | Price>>, fields: Partial<Plan> = {}): Plan {
   return {
     key,
     name: key.charAt(0).toUpperCase() + key.slice(1),
@@ -68,11 +68,11 @@ export function planRead(key: string, prices: Partial<Record<CatalogInterval, st
 }
 
 /** A credit pack of the catalog, sold as `productId`. */
-export function packRead(key: string, productId: string, fields: Partial<PricedPack> = {}): PricedPack {
+export function packRead(key: string, productId: string, fields: Partial<Pack> = {}): Pack {
   return { key, productId, name: key, description: null, amount: 500, currency: 'usd', isBestValue: false, ...fields }
 }
 
 /** A `getPricing` answer with these plans and packs. */
-export function pricingRead(plans: PricedPlan[] = [], packs: PricedPack[] = [], fields: Partial<Pricing> = {}): Pricing {
+export function pricingRead(plans: Plan[] = [], packs: Pack[] = [], fields: Partial<Pricing> = {}): Pricing {
   return { plans, packs, ...fields }
 }

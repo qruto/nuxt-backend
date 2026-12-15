@@ -143,7 +143,7 @@ beforeEach(() => {
     getCredits: { rows: { meters: [{ meterId: 'm1', name: 'credits', balance: 7, creditedUnits: 10, consumedUnits: 3 }] } },
   })
   namespaces.set('webhooks', {
-    getWebhookDeliveries: { rows: [{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 5 }] },
+    listAdminWebhooks: { rows: [{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', receivedAt: 5 }] },
   })
   appConfig.backend = { brand: { name: 'Acme' }, billing: { plans: [{ key: 'pro' }], packs: [{ key: 'credits500' }] } }
   subscription.value = { status: 'active', plan: 'pro', interval: 'month' }
@@ -222,8 +222,8 @@ describe('the DevTools bridge plugin', () => {
   })
 
   it('replays a delivery as the signed-in administrator, the outcome in the snapshot', async () => {
-    const replay = { name: 'webhooks:replayWebhookDelivery' }
-    namespaces.set('webhooks', { ...namespaces.get('webhooks') as object, replayWebhookDelivery: replay })
+    const replay = { name: 'webhooks:replayWebhook' }
+    namespaces.set('webhooks', { ...namespaces.get('webhooks') as object, replayWebhook: replay })
     const bridge = install()
     bridge.replayWebhook('billing', 'd1')
     expect(bridge.getSnapshot().webhookReplay).toEqual({ service: 'billing', deliveryId: 'd1', state: 'pending' })

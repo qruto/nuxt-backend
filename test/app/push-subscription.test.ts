@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { createBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { usePushSubscription } from '../../src/runtime/email/composables/use-push-subscription'
 
 // usePushSubscription on the backend mock, with the browser's push and
@@ -12,7 +12,7 @@ import { usePushSubscription } from '../../src/runtime/email/composables/use-pus
 
 const PUBLIC_KEY = 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8'
 
-let backend: ReturnType<typeof createBackendMock>
+let backend: ReturnType<typeof mockBackend>
 type Subscription = { endpoint: string, options: { applicationServerKey: ArrayBuffer }, toJSON: () => unknown, unsubscribe: () => Promise<boolean> }
 
 let current: Subscription | null
@@ -68,7 +68,7 @@ function stubBrowser(permission: NotificationPermission, { appWorker = false } =
 }
 
 beforeEach(() => {
-  backend = createBackendMock({ user: { name: 'Ada' } })
+  backend = mockBackend({ user: { name: 'Ada' } })
   backend.stub('backend:getPushConfig', () => ({ publicKey: PUBLIC_KEY }))
 })
 

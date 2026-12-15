@@ -591,7 +591,7 @@ export const BACKEND_EVENTS = {
     data: { service: STRING, delivery: STRING, type: OPTIONAL_STRING },
     channels: [],
     description: 'An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider\'s delivery id and `type` its event type. The replay arrives at the route like any delivery.',
-    recordedBy: '`backend:replayWebhookDelivery`, from the admin console\'s Webhooks tab or DevTools',
+    recordedBy: '`backend:replayWebhook`, from the admin console\'s Webhooks tab or DevTools',
   },
 
   // ── Consents ──────────────────────────────────────────────────────────

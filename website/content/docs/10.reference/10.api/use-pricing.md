@@ -21,7 +21,7 @@ Credits a price grants, as the catalog declares them.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="meter"></a> `meter?` | `string` | The catalog meter they land on; absent for a meter the catalog does not name. |
-| <a id="unit"></a> `unit?` | [`MeterUnit`](/docs/reference/api/billing#meterunit) | What that meter counts, when the catalog names its unit. |
+| <a id="unit"></a> `unit?` | `MeterUnit` | What that meter counts, when the catalog names its unit. |
 | <a id="units"></a> `units` | `number` | Units per billing cycle (a plan), or once (a pack). |
 | <a id="rollover"></a> `rollover` | `boolean` | Whether unspent units carry over into the next cycle. |
 
@@ -40,7 +40,7 @@ A free trial a plan's price opens with, as the provider holds it.
 
 ***
 
-### PricedPlanPrice
+### Price
 
 One of a plan's prices: its product, at one billing interval.
 
@@ -93,7 +93,7 @@ a countdown: the end is a date.
 
 ***
 
-### PricedPlan
+### Plan
 
 A plan as a pricing page shows it, from its live products.
 
@@ -107,15 +107,15 @@ A plan as a pricing page shows it, from its live products.
 | <a id="retired"></a> `retired` | `boolean` | A retired plan: archived, sold to nobody new. Listed so its subscribers' card still shows; `<PricingTable>` shows it to them alone. |
 | <a id="free"></a> `free?` | `true` | The catalog's free plan: every billing entity is on it until it buys another, and back on it when that one ends. Never checked out. |
 | <a id="welcome"></a> `welcome?` | `Omit`\<[`PricedCredits`](#pricedcredits), `"rollover"`\> | The free plan's welcome credits: what each person gets once, as the first billing entity they own first starts on it (`credits: { once: true }` in the catalog). Only on the catalog's free plan, and only when it grants some. |
-| <a id="prices"></a> `prices` | `Partial`\<`Record`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval), [`PricedPlanPrice`](#pricedplanprice)\>\> | One entry per interval the plan is priced at. |
-| <a id="features"></a> `features` | `string`[] | The names of the feature benefits the plan grants, at the provider. A benefit that carries quotas is listed in [PricedPlan.quotas](#quotas) instead. |
+| <a id="prices"></a> `prices` | `Partial`\<`Record`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval), [`Price`](#price)\>\> | One entry per interval the plan is priced at. |
+| <a id="features"></a> `features` | `string`[] | The names of the feature benefits the plan grants, at the provider. A benefit that carries quotas is listed in [Plan.quotas](#quotas) instead. |
 | <a id="featurekeys"></a> `featureKeys` | `string`[] | The key of every benefit the plan grants, its credits included: what `billing.requireFeature`, `useFeatures().has()` and `<UpgradePrompt>` match a feature by (its `key` metadata, else its benefit id). From the prices that still sell, or from all of them for a retired plan. |
 | <a id="quotas"></a> `quotas?` | `Record`\<`string`, `number` \| `"unlimited"`\> | **`Experimental`** How many of each quota the plan allows, by quota key: a whole number, or `'unlimited'`. A quota the plan does not name allows none. From the live benefits' metadata, as the gate reads it, and from the prices that still sell (all of them for a retired plan). Absent from a backend older than plan quotas. |
-| <a id="gift"></a> `gift?` | [`PricedPlanGift`](/docs/reference/api/billing#pricedplangift) | **`Experimental`** The plan as a gift (`gift: { months }` in the catalog): each length a pass is sold for, at its live price. Absent for a plan that is not giftable, a retired one, and until `billing sync` has loaded the gift products. What `useGifts().send(plan, { months })` buys. |
+| <a id="gift"></a> `gift?` | `PricedPlanGift` | **`Experimental`** The plan as a gift (`gift: { months }` in the catalog): each length a pass is sold for, at its live price. Absent for a plan that is not giftable, a retired one, and until `billing sync` has loaded the gift products. What `useGifts().send(plan, { months })` buys. |
 
 ***
 
-### PricedPack
+### Pack
 
 A credit pack as a pricing page shows it, from its live product.
 
@@ -145,8 +145,8 @@ What `getPricing` answers: the plans and packs on sale, in catalog order.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plans"></a> `plans` | [`PricedPlan`](#pricedplan)[] | - |
-| <a id="packs"></a> `packs` | [`PricedPack`](#pricedpack)[] | - |
+| <a id="plans"></a> `plans` | [`Plan`](#plan)[] | - |
+| <a id="packs"></a> `packs` | [`Pack`](#pack)[] | - |
 | <a id="currency-2"></a> `currency?` | `string` | The currency the prices are in, lower-case ISO 4217: the one asked for when the catalog prices it, else the catalog's own. A product with no price in it shows its price in the catalog's. |
 | <a id="currencies"></a> `currencies?` | `string`[] | Every currency the catalog prices its products in, its own first: what a currency switch offers. |
 | <a id="promotion-2"></a> `promotion?` | [`PricedPromotion`](#pricedpromotion) | The public promotion `getPricing` was asked for (`discount`: its key or its code), when the catalog has one by that name; each price and pack it applies to carries its [PricedOffer](#pricedoffer). Shown only between its `startsAt` and `endsAt`, which the page compares with its own clock. |
@@ -180,8 +180,8 @@ What [usePricing](#usepricing) returns.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plans-1"></a> `plans` | `ComputedRef`\<[`PricedPlan`](#pricedplan)[] \| `undefined`\> | The plans, in catalog order, retired ones included and marked (their subscribers still see their card): `undefined` until the pricing loads. |
-| <a id="packs-1"></a> `packs` | `ComputedRef`\<[`PricedPack`](#pricedpack)[] \| `undefined`\> | The credit packs on sale, in catalog order: `undefined` until the pricing loads. |
+| <a id="plans-1"></a> `plans` | `ComputedRef`\<[`Plan`](#plan)[] \| `undefined`\> | The plans, in catalog order, retired ones included and marked (their subscribers still see their card): `undefined` until the pricing loads. |
+| <a id="packs-1"></a> `packs` | `ComputedRef`\<[`Pack`](#pack)[] \| `undefined`\> | The credit packs on sale, in catalog order: `undefined` until the pricing loads. |
 | <a id="intervals"></a> `intervals` | `ComputedRef`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval)[]\> | The intervals a plan on sale is priced at by a price that still sells, monthly first: what a monthly / yearly switch offers. |
 | <a id="currency-4"></a> `currency` | `ComputedRef`\<`string` \| `undefined`\> | The currency the prices are in: the one chosen (`setCurrency`, a `?currency=` in the address, the `currency` option), else the visitor's — from the country their request comes from, else their language's region — when the catalog prices it, else the catalog's own. `undefined` until the pricing loads. |
 | <a id="currencies-1"></a> `currencies` | `ComputedRef`\<`string`[]\> | Every currency the catalog prices in, its own first: what a currency switch offers. |
@@ -195,7 +195,7 @@ What [usePricing](#usepricing) returns.
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the pricing has loaded (`false` once the read failed, and while it is not enabled). |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the pricing could not be read, else `null`. The read never throws. |
-| <a id="packfor"></a> `packFor` | (`units`, `meter?`) => [`PricedPack`](#pricedpack) \| `undefined` | The pack to offer someone short of `units` credits: the smallest that covers them, else the largest there is — on `meter` when one is named. `undefined` while the pricing loads, or with no pack on that meter. What an `insufficient_credits` refusal's call to action preselects (`need - balance`), and the low-credits notice too. |
+| <a id="packfor"></a> `packFor` | (`units`, `meter?`) => [`Pack`](#pack) \| `undefined` | The pack to offer someone short of `units` credits: the smallest that covers them, else the largest there is — on `meter` when one is named. `undefined` while the pricing loads, or with no pack on that meter. What an `insufficient_credits` refusal's call to action preselects (`need - balance`), and the low-credits notice too. |
 | <a id="refresh"></a> `refresh` | () => `Promise`\<`void`\> | Read the pricing again. It is live already; this is for a retry after a failure. |
 | <a id="structureddata"></a> `structuredData` | `ComputedRef`\<`Record`\<`string`, `unknown`\> \| `undefined`\> | The plans and packs on sale as schema.org `Product`s with an `Offer` per price, for a `<script type="application/ld+json">` of a pricing page of your own: each price in the currency's main unit with its own digits (19.99 USD, 1999 JPY), a plan's with its billing period. A retired plan and an archived price are left out, since nobody new can buy them. What the packaged `/pricing` page carries with an SEO module installed. `undefined` until the pricing loads. |
 | <a id="interval-1"></a> `interval` | `Ref`\<[`CatalogInterval`](/docs/reference/api/billing#cataloginterval)\> | The interval the plans show: the address's `?interval=` when a plan sells at it, else monthly when a plan is priced by the month, until `setInterval` picks another. |

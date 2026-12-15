@@ -7,7 +7,7 @@ import { createStripeProvider, STRIPE_WEBHOOK_EVENTS } from '../../src/convex/bi
 import { everyPage } from '../../src/convex/billing/providers/listing'
 import { stripeCancellationDetails, stripeChangePhases } from '../../src/convex/billing/providers/stripe/forms'
 import { stripeDisputeOf, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from '../../src/convex/billing/providers/stripe/read'
-import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { signingSecret } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
@@ -666,7 +666,7 @@ describe('stripe, beyond the suite', () => {
       }
       // Refused: the schedule, and the change it holds, stay.
       const declined = update(() => refused(402, 'card_declined'))
-      expect(await declined.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_c', proration: 'immediately' }).catch((thrown: unknown) => thrown)).toBeInstanceOf(ProviderHttpError)
+      expect(await declined.adapter.changePlan({ subscriptionId: 'sub_1', productId: 'prod_c', proration: 'immediately' }).catch((thrown: unknown) => thrown)).toBeInstanceOf(BillingHttpError)
       expect(declined.routes()).toEqual(['GET subscriptions/sub_1', 'POST subscriptions/sub_1'])
       // Held until its invoice is paid (`pending_if_incomplete`): the subscription as it was, its schedule kept.
       const pending = update(() => ({ ...subscriptionObject(scheduledState, { expanded: true }), pending_update: { expires_at: seconds(NOW + DAY), subscription_items: [{ id: 'si_1', price: 'prod_c' }] } }))
@@ -728,7 +728,7 @@ describe('stripe, beyond the suite', () => {
 
     it('has no pause, no resume and no signed redirect under Managed Payments', async () => {
       const { adapter, sent } = harness()
-      await expect(adapter.resumeSubscription('sub_1')).rejects.toBeInstanceOf(ProviderUnsupportedError)
+      await expect(adapter.resumeSubscription('sub_1')).rejects.toBeInstanceOf(BillingUnsupportedError)
       expect(adapter.rotateSecret).toBeUndefined()
       expect(sent).toEqual([])
     })

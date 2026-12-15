@@ -3,7 +3,7 @@ import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { planRead, pricingRead } from '../helpers/billing-reads'
 import { useWithdrawal, type UseWithdrawalReturn } from '../../src/runtime/billing/composables/use-withdrawal'
 import { registerComponents } from '../helpers/register-components'
@@ -27,8 +27,8 @@ const DAY = 86_400_000
 const long = (at: number) => new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(at)
 
 /** A billing manager whose Pro purchase is inside its withdrawal period, which ends at `endsAt`. */
-function manager(endsAt = Date.now() + 10 * DAY): BackendMock {
-  return createBackendMock({
+function manager(endsAt = Date.now() + 10 * DAY): MockBackend {
+  return mockBackend({
     user: {},
     queries: {
       'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' })]),
@@ -47,7 +47,7 @@ const part = (wrapper: VueWrapper, name: string) => wrapper.find(`[data-withdraw
 
 describe('<WithdrawalButton>', () => {
   it('renders nothing while the period loads, with no purchase in one, after it ended, or signed out', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     const wrapper = await button()
     expect(wrapper.html()).not.toContain('data-withdrawal')
 
@@ -211,7 +211,7 @@ describe('useWithdrawal', () => {
   })
 
   it('is closed without a period, signed out, and once the read failed', async () => {
-    const backend = createBackendMock({ user: {}, queries: { 'backend:getWithdrawal': { period: null } } })
+    const backend = mockBackend({ user: {}, queries: { 'backend:getWithdrawal': { period: null } } })
     const state = await withdrawal()
     expect(state.isOpen.value).toBe(false)
     expect(state.endsAt.value).toBeNull()

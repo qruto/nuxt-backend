@@ -79,9 +79,10 @@ the installed version has, so a name renamed twice leads straight to the current
 - **removed**: gone; **Now** names what to use instead, and a — means nothing replaces it.
 
 The table "Renamed one for one" at its top, when a release renamed a name one for one, is the quick
-lookup. The core skill's `references/renames.json` holds the same entries as data, each with its
-section's link, and its `references/surface.json` every name the installed version has: check a
-name there before writing it.
+lookup. The core skill's `references/renames.json` holds the same entries as data, one a line: an
+entry names its section and the files to search by key, and the `sections` and `scopes` at the top
+of the file give the section's link and the globs. Its `references/surface.json` has every name the
+installed version has: check a name there before writing it.
 
 ## Tasks
 

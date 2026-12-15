@@ -11,7 +11,7 @@ import { installTestDoubles } from './doubles.js'
 // an image model's id (`google/gemini-2.5-flash-image`, `openai/gpt-image-1`)
 // answers with a PNG beside the text, so a step that stores the image runs.
 // Development and production never load it: it is installed by
-// `defineBackendTestApp` and by nothing else.
+// `backendTest` and by nothing else.
 
 /** What a call through the mock costs, in US dollars. */
 export const TEST_MODEL_USD = 0.001

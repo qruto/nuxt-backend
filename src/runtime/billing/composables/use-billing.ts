@@ -8,16 +8,18 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { addMonths, type CatalogInterval, type MeterUnit } from '../../../convex/billing/catalog.js'
-import type { Billing, EntitlementBenefit, EntitlementMeter, PricedTrial, Pricing, QuotaUsage, Subscription } from '../../../convex/billing/types/records.js'
+import type { Billing, EntitlementBenefit, EntitlementMeter, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
+import type { CancellationReason, ClientProrationBehavior } from '../../../convex/billing/types/base.js'
+import type { Campaign } from '../../../convex/events/funnel.js'
 import type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
 import type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
-import type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod } from '../../../convex/billing/types/lifecycle.js'
+import type { CancelFlow, CancelOutcome, SaveOffer, Withdrawal } from '../../../convex/billing/types/lifecycle.js'
 import { openUrl } from '../../core/utils/open-url'
 import { toDate } from '../../core/utils/format'
 import { usePassed } from '../../core/utils/tick'
 import { createCheckout, notConfigured } from './billing-provider'
 
-export type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod }
+export type { Campaign, CancelFlow, CancelOutcome, SaveOffer, Withdrawal }
 export type { Billing, Subscription } from '../../../convex/billing/types/records.js'
 export type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
 export type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
@@ -97,28 +99,6 @@ export interface BillingPage<Item> {
   items: Item[]
   pagination?: { totalCount: number, maxPage: number }
 }
-
-/**
- * The subset of the provider's proration behaviours a **client** may choose
- * (`ProrationBehavior` in `nuxt-backend/billing` has all four). Both switch
- * at once: `invoice` charges or credits the difference now, `prorate` on
- * the next invoice. `next_period` schedules the switch for the period's
- * end and `reset` charges the new plan in full and restarts the cycle, so
- * they stay server-side — pass them from your own Convex action via
- * `billing.updateSubscription(ctx, …)`, or make one the organization's default.
- */
-export type ClientProrationBehavior = 'invoice' | 'prorate'
-
-/** The provider's churn-reason enum, recorded with a cancellation. */
-export type CancellationReason
-  = | 'customer_service'
-    | 'low_quality'
-    | 'missing_features'
-    | 'switched_service'
-    | 'too_complex'
-    | 'too_expensive'
-    | 'unused'
-    | 'other'
 
 /**
  * A plan change scheduled for the start of the next period. Seats are
@@ -225,7 +205,7 @@ export interface Features {
    * Every quota the catalog declares or a grant names, by key. Absent from
    * a backend older than plan quotas. Experimental.
    */
-  quotas?: Record<string, QuotaUsage>
+  quotas?: Record<string, Quota>
 }
 
 /** Prepaid credit balances for the current user, as returned by `getCredits`. */
@@ -242,19 +222,6 @@ export interface Credits {
 export interface CheckoutPrefill {
   name?: string
   email?: string
-}
-
-/**
- * Campaign attribution, as a campaign link's UTM parameters: stored on the
- * order or subscription as `utm_*` metadata, each value cut to 100
- * characters.
- */
-export interface CampaignAttribution {
-  source?: string
-  medium?: string
-  campaign?: string
-  term?: string
-  content?: string
 }
 
 /**
@@ -284,7 +251,7 @@ export type CheckoutArgs = {
   /** The visitor's IP address, a location hint for Polar alone (country and currency, which the buyer can change): read from `/api/backend/visitor-ip`. */
   customerIpAddress?: string
   /** Campaign attribution, stored as `utm_*` metadata. */
-  utm?: CampaignAttribution
+  utm?: Campaign
 }
 
 /**
@@ -302,9 +269,9 @@ export interface BillingApi {
   // it once `multipleSubscriptions` lets one account hold several.
   changePlan?: FunctionReference<'action', 'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval, proration?: ClientProrationBehavior }, null>
   cancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, atPeriodEnd?: boolean, reason?: CancellationReason, comment?: string, offer?: false }, CancelOutcome | null>
-  getCancelFlow?: FunctionReference<'query', 'public', { subscriptionId?: string }, CancelFlowState | null>
+  getCancelFlow?: FunctionReference<'query', 'public', { subscriptionId?: string }, CancelFlow | null>
   acceptSaveOffer?: FunctionReference<'action', 'public', { offerId: string }, null>
-  getWithdrawal?: Query<{ period: WithdrawalPeriod | null } | null>
+  getWithdrawal?: Query<{ period: Withdrawal | null } | null>
   withdraw?: FunctionReference<'action', 'public', { subscriptionId?: string }, { withdrawnAt: number }>
   uncancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
   cancelPlanChange?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
@@ -465,7 +432,7 @@ export interface CheckoutOptions {
    */
   discount?: string
   /** Campaign attribution (a campaign link's UTM parameters), stored as `utm_*` metadata. */
-  utm?: CampaignAttribution
+  utm?: Campaign
   /**
    * The EU soft opt-in's box, where your checkout shows one
    * (`useBilling().softOptIn`): `true` when the person ticked "Don't email
@@ -494,7 +461,7 @@ export interface SubscriptionTargetOptions {
 export interface ChangePlanOptions extends SubscriptionTargetOptions {
   /**
    * How to settle the mid-period difference. Defaults to the provider setting.
-   * Client-selectable behaviours only — see {@link ClientProrationBehavior}.
+   * Client-selectable behaviours only — see `Proration` in `nuxt-backend/billing` has the server's own too.
    */
   proration?: ClientProrationBehavior
 }

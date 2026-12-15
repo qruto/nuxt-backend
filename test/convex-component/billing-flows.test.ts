@@ -5,12 +5,12 @@ import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import type { Billing as BillingRead } from '#hub/billing-records'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { registrationBackend } from '../helpers/registration-backend'
 
@@ -37,7 +37,7 @@ const ENDPOINT = 'https://scaffold.convex.site/billing/events'
 const SECRET = signingSecret()
 
 // The catalog as code, as the scaffold's billing.catalog.ts declares it. Hoisted above the imports, for its mock.
-const CATALOG: BillingCatalog = vi.hoisted(() => ({
+const CATALOG: Catalog = vi.hoisted(() => ({
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
     // The Studio recipe: 500 credits included every month, then a usage price on the same meter.
@@ -48,7 +48,7 @@ const CATALOG: BillingCatalog = vi.hoisted(() => ({
   packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
   features: { priority: { description: 'Priority support' }, sso: { description: 'Single sign-on' } },
   quotas: { projects: { description: 'projects' }, exports: { description: 'exports' } },
-}) satisfies BillingCatalog)
+}) satisfies Catalog)
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 // What `billing sync` writes as the fake provider's entry: its ids are the same
@@ -77,7 +77,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'fake-suite-secret-0123456789abcdefghijklmnop')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   // A metered feature of the app's own: spends credits through the scaffold's billing.

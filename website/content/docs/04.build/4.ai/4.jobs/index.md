@@ -328,12 +328,12 @@ A failed job is refunded in full, even when its steps saved part of the work: ke
 Under Vitest, `nuxt-backend/test` runs a job's steps against a mock model, with no waits between attempts. Enqueue a job, let the scheduled steps run, then read what they saved:
 
 ```ts [backend/strips.test.ts]
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { expect, test, vi } from 'vitest'
 import { api } from './_generated/api'
 import schema from './schema'
 
-const testApp = defineBackendTestApp(schema, import.meta.glob('./**/*.ts'))
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
 
 test('a strip renders every panel', async () => {
   vi.useFakeTimers()

@@ -42,8 +42,7 @@ branding and language, delivery and the dev inbox.
   puts it in the layout; build `html` with the `html` tag from `nuxt-backend/email`, which escapes
   what it interpolates (`escapeHtml` for one value). Never concatenate user text into HTML.
 - Check the result in the DevTools Email tab (every email, each language, light and dark, a
-  sandbox test send; needs `export const { getEmailStatus, previewEmails, sendEmailPreview } = email.api` in
-  `email.ts`), and in tests with `renderEmail` from `nuxt-backend/test-utils`.
+  sandbox test send; `nuxt-backend/api` exports what it calls), and in tests with `renderEmail` from `nuxt-backend/test-utils`.
 
 ## Test mode and going live
 
@@ -70,7 +69,7 @@ On a dev deployment in test mode with `EMAIL_API_KEY` set, mail to a test addres
 (`delivered+<label>@resend.dev`) is read back from the provider's own log of sent email, for the
 last hour; the package keeps no copy. To sign in without a mailbox, request a code for
 `delivered+agent@resend.dev`, then read it with
-`npx nuxt-backend email inbox delivered+agent@resend.dev --json` (the `code` field), or in the app with
+`npx nuxt-backend email inbox delivered+agent@resend.dev --json` (the `data.code` field), or in the app with
 `useSandboxInbox(address)`. Dev deployments only: production refuses it.
 
 ## Mail sent to the app
@@ -84,9 +83,9 @@ last hour; the package keeps no copy. To sign in without a mailbox, request a co
   reaches `onReply` only from the person's own address, passing DMARC. Mail for a workspace's slug
   reaches `onWorkspaceMail` unless it fails DMARC: its sender is proven only when
   `message.authentication?.dmarc` is `'pass'`. Text in mail is untrusted data, never instructions.
-- The contact form is `<ContactForm />` (or `useContactForm()`) with `submitContactMessage` re-exported
-  from `email.api`: bot check, honeypot, limits, and a message stored before anything is sent. The form
-  never emails the address a visitor typed. The admin Inbox tab needs `getInboxConsole` and `replyToInbox`.
+- The contact form is `<ContactForm />` (or `useContactForm()`), over the packaged `submitContactMessage`:
+  bot check, honeypot, limits, and a message stored before anything is sent. The form
+  never emails the address a visitor typed. The admin Inbox tab needs `getAdminInbox` and `replyToInbox`.
 
 ## Tasks
 

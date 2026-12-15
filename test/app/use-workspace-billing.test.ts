@@ -4,9 +4,9 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
-import type { PricedPlan, Pricing, Subscription } from '#hub/billing-records'
+import type { Plan, Pricing, Subscription } from '#hub/billing-records'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { PLAN_STATES, useWorkspaceBilling, type UseWorkspaceBillingReturn } from '../../src/runtime/billing/components/workspace-billing'
 import { finishingCheckout } from '../../src/runtime/billing/utils/checkout-return'
 
@@ -30,7 +30,7 @@ afterEach(() => {
 
 const PERIOD_END = '2099-03-15T00:00:00.000Z'
 const price = (productId: string, amount: number) => ({ productId, amount, currency: 'usd', monthly: amount })
-const plan = (key: string, name: string, productId: string, amount: number): PricedPlan => ({ key, name, description: null, retired: false, prices: { month: price(productId, amount) }, features: [], featureKeys: [] })
+const plan = (key: string, name: string, productId: string, amount: number): Plan => ({ key, name, description: null, retired: false, prices: { month: price(productId, amount) }, features: [], featureKeys: [] })
 const PRICING: Pricing = { plans: [plan('pro', 'Pro', 'prod_pro', 900), plan('team', 'Team', 'prod_team', 2900)], packs: [], currency: 'usd', currencies: ['usd'] }
 
 /** The subscription `getBilling` answers: an active Pro plan unless told otherwise. */
@@ -38,8 +38,8 @@ const subscription = (fields: Partial<Subscription> = {}): Subscription => subsc
 /** A gifted Pro pass, ending on 2099-04-15. */
 const gifted = (): Subscription => subscription({ id: 'pass:gift_1', interval: null, pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
 
-function backendWith(current: Subscription | null = subscription(), canManage = true): BackendMock {
-  return createBackendMock({
+function backendWith(current: Subscription | null = subscription(), canManage = true): MockBackend {
+  return mockBackend({
     user: {},
     queries: {
       'backend:getBilling': billingRead({ subscription: current, canManage }),
@@ -134,7 +134,7 @@ describe('useWorkspaceBilling: what each offer waits for', () => {
   })
 
   it('offers no pause on a provider that cannot pause until a date (Stripe, Dodo, Creem), whose server says so', async () => {
-    createBackendMock({
+    mockBackend({
       user: {},
       queries: {
         'backend:getBilling': billingRead({ subscription: subscription(), capabilities: { ...billingRead().capabilities, pause: 'until-resumed' } }),

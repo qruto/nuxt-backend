@@ -12,7 +12,7 @@ import type { BillingComponents } from './types/setup.js'
 // erasure is deleting records nothing: the provider's webhooks that follow
 // its customer's deletion would name it again once the trail forgot it.
 
-/** Records events through the shared event path: the app's `setupAudit` instance, or the component's own. */
+/** Records events through the shared event path: the backend's activity trail, or the component's own. */
 export type BillingAudit = Pick<Audit, 'recordBackendEvent'>
 
 /** One billing event, for the entity it concerns. */
@@ -32,8 +32,8 @@ export type RecordBillingEvent = <T extends BackendEventType>(ctx: RunWriteCtx &
 export type RecordBillingEffect = <T extends BackendEventType>(ctx: Parameters<RecordBillingEvent>[0], entityId: string, event: BillingActivity<T>, late?: LateRecord) => Promise<void>
 
 /**
- * The recorder of one `setupBilling` call, on the app's audit trail
- * (`setupBilling({ audit })`), else the component's own. An entity is a
+ * The recorder of one billing instance, on the backend's activity trail
+ * when it is given one, else the component's own. An entity is a
  * workspace with `billTo: 'workspace'`, so its events name it as their
  * workspace; with `billTo: 'user'` it is an account, which the events are
  * about.

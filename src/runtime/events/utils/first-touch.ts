@@ -1,15 +1,15 @@
 import type { FunctionReference } from 'convex/server'
 import { until } from '@vueuse/core'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { SourceView } from '../../../convex/events/index'
-import type { CampaignTouch } from '../../../convex/events/funnel'
+import type { Source } from '../../../convex/events/index'
+import type { Campaign } from '../../../convex/events/funnel'
 import { attributionOf } from '../../billing/composables/use-campaign'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useApiNamespace } from '../../core/utils/namespace'
 
 /** The function `backend/backend.ts` deploys to record the first touch. */
 interface FirstTouchApi {
-  recordSource?: FunctionReference<'mutation', 'public', { touch?: CampaignTouch }, SourceView>
+  recordSource?: FunctionReference<'mutation', 'public', { touch?: Campaign }, Source>
 }
 
 /** The campaigns this page sent, by account: each once, and the server keeps only the first within a day of the sign-up. */

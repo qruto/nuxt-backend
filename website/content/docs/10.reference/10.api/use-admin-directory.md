@@ -62,7 +62,7 @@ An account in full, for the console's drawer.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="user"></a> `user` | [`AdminUser`](#adminuser) | - |
-| <a id="workspaces"></a> `workspaces` | [`AdminMembership`](/docs/reference/api/auth#adminmembership)[] | - |
+| <a id="workspaces"></a> `workspaces` | `AdminMembership`[] | - |
 | <a id="sessions"></a> `sessions` | [`AdminSession`](#adminsession)[] | Latest expiry first. |
 | <a id="truncated"></a> `truncated` | `boolean` | Whether the account has more workspaces or sessions than the first 100 of each listed here. |
 | <a id="ticket"></a> `ticket` | \| \{ `kind`: `string`; `label?`: `string`; \} \| `null` | The ticket that admitted the account while the app was closed (the access domain): its kind (`invite-code`, `access-link`, `invitation`, …) and the cohort's label; `null` for an account that needed none. |
@@ -113,7 +113,7 @@ A workspace in full, read-only.
 | ------ | ------ | ------ |
 | <a id="workspace"></a> `workspace` | [`AdminWorkspace`](#adminworkspace) | - |
 | <a id="members"></a> `members` | [`AdminWorkspaceMember`](#adminworkspacemember)[] | - |
-| <a id="invitations"></a> `invitations` | [`AdminInvitation`](/docs/reference/api/auth#admininvitation)[] | - |
+| <a id="invitations"></a> `invitations` | `AdminInvitation`[] | - |
 | <a id="truncated-1"></a> `truncated` | `boolean` | Whether the workspace has more members or invitations than the first 100 of each read here. |
 
 ***
@@ -126,10 +126,10 @@ The reads `backend/backend.ts` deploys.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="listusers"></a> `listUsers?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminUserPage`](/docs/reference/api/auth#adminuserpage)\> |
-| <a id="getuser"></a> `getUser?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `userId`: `string`; \}, [`AdminUserDetail`](#adminuserdetail) \| `null`\> |
-| <a id="listworkspaces"></a> `listWorkspaces?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminWorkspacePage`](/docs/reference/api/auth#adminworkspacepage)\> |
-| <a id="getworkspace"></a> `getWorkspace?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `workspaceId`: `string`; \}, [`AdminWorkspaceDetail`](#adminworkspacedetail) \| `null`\> |
+| <a id="listadminusers"></a> `listAdminUsers?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminUserPage`](/docs/reference/api/auth#adminuserpage)\> |
+| <a id="getadminuser"></a> `getAdminUser?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `userId`: `string`; \}, [`AdminUserDetail`](#adminuserdetail) \| `null`\> |
+| <a id="listadminworkspaces"></a> `listAdminWorkspaces?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AdminPageArgs`](#adminpageargs), [`AdminWorkspacePage`](/docs/reference/api/auth#adminworkspacepage)\> |
+| <a id="getadminworkspace"></a> `getAdminWorkspace?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `workspaceId`: `string`; \}, [`AdminWorkspaceDetail`](#adminworkspacedetail) \| `null`\> |
 
 ***
 

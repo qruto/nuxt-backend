@@ -12,7 +12,7 @@ export const accessOptInPolicies: Record<string, Policy> = {
     access: 'public',
     byDesign: 'Whether a code is a live invitation, asked before sign-up: the per-caller and deployment-wide limits keep guessing slow, and the answer names no address.',
   },
-  'backend:getAccessConsole': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminAccess': { access: 'admin', impersonation: 'refused' },
   'backend:setAccessPhase': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:createInvite': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:revokeInvite': { access: 'admin', impersonation: 'refused', recentSignIn: true },

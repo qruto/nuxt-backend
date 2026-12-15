@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('ReferralCard')
@@ -17,8 +17,8 @@ const program = { referred: { kind: 'trial', days: 14 }, referrer: { kind: 'mont
 
 describe('<ReferralCard>', () => {
   it('keeps the link on screen when the share-pages choice is refused, and puts the box back', async () => {
-    const backend = createBackendMock({ user: {} })
-    backend.stub('backend:getReferralCode', () => ({ code: 'ADA123', sharePages: true, program }))
+    const backend = mockBackend({ user: {} })
+    backend.stub('backend:ensureReferralCode', () => ({ code: 'ADA123', sharePages: true, program }))
     backend.stub('backend:getReferrals', () => ({ claimed: 0, held: 0, rewarded: 0, referrals: [] }))
     backend.fail('backend:setReferralSharing', new Error('Provider unreachable'))
     const card = await mountSuspended(ReferralCard)

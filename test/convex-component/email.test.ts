@@ -9,7 +9,7 @@ import schema from '#hub/component-schema'
 import { api, components, internal } from '#hub/component-api'
 import { getBackendError } from '#hub/errors'
 import { setupEmail, type EmailComponents } from '#hub/email'
-import type { EmailWebhookEvent } from 'nuxt-backend/email'
+import type { EmailEvent } from 'nuxt-backend/email'
 import { WEBHOOK_BODY_LIMIT } from '../../src/convex/core/webhook-guard'
 
 // The backend component runs as the root app (see billing.test.ts) with the
@@ -444,7 +444,7 @@ describe('/email/events route: guard → component → delivery log (end to end)
     process.env.EMAIL_WEBHOOK_SECRET = SECRET
     const emailId = await sendOne()
     await markSent(emailId, 're_1')
-    const delivered = vi.fn(async (_ctx: unknown, _event: EmailWebhookEvent<'email.delivered'>) => {})
+    const delivered = vi.fn(async (_ctx: unknown, _event: EmailEvent<'email.delivered'>) => {})
     const post = route({ events: { 'email.delivered': delivered } })
     const body = providerEvent('email.delivered', 're_1')
     const headers = sign(SECRET, body, { id: 'msg_once' })

@@ -4,8 +4,8 @@ import { flushPromises } from '@vue/test-utils'
 import { h } from 'vue'
 import { ConvexError } from 'convex/values'
 import { clearNuxtData } from '#app'
-import type { PricedPlan } from '#hub/billing-records'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import type { Plan } from '#hub/billing-records'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { billingRead } from '../helpers/billing-reads'
 import Gate from '../../src/runtime/shell/components/Gate.vue'
 import { registerComponents } from '../helpers/register-components'
@@ -17,11 +17,11 @@ await registerComponents('Gate')
 // reads the quotas from `getFeatures`, the real usePricing the plans that
 // allow more from `getPricing`, and who may buy is `getBilling`.
 
-let backend: BackendMock
+let backend: MockBackend
 
 const price = (productId: string, amount: number) => ({ month: { productId, amount, currency: 'usd', monthly: amount } })
 /** The live pricing: Starter allows 3 projects, Pro 10, Ultra any number, and a retired plan 50. */
-const PLANS: PricedPlan[] = [
+const PLANS: Plan[] = [
   { key: 'starter', name: 'Starter', description: null, retired: false, features: [], featureKeys: [], quotas: { projects: 3 }, prices: price('p_starter', 500) },
   { key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: [], quotas: { projects: 10, exports: 2 }, prices: price('p_pro', 900) },
   { key: 'legacy', name: 'Legacy', description: null, retired: true, features: [], featureKeys: [], quotas: { projects: 50 }, prices: price('p_legacy', 700) },
@@ -46,7 +46,7 @@ const action = (wrapper: Awaited<ReturnType<typeof mountBoundary>>) => wrapper.f
 
 beforeEach(() => {
   clearNuxtData()
-  backend = createBackendMock({
+  backend = mockBackend({
     user: {},
     queries: {
       'backend:getPricing': { plans: PLANS, packs: [] },
@@ -139,7 +139,7 @@ describe('<Gate quota>, on the backend mock', () => {
   it('hands its fallback slot the quota, the counts and the plans that allow more', async () => {
     backend.state.queries['backend:getFeatures'] = features(3)
     const wrapper = await mountBoundary({ quota: 'projects' }, {
-      fallback: ({ limit, used, plans, href }: { limit: number, used: number, plans: PricedPlan[], href: string }) => h('a', { 'data-slot': 'fallback', href }, `${used}/${limit}: ${plans.map(plan => plan.key).join(',')}`),
+      fallback: ({ limit, used, plans, href }: { limit: number, used: number, plans: Plan[], href: string }) => h('a', { 'data-slot': 'fallback', href }, `${used}/${limit}: ${plans.map(plan => plan.key).join(',')}`),
     })
     expect(wrapper.find('[data-slot="fallback"]').text()).toBe('3/3: pro,ultra')
     expect(wrapper.find('[data-slot="fallback"]').attributes('href')).toBe('/pricing?plan=pro')

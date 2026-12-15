@@ -15,8 +15,6 @@ const INGEST_PATH = '/v1/events/ingest'
 
 /**
  * A usage event the fake billing provider took.
- *
- * @experimental
  */
 export interface TestUsageEvent {
   /** The event's name: the meter's event name. */
@@ -32,9 +30,7 @@ export interface TestUsageEvent {
 }
 
 /**
- * What {@link stubBillingProvider} answers with, and what it took.
- *
- * @experimental
+ * What {@link stubBilling} answers with, and what it took.
  */
 export interface TestBillingProvider {
   /** Every event it took, in order, each idempotency key once. */
@@ -58,11 +54,11 @@ export interface TestBillingProvider {
 }
 
 /**
- * How {@link stubBillingProvider} answers.
+ * How {@link stubBilling} answers.
  *
  * @experimental
  */
-export interface StubBillingProviderOptions {
+export interface StubBillingOptions {
   /** The status a refused event gets. Default `503`. */
   status?: number
 }
@@ -109,7 +105,7 @@ function takesRefusal(refusals: Refusals, events: readonly TestUsageEvent[]): bo
  * would: every spend the ledger's mirror sends is taken and kept once by its
  * idempotency key, and reported back in `events` and `charges`. Any other
  * request goes to the `fetch` it replaced, so it composes with
- * `stubStorageFetch` in either order. Returns the fake, with `restore` to
+ * `stubStorage` in either order. Returns the fake, with `restore` to
  * put `fetch` back.
  *
  * A spend is mirrored only for an entity that is the provider's customer:
@@ -124,7 +120,7 @@ function takesRefusal(refusals: Refusals, events: readonly TestUsageEvent[]): bo
  * @example
  * ```ts
  * let provider: TestBillingProvider
- * beforeEach(() => { provider = stubBillingProvider() })
+ * beforeEach(() => { provider = stubBilling() })
  * afterEach(() => provider.restore())
  *
  * test('a strip is charged what it drew', async () => {
@@ -133,7 +129,7 @@ function takesRefusal(refusals: Refusals, events: readonly TestUsageEvent[]): bo
  * })
  * ```
  */
-export function stubBillingProvider(options: StubBillingProviderOptions = {}): TestBillingProvider {
+export function stubBilling(options: StubBillingOptions = {}): TestBillingProvider {
   const status = options.status ?? 503
   const events: TestUsageEvent[] = []
   const refusals: Refusals = { charges: 0, refunds: 0 }

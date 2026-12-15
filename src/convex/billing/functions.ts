@@ -63,7 +63,7 @@ const READ = { access: 'user', entity: 'read' } as const
 const RECORDS = { access: 'user', entity: 'manage' } as const
 const MANAGE = { access: 'user', entity: 'manage', sensitive: true } as const
 
-/** The registered queries and actions `setupBilling` hands the app in `billing.api`. */
+/** The registered queries and actions of billing, which deploy from `backend/backend.ts`. */
 export function createBillingFunctions(
   { components, config, adapter, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttleCaller, fn }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
@@ -310,12 +310,11 @@ export function createBillingFunctions(
     },
   })
 
-  // The free plan's queue runs this for each billing entity (registerBackendRoutes
-  // queues it as a workspace, or a user, is created; the auth layer queues it
-  // by name, with the entity's `kind`, where billing is not connected; a
-  // revoked subscription queues it again). Internal.
+  // The free plan's queue runs this for each billing entity (the auth
+  // layer queues it by name, with the entity's `kind`, as a workspace, or a
+  // user, is created; a revoked subscription queues it again). Internal.
   // Without `entityId` it is the backfill: `npx convex run
-  // billing:startFreePlan '{}'` queues the free plan for every existing
+  // backend:startFreePlan '{}'` queues the free plan for every existing
   // entity, a page at a time.
   const startFreePlan = fn.action('startFreePlan', {
     policy: { access: 'internal' },
@@ -358,7 +357,7 @@ export function createBillingFunctions(
       ...subscriptionTargetArgs,
       plan: v.string(),
       interval: v.optional(vInterval),
-      // Deliberately narrower than `ProrationBehavior`: see
+      // Deliberately narrower than `Proration`: see
       // {@link ClientProrationBehavior}. `next_period` / `reset` would let any
       // signed-in customer take an immediate upgrade that is not invoiced
       // until the next cycle, so they never come off the wire.
@@ -392,7 +391,7 @@ export function createBillingFunctions(
       v.object({ canceled: v.literal(true), endsAt: v.union(v.number(), v.null()) }),
     ),
     // Cancelling takes one step: the save offer for the reason, where
-    // `setupBilling({ lifecycle: { saveOffers } })` names one, else the
+    // `defineBackend({ billing: { lifecycle: { saveOffers } } })` names one, else the
     // cancellation (lifecycle.ts).
     handler: (ctx, args) => lifecycle.cancel(ctx, args),
   })

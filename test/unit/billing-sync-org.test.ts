@@ -4,7 +4,7 @@ import { syncBillingCatalog } from '../../src/cli/billing'
 import { collectBillingFindings, readBillingOrganizationState, readMeterUsage } from '../../src/cli/billing/doctor'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 
 // `billing sync` against what the organization already holds, on the fake
 // provider through the package's fetch client: a plan product found by its key gets
@@ -32,17 +32,17 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const sync = (catalog: BillingCatalog, extra: { dryRun?: boolean } = {}) =>
+const sync = (catalog: Catalog, extra: { dryRun?: boolean } = {}) =>
   syncBillingCatalog(catalog, { rootDir: root, provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: extra.dryRun ?? false, adopt: {} })
 
 const benefitOf = (key: string) => Object.values(fake.state.benefits).find(benefit => benefit.metadata.key === key)
 const productOf = (key: string, interval = 'month') => Object.values(fake.state.products).find(product => product.metadata.key === key && (product.metadata.interval ?? interval) === interval)!
 const currencies = (key: string) => productOf(key).prices.map(price => `${price.priceCurrency} ${price.priceAmount}`).sort()
-const findings = async (catalog: BillingCatalog) =>
+const findings = async (catalog: Catalog) =>
   collectBillingFindings(catalog, await readBillingOrganizationState({ provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' }), { tokenPresent: true })
-const findingOf = async (catalog: BillingCatalog, id: string) => (await findings(catalog)).find(found => found.id === id)
+const findingOf = async (catalog: Catalog, id: string) => (await findings(catalog)).find(found => found.id === id)
 
-const METERED = { meters: { credits: { eventName: 'credits', property: 'amount' } } } satisfies BillingCatalog
+const METERED = { meters: { credits: { eventName: 'credits', property: 'amount' } } } satisfies Catalog
 
 /** A credit benefit on the products of `plan`'s catalog, as a sync before the credit ledger attached it (`managedBy`), or as a merchant made one of their own. */
 function creditBenefit(key: string, units: number, own = false) {
@@ -54,11 +54,11 @@ function creditBenefit(key: string, units: number, own = false) {
 
 describe('billing sync, with a plan product that exists already', () => {
   it('attaches a feature a plan gained later, beside its quotas, keeping what the product carried', async () => {
-    const before: BillingCatalog = { ...METERED, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 100 } } } }
+    const before: Catalog = { ...METERED, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 100 } } } }
     await sync(before)
     // Credits are no benefit: the product starts with none.
     expect(productOf('pro').benefitIds).toEqual([])
-    const after: BillingCatalog = {
+    const after: Catalog = {
       ...METERED,
       plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 100 }, features: ['priority'], quotas: { projects: 10 } } },
       features: { priority: { description: 'Priority support' } },
@@ -79,7 +79,7 @@ describe('billing sync, with a plan product that exists already', () => {
   })
 
   it('names a feature it would attach on a dry run, and attaches nothing', async () => {
-    const catalog: BillingCatalog = { ...METERED, plans: { pro: { name: 'Pro', prices: { month: 2900 }, features: ['priority'] } }, features: { priority: { description: 'Priority support' } } }
+    const catalog: Catalog = { ...METERED, plans: { pro: { name: 'Pro', prices: { month: 2900 }, features: ['priority'] } }, features: { priority: { description: 'Priority support' } } }
     await sync(catalog)
     // The feature exists, and the product lost it in the dashboard since.
     productOf('pro').benefitIds = []
@@ -90,7 +90,7 @@ describe('billing sync, with a plan product that exists already', () => {
 })
 
 describe('billing sync, with credit benefits an earlier sync attached', () => {
-  const CATALOG: BillingCatalog = {
+  const CATALOG: Catalog = {
     ...METERED,
     plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 100 } } },
     packs: { credits100: { name: '100 credits', price: 500, credits: { meter: 'credits', units: 100 } } },
@@ -148,7 +148,7 @@ describe('the meter mirror\'s provider side (readMeterUsage)', () => {
 })
 
 describe('billing sync, against the organization\'s default currency', () => {
-  const PINNED: BillingCatalog = {
+  const PINNED: Catalog = {
     ...METERED,
     currency: 'usd',
     plans: {
@@ -173,7 +173,7 @@ describe('billing sync, against the organization\'s default currency', () => {
   })
 
   it('makes every product once the catalog prices it too, the free plan at nothing in it', async () => {
-    const both: BillingCatalog = {
+    const both: Catalog = {
       ...PINNED,
       plans: { ...PINNED.plans, studio: { ...PINNED.plans!.studio!, prices: { usd: { month: 1200 }, eur: { month: 1100 } } } },
       packs: { credits100: { ...PINNED.packs!.credits100!, price: { usd: 500, eur: 450 } } },
@@ -190,7 +190,7 @@ describe('billing sync, against the organization\'s default currency', () => {
 
   it('adds the organization\'s currency at nothing to a free product made in another one', async () => {
     fake.state.organization.defaultPresentmentCurrency = 'usd'
-    const free: BillingCatalog = { ...METERED, currency: 'usd', plans: { free: { name: 'Free', prices: { month: 0 } } } }
+    const free: Catalog = { ...METERED, currency: 'usd', plans: { free: { name: 'Free', prices: { month: 0 } } } }
     await sync(free)
     expect(currencies('free')).toEqual(['usd 0'])
     fake.state.organization.defaultPresentmentCurrency = 'eur'

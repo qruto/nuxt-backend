@@ -1,7 +1,7 @@
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericMutationCtx, makeFunctionReference, paginationOptsValidator, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { readEnv } from '../../core/delivery.js'
-import type { EmailMessage, EmailRenderContext, EmailTemplateData, EmailTemplateName } from '../templates.js'
+import type { EmailMessage, EmailRenderContext, EmailData, EmailTemplateName } from '../templates.js'
 import { backendError } from '../../core/errors.js'
 import { NOTIFICATION_DELIVERY_FUNCTION, whereExported } from '../../core/function-names.js'
 import { logBackend } from '../../core/log.js'
@@ -38,19 +38,12 @@ import type { EmailPreferences } from '../preferences/index.js'
 // notifies in the transaction that records them.
 
 export type {
-  ChannelGate,
-  ChannelHandler,
-  Delivery,
-  NotificationAudience,
   NotificationChannel,
   NotificationEntity,
-  NotificationFeature,
   NotificationKind,
-  NotificationDestination,
   NotificationPlan,
   NotificationType,
   NotifyEvent,
-  NotifyKind,
   NotifyOptions,
 } from './rules.js'
 
@@ -91,7 +84,7 @@ export interface NotificationEntry {
 }
 
 /** A page of notifications, newest first, as a paginated query answers. */
-export interface NotificationsPage {
+export interface NotificationPage {
   page: NotificationEntry[]
   isDone: boolean
   continueCursor: string
@@ -126,13 +119,13 @@ export interface PushConfig {
   publicKey: string | null
 }
 
-/** One notification's email or push, as the component hands it to `deliverNotification`. */
+/** One notification's email or push, as the component hands it to `runDelivery`. */
 export type ScheduledDelivery = typeof vScheduledDelivery.type
 
 /** The reads and writes `backend/backend.ts` deploys, behind `useNotifications` and `<NotificationInbox>`. */
 export interface NotificationsApi {
   /** The caller's notifications, newest first, a page at a time: a paginated query. Refused for a caller who has none to read: signed out (`unauthenticated`), or an administrator acting as the account (`forbidden`). */
-  listNotifications: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<NotificationsPage>>
+  listNotifications: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<NotificationPage>>
   /** How many the caller has not read. */
   getUnreadCount: RegisteredQuery<'public', Record<string, never>, Promise<UnreadCount>>
   /** Mark the caller's notifications read: the `ids` named, or `all`. Another account's id changes nothing. */
@@ -152,7 +145,7 @@ export interface NotificationsApi {
    * scheduled by the transaction that recorded its event. Re-export it under
    * this name: the backend schedules it by name.
    */
-  deliverNotification: RegisteredAction<'internal', ScheduledDelivery, Promise<null>>
+  runDelivery: RegisteredAction<'internal', ScheduledDelivery, Promise<null>>
 }
 
 /** What the inbox needs of the app's events domain: the plan for an event of the app's own. */
@@ -165,7 +158,7 @@ export interface Notifications {
   plan: (event: NotifyEvent) => NotificationPlan | null
   /**
    * The handle the component schedules a notification's email and push
-   * through (`deliverNotification`); `undefined` without an `email`
+   * through (`runDelivery`); `undefined` without an `email`
    * instance, when only the inbox delivers. The events domain passes it on.
    */
   deliver: () => Promise<string | undefined>
@@ -196,7 +189,7 @@ export interface ForgottenNotifications {
 export interface NotificationsEmail {
   compose: <Message extends EmailMessage | null>(build: (context: EmailRenderContext) => Message | Promise<Message>, options?: { locale?: string | null }) => Promise<Message>
   /** Render one of the package's emails, the app's override in effect: a notification's email is the `notification` template. */
-  render: <Name extends EmailTemplateName>(name: Name, data: EmailTemplateData<Name>, options?: { locale?: string }) => Promise<EmailMessage>
+  render: <Name extends EmailTemplateName>(name: Name, data: EmailData<Name>, options?: { locale?: string }) => Promise<EmailMessage>
   /** The transactional send, under no sending rule: a transactional kind's email goes through it. */
   send: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runMutation'>, message: EmailMessage) => Promise<string | null>
   /**
@@ -225,7 +218,7 @@ export interface SetupNotificationsOptions {
    * The email instance (the email domain), which email and push notifications
    * are worded and rendered with: your messages, your brand and layout,
    * and the weekly cap and quiet hours, which a transactional kind skips. Without it, notifications reach the
-   * inbox alone. Re-export `deliverNotification` with it.
+   * inbox alone. Re-export `runDelivery` with it.
    */
   email?: NotificationsEmail
   /** The paths the Nuxt module writes to `config.generated.ts`: a package kind's email links to its ready-made page there. */
@@ -255,7 +248,7 @@ type StoredEntry = Omit<NotificationEntry, 'entity'>
 
 interface NotificationsRefs {
   notifications: {
-    list: FunctionReference<'query', 'internal', { userId: string, paginationOpts: PaginationArgs }, Omit<NotificationsPage, 'page'> & { page: StoredEntry[] }>
+    list: FunctionReference<'query', 'internal', { userId: string, paginationOpts: PaginationArgs }, Omit<NotificationPage, 'page'> & { page: StoredEntry[] }>
     unread: FunctionReference<'query', 'internal', { userId: string }, UnreadCount>
     markRead: FunctionReference<'mutation', 'internal', { userId: string, ids: string[] }, number>
     markAllRead: FunctionReference<'mutation', 'internal', { userId: string }, MarkedRead>
@@ -368,7 +361,7 @@ export function setupNotifications(components: NotificationsComponents, options:
     policy: { access: 'user', sensitive: true },
     args: { paginationOpts: paginationOptsValidator },
     returns: vNotificationsPage,
-    handler: async (ctx, { paginationOpts }): Promise<NotificationsPage> => {
+    handler: async (ctx, { paginationOpts }): Promise<NotificationPage> => {
       const result = await ctx.runQuery(refs.notifications.list, { userId: await callerId(ctx), paginationOpts })
       return { ...result, page: result.page.map(entry => ({ ...entry, entity: notificationEntity(entry.type, entry.workspace?.id) })) }
     },
@@ -560,7 +553,7 @@ export function setupNotifications(components: NotificationsComponents, options:
     }
   }
 
-  const deliverNotification = fn.action('deliverNotification', {
+  const runDelivery = fn.action('runDelivery', {
     policy: { access: 'internal' },
     args: vScheduledDelivery.fields,
     returns: v.null(),
@@ -596,7 +589,7 @@ export function setupNotifications(components: NotificationsComponents, options:
     }
     catch (error) {
       handle = undefined
-      logBackend('warn', 'notifications.deliver_failed', `No handle for deliverNotification: ${whereExported(NOTIFICATION_DELIVERY_FUNCTION)}. Notifications reach the inbox alone.`, error)
+      logBackend('warn', 'notifications.deliver_failed', `No handle for runDelivery: ${whereExported(NOTIFICATION_DELIVERY_FUNCTION)}. Notifications reach the inbox alone.`, error)
       return undefined
     }
   }
@@ -611,6 +604,6 @@ export function setupNotifications(components: NotificationsComponents, options:
     plan: event => planNotification(notify, event),
     deliver,
     forget,
-    api: { listNotifications, getUnreadCount, markNotificationsRead, getNotificationChannels, setNotificationChannel, getPushConfig, subscribePush, unsubscribePush, deliverNotification } as unknown as NotificationsApi,
+    api: { listNotifications, getUnreadCount, markNotificationsRead, getNotificationChannels, setNotificationChannel, getPushConfig, subscribePush, unsubscribePush, runDelivery } as unknown as NotificationsApi,
   }
 }

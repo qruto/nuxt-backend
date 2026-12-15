@@ -3,13 +3,13 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { ENV_EXAMPLE } from '../../src/setup'
-import { backendEnv } from 'nuxt-backend/app'
+import { env } from 'nuxt-backend/app'
 import { BACKEND_ENV, CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REMOVED_DEPLOYMENT_ENV, REMOVED_ENV, REQUIRED_DEPLOYMENT_ENV, type BackendEnvName } from '../../src/convex/core/env-registry'
 import { BACKEND_ENV_NAMES, planEnvPush } from '../../src/env-push'
 import { capabilityOfEnv, CAPABILITIES } from '../../src/convex/core/capabilities'
 
 // The env registry against every other list of env names: the deployment's
-// contract (backendEnv), the lists the preflight and `env push` use, the
+// contract (env), the lists the preflight and `env push` use, the
 // .env.example `init` writes, STABILITY.md and the env docs page.
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -17,13 +17,13 @@ const read = (path: string) => readFileSync(join(root, path), 'utf8')
 const names = Object.keys(BACKEND_ENV) as BackendEnvName[]
 
 describe('the env registry', () => {
-  it('declares in backendEnv exactly its contract, in its order', () => {
-    expect(Object.keys(backendEnv)).toEqual(CONTRACT_ENV_NAMES)
+  it('declares in env exactly its contract, in its order', () => {
+    expect(Object.keys(env)).toEqual(CONTRACT_ENV_NAMES)
     expect(BACKEND_ENV_NAMES).toEqual(CONTRACT_ENV_NAMES)
   })
 
-  it('agrees with backendEnv on what a deploy needs', () => {
-    const validators = backendEnv as Record<string, { isOptional: 'required' | 'optional' }>
+  it('agrees with env on what a deploy needs', () => {
+    const validators = env as Record<string, { isOptional: 'required' | 'optional' }>
     expect(CONTRACT_ENV_NAMES.filter(name => validators[name]!.isOptional === 'required')).toEqual(REQUIRED_DEPLOYMENT_ENV)
     expect(Object.keys(OPTIONAL_DEPLOYMENT_ENV)).toEqual(CONTRACT_ENV_NAMES.filter(name => validators[name]!.isOptional === 'optional'))
   })
@@ -45,7 +45,7 @@ describe('the env registry', () => {
       expect(Object.keys(BACKEND_ENV)).not.toContain(name)
       expect(CONTRACT_ENV_NAMES).not.toContain(name)
       expect(BACKEND_ENV_NAMES).not.toContain(name)
-      expect(Object.keys(backendEnv)).not.toContain(name)
+      expect(Object.keys(env)).not.toContain(name)
       // A leftover in .env.local is never forwarded.
       for (const dev of [true, false]) expect(planEnvPush({ deployedNames: [], localEnv: { [name]: 'x' }, dev }).map(action => action.name)).not.toContain(name)
     }
@@ -56,7 +56,7 @@ describe('the env registry', () => {
       expect(CONTRACT_ENV_NAMES).toContain(name)
       expect(BACKEND_ENV[name].findings).toEqual([])
     }
-    const region = (backendEnv as unknown as Record<string, { kind: string, isOptional: string }>).EMAIL_REGION!
+    const region = (env as unknown as Record<string, { kind: string, isOptional: string }>).EMAIL_REGION!
     expect(region.isOptional).toBe('optional')
   })
 

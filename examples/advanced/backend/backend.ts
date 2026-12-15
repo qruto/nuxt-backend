@@ -44,10 +44,10 @@ export const backend = defineBackend({
         subject: `[Advanced example] Your ${type} code`,
         text: `Your code: ${otp}\n\n(Custom template from backend/backend.ts.)`,
       }),
-      invite: ({ email, url, inviterName, workspaceName, role }) => ({
+      invite: ({ email, url, inviterName, inviterEmail, workspaceName, role }) => ({
         to: email,
-        subject: `${inviterName} wants you on ${workspaceName}`,
-        text: `Join ${workspaceName} as ${role}: ${url}\n\n(Custom template from backend/backend.ts.)`,
+        subject: `${inviterName || inviterEmail} wants you on ${workspaceName || 'their workspace'}`,
+        text: `Join ${workspaceName || 'their workspace'} as ${role}: ${url}\n\n(Custom template from backend/backend.ts.)`,
       }),
       gift: ({ recipientEmail, purchaserName, item, claimUrl }) => ({
         to: recipientEmail,

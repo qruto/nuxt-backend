@@ -2,15 +2,16 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
-import { setupBilling, setupReferrals } from 'nuxt-backend/billing'
+import { setupBilling } from '#hub/billing'
+import { setupReferrals } from '#hub/referrals'
 import { setupEmail } from '#hub/email'
-import type { AccessConsole, MemberTicket, MemberTicketsOptions } from 'nuxt-backend/access'
+import type { AdminAccess, MemberTicket, MemberTicketsOptions } from 'nuxt-backend/access'
 import { setupAccess } from '#hub/access'
-import type { ReferralCodeView, Referrals, ReferralsView } from '../../src/convex/billing/referrals/index'
+import type { ReferralCode, Referrals, ReferralsView } from '#hub/referrals'
 import { formatAuthSecret } from '../../src/convex/core/secrets'
 import { inviteHash, memberTicketToken } from '../../src/convex/access/tickets'
 
@@ -50,7 +51,7 @@ function memberApp(options: Pick<MemberTicketsOptions, 'chain'> = {}, referralPr
     args: { email: v.string(), userId: v.string() },
     handler: async (ctx, input) => access.gate.attach(ctx, input),
   })
-  return defineBackendTestApp(defineSchema({}), {
+  return backendTest(defineSchema({}), {
     './_generated/api.js': () => Promise.resolve({}),
     './access.js': () => Promise.resolve({ ...access.api, ...memberTickets.api, admission, redeem, attach }),
     './audit.js': () => Promise.resolve(audit.api),
@@ -63,14 +64,14 @@ type App = ReturnType<typeof testApp>
 const getMemberTicket = makeFunctionReference<'query', Record<string, never>, MemberTicket | null>('access:getMemberTicket')
 const issueMemberTicket = makeFunctionReference<'mutation', Record<string, never>, MemberTicket>('access:issueMemberTicket')
 const setAccessPhase = makeFunctionReference<'mutation', { phase: string }, null>('access:setAccessPhase')
-const getAccessConsole = makeFunctionReference<'query', Record<string, never>, AccessConsole | null>('access:getAccessConsole')
+const getAdminAccess = makeFunctionReference<'query', Record<string, never>, AdminAccess | null>('access:getAdminAccess')
 const revokeInvite = makeFunctionReference<'mutation', { id: string }, null>('access:revokeInvite')
 const checkInvite = makeFunctionReference<'mutation', { code: string }, { status: string }>('access:checkInvite')
 const admissionRef = makeFunctionReference<'query', { email: string, code?: string }, { phase: string, ticket: string | null, invite: string | null }>('access:admission')
 const redeemRef = makeFunctionReference<'mutation', { email: string, code?: string, ticket: string }, { ticket: string, label?: string } | { refused: string }>('access:redeem')
 const attachRef = makeFunctionReference<'mutation', { email: string, userId: string }, { ticket: string, label?: string } | null>('access:attach')
 const listActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<{ type: string, data: Record<string, unknown> }> } | null>('audit:listActivity')
-const getReferralCode = makeFunctionReference<'mutation', Record<string, never>, ReferralCodeView>('referrals:getReferralCode')
+const ensureReferralCode = makeFunctionReference<'mutation', Record<string, never>, ReferralCode>('referrals:ensureReferralCode')
 const getReferrals = makeFunctionReference<'query', Record<string, never>, ReferralsView | null>('referrals:getReferrals')
 const claimReferral = makeFunctionReference<'mutation', { code: string }, { claimed: boolean, reason?: string }>('referrals:claimReferral')
 const ticketOf = components.backend.access.ticketOf as unknown as FunctionReference<'query', 'public', { userId: string }, { kind: string, label?: string } | null>
@@ -198,7 +199,7 @@ describe('a member\'s ticket', () => {
     expect(await ada.query(getMemberTicket, {})).toEqual(again)
     // Still one ticket: no second one beside the first.
     const admin = await asUser(t, { role: 'admin' })
-    expect((await admin.query(getAccessConsole, {}))!.memberTickets).toHaveLength(1)
+    expect((await admin.query(getAdminAccess, {}))!.memberTickets).toHaveLength(1)
   })
 
   test('is open once the app is public, and off while the app\'s switch is', async () => {
@@ -254,7 +255,7 @@ describe('a member\'s ticket', () => {
     const ada = await asUser(t, { email: 'ada@panels.example' })
     const issued = await ada.mutation(issueMemberTicket, {})
     const admin = await asUser(t, { role: 'admin' })
-    const view = (await admin.query(getAccessConsole, {}))!
+    const view = (await admin.query(getAdminAccess, {}))!
     expect(view.invites).toEqual([])
     expect(view.memberTickets).toEqual([{ id: expect.any(String), holder: ada.userId, email: 'ada@panels.example', maxUses: 3, uses: 0, status: 'valid', expiresAt: issued.state === 'issued' ? issued.expiresAt : 0, createdAt: expect.any(Number) }])
     expect(JSON.stringify(view)).not.toContain(tokenOf(issued))
@@ -265,13 +266,13 @@ describe('a member\'s ticket', () => {
     const ada = await asUser(t, { email: 'ada@panels.example' })
     const token = tokenOf(await ada.mutation(issueMemberTicket, {}))
     const admin = await asUser(t, { role: 'admin' })
-    const [row] = (await admin.query(getAccessConsole, {}))!.memberTickets
+    const [row] = (await admin.query(getAdminAccess, {}))!.memberTickets
     await admin.mutation(revokeInvite, { id: row!.id })
     expect(await t.mutation(checkInvite, { code: token })).toEqual({ status: 'revoked' })
     expect(await ada.query(getMemberTicket, {})).toEqual({ state: 'off' })
     // Asking again is no fresh start.
     expect(await ada.mutation(issueMemberTicket, {})).toEqual({ state: 'off' })
-    expect((await admin.query(getAccessConsole, {}))!.memberTickets).toEqual([expect.objectContaining({ status: 'revoked' })])
+    expect((await admin.query(getAdminAccess, {}))!.memberTickets).toEqual([expect.objectContaining({ status: 'revoked' })])
     vi.setSystemTime(Date.now() + 61 * DAY)
     expect(await ada.query(getMemberTicket, {})).toEqual({ state: 'none', uses: 3 })
   })
@@ -312,7 +313,7 @@ describe('a member\'s ticket', () => {
     const { friend } = await signUp(referring, 'friend@example.org', token)
     expect(await ada.query(getReferrals, {})).toMatchObject({ claimed: 1 })
     // Another code put on the link (`?ref=`) or claimed after takes nothing from the member.
-    const theirs = (await mallory.mutation(getReferralCode, {})).code
+    const theirs = (await mallory.mutation(ensureReferralCode, {})).code
     expect(await friend.mutation(claimReferral, { code: theirs })).toEqual({ claimed: false, reason: 'already_claimed' })
     expect(await mallory.query(getReferrals, {})).toMatchObject({ claimed: 0 })
     // The claim's own checks hold: an address that is the member's own claims nothing, and still signs up.
@@ -326,7 +327,7 @@ describe('a member\'s ticket', () => {
     const { friend } = await signUp(t, 'friend@example.org', tokenOf(await ada.mutation(issueMemberTicket, {})))
     expect(await ada.query(getReferrals, {})).toMatchObject({ claimed: 0 })
     // Not claimed, so the friend may still claim a referral of their choosing.
-    const theirs = (await (await asUser(t, { email: 'grace@panels.example' })).mutation(getReferralCode, {})).code
+    const theirs = (await (await asUser(t, { email: 'grace@panels.example' })).mutation(ensureReferralCode, {})).code
     expect(await friend.mutation(claimReferral, { code: theirs })).toEqual({ claimed: true })
 
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -353,7 +354,7 @@ describe('a member\'s ticket', () => {
 
   test('admits nobody through an app that declares no program', async () => {
     const access = setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit })
-    const without = defineBackendTestApp(defineSchema({}), {
+    const without = backendTest(defineSchema({}), {
       './_generated/api.js': () => Promise.resolve({}),
       './access.js': () => Promise.resolve({ ...access.api }),
       './audit.js': () => Promise.resolve(audit.api),

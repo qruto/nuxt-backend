@@ -709,14 +709,6 @@
         {
           "name": "defineCatalog",
           "to": "/docs/reference/api/billing"
-        },
-        {
-          "name": "setupBilling",
-          "to": "/docs/reference/api/billing"
-        },
-        {
-          "name": "setupReferrals",
-          "to": "/docs/reference/api/billing"
         }
       ]
     },
@@ -1753,9 +1745,9 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "12 in all",
+          "name": "10 in all",
           "to": "/docs/reference/backend",
-          "label": "12 setup helpers in all"
+          "label": "10 setup helpers in all"
         }
       ]
     },

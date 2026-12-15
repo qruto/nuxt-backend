@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { makeFunctionReference, type FunctionReference } from 'convex/server'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import schema from '../../templates/panels/backend/schema'
 import { catalogItem } from '../helpers/catalog-item'
 
@@ -23,7 +23,7 @@ vi.stubEnv('SITE_URL', 'http://localhost:3000')
 vi.stubEnv('AUTH_SECRET', 'panels-commerce-secret-0123456789abcdefghijkl')
 
 const modules = import.meta.glob(['../../templates/panels/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts', '!**/*.test.ts'])
-const testApp = defineBackendTestApp(schema, { ...modules, [`${PANELS}_generated/api.js`]: () => Promise.resolve({}) })
+const testApp = backendTest(schema, { ...modules, [`${PANELS}_generated/api.js`]: () => Promise.resolve({}) })
 
 const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeFunctionReference<Kind>(path) as FunctionReference<Kind, 'public'>
 const checkouts: URLSearchParams[] = []

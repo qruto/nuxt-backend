@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import { BILLING_CAPABILITIES, type BillingCatalog, type BillingEntityCtx, setupBilling, type SpendReservation } from 'nuxt-backend/billing'
+import { BILLING_CAPABILITIES, type Catalog, type Reservation } from 'nuxt-backend/billing'
+import type { BillingEntityCtx } from '../../src/convex/billing/types/setup'
+import { setupBilling } from '#hub/billing'
 import { setupEmail } from '#hub/email'
 import { backendError, getBackendError } from '#hub/errors'
 import { RECENT_SIGN_IN_TTL } from 'nuxt-backend/auth'
@@ -33,7 +35,7 @@ const components = { backend: refAt([]) } as never
 const calls = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map(([ref, args]) => [String(ref), args] as const)
 const called = (fn: ReturnType<typeof vi.fn>, name: string) => calls(fn).filter(([ref]) => ref === name).map(([, args]) => args)
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   currency: 'usd',
   meters: { credits: {} },
   plans: { pro: { name: 'Pro', prices: { month: 1200 }, credits: { meter: 'credits', units: 400 }, features: ['priority_queue'] } },
@@ -266,7 +268,7 @@ describe('spendCredits', () => {
 
   it('settles above the estimate at the estimate: a second, unguarded debit never happens', async () => {
     const ctx = makeCtx()
-    const reservation: SpendReservation = { entityId: 'u1', externalId: 'cap-1', reserved: true, meterId: 'm1', value: 3 }
+    const reservation: Reservation = { entityId: 'u1', externalId: 'cap-1', reserved: true, meterId: 'm1', value: 3 }
     await billing.settleSpend(ctx as never, reservation, { name: 'credits', finalAmount: 9 })
     expect(called(ctx.runMutation, 'billing.finalize')).toEqual([{ userId: 'u1', externalId: 'cap-1', finalAmount: 3 }])
     expect(called(ctx.runMutation, 'billing.debit')).toEqual([])
@@ -378,7 +380,7 @@ describe('credit amounts are finite and above zero', () => {
   // function, or from a bug — so settling checks it before closing on it.
   it.each(invalid)('settleSpend refuses a forged reservation whose value is %s', async (_label, value) => {
     const ctx = makeCtx()
-    const forged: SpendReservation = { entityId: 'u1', externalId: 'forged', reserved: true, meterId: 'm1', value }
+    const forged: Reservation = { entityId: 'u1', externalId: 'forged', reserved: true, meterId: 'm1', value }
 
     await expect(billing.settleSpend(ctx as never, forged, { name: 'credits' }))
       .rejects.toThrow(/settleSpend: the reservation's `value` must be a finite number above zero/)
@@ -391,7 +393,7 @@ describe('credit amounts are finite and above zero', () => {
     ['infinite', Number.POSITIVE_INFINITY],
   ])('settleSpend refuses a %s finalAmount', async (_label, finalAmount) => {
     const ctx = makeCtx()
-    const reservation: SpendReservation = { entityId: 'u1', externalId: 'r1', reserved: true, meterId: 'm1', value: 10 }
+    const reservation: Reservation = { entityId: 'u1', externalId: 'r1', reserved: true, meterId: 'm1', value: 10 }
 
     await expect(billing.settleSpend(ctx as never, reservation, { name: 'credits', finalAmount }))
       .rejects.toThrow(/settleSpend: `finalAmount` must be a finite number of zero or more/)
@@ -400,7 +402,7 @@ describe('credit amounts are finite and above zero', () => {
 
   it('settleSpend at a final amount of zero records nothing and hands the whole reservation back', async () => {
     const ctx = makeCtx()
-    const reservation: SpendReservation = { entityId: 'u1', externalId: 'free', reserved: true, meterId: 'm1', value: 10 }
+    const reservation: Reservation = { entityId: 'u1', externalId: 'free', reserved: true, meterId: 'm1', value: 10 }
 
     await billing.settleSpend(ctx as never, reservation, { name: 'credits', finalAmount: 0 })
 
@@ -421,16 +423,16 @@ describe('credit amounts are finite and above zero', () => {
   })
 })
 
-// `email` is required by type, but an import cycle through email.ts can still
+// `email` is required by type, but a caller outside `defineBackend` can still
 // hand it over undefined — which, unchecked, fails only when a gift is paid.
-describe('setupBilling checks its email at runtime', () => {
+describe('billing checks its email at runtime', () => {
   it.each([
     ['missing', undefined],
     ['not an email instance', {}],
     ['one whose sendTemplate is not a function', { sendTemplate: 'nope' }],
-  ])('throws at setup when `email` is %s, naming the import cycle', (_label, value) => {
+  ])('throws at setup when `email` is %s, naming defineBackend', (_label, value) => {
     expect(() => setupBilling(components, { ...(config as object), email: value } as never))
-      .toThrow(/`email` is not a setupEmail instance[\s\S]*import cycle runs through email\.ts/)
+      .toThrow(/was given none\. Build billing with `defineBackend\(\{ billing \}\)`/)
   })
 
   it('takes the app’s setupEmail instance', () => {
@@ -704,7 +706,7 @@ describe('billing entity resolution (billTo)', () => {
     const instance = setup({ resolveEntity: vi.fn(async () => null) })
     const refusal = handlerOf(instance.api.createCheckout)(identityCtx({ subject: 'u1' }), checkoutArgs)
     await expect(refusal).rejects.toMatchObject({ data: { code: 'no_workspace' } })
-    await expect(refusal).rejects.toThrow('[nuxt-backend] Billing found no billing entity for this caller: setupBilling\'s resolveEntity returned null.')
+    await expect(refusal).rejects.toThrow('[nuxt-backend] Billing found no billing entity for this caller: `billing.resolveEntity` returned null.')
     expect(polar).toEqual([])
   })
 })

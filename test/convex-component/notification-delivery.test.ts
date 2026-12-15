@@ -2,17 +2,18 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupAudit } from '#hub/audit'
-import type { NotificationEmailData, NotificationKindChoice } from 'nuxt-backend/email'
+import type { NotificationKindChoice } from 'nuxt-backend/email'
+import type { NotificationEmailData } from '../../src/convex/email/templates'
 import { setupEmail } from '#hub/email'
 import { setupNotifications } from '#hub/notifications'
 import { base64urlEncode, generatePushKeys } from '../../src/convex/email/notifications/web-push'
 
 // Email and push notifications end to end: the event is recorded, the
 // component writes the inbox row and only enqueues the email and the push
-// (the app's deliverNotification, by its handle), which reads the person's
+// (the app's runDelivery, by its handle), which reads the person's
 // address and language, words the notification in the app's messages, and
 // sends under the person's channel choices, the weekly cap and the quiet
 // hours, which a transactional kind skips.
@@ -75,7 +76,7 @@ const gift = mutationGeneric({
   handler: async ctx => ctx.runMutation(components.backend.gifts.create, { recipientEmail: 'grace@example.com', purchaserUserId: 'u1', productIds: ['p'] }),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve({ record, gift }),
   './notifications.js': () => Promise.resolve({ ...notifications.api }),
@@ -280,7 +281,7 @@ describe('the person\'s channel choices', () => {
 
   test('list only the kinds an app says it sends, with its own, and take a choice of no other', async () => {
     const own = setupNotifications(components as never, { kinds: ['auth.passkey_added', 'billing.order_paid', 'gift.claimed'], notify: { 'app.strip_shared': { channels: ['app'] } } })
-    const app = defineBackendTestApp(defineSchema({}), {
+    const app = backendTest(defineSchema({}), {
       './_generated/api.js': () => Promise.resolve({}),
       './notifications.js': () => Promise.resolve({ ...own.api }),
     })()

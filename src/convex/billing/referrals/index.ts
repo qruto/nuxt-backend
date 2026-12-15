@@ -9,8 +9,8 @@ import { signInRefusal } from '../../core/policy.js'
 import { BILLING_REWARDS, type BillingRewards, type RewardRecipient } from '../rewards.js'
 import { vClaimOutcome, vReferralCodeView, vReferralConsole, vReferralPreview, vReferralsView } from '../validators.js'
 
-// The referral program: what `backend/referrals.ts` builds with
-// `setupReferrals`. The rows, the caps and the state of every referral live in
+// The referral program: what the `referrals` key of `defineBackend`
+// builds. The rows, the caps and the state of every referral live in
 // the `backend` component (`components/backend/referrals.ts`); the rewards are
 // the billing provider's, granted through the billing instance this is given
 // (a discount at checkout, a pack claimed at no cost, a moved renewal date, a
@@ -27,7 +27,7 @@ export interface ReferralRefs {
   setSharing: FunctionReference<'mutation', 'internal', { userId: Id, share: boolean }, null>
   preview: FunctionReference<'query', 'internal', { code: string }, { inviter: string | null } | null>
   claim: FunctionReference<'mutation', 'internal', { code: string, userId: Id, terms: StoredTerms }, { claimed: true, id: Id, referrerId: Id } | { claimed: false, reason: ClaimRefusal }>
-  mine: FunctionReference<'query', 'internal', { userId: Id }, { claimed: number, held: number, rewarded: number, referrals: ReferralEntry[] }>
+  mine: FunctionReference<'query', 'internal', { userId: Id }, { claimed: number, held: number, rewarded: number, referrals: Referral[] }>
   consoleRows: FunctionReference<'query', 'internal', { referrerId?: Id }, ReferralConsoleRows>
   resolveFlag: FunctionReference<'mutation', 'internal', { id: Id, resolution: 'release' | 'void' }, boolean>
   registerSweep: FunctionReference<'mutation', 'internal', { wake: string }, null>
@@ -41,7 +41,7 @@ export interface ReferralRefs {
   voidReferral: FunctionReference<'mutation', 'internal', { id: Id, reason: 'refunded' | 'administrator' | 'account_erased' }, boolean>
 }
 
-/** The components `setupReferrals` is given: the app's generated `components`. */
+/** The components the program is built from: the app's generated `components`. */
 export interface ReferralComponents {
   backend: { referrals: ReferralRefs }
 }
@@ -58,7 +58,7 @@ export interface StoredTerms {
 export type ClaimRefusal = 'invalid' | 'own_code' | 'already_claimed' | 'too_late' | 'self_referral'
 
 /** One referral as its referrer reads it: a state and a time, never who the other person is. */
-export interface ReferralEntry {
+export interface Referral {
   id: string
   state: ReferralState
   claimedAt: number
@@ -101,8 +101,8 @@ export interface ReferralConsoleRows {
 }
 
 /** The referrals view of the admin console. */
-export interface ReferralConsole extends ReferralConsoleRows {
-  /** The program's terms, as `setupReferrals` was given them. */
+export interface AdminReferrals extends ReferralConsoleRows {
+  /** The program's terms, as the `referrals` key of `defineBackend` was given them. */
   program: ReferralProgram
 }
 
@@ -126,7 +126,7 @@ export interface ReferralProgram {
 }
 
 /** A person's own code and the program it belongs to. */
-export interface ReferralCodeView {
+export interface ReferralCode {
   /** The code, `/r/<code>` or `?ref=<code>`. */
   code: string
   /** Whether the share pages the person's rows have carry the code. */
@@ -139,7 +139,7 @@ export interface ReferralsView {
   claimed: number
   held: number
   rewarded: number
-  referrals: ReferralEntry[]
+  referrals: Referral[]
 }
 
 /** What a visitor reads on the page a referral link opens. */
@@ -149,10 +149,10 @@ export interface ReferralPreview {
   program: ReferralProgram
 }
 
-/** The public functions `backend/referrals.ts` re-exports. */
+/** The program's functions, which deploy from `backend/backend.ts`. */
 export interface ReferralsApi {
   /** The signed-in person's code, made on the first call, and the program it belongs to. */
-  getReferralCode: RegisteredMutation<'public', Record<string, never>, Promise<ReferralCodeView>>
+  ensureReferralCode: RegisteredMutation<'public', Record<string, never>, Promise<ReferralCode>>
   /** The signed-in person's referrals: counts, and each one's state. `null` when signed out. */
   getReferrals: RegisteredQuery<'public', Record<string, never>, Promise<ReferralsView | null>>
   /**
@@ -170,16 +170,16 @@ export interface ReferralsApi {
   /** Choose whether share pages carry the signed-in person's code. */
   setReferralSharing: RegisteredMutation<'public', { share: boolean }, Promise<null>>
   /** The admin console's referrals view. `null` for anyone who is not an administrator now. */
-  getAdminReferrals: RegisteredQuery<'public', { referrerId?: string }, Promise<ReferralConsole>>
+  getAdminReferrals: RegisteredQuery<'public', { referrerId?: string }, Promise<AdminReferrals>>
   /** Release or void a flagged referral's reward. An administrator's, in person, with a recent sign-in. */
   resolveReferral: RegisteredMutation<'public', { id: string, resolution: 'release' | 'void' }, Promise<{ resolved: boolean }>>
   /** The sweep that rewards what is due; woken by the component's cron. Internal. */
   runReferralSweep: RegisteredAction<'internal', { op?: 'sweep' | 'register', referralId?: string }, Promise<null>>
 }
 
-/** What `setupReferrals` takes. */
+/** What the program is built from: the `referrals` key's options, and the billing instance. */
 export interface SetupReferralsOptions {
-  /** The app's `setupBilling` instance: it grants the rewards and reports the payments and refunds. */
+  /** The backend's billing: it grants the rewards and reports the payments and refunds. */
   billing: BillingDomain
   /** What each side gets. With none, the program still attributes sign-ups. */
   rewards?: ReferralRewards
@@ -189,9 +189,9 @@ export interface SetupReferralsOptions {
   caps?: ReferralCaps
 }
 
-/** The app's referral program, from {@link setupReferrals}. */
+/** The app's referral program, as `backend.referrals`. */
 export interface Referrals {
-  /** The public functions `backend/referrals.ts` re-exports. */
+  /** The program's functions, which deploy from `backend/backend.ts`. */
   api: ReferralsApi
   /**
    * A person's code, for a page that carries it (a share page's badge).
@@ -223,17 +223,17 @@ const SWEEP_PASSES = 20
 /** How long a referral whose grant failed waits before the sweep takes it up again: the sweep's own hour. */
 const RETRY_AFTER_MS = 60 * 60 * 1000
 
-/** What the app asks of the billing instance, found where `setupBilling` registered it. */
+/** What the program asks of the billing instance, found where billing registered it. */
 function rewardsOf(billing: BillingDomain | undefined): BillingRewards {
   const found = billing ? BILLING_REWARDS.get(billing) : undefined
   if (!found) {
-    throw new TypeError('[nuxt-backend] setupReferrals: `billing` is not a setupBilling instance. Pass the app\'s, from billing.ts: `setupReferrals(components, { billing })`.')
+    throw new TypeError('[nuxt-backend] referrals: the program is paid through the backend\'s own billing, and was given none. Build both with `defineBackend({ billing, referrals })` in backend/backend.ts.')
   }
   return found
 }
 
 /**
- * Set the referral program up in its own backend file (`backend/referrals.ts`).
+ * The `referrals` key of `defineBackend`: the referral program.
  * Each person gets a code of their own, made the first time they ask. A
  * visitor who signs up through it claims the referral; the person's first
  * paid order, on the billing entity they pay for, starts the hold, and a
@@ -244,19 +244,15 @@ function rewardsOf(billing: BillingDomain | undefined): BillingRewards {
  *
  * @example
  * ```ts
- * import { setupReferrals } from 'nuxt-backend/billing'
- * import { DAY } from 'nuxt-backend/rate-limit'
- * import { components } from './_generated/api'
- * import { billing } from './billing'
- *
- * export const referrals = setupReferrals(components, {
- *   billing,
- *   rewards: { referred: { discount: 'friend' }, referrer: { pack: 'credits100' } },
- *   hold: 30 * DAY,
- *   caps: { perReferrer: 20, perMonth: 500 },
+ * // backend/backend.ts
+ * export const backend = defineBackend({
+ *   billing: { catalog, products },
+ *   referrals: {
+ *     rewards: { referred: { discount: 'friend' }, referrer: { pack: 'credits100' } },
+ *     hold: 30 * DAY,
+ *     caps: { perReferrer: 20, perMonth: 500 },
+ *   },
  * })
- *
- * export const { getReferralCode, getReferrals, claimReferral } = referrals.api
  * ```
  */
 export function setupReferrals(components: ReferralComponents, options: SetupReferralsOptions): Referrals {
@@ -264,7 +260,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   const terms = checkedReferralTerms(options)
   // Refused here, not at the first grant: the sweep would fail on it every hour, holding cap slots it never uses.
   if (terms.rewards.referrer && rewards.customEntity) {
-    throw new TypeError('[nuxt-backend] setupReferrals: rewards.referrer goes to the referrer\'s own billing entity, which setupBilling\'s `resolveEntity` hides from the program. Drop `resolveEntity` from setupBilling, or `rewards.referrer` from setupReferrals and grant the referrer\'s reward in your own code.')
+    throw new TypeError('[nuxt-backend] referrals.rewards.referrer goes to the referrer\'s own billing entity, which `billing.resolveEntity` hides from the program. Drop one of the two from defineBackend in backend/backend.ts; without `referrals.rewards.referrer`, grant the referrer\'s reward in your own code.')
   }
   const refs = components.backend.referrals
   const sweepReference = makeFunctionReference<'action'>(RUN_REFERRAL_SWEEP_FUNCTION) as unknown as FunctionReference<'action', 'internal', { op?: 'sweep', referralId?: string }>
@@ -279,7 +275,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
       await keepSweep(ctx)
     }
     catch (error) {
-      logBackend('warn', 'referrals.sweep_unregistered', 'The referral sweep could not be registered: export `runReferralSweep` from backend/referrals.ts (`export const { …, runReferralSweep } = referrals.api`), or no reward is granted when a hold ends.', error)
+      logBackend('warn', 'referrals.sweep_unregistered', 'The referral sweep could not be registered: backend/backend.ts must export it (`export * from \'nuxt-backend/api\'`), or no reward is granted when a hold ends.', error)
     }
   }
 
@@ -339,12 +335,12 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
 
   const { fn } = rewards
 
-  const getReferralCode = fn.mutation('getReferralCode', {
+  const ensureReferralCode = fn.mutation('ensureReferralCode', {
     policy: { access: 'user', sensitive: true },
     args: NO_ARGS,
     returns: vReferralCodeView,
-    handler: async (ctx): Promise<ReferralCodeView> => {
-      const me = await rewards.caller(ctx, 'getReferralCode', { impersonation: 'refused' })
+    handler: async (ctx): Promise<ReferralCode> => {
+      const me = await rewards.caller(ctx, 'ensureReferralCode', { impersonation: 'refused' })
       const { code, sharePages } = await ctx.runMutation(refs.codeFor, { userId: me.userId })
       await registerSweep(ctx)
       return { code, sharePages, program: await programOf(ctx) }
@@ -415,7 +411,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     policy: { access: 'admin' },
     args: { referrerId: v.optional(v.string()) },
     returns: vReferralConsole,
-    handler: async (ctx, { referrerId }): Promise<ReferralConsole> => {
+    handler: async (ctx, { referrerId }): Promise<AdminReferrals> => {
       return { ...await ctx.runQuery(refs.consoleRows, referrerId ? { referrerId } : {}), program: await programOf(ctx) }
     },
   })
@@ -533,7 +529,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   })
 
   return {
-    api: { getReferralCode, getReferrals, claimReferral, getReferralPreview, setReferralSharing, getAdminReferrals, resolveReferral, runReferralSweep },
+    api: { ensureReferralCode, getReferrals, claimReferral, getReferralPreview, setReferralSharing, getAdminReferrals, resolveReferral, runReferralSweep },
     codeFor: async (ctx, userId) => {
       const found = ctx.runMutation ? await ctx.runMutation(refs.codeFor, { userId }) : await ctx.runQuery(refs.peekCode, { userId })
       return found?.sharePages ? found.code : null

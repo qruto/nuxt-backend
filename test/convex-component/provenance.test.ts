@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { generateImage, generateText } from 'ai'
-import backendTest, { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { defineJobQueue } from 'nuxt-backend/ai'
@@ -155,7 +155,7 @@ const unprovenanced = plain.meteredAction({
   handler: async ctx => ctx.storeImage(PNG),
 })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './jobs.js': () => Promise.resolve(jobs.api),
   './strips.js': () => Promise.resolve({ render, illustrate, drawImage, paid, seed, drawPanel, create, savePanel, get, provenanceOf, cover, unprovenanced, addPhoto, fileUrl }),
@@ -182,7 +182,7 @@ const backend = (componentsGeneric() as unknown as { backend: Record<string, Rec
 /** The app under test, with the component's test-only module beside its own. */
 function appUnderTest(): App {
   const t = testApp()
-  t.registerComponent('backend', backendTest.schema, { ...backendTest.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
+  t.registerComponent('backend', componentKit.schema, { ...componentKit.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
   return t
 }
 

@@ -1,6 +1,6 @@
 import { backendError } from '../core/errors.js'
 import type { CatalogInterval } from './catalog.js'
-import type { BillingCatalogIds, PlanChange, Subscription } from './types/records.js'
+import type { CatalogIds, PlanChange, Subscription } from './types/records.js'
 import type { BillingSubscription } from './reads.js'
 
 // A provider's product ids and the catalog's keys, both ways: what the
@@ -8,7 +8,7 @@ import type { BillingSubscription } from './reads.js'
 // is the id.
 
 /** A product's catalog plan and the interval it prices, `null` for one the catalog does not name. */
-export function planOfProduct(ids: BillingCatalogIds | undefined, productId: string): { plan: string, interval: CatalogInterval } | null {
+export function planOfProduct(ids: CatalogIds | undefined, productId: string): { plan: string, interval: CatalogInterval } | null {
   for (const [plan, prices] of Object.entries(ids?.plans ?? {})) {
     for (const [interval, id] of Object.entries(prices ?? {})) if (id === productId) return { plan, interval: interval as CatalogInterval }
   }
@@ -31,7 +31,7 @@ export function noCatalog() {
   return backendError(
     'not_ready',
     { reason: 'no_catalog' },
-    '[nuxt-backend] Billing has no catalog to sell yet — declare plans and packs in billing.catalog.ts and run `npx nuxt-backend billing sync` (or pass setupBilling\'s `products`).',
+    '[nuxt-backend] Billing has no catalog to sell yet — declare plans and packs in billing.catalog.ts and run `npx nuxt-backend billing sync` (or pass `billing.products` to defineBackend).',
   )
 }
 
@@ -51,12 +51,12 @@ export function outsideCatalog(field: string) {
  * does not sell here: the free plan (`free_plan`) and a retired one
  * (`retired`) included.
  */
-export function productOfItem(ids: BillingCatalogIds | undefined, item: CatalogItem): string {
+export function productOfItem(ids: CatalogIds | undefined, item: CatalogItem): string {
   if (Object.keys(ids?.products ?? {}).length === 0) throw noCatalog()
   return item.pack === undefined ? planProduct(ids, item.plan, item.interval) : packProduct(ids, item.pack, item.plan)
 }
 
-function packProduct(ids: BillingCatalogIds | undefined, pack: string, plan: string | undefined): string {
+function packProduct(ids: CatalogIds | undefined, pack: string, plan: string | undefined): string {
   const id = plan === undefined && ids?.packs?.includes(pack) ? ids.products?.[pack] : undefined
   if (!id) throw outsideCatalog('pack')
   return id
@@ -70,12 +70,12 @@ function priceOf(prices: Partial<Record<CatalogInterval, string>>, interval: Cat
 }
 
 /** Refuse a plan nobody checks out or switches to: the free plan, which everyone is on, and a retired one. */
-function refuseUnsold(ids: BillingCatalogIds | undefined, plan: string): void {
+function refuseUnsold(ids: CatalogIds | undefined, plan: string): void {
   if (plan === ids?.free) throw backendError('invalid_input', { field: 'plan', reason: 'free_plan' }, '[nuxt-backend] Billing: `plan` names the free plan — every billing account is on it already and returns to it when a paid plan ends; nobody checks it out or switches to it.')
   if (ids?.retired?.includes(plan)) throw backendError('invalid_input', { field: 'plan', reason: 'retired' }, '[nuxt-backend] Billing: `plan` names a retired plan — its subscribers keep it, but nobody new checks out or switches to it.')
 }
 
-function planProduct(ids: BillingCatalogIds | undefined, plan: string | undefined, interval: CatalogInterval | undefined): string {
+function planProduct(ids: CatalogIds | undefined, plan: string | undefined, interval: CatalogInterval | undefined): string {
   if (plan !== undefined) refuseUnsold(ids, plan)
   const prices = plan === undefined ? undefined : ids?.plans?.[plan]
   if (!prices) throw outsideCatalog('plan')
@@ -91,7 +91,7 @@ export interface HeldSubscription extends Pick<BillingSubscription, 'id' | 'prod
 }
 
 /** A held subscription in the package's own words: its plan by catalog key. */
-export function subscriptionOf(ids: BillingCatalogIds | undefined, row: HeldSubscription): Subscription {
+export function subscriptionOf(ids: CatalogIds | undefined, row: HeldSubscription): Subscription {
   const key = planOfProduct(ids, row.productId)
   const change = row.pendingChange ? planOfProduct(ids, row.pendingChange.productId) : null
   const pendingChange: PlanChange | null = row.pendingChange

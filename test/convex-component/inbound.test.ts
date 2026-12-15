@@ -5,14 +5,14 @@ import resendComponent from '@convex-dev/resend/test'
 import { Webhook } from 'standardwebhooks'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import component, { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import component, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api, internal } from '#hub/component-api'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import type { InboundMessage } from 'nuxt-backend/email'
 import { setupEmail } from '#hub/email'
-import type { InboxConsole } from '../../src/convex/email/inbound/index'
+import type { AdminInbox } from '../../src/convex/email/inbound/index'
 import { contactEmail, INBOUND_RETENTION_MS } from '../../src/convex/email/inbound/rules'
 import { deploymentAudience, signProof } from '../../src/convex/core/proof'
 import { setupRateLimiter } from '#hub/rate-limit'
@@ -73,7 +73,7 @@ const deliver = actionGeneric({
 })
 const syncRef = makeFunctionReference<'action', { dryRun?: boolean }, any>('email:syncInbound')
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api, makeAddress, deliver }),
   './copy.js': () => Promise.resolve({ ...copyOnly.api }),
@@ -90,7 +90,7 @@ const submitTestCopy = makeFunctionReference<'action', { name?: string, email?: 
 const submitSandbox = makeFunctionReference<'action', { name?: string, email?: string, message: string }, { sent: true }>('sandbox:submitContactMessage')
 const submitBare = makeFunctionReference<'action', { name?: string, email?: string, message: string }, { sent: true }>('bare:submitContactMessage')
 const submitStrict = makeFunctionReference<'action', { name?: string, email?: string, message: string }, { sent: true }>('strict:submitContactMessage')
-const inboxOf = makeFunctionReference<'query', Record<string, never>, InboxConsole>('email:getInboxConsole')
+const inboxOf = makeFunctionReference<'query', Record<string, never>, AdminInbox>('email:getAdminInbox')
 const replyTo = makeFunctionReference<'action', { kind: 'contact' | 'inbound', id: string, text: string }, null>('email:replyToInbox')
 const addressOf = makeFunctionReference<'mutation', { userId: string, thread: string }, string>('email:makeAddress')
 const webhook = makeFunctionReference<'action', { body: string, headers: Record<string, string> }, { status: number }>('email:deliver')

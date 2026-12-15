@@ -1,4 +1,4 @@
-import type { EmailMessage, EmailRenderContext, WaitlistFriendJoinedEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { linkBlocks } from '../helpers.js'
 
 /**
@@ -7,7 +7,7 @@ import { linkBlocks } from '../helpers.js'
  * `count` (the friends), `days` and `weeks` (the credit they earned), so an
  * app can say it in its own unit.
  */
-export function waitlistFriendJoined({ email, statusUrl, friends, days }: WaitlistFriendJoinedEmailData, context: EmailRenderContext): EmailMessage {
+export function waitlistFriendJoined({ email, statusUrl, friends, days }: EmailData<'waitlistFriendJoined'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const params = { count: friends, days, weeks: Math.floor(days / 7) }
   const intro = t('email.waitlistFriendJoined.intro', params)

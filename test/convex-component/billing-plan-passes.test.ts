@@ -4,11 +4,11 @@ import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionRe
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { addMonths } from '../../src/convex/billing/passes'
-import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { seedLegacyRow } from '../helpers/billing-records'
 import type { CustomerRecord, OrderRecord, SubscriptionRecord } from '../fixtures/polar-fake/state'
@@ -42,14 +42,14 @@ const { CATALOG, TRIAL, NO_FREE } = vi.hoisted(() => {
     },
     packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
     features: { priority: { description: 'Priority support' } },
-  } satisfies BillingCatalog
+  } satisfies Catalog
   const { free: _free, ...paid } = CATALOG.plans
   return {
     CATALOG,
     // Pro's trial as a reverse trial: every new workspace holds Pro for 14 days.
-    TRIAL: { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans.pro, trial: { pass: true as const } } } } satisfies BillingCatalog,
+    TRIAL: { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans.pro, trial: { pass: true as const } } } } satisfies Catalog,
     // No free plan for a pass to return to.
-    NO_FREE: { ...CATALOG, plans: paid } satisfies BillingCatalog,
+    NO_FREE: { ...CATALOG, plans: paid } satisfies Catalog,
   }
 })
 
@@ -70,8 +70,8 @@ const built = vi.hoisted(() => ({
 // on a catalog whose Pro runs a reverse trial and on one with no free plan
 // (what `trial:` and `noFree:` below run on), and an email that records
 // what it is asked to send.
-vi.mock('#dist/billing', async () => {
-  const source = await import('nuxt-backend/billing')
+vi.mock('#hub/built-billing', async () => {
+  const source = await import('#hub/billing')
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
@@ -83,7 +83,7 @@ vi.mock('#dist/billing', async () => {
     },
   } as unknown as Parameters<typeof source.setupBilling>[1]['email']
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    const make = (catalog: BillingCatalog) => source.setupBilling(components, { ...config, email, catalog })
+    const make = (catalog: Catalog) => source.setupBilling(components, { ...config, email, catalog })
     built.instances = { billing: make(CATALOG), trial: make(TRIAL), noFree: make(NO_FREE) }
     return built.instances.billing as ReturnType<typeof source.setupBilling>
   }
@@ -121,7 +121,7 @@ const instances = async () => {
 }
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   [`${SCAFFOLD}trial.ts`]: async () => ({ startFreePlan: (await instances()).trial.api.startFreePlan }),

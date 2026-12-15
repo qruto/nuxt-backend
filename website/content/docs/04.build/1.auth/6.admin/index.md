@@ -23,20 +23,20 @@ The open built-in tab is the address's `?tab=`. These are built in, ten apart in
 | Users | Every account, searchable by address, and a drawer per account with its role, its ban, its devices, its workspaces and "Impersonate". `?tab=users&user=<id>` opens that account's drawer, which the Reports and Billing tabs link to | `<AdminUsers>` |
 | Workspaces | Every workspace, read-only: its members and open invitations, and "Impersonate" on a member | `<AdminWorkspaces>` |
 | Activity | The whole [activity trail](/docs/build/auth/admin/audit-log) | `<AuditLog scope="all">` |
-| Reports | Content people reported and notices from the `/report` form, intimate-image requests first by their 48-hour deadline (those the app could not place on a thing among them), each author a link to their account, and appeals, once `backend/admin.ts` passes `reports` ([Keep content safe](/docs/build/ai/content-safety#review-reports)) | `getReports`, `decideReport`, `flagCrime`, `decideAppeal` |
+| Reports | Content people reported and notices from the `/report` form, intimate-image requests first by their 48-hour deadline (those the app could not place on a thing among them), each author a link to their account, and appeals, once `backend/admin.ts` passes `reports` ([Keep content safe](/docs/build/ai/content-safety#review-reports)) | `getAdminReports`, `decideReport`, `flagCrime`, `decideAppeal` |
 | Flags | The kill switches, then the app's feature flags, each with its override ([Roll out features and pause services](/docs/ship/operate/flags)) | `useAdminFlags` |
 | Access | The launch phase, invite codes, access links, member tickets and invitations by address, once the app has `backend/access.ts` ([Invite codes and access links](/docs/build/growth/launch/invites)) | `useAdminAccess` |
 | Waitlist | The waiting people, oldest first and filtered, admitted in waves, declined or removed as abuse, with the room a wave has, once the app has `backend/waitlist.ts` ([Run a waitlist](/docs/build/growth/launch/waitlist)) | `useAdminWaitlist` |
 | Announcements | A notice every signed-in person sees until it expires or they dismiss it, and the email that may go with it to the people who opted into a topic or the waitlist's launch-news list: previewed, sent once (now or scheduled) or cancelled, once the app has `backend/email.ts` ([Announce product news](/docs/build/growth/engage/announcements)) | `useAdminAnnouncements` |
-| Inbox | What people sent through the contact form and by email, newest first: replies to a reply address, mail to a workspace's address and the support inbox. An administrator answers a thread of the support inbox from here, in person with a recent sign-in. Shown once `backend/email.ts` re-exports `getInboxConsole` ([Receive email](/docs/build/email/inbound)) | `useAdminInbox` |
+| Inbox | What people sent through the contact form and by email, newest first: replies to a reply address, mail to a workspace's address and the support inbox. An administrator answers a thread of the support inbox from here, in person with a recent sign-in. Shown once `backend/email.ts` re-exports `getAdminInbox` ([Receive email](/docs/build/email/inbound)) | `useAdminInbox` |
 | Referrals | The referral program's totals by state, its hold and caps, the top referrers and the flagged queue, where a reward is released or voided behind a recent sign-in, once the app has `backend/referrals.ts` ([Run a referral program](/docs/build/growth/offers/referrals)) | `useAdminReferrals` |
 | Billing | The billing lifecycle's records, newest first: the save offers the cancel flow made and whether each was taken, the EU withdrawals, whose refund is yours to send, and the renewal consent proofs, all of them or one billing entity's. Read-only. Shown once `backend/billing.ts` re-exports `getAdminBilling` ([Follow subscription law](/docs/ship/compliance/subscriptions#what-an-administrator-sees)) | `getAdminBilling` |
 | Queue | The job queue, once `backend/jobs.ts` defines one: what runs and waits, guest jobs among them, its tiers and models, its jobs and dead letters ([Operate the queue](/docs/build/ai/jobs/operate)) | `getQueue`, `listJobs`, `setQueue` |
-| Costs | What AI cost over the last 7, 30 or 90 days, in total and for the 100 people whose calls cost the most: queued jobs, metered actions, streams, chat replies and knowledge. It reads when it opens, and again on Refresh. Shown once `backend/ai.ts` re-exports `getCosts` from `ai.api` ([AI cost per person](/docs/ship/operate/monitoring#ai-cost-per-person)) | `getCosts` |
-| Analytics | Two views, each shown once the app re-exports its read. Revenue: the billing provider's live metrics, recurring revenue, subscriptions and churn, cancellations per reason, checkouts, usage per meter, and costs and margin (`getAdminRevenue` in `backend/billing.ts`, [Read revenue and usage](/docs/build/growth/measure/revenue)). Growth: the funnel from waitlist to paid, broken down, with each sign-up week's retention (`getFunnel` in `backend/admin.ts`, [Measure growth](/docs/build/growth/measure)). | `getAdminRevenue`, `getFunnel` |
-| Moderation | What the safety classifier flagged, newest first, or only the flags in a category the policy escalates: when, which account, what was checked in your words, the categories, and whether it was blocked. Categories only, never the content. Shown once `backend/ai.ts` re-exports `listModerationFlags` from `ai.api` ([Set a moderation policy](/docs/build/ai/content-safety#set-a-moderation-policy)) | `listModerationFlags` |
-| Webhooks | The delivery log of both providers, newest first, with each delivery's outcome and a **Replay** that asks the provider to send it again, in person with a recent sign-in. Shown once the app has `backend/webhooks.ts` ([Replay a webhook delivery](/docs/ship/operate/replay)) | `getWebhookDeliveries`, `replayWebhookDelivery` |
-| Suppressions | The addresses Resend stopped delivering to, newest first, each lifted through Resend in person with a recent sign-in. Shown once `backend/email.ts` re-exports `getSuppressions` ([Handle suppressed addresses](/docs/build/email/delivery/suppressions#lift-a-suppression)) | `getSuppressions`, `liftSuppression` |
+| Costs | What AI cost over the last 7, 30 or 90 days, in total and for the 100 people whose calls cost the most: queued jobs, metered actions, streams, chat replies and knowledge. It reads when it opens, and again on Refresh. Shown once `backend/ai.ts` re-exports `getAdminCosts` from `ai.api` ([AI cost per person](/docs/ship/operate/monitoring#ai-cost-per-person)) | `getAdminCosts` |
+| Analytics | Two views, each shown once the app re-exports its read. Revenue: the billing provider's live metrics, recurring revenue, subscriptions and churn, cancellations per reason, checkouts, usage per meter, and costs and margin (`getAdminRevenue` in `backend/billing.ts`, [Read revenue and usage](/docs/build/growth/measure/revenue)). Growth: the funnel from waitlist to paid, broken down, with each sign-up week's retention (`getAdminFunnel` in `backend/admin.ts`, [Measure growth](/docs/build/growth/measure)). | `getAdminRevenue`, `getAdminFunnel` |
+| Moderation | What the safety classifier flagged, newest first, or only the flags in a category the policy escalates: when, which account, what was checked in your words, the categories, and whether it was blocked. Categories only, never the content. Shown once `backend/ai.ts` re-exports `listAdminModerationFlags` from `ai.api` ([Set a moderation policy](/docs/build/ai/content-safety#set-a-moderation-policy)) | `listAdminModerationFlags` |
+| Webhooks | The delivery log of both providers, newest first, with each delivery's outcome and a **Replay** that asks the provider to send it again, in person with a recent sign-in. Shown once the app has `backend/webhooks.ts` ([Replay a webhook delivery](/docs/ship/operate/replay)) | `listAdminWebhooks`, `replayWebhook` |
+| Suppressions | The addresses Resend stopped delivering to, newest first, each lifted through Resend in person with a recent sign-in. Shown once `backend/email.ts` re-exports `listAdminSuppressions` ([Handle suppressed addresses](/docs/build/email/delivery/suppressions#lift-a-suppression)) | `listAdminSuppressions`, `liftSuppression` |
 | System | Every capability's state, with why, the env it lacks and its most pressing finding | the app's health endpoint |
 
 The console adds a tab or a view for each feature an administrator runs, once its capability is in use:
@@ -65,7 +65,7 @@ npx convex run functions:setUserRole '{"email":"you@example.com","role":"admin"}
 
 Production takes the same: `npx nuxt-backend doctor --fix --prod`. The new role reaches the person's token at their next refresh, within 15 minutes, and the console's reads check it fresh at once.
 
-On a `sandbox` deployment, such as a public demo, an administrator signs in with passkeys only. Its [dev inbox](/docs/develop/dev-inbox) shows sign-in codes to anyone, so the `admin` tier, the console and Better Auth's own `/admin/*` routes (impersonating, banning, setting a role) refuse an administrator whose account still takes codes, or whose session a code opened, even one opened before the account turned passkey-only (`forbidden`, reason `passkey_only_admin`): the console's reads answer `null`. So do billing's admin reads and refunds, the activity trail's `listAllActivity` and the health detail. During a visit, the administrator's own session is the one checked, and `/admin/stop-impersonating` stays open. Save a passkey, turn on passkey-only sign-in under Security (it signs your other sessions out), then sign in again with the passkey ([What a demo refuses](/docs/ship/deploy/staging#what-a-demo-refuses)).
+On a `sandbox` deployment, such as a public demo, an administrator signs in with passkeys only. Its [dev inbox](/docs/develop/dev-inbox) shows sign-in codes to anyone, so the `admin` tier, the console and Better Auth's own `/admin/*` routes (impersonating, banning, setting a role) refuse an administrator whose account still takes codes, or whose session a code opened, even one opened before the account turned passkey-only (`forbidden`, reason `passkey_only_admin`): the console's reads answer `null`. So do billing's admin reads and refunds, the activity trail's `listAdminActivity` and the health detail. During a visit, the administrator's own session is the one checked, and `/admin/stop-impersonating` stays open. Save a passkey, turn on passkey-only sign-in under Security (it signs your other sessions out), then sign in again with the passkey ([What a demo refuses](/docs/ship/deploy/staging#what-a-demo-refuses)).
 
 ## What an administrator may do
 
@@ -111,23 +111,23 @@ import { components } from './_generated/api'
 const admin = setupAdmin(components)
 
 // The reads behind useAdminDirectory, <AdminUsers> and <AdminWorkspaces>.
-export const { listUsers, getUser, listWorkspaces, getWorkspace } = admin.api
+export const { listAdminUsers, getAdminUser, listAdminWorkspaces, getAdminWorkspace } = admin.api
 ```
 
 ::field-group
-  :::field{name="listUsers" type="query"}
+  :::field{name="listAdminUsers" type="query"}
   A page of accounts, newest first, by cursor. `search` keeps those whose address contains it.
   :::
 
-  :::field{name="getUser" type="query"}
+  :::field{name="getAdminUser" type="query"}
   One account with its workspaces and its device sessions: ids and expiry times, never a session token. The first 100 of each, and `truncated` says when there are more.
   :::
 
-  :::field{name="listWorkspaces" type="query"}
+  :::field{name="listAdminWorkspaces" type="query"}
   A page of workspaces, newest first. `search` keeps those whose name contains it.
   :::
 
-  :::field{name="getWorkspace" type="query"}
+  :::field{name="getAdminWorkspace" type="query"}
   One workspace with its members and its open invitations. The first 100 of each, and `truncated` says when there are more.
   :::
 ::
@@ -203,20 +203,20 @@ A caller who isn't an administrator now gets `null` from every read and an empty
 ## Test it
 
 ```ts [backend/admin.test.ts]
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { expect, test } from 'vitest'
 import { api } from './_generated/api'
 import schema from './schema'
 
-const testApp = defineBackendTestApp(schema, import.meta.glob('./**/*.ts'))
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
 
 test('only an administrator reads the accounts', async () => {
   const t = testApp()
   const ada = await asUser(t)
   const grace = await asUser(t, { role: 'admin' })
   const page = { paginationOpts: { numItems: 10, cursor: null } }
-  expect(await ada.query(api.admin.listUsers, page)).toBeNull()
-  expect(await grace.query(api.admin.listUsers, page)).not.toBeNull()
+  expect(await ada.query(api.admin.listAdminUsers, page)).toBeNull()
+  expect(await grace.query(api.admin.listAdminUsers, page)).not.toBeNull()
 })
 ```
 

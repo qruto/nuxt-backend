@@ -87,7 +87,7 @@ export type StoragePurpose = 'preferences' | 'replay' | 'analytics'
 export const STORAGE_PURPOSES: readonly StoragePurpose[] = ['preferences', 'replay', 'analytics']
 
 /** A person's choice, by purpose: `true` allowed, `false` declined. */
-export type StorageChoice = Partial<Record<StoragePurpose, boolean>>
+export type CookieChoice = Partial<Record<StoragePurpose, boolean>>
 
 /** The cookie that keeps a browser's choice, readable by the page and by the auth route (never HttpOnly). */
 export const STORAGE_COOKIE = 'backend.storage'

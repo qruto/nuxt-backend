@@ -1,7 +1,7 @@
-import type { EmailChangedEmailData, EmailMessage, EmailRenderContext } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 
 /** The `emailChanged` email: to the old address, once an email change went through, with a warning for a change nobody asked for. */
-export function emailChanged({ email, newEmail }: EmailChangedEmailData, context: EmailRenderContext): EmailMessage {
+export function emailChanged({ email, newEmail }: EmailData<'emailChanged'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const intro = t('email.emailChanged.intro', { newEmail })
   return {

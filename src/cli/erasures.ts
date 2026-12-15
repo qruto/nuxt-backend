@@ -17,7 +17,7 @@ import type { ConfirmChange } from './provider-fix'
 // notes each call, and a deletion cancelled meanwhile has no row.
 
 /** The app's function the erasures wait on, by its path on the deployment. */
-const ERASE_ACCOUNT = `${BACKEND_MODULE}:eraseAccountData`
+const ERASE_ACCOUNT = `${BACKEND_MODULE}:runErasure`
 
 /** How long scheduling them may take: as long as a Convex action runs. */
 const RESCHEDULE_TIMEOUT_MS = 10 * 60_000

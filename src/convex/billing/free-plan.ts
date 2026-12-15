@@ -19,16 +19,15 @@ const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 const BACKFILL_PAGE = 100
 
 /**
- * The queue's retries of a refused start: the component's five attempts,
- * spaced from two seconds rather than its quarter second, since what
- * refuses one is mostly the provider's rate limit in a wave of sign-ups.
+ * The queue's retries of a start that failed: the component's five
+ * attempts, spaced from two seconds rather than its quarter second.
  */
 const START_RETRIES = { maxAttempts: 5, initialBackoffMs: 2000, base: 2 }
 
 /** A context that can queue work: a mutation's or an action's. */
 export type QueueCtx = RunWriteCtx & { scheduler: Scheduler }
 
-/** What `billing:startFreePlan` takes: one entity's start (or its welcome credits), or a page of the backfill. */
+/** What `backend:startFreePlan` takes: one entity's start (or its welcome credits), or a page of the backfill. */
 type StartArgs = { entityId?: string, kind?: CreatedEntityKind, cursor?: string, welcome?: WelcomeRun }
 
 /** A welcome run: `true` grants them, `'check'` is the follow-up that reads the balance back once the provider applied the grant. */
@@ -53,7 +52,7 @@ interface AdapterPage { page: Array<{ _id?: string, id?: string }>, isDone: bool
 /** One page of billing entities' ids, and where the next one starts. */
 export interface EntityPage { ids: string[], isDone: boolean, continueCursor: string }
 
-/** A function of the scaffold's `billing.ts`, run by name for one billing entity or one page of them. */
+/** A function of the backend's, run by name for one billing entity or one page of them. */
 export type EntityFunction = FunctionReference<'action', 'internal', { entityId?: string, kind?: CreatedEntityKind, cursor?: string }>
 
 /**
@@ -74,13 +73,12 @@ export async function pageBillingEntities(ctx: RunQueryCtx, { components, billTo
 /** A billing entity the free plan starts for, with its profile and the account behind it. */
 interface FoundEntity { entity: BillingEntity, profile: EntityProfile | null, account?: Caller }
 
-/** The free plan of one `setupBilling` call: started, recognised, and restarted when a paid plan ends. */
+/** The free plan of one billing instance: started, recognised, and restarted when a paid plan ends. */
 export function createFreePlan(
   { freePlan, billTo, reads, components, entityDeleting: deleting }: BillingContext,
   { profileOf }: Pick<BillingCustomers, 'profileOf'>,
 ) {
-  // The scaffold's `startFreePlan` (`billing.api.startFreePlan`), by the
-  // module name every billing function goes by: what the queue runs.
+  // `startFreePlan`, by the name the app deploys it under: what the queue runs.
   const reference = makeFunctionReference<'action', StartArgs>(START_FREE_PLAN_FUNCTION) as unknown as EntityFunction
   // The same function, for an entity's welcome credits (`{ entityId, welcome }`).
   const welcomeReference = makeFunctionReference<'action', StartArgs>(START_FREE_PLAN_FUNCTION) as unknown as FunctionReference<'action', 'internal', StartArgs>
@@ -89,8 +87,8 @@ export function createFreePlan(
     ? new Workpool(components.workpool, { retryActionsByDefault: true, defaultRetryBehavior: START_RETRIES })
     : null
   /**
-   * Run `fn` for one billing entity: on the workpool, which retries a
-   * request the provider refused, else on the scheduler. The pool writes
+   * Run `fn` for one billing entity: on the workpool, which retries one
+   * that failed, else on the scheduler. The pool writes
    * through `runMutation`, which a mutation's and an action's context both
    * have. `created`: the entity was just made, as this kind.
    */
@@ -102,7 +100,7 @@ export function createFreePlan(
   const billedKind: CreatedEntityKind = billTo === 'user' ? 'user' : 'workspace'
   /** What the free plan's start runs: the credit cycle, the welcome credits. */
   const hooks: {
-    /** The welcome credits' grant, which `billing:startFreePlan` runs for `{ entityId, welcome }`. */
+    /** The welcome credits' grant, which `backend:startFreePlan` runs for `{ entityId, welcome }`. */
     welcome?: (ctx: RunWriteCtx, entityId: string, run: WelcomeRun) => Promise<WelcomeGrant>
     /** Queue an entity's welcome credits for its owner, once per person. */
     queueWelcome?: (ctx: RunWriteCtx, entityId: string, owner: { userId: string, email: string }) => Promise<void>
@@ -127,18 +125,10 @@ export function createFreePlan(
     return Boolean(product?.interval) && product!.prices.length > 0 && product!.prices.every(price => price.amount === 0)
   }
 
-  /** The entity's subscriptions it still holds, as the synced table lists them. */
+  /** The entity's subscriptions it still holds, as the records list them. */
   const liveSubscriptions = async (ctx: RunQueryCtx, userId: string): Promise<BillingSubscription[]> =>
     (await reads.subscriptions(ctx, userId))
       .filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
-
-  /** The entity's live free subscription, if it is on one: what a checkout of a paid plan upgrades in place. */
-  const freeSubscriptionOf = async (ctx: RunQueryCtx, userId: string): Promise<BillingSubscription | null> => {
-    for (const subscription of await liveSubscriptions(ctx, userId)) {
-      if (await isFreeProduct(ctx, subscription.productId)) return subscription
-    }
-    return null
-  }
 
   /** Whether the entity holds a paid plan now, its trial included. */
   const paysForPlan = async (ctx: RunQueryCtx, userId: string): Promise<boolean> => {
@@ -150,7 +140,7 @@ export function createFreePlan(
 
   /**
    * Queue the welcome credits for one entity: on the workpool, which
-   * retries a grant the provider refused, else on the scheduler. Each run
+   * retries a grant that failed, else on the scheduler. Each run
    * is the same grant under the same key, so a retry never grants twice.
    */
   const queueWelcome = async (ctx: QueueCtx, entityId: string): Promise<void> => {
@@ -176,7 +166,7 @@ export function createFreePlan(
 
   /**
    * Queue the free plan for one entity, when the catalog has one: on the
-   * workpool, which retries a refused request, else on the scheduler.
+   * workpool, which retries a start that failed, else on the scheduler.
    * Never throws for the caller's sake beyond the queue's own write.
    */
   const queue = async (ctx: QueueCtx, entityId: string): Promise<void> => {
@@ -236,7 +226,7 @@ export function createFreePlan(
   /**
    * Queue the free plan for every existing entity, a page at a time, each
    * page scheduling the next: the backfill for entities created before the
-   * catalog had a free plan (`npx convex run billing:startFreePlan '{}'`).
+   * catalog had a free plan (`npx convex run backend:startFreePlan '{}'`).
    */
   const backfill = async (ctx: QueueCtx, cursor: string | null): Promise<void> => {
     if (!freePlan) return
@@ -248,13 +238,10 @@ export function createFreePlan(
   /**
    * After a subscription ended (`subscription.revoked`): back on the free
    * plan, unless the entity no longer exists or still holds another plan.
-   * The free subscription ending itself counts too: an entity is never left
-   * on nothing while the catalog has a free plan. The revoked one is left
-   * out of the check, whatever the synced table still says of it: the
-   * provider does not order its deliveries, and the update that ends it
-   * there may come later. An entity an account's erasure is deleting gets
-   * nothing back. The free plan is the app's own, so a customer the
-   * provider deleted is never made again by it.
+   * The revoked one is left out of the check, whatever the records still
+   * say of it: the provider does not order its deliveries, and the update
+   * that ends it there may come later. An entity an account's erasure is
+   * deleting gets nothing back.
    */
   const restartAfterRevoke = async (ctx: QueueCtx, entityId: string, revokedId: string): Promise<void> => {
     if (!freePlan || await deleting(ctx, entityId)) return
@@ -282,8 +269,8 @@ export function createFreePlan(
     return null
   }
 
-  return { isFreeProduct, freeSubscriptionOf, queue, enqueue, queueWelcome, checkWelcome, welcome, start, backfill, restartAfterRevoke, entityCreated, deletionRefusal, hooks }
+  return { isFreeProduct, queue, enqueue, queueWelcome, checkWelcome, welcome, start, backfill, restartAfterRevoke, entityCreated, deletionRefusal, hooks }
 }
 
-/** The free plan of one `setupBilling` call. */
+/** The free plan of one billing instance. */
 export type BillingFreePlan = ReturnType<typeof createFreePlan>

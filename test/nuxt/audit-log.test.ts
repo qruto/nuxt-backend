@@ -39,7 +39,7 @@ const { default: AuditLog } = await import('../../src/runtime/events/components/
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
-const api = { listActivity: 'audit:listActivity', listWorkspaceActivity: 'audit:listWorkspaceActivity', listAllActivity: 'audit:listAllActivity' } as never
+const api = { listActivity: 'audit:listActivity', listWorkspaceActivity: 'audit:listWorkspaceActivity', listAdminActivity: 'audit:listAdminActivity' } as never
 const AT = Date.parse('2026-10-19T10:00:00.000Z')
 
 const me = { kind: 'you', id: 'u_me', name: 'Ada' } as const
@@ -98,7 +98,7 @@ describe('useAuditLog', () => {
     await nextTick()
     expect(log.page.value).toBe(1)
     expect(log.events.value?.map(event => event.id)).toEqual(['w1'])
-    expect(asked.some(({ query }) => query === 'audit:listAllActivity')).toBe(false)
+    expect(asked.some(({ query }) => query === 'audit:listAdminActivity')).toBe(false)
   })
 
   it('goes back to the first page when another workspace is made active, or another account signs in', async () => {
@@ -122,7 +122,7 @@ describe('useAuditLog', () => {
   it('reads nothing signed out, an empty list for a scope the caller may not read, and a failure into error', async () => {
     authenticated.value = false
     // The administrators' scope refuses in words; a person's answers `null`.
-    pages.set('audit:listAllActivity@', new ConvexError({ code: 'forbidden', reason: 'admin_only' }))
+    pages.set('audit:listAdminActivity@', new ConvexError({ code: 'forbidden', reason: 'admin_only' }))
     const scope = ref<'mine' | 'all'>('all')
     const log = inSetup(() => useAuditLog({ api, scope }))
     expect(log.events.value).toEqual([])

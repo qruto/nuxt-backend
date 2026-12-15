@@ -5,11 +5,11 @@ import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import type { Pricing } from '#hub/billing-records'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { registrationBackend } from '../helpers/registration-backend'
 import { catalogItem } from '../helpers/catalog-item'
@@ -43,7 +43,7 @@ const { CATALOG, ENDS } = vi.hoisted(() => {
       founder: { name: 'Founder pricing', percentOff: 30, duration: 'forever', perCustomer: 1, products: { plans: ['pro', 'team'] } },
       packdeal: { name: 'Pack deal', amountOff: 500, duration: 'once', code: 'PACK5', maxRedemptions: 50, perCustomer: 1, endsAt: ENDS, products: { packs: ['credits500'] } },
     },
-  } satisfies BillingCatalog
+  } satisfies Catalog
   return { CATALOG, ENDS }
 })
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
@@ -76,7 +76,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'promotions-suite-secret-0123456789abcdefghijklmnop')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   // The app's own server code: a checkout with a discount only the server
@@ -95,7 +95,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   },
   // Another billing setup with the cohort hook: every Pro checkout gets founder pricing.
   [`${SCAFFOLD}cohort.ts`]: async () => {
-    const { setupBilling } = await import('nuxt-backend/billing')
+    const { setupBilling } = await import('#hub/billing')
     const { email } = await registrationBackend<{ email: Parameters<typeof setupBilling>[1]['email'] }>()
     const { products } = await import('../fixtures/registration/backend/billing.generated') as { products: Parameters<typeof setupBilling>[1]['products'] }
     const cohort = setupBilling(componentsGeneric() as never, {
@@ -233,7 +233,7 @@ describe('the checkoutDiscount hook, on the fake provider', () => {
 
   test('throws on a key the catalog does not have: the app\'s mistake, named', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await expect(ada.action(fn<'action'>('cohort:createCheckout'), checkout('team'))).rejects.toThrow(/checkoutDiscount picked 'unknown'/)
+    await expect(ada.action(fn<'action'>('cohort:createCheckout'), checkout('team'))).rejects.toThrow(/`billing\.checkoutDiscount` picked 'unknown'/)
   })
 })
 

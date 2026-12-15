@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { ADMIN_TABS } from '../../src/runtime/auth/components/admin/admin-tabs'
 import { registerComponents } from '../helpers/register-components'
 
@@ -20,9 +20,9 @@ const config = () => useRuntimeConfig().public as Record<string, unknown>
 let original: unknown
 beforeEach(() => {
   original = config().backend
-  const backend = createBackendMock({ user: { role: 'admin' } })
+  const backend = mockBackend({ user: { role: 'admin' } })
   // The actions a tab runs as it opens (the Waitlist tab's caps, the Analytics tab's revenue): nothing to show here.
-  for (const name of ['backend:getWaitlistCaps', 'backend:getAdminRevenue']) backend.stub(name, () => null)
+  for (const name of ['backend:getAdminWaitlistCaps', 'backend:getAdminRevenue']) backend.stub(name, () => null)
 })
 afterEach(() => {
   config().backend = original

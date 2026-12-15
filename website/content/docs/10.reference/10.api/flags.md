@@ -14,54 +14,6 @@ Feature flags: the names of `nuxt-backend/flags`. The flags are the `flags` key 
 
 ## Interfaces
 
-### FlagsApi
-
-The public functions `backend/backend.ts` deploys.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="getflags"></a> `getFlags` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`FlagValues`](/docs/reference/api/use-flags#flagvalues)\>\> | Every flag's value for the caller, and the maintenance banner. Anyone may read it, signed in or not. |
-| <a id="listflags"></a> `listFlags` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AdminFlag`](/docs/reference/api/use-flags#adminflag)[]\>\> | Every flag with its default and its override, the package's own first, then the app's, then overrides of flags the code no longer declares. Refused (`forbidden`) to anyone who is not an administrator now, in person. |
-| <a id="setflag"></a> `setFlag` | `RegisteredMutation`\<`"public"`, \{ `key`: `string`; `override`: \| [`FlagOverride`](/docs/reference/api/use-flags#flagoverride) \| `null`; \}, `Promise`\<`null`\>\> | Store a flag's override, or remove it with `null` so the flag holds its default: any stored override, a flag the code no longer declares included. An administrator's, in person, with a recent sign-in. |
-
-***
-
-### FlagCtx
-
-A context a flag is read in: any query, mutation or action.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
-| <a id="auth"></a> `auth` | `Auth` |
-
-***
-
-### Flags
-
-The app's flags: `backend.flags`, from the `flags` key of `defineBackend`.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-f"></a> `F` *extends* [`FlagDefinitions`](#flagdefinitions) | [`FlagDefinitions`](#flagdefinitions) |
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="definitions"></a> `definitions` | `F` | The flags as declared. |
-| <a id="isenabled"></a> `isEnabled` | (`ctx`, `key`, `subject?`) => `Promise`\<`boolean`\> | Whether a flag is on: for the caller (its account, its active workspace and the plans its billing entity is on), or for the `subject` you name, such as in a webhook or a job. One of the package's own flags reads as on while its switch is. |
-| <a id="requireflag"></a> `requireFlag` | (`ctx`, `key`, `subject?`) => `Promise`\<`void`\> | Refuse the call unless the flag is on for the caller (or `subject`): `forbidden`, reason `flag_off`. |
-| <a id="api"></a> `api` | [`FlagsApi`](#flagsapi) | The public functions `backend/backend.ts` deploys. |
-
-***
-
 ### FlagDefinition
 
 One flag, as the app declares it in code.
@@ -72,7 +24,7 @@ One flag, as the app declares it in code.
 | ------ | ------ | ------ |
 | <a id="default"></a> `default` | `boolean` | Its value for everyone while no override is stored. |
 | <a id="description"></a> `description` | `string` | What it turns on, in a sentence: the admin console shows it. |
-| <a id="by"></a> `by?` | [`FlagRolloutSubject`](#flagrolloutsubject) | Who a percentage rollout picks. Default `'user'`. |
+| <a id="by"></a> `by?` | `FlagRolloutSubject` | Who a percentage rollout picks. Default `'user'`. |
 
 ***
 
@@ -90,26 +42,6 @@ Who a flag is evaluated for: the caller, or a subject a function names.
 
 ## Type Aliases
 
-### FlagRolloutSubject
-
-```ts
-type FlagRolloutSubject = "user" | "workspace";
-```
-
-Who a percentage rollout picks: each account, or each workspace (its members all see the same).
-
-***
-
-### FlagDefinitions
-
-```ts
-type FlagDefinitions = Record<string, FlagDefinition>;
-```
-
-The flags an app declares, by key.
-
-***
-
 ### BackendFlag
 
 ```ts
@@ -120,23 +52,13 @@ One of the package's own flags.
 
 ## Variables
 
-### FLAG\_TARGETS\_MAX
+### MAX\_FLAG\_TARGETS
 
 ```ts
-const FLAG_TARGETS_MAX: 100 = 100;
+const MAX_FLAG_TARGETS: 100 = 100;
 ```
 
 The most ids (or plan keys) one target list of an override names.
-
-***
-
-### MAINTENANCE\_MESSAGE\_MAX
-
-```ts
-const MAINTENANCE_MESSAGE_MAX: 280 = 280;
-```
-
-The longest maintenance message, in characters.
 
 ***
 
@@ -212,7 +134,7 @@ flags it may add.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-t"></a> `T` *extends* [`FlagDefinitions`](#flagdefinitions) |
+| <a id="type-parameter-t"></a> `T` *extends* `FlagDefinitions` |
 
 #### Parameters
 

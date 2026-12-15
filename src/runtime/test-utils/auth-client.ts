@@ -1,6 +1,6 @@
 import { computed, type ComputedRef } from 'vue'
 import { activeWorkspaceOf, BUILT_IN, fullWorkspace, isAdministratorOf, memberOf, Refusal, sessionOf, workspaceFields } from './auth-answers.js'
-import { activeBackendMock, internalsOf, type BackendMock } from './mock.js'
+import { activeBackendMock, internalsOf, type MockBackend } from './mock.js'
 // Provides the mock on the Nuxt app as soon as the session layer loads.
 import './install.js'
 
@@ -55,7 +55,7 @@ const refetch = async () => {}
  * `fail(name, error)` fails. While the session loads it is pending with no
  * data, as Better Auth's are; signed out, it has none.
  */
-function authRead<T>(name: string, data: (mock: BackendMock) => T | null): ComputedRef<AuthRead<T>> {
+function authRead<T>(name: string, data: (mock: MockBackend) => T | null): ComputedRef<AuthRead<T>> {
   return computed(() => {
     const mock = activeBackendMock()
     const error = internalsOf(mock).failures.get(name) ?? null

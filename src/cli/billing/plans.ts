@@ -1,7 +1,7 @@
-import { type BillingCatalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { type Catalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProductTrial, ProviderProduct } from '../../convex/billing/providers/provider'
-import { type CatalogIds, isManaged, type SyncLogEntry } from './provider'
+import { type ProviderIds, isManaged, type SyncLogEntry } from './provider'
 
 // A plan's products in `billing sync`: one per priced interval, found by the
 // plan's key and the interval, the trial pushed to the ones that exist, and
@@ -11,7 +11,7 @@ import { type CatalogIds, isManaged, type SyncLogEntry } from './provider'
  * Refuse a plan priced at no interval at all, before the provider hears of
  * anything: the generated map would otherwise lose the plan.
  */
-export function refuseUnpricedPlans(catalog: BillingCatalog): void {
+export function refuseUnpricedPlans(catalog: Catalog): void {
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) {
     if (pricedIntervals(plan).length === 0) {
       throw new Error(`[nuxt-backend] billing sync: plans.${key} has no price — give it \`prices: { month }\`, \`prices: { year }\` or both.`)
@@ -64,7 +64,7 @@ function planPricesProblem(key: string, plan: CatalogPlan, currency: string | un
  * `usage`. A retired plan is checked like a sold one, but is never the free
  * plan.
  */
-export function refuseInvalidPrices(catalog: BillingCatalog): void {
+export function refuseInvalidPrices(catalog: Catalog): void {
   const currency = catalog.currency?.toLowerCase()
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) {
     const problem = planPricesProblem(key, plan, currency)
@@ -84,7 +84,7 @@ export function refuseInvalidPrices(catalog: BillingCatalog): void {
 }
 
 /** Why a plan's welcome credits (`credits: { once: true }`) can't be granted, if they can't. */
-function onceCreditsProblem(catalog: BillingCatalog, key: string, plan: CatalogPlan): string | undefined {
+function onceCreditsProblem(catalog: Catalog, key: string, plan: CatalogPlan): string | undefined {
   const grant = plan.credits
   if (!grant?.once) return undefined
   if (plan.retired || !isFreePlan(plan)) return `plans.${key} grants its credits \`once\`, which only the free plan does: welcome credits for every new billing entity. Drop \`once\` to grant them every cycle`
@@ -101,7 +101,7 @@ function onceCreditsProblem(catalog: BillingCatalog, key: string, plan: CatalogP
  * that are no whole number above 0 (or one per interval), and a count
  * meter, which takes no refund-shaped event.
  */
-export function refuseOnceCredits(catalog: BillingCatalog): void {
+export function refuseOnceCredits(catalog: Catalog): void {
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) {
     const problem = onceCreditsProblem(catalog, key, plan)
     if (problem) throw new Error(`[nuxt-backend] billing sync: ${problem}.`)
@@ -113,7 +113,7 @@ export function refuseOnceCredits(catalog: BillingCatalog): void {
  * the sync knows it (a catalog without `currency` uses the organization's):
  * the provider rejects a product with no price in it.
  */
-export function refuseMissingDefaultCurrency(catalog: BillingCatalog, currency: string | undefined): void {
+export function refuseMissingDefaultCurrency(catalog: Catalog, currency: string | undefined): void {
   if (!currency || catalog.currency) return
   for (const [key, plan] of Object.entries(catalog.plans ?? {})) refuseCurrencies(`plans.${key}`, planPricesByCurrency(plan, currency).map(([code]) => code), currency)
   for (const [key, pack] of Object.entries(catalog.packs ?? {})) refuseCurrencies(`packs.${key}`, packPricesByCurrency(pack, currency).map(([code]) => code), currency)
@@ -127,7 +127,7 @@ export function refuseMissingDefaultCurrency(catalog: BillingCatalog, currency: 
  * nothing: the sync prices a free product at nothing in that currency
  * itself. Empty when the organization's currency is not known.
  */
-export function missingOrganizationCurrency(catalog: BillingCatalog, currency: string | undefined, organizationCurrency: string | undefined): string[] {
+export function missingOrganizationCurrency(catalog: Catalog, currency: string | undefined, organizationCurrency: string | undefined): string[] {
   if (!organizationCurrency) return []
   const lacks = (codes: Array<string | undefined>) => !codes.includes(organizationCurrency)
   return [
@@ -150,7 +150,7 @@ export function organizationCurrencyProblem(missing: string[], organizationCurre
  * anything is created: one with no price in the organization's default
  * presentment currency (see {@link missingOrganizationCurrency}).
  */
-export function refuseMissingOrganizationCurrency(catalog: BillingCatalog, currency: string | undefined, organizationCurrency: string | undefined): void {
+export function refuseMissingOrganizationCurrency(catalog: Catalog, currency: string | undefined, organizationCurrency: string | undefined): void {
   const missing = missingOrganizationCurrency(catalog, currency, organizationCurrency)
   if (missing.length > 0) throw new Error(`[nuxt-backend] billing sync: ${organizationCurrencyProblem(missing, organizationCurrency!)}.`)
 }
@@ -220,7 +220,7 @@ export async function retirePlan(
   products: ProviderProduct[],
   key: string,
   priced: CatalogInterval[],
-  { dryRun, log, ids, adopt }: { dryRun: boolean, log: SyncLogEntry[], ids: CatalogIds, adopt: Record<string, string> },
+  { dryRun, log, ids, adopt }: { dryRun: boolean, log: SyncLogEntry[], ids: ProviderIds, adopt: Record<string, string> },
 ): Promise<void> {
   for (const interval of CATALOG_INTERVALS) {
     const productKey = planProductKey(key, interval)
@@ -263,7 +263,7 @@ async function archivePlanProduct(
 }
 
 /** Record a plan's product at one interval, in both the flat map and the plan's own. */
-export function recordPlanProduct(ids: CatalogIds, key: string, interval: CatalogInterval, id: string): void {
+export function recordPlanProduct(ids: ProviderIds, key: string, interval: CatalogInterval, id: string): void {
   ids.products[planProductKey(key, interval)] = id
   ids.plans = { ...ids.plans, [key]: { ...ids.plans?.[key], [interval]: id } }
 }
@@ -274,7 +274,7 @@ export function recordPlanProduct(ids: CatalogIds, key: string, interval: Catalo
  * the whole plan, or the dashboard, does that. A retired plan's are
  * archived with it, so none is reported.
  */
-export function unpricedPlanProducts(catalog: BillingCatalog, products: ProviderProduct[]): SyncLogEntry[] {
+export function unpricedPlanProducts(catalog: Catalog, products: ProviderProduct[]): SyncLogEntry[] {
   return Object.entries(catalog.plans ?? {}).flatMap(([key, plan]) => {
     if (plan.retired) return []
     const priced = new Set(pricedIntervals(plan))

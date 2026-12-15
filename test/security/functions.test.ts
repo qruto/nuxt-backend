@@ -1,6 +1,6 @@
 import { defineSchema, type FunctionReference, makeFunctionReference } from 'convex/server'
 import { getBackendError } from '#hub/errors'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import manifest from '../../src/convex/api.manifest.json'
 import { OPT_IN_POLICIES, POLICIES } from '../convex-component/authorization-policies'
@@ -190,7 +190,7 @@ describe('one administrator gate (S5)', () => {
 // the burst: the bucket refills 2 a second, so a slow run would otherwise
 // get a 62nd write in.
 describe('the scaffold\'s `write` limit (S12)', () => {
-  const app = defineBackendTestApp(defineSchema({}), {
+  const app = backendTest(defineSchema({}), {
     ...scaffoldModules,
     ...ownModules,
     [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
