@@ -17,7 +17,7 @@ import { ALL_BILLING_EVENTS } from '../../src/convex/billing/events.ts'
 import { ALL_EMAIL_EVENTS } from '../../src/convex/email/index.ts'
 import { BACKEND_EVENTS, deriveDeliveries, eventReaders } from '../../src/convex/events/catalog.ts'
 import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/auth/account/data.ts'
-import { BROWSER_STORAGE, dataMap, SUBPROCESSORS } from '../../src/convex/auth/account/legal.ts'
+import { BROWSER_STORAGE, dataMap, SUBPROCESSOR_SETUP, SUBPROCESSORS } from '../../src/convex/auth/account/legal.ts'
 import { CAPABILITIES } from '../../src/capabilities/registry.ts'
 import { DEFAULT_LIMITS } from '../../src/convex/core/rate-limit.ts'
 import { UNSUBSCRIBE_ROUTE } from '../../src/convex/email/preferences/index.ts'
@@ -416,13 +416,13 @@ export function dataMapTable() {
 
 /** The processors, each with the capability that brings it in, what it processes, where, and its agreement. */
 export function subprocessorsTable() {
-  return table(['Who', 'Capability', 'What it processes', 'Where', 'Agreement', 'Configured by'], Object.values(SUBPROCESSORS).map(processor => [
+  return table(['Who', 'Capability', 'What it processes', 'Where', 'Agreement', 'Configured by'], Object.entries(SUBPROCESSORS).map(([key, processor]) => [
     processor.name,
     link(code(processor.capability), CAPABILITIES[processor.capability].docs),
     processor.processes,
     processor.location,
     processor.agreement ? link(/dpa/i.test(processor.agreement) ? 'DPA' : 'Buyer terms', processor.agreement) : 'Its Services page',
-    processor.configuredBy,
+    SUBPROCESSOR_SETUP[key],
   ]))
 }
 

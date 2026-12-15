@@ -16,8 +16,8 @@ import type { BillingApi, BillingPage, CheckoutOptions, GiftOptions, PageFetcher
 /** The error a billing action throws when its function is not deployed: it names the action. */
 export function notConfigured(action: string): never {
   throw new Error(
-    `[nuxt-backend] Billing ${action} is unavailable — ensure \`billing.ts\` re-exports the `
-    + `setupBilling api and the required BILLING_ACCESS_TOKEN env var is set, or pass \`{ api }\` to useBilling().`,
+    `[nuxt-backend] Billing ${action} is unavailable: turn billing on in \`backend.ts\` (\`npx nuxt-backend doctor\` `
+    + `says what it still needs), or pass \`{ api }\` to useBilling().`,
   )
 }
 

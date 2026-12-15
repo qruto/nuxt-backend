@@ -58,8 +58,6 @@ export interface Subprocessor {
   location: string
   /** Its data processing agreement, or terms that stand for one; absent when it publishes none, or when the row names more than one provider (each Services page links theirs). */
   agreement?: string
-  /** What turns it on, for the docs: the env it reads. */
-  configuredBy: string
 }
 
 /**
@@ -74,7 +72,6 @@ export const SUBPROCESSORS = {
     processes: 'Everything the app stores: accounts, sessions, workspaces, billing state, email records, uploaded files, exports and logs.',
     location: 'The region the deployment was created in: the US, the EU (Dublin), Canada or Australia.',
     agreement: 'https://www.convex.dev/legal/dpa',
-    configuredBy: '`CONVEX_DEPLOYMENT`',
   },
   host: {
     capability: 'hosting',
@@ -82,7 +79,6 @@ export const SUBPROCESSORS = {
     processes: 'Each request to the app, with its network address and browser. On another host, that host instead.',
     location: 'The functions region the app is deployed to; Vercel is a US company.',
     agreement: 'https://vercel.com/legal/dpa',
-    configuredBy: 'The host',
   },
   billing: {
     capability: 'billing',
@@ -90,7 +86,6 @@ export const SUBPROCESSORS = {
     processes: 'The customer of each paying account or workspace: name, email address, billing address, payment method, orders, subscriptions and invoices. As merchant of record it sells to customers in its own name, under its own terms.',
     location: 'The US, Canada or elsewhere outside the EEA and the UK.',
     agreement: 'https://polar.sh/legal/checkout-buyer-terms',
-    configuredBy: '`BILLING_ACCESS_TOKEN`',
   },
   email: {
     capability: 'email',
@@ -98,28 +93,24 @@ export const SUBPROCESSORS = {
     processes: 'The emails the app sends, their delivery events, and the contacts and topics people subscribe to.',
     location: 'The US; mail leaves from the sending domain\'s region.',
     agreement: 'https://resend.com/legal/dpa',
-    configuredBy: '`EMAIL_API_KEY`',
   },
   botCheck: {
     capability: 'protection',
     name: 'Vercel BotID, Cloudflare Turnstile',
     processes: 'Signals of the browser and the request (network address, browser, TLS fingerprint) when someone signs in, signs up or sends a protected form, to tell people from bots.',
     location: 'The US, and the provider\'s network worldwide.',
-    configuredBy: '`PROTECTION_*`',
   },
   webPush: {
     capability: 'notifications',
     name: 'The browsers\' push services (Apple, Google, Mozilla, Microsoft)',
     processes: 'The notifications sent to a device a person turned them on for: the device\'s push address, and each message, encrypted so the service reads only where and when it goes.',
     location: 'Each browser maker\'s own network, mostly in the US.',
-    configuredBy: '`PUSH_PUBLIC_KEY` and `PUSH_PRIVATE_KEY`',
   },
   aiGateway: {
     capability: 'ai',
     name: 'The AI gateway the app calls models through: the Convex AI Gateway or the Vercel AI Gateway',
     processes: 'The prompts and the answers of the AI features a person uses, which the gateway passes to the model\'s provider; never kept by the app past the request.',
     location: 'The US, or the EU where inference is pinned there.',
-    configuredBy: '`setupAi({ gateway })`: the Convex AI Gateway on a paid Convex plan, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`; list the one, or both, your order names',
   },
   monitoring: {
     capability: 'monitoring',
@@ -127,12 +118,27 @@ export const SUBPROCESSORS = {
     processes: 'Error reports and cron check-ins, scrubbed of addresses, names and credentials, with an account\'s id at most; a masked session replay only after the person allowed it.',
     location: 'The US or the EU, as the organization was created.',
     agreement: 'https://sentry.io/legal/dpa/',
-    configuredBy: '`MONITORING_DSN`',
   },
 } as const satisfies Record<string, Subprocessor>
 
 /** A processor's key. */
 export type SubprocessorKey = keyof typeof SUBPROCESSORS
+
+/**
+ * What turns each processor on, for the docs (the Legal pages' table): the
+ * env it reads. Kept apart from `SUBPROCESSORS`, which the legal pages ship to
+ * the browser, so no secret's name reaches a public bundle (guarantee S13).
+ */
+export const SUBPROCESSOR_SETUP: Readonly<Record<SubprocessorKey, string>> = {
+  deployment: '`CONVEX_DEPLOYMENT`',
+  host: 'The host',
+  billing: '`BILLING_ACCESS_TOKEN`',
+  email: '`EMAIL_API_KEY`',
+  botCheck: '`PROTECTION_*`',
+  webPush: '`PUSH_PUBLIC_KEY` and `PUSH_PRIVATE_KEY`',
+  aiGateway: '`setupAi({ gateway })`: the Convex AI Gateway on a paid Convex plan, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`; list the one, or both, your order names',
+  monitoring: '`MONITORING_DSN`',
+}
 
 /** Whether a stored item may be written before the person agrees, or which purpose of the consent manager it waits for. */
 export type StorageConsent = 'necessary' | StoragePurpose

@@ -11,6 +11,7 @@ import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { axeViolations } from './helpers/axe'
 import { startConvexStub } from './helpers/convex-stub'
 import { appFiles, prepareStarterVariant } from './helpers/example-app'
+import { leaksIn, leaksUnder, plantSecrets } from '../helpers/public-secrets'
 
 // Full production build + serve of `templates/starter` — the out-of-the-box
 // app (`modules: ['nuxt-backend']`, scaffolded backend, no custom code),
@@ -123,6 +124,11 @@ afterAll(async () => {
 
 // Snapshot before the build so the run can prove it wrote nothing into the app.
 const filesBeforeBuild = appFiles(rootDir)
+
+// A made-up value for every secret the deployment reads, in the env the build
+// runs in: the public output is then searched for each (S13).
+const secrets = plantSecrets()
+afterAll(secrets.restore)
 
 await setup({
   rootDir,
@@ -386,6 +392,19 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
   it('writes nothing into the example app (zero scaffold writes)', () => {
     // The generated api the test itself provisions, and the build's own output, are left out.
     expect(appFiles(rootDir)).toEqual(filesBeforeBuild)
+  })
+})
+
+// S13: nothing a browser can download names a secret, a key prefix or one of
+// the values planted above: neither the files the build puts in public/ nor
+// the server-rendered pages, which carry the public runtime config.
+describe('templates/starter, its public output', { timeout: 60_000 }, () => {
+  it('names no secret env name, no key prefix and no secret value', async () => {
+    const publicDir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'public')
+    const pages = await Promise.all(['/', '/login', '/pricing'].map(async path => [path, await $fetch<string>(path)] as const))
+    expect(pages.every(([, html]) => html.includes('__NUXT')), 'the pages carry their payload').toBe(true)
+    expect(leaksUnder(publicDir, secrets.values)).toEqual([])
+    expect(pages.flatMap(([path, html]) => leaksIn(html, secrets.values).map(what => `${path}: ${what}`))).toEqual([])
   })
 })
 

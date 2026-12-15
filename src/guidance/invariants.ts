@@ -66,7 +66,7 @@ export const INVARIANTS: readonly Invariant[] = [
   { id: 'S11', group: 'Trust in input', statement: 'Client-supplied values are hints only: none sets a price, an entitlement or an identity (the checkout IP is a Polar location hint).', protects: 'A customer choosing their own price, plan or account from the browser', tests: [PROBES] },
   { id: 'S15', group: 'Trust in input', statement: 'A provider\'s metadata is checked against your customer records before it is trusted.', protects: 'A forged or mismatched event crediting the wrong customer', tests: ['test/convex-component/billing-pipeline.test.ts', 'test/unit/billing-apply.test.ts', PROVIDER_SUITE] },
   { id: 'S12', group: 'Defaults', statement: 'Rate limits are on by default, for every function that takes a limit.', protects: 'Sign-in code spam and scripted abuse of your endpoints', tests: [FUNCTIONS, 'test/unit/packaged-policies.test.ts'], pending: 'B2c' },
-  { id: 'S13', group: 'Defaults', statement: 'The starter\'s public output names no secret and no key prefix.', protects: 'A secret or key leaking into pages anyone can download', tests: [], pending: 'P1' },
+  { id: 'S13', group: 'Defaults', statement: 'The starter\'s public output names no secret and no key prefix.', protects: 'A secret or key leaking into pages anyone can download', tests: ['test/e2e/starter.test.ts', 'test/unit/public-secrets.test.ts'] },
   { id: 'S14', group: 'Code scanning', statement: 'Silenced `security-sink` warnings only go down: their count stays at or under the ceiling in `budgets.json`.', protects: 'Risky code hidden behind a silenced warning', tests: ['test/docs/budgets.test.ts'] },
 ]
 
