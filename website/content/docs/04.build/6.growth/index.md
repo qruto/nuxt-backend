@@ -1,6 +1,6 @@
 ---
 title: Grow your app
-description: "Launch in phases, make offers, keep people engaged and measure what works: waitlist and invites, promotions, gifts and referrals, lifecycle email and the cancel flow, and the funnel, each inside the law."
+description: "Launch step by step, make offers, keep people coming back, and see what works. Each part follows the law by default and stores nothing on a visitor's device."
 kind: landing
 capability: billing
 navigation:
@@ -8,119 +8,86 @@ navigation:
   icon: i-lucide-trending-up
 ---
 
-Grow in four steps: launch in phases, make offers people can act on, keep them engaged, and measure what works. Each step keeps its legal guardrails by default.
-
-Every piece runs on what the services already do. Better Auth decides who may sign up. Polar counts and limits discounts, grants benefits, cancels and pauses plans, and reports revenue. Resend keeps contacts and topics, and runs broadcasts and automations. The package adds the flows a client app needs on top: the waitlist and invites, offers declared in your catalog, lifecycle email with caps, the cancel flow, and a first-party funnel. A visitor's device stores nothing: an offer travels in the link, and an explicit step claims it.
+You need none of this on the first day. Take each part when its moment comes: a waitlist before you open, an offer when you sell, an email when people go quiet.
 
 ## Launch
 
-Open the doors in phases: early access with a waitlist, then invite only, then public.
-
 ::card-group
   :::card{icon="i-lucide-door-open" title="Launch in phases" to="/docs/build/growth/launch"}
-  Three phases switched from the admin console with no deploy, and what admits a new address in each.
+  Early access, then invite only, then open to everyone.
   :::
 
   :::card{icon="i-lucide-list-checks" title="Run a waitlist" to="/docs/build/growth/launch/waitlist"}
-  Double opt-in, a public position, a referral boost, and admission in waves.
+  Collect people who want in, and admit them in waves.
   :::
 
-  :::card{icon="i-lucide-ticket" title="Hand out invite codes and access links" to="/docs/build/growth/launch/invites"}
-  Shareable codes with limits and personal links that admit one address.
+  :::card{icon="i-lucide-ticket" title="Hand out invites" to="/docs/build/growth/launch/invites"}
+  Codes, links, and a few places for each member's friends.
   :::
 ::
 
 ## Offers
 
-Turn your catalog into offers people can act on: a launch discount, a link from a newsletter, credits bought for a friend, a free month for a referral. Polar counts and limits each discount, copies checkout metadata to the order, and grants benefits. The package declares the offers in your catalog, applies them on the server where you say, and shows their real terms.
-
 ::card-group
   :::card{icon="i-lucide-badge-percent" title="Run a promotion" to="/docs/build/growth/offers"}
-  A discount in the catalog, public by code or applied by your server, shown with its real end date.
-  :::
-
-  :::card{icon="i-lucide-ticket-percent" title="Mint discounts from your server" to="/docs/build/growth/offers/discounts"}
-  One-off discounts your code creates for one customer, with Polar's limits.
+  A discount with its real end date, by code or by your server.
   :::
 
   :::card{icon="i-lucide-link" title="Share campaign links" to="/docs/build/growth/offers/campaign-links"}
-  A pricing link with a discount code and UTM attribution, carried through sign-in into checkout.
+  A pricing link that carries a discount and says where people came from.
   :::
 
   :::card{icon="i-lucide-gift" title="Send, receive and manage gifts" to="/docs/build/growth/offers/gifts"}
-  Buy a credit pack for someone by email; they sign in and claim it.
+  Credits that one person buys for another.
   :::
 
   :::card{icon="i-lucide-calendar-heart" title="Gift a plan as a pass" to="/docs/build/growth/offers/plan-passes"}
-  A plan for 1, 3 or 12 months with no card and no renewal, and the reverse trial built on it.
+  A plan for a few months, without a card and without a renewal.
   :::
 
   :::card{icon="i-lucide-share-2" title="Run a referral program" to="/docs/build/growth/offers/referrals"}
-  A code per person, rewards once the first payment clears, and the share loop on share pages.
+  A reward for bringing a friend who pays.
   :::
 ::
 
 ## Engage
 
-Send the right message at the right moment, and let people go cleanly when they want to.
-
 ::card-group
-  :::card{icon="i-lucide-megaphone" title="Keep people engaged" to="/docs/build/growth/engage"}
-  Which message, when, on which channel, and the rules every marketing email follows.
-  :::
-
   :::card{icon="i-lucide-sparkles" title="Guide people to their first result" to="/docs/build/growth/engage/activation"}
-  The first run at `/welcome` and an activation checklist.
+  A short welcome and a checklist that ticks itself off.
   :::
 
   :::card{icon="i-lucide-list-ordered" title="Send lifecycle emails" to="/docs/build/growth/engage/lifecycle-emails"}
-  Ready-made flows from welcome to win-back, with caps and a sunset rule, or a sequence in code.
+  Ready-made emails for the usual moments, or your own.
   :::
 
-  :::card{icon="i-lucide-door-closed" title="Handle cancellations and win people back" to="/docs/build/growth/engage/cancel-flow"}
-  One question, one save offer by reason, and a lawful exit.
+  :::card{icon="i-lucide-megaphone" title="Announce product news" to="/docs/build/growth/engage/announcements"}
+  A notice in your app, and an email to those who want it.
+  :::
+
+  :::card{icon="i-lucide-door-closed" title="Handle cancellations" to="/docs/build/growth/engage/cancel-flow"}
+  One question, one offer, and a clean way out.
   :::
 ::
 
 ## Measure
 
-Count what works inside your deployment, with no tracking script.
-
 ::card-group
   :::card{icon="i-lucide-filter" title="Measure growth" to="/docs/build/growth/measure"}
-  The funnel from waitlist to paid, attribution, "How did you hear about us?" and cohorts.
+  From the waitlist to the first payment, and where people came from.
   :::
 
-  :::card{icon="i-lucide-chart-line" title="Read revenue and usage" to="/docs/build/growth/measure/revenue"}
-  Polar's revenue, churn per reason, usage and margin in the admin console.
+  :::card{icon="i-lucide-chart-line" title="See what you earn" to="/docs/build/growth/measure#revenue"}
+  Recurring revenue, subscriptions that start and end, and what people use.
   :::
 ::
 
-## Growth across the package
-
-| Stage | Feature | Status | Where |
-|---|---|---|---|
-| Before launch | Launch phases, switched from the admin console | Available | [Launch in phases](/docs/build/growth/launch) |
-| Before launch | A double opt-in waitlist with a public position and a referral boost | Available | [Run a waitlist](/docs/build/growth/launch/waitlist) |
-| Launch | Invite codes and access links, and admission in waves | Available | [Hand out invite codes and access links](/docs/build/growth/launch/invites) |
-| Acquire | Promotions, server discounts and campaign links | Available | [Run a promotion](/docs/build/growth/offers) |
-| Acquire | Credit gifts | Available | [Send, receive and manage gifts](/docs/build/growth/offers/gifts) |
-| Acquire | Plan passes, the reverse trial and referrals | Available | [Gift a plan as a pass](/docs/build/growth/offers/plan-passes), [Run a referral program](/docs/build/growth/offers/referrals) |
-| Convert | Upgrade prompts with a cool-down, quota gates, local prices at checkout | Available | [Gate features by plan](/docs/build/billing/subscriptions/feature-gating), [Open checkout and the portal](/docs/build/billing/subscriptions/checkout) |
-| Engage | Email sequences | Available | [Send lifecycle emails](/docs/build/growth/engage/lifecycle-emails) |
-| Engage | Ready-made lifecycle flows, the activation checklist, announcements and automations | Available | [Keep people engaged](/docs/build/growth/engage) |
-| Retain | Cancel with a reason, pause and resume | Available | [Manage subscriptions](/docs/build/billing/subscriptions) |
-| Retain | Save offers by reason and win-back emails | Available | [Handle cancellations and win people back](/docs/build/growth/engage/cancel-flow) |
-| Measure | The funnel, attribution and revenue | Available | [Measure growth](/docs/build/growth/measure) |
-
 ## The rules they keep
 
-Every growth feature ships with the same defaults, listed once under [Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features):
+- **Offers** show their real end date and the regular price.
+- **Sharing** says openly that the sharer gains from it. Your app never emails a stranger for a user.
+- **Marketing email** goes only to people who opted in, has a way out, and stops after six months of silence.
+- **Cancelling** takes one step. An offer to stay is one extra step that people can skip.
+- **Gifts and rewards** are credits or time, never money.
 
-- **Offers** show their real end date and the regular price, never a hidden price.
-- **Sharing** discloses its incentive, and the app never emails someone without an account on a user's behalf.
-- **Email** reaches marketing topics only with consent, carries one-click unsubscribe, and stops after six months of silence.
-- **Cancelling** takes one step. A save offer is one optional step, and never stands in the way of a legal right.
-- **Value** in gifts and rewards is units of service, never money.
-
-The laws behind them are on [Compliance](/docs/ship/compliance): [subscription law](/docs/ship/compliance/subscriptions) for renewals, cancellation and the EU withdrawal button, and [email law](/docs/ship/compliance/email-law) for consent and unsubscribe. They are not legal advice: check them against the law where you sell.
+[Guardrails on growth features](/docs/start/concepts/principles#guardrails-on-growth-features) says why. [Subscription law](/docs/ship/compliance/subscriptions) and [email law](/docs/ship/compliance/email-law) name the laws behind them. This is not legal advice: check what applies where you sell.

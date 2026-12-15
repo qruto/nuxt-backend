@@ -41,7 +41,7 @@
       "capability": "auth",
       "title": "Sign-in proxy",
       "url": "/docs/reference/cli/diagnostics#site-auth-proxy",
-      "entry": "### `site-auth-proxy`\n\nAn anonymous `GET <pages.auth>/ok` (`/api/auth/ok` by default) on production's site, Better Auth's own health answer through the sign-in proxy: `{ ok: true }` passes; a `5xx` fails; a `404`, another answer or none warns.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `auth` | Sign-in proxy | Not checked | Fails when the proxy answers `5xx`: it cannot reach the deployment; otherwise warns | No |\n\n**Why it matters:** The proxy forwards to the HTTP routes' origin the build baked in, derived from the backend URL the build knew. A build that knew none (`NUXT_PUBLIC_BACKEND_URL` set for the runtime only) leaves it empty, and every sign-in request fails. **Fix:** Set `NUXT_PUBLIC_BACKEND_URL` where the app builds, or set `NUXT_PUBLIC_BACKEND_SITE_URL` on the app's host to the deployment's `https://<name>.convex.site` URL, then redeploy ([Deploy to Vercel](/docs/ship/deploy/vercel#the-backends-url-at-build)). Check it again with `npx nuxt-backend doctor --only auth --prod`."
+      "entry": "### `site-auth-proxy`\n\nAn anonymous `GET <pages.auth>/ok` (`/api/auth/ok` by default) on production's site, Better Auth's own health answer through the sign-in proxy: `{ ok: true }` passes; a `5xx` fails; a `404`, another answer or none warns.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `auth` | Sign-in proxy | Not checked | Fails when the proxy answers `5xx`: it cannot reach the deployment; otherwise warns | No |\n\n**Why it matters:** The proxy forwards to the HTTP routes' origin the build baked in, derived from the backend URL the build knew. A build that knew none (`NUXT_PUBLIC_BACKEND_URL` set for the runtime only) leaves it empty, and every sign-in request fails. **Fix:** Set `NUXT_PUBLIC_BACKEND_URL` where the app builds, or set `NUXT_PUBLIC_BACKEND_SITE_URL` on the app's host to the deployment's `https://<name>.convex.site` URL, then redeploy ([Deploy to Vercel](/docs/ship/deploy/vercel#keys-and-environment)). Check it again with `npx nuxt-backend doctor --only auth --prod`."
     },
     "consent-urls": {
       "capability": "auth",
@@ -179,7 +179,7 @@
       "capability": "data",
       "title": "Duplicate packages in the Convex bundle",
       "url": "/docs/reference/cli/diagnostics#bundle-duplicates",
-      "entry": "### `bundle-duplicates`\n\nThe last `npx nuxt-backend analyze` run, kept in `node_modules/.cache/nuxt-backend/analyze.json`: a package the Convex bundle holds more than once (the analyzer's `duplicate-package` insight) warns, and names each package with what removing the extra copies would save. A package that every component bundles again is not one, since Convex bundles each component on its own. `doctor` never runs the analyzer: there is no finding until a run exists, nor once a lockfile is newer than the run, since the install it measured has changed.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `data` | Duplicate packages in the Convex bundle | Warns, never fails | Still a warning | No |\n\n**Why it matters:** Each copy is code the deployment pushes and loads: two versions of one package, installed under different dependencies, are bundled twice. **Fix:** Dedupe the install (`pnpm dedupe`), or align the version your code asks for with the one a dependency uses, then run `npx nuxt-backend analyze --only convex` again: it names each copy and what imports it ([See what is inside your bundles](/docs/develop/analyze)). Check it again with `npx nuxt-backend doctor --only data`."
+      "entry": "### `bundle-duplicates`\n\nThe last `npx nuxt-backend analyze` run, kept in `node_modules/.cache/nuxt-backend/analyze.json`: a package the Convex bundle holds more than once (the analyzer's `duplicate-package` insight) warns, and names each package with what removing the extra copies would save. A package that every component bundles again is not one, since Convex bundles each component on its own. `doctor` never runs the analyzer: there is no finding until a run exists, nor once a lockfile is newer than the run, since the install it measured has changed.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `data` | Duplicate packages in the Convex bundle | Warns, never fails | Still a warning | No |\n\n**Why it matters:** Each copy is code the deployment pushes and loads: two versions of one package, installed under different dependencies, are bundled twice. **Fix:** Dedupe the install (`pnpm dedupe`), or align the version your code asks for with the one a dependency uses, then run `npx nuxt-backend analyze --only convex` again: it names each copy and what imports it ([See what is inside your bundles](/docs/test/analyze)). Check it again with `npx nuxt-backend doctor --only data`."
     },
     "billing-access": {
       "capability": "billing",
@@ -215,7 +215,7 @@
       "capability": "billing",
       "title": "Billing webhook endpoint",
       "url": "/docs/reference/cli/diagnostics#billing-webhook-enabled",
-      "entry": "### `billing-webhook-enabled`\n\nWhether the billing provider still delivers to the deployment's `/billing/events` endpoint, read with the token visible here. Polar turns an endpoint off after 10 failed deliveries in a row. No finding without a token, or before `billing sync` made the endpoint.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Billing webhook endpoint | Warns, never fails | A warning fails | Applies the fix |\n\n**Why it matters:** An endpoint that is off receives nothing: subscriptions, orders and refunds never reach the deployment, and entitlements go stale. **Fix:** Fix what made the deliveries fail (`billing-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the endpoint back on after you confirm, and you can [replay](/docs/ship/operate/replay) what Polar held back. Check it again with `npx nuxt-backend doctor --only billing`."
+      "entry": "### `billing-webhook-enabled`\n\nWhether the billing provider still delivers to the deployment's `/billing/events` endpoint, read with the token visible here. Polar turns an endpoint off after 10 failed deliveries in a row. No finding without a token, or before `billing sync` made the endpoint.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Billing webhook endpoint | Warns, never fails | A warning fails | Applies the fix |\n\n**Why it matters:** An endpoint that is off receives nothing: subscriptions, orders and refunds never reach the deployment, and entitlements go stale. **Fix:** Fix what made the deliveries fail (`billing-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the endpoint back on after you confirm, and you can [replay](/docs/operate/replay) what Polar held back. Check it again with `npx nuxt-backend doctor --only billing`."
     },
     "billing-webhook-events": {
       "capability": "billing",
@@ -359,7 +359,7 @@
       "capability": "billing",
       "title": "Provider product ids",
       "url": "/docs/reference/cli/diagnostics#billing-adapter-ids",
-      "entry": "### `billing-adapter-ids`\n\nEvery price of a paid plan still sold (`pro`, `pro:year`) and every pack has its id in `billing.generated.ts` under the environment billed (`sandbox`, or `production` under `--prod`) and the provider `BILLING_PROVIDER` names, with that provider's shape: a Polar product (a UUID), a Stripe price (`price_…`), a Dodo product (`pdt_…`), a Creem product (`prod_…`). On Stripe, Dodo or Creem the checks that read Polar's organization, its webhook endpoint and its customers do not run, and a gap warns in development; on Polar only the shape is checked here, and the organization's checks say the rest.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Provider product ids | Fails when an id has another shape than the provider's; otherwise warns | A warning fails, except before billing launches | No |\n\n**Why it matters:** A catalog key with no id is not for sale, and a Stripe product id (`prod_…`) where its price id belongs fails every checkout of it. **Fix:** Run `npx nuxt-backend billing sync` against the provider (with `--env production` for production): it creates or updates each product and writes its id to `billing.generated.ts` ([Stripe, Dodo and Creem](/docs/services/merchants)). Check it again with `npx nuxt-backend doctor --only billing`."
+      "entry": "### `billing-adapter-ids`\n\nEvery price of a paid plan still sold (`pro`, `pro:year`) and every pack has its id in `billing.generated.ts` under the environment billed (`sandbox`, or `production` under `--prod`) and the provider `BILLING_PROVIDER` names, with that provider's shape: a Polar product (a UUID), a Stripe price (`price_…`), a Dodo product (`pdt_…`), a Creem product (`prod_…`). On Stripe, Dodo or Creem the checks that read Polar's organization, its webhook endpoint and its customers do not run, and a gap warns in development; on Polar only the shape is checked here, and the organization's checks say the rest.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Provider product ids | Fails when an id has another shape than the provider's; otherwise warns | A warning fails, except before billing launches | No |\n\n**Why it matters:** A catalog key with no id is not for sale, and a Stripe product id (`prod_…`) where its price id belongs fails every checkout of it. **Fix:** Run `npx nuxt-backend billing sync` against the provider (with `--env production` for production): it creates or updates each product and writes its id to `billing.generated.ts` ([Stripe, Dodo and Creem](/docs/build/billing/providers)). Check it again with `npx nuxt-backend doctor --only billing`."
     },
     "billing-adapter-token": {
       "capability": "billing",
@@ -479,7 +479,7 @@
       "capability": "email",
       "title": "Email webhook endpoint",
       "url": "/docs/reference/cli/diagnostics#email-webhook-enabled",
-      "entry": "### `email-webhook-enabled`\n\nWhether the email provider still delivers to the deployment's webhook, read by the deployment's own email sync as a dry run. Resend turns off a webhook whose deliveries keep failing.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `email` | Email webhook endpoint | Warns, never fails | A warning fails | Applies the fix |\n\n**Why it matters:** A webhook that is off receives nothing: bounces, complaints and topic changes never reach the deployment, so a send may go to an address that bounced or a person who left the topic. **Fix:** Fix what made the deliveries fail (`email-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the webhook back on after you confirm, and you can [replay](/docs/ship/operate/replay) what was held back. Check it again with `npx nuxt-backend doctor --only email`."
+      "entry": "### `email-webhook-enabled`\n\nWhether the email provider still delivers to the deployment's webhook, read by the deployment's own email sync as a dry run. Resend turns off a webhook whose deliveries keep failing.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `email` | Email webhook endpoint | Warns, never fails | A warning fails | Applies the fix |\n\n**Why it matters:** A webhook that is off receives nothing: bounces, complaints and topic changes never reach the deployment, so a send may go to an address that bounced or a person who left the topic. **Fix:** Fix what made the deliveries fail (`email-webhook-route` says whether the route answers), then run `npx nuxt-backend doctor --fix`: once the route answers the probe, it turns the webhook back on after you confirm, and you can [replay](/docs/operate/replay) what was held back. Check it again with `npx nuxt-backend doctor --only email`."
     },
     "email-postal-address": {
       "capability": "email",
@@ -539,7 +539,7 @@
       "capability": "ai",
       "title": "AI gateway budget",
       "url": "/docs/reference/cli/diagnostics#ai-gateway-budget",
-      "entry": "### `ai-gateway-budget`\n\nOff a sandbox, what caps production's model spend in dollars. The gateways its calls go through come from the order of `defineBackend({ ai: { gateway, routes } })`: in each, the first that answers on production (the Convex AI Gateway with `@convex-dev/ai-sdk-provider` installed on Convex Cloud, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`), and the Vercel one alone for calls pinned to a region, once production holds its key. A `spendLimit` under the `ai` key, read from the source, passes. Each gateway's own cap is not checked, as doctor reads no Convex team or Vercel account: the finding names it and how to set it. No finding on a sandbox ([`ai-spend-limit`](#ai-spend-limit)), for a backend without the `ai` key, or when no model call goes anywhere ([`deployment-ai-gateway-api-key`](#deployment-ai-gateway-api-key) says why).\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `ai` | AI gateway budget | Not checked | Warns, never fails | No |\n\n**Why it matters:** Credits cap what each workspace spends in your prices; a cap in dollars is the last line, whatever the prices say. The Convex usage limit's `warning` ([`monitoring-usage-alerts`](#monitoring-usage-alerts)) only emails, and its `disable` pauses the whole deployment. **Fix:** Set `defineBackend({ ai: { spendLimit: { usdPerDay } } })` in `backend/backend.ts`, which pauses AI alone ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)), and cap each gateway: the Convex team's spending limit on its billing page, a Vercel AI Gateway budget with `vercel ai-gateway budgets set` ([Cap what the gateway spends](/docs/build/ai/models#cap-what-the-gateway-spends)). Check it again with `npx nuxt-backend doctor --only ai --prod`."
+      "entry": "### `ai-gateway-budget`\n\nOff a sandbox, what caps production's model spend in dollars. The gateways its calls go through come from the order of `defineBackend({ ai: { gateway, routes } })`: in each, the first that answers on production (the Convex AI Gateway with `@convex-dev/ai-sdk-provider` installed on Convex Cloud, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`), and the Vercel one alone for calls pinned to a region, once production holds its key. A `spendLimit` under the `ai` key, read from the source, passes. Each gateway's own cap is not checked, as doctor reads no Convex team or Vercel account: the finding names it and how to set it. No finding on a sandbox ([`ai-spend-limit`](#ai-spend-limit)), for a backend without the `ai` key, or when no model call goes anywhere ([`deployment-ai-gateway-api-key`](#deployment-ai-gateway-api-key) says why).\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `ai` | AI gateway budget | Not checked | Warns, never fails | No |\n\n**Why it matters:** Credits cap what each workspace spends in your prices; a cap in dollars is the last line, whatever the prices say. The Convex usage limit's `warning` ([`monitoring-usage-alerts`](#monitoring-usage-alerts)) only emails, and its `disable` pauses the whole deployment. **Fix:** Set `defineBackend({ ai: { spendLimit: { usdPerDay } } })` in `backend/backend.ts`, which pauses AI alone ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)), and cap each gateway: the Convex team's spending limit on its billing page, a Vercel AI Gateway budget with `vercel ai-gateway budgets set` ([Cap what the gateway spends](/docs/build/ai/models/gateway#cap-what-the-gateway-spends)). Check it again with `npx nuxt-backend doctor --only ai --prod`."
     },
     "ai-moderation-images": {
       "capability": "ai",
@@ -581,7 +581,7 @@
       "capability": "ai",
       "title": "Deployment AI_GATEWAY_API_KEY",
       "url": "/docs/reference/cli/diagnostics#deployment-ai-gateway-api-key",
-      "entry": "### `deployment-ai-gateway-api-key`\n\nA route for every `provider/model` id a backend file names (in a `model` option or a `ctx.model()` call, as a string), through the order `defineBackend({ ai: { gateway } })` names as a literal (the default order when it names none). With no model named, nothing needs one. In the default order, on Convex Cloud with `@convex-dev/ai-sdk-provider` installed, the Convex AI Gateway answers on a paid plan, so `AI_GATEWAY_API_KEY` is optional there. `gateway: 'vercel'` needs the key everywhere; `gateway: 'convex'` never reads it, and warns without the provider package, on an anonymous local deployment, and on a self-hosted one; a local deployment linked to a project passes, on that team's plan. An order it cannot read as a literal (a variable, the shorthand `{ gateway }`, an empty list, spread options, two `defineBackend` calls that differ) warns that the route is not checked. An id built at run time is not read.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `ai` | Deployment AI_GATEWAY_API_KEY | Warns, never fails | A warning fails | Applies the fix |\n\n**Why it matters:** Without a gateway in the order that can serve the deployment, every call to a named model is refused. Convex runs actions on its own servers, never on Vercel, so the Vercel AI Gateway's keyless sign-in never reaches them: it needs the key. **Fix:** For the Vercel AI Gateway, create a key in its dashboard, add it to `.env.local`, then push it: `npx nuxt-backend env push`, or `doctor --fix`. Production takes a key of its own, with its own budget: `npx convex env set --prod AI_GATEWAY_API_KEY` (`env push --prod` never sends `.env.local`'s). For the Convex AI Gateway, install `@convex-dev/ai-sdk-provider` and use Convex Cloud on a paid plan. See [Choose a gateway](/docs/services/ai-gateway#choose-a-gateway). Check it again with `npx nuxt-backend doctor --only ai`."
+      "entry": "### `deployment-ai-gateway-api-key`\n\nA route for every `provider/model` id a backend file names (in a `model` option or a `ctx.model()` call, as a string), through the order `defineBackend({ ai: { gateway } })` names as a literal (the default order when it names none). With no model named, nothing needs one. In the default order, on Convex Cloud with `@convex-dev/ai-sdk-provider` installed, the Convex AI Gateway answers on a paid plan, so `AI_GATEWAY_API_KEY` is optional there. `gateway: 'vercel'` needs the key everywhere; `gateway: 'convex'` never reads it, and warns without the provider package, on an anonymous local deployment, and on a self-hosted one; a local deployment linked to a project passes, on that team's plan. An order it cannot read as a literal (a variable, the shorthand `{ gateway }`, an empty list, spread options, two `defineBackend` calls that differ) warns that the route is not checked. An id built at run time is not read.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `ai` | Deployment AI_GATEWAY_API_KEY | Warns, never fails | A warning fails | Applies the fix |\n\n**Why it matters:** Without a gateway in the order that can serve the deployment, every call to a named model is refused. Convex runs actions on its own servers, never on Vercel, so the Vercel AI Gateway's keyless sign-in never reaches them: it needs the key. **Fix:** For the Vercel AI Gateway, create a key in its dashboard, add it to `.env.local`, then push it: `npx nuxt-backend env push`, or `doctor --fix`. Production takes a key of its own, with its own budget: `npx convex env set --prod AI_GATEWAY_API_KEY` (`env push --prod` never sends `.env.local`'s). For the Convex AI Gateway, install `@convex-dev/ai-sdk-provider` and use Convex Cloud on a paid plan. See [Choose a gateway](/docs/build/ai/models/gateway#choose-a-gateway). Check it again with `npx nuxt-backend doctor --only ai`."
     },
     "deployment-provenance-private-key": {
       "capability": "ai",
@@ -629,7 +629,7 @@
       "capability": "protection",
       "title": "Guest jobs",
       "url": "/docs/reference/cli/diagnostics#protection-guest-jobs",
-      "entry": "### `protection-guest-jobs`\n\nWhether a job queue open to signed-out visitors (`guest` on `backend.ai.defineQueue` or a kind) has `PROTECTION_PROOF_SECRET` on the deployment. No finding when no visitor may start a job.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `protection` | Guest jobs | Warns, never fails | A warning fails | No |\n\n**Why it matters:** A guest job needs a proof that names its visitor, signed with `PROTECTION_PROOF_SECRET` like the visitor cookie: without it, every guest job is refused. **Fix:** Add `PROTECTION_PROOF_SECRET` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production); the Nuxt server needs the same value ([Let guests generate](/docs/build/ai/jobs/guests)). Check it again with `npx nuxt-backend doctor --only protection`."
+      "entry": "### `protection-guest-jobs`\n\nWhether a job queue open to signed-out visitors (`guest` on `backend.ai.defineQueue` or a kind) has `PROTECTION_PROOF_SECRET` on the deployment. No finding when no visitor may start a job.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `protection` | Guest jobs | Warns, never fails | A warning fails | No |\n\n**Why it matters:** A guest job needs a proof that names its visitor, signed with `PROTECTION_PROOF_SECRET` like the visitor cookie: without it, every guest job is refused. **Fix:** Add `PROTECTION_PROOF_SECRET` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production); the Nuxt server needs the same value ([Let guests generate](/docs/build/ai/jobs/priority#guests)). Check it again with `npx nuxt-backend doctor --only protection`."
     },
     "deployment-protection-proof-secret": {
       "capability": "protection",
@@ -653,7 +653,7 @@
       "capability": "monitoring",
       "title": "App error reports",
       "url": "/docs/reference/cli/diagnostics#monitoring-app",
-      "entry": "### `monitoring-app`\n\nWhere a DSN is visible to the app (`MONITORING_DSN`, or the `NEXT_PUBLIC_SENTRY_DSN` Sentry's Vercel integration sets), that `@sentry/nuxt` is installed for the module to wire it, at 11.10 or later, the first with the managed tunnel: an older one warns. Without a DSN it passes in dev; under `--prod` it warns, unless the app deploys to Vercel and its env is not here to read.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `monitoring` | App error reports | Warns, never fails | Still a warning | No |\n\n**Why it matters:** A DSN without the SDK, or no DSN at all, reports nothing from the browser or the Nuxt server; an SDK before 11.10 reports from the browser straight to the ingest, which ad blockers drop. **Fix:** Install it, `npm install @sentry/nuxt@^11.10.0`, and set the DSN where the app runs. The module wires it at the next build ([Monitoring](/docs/ship/operate/monitoring)). Check it again with `npx nuxt-backend doctor --only monitoring`."
+      "entry": "### `monitoring-app`\n\nWhere a DSN is visible to the app (`MONITORING_DSN`, or the `NEXT_PUBLIC_SENTRY_DSN` Sentry's Vercel integration sets), that `@sentry/nuxt` is installed for the module to wire it, at 11.10 or later, the first with the managed tunnel: an older one warns. Without a DSN it passes in dev; under `--prod` it warns, unless the app deploys to Vercel and its env is not here to read.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `monitoring` | App error reports | Warns, never fails | Still a warning | No |\n\n**Why it matters:** A DSN without the SDK, or no DSN at all, reports nothing from the browser or the Nuxt server; an SDK before 11.10 reports from the browser straight to the ingest, which ad blockers drop. **Fix:** Install it, `npm install @sentry/nuxt@^11.10.0`, and set the DSN where the app runs. The module wires it at the next build ([Monitoring](/docs/operate/monitoring)). Check it again with `npx nuxt-backend doctor --only monitoring`."
     },
     "monitoring-source-maps": {
       "capability": "monitoring",
@@ -677,13 +677,13 @@
       "capability": "monitoring",
       "title": "Uptime monitor",
       "url": "/docs/reference/cli/diagnostics#monitoring-uptime",
-      "entry": "### `monitoring-uptime`\n\nNot checked: whether an uptime monitor asks production's health endpoint, as doctor reads no monitoring account. Reported once the endpoint answers its public shape ([`monitoring-health`](#monitoring-health)), as a pass that says so, with where to set one up; nothing before that.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `monitoring` | Uptime monitor | Not checked | Passes, saying it was not checked | No |\n\n**Why it matters:** The health endpoint answers anyone; without a monitor asking it, an outage is heard of when someone reports it. **Fix:** In Sentry: **Monitors**, **Add Monitor**, **Uptime**, at `https://<your site>/api/backend/health`, every minute ([Watch the health endpoint](/docs/services/sentry#watch-the-health-endpoint)). Any uptime service that GETs the URL works the same way. Check it again with `npx nuxt-backend doctor --only monitoring --prod`."
+      "entry": "### `monitoring-uptime`\n\nNot checked: whether an uptime monitor asks production's health endpoint, as doctor reads no monitoring account. Reported once the endpoint answers its public shape ([`monitoring-health`](#monitoring-health)), as a pass that says so, with where to set one up; nothing before that.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `monitoring` | Uptime monitor | Not checked | Passes, saying it was not checked | No |\n\n**Why it matters:** The health endpoint answers anyone; without a monitor asking it, an outage is heard of when someone reports it. **Fix:** In Sentry: **Monitors**, **Add Monitor**, **Uptime**, at `https://<your site>/api/backend/health`, every minute ([Watch the health endpoint](/docs/operate/sentry#watch-the-health-endpoint)). Any uptime service that GETs the URL works the same way. Check it again with `npx nuxt-backend doctor --only monitoring --prod`."
     },
     "monitoring-usage-alerts": {
       "capability": "monitoring",
       "title": "Usage alerts",
       "url": "/docs/reference/cli/diagnostics#monitoring-usage-alerts",
-      "entry": "### `monitoring-usage-alerts`\n\nProduction's usage limits, as `npx convex deployment usage-limits list --prod --json` prints them: an active `warning` limit on some metric, and on `aiGatewayCostDollars` too when models go through the Convex AI Gateway (`@convex-dev/ai-sdk-provider` installed). A limit past its threshold warns. Limits that cannot be read pass, saying so.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `monitoring` | Usage alerts | Not checked | Warns, never fails | No |\n\n**Why it matters:** The deployment cannot read its own usage, so the backend raises no alert for it: Convex's `warning` usage limit is the alert, an email to the team on a production deployment, before a bill or a `disable` limit that pauses the whole app. **Fix:** Set one with `npx convex deployment usage-limits set --prod --metric functionCalls --window month --type warning --limit <calls>`, and `--metric aiGatewayCostDollars` in dollars for the gateway ([Alerts](/docs/ship/operate/monitoring#alerts)). Check it again with `npx nuxt-backend doctor --only monitoring --prod`."
+      "entry": "### `monitoring-usage-alerts`\n\nProduction's usage limits, as `npx convex deployment usage-limits list --prod --json` prints them: an active `warning` limit on some metric, and on `aiGatewayCostDollars` too when models go through the Convex AI Gateway (`@convex-dev/ai-sdk-provider` installed). A limit past its threshold warns. Limits that cannot be read pass, saying so.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `monitoring` | Usage alerts | Not checked | Warns, never fails | No |\n\n**Why it matters:** The deployment cannot read its own usage, so the backend raises no alert for it: Convex's `warning` usage limit is the alert, an email to the team on a production deployment, before a bill or a `disable` limit that pauses the whole app. **Fix:** Set one with `npx convex deployment usage-limits set --prod --metric functionCalls --window month --type warning --limit <calls>`, and `--metric aiGatewayCostDollars` in dollars for the gateway ([Alerts](/docs/operate/monitoring#alerts)). Check it again with `npx nuxt-backend doctor --only monitoring --prod`."
     },
     "analytics-activation": {
       "capability": "analytics",
@@ -1042,7 +1042,7 @@
       "tab": "Auth",
       "tier": "stable",
       "summary": "Who is signed in: the session, the app-wide role, whether they are an administrator, whether an administrator is visiting, and signing out.",
-      "api": "/docs/reference/api/use-auth",
+      "api": "/docs/reference/api/composables#useauth",
       "url": "/docs/reference/nuxt/composables"
     },
     "useConnectionState": {
@@ -1067,63 +1067,63 @@
       "tab": "Auth",
       "tier": "stable",
       "summary": "The headless login flow behind `<AuthForm>` — bring your own markup and wire these refs/actions to it.",
-      "api": "/docs/reference/api/use-login-flow",
+      "api": "/docs/reference/api/composables#useloginflow",
       "url": "/docs/reference/nuxt/composables"
     },
     "useEmailChange": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The headless email change behind `<ProfileSettings>`: a code from the current address proves the person asking still holds it, a code from the new address proves they hold that one too.",
-      "api": "/docs/reference/api/use-email-change",
+      "api": "/docs/reference/api/composables#useemailchange",
       "url": "/docs/reference/nuxt/composables"
     },
     "useWorkspace": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "Workspace state and actions: the list, the switch, the members and the full invitation flow (invite / accept / decline / cancel — the packaged `AcceptInvitation` component and `/accept-invitation` page build on these).",
-      "api": "/docs/reference/api/use-workspace",
+      "api": "/docs/reference/api/composables#useworkspace",
       "url": "/docs/reference/nuxt/composables"
     },
     "useSearch": {
       "tab": "Data",
       "tier": "stable",
       "summary": "Reactive, debounced full-text search.",
-      "api": "/docs/reference/api/use-search",
+      "api": "/docs/reference/api/composables#usesearch",
       "url": "/docs/reference/nuxt/composables"
     },
     "useBilling": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "Reactive billing state plus the full subscription lifecycle — checkout, portal, plan change and undoing a scheduled one, cancel (with its save offer) and uncancel, pause/resume — linked to your auth user.",
-      "api": "/docs/reference/api/use-billing",
+      "api": "/docs/reference/api/composables#usebilling",
       "url": "/docs/reference/nuxt/composables"
     },
     "useFeatures": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "Reactive feature-gating for the current user — the SaaS access primitive.",
-      "api": "/docs/reference/api/use-features",
+      "api": "/docs/reference/api/composables#usefeatures",
       "url": "/docs/reference/nuxt/composables"
     },
     "useCredits": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "Reactive prepaid-credit balance for the current user, plus a `topUp()` checkout and a `refresh()` re-sync.",
-      "api": "/docs/reference/api/use-credits",
+      "api": "/docs/reference/api/composables#usecredits",
       "url": "/docs/reference/nuxt/composables"
     },
     "usePricing": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "The app's plans and credit packs as a pricing page shows them — every plan with its monthly and yearly price, what a year saves, its trial and the credits it grants per cycle; every pack with its price per credit and which is the best value — read through `backend:getPricing`, in the visitor's currency where the catalog prices it.",
-      "api": "/docs/reference/api/use-pricing",
+      "api": "/docs/reference/api/composables#usepricing",
       "url": "/docs/reference/nuxt/composables"
     },
     "usePricingTable": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "`<PricingTable>` without its markup: the plan cards, the app's copy joined with the live prices (`usePricing`) at the interval shown, each marked current, requested, an upgrade or a downgrade against the subscription (`useBilling`) by its plan and interval; the packs; what each card's button does (a checkout with the address's campaign, a subscriber's switch confirmed in one step, a cancellation, a sign-in link that comes back to the plan picked); and the actions themselves, one at a time, a failure held in `error` rather than thrown.",
-      "api": "/docs/reference/api/use-pricing-table",
+      "api": "/docs/reference/api/composables#usepricingtable",
       "url": "/docs/reference/nuxt/composables"
     },
     "useWorkspaceBilling": {
@@ -1136,28 +1136,28 @@
       "tab": "Billing",
       "tier": "stable",
       "summary": "The campaign a visitor arrived with, read from the address: a campaign link's discount code and its UTM attribution, ready for checkout.",
-      "api": "/docs/reference/api/use-campaign",
+      "api": "/docs/reference/api/composables#usecampaign",
       "url": "/docs/reference/nuxt/composables"
     },
     "useOrders": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "The signed-in customer's billing history — past charges from the records the backend keeps of every paid order, plus the per-order invoice link.",
-      "api": "/docs/reference/api/use-orders",
+      "api": "/docs/reference/api/composables#useorders",
       "url": "/docs/reference/nuxt/composables"
     },
     "useUsage": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "Consumption history for a credit meter, read from the deployment's credit ledger — each spend your server settled, on every provider.",
-      "api": "/docs/reference/api/use-usage",
+      "api": "/docs/reference/api/composables#useusage",
       "url": "/docs/reference/nuxt/composables"
     },
     "useGifts": {
       "tab": "Billing",
       "tier": "stable",
       "summary": "Gifts, from both sides.",
-      "api": "/docs/reference/api/use-gifts",
+      "api": "/docs/reference/api/composables#usegifts",
       "url": "/docs/reference/nuxt/composables"
     },
     "useGiftList": {
@@ -1230,7 +1230,7 @@
       "tab": "Auth",
       "tier": "stable",
       "summary": "Passkey management over the auth client — list, register, rename, remove.",
-      "api": "/docs/reference/api/use-passkeys",
+      "api": "/docs/reference/api/composables#usepasskeys",
       "url": "/docs/reference/nuxt/composables"
     },
     "useTwoFactor": {
@@ -1249,7 +1249,7 @@
       "tab": "Auth",
       "tier": "stable",
       "summary": "Device-session management: list, revoke one, revoke the rest.",
-      "api": "/docs/reference/api/use-sessions",
+      "api": "/docs/reference/api/composables#usesessions",
       "url": "/docs/reference/nuxt/composables"
     },
     "useSignInAlerts": {
@@ -1262,21 +1262,21 @@
       "tab": "Auth",
       "tier": "stable",
       "summary": "Asking the person to confirm it is them before a sensitive action: the client half of `requireRecentSignIn` and of the routes that take a recent sign-in.",
-      "api": "/docs/reference/api/use-reauthentication",
+      "api": "/docs/reference/api/composables#usereauthentication",
       "url": "/docs/reference/nuxt/composables"
     },
     "useAuditLog": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators.",
-      "api": "/docs/reference/api/use-audit-log",
+      "api": "/docs/reference/api/composables#useauditlog",
       "url": "/docs/reference/nuxt/composables"
     },
     "useAccount": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The account itself: its profile, its export and its deletion.",
-      "api": "/docs/reference/api/use-account",
+      "api": "/docs/reference/api/composables#useaccount",
       "url": "/docs/reference/nuxt/composables"
     },
     "useConsents": {
@@ -1289,63 +1289,63 @@
       "tab": "Auth",
       "tier": "stable",
       "summary": "The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account.",
-      "api": "/docs/reference/api/use-admin-directory",
+      "api": "/docs/reference/api/composables#useadmindirectory",
       "url": "/docs/reference/nuxt/composables"
     },
     "useFlag": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it.",
-      "api": "/docs/reference/api/use-flags",
+      "api": "/docs/reference/api/composables#useflag",
       "url": "/docs/reference/nuxt/composables"
     },
     "useAdminFlags": {
       "tab": "Ship",
       "tier": "stable",
       "summary": "The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listAdminFlags` and `setFlag` of `backend/backend.ts`.",
-      "api": "/docs/reference/api/use-flags",
+      "api": "/docs/reference/api/composables#useadminflags",
       "url": "/docs/reference/nuxt/composables"
     },
     "useAccessPhase": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public.",
-      "api": "/docs/reference/api/use-access",
+      "api": "/docs/reference/api/composables#useaccessphase",
       "url": "/docs/reference/nuxt/composables"
     },
     "useInvite": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "Redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code.",
-      "api": "/docs/reference/api/use-access",
+      "api": "/docs/reference/api/composables#useinvite",
       "url": "/docs/reference/nuxt/composables"
     },
     "useMemberTicket": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "A member's ticket (`access.memberTickets`), on markup of your own: the access link a member shares while the app is closed, admitting a few friends past the waitlist.",
-      "api": "/docs/reference/api/use-access",
+      "api": "/docs/reference/api/composables#usememberticket",
       "url": "/docs/reference/nuxt/composables"
     },
     "useAdminAccess": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/backend.ts`.",
-      "api": "/docs/reference/api/use-access",
+      "api": "/docs/reference/api/composables#useadminaccess",
       "url": "/docs/reference/nuxt/composables"
     },
     "useWaitlist": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs.",
-      "api": "/docs/reference/api/use-waitlist",
+      "api": "/docs/reference/api/composables#usewaitlist",
       "url": "/docs/reference/nuxt/composables"
     },
     "useAdminWaitlist": {
       "tab": "Auth",
       "tier": "stable",
       "summary": "The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/backend.ts`.",
-      "api": "/docs/reference/api/use-admin-waitlist",
+      "api": "/docs/reference/api/composables#useadminwaitlist",
       "url": "/docs/reference/nuxt/composables"
     },
     "useShareLink": {
@@ -1538,27 +1538,28 @@
       "tab": "Billing",
       "tier": "stable",
       "summary": "Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike.",
+      "api": "/docs/reference/api/composables#formatmoney",
       "url": "/docs/reference/nuxt/composables"
     },
     "useBackendConfig": {
       "tab": "UI",
       "tier": "stable",
       "summary": "`appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read.",
-      "api": "/docs/reference/api/use-backend-config",
+      "api": "/docs/reference/api/composables#usebackendconfig",
       "url": "/docs/reference/nuxt/composables"
     },
     "useLabels": {
       "tab": "UI",
       "tier": "stable",
       "summary": "The labels of one packaged component's group, resolved for the person reading them.",
-      "api": "/docs/reference/api/use-labels",
+      "api": "/docs/reference/api/composables#uselabels",
       "url": "/docs/reference/nuxt/composables"
     },
     "usePagePath": {
       "tab": "UI",
       "tier": "stable",
       "summary": "Where a ready-made page lives, for a link to it: the path the module mounted it at (the `pages` module option, else its default), in the active locale when the app uses `@nuxtjs/i18n` (through its `localePath`, so `/pricing` reads `/fr/pricing` under a prefix strategy).",
-      "api": "/docs/reference/api/use-page-path",
+      "api": "/docs/reference/api/composables#usepagepath",
       "url": "/docs/reference/nuxt/composables"
     },
     "useReturnPath": {
@@ -1637,35 +1638,35 @@
       "tab": "Email",
       "tier": "stable",
       "summary": "Reactive delivery status for a sent email, by the id `send` returned (a value, ref or getter; tracking pauses while it is `null`, `undefined` or blank).",
-      "api": "/docs/reference/api/use-email-status",
+      "api": "/docs/reference/api/composables#useemailstatus",
       "url": "/docs/reference/nuxt/composables"
     },
     "useSandboxInbox": {
       "tab": "Email",
       "tier": "experimental",
       "summary": "The mail a test address (a value, ref or getter; reading pauses while it is `null`, `undefined` or blank) received within the last hour, refreshed while the page is open — so a demo, a preview deployment or an e2e run can finish an email-code sign-in without a real mailbox.",
-      "api": "/docs/reference/api/use-sandbox-inbox",
+      "api": "/docs/reference/api/composables#usesandboxinbox",
       "url": "/docs/reference/nuxt/composables"
     },
     "useWorkflowStatus": {
       "tab": "Data",
       "tier": "experimental",
       "summary": "Reactively track a durable [Workflow](https://www.convex.dev/components/workflow)'s status.",
-      "api": "/docs/reference/api/use-workflow",
+      "api": "/docs/reference/api/composables#useworkflowstatus",
       "url": "/docs/reference/nuxt/composables"
     },
     "useAiStream": {
       "tab": "AI",
       "tier": "experimental",
       "summary": "Drive a metered, persisted AI text stream (an `ai.stream(...)` definition from `nuxt-backend/ai`).",
-      "api": "/docs/reference/api/use-ai-stream",
+      "api": "/docs/reference/api/composables#useaistream",
       "url": "/docs/reference/nuxt/composables"
     },
     "useJob": {
       "tab": "AI",
       "tier": "experimental",
       "summary": "One queued job, live: its status, what holds it and its place in line while it waits, its progress while it runs, and its result or the reason it failed.",
-      "api": "/docs/reference/api/use-job",
+      "api": "/docs/reference/api/composables#usejob",
       "url": "/docs/reference/nuxt/composables"
     },
     "useAiLabel": {
@@ -1684,7 +1685,7 @@
       "tab": "Auth",
       "tier": "stable",
       "summary": "Proof that a person makes a call: the client half of `verifyHuman`, for the calls that reach the deployment over the live connection and never pass through the app's server (a waitlist join, a contact form, a referral claim).",
-      "api": "/docs/reference/api/use-human-check",
+      "api": "/docs/reference/api/composables#usehumancheck",
       "url": "/docs/reference/nuxt/composables"
     }
   },

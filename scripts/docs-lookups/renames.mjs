@@ -1,5 +1,5 @@
 /**
- * Ship › Releases › Upgrade: under each of a release's sections, the old
+ * Operate › Releases › Upgrade: under each of a release's sections, the old
  * names its prose does not mention, from the rename map. The prose says what
  * to do; the table is what a search of the page for an old name lands on.
  */
@@ -7,7 +7,7 @@ import { RENAMES } from '../../src/guidance/renames/index.ts'
 import { code, table } from './markdown.mjs'
 import { readText } from './source.mjs'
 
-export const UPGRADE_PAGE_FILE = 'website/content/docs/05.ship/6.releases/4.upgrade.md'
+export const UPGRADE_PAGE_FILE = 'website/content/docs/07.operate/9.releases/3.upgrade.md'
 
 /** The sections that end in a table: the region's name, and the heading its entries name. */
 export const RENAME_REGIONS = [

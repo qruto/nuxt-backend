@@ -349,8 +349,8 @@ export interface CatalogPack {
 
 /**
  * A feature benefit, gated by its key: in a function with
- * `billing.requireFeature(ctx, key)` or the `withFeature(key)` tier, in the
- * UI with `useFeatures().has(key)` and `<Gate feature>`. Pushed
+ * the `feature: key` field or `backend.billing.requireFeature(ctx, key)`, in
+ * the UI with `useFeatures().has(key)` and `<Gate feature>`. Pushed
  * as the provider's native feature-flag benefit; the catalog key rides along
  * in the benefit metadata, which is what every gate matches on.
  */

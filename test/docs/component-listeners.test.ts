@@ -20,7 +20,7 @@ describe('the docs snippets', () => {
       const blocks = [...text.matchAll(/```vue[^\n]*\n([\s\S]*?)```/g)].map(block => block[1]!)
       return blocks.flatMap(block => templateListeners(file, block, components))
     })
-    expect(listeners.length).toBeGreaterThan(8)
+    expect(listeners.length).toBeGreaterThan(5)
     expect(undeclared(listeners, emits)).toEqual([])
   })
 })

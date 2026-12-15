@@ -46,11 +46,14 @@ describe('kinds', () => {
  */
 const EXPERIMENTAL: Record<string, string[]> = {
   '`nuxt-backend/ai`': ['/docs/build/ai'],
-  '`useSandboxInbox`': ['/docs/develop/dev-inbox'],
+  '`useSandboxInbox`': ['/docs/test/dev-inbox'],
   '`<Gate quota>`': ['/docs/build/billing/subscriptions/quotas'],
   '`defineBackend({ presence })`': ['/docs/build/data/read-write/presence'],
-  '`BillingUnsupportedError`': ['/docs/services/merchants'],
+  '`BillingUnsupportedError`': ['/docs/build/billing/providers'],
 }
+
+/** Stable pages under an experimental one. */
+const STABLE = ['/docs/build/billing/providers/polar']
 
 describe('stability chips', () => {
   const stability = read('STABILITY.md')
@@ -62,7 +65,7 @@ describe('stability chips', () => {
 
   it.each(built)('%s carries the chip exactly when it documents the experimental tier', (file) => {
     const route = contentRoute(file)
-    const experimental = Object.values(EXPERIMENTAL).flat().some(prefix => route === prefix || route.startsWith(`${prefix}/`))
+    const experimental = !STABLE.includes(route) && Object.values(EXPERIMENTAL).flat().some(prefix => route === prefix || route.startsWith(`${prefix}/`))
     expect(frontmatter(read(file)).status === 'experimental', route).toBe(experimental)
   })
 })
@@ -92,9 +95,9 @@ describe('the sidebar', () => {
     for (const segment of contentRoute(file).split('/').filter(Boolean)) expect(segment, file).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
   })
 
-  // Services is the one tab named for the providers: a page per service, titled with its name.
-  const SERVICES = `${DOCS}/02.services/`
-  it.each([...pages, ...walk(DOCS, ['.yml']).map(file => file.slice(file.indexOf(DOCS)))].filter(file => !file.startsWith(SERVICES)))('%s names no provider in its navigation title', (file) => {
+  // A provider's own page is titled with its name: it sits beside the capability it runs.
+  const PROVIDERS = [...['polar', 'stripe', 'dodo', 'creem'].map(name => `/docs/build/billing/providers/${name}`), '/docs/build/email/resend']
+  it.each([...pages, ...walk(DOCS, ['.yml']).map(file => file.slice(file.indexOf(DOCS)))].filter(file => !PROVIDERS.includes(contentRoute(file))))('%s names no provider in its navigation title', (file) => {
     // Pages are named for what they do; the provider is named in prose.
     const meta = frontmatter(read(file))
     const title = file.endsWith('.yml') ? read(file).split('\n').find(line => line.startsWith('title:'))?.slice('title:'.length) ?? '' : meta.title ?? ''
@@ -117,7 +120,7 @@ const NUXT_NAMES = new Set(['NuxtPage', 'NuxtLayout', 'NuxtLink', 'NuxtWelcome',
 const AUTH_CLIENT_HOOKS = new Set(['useListOrganizations', 'useActiveOrganization', 'useActiveMember'])
 
 /** Pages that name what no longer exists, or what an upstream package exports, on purpose. */
-const NAME_EXEMPT = ['/docs/ship/releases/upgrade', '/docs/ship/releases/changelog', '/docs/ship/releases/stability', '/docs/reference/ecosystem']
+const NAME_EXEMPT = ['/docs/operate/releases/upgrade', '/docs/operate/releases/changelog', '/docs/operate/releases/stability', '/docs/reference/ecosystem']
 
 /**
  * A page's text as the name pins read it: the Feature map's generated rows
@@ -162,7 +165,8 @@ describe('API names', () => {
     const exists = (path: string) => path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], LABELS) !== undefined
     const unknown = new Set<string>()
     for (const [, span] of pinnedText(file).matchAll(/`([^`\n]+)`/g)) {
-      for (const [, scope, path] of span!.matchAll(/(?<![\w.$])(labels|backend)\.([a-z]\w*(?:\.\w+)*)/g)) {
+      for (const [, scope, path] of span!.matchAll(/(?<![\w.$])(labels|backend)\.([a-z]\w*(?:\.\w+)*)(?![\w.(])/g)) {
+        // A call (`backend.account.forget()`) is the app's `defineBackend` instance, not a message.
         // `backend.` also starts module options (`backend.pages`): only a label group makes it a
         // message. After a dot it is a path into something else (`components.backend.email`).
         if (scope === 'backend' && !Object.hasOwn(LABELS, path!.split('.')[0]!)) continue
@@ -222,8 +226,8 @@ describe('kind templates', () => {
 
 /** Pages still owing their kind's template marker. The 0.2.0 docs pass (D11) empties it. */
 const KIND_TEMPLATE_RATCHET: string[] = [
-  '/docs/ship/releases/upgrade',
-  '/docs/ship/releases/changelog',
+  '/docs/operate/releases/upgrade',
+  '/docs/operate/releases/changelog',
 ]
 
 // The page every test above leans on exists.

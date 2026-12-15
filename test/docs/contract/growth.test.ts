@@ -11,7 +11,7 @@ describe('the flags page', () => {
   // The how-to restates the package's own flags, what a target list holds and
   // how fine a rollout is cut, and the refusal of a paused call: each is held
   // to the code that decides it.
-  const page = read(contentFile('/docs/ship/operate/flags'))
+  const page = read(contentFile('/docs/operate/flags'))
   const kills = page.slice(page.indexOf('| Flag | While it is on |')).split('\n\n')[0]!.split('\n').slice(2)
 
   it('lists the package\'s own flags in their order', () => {
@@ -28,9 +28,8 @@ describe('the flags page', () => {
     expect(page).toContain(`from 0 to ${(ROLLOUT_BUCKETS - 1).toLocaleString('en-US')}`)
   })
 
-  it('pins the scaffold\'s exports it names to the contract', () => {
-    const line = page.match(/^export const \{ ([^}]+) \} = flags\.api$/m)?.[1]?.split(', ') ?? []
-    expect(line).toEqual(expect.arrayContaining([...REQUIRED_FUNCTION_EXPORTS.flags]))
+  it('names the packaged functions behind the composables', () => {
+    expect(page).toContain(`are ${REQUIRED_FUNCTION_EXPORTS.flags.map(name => `\`${name}\``).join(', ').replace(/, (?=[^,]*$)/, ' and ')}, under \`api.backend\``)
     expect(SENSITIVE_ACTIONS['backend:setFlag']?.recentSignIn).toBeGreaterThan(0)
   })
 })

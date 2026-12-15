@@ -66,6 +66,6 @@ describe('the deployment log', () => {
 
   it.each(Object.keys(LOG_CODES))('%s is used and explained in Troubleshooting', (code) => {
     expect(calls().some(call => call.code === code), 'used').toBe(true)
-    expect(readFileSync(join(root, 'website/content/docs/05.ship/5.operate/5.troubleshooting.md'), 'utf8')).toContain(`\`${code}\``)
+    expect(readFileSync(join(root, 'website/content/docs/07.operate/7.troubleshooting.md'), 'utf8')).toContain(`\`${code}\``)
   })
 })

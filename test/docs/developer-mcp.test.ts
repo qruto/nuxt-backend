@@ -8,10 +8,10 @@ import { contentFile, read } from './helpers'
 
 // The developer MCP server (src/mcp/) and the agent plugin
 // (.claude-plugin/marketplace.json) against the pages that describe them:
-// Develop › Agents › Developer MCP server, Agent files and Agent plugin.
+// Start › Coding agents: Developer MCP server, Agent files, and the plugin's section of the overview.
 
-const page = read(contentFile('/docs/develop/agents/developer-mcp'))
-const plugin = read(contentFile('/docs/develop/agents/plugin'))
+const page = read(contentFile('/docs/start/agents/developer-mcp'))
+const plugin = read(contentFile('/docs/start/agents'))
 
 /** Every tool name the server lists in a mode, with the providers' parts faked so nothing reaches out. */
 async function toolNames(prod: boolean): Promise<string[]> {
@@ -45,7 +45,7 @@ describe('the developer MCP server page', () => {
 
   it('shows the .mcp.json entry init writes', () => {
     const entry = { [MCP_SERVER_NAME]: DEVELOPER_MCP_SERVER }
-    const block = /```json \[\.mcp\.json\]\n([\s\S]*?)```/.exec(read(contentFile('/docs/develop/agents/agent-files')))![1]!
+    const block = /```json \[\.mcp\.json\]\n([\s\S]*?)```/.exec(read(contentFile('/docs/start/agents/agent-files')))![1]!
     expect(JSON.parse(block)).toEqual({ mcpServers: entry })
     expect(page).toContain(`claude mcp add --scope project ${MCP_SERVER_NAME} -- ${DEVELOPER_MCP_SERVER.command} ${DEVELOPER_MCP_SERVER.args.join(' ')}`)
   })

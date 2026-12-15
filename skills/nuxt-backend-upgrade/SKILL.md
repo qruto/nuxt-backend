@@ -41,7 +41,7 @@ move each file's options into `defineBackend` first.
    section of `AGENTS.md` for the installed version, adds the developer server to `.mcp.json`, and
    copies the installed version's skills into `.agents/skills/`. Read the refreshed skills, this
    one included, before the edits by hand: they describe the new version.
-4. **Read the [changelog](https://nuxt-backend.dev/docs/ship/releases/changelog)** for the
+4. **Read the [changelog](https://nuxt-backend.dev/docs/operate/releases/changelog)** for the
    releases between the old version and the new one, oldest first, and make each edit it names in
    the app's code. A name that was renamed or removed is in [references/upgrade.md](references/upgrade.md)
    too. Then run `npx nuxt-backend doctor`, and follow each finding's fix line until none fails.
@@ -55,7 +55,7 @@ move each file's options into `defineBackend` first.
 
 ## Applying the Upgrade page
 
-The [Upgrade page](https://nuxt-backend.dev/docs/ship/releases/upgrade) has a section per change
+The [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade) has a section per change
 that needs an edit, newest first. Make the edits of every section newer than the app's version
 oldest first: start at the lowest such section and go up, since a later change can build on an
 earlier one. Some need an edit nothing finds in code, such as a provider setting or a label.
@@ -87,6 +87,5 @@ installed version has: check a name there before writing it.
 ## Tasks
 
 <!-- generated:tasks -->
-- [Verify a release](https://nuxt-backend.dev/docs/ship/releases/verify): Before you upgrade, check that the nuxt-backend tarball npm serves was built by this repository's release workflow from a tagged commit: npm's provenance, the GitHub attestation of the tarball and its SBOM, and the immutable GitHub Release.
-- [Upgrade to a new version](https://nuxt-backend.dev/docs/ship/releases/upgrade): Move your app to a new release: install it, let `nuxt-backend upgrade` repair the scaffold and run the package's data migrations, and make the edits its sections list. The move to 0.7.0 is a numbered procedure.
+- [Upgrade to a new version](https://nuxt-backend.dev/docs/operate/releases/upgrade): Move your app to a new release: install it, let `nuxt-backend upgrade` repair the scaffold and run the package's data migrations, and make the edits its sections list. The move to 0.7.0 is a numbered procedure.
 <!-- /generated:tasks -->

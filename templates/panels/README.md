@@ -58,7 +58,7 @@ Panels sells through Polar until `BILLING_PROVIDER` names another merchant of re
 
 1. Set `BILLING_PROVIDER` (`stripe`, `dodo` or `creem`), `BILLING_ACCESS_TOKEN` (its test-mode secret key) and `BILLING_WEBHOOK_SECRET` in `.env.local`, then `npx nuxt-backend env push`.
 2. Run `npx nuxt-backend billing sync`: it creates Studio (a monthly and a yearly price) and the two packs in the provider's test mode, and writes their ids to `backend/billing.generated.ts`.
-3. Point the provider's webhook at `https://<your deployment>.convex.site/billing/events`, with the events [the merchants page](https://nuxt-backend.dev/docs/services/merchants#the-webhook) lists.
+3. Point the provider's webhook at `https://<your deployment>.convex.site/billing/events`, with the events [the merchants page](https://nuxt-backend.dev/docs/build/billing/providers#the-webhook) lists.
 
 Plans, packs, credits, the plan's head start, checkout and the portal then run on that provider. Gifts, discounts and the admin console's Revenue view are Polar's alone: on another provider they refuse as `unavailable`.
 

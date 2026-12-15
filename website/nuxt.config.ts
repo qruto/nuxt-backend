@@ -305,7 +305,7 @@ export default defineNuxtConfig({
   },
   // What agents find on the site (nuxt-agent-discovery, which Docus
   // registers); shared/agent-surfaces.ts says what each document holds, and
-  // /docs/develop/agents/docs-for-agents lists them for people.
+  // /docs/start/agents/docs-for-agents lists them for people.
   agentDiscovery: {
     // The consumer agent skills (the core, nuxt-backend, and a task skill per
     // feature) live at the repository root (skills/), where

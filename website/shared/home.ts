@@ -43,9 +43,9 @@ export const HOME_CAPABILITIES: readonly HomeCapability[] = [
   { capability: 'notifications', title: 'Notifications', gives: 'An in-app inbox and web push, each kind opted into', status: 'available', docs: '/docs/build/email/notifications' },
   { capability: 'ai', title: 'AI', gives: 'Metered model calls, generation jobs and chat', status: 'experimental', docs: '/docs/build/ai' },
   { capability: 'protection', title: 'Protection', gives: 'Bot checks, rate limits and content safety', status: 'available', docs: '/docs/build/auth/sign-in/bots' },
-  { capability: 'monitoring', title: 'Monitoring', gives: 'Error reports, cron monitors and a health endpoint', status: 'available', docs: '/docs/ship/operate/monitoring' },
-  { capability: 'flags', title: 'Flags', gives: 'Rollouts, kill switches and a maintenance banner', status: 'available', docs: '/docs/ship/operate/flags' },
-  { capability: 'analytics', title: 'Analytics', gives: 'Revenue metrics and growth funnels in the admin console', status: 'available', docs: '/docs/build/growth/measure/revenue' },
+  { capability: 'monitoring', title: 'Monitoring', gives: 'Error reports, cron monitors and a health endpoint', status: 'available', docs: '/docs/operate/monitoring' },
+  { capability: 'flags', title: 'Flags', gives: 'Rollouts, kill switches and a maintenance banner', status: 'available', docs: '/docs/operate/flags' },
+  { capability: 'analytics', title: 'Analytics', gives: 'Revenue metrics and growth funnels in the admin console', status: 'available', docs: '/docs/build/growth/measure' },
   { capability: 'hosting', title: 'Hosting', gives: 'Vercel first, any host that runs Nuxt, one-command production', status: 'available', docs: '/docs/ship' },
 ]
 
@@ -125,16 +125,16 @@ export const HOME_AGENT_TOOLS: readonly HomeAgentTool[] = [
   {
     title: 'Skills that match your version',
     body: `A core skill with the rules, the CLI and the env, and ${inWords(FACTS.taskSkills)} task skills, one per part of the app. They ship inside the package, so they fit the version you run.`,
-    link: { to: '/docs/develop/agents/skills', label: 'Agent skills' },
+    link: { to: '/docs/start/agents#skills', label: 'Agent skills' },
   },
   {
     title: 'An MCP server for your project',
     body: 'One command, npx nuxt-backend mcp, answers with the doctor\'s findings, each capability\'s state, the upgrade plan, the billing check and the dev inbox. It writes only when a call confirms.',
-    link: { to: '/docs/develop/agents/developer-mcp', label: 'Developer MCP server' },
+    link: { to: '/docs/start/agents/developer-mcp', label: 'Developer MCP server' },
   },
   {
     title: 'Docs an agent can read',
     body: 'Every page has a Markdown twin, llms.txt lists them, and the docs MCP searches them with no sign-in.',
-    link: { to: '/docs/develop/agents/docs-for-agents', label: 'Docs for agents' },
+    link: { to: '/docs/start/agents/docs-for-agents', label: 'Docs for agents' },
   },
 ]

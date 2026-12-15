@@ -308,7 +308,7 @@ export interface BillingDomain {
    * export const setInvoiceAddress = user.mutation({
    *   args: { address: v.string() },
    *   handler: async (ctx, { address }) => {
-   *     const { userId: workspaceId } = await backend.billing.requireEntity(ctx, { access: 'manage', impersonation: 'refused' })
+   *     const { id: workspaceId } = await backend.billing.requireEntity(ctx, { access: 'manage', impersonation: 'refused' })
    *     await ctx.db.insert('invoiceAddresses', { workspaceId, address })
    *   },
    * })
@@ -407,8 +407,8 @@ export interface BillingDomain {
    * pricing order, for `<UpgradePrompt :plans>` to offer. Without
    * `userId` the caller is checked first, as `requireEntity` checks a
    * member, and refused as it refuses. An empty `feature` is refused as
-   * `invalid_input` (field `feature`). The `withFeature(key)` tier of
-   * `backend.functions` runs it for a whole function.
+   * `invalid_input` (field `feature`). The `feature: key` field of
+   * `user` and `member` runs it for a whole function.
    *
    * @guarantee Reads the entitlement cache and the catalog only: no provider call, on any path.
    * @guarantee A caller who may not read the entity's billing is refused for that, never as `feature_required`.

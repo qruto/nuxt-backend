@@ -36,7 +36,7 @@ export interface ProviderFixReport {
 }
 
 /** Where deliveries held back while an endpoint was off are replayed from. */
-const REPLAY_HINT = 'Replay what the provider held back while it was off: the admin console\'s Webhooks tab, https://nuxt-backend.dev/docs/ship/operate/replay.'
+const REPLAY_HINT = 'Replay what the provider held back while it was off: the admin console\'s Webhooks tab, https://nuxt-backend.dev/docs/operate/replay.'
 
 export interface ProviderFixDeps {
   probe?: typeof probeWebhookRoute

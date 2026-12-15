@@ -1,153 +1,108 @@
 ---
 title: Functions and access
-description: "The 0.7.0 backend contract: every packaged function under api.backend, one policy type with five access words, the strict impersonation rule, validators on every function, errors typed by their code, and the naming rules with each renamed function."
+description: "The packaged functions under api.backend, the options of defineBackend, who may call each function, what every function checks, how it refuses, and how the functions are named."
 kind: reference
-source: package.json
-status: changing
-changedBy: B2
+source: src/convex/core/policy.ts
+api: /docs/reference/api/server
+related:
+  - /docs/build/auth/access/functions
+  - /docs/ship/security/access
+  - /docs/reference/configuration/project-files
 navigation:
   title: Functions and access
   icon: i-lucide-blocks
 ---
 
-The Convex side of the package is one file, `backend/backend.ts`: a star export that deploys every packaged function, and one call, `defineBackend`, that configures them ([Project files](/docs/reference/configuration/project-files)). This page says where a function is, who may call it, what it checks, how it refuses and how it is named.
+One file, `backend/backend.ts`, holds the whole backend: a star export that deploys every packaged function, and one call, `defineBackend`, that sets them up ([Project files](/docs/reference/configuration/project-files)).
 
 ## One namespace
 
-The file is the namespace, so a packaged function has one path, whatever its domain:
+A packaged function has one path, whatever it is about:
 
 | From | Path |
 |---|---|
-| The client and your own functions | `api.backend.<name>` |
-| Your backend code, and the package's own schedules | `internal.backend.<name>` |
+| A page, or a function of yours | `api.backend.<name>` |
+| Your backend code, for an internal function | `internal.backend.<name>` |
 | A terminal | `npx convex run backend:<name>` |
 
-0.6's per-domain paths are gone: `api.billing.getPricing` and `api.admin.listUsers` are `api.backend.getPricing` and `api.backend.listAdminUsers`. A name is unique across the package, which its build enforces, and keeps its domain's word: `getBilling`, `getPricing`, `createCheckout`, `changePlan`, `cancelSubscription`.
+[`nuxt-backend/api`](/docs/reference/api/api) lists every function. `backend/api.lock.json` in your app lists the ones a browser can call, with who may call each.
 
 ## The options
 
-`defineBackend(options?)` is one plain call: no type argument, no `components`, no builders. With no options it runs the core domains on their defaults. Billing, AI and referrals run once their key is there. Left out, they are still in `backend`'s type, and using one throws `unavailable`, reason `unconfigured`, with the key it needs.
+`defineBackend(options?)` is one plain call. With no options you get sign-in, accounts, the admin console, email, notifications, files, flags and open sign-up.
 
-| Key | What it takes |
+| Key | What it sets |
 |---|---|
-| `hooks` | Every callback the package calls after something happened, by name: `'user:created'`, `'billing:event'`. A callback that decides, such as `canSignIn` or `canGift`, stays its domain's option ([Hooks](/docs/reference/backend/hooks)) |
-| `limits` | Your limit definitions, merged over the defaults. A `user` or `member` write spends `write`; a function picks another with `limit: '<name>'`, or none with `limit: false` |
-| `auth`, `billing`, `email`, `ai`, `flags` and each other domain | Its 0.6 `setup<Domain>` options, without the dependencies and the callbacks |
-| `builders` | Only query, mutation and action builders of your own |
+| `paths`, `brand`, `labels` | Generated from `nuxt.config` and `app.config`. Spread them in with `...config`. |
+| `hooks` | What runs after something happened, such as `'user:created'` or `'billing:event'` ([Hooks](/docs/reference/backend/hooks)) |
+| `limits` | Your rate limits, by name, beside the defaults ([Limits](/docs/reference/backend/limits)) |
+| `auth`, `account`, `admin`, `access` | Sign-in, account data, the console, launch phases ([Auth](/docs/build/auth), [Growth](/docs/build/growth/launch)) |
+| `email`, `notifications` | Templates, topics, the theme, and which events notify ([Email](/docs/build/email)) |
+| `events`, `flags`, `storage` | The activity trail, your flags, and what an upload may be ([Files](/docs/build/data/files)) |
+| `billing` | Plans and credits. Without it there is no billing ([Billing](/docs/build/billing)). |
+| `ai`, `referrals` | Need `billing` beside them ([AI](/docs/build/ai), [Referrals](/docs/build/growth/offers/referrals)) |
+| `routes` | Where the webhooks and the AI stream mount ([HTTP routes](/docs/reference/backend/http-routes)) |
+| `builders` | Query, mutation and action builders of your own, for triggers or a context of yours |
+
+The star deploys every function, even of a part you didn't turn on. Such a function refuses with [`unavailable`](/docs/reference/backend/errors#unavailable), reason `unconfigured`, and so does `backend.billing`, `backend.ai` or `backend.referrals` in your own code.
+
+A wrong limit, a wrong flag, or `ai` without `billing` fails the push and says what is wrong.
 
 ## Access tiers
 
-Every function, the package's and yours, has exactly one policy. One vocabulary names it everywhere: the policy's `access`, your builders and the security tests use the same five words.
+Every function has exactly one access level. The package, your builders and the security tests use the same five words:
 
-| `access` | Who may call | Your builder | 0.6 |
-|---|---|---|---|
-| `'public'` | Anyone, signed in or not | Convex's own | Public functions |
-| `'user'` | A signed-in person | `user` | `authed` |
-| `'member'` | A member of the active workspace | `member` | `workspace` |
-| `'admin'` | A person with the `admin` role | `admin` | `admin` |
-| `'internal'` | The package, your backend code and `npx convex run` | Convex's own | Internal functions |
+| `access` | Who may call | Your builder |
+|---|---|---|
+| `'public'` | Anyone, signed in or not | Convex's own `query`, `mutation`, `action` |
+| `'user'` | A signed-in person | `user` |
+| `'member'` | A member of the active workspace | `member` |
+| `'admin'` | An administrator of the app | `admin` |
+| `'internal'` | The package, your backend code and `npx convex run` | Convex's own `internalQuery`, `internalMutation`, `internalAction` |
 
-A policy is one type, `Policy` (0.6's `CallerRule`), a union discriminated on `access`:
+A function may ask for more than its level:
 
-```ts
-type Policy<Kind extends 'query' | 'mutation' | 'action' = 'mutation'> =
-  | { access: 'public' | 'internal' }
-  | ({ access: 'user', entity?: 'read' | 'manage', feature?: string } & Guards<Kind>)
-  | ({ access: 'member', roles?: readonly string[], feature?: string } & Guards<Kind>)
-  | ({ access: 'admin' } & Guards<Kind>)
+| Field | On | What it asks |
+|---|---|---|
+| `roles` | `'member'` | One of these workspace roles |
+| `entity` | `'user'` | Set by the package on billing functions: `'read'` for anyone in the workspace that pays, `'manage'` for someone who manages its billing |
+| `feature` | `'user'`, `'member'` | A feature of the caller's plan, else `feature_required` |
+| `sensitive` | any | The person themselves, never an administrator on a visit |
+| `recentSignIn` | a mutation or an action | A sign-in from the last ten minutes with `true`, or from the last that many milliseconds, else `reauthentication_required` |
 
-type Guards<Kind> = { sensitive?: true }
-  & (Kind extends 'query' ? unknown : { recentSignIn?: true | number })
-```
+In a function of yours these sit beside `args`, with `limit` for the rate limit it counts against ([Protect backend functions](/docs/build/auth/access/functions#ask-more-of-one-function)). A query can't take `recentSignIn`: it doesn't run again as time passes.
 
-- **`roles`**, with `'member'` only: the workspace roles that may call.
-- **`entity`**, with `'user'` only: the call acts for the billing entity, the person or the active workspace, and takes anyone in it (`'read'`) or someone who manages its billing (`'manage'`). Billing's functions set it.
-- **`feature`**: a feature the caller's plan must include. Without it the call is refused as `feature_required`.
-- **`sensitive`**: a sensitive action, refused while an administrator impersonates and limited by its row in `SENSITIVE_ACTIONS`.
-- **`recentSignIn`**, on a mutation or an action only: `true` takes a sign-in from the last ten minutes (`RECENT_SIGN_IN_TTL`), a number from the last that many milliseconds. An older one is refused as `reauthentication_required`, which `useReauthentication` answers. A query is not rerun as time passes, so its policy has no such field.
-
-Your own functions get a policy from the builder that makes them. A function declares the rest (`roles`, `feature`, `recentSignIn`, `sensitive`) beside its `args` and `handler`, which replaces 0.6's `withRole` and `withFeature`:
-
-```ts [backend/notes.ts]
-import { v } from 'convex/values'
-import { user } from './backend'
-
-export const deleteAllNotes = user.mutation({
-  recentSignIn: true,
-  args: {},
-  returns: v.null(),
-  handler: async (ctx) => {
-    // ...
-    return null
-  },
-})
-```
-
-Import a builder from `./backend` as a value: the import is what loads your options, and a builder called without them throws an error that says so.
+Import a builder from `./backend` as a value. That import loads your options, and a builder called without them throws an error that says so.
 
 ### Impersonation
 
-One rule, the strictest 0.6 had: while an administrator impersonates a person, every `'admin'` policy refuses, and so does every `sensitive` and `recentSignIn` one, as `forbidden`, reason `impersonating`. Everything else runs as the person, and its row on the activity trail records both: the person as `actorId`, and the administrator behind the session as `impersonatorId` ([Activity trail](/docs/build/auth/admin/audit-log)). A function no longer chooses: the `impersonation` field is gone.
+While an administrator visits an account, every `'admin'` function refuses, and so does every `sensitive` or `recentSignIn` one, as `forbidden`, reason `impersonating`. Everything else runs as the person. The activity trail records both: the person as `actorId` and the administrator as `impersonatorId` ([Audit log](/docs/build/auth/admin/audit-log)).
 
 ## Validation
 
-Every function declares `args` and `returns`. The package builds its own with one internal builder that requires both, and a `policy`, by type, so each checks its arguments before it runs, returns only what its validator names and has one policy. Lint refuses Convex's untyped builders anywhere else in the package ([Security guarantees](/docs/ship/security/invariants#what-is-guaranteed), `S1` to `S3`).
-
-The star deploys every function, whatever you configured. A function of a domain you left out of `defineBackend` answers [`unavailable`](/docs/reference/backend/errors#unavailable), reason `not_configured`, instead of being absent, and `backend/api.lock.json` still lists it.
+Every function declares `args` and `returns`. Convex checks the arguments before the function runs, and the answer before it leaves. The package's functions can't be built without both and an access level, and neither can yours from `user`, `member` and `admin`, which require `returns` by type ([Guarantees](/docs/ship/security/guarantees#what-is-guaranteed), `S1` to `S3`).
 
 ## The administrator's functions
 
-An administrator's function is found by its `'admin'` policy, not by a file: there is no `admin.ts`, and guarantee `S5` is tested on the policy. An administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`, named like the `useAdmin<Noun>` composables ([Composable conventions](/docs/reference/nuxt/conventions#names)), so it never shares a name with a person's own read: `getBilling` and `getAdminBilling`, `listActivity` and `listAdminActivity`.
+An administrator's function has the `'admin'` level. In `api.lock.json` its access starts with `admin`. Its writes ask for a recent sign-in too. It refuses anyone else as `forbidden`, with the role read again on each call.
 
-| 0.6, under `api.` | 0.7, under `api.backend.` |
-|---|---|
-| `admin.listUsers`, `admin.getUser` | `listAdminUsers`, `getAdminUser` |
-| `admin.listWorkspaces`, `admin.getWorkspace` | `listAdminWorkspaces`, `getAdminWorkspace` |
-| `admin.getFunnel`, `admin.getReports` | `getAdminFunnel`, `getAdminReports` |
-| `billing.getBillingConsole`, `billing.getRevenue` | `getAdminBilling`, `getAdminRevenue` |
-| `audit.listAllActivity` | `listAdminActivity` |
-| `webhooks.getWebhookDeliveries`, `webhooks.replayWebhookDelivery` | `listAdminWebhooks`, `replayWebhook` |
-| `email.getAnnouncementsConsole`, `email.getInboxConsole`, `email.getSuppressions` | `getAdminAnnouncements`, `getAdminInbox`, `listAdminSuppressions` |
-| `ai.getCosts`, `ai.listModerationFlags` | `getAdminCosts`, `listAdminModerationFlags` |
-| `flags.listFlags` | `listAdminFlags` |
-| `access.getAccessConsole` | `getAdminAccess` |
-| `waitlist.getWaitlistConsole`, `waitlist.getWaitlistCaps` | `getAdminWaitlist`, `getAdminWaitlistCaps` |
-| `referrals.getReferralConsole` | `getAdminReferrals` |
+The internal `setUserRole` makes the first administrator:
 
-An administrator's other writes keep their names, such as `refundOrder`, `setFlag`, `admitWaitlist` and `publishAnnouncement`. The internal `setUserRole` makes the first administrator: `npx convex run backend:setUserRole '{"email":"you@example.com","role":"admin"}'`.
+```bash
+npx convex run backend:setUserRole '{"email":"you@example.com","role":"admin"}'
+```
 
 ## Naming rules
 
-- **A query is `get<Thing>` or `list<Things>`.** One record or a summary is `get`, a list is `list`: `getOrders` becomes `listOrders`. One list with a filter replaces two names: `listGifts({ direction })`.
-- **A write is a verb and a noun, the billing provider interface's where there is one:** `createCheckout`, `createPortal`, `changePlan`, `cancelPlanChange`, `cancelSubscription`.
-- **What the package calls itself is `run<Job>`, `sync<Thing>` or `on<Event>`,** and internal: `runErasure`, `runDelivery`.
-- **An administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`,** as above.
+- **A query** is `get<Thing>` for one record or a summary, and `list<Things>` for a list.
+- **A write** is a verb and a noun: `createCheckout`, `changePlan`, `cancelSubscription`.
+- **What the package calls itself** is internal, and most often `run<Job>` or `sync<Thing>`.
 
-### Renamed functions
-
-Every function's path becomes `api.backend.<name>`. Beside the administrator's functions above, these change name too:
-
-| 0.6 | 0.7 |
-|---|---|
-| `api.billing.generateCheckoutLink` | `createCheckout`, which takes a catalog key and returns the open checkout on a second call |
-| `api.billing.giftCheckout` | `createGiftCheckout` |
-| `api.billing.generateCustomerPortalUrl` | `createPortal` |
-| `api.billing.updateSubscription` | `changePlan`, which takes a catalog key |
-| `api.billing.cancelPendingChange` | `cancelPlanChange` |
-| `api.billing.getOrders` | `listOrders` |
-| `api.billing.getUsageHistory` | `listUsageEvents`, which reads the credit ledger on every provider |
-| `api.billing.getReceivedGifts`, `getSentGifts` | `listGifts({ direction: 'received' \| 'sent' })` |
-| `api.billing.getConfiguredProducts`, `listAllSubscriptions`, `getCurrentSubscription`, `getBillingAccess` | `getBilling`: one query for the plan, the subscriptions, the access and the provider's capabilities |
-| `api.email.getAnnouncements` | `listAnnouncements` |
-| `api.waitlist.waitlistStatus` | `getWaitlistStatus` |
-| `api.referrals.previewReferral` | `getReferralPreview` |
-| `api.referrals.getReferralCode` | `ensureReferralCode` |
-
-Two internal functions follow the `run<Job>` rule: `account.eraseAccountData` becomes `runErasure`, and `notifications.deliverNotification` becomes `runDelivery`. Three go: `billing.syncProducts`, with the products table, and `flags.exposeExperiment` and `flags.getExperiments`, with A/B experiments. The [rename map](/docs/ship/releases/upgrade) carries every one.
+A name is unique across the package. The [Upgrade page](/docs/operate/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does) has the names from before 0.7.
 
 ## Errors
 
-A refusal is a `BackendError`, `{ code, data, message }`. It is a union with one member per code, so narrowing on `code` gives that code's fields in `data`:
+A refusal carries a `code`, the fields of that code in `data`, and a `message`. Checking `code` tells TypeScript which fields there are:
 
 ```ts
 const error = getBackendError(caught)
@@ -156,8 +111,4 @@ if (error?.code === 'rate_limited') retryIn(error.data.retryAfter) // millisecon
 if (error?.code === 'insufficient_credits') offerTopUp(error.data.need - error.data.balance)
 ```
 
-Branch on `code`, never on `message`. 0.6's `BackendErrorArgs` and `BackendErrorPayload` are no longer exported. [Errors](/docs/reference/backend/errors) lists every code with its fields and reasons.
-
-## Convex Auth
-
-0.7.0 removes the `convex-auth` mode. The package has one feature set, and the mode delivered sign-in only, with passwords and magic links, which the package does not offer. So the `auth` module option, the `auth-provider` finding, `examples/convex-auth` and the Convex Auth page go. An app on that mode uses nuxt-convex-module's Convex Auth integration directly ([Upgrade](/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)).
+Decide by `code`, never by `message`, whose wording may change. [Errors](/docs/reference/backend/errors) lists every code with its fields and reasons.

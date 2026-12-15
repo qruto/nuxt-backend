@@ -142,7 +142,7 @@ export const CAPABILITIES = {
     development: 'the dev server\'s local error log, listed in DevTools',
     env: ['MONITORING_DSN'],
     findings: ['monitoring'],
-    docs: '/docs/ship/operate/monitoring',
+    docs: '/docs/operate/monitoring',
     devtools: 'monitoring',
     playground: ['/playground/admin'],
     detect: context => failingFinding(context, 'monitoring') ?? monitoringMode(context),
@@ -154,7 +154,7 @@ export const CAPABILITIES = {
     development: 'nothing: flags are the package\'s own code, the same in dev, tests and production',
     env: [],
     findings: [],
-    docs: '/docs/ship/operate/flags',
+    docs: '/docs/operate/flags',
     devtools: 'overview',
     playground: ['/playground/admin'],
     // Always live: nothing to configure, and nothing it waits on but the

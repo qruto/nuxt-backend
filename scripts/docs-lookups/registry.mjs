@@ -6,7 +6,7 @@
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { REFERENCE_DIR, REFERENCE_ROUTE } from '../../website/shared/docs-routes.ts'
+import { COMPOSABLES_REFERENCE, REFERENCE_DIR, REFERENCE_ROUTE } from '../../website/shared/docs-routes.ts'
 import { moduleRegistry } from '../lib/surface.mjs'
 import { docOf, firstSentence, readText, root } from './source.mjs'
 
@@ -63,13 +63,16 @@ export function areaTitle(area) {
   return title
 }
 
-/** The generated API page of a source file, when TypeDoc wrote one: `/docs/reference/api/use-billing`. */
+/** The generated API page at a slug, when TypeDoc wrote one: `/docs/reference/api/billing`. */
 export function apiPageOf(slug) {
   return existsSync(join(root, 'website/content', REFERENCE_DIR, `${slug}.md`)) ? `${REFERENCE_ROUTE}/${slug}` : undefined
 }
 
-/** A file's basename, which names its generated API page: `src/runtime/auth/composables/use-auth.ts` → `use-auth`. */
-export const basename = file => file.slice(file.lastIndexOf('/') + 1).replace(/\.ts$/, '')
+/** A composable's heading on the generated Composables page, when TypeDoc wrote one: `/docs/reference/api/composables#usebilling`. */
+export function composableApi(name) {
+  const page = join('website/content', REFERENCE_DIR, `${COMPOSABLES_REFERENCE.slice(REFERENCE_ROUTE.length + 1)}.md`)
+  return existsSync(join(root, page)) && readText(page).includes(`\n### ${name}()\n`) ? `${COMPOSABLES_REFERENCE}#${name.toLowerCase()}` : undefined
+}
 
 /** The first sentence of an export's doc comment. */
 export const summaryOf = (file, name) => firstSentence(docOf(file, name))

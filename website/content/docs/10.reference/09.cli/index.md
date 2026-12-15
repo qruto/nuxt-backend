@@ -74,7 +74,7 @@ Under `--json` every command prints one document of one shape, when it fails too
 - **`errors`** lists what failed or waits on someone. `code` is stable, and is the finding's id when a check raised it. `fix` is one command to run, or `null`; `docs` is the page that explains it.
 - **`next`** lists what to run next, in order.
 
-The shapes are stable ([Stability](/docs/ship/releases/stability)); the wording of messages is not.
+The shapes are stable ([Stability](/docs/operate/releases/stability)); the wording of messages is not.
 
 ## Exit codes
 
@@ -221,7 +221,7 @@ Take production from nothing to a passing `doctor --prod`, the managed files and
 
 ## `upgrade`
 
-Move the app to the version installed. It writes the zero-scaffold files the app lacks and refreshes the managed ones, rewrites `backend/api.lock.json` and prints each function the version adds to your API, runs the package's data migrations, and backfills every workpool. It rewrites none of your code: the [Upgrade page](/docs/ship/releases/upgrade) names each edit. For an app that bills it names `billing resync` next, once the deployment is migrated, and never runs it.
+Move the app to the version installed. It writes the zero-scaffold files the app lacks and refreshes the managed ones, rewrites `backend/api.lock.json` and prints each function the version adds to your API, runs the package's data migrations, and backfills every workpool. It rewrites none of your code: the [Upgrade page](/docs/operate/releases/upgrade) names each edit. For an app that bills it names `billing resync` next, once the deployment is migrated, and never runs it.
 
 ```bash
 npx nuxt-backend upgrade --dry-run       # report, write nothing
@@ -427,7 +427,7 @@ Let addresses sign up while the app is closed: an invitation for each `<email>`,
 
 ## `eject`
 
-Copy a part into the app to own it, stamped with its version: a component, `page:<key>` or `email:<name>` ([Eject a part, page or email](/docs/build/ui/customize/eject)). `eject api` rewrites the re-export in `backend.ts` into the explicit function list, so an upgrade adds none to your API until you add its name.
+Copy a part into the app to own it, stamped with its version: a component, `page:<key>` or `email:<name>` ([Eject a part, page or email](/docs/build/ui/customize#eject)). `eject api` rewrites the re-export in `backend.ts` into the explicit function list, so an upgrade adds none to your API until you add its name.
 
 | Flag | Effect |
 |---|---|

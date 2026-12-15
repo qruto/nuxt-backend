@@ -102,7 +102,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
   {
     capability: 'monitoring',
     label: 'Monitoring',
-    docs: '/docs/ship/operate/monitoring',
+    docs: '/docs/operate/monitoring',
     lines: [
       { id: 'deployment-monitoring-dsn', status: 'pass', title: 'Deployment MONITORING_DSN', message: 'MONITORING_DSN is not set on this dev deployment: the backend reports nothing, and the dev server\'s local error log stands in.' },
       { id: 'monitoring-app', status: 'pass', title: 'App error reports', message: 'No DSN is set for the app: in dev, errors go to the dev server\'s local error log (DevTools › Monitoring).' },

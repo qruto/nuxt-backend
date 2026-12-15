@@ -1,8 +1,9 @@
 {
   "$schema": "https://typedoc.org/schema.json",
-  // The third plugin resolves {@link} targets inside doc comments TypeDoc copies
-  // from a dependency, through externalSymbolLinkMappings below.
-  "plugin": ["typedoc-plugin-markdown", "typedoc-plugin-frontmatter", "./scripts/typedoc-plugin-upstream-links.mjs"],
+  // The first plugin resolves {@link} targets inside doc comments TypeDoc copies
+  // from a dependency, through externalSymbolLinkMappings below. The second one
+  // writes the pages.
+  "plugin": ["./scripts/typedoc-plugin-upstream-links.mjs", "./scripts/typedoc-reference.mjs"],
   "tsconfig": "tsconfig.typedoc.json",
 
   // One entry point per public module — the sources behind every runtime/convex
@@ -346,12 +347,10 @@
     }
   },
 
-  // Emit Markdown straight into the Docus content tree so it renders with the
-  // site theme, sidebar, and search instead of TypeDoc's standalone HTML.
+  // scripts/typedoc-reference.mjs writes the pages into the Docus content tree,
+  // where they render with the site's theme, sidebar and search.
   "out": "website/content/docs/10.reference/10.api",
   "readme": "none",
-  "githubPages": false,
-  "hideGenerator": true,
 
   // The runtime + convex sources live in two TS configs; don't fail the build on
   // cross-world resolution noise — just document what resolves.
@@ -360,31 +359,5 @@
   "excludeInternal": true,
   "excludePrivate": true,
   "excludeProtected": true,
-  "sort": ["source-order"],
-
-  // --- typedoc-plugin-markdown ----------------------------------------------
-  // One Markdown file per module (members documented inline on their module
-  // page), rather than one file per exported member. `router: "module"` is the
-  // TypeDoc 0.28+ replacement for the now-deprecated `outputFileStrategy`.
-  "router": "module",
-  // Nuxt Content treats `index.md` (not README) as a folder's landing route.
-  "entryFileName": "index",
-  // Drop TypeDoc's breadcrumb/header block; the Docus sidebar handles navigation
-  // and the `# <module>` H1 still gives Nuxt Content the page title.
-  "hidePageHeader": true,
-  "hideBreadcrumbs": true,
-  "useCodeBlocks": true,
-  "expandObjects": true,
-  "parametersFormat": "table",
-  "propertiesFormat": "table",
-  "enumMembersFormat": "table",
-  "typeDeclarationFormat": "table",
-  "indexFormat": "table",
-
-  // --- typedoc-plugin-frontmatter -------------------------------------------
-  // Give every generated page Nuxt Content frontmatter so Docus picks up titles
-  // + includes them in navigation.
-  "frontmatterGlobals": {
-    "navigation": true
-  }
+  "sort": ["source-order"]
 }

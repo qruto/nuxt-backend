@@ -6,9 +6,9 @@ import { contentFile, read } from '../helpers'
 // background-work defaults the docs state.
 
 describe('the defaults the background-work pages state', () => {
-  // The workpool page states the component's own defaults: an app imports
+  // Background work states the component's own defaults: an app imports
   // it directly, so a change upstream fails here until the page says the same.
-  const workpool = read(contentFile('/docs/build/data/jobs/workpool'))
+  const workpool = read(contentFile('/docs/build/data/jobs'))
   const count = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 
   it('states the parallelism and retry behaviour the workpool falls back to', () => {

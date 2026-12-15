@@ -14,7 +14,7 @@
  * the purchase to make. A feature that needs someone new adds the persona
  * here and the step that seeds its state there;
  * test/unit/try-personas.test.ts fails while a field has no step, or a
- * persona is missing from the Try everything guide.
+ * persona is missing from CONTRIBUTING.md (Try Everything).
  *
  * Fields:
  * - `key`, `label`, `name`, `email`, `summary`: who it is (every persona);

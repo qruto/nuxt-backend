@@ -145,7 +145,7 @@ function banner(served, { billing, email, ai }) {
   log('Ready. The app runs on this machine, on the providers\' sandboxes:')
   log(`  playground   ${served.app}/playground`)
   log(`  docs         ${served.app}/docs/start`)
-  log(`  try guide    ${served.app}/docs/start/playground/try-everything`)
+  log('  try guide    CONTRIBUTING.md, "Try Everything"')
   log(`  billing      ${billing ? 'Polar\'s sandbox: pay with the test card 4242 4242 4242 4242' : 'missing: add BILLING_ACCESS_TOKEN (a Polar sandbox token) to the root .env.local'}`)
   log(`  email        ${email ? 'Resend test mode: sign-in codes show on the sign-in page, read back from Resend (an admin\'s print here)' : 'missing: add EMAIL_API_KEY (a Resend key) to the root .env.local; codes print in this terminal'}`)
   log(`  ai           ${ai ? 'the AI gateway: real models draw the strips, within Panels\' daily spend limit' : 'missing: add AI_GATEWAY_API_KEY (a gateway key) to the root .env.local; nothing can be drawn'}`)

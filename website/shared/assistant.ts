@@ -218,20 +218,9 @@ export const ASSISTANT_FAQ: ReadonlyArray<{ tab: string, questions: readonly Faq
     questions: [
       { question: 'Can I try it without creating any accounts?', answeredBy: '/docs/start/quickstart' },
       { question: 'How do I add nuxt-backend to an existing Nuxt app?', answeredBy: '/docs/start/installation' },
-    ],
-  },
-  {
-    tab: 'Services',
-    questions: [
-      { question: 'Which accounts does my app need, and when?', answeredBy: '/docs/services' },
-    ],
-  },
-  {
-    tab: 'Develop',
-    questions: [
-      { question: 'How do I read sign-in codes without a real inbox?', answeredBy: '/docs/develop/dev-inbox' },
-      { question: 'How do I hand my app to a coding agent?', answeredBy: '/docs/develop/agents' },
-      { question: 'How do I connect my coding agent to these docs?', answeredBy: '/docs/develop/agents/docs-mcp' },
+      { question: 'Which accounts does my app need, and when?', answeredBy: '/docs/start/concepts/capabilities' },
+      { question: 'How do I hand my app to a coding agent?', answeredBy: '/docs/start/agents' },
+      { question: 'How do I connect my coding agent to these docs?', answeredBy: '/docs/start/agents/docs-for-agents' },
     ],
   },
   {
@@ -248,10 +237,22 @@ export const ASSISTANT_FAQ: ReadonlyArray<{ tab: string, questions: readonly Faq
     ],
   },
   {
+    tab: 'Test',
+    questions: [
+      { question: 'How do I read sign-in codes without a real inbox?', answeredBy: '/docs/test/dev-inbox' },
+    ],
+  },
+  {
     tab: 'Ship',
     questions: [
       { question: 'What do I check before launching to production?', answeredBy: '/docs/ship/checklist' },
-      { question: 'What does this site use from Vercel?', answeredBy: '/docs/ship/deploy/vercel' },
+      { question: 'What does an app get on Vercel?', answeredBy: '/docs/ship/deploy/vercel' },
+    ],
+  },
+  {
+    tab: 'Operate',
+    questions: [
+      { question: 'How do I turn a feature off without a deploy?', answeredBy: '/docs/operate/flags' },
     ],
   },
 ]

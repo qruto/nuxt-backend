@@ -1,19 +1,16 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { ENV_EXAMPLE } from '../../src/setup'
 import { env } from 'nuxt-backend/app'
 import { BACKEND_ENV, CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REMOVED_DEPLOYMENT_ENV, REMOVED_ENV, REQUIRED_DEPLOYMENT_ENV, type BackendEnvName } from '../../src/convex/core/env-registry'
 import { BACKEND_ENV_NAMES, planEnvPush } from '../../src/env-push'
 import { capabilityOfEnv, CAPABILITIES } from '../../src/convex/core/capabilities'
+import before from '../fixtures/upgrade/0.6.0/surface.json'
 
 // The env registry against every other list of env names: the deployment's
 // contract (env), the lists the preflight and `env push` use, the
-// .env.example `init` writes, STABILITY.md and the env docs page.
+// .env.example `init` writes, the names the last release published and the
+// env docs page.
 
-const root = fileURLToPath(new URL('../..', import.meta.url))
-const read = (path: string) => readFileSync(join(root, path), 'utf8')
 const names = Object.keys(BACKEND_ENV) as BackendEnvName[]
 
 describe('the env registry', () => {
@@ -105,10 +102,11 @@ describe('.env.example', () => {
 })
 
 describe('the env names in the docs', () => {
-  it('freezes every name in STABILITY.md', () => {
-    const stability = read('STABILITY.md')
-    const section = stability.slice(stability.indexOf('The environment variables the package reads'), stability.indexOf('## The experimental tier'))
-    expect([...section.matchAll(/^- `([A-Z][A-Z0-9_]+)`$/gm)].map(match => match[1])).toEqual([...names].sort())
+  // STABILITY.md promises the names: the surface 0.6.0 published is the frozen list.
+  it('keeps every name 0.6.0 published, or says what replaces it', () => {
+    const published = Object.keys(before.env)
+    expect(published.length).toBeGreaterThan(20)
+    expect(published.filter(name => !(name in BACKEND_ENV) && !(name in REMOVED_ENV))).toEqual([])
   })
 
   // The environment variables page's table is generated from the registry:

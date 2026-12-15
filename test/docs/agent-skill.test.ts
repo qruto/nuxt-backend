@@ -76,8 +76,8 @@ describe('published skills', () => {
     expect(read('website/nuxt.config.ts')).toContain(`skills: { dir: '../skills' }`)
   })
 
-  it('is named, every one, on the Agent skills page', () => {
-    const page = read(contentFile('/docs/develop/agents/skills'))
+  it('is named, every one, on the coding agents page', () => {
+    const page = read(contentFile('/docs/start/agents'))
     for (const skill of AGENT_SKILLS) expect(page, skill.name).toContain(`| \`${skill.name}\` |`)
   })
 

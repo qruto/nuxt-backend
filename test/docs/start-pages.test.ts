@@ -51,7 +51,7 @@ describe('the Quickstart', () => {
     expect(billing).toContain('BILLING_ACCESS_TOKEN')
     expect(billing).toContain('npx nuxt-backend billing sync')
     expect(billing).toContain('4242 4242 4242 4242')
-    expect(quickstart).toContain('(/docs/develop/sandboxes)')
+    expect(quickstart).toContain('(/docs/test/sandboxes)')
   })
 
   it('presses buttons of the page it adds, on a starter that sells nothing yet', () => {
@@ -80,13 +80,12 @@ describe('the Quickstart', () => {
   })
 })
 
-describe('What you just got', () => {
-  const page = read(contentFile('/docs/start/what-you-got'))
+describe('What a first run leaves', () => {
   const inventory = WHAT_YOU_GET['first-run'] as Array<{ kind: string, items: Array<{ name: string }> }>
   const names = (kind: string) => inventory.find(group => group.kind === kind)?.items.map(item => item.name) ?? []
 
   it('renders the inventory the registries hold', () => {
-    expect(page).toContain('::what-you-get{area="first-run"}')
+    expect(section(quickstart, '## What you got')).toContain('::what-you-get{area="first-run"}')
   })
 
   it('lists every file the scaffold writes, and says which are regenerated', () => {
@@ -125,23 +124,21 @@ describe('the Start tab', () => {
   const ROUTES = [
     '/docs/start',
     '/docs/start/quickstart',
-    '/docs/start/what-you-got',
     '/docs/start/feature-map',
     '/docs/start/roadmap',
     '/docs/start/installation',
     '/docs/start/templates',
     '/docs/start/playground',
-    '/docs/start/playground/try-everything',
+
     '/docs/start/concepts/how-it-works',
     '/docs/start/concepts/capabilities',
     '/docs/start/concepts/principles',
     '/docs/start/concepts/environments',
-    '/docs/start/concepts/nuxt-convex-module',
-    '/docs/start/concepts/choosing',
-    '/docs/develop/dev-loop',
-    '/docs/develop/doctor',
-    '/docs/develop/devtools',
-    '/docs/develop/sandboxes',
+
+    '/docs/start/dev-loop',
+    '/docs/test/doctor',
+    '/docs/start/devtools',
+    '/docs/test/sandboxes',
     '/docs/reference/glossary',
   ]
 
@@ -149,9 +146,9 @@ describe('the Start tab', () => {
     expect(() => contentFile(route)).not.toThrow()
   })
 
-  it('answers the Develop and Playground folders with pages of their own, not redirects', () => {
+  it('answers the dev loop and the playground with pages of their own, not redirects', () => {
     const redirected = new Set(DOCS_REDIRECTS.map(redirect => redirect.from))
-    for (const route of ['/docs/develop/dev-loop', '/docs/start/playground']) expect(redirected.has(route), route).toBe(false)
+    for (const route of ['/docs/start/dev-loop', '/docs/start/playground']) expect(redirected.has(route), route).toBe(false)
   })
 
   it('tells an evaluator when to pick something else', () => {
@@ -160,13 +157,20 @@ describe('the Start tab', () => {
     expect(intro).toContain('(/docs/start/concepts/principles)')
   })
 
-  it('opens with what the package composes, who it is for, what it is not and what an app has on day one', () => {
+  it('says what an app has on day one, who it is for and what it is not', () => {
     const intro = read(contentFile('/docs/start'))
-    for (const heading of ['What it is made of', 'Who it is for', 'What it is not', 'Day one']) expect(intro).toContain(`\n## ${heading}\n`)
-    // A row of the services table for each service it composes.
-    for (const service of ['Convex', 'Better Auth', 'Polar', 'Resend', 'Vercel', 'Sentry', 'Convex AI Gateway']) expect(intro, service).toContain(`\n| [${service}](`)
-    expect(intro).toContain('(/docs/start/feature-map)')
+    for (const heading of ['Day one', 'Is it for you', 'What it is not']) expect(intro).toContain(`\n## ${heading}\n`)
+    expect(intro).toContain('(/docs/start/concepts/capabilities#what-powers-each)')
+    expect(intro).toContain('to="/docs/start/feature-map"')
     expect(intro).toContain('(/docs/start/roadmap)')
+  })
+
+  it('names the service behind each capability, with its page, once: on the Capabilities page', () => {
+    const table = section(read(contentFile('/docs/start/concepts/capabilities')), '## What powers each').split('\n').filter(line => line.startsWith('| ')).slice(1)
+    for (const service of ['Convex', 'Better Auth', 'Polar', 'Resend', 'The Convex AI Gateway, or Vercel\'s', 'Vercel', 'Vercel BotID or Cloudflare Turnstile', 'Sentry']) expect(table.some(row => row.startsWith(`| [${service}](`)), service).toBe(true)
+    // Every capability is in the table.
+    const named = table.flatMap(row => [...row.split('|')[2]!.matchAll(/`([a-z]+)`/g)].map(([, id]) => id!))
+    expect(APP_CAPABILITY_IDS.filter(id => !named.includes(id))).toEqual([])
   })
 
   it('describes the release\'s twelve capabilities, in the Feature map\'s order', () => {

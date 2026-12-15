@@ -2,12 +2,12 @@
  * The package surface an app imports or gets auto-imported: the exports map
  * (package.json, with each entry's value exports read from its source), the
  * composables the module registers (src/nuxt/registry/) and the ones the
- * base module passes through, and the README's inventory of both.
+ * base module passes through.
  */
 import { baseModuleSurface, bindingsOf, entrypoints, typeMembers } from '../lib/surface.mjs'
-import { COMPONENT_AREAS, COMPOSABLE_AREAS, tagOf } from './areas.mjs'
-import { code, codes, link, list, table } from './markdown.mjs'
-import { apiPageOf, basename, experimentalNames, pathSlug, registered, registeredComponents, registeredComposables, summaryOf, areaTitle, tierOf } from './registry.mjs'
+import { COMPOSABLE_AREAS, tagOf } from './areas.mjs'
+import { code, codes, link, table } from './markdown.mjs'
+import { apiPageOf, composableApi, pathSlug, registered, registeredComposables, summaryOf, areaTitle, tierOf } from './registry.mjs'
 import { valueExports } from './source.mjs'
 
 // --- Entrypoints -------------------------------------------------------------
@@ -110,9 +110,6 @@ export function importTree() {
 
 // --- Composables -------------------------------------------------------------
 
-/** A composable's generated API page, by the file that exports it. */
-export const composableApi = file => file.includes('/composables/') && !file.endsWith('/base-aliases.ts') ? apiPageOf(basename(file)) : undefined
-
 /** What the base module's aliases are, which carry no doc comment of their own. */
 const ALIAS_SUMMARY = {
   useConnectionState: 'The live connection to the deployment, under a neutral name for the base module\'s.',
@@ -121,11 +118,11 @@ const ALIAS_SUMMARY = {
 
 /**
  * One registered composable or helper as the composables table states it:
- * its tab, tier, summary and generated API page. The docs MCP's
+ * its tab, tier, summary and place in the generated API reference. The docs MCP's
  * `get-composable` answers with the same record (docs-mcp.mjs).
  */
 export function composableFacts({ name, file }) {
-  const api = composableApi(file)
+  const api = composableApi(name)
   return {
     tab: areaTitle(tagOf(COMPOSABLE_AREAS, name, 'the composable')),
     tier: tierOf(name),
@@ -134,11 +131,12 @@ export function composableFacts({ name, file }) {
   }
 }
 
-/** One row per registered composable or helper: its tab, tier, summary and API page. */
+/** One row per registered composable or helper: its name, linked to its API entry when it has one, its tab, tier and summary. */
 export function composablesTable() {
-  return table(['Name', 'Tab', 'Tier', 'What it is', 'API'], registeredComposables().map((composable) => {
+  return table(['Name', 'Tab', 'Tier', 'What it is'], registeredComposables().map((composable) => {
     const facts = composableFacts(composable)
-    return [code(composable.name), facts.tab, facts.tier, facts.summary, facts.api ? link('API', facts.api) : 'none']
+    const name = code(composable.name)
+    return [facts.api ? link(name, facts.api) : name, facts.tab, facts.tier, facts.summary]
   }))
 }
 
@@ -180,27 +178,4 @@ export function bindingsTable() {
     return [[code(name), names(kinds.object, member => `bind.${member}`), names(kinds.function, member => `bind.${member}(…)`)]]
   })
   return table(['Composable', 'Elements: spread as they are', 'Functions of an item: spread what they return'], rows)
-}
-
-// --- README inventory --------------------------------------------------------
-
-/** A summary as the tail of a list item: lower-cased first word, no closing period. */
-const asTail = summary => summary.replace(/\.$/, '').replace(/^([A-Z])(?=[a-z-]*[\s,:;])/, first => first.toLowerCase())
-
-/** The README's composables list: every composable of the package's own, one per line, sorted. The base module's aliases are in the paragraph after it. */
-export function readmeComposables() {
-  return list(registeredComposables()
-    .filter(({ name }) => name.startsWith('use') && !ALIAS_SUMMARY[name])
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .map(({ name, file }) => `\`${name}\` — ${asTail(summaryOf(file, name))}${experimentalNames().has(name) ? ' (experimental)' : ''}`))
-}
-
-/** The README's components list: every registered component, one per line, sorted. */
-export function readmeComponents() {
-  return list(registeredComponents()
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .map(({ name, file }) => {
-      tagOf(COMPONENT_AREAS, name, 'the component')
-      return `\`<${name}>\` — ${asTail(summaryOf(file, name))}`
-    }))
 }

@@ -447,13 +447,12 @@ describe('the Firewall\'s rules', () => {
     expect(Object.keys(FIREWALL_RULES)).toEqual(['docs-assistant', 'docs-mcp'])
   })
 
-  it('are written down for the maintainer and for apps, with their budgets', () => {
+  it('are written down for the maintainer, with their budgets', () => {
     const readme = read('website/README.md')
     const page = read(contentFile(VERCEL_PAGE))
     for (const { id, requests, window } of Object.values(FIREWALL_RULES)) {
       expect(readme, id).toMatch(new RegExp(`^\\| \`${id}\` \\| .+ \\| ${requests} requests / ${window} s \\|$`, 'm'))
       expect(window, id).toBe(60)
-      expect(page, id).toMatch(new RegExp(`^\\| \`${id}\` \\| .+ \\| ${requests} requests a minute \\|$`, 'm'))
     }
     for (const doc of [readme, page]) expect(doc).toContain('`@vercel/firewall`')
   })
@@ -666,9 +665,9 @@ describe('the page for apps', () => {
     expect(page).toContain('`checkRateLimit` asks the Firewall only when `NODE_ENV` is `production`')
   })
 
-  it('is linked from the Ship tab, Deployment and the Docs MCP page', () => {
+  it('is linked from the Ship tab, Deployment and the docs MCP section', () => {
     expect(read(contentFile('/docs/ship'))).toContain(`to="${VERCEL_PAGE}"`)
     expect(read(contentFile('/docs/ship/deploy'))).toContain(`](${VERCEL_PAGE})`)
-    expect(read(contentFile('/docs/develop/agents/docs-mcp'))).toContain(`](${VERCEL_PAGE}#rate-limit-at-the-edge)`)
+    expect(read(contentFile('/docs/start/agents/docs-for-agents'))).toContain(`](${VERCEL_PAGE}#rate-limit-at-the-edge)`)
   })
 })

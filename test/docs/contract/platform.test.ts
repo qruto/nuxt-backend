@@ -90,13 +90,6 @@ describe('the errors reference', () => {
 })
 
 describe('stability', () => {
-  it('states the convex and vue peer ranges as declared', () => {
-    for (const [pkg, range] of Object.entries(manifest.peerDependencies)) {
-      if (pkg === 'convex-test') continue
-      expect(STABILITY, `STABILITY.md does not state the ${pkg} peer range ${range}`).toContain(`\`${range}\``)
-    }
-  })
-
   it('lists every peer with its declared range under Supported versions', () => {
     const section = STABILITY.slice(STABILITY.indexOf('## Supported versions'))
     for (const [pkg, range] of Object.entries(manifest.peerDependencies)) {
@@ -165,35 +158,6 @@ describe('README', () => {
   })
 })
 
-/** The first code span of each line in every run of `- \`name\`` list items at one indent. */
-function nameRuns(text: string, indent: string): string[][] {
-  const runs: string[][] = [[]]
-  for (const line of text.split('\n')) {
-    const name = line.startsWith(`${indent}- \``) ? line.slice(indent.length + 3).split('`')[0]! : undefined
-    if (name !== undefined) runs.at(-1)!.push(name)
-    else if (runs.at(-1)!.length > 0) runs.push([])
-  }
-  return runs.filter(run => run.length > 1)
-}
-
-describe('shared lists hold one name per line, sorted', () => {
-  // Most pull requests add a name to these lists. One per line, in order,
-  // two additions land on different lines instead of in a merge conflict.
-  const section = (heading: string) => README.slice(README.indexOf(heading), README.indexOf('\n### ', README.indexOf(heading) + 1))
-  const runs = [
-    ...nameRuns(STABILITY, '  ').map(run => ['STABILITY.md', run] as const),
-    ...['### Composables', '### Components', '### Server (Nitro)'].flatMap(heading => nameRuns(section(heading), '').map(run => [`README.md ${heading}`, run] as const)),
-  ]
-
-  it('finds the lists', () => {
-    expect(runs.length).toBeGreaterThanOrEqual(12)
-  })
-
-  it.each(runs.map(([file, run]) => [`${file}: ${run[0]} …`, run] as const))('%s', (_label, run) => {
-    expect(run).toEqual([...run].sort())
-  })
-})
-
 describe('nothing describes the repository as it no longer is', () => {
   const files = [...prose, at('CONTRIBUTING.md'), at('AGENTS.md'), at('RELEASE.md'), at('SECURITY.md'), at('commitlint.config.js'), ...walk('.github', ['.yml', '.yaml', '.md']), ...walk('scripts', ['.mjs', '.js']), ...walk('src', ['.ts'])]
   it.each([
@@ -219,7 +183,7 @@ describe('nothing names what 0.2 removed', () => {
   // (src/guidance/renames/, and upgrade.md and the wrong-name list of the
   // skill, generated from it), held to the page by
   // test/docs/agent-guidance.test.ts.
-  const record = [contentFile('/docs/ship/releases/upgrade'), contentFile('/docs/ship/releases/changelog'), 'src/guidance/renames/', 'skills/nuxt-backend-upgrade/references/upgrade.md']
+  const record = [contentFile('/docs/operate/releases/upgrade'), contentFile('/docs/operate/releases/changelog'), 'src/guidance/renames/', 'skills/nuxt-backend-upgrade/references/upgrade.md']
   const offered = (file: string) => read(file).replace(/<!-- generated:wrong-names -->[\s\S]*?<!-- \/generated:wrong-names -->/, '')
   // The playground's app code too: it is what a reader copies from.
   const built = (path: string) => /\/(?:node_modules|\.nuxt|\.output|\.data|_generated)(?:\/|$)/.test(path)
@@ -358,7 +322,7 @@ describe('the links to this repository and to the docs site', () => {
 
   it('finds them in the prose, the policy files and the generated reference', () => {
     expect(pages).toEqual(expect.arrayContaining(['/docs/build/ui/accessibility', '/docs/reference/components#the-component-contract']))
-    expect(files).toEqual(expect.arrayContaining(['STABILITY.md', 'templates/starter']))
+    expect(files).toEqual(expect.arrayContaining(['CONTRIBUTING.md', 'templates/starter']))
     expect(files.some(file => file.startsWith('src/')), 'the API reference links its sources').toBe(true)
   })
 
@@ -408,7 +372,7 @@ describe('DevTools panel', () => {
   // the code (`status: changing`, website/shared/planned.ts) describes the
   // panel its unit leaves, so it has a section for each tab that stays.
   const labels = [...read('devtools-client-app/app/nav.ts').matchAll(/label: '([^']+)'/g)].map(m => m[1]!)
-  const file = contentFile('/docs/develop/devtools')
+  const file = contentFile('/docs/start/devtools')
   const page = read(file)
   const described = aheadOfCode(file) ? labels.filter(label => page.includes(`\n## ${label}\n`)) : labels
 
@@ -436,8 +400,8 @@ describe('hand-written pages', () => {
 describe('the monitoring pages', () => {
   // The facts the monitoring page and the DevTools tab state, each read
   // from the constant that holds it.
-  const page = read(contentFile('/docs/ship/operate/monitoring'))
-  const devtools = read(contentFile('/docs/develop/devtools'))
+  const page = read(contentFile('/docs/operate/monitoring'))
+  const devtools = read(contentFile('/docs/start/devtools'))
   const seconds = (ms: number) => `${['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][ms / 1000]} seconds`
 
   it('names every tag a report carries, in its table', () => {

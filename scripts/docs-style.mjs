@@ -31,7 +31,7 @@ export const PROPER_NOUNS = [
 ]
 
 /** Pages written by a generator: their headings come from elsewhere. */
-const GENERATED = [/\/10\.reference\/10\.api\//, /\/09\.ship\/5\.releases\/[12]\.(?:changelog|stability)\.md$/]
+const GENERATED = [/\/10\.reference\/10\.api\//, /\/07\.operate\/9\.releases\/[12]\.(?:changelog|stability)\.md$/]
 
 /** Sentence case for one line of title text. */
 export function sentenceCase(text) {

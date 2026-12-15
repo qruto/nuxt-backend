@@ -131,8 +131,8 @@ reviews:
     - path: 'website/content/**'
       instructions: >-
         The docs site. The docs contract (test/docs/contract/) already keeps it honest
-        in both directions — every `ModuleOptions` key in the API reference,
-        the configuration page and STABILITY.md; a section per CLI command; a
+        in both directions — every `ModuleOptions` key in the API reference
+        and the configuration page; a section per CLI command; a
         `definePageMeta` naming only a registered middleware; nothing
         describing the repository as it no longer is — so review what it
         cannot read. A code sample must work on a deployment with the shipped

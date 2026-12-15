@@ -18,7 +18,7 @@ import { blocks, link, table } from './markdown.mjs'
 import { root } from './source.mjs'
 
 /** The page the map is written into. */
-export const FEATURE_MAP_FILE = 'website/content/docs/01.start/6.feature-map.md'
+export const FEATURE_MAP_FILE = 'website/content/docs/01.start/11.feature-map.md'
 
 /** What each `status` reads as on the map: the legend's words. */
 export const STATUS_LABELS = {

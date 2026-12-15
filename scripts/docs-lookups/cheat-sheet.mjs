@@ -1,7 +1,7 @@
 /**
  * Reference › Cheat sheet: one scannable page, from the same registries as
  * the rest of the reference: every composable with its return shape (its
- * `Use<Name>Return` interface), every setup helper, CLI command and flag,
+ * `Use<Name>Return` interface), every backend helper, CLI command and flag,
  * env name and error code. Its Markdown twin is an agent's quick lookup.
  */
 import { COMMAND_CONTRACTS, describeSideEffects } from '../../src/cli/contract.ts'
@@ -46,7 +46,7 @@ export function cheatSheet() {
   return blocks(
     '## Composables',
     composables(),
-    '## Setup helpers',
+    '## Backend helpers',
     table(['Helper', 'Import'], setupHelpers().map(({ name, path }) => [code(name), code(path)])),
     '## CLI',
     commands(),

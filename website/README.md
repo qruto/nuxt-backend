@@ -103,7 +103,7 @@ must print `prod:determined-horse-300`. Then, from the repository root, after `p
 1. `AUTH_SECRET`, `SITE_URL`, `BACKEND_ENVIRONMENT` and `EMAIL_DEV_INBOX` directly — `.env.local` has no `AUTH_SECRET`, and its `SITE_URL` is
    the local origin. Generate the secret **only when the deployment has none**: a new one signs every
    user and agent out and leaves the stored JWKS keys undecryptable
-   ([troubleshooting](https://nuxt-backend.dev/docs/ship/operate/troubleshooting#sessions-fail-after-changing-auth_secret-by-hand)).
+   ([troubleshooting](https://nuxt-backend.dev/docs/operate/troubleshooting#sessions-fail-after-changing-auth_secret-by-hand)).
    The names are read first, and nothing is set if that read fails: a failed read piped straight
    into `grep` would look like a missing secret and replace the real one.
 
@@ -200,7 +200,7 @@ build and server that is not on Vercel.
 ## The docs MCP host
 
 The docs answer as a read-only MCP server at `https://mcp.nuxt-backend.dev/mcp`
-([Docs MCP](https://nuxt-backend.dev/docs/develop/agents/docs-mcp)). It is this same app on a second
+([Docs MCP](https://nuxt-backend.dev/docs/start/agents/docs-for-agents#the-docs-mcp-server)). It is this same app on a second
 host: `server/middleware/docs-mcp-host.ts` answers `/mcp` on any host whose first label is `mcp`
 from the docs MCP's route, `/api/docs-mcp`, so there is no rewrite in `vercel.json` and no second
 project. On that host the middleware answers 404 for `/mcp/*`, lets the MCP

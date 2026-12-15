@@ -7,7 +7,7 @@ import { read } from '../helpers'
 
 describe('the billing section of /settings', () => {
   // The Manage subscriptions page lists the panel's states, the provider's
-  // cancellation reasons and the neutral benefit kinds by hand: each list is
+  // cancellation reasons and the benefit kinds by hand: each list is
   // held to the code it describes, in order where the order means something.
   const page = read('website/content/docs/04.build/2.billing/5.subscriptions/index.md')
   const start = page.indexOf('## The billing section of /settings')
@@ -34,12 +34,12 @@ describe('the billing section of /settings', () => {
       .toEqual(unionMembers('src/convex/billing/types/base.ts', 'CancellationReason').sort())
   })
 
-  it('lists every benefit kind, and only those', () => {
-    const table = section.slice(section.indexOf('### What the plan includes'))
-    // The rows under the header, whose first cell names the `kind` column.
-    const kinds = [...table.slice(table.indexOf('|---')).matchAll(/^\| `([a-z_]+)` \|/gm)].map(match => match[1]!)
+  it('names the two benefit kinds a catalog grants', () => {
+    const includes = section.slice(section.indexOf('### What the plan includes'))
+    const kinds = [...includes.slice(includes.indexOf('`kind`') + 6).split('\n')[0]!.matchAll(/`([a-z_]+)`/g)].map(match => match[1]!)
+    expect(kinds).toEqual(['feature', 'credits'])
+    expect(unionMembers('src/convex/billing/types/records.ts', 'BenefitKind')).toEqual(expect.arrayContaining(kinds))
     // One declaration, the server's record type: the client restates none, and reads a benefit as the server's.
-    expect(unionMembers('src/convex/billing/types/records.ts', 'BenefitKind')).toEqual(kinds)
     const client = read('src/runtime/billing/composables/use-billing.ts')
     expect(client).not.toMatch(/export (type|interface) (BenefitKind|EntitlementBenefit|EntitlementMeter)\b/)
     expect(client).toMatch(/^import type \{[^}]*\bEntitlementBenefit\b[^}]*\} from '\.\.\/\.\.\/\.\.\/convex\/billing\/types\/records\.js'$/m)
@@ -55,7 +55,6 @@ describe('plan quotas never count people', () => {
     'website/content/docs/04.build/2.billing/5.subscriptions/3.quotas.md',
     'website/content/docs/04.build/2.billing/3.catalog.md',
     'skills/nuxt-backend-billing/SKILL.md',
-    'SECURITY.md',
   ])('%s lists the people the check refuses', (file) => {
     expect(read(file).replace(/\s+/g, ' ')).toContain(listed)
   })

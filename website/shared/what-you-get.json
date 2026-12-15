@@ -1,7 +1,7 @@
 {
   "start": [
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
           "name": "defineBackend",
@@ -248,19 +248,19 @@
       "items": [
         {
           "name": "useAuth",
-          "to": "/docs/reference/api/use-auth"
+          "to": "/docs/reference/api/composables#useauth"
         },
         {
           "name": "useLoginFlow",
-          "to": "/docs/reference/api/use-login-flow"
+          "to": "/docs/reference/api/composables#useloginflow"
         },
         {
           "name": "useEmailChange",
-          "to": "/docs/reference/api/use-email-change"
+          "to": "/docs/reference/api/composables#useemailchange"
         },
         {
           "name": "useWorkspace",
-          "to": "/docs/reference/api/use-workspace"
+          "to": "/docs/reference/api/composables#useworkspace"
         },
         {
           "name": "useAdminReferrals",
@@ -268,7 +268,7 @@
         },
         {
           "name": "usePasskeys",
-          "to": "/docs/reference/api/use-passkeys"
+          "to": "/docs/reference/api/composables#usepasskeys"
         },
         {
           "name": "useTwoFactor",
@@ -276,7 +276,7 @@
         },
         {
           "name": "useSessions",
-          "to": "/docs/reference/api/use-sessions"
+          "to": "/docs/reference/api/composables#usesessions"
         },
         {
           "name": "useSignInAlerts",
@@ -284,15 +284,15 @@
         },
         {
           "name": "useReauthentication",
-          "to": "/docs/reference/api/use-reauthentication"
+          "to": "/docs/reference/api/composables#usereauthentication"
         },
         {
           "name": "useAuditLog",
-          "to": "/docs/reference/api/use-audit-log"
+          "to": "/docs/reference/api/composables#useauditlog"
         },
         {
           "name": "useAccount",
-          "to": "/docs/reference/api/use-account"
+          "to": "/docs/reference/api/composables#useaccount"
         },
         {
           "name": "useConsents",
@@ -300,31 +300,31 @@
         },
         {
           "name": "useAdminDirectory",
-          "to": "/docs/reference/api/use-admin-directory"
+          "to": "/docs/reference/api/composables#useadmindirectory"
         },
         {
           "name": "useAccessPhase",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useaccessphase"
         },
         {
           "name": "useInvite",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useinvite"
         },
         {
           "name": "useMemberTicket",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#usememberticket"
         },
         {
           "name": "useAdminAccess",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useadminaccess"
         },
         {
           "name": "useWaitlist",
-          "to": "/docs/reference/api/use-waitlist"
+          "to": "/docs/reference/api/composables#usewaitlist"
         },
         {
           "name": "useAdminWaitlist",
-          "to": "/docs/reference/api/use-admin-waitlist"
+          "to": "/docs/reference/api/composables#useadminwaitlist"
         },
         {
           "name": "useOnboarding",
@@ -392,7 +392,7 @@
         },
         {
           "name": "useHumanCheck",
-          "to": "/docs/reference/api/use-human-check"
+          "to": "/docs/reference/api/composables#usehumancheck"
         }
       ]
     },
@@ -419,7 +419,7 @@
       ]
     },
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
           "name": "defineActivation",
@@ -610,23 +610,23 @@
       "items": [
         {
           "name": "useBilling",
-          "to": "/docs/reference/api/use-billing"
+          "to": "/docs/reference/api/composables#usebilling"
         },
         {
           "name": "useFeatures",
-          "to": "/docs/reference/api/use-features"
+          "to": "/docs/reference/api/composables#usefeatures"
         },
         {
           "name": "useCredits",
-          "to": "/docs/reference/api/use-credits"
+          "to": "/docs/reference/api/composables#usecredits"
         },
         {
           "name": "usePricing",
-          "to": "/docs/reference/api/use-pricing"
+          "to": "/docs/reference/api/composables#usepricing"
         },
         {
           "name": "usePricingTable",
-          "to": "/docs/reference/api/use-pricing-table"
+          "to": "/docs/reference/api/composables#usepricingtable"
         },
         {
           "name": "useWorkspaceBilling",
@@ -634,19 +634,19 @@
         },
         {
           "name": "useCampaign",
-          "to": "/docs/reference/api/use-campaign"
+          "to": "/docs/reference/api/composables#usecampaign"
         },
         {
           "name": "useOrders",
-          "to": "/docs/reference/api/use-orders"
+          "to": "/docs/reference/api/composables#useorders"
         },
         {
           "name": "useUsage",
-          "to": "/docs/reference/api/use-usage"
+          "to": "/docs/reference/api/composables#useusage"
         },
         {
           "name": "useGifts",
-          "to": "/docs/reference/api/use-gifts"
+          "to": "/docs/reference/api/composables#usegifts"
         },
         {
           "name": "useGiftList",
@@ -690,7 +690,7 @@
         },
         {
           "name": "formatMoney",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/api/composables#formatmoney"
         }
       ]
     },
@@ -704,7 +704,7 @@
       ]
     },
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
           "name": "defineCatalog",
@@ -943,11 +943,11 @@
         },
         {
           "name": "useEmailStatus",
-          "to": "/docs/reference/api/use-email-status"
+          "to": "/docs/reference/api/composables#useemailstatus"
         },
         {
           "name": "useSandboxInbox",
-          "to": "/docs/reference/api/use-sandbox-inbox"
+          "to": "/docs/reference/api/composables#usesandboxinbox"
         }
       ]
     },
@@ -1091,11 +1091,11 @@
       "items": [
         {
           "name": "useAiStream",
-          "to": "/docs/reference/api/use-ai-stream"
+          "to": "/docs/reference/api/composables#useaistream"
         },
         {
           "name": "useJob",
-          "to": "/docs/reference/api/use-job"
+          "to": "/docs/reference/api/composables#usejob"
         },
         {
           "name": "useAiLabel",
@@ -1206,7 +1206,7 @@
         },
         {
           "name": "useSearch",
-          "to": "/docs/reference/api/use-search"
+          "to": "/docs/reference/api/composables#usesearch"
         },
         {
           "name": "useRoomPresence",
@@ -1238,7 +1238,7 @@
         },
         {
           "name": "useWorkflowStatus",
-          "to": "/docs/reference/api/use-workflow"
+          "to": "/docs/reference/api/composables#useworkflowstatus"
         }
       ]
     }
@@ -1511,15 +1511,15 @@
         },
         {
           "name": "useBackendConfig",
-          "to": "/docs/reference/api/use-backend-config"
+          "to": "/docs/reference/api/composables#usebackendconfig"
         },
         {
           "name": "useLabels",
-          "to": "/docs/reference/api/use-labels"
+          "to": "/docs/reference/api/composables#uselabels"
         },
         {
           "name": "usePagePath",
-          "to": "/docs/reference/api/use-page-path"
+          "to": "/docs/reference/api/composables#usepagepath"
         }
       ]
     }
@@ -1580,11 +1580,11 @@
       "items": [
         {
           "name": "useFlag",
-          "to": "/docs/reference/api/use-flags"
+          "to": "/docs/reference/api/composables#useflag"
         },
         {
           "name": "useAdminFlags",
-          "to": "/docs/reference/api/use-flags"
+          "to": "/docs/reference/api/composables#useadminflags"
         },
         {
           "name": "useReportForm",
@@ -1621,7 +1621,7 @@
       ]
     },
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
           "name": "defineFlags",
@@ -1707,12 +1707,12 @@
       ]
     },
     {
-      "kind": "Setup helpers",
+      "kind": "Backend helpers",
       "items": [
         {
           "name": "5 in all",
-          "to": "/docs/reference/backend",
-          "label": "5 setup helpers in all"
+          "to": "/docs/reference/cheat-sheet#backend-helpers",
+          "label": "5 backend helpers in all"
         }
       ]
     },
@@ -1887,7 +1887,7 @@
       "items": [
         {
           "name": "useAuth",
-          "to": "/docs/reference/api/use-auth"
+          "to": "/docs/reference/api/composables#useauth"
         },
         {
           "name": "useConnectionState",
@@ -1903,39 +1903,39 @@
         },
         {
           "name": "useLoginFlow",
-          "to": "/docs/reference/api/use-login-flow"
+          "to": "/docs/reference/api/composables#useloginflow"
         },
         {
           "name": "useEmailChange",
-          "to": "/docs/reference/api/use-email-change"
+          "to": "/docs/reference/api/composables#useemailchange"
         },
         {
           "name": "useWorkspace",
-          "to": "/docs/reference/api/use-workspace"
+          "to": "/docs/reference/api/composables#useworkspace"
         },
         {
           "name": "useSearch",
-          "to": "/docs/reference/api/use-search"
+          "to": "/docs/reference/api/composables#usesearch"
         },
         {
           "name": "useBilling",
-          "to": "/docs/reference/api/use-billing"
+          "to": "/docs/reference/api/composables#usebilling"
         },
         {
           "name": "useFeatures",
-          "to": "/docs/reference/api/use-features"
+          "to": "/docs/reference/api/composables#usefeatures"
         },
         {
           "name": "useCredits",
-          "to": "/docs/reference/api/use-credits"
+          "to": "/docs/reference/api/composables#usecredits"
         },
         {
           "name": "usePricing",
-          "to": "/docs/reference/api/use-pricing"
+          "to": "/docs/reference/api/composables#usepricing"
         },
         {
           "name": "usePricingTable",
-          "to": "/docs/reference/api/use-pricing-table"
+          "to": "/docs/reference/api/composables#usepricingtable"
         },
         {
           "name": "useWorkspaceBilling",
@@ -1943,19 +1943,19 @@
         },
         {
           "name": "useCampaign",
-          "to": "/docs/reference/api/use-campaign"
+          "to": "/docs/reference/api/composables#usecampaign"
         },
         {
           "name": "useOrders",
-          "to": "/docs/reference/api/use-orders"
+          "to": "/docs/reference/api/composables#useorders"
         },
         {
           "name": "useUsage",
-          "to": "/docs/reference/api/use-usage"
+          "to": "/docs/reference/api/composables#useusage"
         },
         {
           "name": "useGifts",
-          "to": "/docs/reference/api/use-gifts"
+          "to": "/docs/reference/api/composables#usegifts"
         },
         {
           "name": "useGiftList",
@@ -2003,7 +2003,7 @@
         },
         {
           "name": "usePasskeys",
-          "to": "/docs/reference/api/use-passkeys"
+          "to": "/docs/reference/api/composables#usepasskeys"
         },
         {
           "name": "useTwoFactor",
@@ -2015,7 +2015,7 @@
         },
         {
           "name": "useSessions",
-          "to": "/docs/reference/api/use-sessions"
+          "to": "/docs/reference/api/composables#usesessions"
         },
         {
           "name": "useSignInAlerts",
@@ -2023,15 +2023,15 @@
         },
         {
           "name": "useReauthentication",
-          "to": "/docs/reference/api/use-reauthentication"
+          "to": "/docs/reference/api/composables#usereauthentication"
         },
         {
           "name": "useAuditLog",
-          "to": "/docs/reference/api/use-audit-log"
+          "to": "/docs/reference/api/composables#useauditlog"
         },
         {
           "name": "useAccount",
-          "to": "/docs/reference/api/use-account"
+          "to": "/docs/reference/api/composables#useaccount"
         },
         {
           "name": "useConsents",
@@ -2039,39 +2039,39 @@
         },
         {
           "name": "useAdminDirectory",
-          "to": "/docs/reference/api/use-admin-directory"
+          "to": "/docs/reference/api/composables#useadmindirectory"
         },
         {
           "name": "useFlag",
-          "to": "/docs/reference/api/use-flags"
+          "to": "/docs/reference/api/composables#useflag"
         },
         {
           "name": "useAdminFlags",
-          "to": "/docs/reference/api/use-flags"
+          "to": "/docs/reference/api/composables#useadminflags"
         },
         {
           "name": "useAccessPhase",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useaccessphase"
         },
         {
           "name": "useInvite",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useinvite"
         },
         {
           "name": "useMemberTicket",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#usememberticket"
         },
         {
           "name": "useAdminAccess",
-          "to": "/docs/reference/api/use-access"
+          "to": "/docs/reference/api/composables#useadminaccess"
         },
         {
           "name": "useWaitlist",
-          "to": "/docs/reference/api/use-waitlist"
+          "to": "/docs/reference/api/composables#usewaitlist"
         },
         {
           "name": "useAdminWaitlist",
-          "to": "/docs/reference/api/use-admin-waitlist"
+          "to": "/docs/reference/api/composables#useadminwaitlist"
         },
         {
           "name": "useShareLink",
@@ -2199,19 +2199,19 @@
         },
         {
           "name": "formatMoney",
-          "to": "/docs/reference/nuxt/composables#at-a-glance"
+          "to": "/docs/reference/api/composables#formatmoney"
         },
         {
           "name": "useBackendConfig",
-          "to": "/docs/reference/api/use-backend-config"
+          "to": "/docs/reference/api/composables#usebackendconfig"
         },
         {
           "name": "useLabels",
-          "to": "/docs/reference/api/use-labels"
+          "to": "/docs/reference/api/composables#uselabels"
         },
         {
           "name": "usePagePath",
-          "to": "/docs/reference/api/use-page-path"
+          "to": "/docs/reference/api/composables#usepagepath"
         },
         {
           "name": "useReturnPath",
@@ -2263,23 +2263,23 @@
         },
         {
           "name": "useEmailStatus",
-          "to": "/docs/reference/api/use-email-status"
+          "to": "/docs/reference/api/composables#useemailstatus"
         },
         {
           "name": "useSandboxInbox",
-          "to": "/docs/reference/api/use-sandbox-inbox"
+          "to": "/docs/reference/api/composables#usesandboxinbox"
         },
         {
           "name": "useWorkflowStatus",
-          "to": "/docs/reference/api/use-workflow"
+          "to": "/docs/reference/api/composables#useworkflowstatus"
         },
         {
           "name": "useAiStream",
-          "to": "/docs/reference/api/use-ai-stream"
+          "to": "/docs/reference/api/composables#useaistream"
         },
         {
           "name": "useJob",
-          "to": "/docs/reference/api/use-job"
+          "to": "/docs/reference/api/composables#usejob"
         },
         {
           "name": "useAiLabel",
@@ -2291,7 +2291,7 @@
         },
         {
           "name": "useHumanCheck",
-          "to": "/docs/reference/api/use-human-check"
+          "to": "/docs/reference/api/composables#usehumancheck"
         }
       ]
     },
@@ -2490,151 +2490,151 @@
       "items": [
         {
           "name": "sessions",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "verifications",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "rateLimits",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "aiRequests",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "invitations",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "auditEvents",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "notifications",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "announcements",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "lifecycleRuns",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "accountExports",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "failedErasures",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "waitlistJoins",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "memberTickets",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "waitlistMirror",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "files",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "expiredFiles",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "creditHolds",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "jobs",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "guestTries",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "aiCosts",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "aiFlags",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "aiCostDays",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "knownDevices",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "suppressions",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "monitoringAlerts",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "contactMessages",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "inboundMessages",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "replyAddresses",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "reports",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "reportDecisions",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingDeletions",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingConsents",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingWithdrawals",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingSaveOffers",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "billingLifecycleMarks",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "secretOutbox",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         },
         {
           "name": "emailRecords",
-          "to": "/docs/build/data/jobs/scheduled#the-maintenance-the-component-runs"
+          "to": "/docs/build/data/jobs#what-runs-by-itself"
         }
       ]
     }

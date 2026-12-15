@@ -667,16 +667,17 @@ describe('brand-neutral names', () => {
   })
 
   it('the generated reference names no provider type: no identifier in code says Polar or Resend', () => {
-    // Every signature, table cell and code block TypeDoc writes is code: an
-    // identifier there with a provider in it is a type an app would have to
-    // name. Lower-case spellings are component keys (`components.resend`),
-    // which the app's own `convex.config.ts` chooses.
+    // Every declaration and inline code span is code: an identifier there with
+    // a provider in it is a type an app would have to name. A `// …` comment
+    // beside a member is prose, which may say what runs underneath.
+    // Lower-case spellings are component keys (`components.resend`), which the
+    // app's own `convex.config.ts` chooses.
     const pages = walk(GENERATED_REFERENCE, '.md')
     expect(pages.length).toBeGreaterThan(10)
     const named: string[] = []
     for (const page of pages) {
       const text = readFileSync(page, 'utf8')
-      const code = [...text.matchAll(/```[\s\S]*?```|`[^`\n]+`/g)].map(([span]) => span)
+      const code = [...text.matchAll(/```[\s\S]*?```|`[^`\n]+`/g)].map(([span]) => span.replace(/(^|\s)\/\/ .*$/gm, ''))
       for (const span of code) {
         for (const [identifier] of span.matchAll(/\b\w*(?:Polar|Resend)\w*\b/g)) named.push(`${relative(root, page)}: ${identifier}`)
       }
@@ -715,7 +716,7 @@ describe('the surface as documented', () => {
     const docs = walk(join(root, 'website/content'), '.md')
     // The Upgrade page and the changelog may name removed subpaths on purpose, and
     // a planned or changing page one its unit has not published yet.
-    const record = ['/docs/05.ship/6.releases/4.upgrade.md', '/docs/05.ship/6.releases/1.changelog.md']
+    const record = ['/docs/07.operate/9.releases/3.upgrade.md', '/docs/07.operate/9.releases/1.changelog.md']
     const files = [join(root, 'README.md'), ...docs.filter(file => !file.startsWith(GENERATED_REFERENCE) && !record.some(page => file.split(sep).join('/').endsWith(page)) && !aheadOfCode(file))]
     // The generated reference is TypeDoc's output, not prose written by hand —
     // it must actually be excluded, or a rename of the content tree silently
@@ -738,35 +739,29 @@ describe('the surface as documented', () => {
     expect(unpublished).toEqual([])
   })
 
-  it('names every frozen surface in STABILITY.md', () => {
-    const stability = read('STABILITY.md')
-    const mentioned = (text: string) => stability.includes(`\`${text}\``)
-    const missing: string[] = []
-    for (const key of Object.keys(ENTRIES)) {
-      const subpath = key === '.' ? 'nuxt-backend' : `nuxt-backend/${key.slice('./'.length)}`
-      if (!mentioned(subpath)) missing.push(subpath)
-    }
-    for (const name of [...Object.values(REGISTRY).flat(), ...Object.values(REQUIRED_FUNCTION_EXPORTS).flat()]) {
-      if (!mentioned(name)) missing.push(name)
-    }
-    for (const name of EXPERIMENTAL) {
-      if (!mentioned(name.startsWith('./') ? `nuxt-backend/${name.slice('./'.length)}` : name)) missing.push(`experimental ${name}`)
-    }
-    for (const name of [...Object.values(EXPERIMENTAL_MEMBERS), ...Object.values(EXPERIMENTAL_MODULES)]) {
-      if (!mentioned(name)) missing.push(`experimental ${name}`)
-    }
-    // Surface 2's content layer: every dotted key of `appConfig.backend`.
-    for (const key of BACKEND_APP_CONFIG_KEYS) {
-      if (!mentioned(key)) missing.push(`appConfig.backend.${key}`)
-    }
-    expect(missing).toEqual([])
+  it('lists every frozen name in the surface file STABILITY.md points at', () => {
+    const file = 'skills/nuxt-backend/references/surface.json'
+    expect(read('STABILITY.md')).toContain(`(./${file})`)
+    const surface = JSON.parse(read(file)) as { entrypoints: Record<string, unknown>, autoImports: Record<string, unknown>, functions: Record<string, string[]> }
+    expect(Object.keys(ENTRIES).map(key => key.replace('.', 'nuxt-backend')).filter(subpath => !(subpath in surface.entrypoints))).toEqual([])
+    // The baseline counts two parts among the components: every name is there, whichever list holds it.
+    const registered = new Set(Object.values(surface.autoImports).filter(Array.isArray).flat())
+    expect(Object.values(REGISTRY).flat().filter(name => !registered.has(name))).toEqual([])
+    expect(surface.functions).toEqual(REQUIRED_FUNCTION_EXPORTS)
   })
 
-  it('documents every appConfig.backend key on the labels page', () => {
-    // The "full shape" field-group is the reference for surface 2's content
-    // layer: one `::field{name="<key>"}` per frozen key, no more and no fewer.
-    const page = read(contentFile('/docs/build/ui/customize/labels'))
-    const documented = [...page.matchAll(/:::field\{name="([\w.]+)"/g)].map(([, name]) => name!)
+  it('names the whole experimental tier in STABILITY.md', () => {
+    const stability = read('STABILITY.md')
+    const tier = stability.slice(stability.indexOf('## The experimental tier'), stability.indexOf('## Deprecation'))
+    const names = [...EXPERIMENTAL.map(name => name.startsWith('./') ? `nuxt-backend/${name.slice('./'.length)}` : name), ...Object.values(EXPERIMENTAL_MEMBERS), ...Object.values(EXPERIMENTAL_MODULES)]
+    expect(names.filter(name => !tier.includes(`\`${name}\``))).toEqual([])
+  })
+
+  it('documents every appConfig.backend key on the App config page', () => {
+    // The generated table is the reference for surface 2's content layer:
+    // one row per frozen key, no more and no fewer.
+    const page = read(contentFile('/docs/reference/configuration/app-config'))
+    const documented = [...page.matchAll(/^\| `([\w.]+)` \|/gm)].map(([, name]) => name!)
     expect(documented.sort()).toEqual([...BACKEND_APP_CONFIG_KEYS].sort())
   })
 

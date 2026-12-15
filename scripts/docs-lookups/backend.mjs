@@ -1,6 +1,6 @@
 /**
- * Reference › Backend: the Convex-side setup helpers (each Convex subpath's
- * `setup*`, `define*`, `create*` and `register*` exports), the component's
+ * Reference › Backend: the Convex-side helpers the cheat sheet lists (each
+ * Convex subpath's `setup*`, `define*`, `create*` and `register*` exports), the component's
  * functions and tables (its generated `ComponentApi` and its schema), the
  * HTTP routes the package mounts, the billing and email events, and the
  * limits and retention windows, each value read from the constant that
@@ -17,25 +17,16 @@ import { BILLING_EVENTS } from '../../src/convex/billing/events.ts'
 import { EMAIL_EVENTS } from '../../src/convex/email/index.ts'
 import { BACKEND_EVENTS, deriveDeliveries, eventReaders } from '../../src/convex/events/catalog.ts'
 import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/auth/account/data.ts'
-import { BROWSER_STORAGE, dataMap, SUBPROCESSOR_SETUP, SUBPROCESSORS } from '../../src/convex/auth/account/legal.ts'
+import { BROWSER_STORAGE, SUBPROCESSOR_SETUP, SUBPROCESSORS } from '../../src/convex/auth/account/legal.ts'
 import { CAPABILITIES } from '../../src/convex/core/capabilities/registry.ts'
 import { DEFAULT_LIMITS } from '../../src/convex/core/rate-limit.ts'
 import { UNSUBSCRIBE_ROUTE } from '../../src/convex/email/preferences/index.ts'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry.ts'
-import { BACKEND_FILE_TEMPLATES } from '../../src/templates.ts'
-import { HELPER_AREAS, tagOf } from './areas.mjs'
 import { code, codes, link, table } from './markdown.mjs'
 import { constDeclaration, entrypoints } from '../lib/surface.mjs'
-import { apiPageOf, pathSlug, areaTitle } from './registry.mjs'
-import { declarationOf, docOf, docText, firstSentence, interfaceFields, namedImports, root, sourceOf, ts, valueExports } from './source.mjs'
+import { declarationOf, docText, firstSentence, interfaceFields, root, sourceOf, ts, valueExports } from './source.mjs'
 
-// --- Setup helpers -----------------------------------------------------------
-
-/** The scaffold file that imports a helper, if one does. */
-function scaffoldFileOf(name, path) {
-  return Object.keys(BACKEND_FILE_TEMPLATES).find(file => namedImports(BACKEND_FILE_TEMPLATES[file]).some(entry => entry.from === path && entry.names.includes(name))
-    || BACKEND_FILE_TEMPLATES[file].includes(`import ${name} from '${path}'`))
-}
+// --- Backend helpers ---------------------------------------------------------
 
 /** The entry whose exports are the packaged functions themselves (`createInvite` is a mutation, no helper). */
 const PACKAGED_API = 'nuxt-backend/api'
@@ -48,32 +39,8 @@ export function setupHelpers() {
   const helpers = entrypoints().filter(entry => !entry.typesOnly && entry.built.startsWith('./dist/convex/') && entry.path !== PACKAGED_API && entry.path !== TEST_KIT).flatMap(({ path, source }) => valueExports(source)
     .filter(name => /^(?:setup|define|create|register)[A-Z]/.test(name) && declarationOf(source, name))
     .map(name => ({ name, source, path })))
-  if (helpers.length === 0) throw new Error('read no setup helper from the Convex subpaths')
+  if (helpers.length === 0) throw new Error('read no helper from the Convex subpaths')
   return helpers
-}
-
-/**
- * What a helper gives you: the first sentence of its doc comment, or of its
- * options interface's when its own holds only an example.
- */
-function helperSummary(source, name) {
-  const own = firstSentence(docOf(source, name)) || firstSentence(docOf(source, `${name[0].toUpperCase()}${name.slice(1)}Options`))
-  return own.replace(/:$/, '.')
-}
-
-/** One row per setup helper: where it comes from, the file that calls it, what it gives you. */
-export function setupHelpersTable() {
-  return table(['Helper', 'Import', 'Scaffold file', 'Tab', 'What it gives you'], setupHelpers().map(({ name, source, path }) => {
-    const api = apiPageOf(pathSlug(path))
-    const file = scaffoldFileOf(name, path)
-    return [
-      api ? link(code(name), api) : code(name),
-      code(path),
-      file ? code(`backend/${file}`) : 'none: call it yourself',
-      areaTitle(tagOf(HELPER_AREAS, name, 'the helper')),
-      helperSummary(source, name),
-    ]
-  }))
 }
 
 // --- Component API -----------------------------------------------------------
@@ -95,17 +62,17 @@ function componentFunctions() {
 
 /**
  * The component functions an app may call itself, and why: everything else
- * is called through the helper that wraps it.
+ * is called through the instance that wraps it.
  */
 export const APP_CALLABLE = {
-  'email.send': 'from a mutation or a workflow step, which cannot run the helper\'s action',
+  'email.send': 'from a mutation or a workflow step, which can\'t run an action',
 }
 
 /** One row per component function: its module, kind, and whether app code calls it. */
 export function componentFunctionsTable() {
   const rows = componentFunctions().flatMap(({ module, functions }) => functions.map(({ name, kind }) => {
     const callable = APP_CALLABLE[`${module}.${name}`]
-    return [code(module), code(name), kind, callable ? `Yes, ${callable}` : 'Through its helper']
+    return [code(module), code(name), kind, callable ? `Yes, ${callable}` : 'No']
   }))
   return table(['Module', 'Function', 'Kind', 'App code calls it'], rows)
 }
@@ -190,7 +157,7 @@ export function appRoutesTable() {
   return table(['Route', 'Methods', 'Access', 'What it is', 'Moved with'], [
     [code(`${DEFAULT_AUTH_ROUTE}/**`), 'GET, POST', 'Public', 'The same-origin proxy to the deployment\'s auth routes', code('pages.auth')],
     [code(HUMAN_PROOF_ROUTE), 'POST', 'Public, behind the bot check', 'Signs a short-lived proof for one call that `verifyHuman` checks', 'fixed'],
-    [code(HEALTH_ROUTE), 'GET', 'Public: each capability\'s state only; the detail for an admin, or on a deployment named `development`', 'The app\'s [health](/docs/ship/operate/monitoring#the-health-endpoint), for uptime checks', 'fixed'],
+    [code(HEALTH_ROUTE), 'GET', 'Public: each capability\'s state only; the detail for an admin, or on a deployment named `development`', 'The app\'s [health](/docs/operate/monitoring#the-health-endpoint), for uptime checks', 'fixed'],
     [code(VISITOR_IP_ROUTE), 'GET', 'Public, never cached', 'The caller\'s own IP address as the app\'s server sees it, which a checkout forwards for the billing provider\'s local pricing; nothing keeps it', 'fixed'],
     [code(PUSH_WORKER_URL), 'GET', 'Public', 'The web push service worker: shows a message the deployment sent and opens the app on a click; it caches nothing and controls no page outside its own scope', 'fixed'],
     [code(MANIFEST_ROUTE), 'GET', 'Public', 'The web app manifest, once `public/` holds the icons and app.config names the brand, and the app ships no manifest of its own', 'fixed'],
@@ -384,10 +351,11 @@ const ERASURE_WORDS = { deleted: 'Deleted', pseudonymized: 'Pseudonymized', anon
 /** What a participant's rows are found by, in words. */
 const KEY_WORDS = { account: 'account id', email: 'address', entity: 'billing entity' }
 
-/** One row per participant of export and erasure: where, what it holds, what an erasure does, how long it is kept. */
+/** One row per participant of export and erasure: the capability that brings it, where, what it holds, what an erasure does, how long it is kept. */
 export function dataInventoryTable() {
-  return table(['Participant', 'Where', 'Holds', 'Found by', 'Erasure', 'Kept', 'Exported'], Object.entries(ACCOUNT_DATA_SOURCES).map(([key, source]) => [
+  return table(['Participant', 'Capability', 'Where', 'Holds', 'Found by', 'Erasure', 'Kept', 'Exported'], Object.entries(ACCOUNT_DATA_SOURCES).map(([key, source]) => [
     code(key),
+    code(source.capability),
     source.where === 'provider' ? `the ${source.tables.join(', ')}` : `the backend component: ${codes(source.tables)}`,
     source.holds,
     source.keyedBy.map(entry => KEY_WORDS[entry]).join(', ') || 'none',
@@ -395,19 +363,6 @@ export function dataInventoryTable() {
     source.retention,
     source.exported ? 'Yes' : 'No',
   ]))
-}
-
-/** Where a participant lives, as the data map says it. */
-function whereOf(source) {
-  return source.where === 'provider' ? `the ${source.tables.join(', ')}` : 'Your deployment'
-}
-
-/** The data map: the participants by capability, each with what it stores, where, and for how long. */
-export function dataMapTable() {
-  return table(['Capability', 'Participant', 'Stores', 'Where', 'Kept'], dataMap().flatMap(group => group.participants.map((key, index) => {
-    const source = ACCOUNT_DATA_SOURCES[key]
-    return [index === 0 ? code(group.capability) : '', code(key), source.holds, whereOf(source), source.retention]
-  })))
 }
 
 /** The processors, each with the capability that brings it in, what it processes, where, and its agreement. */

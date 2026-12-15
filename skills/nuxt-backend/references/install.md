@@ -174,7 +174,7 @@ push of a new deployment fails until `AUTH_SECRET` and `SITE_URL` are on it, and
    ends it with the processes it started.
 
 If something fails, every message the package prints is listed with its fix in
-[Troubleshooting](https://nuxt-backend.dev/raw/docs/ship/operate/troubleshooting.md), and the CLI's
+[Troubleshooting](https://nuxt-backend.dev/raw/docs/operate/troubleshooting.md), and the CLI's
 findings in [CLI](https://nuxt-backend.dev/raw/docs/reference/cli.md).
 
 ## 4. Tell the user

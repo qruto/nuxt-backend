@@ -170,7 +170,7 @@ agent files and skills.
 | `LegalDetailView` | `UseLegalDetailReturn` |
 | `NUXT_PUBLIC_CONVEX_SITE_URL` | `NUXT_PUBLIC_BACKEND_SITE_URL` |
 
-## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
+## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -179,7 +179,7 @@ agent files and skills.
 | `listByName` | `listByName` | reshaped | the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it |
 | `listSteps` | `listSteps` | reshaped | the workflow component 0.5 pages with Convex's own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it |
 
-## [One file, `backend.ts`, wires the backend](https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend)
+## [One file, `backend.ts`, wires the backend](https://nuxt-backend.dev/docs/operate/releases/upgrade#one-file-backendts-wires-the-backend)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -291,7 +291,7 @@ agent files and skills.
 | `SetupWebhooksOptions` | — | removed | the delivery log takes no options |
 | `WebhooksComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
 
-## [Nineteen import paths, one per domain](https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain)
+## [Nineteen import paths, one per domain](https://nuxt-backend.dev/docs/operate/releases/upgrade#nineteen-import-paths-one-per-domain)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -314,7 +314,7 @@ agent files and skills.
 | `nuxt-backend/admin` | `nuxt-backend/events` | renamed | these names only: `FunnelStep` |
 | `nuxt-backend/admin` | `nuxt-backend/ai` | renamed | these names only: `ReportReason`, `ReportsOptions` |
 
-## [Exports take plainer names, and a `define` takes the thing itself](https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself)
+## [Exports take plainer names, and a `define` takes the thing itself](https://nuxt-backend.dev/docs/operate/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -774,7 +774,7 @@ agent files and skills.
 | `WorkspaceMemberEvent` | `BackendHooks` | removed | what a workspace hook receives: read it from the hook's parameters |
 | `OnBackendEvent` | `BackendHooks` | removed | the callback is a hook, a function rather than a reference to an internal action |
 
-## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
+## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/operate/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -890,7 +890,7 @@ agent files and skills.
 | `legal.data.billingSync` | — | removed | the package mounts no billing component of a provider's: its own records are the `billing` row |
 | `errors.forbidden_provider_owner_only` | — | removed | the portal no longer checks the provider's own member list: a billing manager, the workspace's owner or an admin, opens it, and anyone else is refused as `not_billing_manager` |
 
-## [Every function is `api.backend.<name>`, named for what it does](https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does)
+## [Every function is `api.backend.<name>`, named for what it does](https://nuxt-backend.dev/docs/operate/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -947,7 +947,7 @@ agent files and skills.
 | `api.webhooks.replayWebhookDelivery` | `api.backend.replayWebhook` | renamed |  |
 | `internal.account.eraseAccountData` | `internal.backend.runErasure` | renamed | what the package calls itself is `run<Job>`: internal, called by the package and by `npx convex run backend:runErasure` |
 
-## [Composables take their subject first, and billing reads one query](https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query)
+## [Composables take their subject first, and billing reads one query](https://nuxt-backend.dev/docs/operate/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -1003,7 +1003,7 @@ agent files and skills.
 | `admin.experiments` | — | removed | A/B experiments are cut, and the admin console's Experiments view with them |
 | `audit.events.experiment.exposed` | — | removed | A/B experiments are cut, and the admin console's Experiments view with them |
 
-## [Components say what happened, and `error` carries the failure](https://nuxt-backend.dev/docs/ship/releases/upgrade#components-say-what-happened-and-error-carries-the-failure)
+## [Components say what happened, and `error` carries the failure](https://nuxt-backend.dev/docs/operate/releases/upgrade#components-say-what-happened-and-error-carries-the-failure)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -1065,7 +1065,7 @@ agent files and skills.
 | `<BillingCheckoutLink :product-ids>` | `<BillingCheckoutLink plan>` | reshaped | with `interval`, or `pack` for a credit pack: catalog keys, never provider ids |
 | `<WorkspaceSettings @plan-changed>` | `<WorkspaceSettings @plan-changed>` | reshaped | carries the plan's key and its interval, not a product id; the slots' `switchPlan` takes `{ plan, interval }` |
 
-## [Safety checks refuse what they could not finish](https://nuxt-backend.dev/docs/ship/releases/upgrade#safety-checks-refuse-what-they-could-not-finish)
+## [Safety checks refuse what they could not finish](https://nuxt-backend.dev/docs/operate/releases/upgrade#safety-checks-refuse-what-they-could-not-finish)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -1073,7 +1073,7 @@ agent files and skills.
 | `unsubscribeByLink` | `unsubscribeByLink` | reshaped | rejects with `rate_limited` past 20 unsubscribes a minute by one contact's links, where 0.6 answered `true` and changed nothing |
 | `onWorkspaceMail` | `onWorkspaceMail` | reshaped | `message.authentication` holds the provider's SPF, DKIM and DMARC results, `null` without any: only `dmarc: 'pass'` proves the sender |
 
-## [The CLI prints one envelope, and `doctor` absorbs `status`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status)
+## [The CLI prints one envelope, and `doctor` absorbs `status`](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -1124,7 +1124,7 @@ agent files and skills.
 | `hosting-env` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
 | `hosting-firewall` | — | removed | the Vercel CLI, or Vercel's own MCP server, reads the deployments, their logs, the env and the firewall |
 
-## [The module drops `auth`, and `authRoute` moves into `pages`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)
+## [The module drops `auth`, and `authRoute` moves into `pages`](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)
 
 | Was | Now | Change | Note |
 |---|---|---|---|
@@ -1138,7 +1138,7 @@ agent files and skills.
 | `runtimeConfig.public.backend.reports` | `runtimeConfig.public.backend.capabilities.reports` | renamed | the domains the build detected, in one object |
 | `paths.authRoute` | `paths.auth` | renamed | the generated config's paths, which the module rewrites; a `paths` object of your own passed to `defineBackend` or `defineAuthConfig` renames the key |
 
-## [The site URL variable is `NUXT_PUBLIC_BACKEND_SITE_URL`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-site-url-variable-is-nuxt_public_backend_site_url)
+## [The site URL variable is `NUXT_PUBLIC_BACKEND_SITE_URL`](https://nuxt-backend.dev/docs/operate/releases/upgrade#the-site-url-variable-is-nuxt_public_backend_site_url)
 
 | Was | Now | Change | Note |
 |---|---|---|---|

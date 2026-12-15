@@ -273,12 +273,11 @@ function table(head, rows) {
 /** Backticks around each `<Component>` a docs description names, so Markdown keeps the tag. */
 const tagsAsCode = text => text.replace(/(`[^`]*`)|<([A-Z]\w*)>/g, (match, quoted, tag) => quoted ?? code(`<${tag}>`))
 
-/** The composables or import path a docs `api` link names: `/docs/reference/api/use-credits` → `useCredits()`. */
+/** The composable or import path a docs `api` link names: `/docs/reference/api/composables#usecredits` → `useCredits()`. */
 function apiNames(api, data) {
-  const slug = /\/docs\/reference\/api\/([\w-]+)$/.exec(api ?? '')?.[1]
+  const [, slug, anchor] = /\/docs\/reference\/api\/([\w-]+)(?:#([\w-]+))?$/.exec(api ?? '') ?? []
   if (!slug) return []
-  const composables = data.composables.filter(item => item.file.endsWith(`/${slug}.ts`)).map(item => code(`${item.name}()`))
-  if (composables.length > 0) return composables
+  if (slug === 'composables') return data.composables.filter(item => item.name.toLowerCase() === anchor).map(item => code(`${item.name}()`))
   const slugOf = path => path === 'nuxt-backend' ? 'module' : path.slice('nuxt-backend/'.length).replace(/[/.]/g, '-')
   const entry = data.entries.find(item => slugOf(item.path) === slug)
   return entry ? [code(entry.path)] : []
@@ -310,7 +309,7 @@ const under = (route, prefix) => route === prefix || route.startsWith(`${prefix}
 
 /**
  * The skill a docs route belongs to: the one whose `docs` holds the longest
- * prefix of it, so `/docs/ship/releases/upgrade` goes to the upgrade skill
+ * prefix of it, so `/docs/operate/releases/upgrade` goes to the upgrade skill
  * and the rest of `/docs/ship` to the ship skill. Undefined when none does.
  */
 export function skillOf(route) {

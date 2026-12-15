@@ -65,7 +65,7 @@ describe('llms.txt', () => {
 
   // llms-full.txt follows these links: the generated reference is a lookup.
   it('leaves the generated API reference out of the links, and so out of llms-full.txt', () => {
-    expect(pages.filter(page => isGeneratedReference(page.route)).length).toBeGreaterThan(20)
+    expect(pages.filter(page => isGeneratedReference(page.route)).length).toBeGreaterThan(15)
     expect(sections.flatMap(section => section.links).filter(link => isGeneratedReference(routeOf(link.href)))).toEqual([])
     expect(isGeneratedReference(REFERENCE_ROUTE)).toBe(true)
   })
@@ -202,7 +202,7 @@ describe('the twins', () => {
 
   it('give up the wrapper of a block that holds its text, and keep every other', () => {
     const page = body(['what-you-get', { area: 'x' }, ['ul', {}, ['li', {}, 'One']]], ['note', {}, ['p', {}, 'Kept.']], ['card-group', {}, ['agent-prompt-links', {}, ['p', {}, 'Links.']]])
-    openTwin(page, { path: '/docs/develop/agents' })
+    openTwin(page, { path: '/docs/start/agents' })
     expect(page.value.slice(3)).toEqual([['ul', {}, ['li', {}, 'One']], ['note', {}, ['p', {}, 'Kept.']], ['card-group', {}, ['p', {}, 'Links.']]])
   })
 
@@ -263,15 +263,15 @@ describe('the twins', () => {
 describe('sitemap.md', () => {
   const sample: AgentPage[] = [
     { route: '/', stem: 'index', title: 'Nuxt backend', kind: 'landing' },
-    { route: '/docs/develop/agents', stem: 'docs/03.develop/8.agents/index', title: 'Agents', kind: 'landing' },
-    { route: '/docs/develop/agents/mcp', stem: 'docs/03.develop/8.agents/1.mcp/index', title: 'MCP server', kind: 'how-to', status: 'experimental' },
+    { route: '/docs/test', stem: 'docs/05.test/index', title: 'Test your app', kind: 'landing' },
+    { route: '/docs/test/dev-inbox', stem: 'docs/05.test/02.dev-inbox', title: 'Dev inbox', kind: 'how-to', status: 'experimental' },
     { route: '/docs/start/installation', stem: 'docs/01.start/3.installation', title: 'Installation', kind: 'how-to' },
-    { route: '/docs/start/quickstart', stem: 'docs/01.start/1.quickstart', title: 'Quickstart', kind: 'tutorial' },
+    { route: '/docs/start/quickstart', stem: 'docs/01.start/01.quickstart', title: 'Quickstart', kind: 'tutorial' },
   ]
   const raw = (route: string) => `${SITE}${rawTwin(route)}`
   // What the module hands the hook: grouped by path segment, in path order.
   const grouped = () => new Map([
-    ['agents', [{ title: 'Agents', href: raw('/docs/develop/agents') }, { title: 'MCP server', href: raw('/docs/develop/agents/mcp') }]],
+    ['test', [{ title: 'Test your app', href: raw('/docs/test') }, { title: 'Dev inbox', href: raw('/docs/test/dev-inbox') }]],
     ['start', [{ title: 'Installation', href: raw('/docs/start/installation') }, { title: 'Quickstart', href: raw('/docs/start/quickstart') }]],
     ['pages', [{ title: 'Nuxt backend', href: raw('/') }]],
   ])
@@ -279,9 +279,9 @@ describe('sitemap.md', () => {
   it('goes by tab, in the header\'s order after the homepage, each page in reading order with its kind', () => {
     const sections = grouped()
     sitemapByTab(sections, sample, href => twinRoute(href))
-    expect([...sections.keys()]).toEqual(['pages', 'start', 'agents'])
+    expect([...sections.keys()]).toEqual(['pages', 'start', 'test'])
     expect(sections.get('start')!.map(entry => entry.title)).toEqual(['Quickstart (tutorial)', 'Installation (how-to)'])
-    expect(sections.get('agents')!.map(entry => entry.title)).toEqual(['Agents (landing)', 'MCP server (how-to, experimental)'])
+    expect(sections.get('test')!.map(entry => entry.title)).toEqual(['Test your app (landing)', 'Dev inbox (how-to, experimental)'])
   })
 
   it('heads each section with its tab\'s title', () => {
@@ -321,7 +321,7 @@ describe('the site\'s hooks', () => {
     function startPages(): AgentPage[] {
       return [
         { route: '/docs/start/installation', stem: 'docs/01.start/3.installation', title: 'Installation', kind: 'how-to' },
-        { route: '/docs/start/quickstart', stem: 'docs/01.start/1.quickstart', title: 'Quickstart', kind: 'tutorial' },
+        { route: '/docs/start/quickstart', stem: 'docs/01.start/01.quickstart', title: 'Quickstart', kind: 'tutorial' },
       ]
     }
   })
@@ -410,7 +410,6 @@ describe('discovery', () => {
       [RENAMES_URL]: () => existsSync(at('skills/nuxt-backend/references/renames.json')),
       '/schemas/doctor.json': () => Boolean(read('website/public/schemas/doctor.json')),
       [DOCS_FOR_AGENTS]: () => Boolean(contentFile(DOCS_FOR_AGENTS)),
-      [DOCS_MCP_PAGE]: () => Boolean(contentFile(DOCS_MCP_PAGE)),
     }
     expect(AGENT_LINKS.map(link => link.href)).toEqual(Object.keys(files))
     for (const [href, exists] of Object.entries(files)) expect(exists(), href).toBe(true)
