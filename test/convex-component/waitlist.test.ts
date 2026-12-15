@@ -405,6 +405,11 @@ describe('leaving and erasure', () => {
     // A forged token leaves nobody.
     await t.mutation(leaveWaitlist, { token: 'forged' })
     expect(await statusOf(second)).not.toBeNull()
+    // Nor does the link a second time, and the trail keeps one event for the one person who left.
+    await t.mutation(leaveWaitlist, { token: first.token })
+    const list = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<{ type: string }> } | null>('audit:listAllActivity')
+    const trail = (await admin.query(list, { paginationOpts: { numItems: 20, cursor: null } }))!.page
+    expect(trail.filter(event => event.type === 'waitlist.left')).toHaveLength(1)
   })
 
   test('erasing an address removes its entry, its staged join and what it gave a friend', async () => {

@@ -31,6 +31,19 @@ async function mountedRoutes() {
 /** The GET routes that write: a passkey challenge for a registration, an emailed deletion's confirmation. */
 const GET_WRITES = ['/passkey/generate-register-options', '/delete-user/callback']
 
+/** Every mutation and action a client may call, as `defineBackend` deploys them: the manifest is written from the code. */
+const publicWrites = manifest.functions.filter(entry => entry.visibility === 'public' && entry.kind !== 'query')
+
+/** The public writes anyone may call that take no limit per address or client and no ceiling, and why. */
+const UNLIMITED: Record<string, string> = {
+  appealDecision: 'The emailed link holds 256 random bits, kept as a hash, and appeals its one decision once: a second call, or a guess, is refused and writes nothing. A limit could keep an author from a right with a deadline.',
+  cancelAccountDeletion: 'The emailed link holds 256 random bits, kept as a hash, and undoes its one deletion: a guess writes nothing. A limit could keep a person from saving their account.',
+  confirmEmailTopic: 'The emailed link is signed under the auth secret, and confirms the one topic it names: a forged one reads and writes nothing.',
+  getSandboxInbox: 'Answers nothing on production, nor where EMAIL_DEV_INBOX is not set: it writes nothing, and its reads of the provider are cached whatever address is asked for.',
+  leaveWaitlist: 'The status link is signed under the auth secret, and takes out its one entry once: a forged or used one writes nothing. Leaving is a way out.',
+  unsubscribeByLink: 'The emailed link is signed under the auth secret, and only takes mail away: a forged one reads and writes nothing. A limit could keep mail coming that a person refused.',
+}
+
 const routeRows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => key.startsWith('/')) as Array<[string, SensitiveAction]>
 
 /** A sign-in older than the window. */
@@ -63,11 +76,23 @@ describe('the sensitive-action table', () => {
     expect(routeRows.map(([path]) => path).filter(path => !mounted.has(path)), 'a row for a route nothing mounts').toEqual([])
   })
 
-  it('names each function as an app deploys it: a public write of the package', () => {
-    const writes = manifest.functions.filter(entry => entry.visibility === 'public' && entry.kind !== 'query').map(entry => `backend:${entry.name}`)
+  it('gives every public mutation and action of the package a row, by the name an app deploys it as, and names no other function', () => {
     const rows = Object.keys(SENSITIVE_ACTIONS).filter(key => !key.startsWith('/'))
-    expect(rows.length).toBeGreaterThan(40)
-    expect(rows.filter(key => !writes.includes(key))).toEqual([])
+    expect(publicWrites.length).toBeGreaterThan(70)
+    expect(publicWrites.map(entry => `backend:${entry.name}`).filter(key => !rows.includes(key)), 'a public write without a row').toEqual([])
+    expect(rows.filter(key => !publicWrites.some(entry => key === `backend:${entry.name}`)), 'a row for no public write').toEqual([])
+  })
+
+  // Anyone may call these: a bucket per address or client, then the deployment's ceiling, or the reason there is none.
+  it.each(publicWrites.filter(entry => entry.policy?.access === 'public').map(entry => entry.name))('limits %s, which anyone may call, or says why not', (name) => {
+    const limit = SENSITIVE_ACTIONS[`backend:${name}`]?.limit
+    const limited = Boolean((limit?.address || limit?.client) && limit.global)
+    expect(limited, limited ? 'it has its limits: take its reason out' : 'it has neither its limits nor a reason').toBe(!Object.hasOwn(UNLIMITED, name))
+  })
+
+  it('gives a reason for no other function', () => {
+    const open = publicWrites.filter(entry => entry.policy?.access === 'public').map(entry => entry.name)
+    expect(Object.keys(UNLIMITED).filter(name => !open.includes(name))).toEqual([])
   })
 
   it('gives every row the three columns, with limits the package defines', () => {

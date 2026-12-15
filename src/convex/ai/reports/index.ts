@@ -468,6 +468,8 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   const reportContent = fn.mutation('reportContent', {
     // A report is the person's own: an administrator visiting the account makes none.
     policy: { access: 'user', sensitive: true },
+    // Its own `report` limit is far tighter than `write`.
+    limit: false,
     args: { subject: vSubject, reason: vReason, details: v.optional(v.string()), website: v.optional(v.string()) },
     returns: v.null(),
     handler: async (ctx, args) => {

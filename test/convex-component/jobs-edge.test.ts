@@ -377,7 +377,7 @@ describe('defineJobQueue', () => {
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 0 } })).toThrow(/`guest.perVisitor` is a whole number of 1 or more/)
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 1.5 } })).toThrow(/`guest.perVisitor`/)
     const unlimited = setupAi(components as never, { billing })
-    expect(() => defineJobQueue(components as never, { ai: unlimited, guest: { perVisitor: 1 } })).toThrow(/this AI has no rate limiter to count it/)
+    expect(() => defineJobQueue(components as never, { ai: unlimited, guest: { perVisitor: 1 } })).toThrow(/no rate limiter/)
     expect(() => defineJobQueue(components as never, { ai, models: { 'test/image': { perMinute: 5, min: 10 } } })).toThrow(/needs 1 ≤ min ≤ perMinute ≤ max/)
     expect(() => defineJobQueue(components as never, { ai, models: { 'test/image': { perMinute: 50, max: 40 } } })).toThrow(/needs 1 ≤ min ≤ perMinute ≤ max/)
   })

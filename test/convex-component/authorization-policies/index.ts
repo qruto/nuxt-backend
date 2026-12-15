@@ -32,8 +32,8 @@
 // One file per domain of the package (and per setup an app opts into), so a
 // change to one domain's functions edits its own policies; this index
 // composes them, in the order the probes run them. `ai:transform` is the
-// app's own metered action (`backend/ai.ts` in the probe suite), the row the
-// sensitive-action table keeps for an app's metered action.
+// app's own metered action (`backend/ai.ts` in the probe suite): the
+// sensitive-action table, which holds the package's writes, has no row for it.
 
 import { aiPolicies, aiOptInPolicies } from './ai'
 import { auditPolicies } from './audit'

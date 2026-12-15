@@ -215,13 +215,14 @@ agent files and skills.
 | `api.referrals.getReferralConsole` | `api.backend.getAdminReferrals` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`; it refuses anyone else with `forbidden` (`admin_only`), and an administrator's visit to an account with `impersonating`, in place of answering `null` |
 | `BillingOrder` | `BillingOrder` | reshaped | the order as the backend records it, on every provider, with no other provider fields: `refundedAmount`, `productId` and `subscriptionId` join it, and `taxAmount` where the provider reports one |
 | `UsageEvent` | `UsageEvent` | reshaped | a credit ledger entry, with no other provider fields: `id`, `timestamp`, `name`, `units`, `unit` and `metadata` |
+| `checkInvite` | `checkInvite` | reshaped | a signed-out caller spends `inviteCheck` by its network address, 10 a minute, where only the deployment-wide `inviteCheckGlobal` limited it |
 | `cancelJob` | `cancelJob` | reshaped | refuses an administrator visiting the account (`forbidden`, reason `impersonating`): cancelling forfeits what a running job was charged |
 | `meteredAction` | `meteredAction` | reshaped | takes `{ args, returns, handler }`: `returns` is required, as on the `user`, `member` and `admin` builders: Convex checks every answer against it |
 | `FunctionDeclaration` | `FunctionDeclaration` | reshaped | drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can. The builders it declares for take `{ args, returns, handler }`, `returns` required by type (`FunctionBuilder`) |
 | `impersonation: 'refused'` | `sensitive: true` | renamed | beside a function's `args`; `impersonation: 'allowed'` goes, as every function not `admin`, `sensitive` or `recentSignIn` lets a visit in. `billing.requireEntity` keeps its own `impersonation` |
 | `withFeature(key)` | `feature: key` | renamed | beside `args` of a `user` or `member` function: `member.query({ feature: 'reports', args, handler })` |
 | `withRole(role)` | `roles` | removed | an app-wide role of yours is checked in the handler, on `ctx.user.role`; workspace roles go beside `args` of a `member` function: `roles: ['owner']` |
-| `SENSITIVE_ACTIONS` | `SENSITIVE_ACTIONS` | reshaped | a function's row is under the name it deploys as, `backend:setFlag` where it was `flags:setFlag`; the scaffold's own `ai:transform` has none, and the auth routes keep their paths |
+| `SENSITIVE_ACTIONS` | `SENSITIVE_ACTIONS` | reshaped | a function's row is under the name it deploys as, `backend:setFlag` where it was `flags:setFlag`; the scaffold's own `ai:transform` has none, and the auth routes keep their paths. Every packaged mutation and action has a row, those of reports, access, the waitlist, files, referrals and the inbox included |
 
 ## [Composables take their subject first, and billing reads one query](https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query)
 
