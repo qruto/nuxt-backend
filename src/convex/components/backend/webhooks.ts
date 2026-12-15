@@ -2,7 +2,8 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
-import { vDeliveryOutcome, vWebhookDeliveryRow } from './schema.js'
+import type { WebhookNote } from '../../core/webhook-notes.js'
+import { vDeliveryOutcome, vWebhookDeliveryRow, vWebhookNote } from './schema.js'
 
 /**
  * Webhook delivery log — never a source of truth. Every request on
@@ -79,7 +80,7 @@ const TALLY_WINDOW_MS = 24 * 60 * 60 * 1000
 /** How much of each caller-supplied string a row keeps. */
 const DELIVERY_ID_LIMIT = 128
 const TYPE_LIMIT = 128
-const NOTE_LIMIT = 500
+const OBJECTS_LIMIT = 500
 
 /** Rows `listRecent` serves when no limit is given. */
 const DEFAULT_FEED_SIZE = 50
@@ -87,7 +88,7 @@ const DEFAULT_FEED_SIZE = 50
 type DeliveryOutcome = Doc<'webhookDeliveries'>['outcome']
 type TalliedOutcome = Doc<'webhookTallies'>['outcome']
 
-const TALLIED_OUTCOMES: ReadonlySet<DeliveryOutcome> = new Set<TalliedOutcome>(['missing_secret', 'oversized', 'invalid_signature', 'duplicate', 'stale'])
+const TALLIED_OUTCOMES: ReadonlySet<DeliveryOutcome> = new Set<TalliedOutcome>(['missing_secret', 'oversized', 'invalid_signature', 'duplicate', 'stale', 'unverified'])
 
 /** Answered before any signature verified: counted, never logged one by one. */
 function isTallied(outcome: DeliveryOutcome): outcome is TalliedOutcome {
@@ -115,7 +116,7 @@ interface Entry {
   service: string
   deliveryId: string
   type?: string
-  note?: string
+  note?: WebhookNote
 }
 
 /**
@@ -143,14 +144,20 @@ function clipped({ service, deliveryId, type, note }: Entry): Entry {
     service,
     deliveryId: clip(deliveryId, DELIVERY_ID_LIMIT),
     type: type === undefined ? undefined : clip(type, TYPE_LIMIT),
-    note: note === undefined ? undefined : clip(note, NOTE_LIMIT),
+    note,
   }
 }
 
 /** Log one verified delivery in the caller's transaction: an `ok` row is its claim (the billing pipeline's `applyDelivery`). */
-export async function logDelivery(ctx: MutationCtx, entry: Entry & { outcome: Exclude<DeliveryOutcome, TalliedOutcome>, sender: DeliverySender }, now: number): Promise<void> {
-  const { outcome, sender, ...rest } = entry
-  await ctx.db.insert('webhookDeliveries', { ...clipped(rest), outcome, receivedAt: now, expiresAt: expiryOf(rest.service, sender, now) })
+export async function logDelivery(ctx: MutationCtx, entry: Entry & { outcome: Exclude<DeliveryOutcome, TalliedOutcome>, sender: DeliverySender, objects?: string }, now: number): Promise<void> {
+  const { outcome, sender, objects, ...rest } = entry
+  await ctx.db.insert('webhookDeliveries', {
+    ...clipped(rest),
+    ...(objects === undefined ? {} : { objects: clip(objects, OBJECTS_LIMIT) }),
+    outcome,
+    receivedAt: now,
+    expiresAt: expiryOf(rest.service, sender, now),
+  })
 }
 
 /** The claim of a delivery: its `ok` row, matched the way `record` stores the id, or `null`. */
@@ -167,7 +174,7 @@ export const record = mutation({
     deliveryId: v.string(),
     type: v.optional(v.string()),
     outcome: vDeliveryOutcome,
-    note: v.optional(v.string()),
+    note: v.optional(vWebhookNote),
   },
   returns: v.null(),
   handler: async (ctx, { service, deliveryId, type, outcome, note }): Promise<null> => {
@@ -187,8 +194,15 @@ export const record = mutation({
 /** A delivery's sender, as {@link RETENTION_DAYS} names it. */
 const vSender = v.union(v.literal('polar'), v.literal('stripe'), v.literal('dodo'), v.literal('creem'), v.literal('resend'))
 
-/** What {@link claim} answers: the delivery is the caller's to run, was run already, or is running now. */
-const vClaim = v.union(v.literal('claimed'), v.literal('duplicate'), v.literal('in_flight'))
+/**
+ * What {@link claim} answers: the delivery is the caller's to run, with the
+ * lease it holds, was run already, or is running now.
+ */
+const vClaim = v.union(
+  v.object({ status: v.literal('claimed'), lease: v.number() }),
+  v.object({ status: v.literal('duplicate') }),
+  v.object({ status: v.literal('in_flight') }),
+)
 
 /**
  * Claim a verified delivery by its signed id, in one transaction, before
@@ -204,40 +218,44 @@ export const claim = internalMutation({
   handler: async (ctx, { service, deliveryId, type, sender }) => {
     const now = Date.now()
     const held = await claimOf(ctx, service, deliveryId)
+    const lease = now + LEASE_MS
     if (held) {
-      if (held.leaseUntil === undefined) return 'duplicate'
-      if (held.leaseUntil > now) return 'in_flight'
-      await ctx.db.patch('webhookDeliveries', held._id, { leaseUntil: now + LEASE_MS })
-      return 'claimed'
+      if (held.leaseUntil === undefined) return { status: 'duplicate' as const }
+      if (held.leaseUntil > now) return { status: 'in_flight' as const }
+      await ctx.db.patch('webhookDeliveries', held._id, { leaseUntil: lease })
+      return { status: 'claimed' as const, lease }
     }
     await ctx.db.insert('webhookDeliveries', {
       ...clipped({ service, deliveryId, type }),
       outcome: 'ok',
       receivedAt: now,
       expiresAt: expiryOf(service, sender, now),
-      leaseUntil: now + LEASE_MS,
+      leaseUntil: lease,
     })
-    return 'claimed'
+    return { status: 'claimed' as const, lease }
   },
 })
 
 /**
- * Settle a delivery {@link claim} leased: `ok` keeps the claim, anything
- * else gives it up, so the provider's retry runs the delivery again. Its
- * type and note are the run's. Nothing for an id no lease holds.
+ * Settle a delivery {@link claim} leased, by the lease the claim answered:
+ * `ok` keeps the claim, anything else gives it up, so the provider's retry
+ * runs the delivery again. Its type and note are the run's. Nothing for an
+ * id no lease holds, nor for a lease taken over since: a run that outlived
+ * its lease no longer holds the claim, and only its taker settles it.
  */
 export const settle = mutation({
   args: {
     service: v.string(),
     deliveryId: v.string(),
+    lease: v.number(),
     outcome: v.union(v.literal('ok'), v.literal('unknown_type'), v.literal('handler_error')),
     type: v.optional(v.string()),
-    note: v.optional(v.string()),
+    note: v.optional(vWebhookNote),
   },
   returns: v.null(),
-  handler: async (ctx, { service, deliveryId, outcome, type, note }): Promise<null> => {
+  handler: async (ctx, { service, deliveryId, lease, outcome, type, note }): Promise<null> => {
     const held = await claimOf(ctx, service, deliveryId)
-    if (!held || held.leaseUntil === undefined) return null
+    if (!held || held.leaseUntil !== lease) return null
     const entry = clipped({ service, deliveryId, type, note })
     await ctx.db.patch('webhookDeliveries', held._id, { outcome, type: entry.type ?? held.type, note: entry.note, leaseUntil: undefined })
     return null
@@ -286,6 +304,7 @@ function feedRow(doc: Doc<'webhookDeliveries'> | Doc<'webhookTallies'>) {
     receivedAt: doc.receivedAt,
     ...(doc.type === undefined ? {} : { type: doc.type }),
     ...(doc.note === undefined ? {} : { note: doc.note }),
+    ...('objects' in doc && doc.objects !== undefined ? { objects: doc.objects } : {}),
     ...('count' in doc ? { count: doc.count } : {}),
     ...('replayedAt' in doc && doc.replayedAt !== undefined ? { replayedAt: doc.replayedAt } : {}),
   }

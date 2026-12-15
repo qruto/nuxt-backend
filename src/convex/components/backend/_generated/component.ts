@@ -4227,7 +4227,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "action",
         "internal",
         { body: string; headers: Record<string, string> },
-        { body: string; deliveryId?: string; status: number; type?: string },
+        {
+          body: string;
+          deliveryId?: string;
+          lease?: number;
+          status: number;
+          type?: string;
+        },
         Name
       >;
       inbox: FunctionReference<
@@ -8027,7 +8033,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "missing_secret"
             | "unreadable"
             | "refused"
-            | "stale";
+            | "stale"
+            | "unverified";
           receivedAt: number;
           replayedAt?: number;
           type?: string;
@@ -8042,6 +8049,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           count?: number;
           deliveryId: string;
           note?: string;
+          objects?: string;
           outcome:
             | "ok"
             | "invalid_signature"
@@ -8052,7 +8060,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "missing_secret"
             | "unreadable"
             | "refused"
-            | "stale";
+            | "stale"
+            | "unverified";
           receivedAt: number;
           replayedAt?: number;
           service: string;
@@ -8072,7 +8081,16 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           deliveryId: string;
-          note?: string;
+          note?:
+            | "handler_threw"
+            | "verify_threw"
+            | "tracking_failed"
+            | "component_secret_missing"
+            | "component_refused"
+            | "in_flight"
+            | "outside_window"
+            | "unreadable_object"
+            | "entity_refused";
           outcome:
             | "ok"
             | "invalid_signature"
@@ -8083,7 +8101,8 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "missing_secret"
             | "unreadable"
             | "refused"
-            | "stale";
+            | "stale"
+            | "unverified";
           service: string;
           type?: string;
         },
@@ -8095,7 +8114,17 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           deliveryId: string;
-          note?: string;
+          lease: number;
+          note?:
+            | "handler_threw"
+            | "verify_threw"
+            | "tracking_failed"
+            | "component_secret_missing"
+            | "component_refused"
+            | "in_flight"
+            | "outside_window"
+            | "unreadable_object"
+            | "entity_refused";
           outcome: "ok" | "unknown_type" | "handler_error";
           service: string;
           type?: string;

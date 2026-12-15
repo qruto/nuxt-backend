@@ -33,6 +33,9 @@ function headerOf(headers: HeaderSource, name: string): string | undefined {
   return undefined
 }
 
+/** Every header a signature reads: the id, the time and the signature, in both families. */
+export const SIGNATURE_HEADER_NAMES: ReadonlySet<string> = new Set(['webhook', 'svix'].flatMap(prefix => ['id', 'timestamp', 'signature'].map(part => `${prefix}-${part}`)))
+
 /**
  * A delivery's signature headers: the spec's `webhook-*` names, or Svix's
  * `svix-*` (Resend's), never a mix of both, so an id from one family can't

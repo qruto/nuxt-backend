@@ -77,7 +77,7 @@
     "getWaitlistCaps": "action 5151b7eb8536aa97 8f6f419644212d85 admin",
     "getWaitlistConsole": "query 6c72de9205a1c222 ade5c2bb24032c67 admin",
     "getWaitlistQuestions": "query 5151b7eb8536aa97 fb71d67da152ff27 public",
-    "getWebhookDeliveries": "query f14bd0a6d604268b 2a742e61322673f0 admin",
+    "getWebhookDeliveries": "query f14bd0a6d604268b d53367bf03ae272f admin",
     "getWithdrawal": "query 5151b7eb8536aa97 da13fbe023e84568 -",
     "getWorkspace": "query 654ee45f2e2e313e f4431e31be2ab13f admin",
     "grantConsent": "mutation b008494887eb1b61 bcde375ebd4cbacf user+sensitive",

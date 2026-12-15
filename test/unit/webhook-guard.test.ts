@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
+import { reportError } from '#hub/monitoring'
 import { Webhook } from 'standardwebhooks'
 import { setupEmail, type EmailComponents } from '#hub/email'
 import type { Email, EmailWebhookEvent } from 'nuxt-backend/email'
@@ -15,6 +16,12 @@ import {
   WEBHOOK_BODY_LIMIT,
 } from '../../src/convex/core/webhook-guard'
 
+// The error reports the edge sends, counted.
+vi.mock('#hub/monitoring', async original => ({
+  ...await original<typeof import('#hub/monitoring')>(),
+  reportError: vi.fn(async () => false),
+}))
+
 // Pins the fail-closed status table documented in webhook-guard.ts:
 //
 // | condition                     | status | outcome           |
@@ -25,6 +32,7 @@ import {
 // | redelivery while it runs      | 409    | duplicate         |
 // | authentic, type unknown       | 202    | unknown_type      |
 // | handler threw                 | 500    | handler_error     |
+// | signature check failed to run | 500    | unverified        |
 // | success                       | 200    | ok                |
 //
 // The edge owns the 503 / 413 rows before a route runs, and turns the
@@ -57,7 +65,7 @@ function makeCtx(): Ctx {
 type HandlerCtx = Parameters<Email['webhookHandler']>[0]
 const asCtx = (ctx: Ctx) => ctx as unknown as HandlerCtx
 
-type LogArgs = { service: string, deliveryId: string, outcome: WebhookOutcome, type?: string, note?: string }
+type LogArgs = { service: string, deliveryId: string, outcome: WebhookOutcome, type?: string, note?: string, lease?: number }
 
 /** Every row written to the delivery log by `record`, in order. */
 function recorded(ctx: Ctx) {
@@ -79,6 +87,7 @@ function service() {
 beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.mocked(reportError).mockClear()
 })
 
 afterEach(() => {
@@ -98,8 +107,11 @@ describe('parseSecretList', () => {
 const post = (body: string, headers: Record<string, string> = {}) =>
   new Request('https://site.test/events', { method: 'POST', body, headers })
 
+/** The lease the claims of these tests hold. */
+const LEASE = 1_700_000_900_000
+
 /** A route's verdict for a delivery it verified and claimed as `d1`, its type read from the body it verified. */
-const claimed = async (body: string) => ({ outcome: 'claimed' as const, deliveryId: 'd1', ...parseWebhookJson(body) })
+const claimed = async (body: string) => ({ outcome: 'claimed' as const, deliveryId: 'd1', lease: LEASE, ...parseWebhookJson(body) })
 
 /**
  * A delivery to the edge for a throwaway service, verified and claimed by
@@ -229,7 +241,7 @@ describe('handleWebhookDelivery — the rows the edge owns', () => {
     expect(ctx.runQuery).not.toHaveBeenCalled()
     expect(input.run).toHaveBeenCalledWith({ deliveryId: 'd1', type: 'order.paid', payload: { type: 'order.paid', data: {} } })
     expect(recorded(ctx)).toStrictEqual([])
-    expect(settled(ctx)).toStrictEqual([{ service: input.service, deliveryId: 'd1', type: 'order.paid', outcome: 'ok', note: undefined }])
+    expect(settled(ctx)).toStrictEqual([{ service: input.service, deliveryId: 'd1', lease: LEASE, type: 'order.paid', outcome: 'ok', note: undefined }])
   })
 
   it('a redelivery of a settled claim → 200 + duplicate under the signed id, running nothing', async () => {
@@ -275,30 +287,44 @@ describe('handleWebhookDelivery — the rows the edge owns', () => {
     expect(JSON.stringify(ctx.runMutation.mock.calls)).not.toContain('boom')
   })
 
-  it('a signature check that throws → handler_error with a code and no type, rethrown', async () => {
+  // Anyone can send a request whose check fails to run: it costs a tally, never a row of its own or an error report.
+  it('a signature check that throws → tallied as unverified by its code, no type, no report, rethrown', async () => {
     const ctx = makeCtx()
     const input = delivery({ verify: async () => {
       throw new Error('component unavailable at 10.0.0.7')
     } })
 
     await expect(handleWebhookDelivery(ctx, refs, input)).rejects.toThrow('component unavailable')
-    expect(recorded(ctx).map(row => [row.outcome, row.type, row.note])).toStrictEqual([['handler_error', undefined, 'verify_threw']])
+    expect(recorded(ctx).map(row => [row.outcome, row.type, row.note])).toStrictEqual([['unverified', undefined, 'verify_threw']])
+    expect(settled(ctx)).toStrictEqual([])
+    expect(reportError).not.toHaveBeenCalled()
     expect(JSON.stringify(ctx.runMutation.mock.calls)).not.toContain('10.0.0.7')
   })
 
-  it('a handler_error verdict is logged by its code: thrown without a response, passed through with one, its claim given up', async () => {
+  it('a handler_error verdict is logged by its code: unverified, a tally thrown without a report; claimed, its claim given up and reported', async () => {
     const thrown = makeCtx()
     await expect(handleWebhookDelivery(thrown, refs, delivery({ verify: async () => ({ outcome: 'handler_error', note: 'verify_threw' }) })))
       .rejects.toThrow('verify_threw')
-    expect(recorded(thrown).map(row => [row.outcome, row.type, row.note])).toStrictEqual([['handler_error', undefined, 'verify_threw']])
+    expect(recorded(thrown).map(row => [row.outcome, row.type, row.note])).toStrictEqual([['unverified', undefined, 'verify_threw']])
+    expect(reportError).not.toHaveBeenCalled()
 
     const answered = makeCtx()
     const response = await handleWebhookDelivery(answered, refs, delivery({
-      verify: async () => ({ outcome: 'handler_error', note: 'tracking_failed', deliveryId: 'd1', type: 'email.bounced', response: new Response(null, { status: 500 }) }),
+      verify: async () => ({ outcome: 'handler_error', note: 'tracking_failed', deliveryId: 'd1', lease: LEASE, type: 'email.bounced', response: new Response(null, { status: 500 }) }),
     }))
     expect(response.status).toBe(500)
     expect(recorded(answered)).toStrictEqual([])
-    expect(settled(answered).map(row => [row.outcome, row.deliveryId, row.type, row.note])).toStrictEqual([['handler_error', 'd1', 'email.bounced', 'tracking_failed']])
+    expect(settled(answered).map(row => [row.outcome, row.deliveryId, row.lease, row.type, row.note])).toStrictEqual([['handler_error', 'd1', LEASE, 'email.bounced', 'tracking_failed']])
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  // A claim is settled only by the lease it answered: a verdict that holds none settles nothing.
+  it('settles nothing for a claim it holds no lease of', async () => {
+    const ctx = makeCtx()
+    const input = delivery({ verify: async body => ({ outcome: 'claimed', deliveryId: 'd1', ...parseWebhookJson(body) }) })
+
+    expect((await handleWebhookDelivery(ctx, refs, input)).status).toBe(200)
+    expect(settled(ctx)).toStrictEqual([])
   })
 
   it('an unknown type → 202 + unknown_type, after the onUnknownEvent hook saw the payload', async () => {
@@ -439,12 +465,12 @@ describe('/email/events on the edge — what its route decides', () => {
 
     expect(response.status).toBe(403)
     expect(ctx.runQuery).not.toHaveBeenCalled()
-    expect(ctx.runAction).toHaveBeenCalledWith('ref:email.handleWebhook', { body: '{"type":"email.bounced"}', headers: { 'content-type': 'text/plain;charset=UTF-8', 'svix-id': 'msg_1' } })
+    expect(ctx.runAction).toHaveBeenCalledWith('ref:email.handleWebhook', { body: '{"type":"email.bounced"}', headers: { 'svix-id': 'msg_1' } })
   })
 
   it('authentic, unknown type → 202 + unknown_type, via the onUnknownEvent hook', async () => {
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'mystery.event', deliveryId: 'msg_1' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'mystery.event', deliveryId: 'msg_1', lease: LEASE })
     const onUnknownEvent = vi.fn(async () => {})
 
     const response = await setupEmail(components, { onUnknownEvent }).webhookHandler(asCtx(ctx), request('{"type":"mystery.event"}'))
@@ -457,7 +483,7 @@ describe('/email/events on the edge — what its route decides', () => {
 
   it('handler throw → rethrown (the HTTP action runtime answers 500 so the provider retries) + its claim given up', async () => {
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.bounced', deliveryId: 'msg_1' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.bounced', deliveryId: 'msg_1', lease: LEASE })
     const events = {
       'email.bounced': async () => {
         throw new Error('boom')
@@ -467,22 +493,51 @@ describe('/email/events on the edge — what its route decides', () => {
     await expect(setupEmail(components, { events }).webhookHandler(asCtx(ctx), request('{"type":"email.bounced","data":{}}')))
       .rejects.toThrow('boom')
 
-    expect(settled(ctx)).toStrictEqual([{ service: 'email', deliveryId: 'msg_1', type: 'email.bounced', outcome: 'handler_error', note: 'handler_threw' }])
+    expect(settled(ctx)).toStrictEqual([{ service: 'email', deliveryId: 'msg_1', lease: LEASE, type: 'email.bounced', outcome: 'handler_error', note: 'handler_threw' }])
   })
 
-  it('a signature check that fails to run → 500 + handler_error by its code, with no type from the unverified body', async () => {
+  it('a signature check that fails to run → 500, tallied as unverified by its code, with no type from the unverified body and no report', async () => {
     const ctx = makeCtx()
     ctx.runAction.mockRejectedValue(new Error('component unavailable'))
 
     await expect(setupEmail(components).webhookHandler(asCtx(ctx), request('{"type":"email.bounced","data":{}}')))
       .rejects.toThrow('verify_threw')
 
-    expect(recorded(ctx)).toStrictEqual([{ service: 'email', deliveryId: 'msg_1', type: undefined, outcome: 'handler_error', note: 'verify_threw' }])
+    expect(recorded(ctx)).toStrictEqual([{ service: 'email', deliveryId: 'msg_1', type: undefined, outcome: 'unverified', note: 'verify_threw' }])
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  // Any other header (a name like `_x`, or a thousand of them) could fail the component's argument validation before it verified anything.
+  it('hands the component only the signature headers', async () => {
+    const ctx = makeCtx()
+    ctx.runAction.mockResolvedValue({ status: 403, body: 'Invalid signature' })
+    const many = Object.fromEntries(Array.from({ length: 1100 }, (_, index) => [`x-extra-${index}`, 'v']))
+    const headers = { ...many, '_x': '1', '$x': '1', 'svix-id': 'msg_1', 'svix-timestamp': '1', 'svix-signature': 'v1,s', 'webhook-id': 'w', 'webhook-timestamp': '2', 'webhook-signature': 'v1,t' }
+
+    await setupEmail(components).webhookHandler(asCtx(ctx), request('{}', headers))
+
+    expect(ctx.runAction).toHaveBeenCalledWith('ref:email.handleWebhook', { body: '{}', headers: {
+      'svix-id': 'msg_1', 'svix-timestamp': '1', 'svix-signature': 'v1,s', 'webhook-id': 'w', 'webhook-timestamp': '2', 'webhook-signature': 'v1,t',
+    } })
+  })
+
+  // A 2xx past the signature without the signed id handled nothing: passed on, the provider would never send the event again.
+  it('a component answer past the signature without a delivery id → 500, so the provider retries', async () => {
+    for (const status of [200, 202]) {
+      const ctx = makeCtx()
+      ctx.runAction.mockResolvedValue({ status, body: 'OK' })
+
+      const response = await setupEmail(components).webhookHandler(asCtx(ctx), request('{"type":"email.delivered"}'))
+
+      expect(response.status).toBe(500)
+      expect(recorded(ctx).map(row => [row.outcome, row.note])).toStrictEqual([['unverified', 'component_refused']])
+      expect(settled(ctx)).toStrictEqual([])
+    }
   })
 
   it('a throwing onUnknownEvent → rethrown + handler_error with the verified type', async () => {
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'mystery.event', deliveryId: 'msg_1' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'mystery.event', deliveryId: 'msg_1', lease: LEASE })
     const onUnknownEvent = vi.fn(async () => {
       throw new Error('hook failed')
     })
@@ -523,14 +578,14 @@ describe('/email/events on the edge — what its route decides', () => {
 
   it('a status update the component could not make → 500, its claim given up as tracking_failed, no handler run', async () => {
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 500, body: '', type: 'email.delivered', deliveryId: 'msg_1' })
+    ctx.runAction.mockResolvedValue({ status: 500, body: '', type: 'email.delivered', deliveryId: 'msg_1', lease: LEASE })
     const delivered = vi.fn(async () => {})
 
     const response = await setupEmail(components, { events: { 'email.delivered': delivered } }).webhookHandler(asCtx(ctx), request('{"type":"email.delivered"}'))
 
     expect(response.status).toBe(500)
     expect(delivered).not.toHaveBeenCalled()
-    expect(settled(ctx).map(row => [row.outcome, row.deliveryId, row.note])).toStrictEqual([['handler_error', 'msg_1', 'tracking_failed']])
+    expect(settled(ctx).map(row => [row.outcome, row.deliveryId, row.lease, row.note])).toStrictEqual([['handler_error', 'msg_1', LEASE, 'tracking_failed']])
   })
 
   it('missing secret → 503 and oversized → 413 before the component is ever invoked', async () => {
@@ -556,7 +611,7 @@ describe('/email/events on the edge — what its route decides', () => {
 
   it('success → the typed handler runs with the parsed event and the claim is settled ok', async () => {
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered', deliveryId: 'msg_1' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered', deliveryId: 'msg_1', lease: LEASE })
     const delivered = vi.fn(async (_ctx: unknown, _event: EmailWebhookEvent<'email.delivered'>) => {})
 
     const response = await setupEmail(components, { events: { 'email.delivered': delivered } })

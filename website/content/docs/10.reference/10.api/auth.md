@@ -604,7 +604,8 @@ A row of the delivery log, as served to feeds.
 | <a id="deliveryid"></a> `deliveryId` | `string` | - |
 | <a id="type"></a> `type?` | `string` | - |
 | <a id="outcome"></a> `outcome` | [`WebhookOutcome`](#webhookoutcome) | - |
-| <a id="note"></a> `note?` | `string` | - |
+| <a id="note"></a> `note?` | `string` | Why it did not run whole: a code such as `handler_threw`, or free text on a row written before 0.7. |
+| <a id="objects"></a> `objects?` | `string` | The objects an `unreadable` billing delivery named, as `<type> <id>`, comma-separated. |
 | <a id="receivedat"></a> `receivedAt` | `number` | - |
 | <a id="count"></a> `count?` | `number` | Set on a tally of requests answered before their signature verified: how many it stands for (the latest one's id, type, note and time are the row's own). It counts afresh after a day without one. |
 | <a id="replayedat-1"></a> `replayedAt?` | `number` | When an administrator last had the provider send it again (`replayWebhookDelivery`). |
@@ -954,7 +955,8 @@ type WebhookOutcome =
   | "missing_secret"
   | "unreadable"
   | "refused"
-  | "stale";
+  | "stale"
+  | "unverified";
 ```
 
 How a webhook route answered a request, as its row of the delivery log
@@ -965,7 +967,9 @@ parse, `handler_error` a handler threw (the provider retries), and
 any signature verified. A billing delivery is also `unreadable` (an
 event the adapter could not read, logged with its object) or `refused`
 (its entity is not its customer's, S15): logged, never a claim; or
-`stale`, signed but outside the provider's time window, tallied.
+`stale`, signed but outside the provider's time window, tallied. An
+email delivery the route could not verify at all, its check having failed
+to run, is `unverified`: tallied, as nothing about it is known.
 
 ***
 

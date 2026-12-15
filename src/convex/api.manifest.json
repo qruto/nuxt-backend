@@ -882,7 +882,7 @@
       "kind": "query",
       "visibility": "public",
       "args": "f14bd0a6d604268b",
-      "returns": "2a742e61322673f0",
+      "returns": "d53367bf03ae272f",
       "policy": {
         "access": "admin"
       }

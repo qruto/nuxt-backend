@@ -239,6 +239,8 @@ describe('applyDelivery: whose delivery it is (S15)', () => {
     expect(await row()).toBeNull()
     expect(await t.run(async ctx => ctx.db.query('billingCustomers').collect())).toEqual([])
     expect(await log()).toEqual([['wh_1', 'refused']])
+    // A code, never free text (S9).
+    expect(await t.run(async ctx => (await ctx.db.query('webhookDeliveries').first())?.note)).toBe('entity_refused')
     // The claim was not consumed: the resend is applied, not a duplicate.
     expect((await apply('wh_1', [updated(subscription(), T0)])).outcomes).toEqual(['refetch'])
   })
@@ -255,6 +257,8 @@ describe('applyDelivery: what could not be read (rule 18)', () => {
     const result = await apply('wh_1', [], { unreadable: [{ providerType: 'subscription.updated', objectId: 'sub_9' }] })
     expect(result.claimed).toBe(false)
     expect(await log()).toEqual([['wh_1', 'unreadable']])
+    // The note is a code; the objects keep a field of their own.
+    expect(await t.run(async ctx => (await ctx.db.query('webhookDeliveries').first())?.note)).toBe('unreadable_object')
     expect(await t.query(api.pipeline.unreadableDeliveries, { since: 0 })).toEqual([
       expect.objectContaining({ deliveryId: 'wh_1', objects: 'subscription.updated sub_9' }),
     ])
@@ -263,7 +267,7 @@ describe('applyDelivery: what could not be read (rule 18)', () => {
   test('the doctor\'s list reads only unreadable billing rows: a log full of other services and outcomes stays out of its reads', async () => {
     const limited = convexTest({ schema, modules: component.modules, transactionLimits: { documentsRead: 50 } })
     await limited.run(async (ctx) => {
-      for (const index of [1, 2, 3]) await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: `wh_${index}`, outcome: 'unreadable', note: `order.paid ord_${index}`, receivedAt: T0 + index })
+      for (const index of [1, 2, 3]) await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: `wh_${index}`, outcome: 'unreadable', note: 'unreadable_object', objects: `order.paid ord_${index}`, receivedAt: T0 + index })
       // Newer than all three: what a scan by time alone would read first.
       for (let index = 0; index < 400; index++) {
         await ctx.db.insert('webhookDeliveries', { service: index % 2 ? 'email' : 'billing', deliveryId: `other_${index}`, outcome: index % 2 ? 'unreadable' : 'ok', receivedAt: T0 + 1000 + index })
@@ -276,9 +280,9 @@ describe('applyDelivery: what could not be read (rule 18)', () => {
   test('the doctor\'s data: the last 30 days\' unreadable deliveries, counted, the latest first, each object they named once', async () => {
     const now = T0 + 40 * DAY
     await t.run(async (ctx) => {
-      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_old', outcome: 'unreadable', note: 'order.paid ord_old', receivedAt: now - 31 * DAY })
-      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_a', type: 'subscription.updated', outcome: 'unreadable', note: 'subscription.updated sub_9', receivedAt: now - 2 * DAY })
-      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_b', outcome: 'unreadable', note: 'subscription.updated sub_9, order.paid ord_2', receivedAt: now - DAY })
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_old', outcome: 'unreadable', note: 'unreadable_object', objects: 'order.paid ord_old', receivedAt: now - 31 * DAY })
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_a', type: 'subscription.updated', outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription.updated sub_9', receivedAt: now - 2 * DAY })
+      await ctx.db.insert('webhookDeliveries', { service: 'billing', deliveryId: 'wh_b', outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription.updated sub_9, order.paid ord_2', receivedAt: now - DAY })
     })
     const run: RunComponentQuery = (_path, args) => t.query(api.pipeline.unreadableDeliveries, args)
     expect(await readUnreadableDeliveries(run, now)).toEqual({

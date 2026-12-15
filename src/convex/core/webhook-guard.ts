@@ -1,5 +1,6 @@
 import type { FunctionReference } from 'convex/server'
 import { logBackend } from './log.js'
+import type { WebhookNote } from './webhook-notes.js'
 import { reportError } from './monitoring/index.js'
 
 /**
@@ -52,28 +53,14 @@ import { reportError } from './monitoring/index.js'
  * any signature verified. A billing delivery is also `unreadable` (an
  * event the adapter could not read, logged with its object) or `refused`
  * (its entity is not its customer's, S15): logged, never a claim; or
- * `stale`, signed but outside the provider's time window, tallied.
+ * `stale`, signed but outside the provider's time window, tallied. An
+ * email delivery the route could not verify at all, its check having failed
+ * to run, is `unverified`: tallied, as nothing about it is known.
  */
 export type WebhookOutcome
-  = 'ok' | 'invalid_signature' | 'unknown_type' | 'handler_error' | 'duplicate' | 'oversized' | 'missing_secret' | 'unreadable' | 'refused' | 'stale'
+  = 'ok' | 'invalid_signature' | 'unknown_type' | 'handler_error' | 'duplicate' | 'oversized' | 'missing_secret' | 'unreadable' | 'refused' | 'stale' | 'unverified'
 
-/**
- * Why a delivery the routes answered without running it whole was answered
- * so, as its log row's note: a code, never an error's message (S9).
- *
- * - `handler_threw` — a handler of a verified delivery threw.
- * - `verify_threw` — the signature check itself failed to run.
- * - `tracking_failed` — the email's delivery status could not be updated.
- * - `component_secret_missing` — the backend component has no
- *   `EMAIL_WEBHOOK_SECRET` although the app does.
- * - `component_refused` — the backend component answered a status the
- *   route does not expect.
- * - `in_flight` — a redelivery that arrived while its claim's handlers ran
- *   (`409`).
- * - `outside_window` — a billing delivery signed outside its provider's
- *   time window (`stale`).
- */
-export type WebhookNote = 'handler_threw' | 'verify_threw' | 'tracking_failed' | 'component_secret_missing' | 'component_refused' | 'in_flight' | 'outside_window'
+export type { WebhookNote } from './webhook-notes.js'
 
 /** A row of the delivery log, as served to feeds. */
 export interface WebhookDeliveryRow {
@@ -81,7 +68,10 @@ export interface WebhookDeliveryRow {
   deliveryId: string
   type?: string
   outcome: WebhookOutcome
+  /** Why it did not run whole: a code such as `handler_threw`, or free text on a row written before 0.7. */
   note?: string
+  /** The objects an `unreadable` billing delivery named, as `<type> <id>`, comma-separated. */
+  objects?: string
   receivedAt: number
   /**
    * Set on a tally of requests answered before their signature verified:
@@ -100,14 +90,16 @@ export interface WebhookLogRefs {
     deliveryId: string
     type?: string
     outcome: WebhookOutcome
-    note?: string
+    note?: WebhookNote
   }, null>
   settle: FunctionReference<'mutation', 'internal', {
     service: string
     deliveryId: string
+    /** The lease the claim answered: a claim taken over since is not this request's to settle. */
+    lease: number
     outcome: 'ok' | 'unknown_type' | 'handler_error'
     type?: string
-    note?: string
+    note?: WebhookNote
   }, null>
   listRecent: FunctionReference<'query', 'internal', { limit?: number }, WebhookDeliveryRow[]>
 }
@@ -172,7 +164,9 @@ export interface ClaimedWebhook extends ParsedWebhook {
  *   (`missing_secret` here is the route's own half missing a secret the app
  *   has).
  * - `handler_error` — something failed before the handlers could run. With a
- *   `deliveryId`, the delivery was claimed, and the edge gives the claim up.
+ *   `deliveryId` and its `lease`, the delivery was claimed, and the edge
+ *   gives the claim up. Without one, nothing was verified: it is tallied as
+ *   `unverified`, never logged on a row of its own nor reported.
  *   With a `response`, that response goes back; without one, the edge throws,
  *   so the platform answers 500 and the provider retries.
  *
@@ -180,10 +174,10 @@ export interface ClaimedWebhook extends ParsedWebhook {
  * delivery log.
  */
 export type WebhookVerdict
-  = | ({ outcome: 'claimed' } & ClaimedWebhook)
+  = | ({ outcome: 'claimed', lease?: number } & ClaimedWebhook)
     | { outcome: 'duplicate', deliveryId: string, inFlight?: boolean }
     | { outcome: 'invalid_signature' | 'missing_secret', response?: Response, note?: WebhookNote }
-    | { outcome: 'handler_error', note: WebhookNote, response?: Response, deliveryId?: string, type?: string }
+    | { outcome: 'handler_error', note: WebhookNote, response?: Response, deliveryId?: string, lease?: number, type?: string }
 
 /** One inbound delivery and the route that verifies, claims and handles it. */
 export interface WebhookDelivery<Ctx> {
@@ -237,7 +231,7 @@ const REFUSALS = {
  * — a refused request costs nothing to send, so a line per request would let
  * anyone flood the log; the delivery log counts every one of them.
  */
-function logRejected(service: WebhookService, outcome: keyof typeof REFUSALS, status: number): void {
+function logRejected(service: WebhookService, outcome: keyof typeof REFUSALS | 'unverified', status: number): void {
   const key = `${service}:${outcome}`
   if (loggedRefusals.has(key)) return
   loggedRefusals.add(key)
@@ -253,10 +247,10 @@ interface RowDetails {
 
 /** One delivery's log: its row in the delivery log, and the refusal that also writes the deployment-log line. */
 interface DeliveryRecorder {
-  /** Key what follows by the delivery's signed id, once it verified. */
-  verified: (deliveryId: string) => void
+  /** Key what follows by the delivery's signed id, once it verified, and the lease its claim holds. */
+  verified: (deliveryId: string, lease?: number) => void
   record: (outcome: WebhookOutcome, details?: RowDetails) => Promise<void>
-  /** Settle the claim this request holds: `ok` keeps it, anything else gives it up. */
+  /** Settle the claim this request holds, by its lease: `ok` keeps it, anything else gives it up. Nothing without a lease. */
   settle: (outcome: 'ok' | 'unknown_type' | 'handler_error', details?: RowDetails) => Promise<void>
   refuse: (outcome: keyof typeof REFUSALS, response?: Response, note?: WebhookNote) => Promise<Response>
 }
@@ -264,6 +258,13 @@ interface DeliveryRecorder {
 /** The recorder for one delivery; a log write that fails is reported and never fails the delivery. */
 function deliveryRecorder(log: GuardCtx, refs: WebhookLogRefs, service: WebhookService, firstId: string): DeliveryRecorder {
   let deliveryId = firstId
+  let lease: number | undefined
+  // A log write that fails is logged and swallowed, a settle's included: the
+  // answer to the provider follows what the handlers did, never the log. A
+  // claim left unsettled keeps its lease until it lapses (LEASE_MS, 15
+  // minutes): a redelivery meanwhile answers 409, and the next one after
+  // takes the claim over and runs again, against handlers that are
+  // idempotent. A tally or a refusal row that is lost only undercounts.
   const write = async (ref: unknown, args: Record<string, unknown>) => {
     try {
       await log.runMutation(ref as never, { service, deliveryId, ...args } as never)
@@ -273,7 +274,9 @@ function deliveryRecorder(log: GuardCtx, refs: WebhookLogRefs, service: WebhookS
     }
   }
   const record: DeliveryRecorder['record'] = (outcome, details) => write(refs.record, { type: details?.type, outcome, note: details?.note })
-  const settle: DeliveryRecorder['settle'] = (outcome, details) => write(refs.settle, { type: details?.type, outcome, note: details?.note })
+  const settle: DeliveryRecorder['settle'] = async (outcome, details) => {
+    if (lease !== undefined) await write(refs.settle, { lease, type: details?.type, outcome, note: details?.note })
+  }
   const refuse: DeliveryRecorder['refuse'] = async (outcome, response, note) => {
     const fallback = REFUSALS[outcome]
     const answer = response ?? new Response(fallback.text, { status: fallback.status })
@@ -281,8 +284,9 @@ function deliveryRecorder(log: GuardCtx, refs: WebhookLogRefs, service: WebhookS
     logRejected(service, outcome, answer.status)
     return answer
   }
-  const verified: DeliveryRecorder['verified'] = (id) => {
+  const verified: DeliveryRecorder['verified'] = (id, held) => {
     deliveryId = id
+    lease = held
   }
   return { verified, record, settle, refuse }
 }
@@ -370,17 +374,24 @@ async function runClaimed<Ctx>(ctx: Ctx, delivery: WebhookDelivery<Ctx>, event: 
 
 /** A route's verdict that something failed before the handlers ran: logged by its note, the claim given up. */
 async function failedBeforeRun(service: WebhookService, verdict: Extract<WebhookVerdict, { outcome: 'handler_error' }>, logged: DeliveryRecorder): Promise<Response> {
-  const details = { note: verdict.note, ...(verdict.type === undefined ? {} : { type: verdict.type }) }
+  const failure = new Error(`[nuxt-backend] /${service}/events: ${verdict.note}`)
   if (verdict.deliveryId === undefined) {
-    await logged.record('handler_error', details)
+    // Nothing verified: anyone could send it, so it costs one tally, no row and no report.
+    await unverified(service, verdict.note, logged)
   }
   else {
-    logged.verified(verdict.deliveryId)
-    await logged.settle('handler_error', details)
+    logged.verified(verdict.deliveryId, verdict.lease)
+    await logged.settle('handler_error', { note: verdict.note, ...(verdict.type === undefined ? {} : { type: verdict.type }) })
+    await reportError(failure, { function: `${service} webhook` })
   }
-  await reportError(new Error(`[nuxt-backend] /${service}/events: ${verdict.note}`), { function: `${service} webhook` })
   if (verdict.response) return verdict.response
-  throw new Error(`[nuxt-backend] /${service}/events: ${verdict.note}`)
+  throw failure
+}
+
+/** A request the route could not verify, its check having failed to run: tallied, with the deployment-log line once per isolate. */
+async function unverified(service: WebhookService, note: WebhookNote, logged: DeliveryRecorder): Promise<void> {
+  await logged.record('unverified', { note })
+  logRejected(service, 'unverified', 500)
 }
 
 /**
@@ -410,15 +421,14 @@ export async function handleWebhookDelivery<Ctx>(
     verdict = await delivery.verify(body)
   }
   catch (error) {
-    await logged.record('handler_error', { note: 'verify_threw' })
-    await reportError(error, { function: `${delivery.service} webhook` })
+    await unverified(delivery.service, 'verify_threw', logged)
     throw error
   }
 
   switch (verdict.outcome) {
     case 'claimed': {
       const { deliveryId, type, payload } = verdict
-      logged.verified(deliveryId)
+      logged.verified(deliveryId, verdict.lease)
       return runClaimed(ctx, delivery, { deliveryId, ...(type === undefined ? {} : { type }), payload }, logged)
     }
     case 'duplicate':

@@ -606,10 +606,13 @@ const TRACKED_EMAIL_EVENTS = new Set([
  *
  * Every answer past the signature carries the verified id.
  */
+const vWebhookAnswer = v.object({ status: v.number(), body: v.string(), type: v.optional(v.string()), deliveryId: v.optional(v.string()), lease: v.optional(v.number()) })
+
 export const handleWebhook = action({
   args: { body: v.string(), headers: v.record(v.string(), v.string()) },
-  returns: v.object({ status: v.number(), body: v.string(), type: v.optional(v.string()), deliveryId: v.optional(v.string()) }),
-  handler: async (ctx, args) => {
+  returns: vWebhookAnswer,
+  // Annotated: the answer carries the claim's lease, which TypeScript cannot infer through `internal`.
+  handler: async (ctx, args): Promise<Infer<typeof vWebhookAnswer>> => {
     const secrets = (env.EMAIL_WEBHOOK_SECRET ?? '')
       .split(',')
       .map(entry => entry.trim())
@@ -638,8 +641,9 @@ export const handleWebhook = action({
       ? (payload as { type: string }).type
       : undefined
     const claimed = await ctx.runMutation(internal.webhooks.claim, { service: 'email', deliveryId, sender: 'resend', ...(type === undefined ? {} : { type }) })
-    if (claimed === 'duplicate') return { status: 200, body: 'Already processed', type, deliveryId }
-    if (claimed === 'in_flight') return { status: 409, body: 'Delivery in progress', type, deliveryId }
+    if (claimed.status === 'duplicate') return { status: 200, body: 'Already processed', type, deliveryId }
+    if (claimed.status === 'in_flight') return { status: 409, body: 'Delivery in progress', type, deliveryId }
+    const { lease } = claimed
     if (type && TRACKED_EMAIL_EVENTS.has(type)) {
       // The exact call the provider component's own webhook handler makes
       // after ITS verification — forwarding pre-verified events skips the
@@ -649,9 +653,9 @@ export const handleWebhook = action({
       }
       catch (error) {
         logBackend('error', 'webhook.tracking_failed', 'An email delivery event could not update its email\'s status; the provider will send it again.', error)
-        return { status: 500, body: '', type, deliveryId }
+        return { status: 500, body: '', type, deliveryId, lease }
       }
     }
-    return { status: 202, body: '', type, deliveryId }
+    return { status: 202, body: '', type, deliveryId, lease }
   },
 })

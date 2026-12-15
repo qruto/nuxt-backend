@@ -10,8 +10,8 @@ import type {
 } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import { Resend, type CreateContactOptions } from 'resend'
-import { deliveryIdOf } from '../core/webhook-signatures.js'
-import { handleWebhookDelivery, parseSecretList, parseWebhookJson, type WebhookLogRefs } from '../core/webhook-guard.js'
+import { deliveryIdOf, SIGNATURE_HEADER_NAMES } from '../core/webhook-signatures.js'
+import { handleWebhookDelivery, parseSecretList, parseWebhookJson, type WebhookLogRefs, type WebhookVerdict } from '../core/webhook-guard.js'
 import {
   createEmailRenderer,
   escapeHtml,
@@ -863,6 +863,33 @@ function checkedRetention(retention: EmailRetention | undefined): EmailRetention
   return retention && Object.keys(retention).length > 0 ? retention : undefined
 }
 
+/** What the backend component's `email.handleWebhook` answers. */
+interface ComponentWebhookAnswer { status: number, body: string, type?: string, deliveryId?: string, lease?: number }
+
+/** The edge's verdict on the component's answer to a delivery's body. */
+function verdictOf(result: ComponentWebhookAnswer, body: string): WebhookVerdict {
+  if (result.status === 403) return { outcome: 'invalid_signature', response: new Response(result.body || null, { status: 403 }) }
+  // The component holds no secret although the app does: `app.use(backend,
+  // { env })` does not forward EMAIL_WEBHOOK_SECRET. Nothing was verified,
+  // so the request is counted like any other refused before a signature.
+  if (result.status === 503) {
+    return { outcome: 'missing_secret', note: 'component_secret_missing', response: new Response(result.body || null, { status: 503 }) }
+  }
+  const { deliveryId, type, lease } = result
+  // Every answer past the signature names the signed id: one without it
+  // ran nothing the edge can settle, so it is no success to pass on. A 2xx
+  // would tell the provider not to retry an event nobody handled.
+  if (deliveryId === undefined) {
+    return { outcome: 'handler_error', note: 'component_refused', response: new Response(null, { status: result.status < 300 ? 500 : result.status }) }
+  }
+  if (result.status === 200 || result.status === 409) return { outcome: 'duplicate', deliveryId, inFlight: result.status === 409 }
+  const claim = { deliveryId, ...(lease === undefined ? {} : { lease }), ...(type === undefined ? {} : { type }) }
+  if (result.status >= 300) {
+    return { outcome: 'handler_error', note: result.status === 500 ? 'tracking_failed' : 'component_refused', ...claim, response: new Response(null, { status: result.status }) }
+  }
+  return { outcome: 'claimed', ...claim, payload: parseWebhookJson(body).payload }
+}
+
 /**
  * App-facing email helper over the `backend` component's email module: both
  * **transactional** email (send / status / cancel + webhook) and **marketing**
@@ -1061,9 +1088,12 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
   }
 
   const webhookHandler: Email['webhookHandler'] = async (ctx, request) => {
+    // Only the headers a signature reads go to the component: any other name
+    // (`_x`, `$x`) or count a sender picks could fail the component's
+    // argument validation before anything is verified.
     const headers: Record<string, string> = {}
     request.headers.forEach((value, key) => {
-      headers[key] = value
+      if (SIGNATURE_HEADER_NAMES.has(key)) headers[key] = value
     })
 
     // The secret itself lives on the component env; the app-declared copy of
@@ -1078,7 +1108,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
       // The component verifies the raw body and claims the delivery under
       // its signed id, before anything of the body is read here.
       verify: async (body) => {
-        let result: { status: number, body: string, type?: string, deliveryId?: string }
+        let result: ComponentWebhookAnswer
         try {
           result = await ctx.runAction(refs.handleWebhook, { body, headers })
         }
@@ -1087,22 +1117,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
           // out of the delivery log. Still a 500, so the provider retries.
           return { outcome: 'handler_error', note: 'verify_threw' }
         }
-        if (result.status === 403) return { outcome: 'invalid_signature', response: new Response(result.body || null, { status: 403 }) }
-        // The component holds no secret although the app does: `app.use(backend,
-        // { env })` does not forward EMAIL_WEBHOOK_SECRET. Nothing was verified,
-        // so the request is counted like any other refused before a signature.
-        if (result.status === 503) {
-          return { outcome: 'missing_secret', note: 'component_secret_missing', response: new Response(result.body || null, { status: 503 }) }
-        }
-        const { deliveryId, type } = result
-        if (deliveryId === undefined) {
-          return { outcome: 'handler_error', note: 'component_refused', response: new Response(result.body || null, { status: result.status }) }
-        }
-        if (result.status === 200 || result.status === 409) return { outcome: 'duplicate', deliveryId, inFlight: result.status === 409 }
-        if (result.status >= 300) {
-          return { outcome: 'handler_error', note: result.status === 500 ? 'tracking_failed' : 'component_refused', deliveryId, ...(type === undefined ? {} : { type }), response: new Response(null, { status: result.status }) }
-        }
-        return { outcome: 'claimed', deliveryId, ...(type === undefined ? {} : { type }), payload: parseWebhookJson(body).payload }
+        return verdictOf(result, body)
       },
       // A claimed delivery: the built-ins, then the typed handler. A throw
       // propagates to a 500, and the provider redelivers against the

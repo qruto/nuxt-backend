@@ -141,7 +141,7 @@ Without it, the event is recorded on the component's own trail. The event also p
 
 ## The delivery log
 
-The component logs the outcome of every request to the route: `ok`, `invalid_signature`, `unknown_type`, `handler_error`, `duplicate`, `oversized` or `missing_secret`. A delivery whose signature verified gets a row of its own, kept 30 days, past the provider's retries; its note, when it has one, is a code such as `handler_threw`, never the error's message. A request refused before that, or a duplicate, is counted on one row per kind, so a flood of them can't push a real delivery out.
+The component logs the outcome of every request to the route: `ok`, `invalid_signature`, `unknown_type`, `handler_error`, `duplicate`, `oversized`, `missing_secret` or `unverified`. A delivery whose signature verified gets a row of its own, kept 30 days, past the provider's retries; its note, when it has one, is a code such as `handler_threw`, never the error's message. A request refused before that, or a duplicate, is counted on one row per kind, so a flood of them can't push a real delivery out.
 
 `getWebhookDeliveries` serves the log to administrators, and DevTools reads it through the same function; anyone else gets `null`. An administrator replays a delivery through the provider from the admin console ([Replay a webhook delivery](/docs/ship/operate/replay)).
 

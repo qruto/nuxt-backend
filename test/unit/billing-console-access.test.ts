@@ -18,7 +18,7 @@ const components = {
     billing: {},
     gifts: {},
     subscriptions: { lifecycleConsole },
-    webhooks: { record: 'ref:webhooks.record', find: 'ref:webhooks.find', listRecent: 'ref:webhooks.listRecent' },
+    webhooks: { record: 'ref:webhooks.record', settle: 'ref:webhooks.settle', listRecent: 'ref:webhooks.listRecent' },
   },
 } as unknown as BillingComponents
 

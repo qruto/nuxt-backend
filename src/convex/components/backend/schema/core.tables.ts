@@ -1,5 +1,6 @@
 import { defineTable } from 'convex/server'
 import { v } from 'convex/values'
+import { WEBHOOK_NOTES } from '../../../core/webhook-notes.js'
 
 /** How a webhook delivery ended, as the delivery log records it. */
 export const vDeliveryOutcome = v.union(
@@ -15,7 +16,12 @@ export const vDeliveryOutcome = v.union(
   v.literal('refused'),
   // A delivery whose signature verified and whose own signed time is outside the provider's window (Creem's `created_at`): tallied, never run.
   v.literal('stale'),
+  // A request whose signature check failed to run, so nothing about it is known: tallied, never reported.
+  v.literal('unverified'),
 )
+
+/** Why a delivery was answered as it was: one of the codes in `core/webhook-notes.ts`, never free text (S9). */
+export const vWebhookNote = v.union(...WEBHOOK_NOTES.map(note => v.literal(note)))
 
 /** One row of the webhook delivery log, as the log answers it: a delivery, or a tally of requests refused before any signature verified. */
 export const vWebhookDeliveryRow = v.object({
@@ -24,6 +30,8 @@ export const vWebhookDeliveryRow = v.object({
   type: v.optional(v.string()),
   outcome: vDeliveryOutcome,
   note: v.optional(v.string()),
+  /** The objects an `unreadable` billing delivery named, as `<type> <id>`, comma-separated. */
+  objects: v.optional(v.string()),
   receivedAt: v.number(),
   count: v.optional(v.number()),
   replayedAt: v.optional(v.number()),
@@ -50,6 +58,8 @@ export const webhookTables = {
     // were tallied; the trim ages them out with the rest.
     outcome: vDeliveryOutcome,
     note: v.optional(v.string()),
+    /** The objects an `unreadable` billing delivery named, as `<type> <id>`, comma-separated: the doctor's finding. */
+    objects: v.optional(v.string()),
     receivedAt: v.number(),
     /** When an administrator last asked the provider to send this delivery again (`replayWebhookDelivery`). */
     replayedAt: v.optional(v.number()),
@@ -82,6 +92,7 @@ export const webhookTables = {
       v.literal('oversized'),
       v.literal('missing_secret'),
       v.literal('stale'),
+      v.literal('unverified'),
     ),
     /** The latest such request's delivery id header, truncated. */
     deliveryId: v.string(),

@@ -102,7 +102,7 @@ describe('webhook delivery log (component)', () => {
     for (let i = 0; i < 20; i++) await record({ service: 'billing', deliveryId: `d_${i}`, outcome: 'ok' })
 
     expect(await tablesReadBy({ service: 'billing', deliveryId: 'd_new', type: 'order.paid', outcome: 'ok' })).toEqual([])
-    expect(await tablesReadBy({ service: 'email', deliveryId: 'd_bad', type: 'email.bounced', outcome: 'handler_error', note: 'boom' })).toEqual([])
+    expect(await tablesReadBy({ service: 'email', deliveryId: 'd_bad', type: 'email.bounced', outcome: 'handler_error', note: 'handler_threw' })).toEqual([])
     // A refused request touches only its own tally.
     expect(await tablesReadBy({ service: 'billing', deliveryId: 'junk', outcome: 'invalid_signature' })).toEqual(['webhookTallies'])
     expect(await rowCount()).toBe(22)
@@ -112,9 +112,10 @@ describe('webhook delivery log (component)', () => {
 
   test('an email claim is kept 30 days, however many deliveries come after it: the 0.6 ring of 200 no longer pushes it out', async () => {
     await record({ service: 'email', deliveryId: 'wh_first', type: 'email.delivered', outcome: 'ok' })
-    for (let i = 0; i < 1000; i++) await record({ service: 'email', deliveryId: `d_${i}`, outcome: 'ok' })
+    // Just past the 0.6 ring's 200 rows.
+    for (let i = 0; i < 250; i++) await record({ service: 'email', deliveryId: `d_${i}`, outcome: 'ok' })
     await t.mutation(internal.webhooks.trim, {})
-    expect(await rowCount()).toBe(1001)
+    expect(await rowCount()).toBe(251)
     expect(await held('email', 'wh_first')).toMatchObject({ outcome: 'ok' })
     // A day short of 30, still claimed.
     vi.advanceTimersByTime(29 * DAY)
@@ -155,26 +156,25 @@ describe('webhook delivery log (component)', () => {
 
   // S8: by age, per provider, never by a count.
   test('a burst of deliveries pushes no claim out: each is kept for its provider\'s redelivery horizon', async () => {
-    const claim = (deliveryId: string, sender: 'polar' | 'stripe' | 'resend', service = sender === 'resend' ? 'email' : 'billing') =>
-      t.mutation(internal.webhooks.claim, { service, deliveryId, sender })
-    const settleOk = (service: string, deliveryId: string) => t.mutation(api.webhooks.settle, { service, deliveryId, outcome: 'ok' })
+    const claim = async (deliveryId: string) => (await t.mutation(internal.webhooks.claim, { service: 'email', deliveryId, sender: 'resend' })).status
+    const { logDelivery } = await import('../../src/convex/components/backend/webhooks')
     await t.run(async (ctx) => {
       // The billing pipeline's own claims, in the transaction that applies them.
-      const { logDelivery } = await import('../../src/convex/components/backend/webhooks')
       await logDelivery(ctx as never, { service: 'billing', sender: 'polar', deliveryId: 'wh_polar', outcome: 'ok' }, Date.now())
       await logDelivery(ctx as never, { service: 'billing', sender: 'stripe', deliveryId: 'evt_stripe', outcome: 'ok' }, Date.now())
     })
-    expect(await claim('msg_first', 'resend')).toBe('claimed')
-    await settleOk('email', 'msg_first')
-    // The burst: 1500 email deliveries within the minute after.
-    for (let i = 0; i < 1500; i++) {
-      await claim(`msg_${i}`, 'resend')
-      await settleOk('email', `msg_${i}`)
-    }
+    const first = await t.mutation(internal.webhooks.claim, { service: 'email', deliveryId: 'msg_first', sender: 'resend' })
+    if (first.status !== 'claimed') throw new Error('msg_first was not claimed')
+    await t.mutation(api.webhooks.settle, { service: 'email', deliveryId: 'msg_first', lease: first.lease, outcome: 'ok' })
+    // The burst: 1500 settled email claims within the minute after, the rows
+    // a claim leaves once it settles, written in one transaction.
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 1500; i++) await logDelivery(ctx as never, { service: 'email', sender: 'resend', deliveryId: `msg_${i}`, outcome: 'ok' }, Date.now())
+    })
     await t.mutation(internal.webhooks.trim, {})
     await t.finishAllScheduledFunctions(vi.runAllTimers)
     expect(await rowCount()).toBe(1503)
-    expect(await claim('msg_first', 'resend')).toBe('duplicate')
+    expect(await claim('msg_first')).toBe('duplicate')
 
     // Past 30 days, the email and Stripe claims go; Polar's redelivers for 90.
     vi.advanceTimersByTime(30 * DAY + HOUR)
@@ -192,26 +192,36 @@ describe('webhook delivery log (component)', () => {
   // S7: a claim is taken in one transaction, before anything of the delivery runs.
   test('claim: the first delivery of an id runs; another is in flight while it runs, a duplicate once it settled ok, and runs again once it failed', async () => {
     const claim = (deliveryId: string) => t.mutation(internal.webhooks.claim, { service: 'email', deliveryId, type: 'email.delivered', sender: 'resend' })
-    expect(await claim('msg_a')).toBe('claimed')
-    expect(await claim('msg_a')).toBe('in_flight')
-    await t.mutation(api.webhooks.settle, { service: 'email', deliveryId: 'msg_a', outcome: 'ok', type: 'email.delivered' })
-    expect(await claim('msg_a')).toBe('duplicate')
+    const settle = (deliveryId: string, lease: number, outcome: 'ok' | 'handler_error') => t.mutation(api.webhooks.settle, {
+      service: 'email', deliveryId, lease, outcome, ...(outcome === 'ok' ? { type: 'email.delivered' } : { note: 'handler_threw' as const }),
+    })
+    const a = await claim('msg_a')
+    expect(a).toEqual({ status: 'claimed', lease: Date.now() + 15 * 60 * 1000 })
+    expect(await claim('msg_a')).toEqual({ status: 'in_flight' })
+    await settle('msg_a', (a as { lease: number }).lease, 'ok')
+    expect(await claim('msg_a')).toEqual({ status: 'duplicate' })
     expect(await held('email', 'msg_a')).toMatchObject({ outcome: 'ok' })
 
-    expect(await claim('msg_b')).toBe('claimed')
-    await t.mutation(api.webhooks.settle, { service: 'email', deliveryId: 'msg_b', outcome: 'handler_error', note: 'handler_threw' })
+    const b = await claim('msg_b') as { lease: number }
+    await settle('msg_b', b.lease, 'handler_error')
     expect((await t.query(api.webhooks.listRecent, {})).find(row => row.deliveryId === 'msg_b')).toMatchObject({ outcome: 'handler_error', note: 'handler_threw' })
-    expect(await claim('msg_b')).toBe('claimed')
+    expect(await claim('msg_b')).toMatchObject({ status: 'claimed' })
 
     // A run that died leaves its lease, which lapses: the next delivery takes it over.
-    expect(await claim('msg_c')).toBe('claimed')
+    const stalled = await claim('msg_c') as { lease: number }
     vi.advanceTimersByTime(14 * 60 * 1000)
-    expect(await claim('msg_c')).toBe('in_flight')
+    expect(await claim('msg_c')).toEqual({ status: 'in_flight' })
     vi.advanceTimersByTime(60 * 1000 + 1)
-    expect(await claim('msg_c')).toBe('claimed')
+    const taker = await claim('msg_c') as { lease: number }
+    expect(taker).toMatchObject({ status: 'claimed' })
+    // The run that outlived its lease settles nothing: the claim is its taker's now.
+    await settle('msg_c', stalled.lease, 'handler_error')
+    expect(await claim('msg_c')).toEqual({ status: 'in_flight' })
+    await settle('msg_c', taker.lease, 'ok')
+    expect(await claim('msg_c')).toEqual({ status: 'duplicate' })
     // Settling an id no lease holds changes nothing.
-    await t.mutation(api.webhooks.settle, { service: 'email', deliveryId: 'msg_a', outcome: 'handler_error' })
-    expect(await claim('msg_a')).toBe('duplicate')
+    await settle('msg_a', (a as { lease: number }).lease, 'handler_error')
+    expect(await claim('msg_a')).toEqual({ status: 'duplicate' })
   })
 
   test('the component\'s cron runs the prune', async () => {
@@ -221,13 +231,20 @@ describe('webhook delivery log (component)', () => {
 
   test('caller-supplied strings are truncated, and a long id is matched the way it was stored', async () => {
     const longId = `msg_${'x'.repeat(5000)}`
-    await record({ service: 'billing', deliveryId: longId, type: `t.${'y'.repeat(1000)}`, outcome: 'ok', note: 'n'.repeat(2000) })
-    await record({ service: 'billing', deliveryId: longId, outcome: 'invalid_signature', note: 'n'.repeat(2000) })
+    await record({ service: 'billing', deliveryId: longId, type: `t.${'y'.repeat(1000)}`, outcome: 'ok' })
+    await record({ service: 'billing', deliveryId: longId, outcome: 'invalid_signature' })
 
     const [tally, row] = await t.query(api.webhooks.listRecent, {})
-    expect(row).toMatchObject({ deliveryId: longId.slice(0, 128), type: `t.${'y'.repeat(126)}`, note: 'n'.repeat(500) })
-    expect(tally).toMatchObject({ outcome: 'invalid_signature', deliveryId: longId.slice(0, 128), note: 'n'.repeat(500) })
+    expect(row).toMatchObject({ deliveryId: longId.slice(0, 128), type: `t.${'y'.repeat(126)}` })
+    expect(tally).toMatchObject({ outcome: 'invalid_signature', deliveryId: longId.slice(0, 128) })
     expect(await held('billing', longId)).toMatchObject({ outcome: 'ok' })
+  })
+
+  // S9: a note is a code from the list, never free text such as an error's message.
+  test('a note that is not one of the codes is refused', async () => {
+    await expect(t.mutation(api.webhooks.record, { service: 'billing', deliveryId: 'd1', outcome: 'handler_error', note: 'boom at db.users' as never })).rejects.toThrow()
+    await expect(t.mutation(api.webhooks.settle, { service: 'email', deliveryId: 'd1', lease: 1, outcome: 'handler_error', note: 'boom' as never })).rejects.toThrow()
+    expect(await rowCount()).toBe(0)
   })
 
   test('truncation never splits a surrogate pair', async () => {
@@ -261,7 +278,7 @@ describe('webhook delivery log (component)', () => {
   })
 
   test('a tally counts afresh after a day without one', async () => {
-    for (let i = 0; i < 3; i++) await record({ service: 'billing', deliveryId: `bad_${i}`, outcome: 'invalid_signature', note: 'stale' })
+    for (let i = 0; i < 3; i++) await record({ service: 'billing', deliveryId: `bad_${i}`, outcome: 'invalid_signature', note: 'outside_window' })
     vi.advanceTimersByTime(DAY + 1)
     await record({ service: 'billing', deliveryId: 'bad_3', outcome: 'invalid_signature' })
 
@@ -344,9 +361,10 @@ describe('email webhook verification (component, the one verifier, Svix headers)
   test('claims a verified delivery under its signed id: again while it runs is 409, once settled 200', async () => {
     process.env.EMAIL_WEBHOOK_SECRET = 'whsec_' + Buffer.from('a'.repeat(24)).toString('base64')
     const headers = sign(process.env.EMAIL_WEBHOOK_SECRET, payload)
-    expect(await t.action(api.email.handleWebhook, { body: payload, headers })).toMatchObject({ status: 202, deliveryId: 'msg_test_1' })
+    const claimed = await t.action(api.email.handleWebhook, { body: payload, headers })
+    expect(claimed).toMatchObject({ status: 202, deliveryId: 'msg_test_1', lease: expect.any(Number) })
     expect(await t.action(api.email.handleWebhook, { body: payload, headers })).toMatchObject({ status: 409, deliveryId: 'msg_test_1' })
-    await t.mutation(api.webhooks.settle, { service: 'email', deliveryId: 'msg_test_1', outcome: 'ok', type: 'contact.created' })
+    await t.mutation(api.webhooks.settle, { service: 'email', deliveryId: 'msg_test_1', lease: claimed.lease!, outcome: 'ok', type: 'contact.created' })
     expect(await t.action(api.email.handleWebhook, { body: payload, headers })).toMatchObject({ status: 200, deliveryId: 'msg_test_1' })
     // A tampered copy naming the same id is refused before any claim is read.
     expect(await t.action(api.email.handleWebhook, { body: payload.replace('c_1', 'evil'), headers })).toEqual({ status: 403, body: 'Invalid signature' })

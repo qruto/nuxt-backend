@@ -161,7 +161,7 @@ describe('the billing route', () => {
       const answer = await handleBillingDelivery(request('good', `evt_${index}`), route({ subscription: read }))
       expect([answer.status, read.mock.calls.length], failure.message).toEqual([202, 1])
     }
-    expect(await log()).toEqual(failures.map(() => expect.objectContaining({ outcome: 'unreadable', note: 'subscription read sub_1' })))
+    expect(await log()).toEqual(failures.map(() => expect.objectContaining({ outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription read sub_1' })))
     expect(await t.run(async ctx => ctx.db.query('billingSubscriptions').first())).toBeNull()
   })
 
@@ -171,21 +171,21 @@ describe('the billing route', () => {
       throw new ProviderAnswerError('stripe', 'subscription read', 200, 'sub_1')
     } }, [unreadable]))
     expect(answer.status).toBe(202)
-    expect(await log()).toEqual([expect.objectContaining({ outcome: 'unreadable', note: 'customer.subscription.updated sub_1' })])
+    expect(await log()).toEqual([expect.objectContaining({ outcome: 'unreadable', note: 'unreadable_object', objects: 'customer.subscription.updated sub_1' })])
   })
 
   test('rule 18: an unreadable event is answered 2xx, logged with its object, and the object read by id in its place', async () => {
     const unreadable: ProviderEvent = { type: 'unreadable', objectId: 'sub_1', providerType: 'customer.subscription.updated', refetch: { kind: 'subscription', id: 'sub_1' } }
     const answer = await handleBillingDelivery(request(), route({ subscription: async () => state() }, [unreadable]))
     expect(answer.status).toBe(202)
-    expect((await log())[0]).toMatchObject({ outcome: 'unreadable', note: 'customer.subscription.updated sub_1' })
+    expect((await log())[0]).toMatchObject({ outcome: 'unreadable', note: 'unreadable_object', objects: 'customer.subscription.updated sub_1' })
     expect(await t.run(async ctx => ctx.db.query('billingSubscriptions').first())).toMatchObject({ status: 'active' })
   })
 
   test('a read the adapter cannot make is logged unreadable with its object, answered 2xx, never retried forever', async () => {
     const answer = await handleBillingDelivery(request(), route({}))
     expect(answer.status).toBe(202)
-    expect((await log())[0]).toMatchObject({ outcome: 'unreadable', note: 'subscription read sub_1' })
+    expect((await log())[0]).toMatchObject({ outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription read sub_1' })
   })
 
   test('a versioned event whose read the adapter cannot make is dropped too: read once, 2xx, never a loop to 503', async () => {
@@ -195,7 +195,7 @@ describe('the billing route', () => {
     })
     const answer = await handleBillingDelivery(request(), route({ subscription: read }, [versioned]))
     expect([answer.status, read.mock.calls.length]).toEqual([202, 1])
-    expect(await log()).toEqual([expect.objectContaining({ outcome: 'unreadable', note: 'subscription read sub_1' })])
+    expect(await log()).toEqual([expect.objectContaining({ outcome: 'unreadable', note: 'unreadable_object', objects: 'subscription read sub_1' })])
   })
 
   test('Creem: a refund at its row\'s version in another state asks for a read Creem has no API for; it is dropped, the row kept, 2xx', async () => {
@@ -213,6 +213,6 @@ describe('the billing route', () => {
     const answer = await handleBillingDelivery(request('good', 'evt_r2'), delivered([refunded({ status: 'succeeded' })]))
     expect([answer.status, getRefund.mock.calls.length]).toEqual([202, 1])
     expect(await t.run(async ctx => ctx.db.query('billingReversals').first())).toMatchObject({ refundId: 're_1', status: 'pending' })
-    expect((await log()).find(row => row.deliveryId === 'evt_r2')).toMatchObject({ outcome: 'unreadable', note: 'refund read re_1' })
+    expect((await log()).find(row => row.deliveryId === 'evt_r2')).toMatchObject({ outcome: 'unreadable', note: 'unreadable_object', objects: 'refund read re_1' })
   })
 })
