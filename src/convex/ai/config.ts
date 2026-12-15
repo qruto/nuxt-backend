@@ -352,7 +352,7 @@ export interface SetupAiConfig {
    * automatically (ms). Default 5 minutes; `false` disables the timer.
    */
   streamTimeout?: number | false
-  /** What happens to a visitor's guest jobs (`defineJobQueue({ guest })`) once they sign up. See {@link AiGuestConfig}. */
+  /** What happens to a visitor's guest jobs (`backend.ai.defineQueue({ guest })`) once they sign up. See {@link AiGuestConfig}. */
   guest?: AiGuestConfig
   /**
    * The gateways a `provider/model` id goes through, in order
@@ -802,14 +802,14 @@ export interface Ai {
    * A knowledge store: each billing entity's documents in a namespace of
    * their own, plus one the app owns, searched by meaning. Built on
    * Convex's RAG component, which the app installs and mounts
-   * (`app.use(rag)`). Export its `api` from the store's module, under
+   * (`app.use(rag)`). Export its functions from the store's module, under
    * their names: `add` schedules `embed` next to itself.
    *
    * @example
    * ```ts
    * // backend/knowledge.ts
    * export const knowledge = ai.knowledge({ model: 'openai/text-embedding-3-small', dimension: 1536, meter: 'credits' })
-   * export const { documents, add, search, remove, embed } = knowledge.api
+   * export const { documents, add, search, remove, embed } = knowledge
    * ```
    */
   knowledge: (config: KnowledgeOptions) => Knowledge

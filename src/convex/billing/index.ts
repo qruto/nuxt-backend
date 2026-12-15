@@ -68,8 +68,8 @@ export function setupBilling(
   const { getCustomerState, forgetEntity } = entitlements
   const credits = createCredits(context, entitlements)
   const { reserveCredits, settleSpend, releaseSpend, spendCredits, refundCredits } = credits
-  const subscriptions = createSubscriptions(context, rules, freePlan, catalogDiscounts)
-  const { discounts, applyDiscount, updateSubscription, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription } = subscriptions
+  const subscriptions = createSubscriptions(context, freePlan, catalogDiscounts)
+  const { discounts, applyDiscount, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription } = subscriptions
   const history = createHistory(context)
   const { getOrders, getInvoiceUrl, getUsageHistory, refundOrder } = history
   const revenue = createRevenue(context)
@@ -161,7 +161,7 @@ export function setupBilling(
     exportAccount,
     discounts,
     applyDiscount,
-    updateSubscription,
+    changePlan,
     cancelSubscription,
     uncancelSubscription,
     cancelPendingChange,

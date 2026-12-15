@@ -6,7 +6,9 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
-import type { BillingEvent } from '../../src/convex/billing/types/setup'
+import { consentMetadata } from '../../src/convex/billing/consent'
+import type { Order } from '../../src/convex/billing/types/options'
+import type { BillingEvent, SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import type { BillingDomain } from '../../src/convex/billing/types/surface'
 import type { Billing } from '#hub/billing-records'
 import { asUser, backendTest } from 'nuxt-backend/test'
@@ -123,6 +125,17 @@ const testApp = backendTest(defineSchema({}), { ...scaffold, [`${SCAFFOLD}_gener
  * steps with {@link step}.
  */
 export const tripwires = { armed: new Set<string>(), ran: [] as string[], /** The orders whose soft opt-in was asked for. */ optIns: [] as unknown[] }
+
+/** The templates the suite's billing sent, with their data. */
+export const sentEmails: Array<{ name: string, data: unknown }> = []
+
+/** The app's email, each template it sends recorded in {@link sentEmails}. */
+export function recordEmails(email: SetupBillingConfig['email']): SetupBillingConfig['email'] {
+  return { ...email, sendTemplate: async (ctx, name, data, options) => {
+    sentEmails.push({ name, data })
+    return email.sendTemplate(ctx, name, data, options)
+  } }
+}
 
 /** Throw once when `name` is armed. */
 export function trip(name: string): void {
@@ -302,6 +315,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
   beforeEach(async () => {
     built.heard?.splice(0)
+    sentEmails.splice(0)
     t = testApp()
     api = fixture.fake()
   })
@@ -554,8 +568,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       // A monthly plan's credits come with its invoices: the cycle grants it none.
       expect(await t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })).toBe('subscribed')
       expect(await credits(ada)).toBe(400)
-      const orders = await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Array<{ id: string, totalAmount: number }> }
-      expect(orders.items).toMatchObject([{ id: 'order_plan_1', totalAmount: 1200 }])
+      const orders = await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Order[] }
+      expect(orders.items).toMatchObject([{ id: 'order_plan_1', amount: 1200 }])
     })
 
     if (built.heard) {
@@ -675,6 +689,25 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await credits(ada)).toBe(30)
       await deliver(events.refund('pi_pack_1', 'refund_1'))
       expect(await credits(ada)).toBe(30)
+    })
+
+    // Directive 2011/83/EU, Art. 8(7): without the confirmation of the consent the buyer may still withdraw.
+    test('confirms a pack bought with the digital-content consent to its buyer by email, once, and no other purchase', async () => {
+      const ada = await freeAda()
+      await ada.action(fn<'action'>('backend:createCheckout'), { pack: 'credits100', origin: SITE, successUrl: `${SITE}/billing`, digitalConsent: true })
+      // The provider got the proof with the sale, and its order brings it back.
+      const proof = consentMetadata(Date.now())
+      const asked = JSON.stringify(opened().at(-1)!.body)
+      for (const key of Object.keys(proof)) expect(asked).toContain(key)
+      const paid = events.pack(ada.workspaceId!, 'pi_consent', { ...proof, openedBy: ada.userId })
+      await deliver(paid)
+      await deliver(paid)
+      const confirmations = () => sentEmails.filter(email => email.name === 'purchaseConfirmation')
+      expect(confirmations()).toEqual([{ name: 'purchaseConfirmation', data: { email: 'ada@example.com', item: '100 credits', paidAt: expect.any(Number) } }])
+      // A pack bought without a box to tick gets none: its buyer keeps their 14 days.
+      await deliver(events.pack(ada.workspaceId!, 'pi_plain', { openedBy: ada.userId }))
+      expect(await credits(ada)).toBe(230)
+      expect(confirmations()).toHaveLength(1)
     })
 
     test('takes a pack\'s credits back when its charge is disputed', async () => {
@@ -1434,8 +1467,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
     test(fixture.invoices ? 'lists each order with its invoice' : 'lists each order without an invoice, which the provider\'s API does not serve', async () => {
       const { ada } = await subscribedAda()
-      const orders = await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Array<{ id: string, isInvoiceGenerated: boolean }> }
-      expect(orders.items).toMatchObject([{ id: 'order_plan_1', isInvoiceGenerated: fixture.invoices }])
+      const orders = await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Order[] }
+      expect(orders.items).toMatchObject([{ id: 'order_plan_1', hasInvoice: fixture.invoices }])
     })
 
     test('withdraws from a purchase inside its 14 days by the provider\'s immediate cancellation', async () => {
@@ -1806,6 +1839,7 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         const refundOrder = () => admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' })
         api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
         expect(await refusal(refundOrder())).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
+        expect((await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId: 'refund:pi_pack_1:500:0:0' })).refund).toBeNull()
         // Once the balance is topped up, the retry is a new request; a second click before its delivery is that request again.
         delete api.objects.refundAnswer
         await refundOrder()
@@ -1923,6 +1957,26 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       else {
         expect(await refund).toMatchObject({ code: 'unavailable', data: { reason: 'provider_unsupported' } })
       }
+    })
+
+    test('names the administrator who asked for a refund on its delivery\'s entry of the trail, and nobody for one made at the provider', async () => {
+      const ada = await freeAda()
+      await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
+      await deliver(events.pack(ada.workspaceId!, 'pi_pack_2'))
+      const admin = await asUser(t, { email: 'admin@example.com', role: 'admin' })
+      await admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request' })
+      await deliver(events.refund('pi_pack_1', 'refund_1'))
+      await deliver(events.refund('pi_pack_2', 'refund_2'))
+      const { page } = await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: ada.workspaceId!, viewerId: ada.userId }, paginationOpts: { numItems: 100, cursor: null } })
+      const actors = Object.fromEntries(page.filter(entry => entry.type === 'billing.order_refunded').map(entry => [entry.targetId, entry.actor]))
+      expect(actors).toMatchObject({ pi_pack_1: { id: admin.userId }, pi_pack_2: { kind: 'app', id: null } })
+      // The delivery took over the row the request left: one refund each, on every provider.
+      for (const [orderId, refundId, requestedBy] of [['pi_pack_1', 'refund_1', admin.userId], ['pi_pack_2', 'refund_2', undefined]] as const) {
+        const { refund } = await t.query(components.backend.records.effectRecords, { provider: fixture.name, orderId, refundId })
+        expect(refund).toMatchObject({ status: 'succeeded', counted: 500 })
+        expect(refund?.requestedBy).toBe(requestedBy)
+      }
+      expect((await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId: 'refund:pi_pack_1:500:0:0' })).refund).toBeNull()
     })
 
     test('refuses a delivery the provider did not sign, and leaves one for no known entity alone', async () => {

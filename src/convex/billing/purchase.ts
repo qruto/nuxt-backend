@@ -1,7 +1,7 @@
-import type { ProductView } from './adapter.js'
 import type { BillingContext } from './context.js'
+import { CONSENT_METADATA_KEYS } from './consent.js'
 import { readEnv, backendEnvironment } from '../core/delivery.js'
-import { noCatalog, outsideCatalog } from './catalog-keys.js'
+import { noCatalog } from './catalog-keys.js'
 import { passProductOf } from './passes.js'
 import type { RunQueryCtx } from './types/base.js'
 import type { Campaign } from '../events/funnel.js'
@@ -25,11 +25,12 @@ import { logBackend } from '../core/log.js'
  * could bill another workspace's plan to itself or claim someone else's
  * gift, so they are refused from the client, in any letter case, and so is
  * `referralId`, which marks a referral reward's own checkout and keeps its
- * order out of the referral program's count. The keys
+ * order out of the referral program's count, and so is the proof of a
+ * digital-content consent, which only the server writes. The keys
  * earlier releases wrote stay reserved, and the `utm_` prefix is too: the
  * package writes it from {@link Campaign}.
  */
-export const RESERVED_METADATA_KEYS = ['userId', 'gift', 'giftId', 'phase', 'recipientEmail', 'purchaserUserId', 'giftRecipient', 'openedBy', 'emailOptOut', 'referralId'] as const
+export const RESERVED_METADATA_KEYS = ['userId', 'gift', 'giftId', 'phase', 'recipientEmail', 'purchaserUserId', 'giftRecipient', 'openedBy', 'emailOptOut', 'referralId', CONSENT_METADATA_KEYS.at, CONSENT_METADATA_KEYS.version] as const
 
 /**
  * The checkout metadata key the soft opt-in's box travels in: `'true'`
@@ -83,7 +84,7 @@ function originOf(value: string | undefined): string | null {
 }
 
 /** The rules every purchase goes through, bound to one billing instance. */
-export function createPurchaseRules({ config, catalogIds: generated, products, retiredProductIds, freePlan, reads }: BillingContext) {
+export function createPurchaseRules({ config, catalogIds: generated, products, freePlan, reads }: BillingContext) {
   // An entry without a scheme (`app.example.com`) is no origin and never
   // matches: say so when billing is set up, not on a refused checkout.
   for (const entry of config.trustedOrigins ?? []) {
@@ -132,32 +133,6 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
     const known = new Set(Object.values(products ?? {}))
     if (known.size > 0) return known
     throw noCatalog()
-  }
-
-  /**
-   * Refuse any product the app's catalog does not list, a retired plan's
-   * (it stays its subscribers' plan, but nobody new buys it or switches to
-   * it), and the free plan's: every entity is on it already, and returns to
-   * it when a paid plan ends.
-   */
-  const requireCatalogProducts = (productIds: readonly string[], field: string): void => {
-    const known = catalogIds()
-    if (freePlan && productIds.includes(freePlan.productId)) {
-      throw backendError(
-        'invalid_input',
-        { field, reason: 'free_plan' },
-        `[nuxt-backend] Billing: \`${field}\` names the free plan — every billing account is on it already and returns to it when a paid plan ends; nobody checks it out or switches to it.`,
-      )
-    }
-    if (productIds.some(id => retiredProductIds.has(id))) {
-      throw backendError(
-        'invalid_input',
-        { field, reason: 'retired' },
-        `[nuxt-backend] Billing: \`${field}\` names a retired plan — its subscribers keep it, but nobody new checks out or switches to it.`,
-      )
-    }
-    if (productIds.length > 0 && productIds.every(id => known.has(id))) return
-    throw outsideCatalog(field)
   }
 
   /** A catalog product as `billing sync` loaded it, or `null` when the products table has no live row for it. */
@@ -216,22 +191,6 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
   }
 
   /**
-   * A plan to switch a subscription to: in the catalog, and a recurring
-   * product the products table has loaded — never a pack, which the
-   * provider could not bill as a subscription. Resolves with its row.
-   */
-  const requirePlan = async (ctx: RunQueryCtx, productId: string): Promise<ProductView> => {
-    requireCatalogProducts([productId], 'productId')
-    const product = await syncedProduct(ctx, productId)
-    if (product?.interval) return product
-    throw backendError(
-      'invalid_input',
-      { field: 'productId' },
-      '[nuxt-backend] Billing: a plan change switches to a recurring plan of the catalog, once `billing sync` has loaded it — not to a credit pack.',
-    )
-  }
-
-  /**
    * The client's own metadata, checked: no key the package reads back, and
    * within the provider's limits, with room left for the package's keys.
    */
@@ -257,22 +216,18 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
   }
 
   /**
-   * A presentment currency for a checkout: one the catalog's live products
-   * are priced in (`getPricing` lists them), as a lower-case ISO 4217 code.
+   * A presentment currency for a checkout: one the product it sells is
+   * priced in (`getPricing` lists them), as a lower-case ISO 4217 code.
    * `undefined` keeps the provider's choice, the catalog's own currency.
    */
-  const requireCurrency = async (ctx: RunQueryCtx, currency: string | undefined, productIds: readonly string[]): Promise<string | undefined> => {
+  const requireCurrency = async (ctx: RunQueryCtx, currency: string | undefined, productId: string): Promise<string | undefined> => {
     if (currency === undefined) return undefined
     const code = currency.trim().toLowerCase()
-    for (const productId of productIds) {
-      const product = await syncedProduct(ctx, productId)
-      if (product?.prices.some(price => price.currency === code)) continue
-      throw backendError('invalid_input', { field: 'currency' }, `[nuxt-backend] Billing: the catalog prices no product of this checkout in \`${code}\` — pick one of the currencies getPricing lists.`)
-    }
-    return code
+    if ((await syncedProduct(ctx, productId))?.prices.some(price => price.currency === code)) return code
+    throw backendError('invalid_input', { field: 'currency' }, `[nuxt-backend] Billing: the catalog does not price this product in \`${code}\` — pick one of the currencies getPricing lists.`)
   }
 
-  return { requireTrustedUrl, requireCatalogProducts, requirePack, requirePassGift, requirePlan, requireClientMetadata, requireCurrency }
+  return { requireTrustedUrl, requirePack, requirePassGift, requireClientMetadata, requireCurrency }
 }
 
 /**

@@ -140,12 +140,12 @@ export const DEFAULT_ADMIN_PATH = '/admin'
 export const DEFAULT_ADMIN_ROLES: readonly string[] = ['admin']
 /**
  * How long a session an administrator opens by impersonating an account
- * lasts, in seconds: thirty minutes, the longest the package allows. Better
+ * lasts, in milliseconds: thirty minutes, the longest the package allows. Better
  * Auth's admin plugin keeps one an hour by default; an app's own
  * `admin.impersonationSessionDuration` may only shorten it. When it ends,
  * the administrator signs in again as themselves.
  */
-export const IMPERSONATION_SESSION_SECONDS = 1800
+export const IMPERSONATION_TTL = 30 * 60_000
 /**
  * The cookie that says how this browser last signed in (`passkey` or
  * `email-otp`), for 30 days. Better Auth's `lastLoginMethod` plugin writes it

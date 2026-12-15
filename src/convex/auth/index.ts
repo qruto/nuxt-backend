@@ -1,5 +1,4 @@
 import type { GenericCtx } from '@convex-dev/better-auth'
-import { APIError } from 'better-auth/api'
 import { betterAuth } from 'better-auth/minimal'
 import type { FunctionReference, GenericDataModel, QueryBuilder } from 'convex/server'
 import { v } from 'convex/values'
@@ -14,18 +13,6 @@ import { deletionGuardsOf, entityListenersOf } from './entities.js'
 import { identitySessionId } from './identity.js'
 import { userSessions } from './sessions.js'
 
-/**
- * The auth layer's request error, re-exported so an app needs no direct
- * dependency on the auth library. Throw it from a hook the auth domain passes
- * through (`authOptions.databaseHooks`, `authOptions.hooks`) to
- * refuse with a status and a message the client shows, not a bare 500:
- * `throw new APIError('BAD_REQUEST', { message: 'Invite a company address.' })`.
- * Add a catalog `code` and its fields to the body
- * (`{ code: 'invalid_input', field: 'email', message }`) and the client
- * reads it with `getBackendError` like the package's own refusals.
- */
-export { APIError }
-
 /** The app's paths: the `paths` of the generated `config.generated.ts`. */
 
 /** The consent check an app's own `lastLoginMethod` passes as `beforeStoreCookie`. */
@@ -36,11 +23,8 @@ export { storesLastSignInCookie } from './plugins.js'
 // declaration order; the rest of the implementation sits next to this file,
 // one responsibility per module.
 export type {
-  AuthCreatedUser,
-  AuthDeletedUser,
   WorkspaceOptions,
   WorkspaceHook,
-  WorkspaceHookWorkspace,
   WorkspaceCreatedEvent,
   WorkspaceMemberEvent,
   SetupAuthOptions,

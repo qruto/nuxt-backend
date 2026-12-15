@@ -18,7 +18,7 @@ import { auditDatabaseHooks, recordSignedUp } from './audit.js'
 import { checkNewDevice } from './devices.js'
 import { clientAddressPlugin } from './client-address.js'
 import { assertCanSignIn, challengePlugin, disabledRoutes, makeRequestHooks, reauthenticatedWorkspace, reauthenticating } from './guards.js'
-import { authRefusal } from './refusals.js'
+import { authRefusal, withRefusals } from './refusals.js'
 import { pausedData } from '../flags/pauses.js'
 import { type DatabaseHooks, mergeDatabaseHooks } from './hooks.js'
 import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod } from './plugins.js'
@@ -220,7 +220,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     // How each sign-in was made: on the account, and in a cookie the sign-in
     // form reads to mark the method "Last used".
     defaultLastLoginMethod(),
-    // Impersonations last at most thirty minutes (IMPERSONATION_SESSION_SECONDS).
+    // Impersonations last at most thirty minutes (IMPERSONATION_TTL).
     defaultAdmin(options.admin),
     // Passkey-only accounts: the switch, the recovery code and its session.
     passkeyOnlyPlugin({ administrators, runtime }) as DefaultAuthPlugin,
@@ -247,7 +247,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       await recordSignedUp(runtime, user, await recordTicketUsed(runtime, user))
       // What it agreed to at sign-up, and the consents its address gave before.
       await recordSignUpConsents(runtime, user, hookCtx)
-      // The guest jobs its browser started signed out (defineJobQueue({ guest })).
+      // The guest jobs its browser started signed out (backend.ai.defineQueue({ guest })).
       await claimGuestJobs(runtime, user, hookCtx)
       if (canSendEmail) {
         // The lifecycle flows that start at sign-up start; the welcome flow, when on, sends the welcome in place of the packaged one.
@@ -384,11 +384,11 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
       await onUserDeleted(emailCtx, { id: user.id, email: user.email, name: user.name })
     }
     : consumerDeleteUser?.afterDelete
-  const deleteUser = {
+  const deleteUser = withRefusals({
     enabled: true,
     ...consumerDeleteUser,
     ...(afterDelete ? { afterDelete } : {}),
-  }
+  })
 
   // Local development: trust the origins the Nuxt dev server actually runs
   // on (loopback on any port, or a `.localhost` name behind a local HTTPS
@@ -416,7 +416,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     : undefined
   // The audit trail's hooks follow the package's own, then the new-device
   // check, ahead of the app's.
-  const databaseHooks = mergeDatabaseHooks(mergeDatabaseHooks(mergeDatabaseHooks(packageHooks, auditDatabaseHooks(runtime, reauthenticating)), deviceHooks), resolvedAuthOptions.databaseHooks)
+  const databaseHooks = withRefusals(mergeDatabaseHooks(mergeDatabaseHooks(mergeDatabaseHooks(packageHooks, auditDatabaseHooks(runtime, reauthenticating)), deviceHooks), resolvedAuthOptions.databaseHooks))
   // The routes the package turns off, refused by the request guard as well.
   const disabled = disabledRoutes(resolvedAuthOptions)
   const hooks = makeRequestHooks(runtime, resolvedAuthOptions.hooks, {

@@ -321,7 +321,7 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
       const rule = access === 'write' ? BILLING_ACCESS.spend : BILLING_ACCESS.read
       try {
         const entity = await billing.requireEntity(ctx as never, rule)
-        return { userId: identity.subject, owner: entity.userId }
+        return { userId: identity.subject, owner: entity.id }
       }
       catch (error) {
         if (access === 'read') return null

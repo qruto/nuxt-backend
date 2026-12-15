@@ -52,7 +52,7 @@ export function createFeatures(
   }
 
   const activePlans: BillingDomain['activePlans'] = async (ctx, options = {}) => {
-    const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.userId
+    const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.id
     if (!entityId) return []
     const productIds = (await ctx.runQuery(cache.getByUser, { userId: entityId }))?.activeProductIds ?? []
     return [...new Set(productIds.flatMap(productId => planKeyOf.get(productId) ?? []))]
@@ -69,14 +69,14 @@ export function createFeatures(
   const hasFeature: BillingDomain['hasFeature'] = async (ctx, feature, options = {}) => {
     const key = checkedFeature(feature, 'hasFeature')
     if (key === '') return false
-    const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.userId
+    const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.id
     return entityId ? granted(ctx, entityId, key) : false
   }
 
   const requireFeature: BillingDomain['requireFeature'] = async (ctx, feature, options = {}) => {
     const key = checkedFeature(feature, 'requireFeature')
     if (key === '') throw backendError('invalid_input', { field: 'feature' }, '[nuxt-backend] requireFeature: name the feature, by its catalog key.')
-    const entityId = options.userId ?? (await requireEntity(ctx, { access: 'member' })).userId
+    const entityId = options.userId ?? (await requireEntity(ctx, { access: 'member' })).id
     if (await granted(ctx, entityId, key)) return
     const plans = await plansWith(ctx, key)
     const holder = billTo === 'workspace' ? 'workspace' : 'account'

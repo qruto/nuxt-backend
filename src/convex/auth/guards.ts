@@ -13,7 +13,7 @@ import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
 import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
 import { markAdministrator } from './administrator.js'
 import { type AuthHookCtx, requestSession, type RequestSession } from './request-session.js'
-import { authRefusal } from './refusals.js'
+import { authRefusal, withRefusals } from './refusals.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 import { logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, refusalResponse } from '../core/errors.js'
@@ -865,7 +865,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
   const consumerAfter = consumer?.after as unknown as ((ctx: unknown) => Promise<unknown>) | undefined
   return {
     ...consumer,
-    before: createAuthMiddleware(async (ctx) => {
+    before: createAuthMiddleware(withRefusals(async (ctx) => {
       // A server-only endpoint has no path, and no route of the package's.
       if (typeof ctx.path === 'string') {
         if (policy.disabled.includes(ctx.path)) throw new APIError('NOT_FOUND', { message: 'Not found.' })
@@ -901,8 +901,8 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await noteRouteBefore(ctx)
       }
       if (consumerBefore) return consumerBefore(ctx)
-    }),
-    after: createAuthMiddleware(async (ctx) => {
+    })),
+    after: createAuthMiddleware(withRefusals(async (ctx) => {
       if (typeof ctx.path === 'string') {
         await notifyEmailChanged(runtime, ctx)
         await bindCodeToBrowser(ctx)
@@ -914,7 +914,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await recordRouteEvent(runtime, ctx)
       }
       if (consumerAfter) return consumerAfter(ctx)
-    }),
+    })),
   }
 }
 

@@ -3,7 +3,7 @@ import { everyPage, type Listing, listedItems } from '../listing.js'
 import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs, stripeForm } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type CheckoutInput, type ProviderPage, solePrice } from '../provider.js'
-import type { Invoice, Order, Refund, ProviderSubscription } from '../records.js'
+import type { Invoice, ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from './forms.js'
 import { stripeEvent } from './events.js'
@@ -182,7 +182,7 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     return stripeListed(refunds).some(refund => refund.status === 'failed') ? new BillingHttpError('stripe', 'refund', 400, 'refund_failed_before') : error
   }
 
-  const getOrder = async (orderId: string): Promise<Order> => {
+  const getOrder = async (orderId: string): Promise<ProviderOrder> => {
     if (orderId.startsWith('pi_')) {
       // A one-time order is read from its session, which holds the entity, the product and the checkout.
       const session = stripeListed(await get('order read', 'checkout/sessions', { payment_intent: orderId, limit: 1, expand: ['data.line_items'] }))[0]
@@ -247,7 +247,7 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     listSubscriptions: (customerId, cursor) => pageOf(call, { operation: 'subscription list', path: 'subscriptions', query: { customer: customerId, status: 'all', expand: ['data.schedule'] }, read: stripeSubscriptionOf }, cursor),
     getOrder,
     // Paid invoices, each with its payments: a subscription's is its order, a one-time payment's is the order of the PaymentIntent that paid it.
-    listOrders: (customerId, cursor) => pageOf<Order>(call, {
+    listOrders: (customerId, cursor) => pageOf<ProviderOrder>(call, {
       operation: 'order list',
       path: 'invoices',
       query: { customer: customerId, status: 'paid', expand: ['data.payments'] },

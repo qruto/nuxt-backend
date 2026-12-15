@@ -65,7 +65,7 @@ const billing = {
     if (!identity) throw backendError('unauthenticated', {})
     if (rule.impersonation === 'refused' && typeof identity[IMPERSONATED_BY_CLAIM] === 'string') throw backendError('forbidden', { reason: 'impersonating' })
     if (rule.access === 'manage' && !managers.has(identity.subject as string)) throw backendError('forbidden', { reason: 'not_billing_manager' })
-    return { userId: identity.activeOrganizationId as string, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId as string, email: identity.email as string }
   },
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number, externalId?: string }) => {
     const externalId = event.externalId ?? crypto.randomUUID()
@@ -133,7 +133,7 @@ http.route({ path: '/ai/stream', method: 'POST', handler: ai.httpHandler })
 
 const publishArticle = internalActionGeneric({
   args: { slug: v.string(), title: v.string(), text: v.string() },
-  handler: async (ctx, { slug, title, text }) => knowledge.add(ctx, { namespace: 'app', key: slug, title, text }),
+  handler: async (ctx, { slug, title, text }) => knowledge.addDocument(ctx, { namespace: 'app', key: slug, title, text }),
 })
 
 // A component's delete that fails: what an erasure must ride out.
@@ -149,7 +149,7 @@ const testApp = backendTest(defineSchema({}), {
   './chat.js': () => Promise.resolve(helper),
   './guide.js': () => Promise.resolve(guide),
   './moderated.js': () => Promise.resolve(moderated),
-  './knowledge.js': () => Promise.resolve(knowledge.api),
+  './knowledge.js': () => Promise.resolve(knowledge),
   './help.js': () => Promise.resolve({ publishArticle }),
   './writing.js': () => Promise.resolve({ summarize, startStory: story.start }),
   './http.js': () => Promise.resolve({ default: http }),

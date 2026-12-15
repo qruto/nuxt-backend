@@ -70,6 +70,7 @@ export async function seedOrder(t: AnyTest, entityId: string, fields: { orderId:
       amount: 1000,
       taxAmount: 0,
       currency: 'usd',
+      invoiceNumber: null,
       periodStart: null,
       periodEnd: null,
       paidAt: now,

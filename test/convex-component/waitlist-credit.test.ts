@@ -8,7 +8,7 @@ import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
 import { setupEmail } from '#hub/email'
 import { setupAccess } from '#hub/access'
-import { setupWaitlist, type AdminWaitlist, type WaitlistStatusView } from '../../src/convex/access/waitlist/index'
+import { setupWaitlist, type AdminWaitlist, type WaitlistPlace } from '../../src/convex/access/waitlist/index'
 import type { WaitlistRecord } from '../../src/convex/access/tickets'
 
 // A waitlist on a rule of its own: a week up the line for every friend, no
@@ -44,7 +44,7 @@ const testApp = backendTest(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const joinWaitlist = makeFunctionReference<'action', { email: string, ref?: string }, { join: string }>('waitlist:joinWaitlist')
-const getWaitlistStatus = makeFunctionReference<'query', { token: string }, WaitlistStatusView | null>('waitlist:getWaitlistStatus')
+const getWaitlistStatus = makeFunctionReference<'query', { token: string }, WaitlistPlace | null>('waitlist:getWaitlistStatus')
 const getAdminWaitlist = makeFunctionReference<'query', Record<string, never>, AdminWaitlist | null>('waitlist:getAdminWaitlist')
 const planWaitlistWave = makeFunctionReference<'mutation', { size: number | null, opensAt?: number | null }, null>('waitlist:planWaitlistWave')
 const checkCodeRef = makeFunctionReference<'mutation', { email: string, join?: string }, WaitlistRecord>('waitlist:checkCode')

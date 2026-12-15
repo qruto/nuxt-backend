@@ -1,3 +1,4 @@
+import { DAY } from 'nuxt-backend/server'
 import { v } from 'convex/values'
 import { query } from './_generated/server'
 import { admin, backend, member, user } from './backend'
@@ -61,3 +62,8 @@ export const plans = user.query({
   returns: v.array(v.string()),
   handler: async ctx => backend.billing.activePlans(ctx),
 })
+
+/** What `backend.search` and `backend.retention` register: no builder is handed over. */
+export const searchNotes = backend.search.define({ table: 'notes', index: 'search_body', field: 'body', limit: 2 })
+export const searchPublicNotes = backend.search.define({ table: 'notes', index: 'search_body', field: 'body', access: 'public' })
+export const pruneNotes = backend.retention.define({ fn: 'notes:pruneNotes', table: 'notes', index: 'by_creation_time', ttl: 30 * DAY })

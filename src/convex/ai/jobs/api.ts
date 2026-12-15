@@ -1,16 +1,17 @@
 import { type Auth, paginationOptsValidator } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import { backendError } from '../../core/errors.js'
+import type { Ai } from '../config.js'
 import { chargeInFlight, MAX_CONCURRENCY, type QueuePolicy, refundInFlight } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
 import { callerId } from '../../core/packaged.js'
 import { isAdministratorNow, requireAdministratorInPerson } from '../../core/policy.js'
 import { vAdminJobPage, vJobView, vQueueOverview } from '../validators.js'
-import { APP_OWNER, type JobQueueComponents, type JobQueueOptions, type Job, type AdminJob, type QueueChange, type JobQueueApi, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine } from './queue.js'
+import { APP_OWNER, type JobQueueComponents, type JobQueueOptions, type Job, type AdminJob, type QueueChange, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine } from './queue.js'
 import { createBilling } from './billing.js'
 import { createRun, type QueueRun } from './run.js'
 
-export type { JobQueueComponents, JobEnd, OnJobEnd, JobQueueOptions, JobProgress, JobChargeOptions, JobContext, StepResult, JobDefinition, JobStepContext, JobStepDefinition, Job, CancelOptions, AdminJob, QueueChange, JobQueueApi, EnqueueOptions, JobQueue } from './queue.js'
+export type { JobQueueComponents, JobEnd, OnJobEnd, JobQueueOptions, JobProgress, JobChargeOptions, JobContext, StepResult, JobDefinition, JobStepContext, JobStepDefinition, Job, CancelOptions, AdminJob, QueueChange, EnqueueOptions, JobQueue } from './queue.js'
 export { vJobEnd } from './queue.js'
 
 /**
@@ -22,21 +23,18 @@ export { vJobEnd } from './queue.js'
  *
  * @example
  * ```ts [backend/jobs.ts]
- * import { defineJobQueue } from 'nuxt-backend/ai'
  * import { MINUTE } from 'nuxt-backend/server'
- * import { components } from './_generated/api'
  * import { backend } from './backend'
  *
- * export const jobs = defineJobQueue(components, {
- *   ai: backend.ai,
+ * export const jobs = backend.ai.defineQueue({
  *   concurrency: 3,
  *   tiers: { priority: { feature: 'priority_queue', headStart: 10 * MINUTE }, standard: {} },
  * })
  *
- * export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } = jobs.api
+ * export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } = jobs
  * ```
  */
-export function defineJobQueue(components: JobQueueComponents, options: JobQueueOptions): JobQueue {
+export function defineJobQueue(components: JobQueueComponents, options: JobQueueOptions & { ai: Ai }): JobQueue {
   const core = createQueueCore(components, options)
   const { enqueue, countBudget, holdCredits } = joinLine(core)
   const { billStep, requireRefundableMeter, billJob } = createBilling(core)
@@ -49,8 +47,8 @@ export function defineJobQueue(components: JobQueueComponents, options: JobQueue
     enqueue,
     get,
     cancel,
-    api: { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } as unknown as JobQueueApi,
-  }
+    getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob,
+  } as unknown as JobQueue
 }
 
 /** The functions behind `useJob()` and the admin console's Queue tab, and the queue's own reads and cancel for the app's code. */
@@ -60,7 +58,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
   /** The caller's own entity, or `null` for a caller with none. */
   const callerEntity = async (ctx: ReadCtx & { auth: Auth }): Promise<string | null> => {
     try {
-      return (await billing.requireEntity(ctx as never, { access: 'member' })).userId
+      return (await billing.requireEntity(ctx as never, { access: 'member' })).id
     }
     catch {
       return null
@@ -165,7 +163,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
     returns: vQueueOverview,
     handler: async (ctx) => {
       const { guests, ...overview } = await ctx.runQuery(queue.overview, { policy, models }) as Omit<Infer<typeof vQueueOverview>, 'pausedAi' | 'guests'> & { guests: { running: number, waiting: number } }
-      // The guest jobs' count, once the queue takes guests (`defineJobQueue({ guest })`).
+      // The guest jobs' count, once the queue takes guests (`backend.ai.defineQueue({ guest })`).
       return { ...overview, guests: guest ? guests : null, pausedAi: await paused(ctx, 'ai') }
     },
   })

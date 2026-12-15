@@ -140,7 +140,7 @@ export const DEFAULT_LIMITS = {
   /**
    * What the app pays for itself, across the whole deployment — 300 per
    * hour, a fixed window, unkeyed. Every job a signed-out visitor starts
-   * (`defineJobQueue({ guest })`) spends one: no credits pay for those, so
+   * (`backend.ai.defineQueue({ guest })`) spends one: no credits pay for those, so
    * this window is what bounds the gateway bill a flood of visitors could
    * run up. Over it, a guest job is refused with `rate_limited`. Raise it
    * when a launch legitimately lets more visitors try than that.

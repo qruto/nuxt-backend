@@ -117,11 +117,11 @@ name, [references/surface.json](references/surface.json) the same as data.
 - `nuxt-backend/server`: `defineBackend`
 - `nuxt-backend/api`
 - `nuxt-backend/http`
-- `nuxt-backend/auth`: `ACCOUNT_DATA_SOURCES`, `IMPERSONATION_SESSION_SECONDS`
+- `nuxt-backend/auth`: `ACCOUNT_DATA_SOURCES`, `IMPERSONATION_TTL`
 - `nuxt-backend/billing`: `defineCatalog`
 - `nuxt-backend/email`: `describeOrigin`, `forceColorScheme`
-- `nuxt-backend/ai`: `arachnidShield`, `azureContentSafety`
-- `nuxt-backend/data`: `setupPresence`, `defineSearch`
+- `nuxt-backend/ai`: `priceTokens`, `retryable`
+- `nuxt-backend/data`: `search`, `sniffContentType`
 - `nuxt-backend/access`: `ACCESS_PHASES`, `MAX_MAINTENANCE_MESSAGE`
 - `nuxt-backend/flags`: `defineFlags`, `flagBucket`
 - `nuxt-backend/events`: `defineActivation`

@@ -23,6 +23,7 @@ import { definesStream, sourceFiles } from './backend-sources'
 import { FORWARDED_ENV } from './convex/core/forwarded-env'
 import { REMOVED_ENV } from './convex/core/env-registry'
 import { finding, type PreflightFinding } from './diagnostics/findings'
+import { definedOptions } from './backend-file'
 import { resolveFunctionsDir } from './functions-dir'
 import { applyEdits, keyOf, type Magicast, type Node, parse, readSource, type SourceText, walk, writeSource } from './source-text'
 import { MANAGED_FILE_TEMPLATES, STREAMING_MOUNT } from './templates'
@@ -42,7 +43,7 @@ interface ExpectedMount {
   argument: { start: number, end: number }
   /** The sources mounted before it, which a restored mount follows. */
   earlier: string[]
-  /** The import (`<source>:<name>`) that makes an optional mount expected in a backend file; absent for the scaffold's own. */
+  /** What makes an optional mount expected in a backend file: an import (`<source>:<name>`), or a key of `defineBackend` (`defineBackend:<key>`); absent for the scaffold's own. */
   neededBy?: string
   /** The package an optional mount needs installed. */
   requires?: string
@@ -52,10 +53,11 @@ interface ExpectedMount {
 const AI_STREAM = 'nuxt-backend/server:ai.stream'
 
 /**
- * Components the scaffold leaves out but a backend file can ask for, by the
- * import that needs them: a file importing `Crons` from `@convex-dev/crons`
- * needs that component mounted (and installed), and so does one importing
- * the action cache, an aggregate or the migrations runner directly.
+ * Components the scaffold leaves out but a backend file can ask for, by what
+ * needs them: a file importing `Crons` from `@convex-dev/crons` needs that
+ * component mounted (and installed), and so does one importing the action
+ * cache, an aggregate or the migrations runner directly, or one setting the
+ * `presence` key of `defineBackend`.
  */
 const LAST_SCAFFOLD_MOUNT = '@convex-dev/workpool/convex.config'
 const OPTIONAL_MOUNTS = [
@@ -64,18 +66,17 @@ const OPTIONAL_MOUNTS = [
   { from: '@convex-dev/migrations/convex.config', local: 'migrations', neededBy: '@convex-dev/migrations:Migrations', requires: '@convex-dev/migrations', after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/crons/convex.config', local: 'crons', neededBy: '@convex-dev/crons:Crons', requires: '@convex-dev/crons', after: LAST_SCAFFOLD_MOUNT },
   { ...STREAMING_MOUNT, neededBy: AI_STREAM, after: LAST_SCAFFOLD_MOUNT },
-  { from: '@convex-dev/presence/convex.config', local: 'presence', neededBy: 'nuxt-backend/data:setupPresence', requires: '@convex-dev/presence', after: LAST_SCAFFOLD_MOUNT },
+  { from: '@convex-dev/presence/convex.config', local: 'presence', neededBy: 'defineBackend:presence', requires: '@convex-dev/presence', after: LAST_SCAFFOLD_MOUNT },
 ] as const
 
 /**
- * The scaffold mounts a package helper reads off the `components` object a
- * backend file passes it, by the import that calls it: a file importing
- * `setupBilling` needs the `backend` mount as surely as one reading
- * `components.backend` does. Every helper that takes the whole `components`
- * object has a row, with each mount its components type reads.
+ * The scaffold mounts `defineBackend` reads as it is called, by the import
+ * that calls it: a file importing it needs the `backend` mount as surely as
+ * one reading `components.backend` does. A mount only some of its domains
+ * read (the workpool, the text streams) is missed when they run, so it warns.
  */
 const HELPER_MOUNTS: Record<string, readonly string[]> = {
-  'nuxt-backend/billing:setupBilling': ['backend'],
+  'nuxt-backend/server:defineBackend': ['backend', 'rateLimiter'],
 }
 
 /**
@@ -229,7 +230,8 @@ function scaffoldMounts(magicast: Magicast): ExpectedMount[] {
 
 /**
  * What the backend's own files use, read from their syntax: the imports
- * (`<source>:<name>`), and the `components.<name>` they read, directly or
+ * (`<source>:<name>`), the keys they hand `defineBackend`
+ * (`defineBackend:<key>`), and the `components.<name>` they read, directly or
  * through a package helper ({@link HELPER_MOUNTS}).
  */
 interface BackendUsage {
@@ -268,12 +270,12 @@ function backendUsage(magicast: Magicast, rootDir: string, functionsDir: string)
     const program = parse(magicast, readFileSync(file, 'utf-8'))
     if (typeof program === 'string') continue
     for (const name of importedNames(program)) usage.imports.add(name)
+    for (const key of definedOptions(program).options ?? []) usage.imports.add(`defineBackend:${key}`)
     for (const name of componentReads(program)) usage.components.add(name)
   }
   if (definesStream(rootDir)) usage.imports.add(AI_STREAM)
-  for (const [helper, mounts] of Object.entries(HELPER_MOUNTS)) {
-    if (usage.imports.has(helper)) for (const mount of mounts) usage.components.add(mount)
-  }
+  const mounted = Object.entries(HELPER_MOUNTS).filter(([helper]) => usage.imports.has(helper)).flatMap(([, mounts]) => mounts)
+  for (const mount of mounted) usage.components.add(mount)
   return usage
 }
 
@@ -288,7 +290,7 @@ function installed(rootDir: string, pkg: string): boolean {
   }
 }
 
-/** The mounts `convex.config.ts` should have: the scaffold's, then each optional one a backend file imports what needs. */
+/** The mounts `convex.config.ts` should have: the scaffold's, then each optional one a backend file asks for. */
 function expectedMounts(magicast: Magicast, usage: BackendUsage): ExpectedMount[] {
   const mounts = scaffoldMounts(magicast)
   for (const optional of OPTIONAL_MOUNTS) {

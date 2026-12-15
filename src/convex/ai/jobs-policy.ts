@@ -2,12 +2,12 @@
 // their checks, the dedicated slots in effect, the pick, the place in line,
 // the model limits that adapt to throttling, the retry waits and the budget
 // windows. No Convex runtime and no imports of its own, so the backend
-// component (which stores the queue), `defineJobQueue` (which runs it) and
+// component (which stores the queue), `backend.ai.defineQueue` (which runs it) and
 // the tests read one copy.
 
 const MINUTE = 60_000
 
-/** One tier of the queue, as `defineJobQueue({ tiers })` declares it. */
+/** One tier of the queue, as `backend.ai.defineQueue({ tiers })` declares it. */
 export interface JobTier {
   /** The plan feature that puts a job in this tier. The last tier may leave it out and catch everyone else. */
   feature?: string
@@ -57,14 +57,14 @@ const wholeAtLeast = (value: unknown, least: number): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= least
 
 /**
- * Refuse a queue `defineJobQueue` cannot run, where it is defined (so at
+ * Refuse a queue `backend.ai.defineQueue` cannot run, where it is defined (so at
  * push): a catch-all tier that is not last or keeps slots, a `perOwner`
  * that is no whole number of 1 or more, dedicated slots that leave no
  * shared one, or budgets on different periods.
  */
 export function checkQueuePolicy(policy: QueuePolicy): void {
   const fail = (why: string): never => {
-    throw new Error(`[nuxt-backend] defineJobQueue: ${why}`)
+    throw new Error(`[nuxt-backend] backend.ai.defineQueue: ${why}`)
   }
   if (!wholeAtLeast(policy.concurrency, 0) || policy.concurrency > MAX_CONCURRENCY) fail(`\`concurrency\` is a whole number from 0 to ${MAX_CONCURRENCY} — got ${String(policy.concurrency)}.`)
   if (!wholeAtLeast(policy.perOwner, 1)) fail(`\`perOwner\` is a whole number of 1 or more — got ${String(policy.perOwner)}.`)

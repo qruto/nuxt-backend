@@ -1,5 +1,5 @@
 import { stage } from 'nuxt-backend/app'
-import { defineRetention, DAY } from 'nuxt-backend/server'
+import { DAY } from 'nuxt-backend/server'
 import { v } from 'convex/values'
 import { components, internal } from './_generated/api'
 import { internalMutation, type MutationCtx, query, type QueryCtx } from './_generated/server'
@@ -158,7 +158,7 @@ export const cachePanel = internalMutation({
 // its photo, its panels, its share link and its notifications
 // (strips.deleteStrip). The cache, and the app's panels a canned strip
 // shows, stay.
-export const pruneStrips = defineRetention(internalMutation, {
+export const pruneStrips = backend.retention.define({
   fn: 'demo:pruneStrips',
   table: 'strips',
   index: 'by_creation_time',

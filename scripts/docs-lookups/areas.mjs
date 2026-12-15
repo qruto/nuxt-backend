@@ -191,11 +191,6 @@ export const HELPER_AREAS = {
   defineActivation: 'auth',
   defineFlags: 'ship',
   defineCatalog: 'billing',
-  defineJobQueue: 'ai',
-  setupPresence: 'data',
-  defineEmailSequence: 'email',
-  defineSearch: 'data',
-  defineRetention: 'data',
 }
 
 /** The Nitro auto-imports the module adds, by name. */

@@ -7,6 +7,7 @@ import type { Account } from './account/index.js'
 import type { AccessTicket } from '../access/tickets.js'
 import type { Access } from '../access/index.js'
 import type { Email } from '../email/index.js'
+import type { User, Workspace } from '../core/authorization.js'
 import type { BackendPaths } from '../core/paths.js'
 
 // The public types of `nuxt-backend/auth`, which the entry re-exports, plus
@@ -84,13 +85,6 @@ export interface AuthRateLimiter {
   ): Promise<{ ok: boolean, retryAfter?: number }>
 }
 
-/** The newly-created user passed to the `user:created` hook. */
-export interface AuthCreatedUser {
-  id: string
-  email: string
-  name: string
-}
-
 /**
  * Fired after a user is created — e.g. to kick off a welcome workflow.
  * Receives the full request ctx (a mutation or action ctx for your data model),
@@ -98,14 +92,7 @@ export interface AuthCreatedUser {
  * runs an after-hook a second time when it throws, so make it safe to repeat.
  */
 export type OnUserCreated<DM extends GenericDataModel = GenericDataModel>
-  = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: AuthCreatedUser) => Promise<void>
-
-/** The user just deleted, passed to the `user:deleted` hook. */
-export interface AuthDeletedUser {
-  id: string
-  email: string
-  name: string
-}
+  = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: Pick<User, 'id' | 'email' | 'name'>) => Promise<void>
 
 /**
  * Fired once after a user account is deleted (`/delete-user`, immediate
@@ -116,7 +103,7 @@ export interface AuthDeletedUser {
  * `user.deleteUser.afterDelete`.
  */
 export type OnUserDeleted<DM extends GenericDataModel = GenericDataModel>
-  = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: AuthDeletedUser) => Promise<void>
+  = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: Pick<User, 'id' | 'email' | 'name'>) => Promise<void>
 
 /**
  * Where a `CanSignIn` verdict is being asked for:
@@ -249,22 +236,15 @@ export type AuthAccess = Pick<Access, 'gate'>
 /** Options for the bundled admin plugin (roles, permissions, ban, impersonation). */
 export type AdminPluginOptions = Parameters<typeof admin>[0]
 
-/** A workspace as the workspace hooks receive it. */
-export interface WorkspaceHookWorkspace {
-  id: string
-  name: string
-  slug: string
-}
-
 /** What {@link WorkspaceOptions.onCreate} receives: the new workspace and the account that made it, its first owner. */
 export interface WorkspaceCreatedEvent {
-  workspace: WorkspaceHookWorkspace
+  workspace: Omit<Workspace, 'role'>
   userId: string
 }
 
 /** What {@link WorkspaceOptions.onMemberAdded} and {@link WorkspaceOptions.onMemberRemoved} receive. */
 export interface WorkspaceMemberEvent {
-  workspace: WorkspaceHookWorkspace
+  workspace: Omit<Workspace, 'role'>
   userId: string
   /** The member's role: `owner`, `admin` or `member`. */
   role: string

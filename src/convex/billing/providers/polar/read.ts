@@ -1,5 +1,5 @@
 import { loggableId, millis, num, str, stringMetadata } from '../http.js'
-import type { ProviderEvent, Order, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
+import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Polar's payloads read into the package's records. The same readers serve
 // a webhook's `data` and an API answer: Polar sends one shape for both.
@@ -114,7 +114,7 @@ export const polarOrderPaid = (value: unknown): boolean => raw(value)?.paid === 
  * `paidAt` is the order's `created_at`: Polar has no time of payment, and
  * the one time that never moves keeps a later read of the order the same.
  */
-export function polarOrder(value: unknown): Order | null {
+export function polarOrder(value: unknown): ProviderOrder | null {
   const data = raw(value)
   if (!data || data.paid !== true) return null
   const id = str(data.id)
@@ -136,6 +136,7 @@ export function polarOrder(value: unknown): Order | null {
     amount,
     taxAmount: num(data.tax_amount),
     currency: currency.toLowerCase(),
+    invoiceNumber: str(data.invoice_number),
     ...periodOf(data.items),
     paidAt,
     metadata: stringMetadata(data.metadata),

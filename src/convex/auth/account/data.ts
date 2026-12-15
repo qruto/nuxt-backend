@@ -146,8 +146,8 @@ export const ACCOUNT_DATA_SOURCES = {
     holds: 'Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom.',
     keyedBy: ['account', 'entity'],
     erasure: 'pseudonymized',
-    erasureNote: 'California\'s automatic renewal law asks a seller to keep the consent proof three years, and a withdrawal is a record of the contract: both stay, the account\'s id and the billing entities deleted with it replaced by the pseudonym.',
-    retention: 'Three years; a checkout\'s proof that started no subscription two days.',
+    erasureNote: 'California\'s automatic renewal law asks a seller to keep the consent proof three years, or one year past the end of the subscription where that is later, and a withdrawal is a record of the contract: both stay, the account\'s id and the billing entities deleted with it replaced by the pseudonym.',
+    retention: 'Three years, or a year after the subscription ended where that is later; a checkout\'s proof that started no subscription two days.',
     exported: false,
   },
   gifts: {

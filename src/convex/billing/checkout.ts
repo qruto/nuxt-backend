@@ -4,8 +4,9 @@ import { planPricesByCurrency, providerTrialOf, trialDaysOf } from './catalog.js
 import { adapterCall, adapterFailure, type CatalogProduct, catalogProductOf, pricesManyCurrencies } from './adapter.js'
 import type { CheckoutInput } from './providers/provider.js'
 import { sha256Hex } from './providers/http.js'
+import { consentMetadata, DIGITAL_CONSENT } from './consent.js'
 import { BillingHttpError } from './providers/types.js'
-import { productOfItem } from './catalog-keys.js'
+import { outsideCatalog, productOfItem } from './catalog-keys.js'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { CatalogDiscounts, KeyedDiscount } from './discounts.js'
@@ -14,8 +15,8 @@ import type { BillingLifecycleOps } from './lifecycle.js'
 import type { CheckoutAsked } from './ledger-events.js'
 import { campaignMetadata, discountCodeOf, EMAIL_OPT_OUT_METADATA, type PurchaseRules, trialPayload } from './purchase.js'
 import type { RunWriteCtx } from './types/base.js'
-import type { CheckoutTrial, ServerCheckoutOptions } from './types/options.js'
-import type { BillingEntity } from './types/setup.js'
+import type { CheckoutOptions, CheckoutTrial } from './types/options.js'
+import type { BillingEntity, EntityProfile } from './types/setup.js'
 import { backendError } from '../core/errors.js'
 import { CHECKOUT_RETURN_PARAM, RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
@@ -29,8 +30,6 @@ import { pauseCheck, refusePaused } from '../flags/pauses.js'
  */
 const DISCOUNT_CODE_REFUSALS = { max: 10, windowMs: 60 * 60 * 1000 } as const
 
-const TRIAL_IS_THE_SERVERS = 'a trial is the product\'s own (the catalog\'s `trial`); a different one is the server\'s, through billing.checkout(ctx, { trial })'
-
 /**
  * Statuses of a subscription the entity still holds: a checkout for a
  * second plan beside one of these would bill it twice.
@@ -40,15 +39,11 @@ const HELD_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'p
 /** What a person reads when they try to subscribe again (see {@link createCheckout}). */
 const ALREADY_SUBSCRIBED = 'This account already has a plan. Switch plans instead of subscribing again.'
 
-/** What a client may not choose at checkout: the server's, through `billing.checkout`. */
-const SERVER_ONLY = {
-  trialInterval: TRIAL_IS_THE_SERVERS,
-  trialIntervalCount: TRIAL_IS_THE_SERVERS,
-  discountId: 'a discount by id is the server\'s, through billing.checkout(ctx, { discountId }); a client sends `discountCode`',
-} as const
+/** A checkout's options with the provider's ids found: the product its catalog item sells, and the discount the server applies. */
+type Asked = CheckoutOptions & { productId: string, discountId?: string }
 
 /** What a checkout reads when more than one discount is named: the provider takes one. */
-const ONE_DISCOUNT = '[nuxt-backend] Billing: a checkout takes one discount — name one of `discount`, `discountCode` and `discountId`.'
+const ONE_DISCOUNT = '[nuxt-backend] Billing: a checkout takes one discount — name `discount` or `discountCode`.'
 
 /** The provider's placeholder for a checkout's id, which it fills in when it sends the customer back. */
 const CHECKOUT_ID_PLACEHOLDER = '{CHECKOUT_ID}'
@@ -119,7 +114,7 @@ function isIpv6(value: string): boolean {
 }
 
 /** What a checkout carries beside the app's own metadata: the campaign, who opened it, the soft opt-in's box. */
-function checkoutMetadata(options: ServerCheckoutOptions, openedBy: string | undefined): Record<string, string> {
+function checkoutMetadata(options: CheckoutOptions, openedBy: string | undefined): Record<string, string> {
   return {
     ...options.metadata,
     ...campaignMetadata(options.utm),
@@ -130,6 +125,16 @@ function checkoutMetadata(options: ServerCheckoutOptions, openedBy: string | und
   }
 }
 
+/**
+ * Refuse a checkout whose buyer left the digital-content box unticked, and
+ * a consent for a plan: a plan is withdrawn from with the withdrawal button.
+ */
+function requireConsent({ digitalConsent, pack }: CheckoutOptions): void {
+  if (digitalConsent === undefined) return
+  if (digitalConsent !== true) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: the buyer left the digital-content consent unticked, so nothing may be delivered within their 14 days. Keep the buy button off until they tick it, and leave `digitalConsent` out where no box shows.')
+  if (pack === undefined) throw backendError('invalid_input', { field: 'digitalConsent' }, '[nuxt-backend] Billing: `digitalConsent` is for a one-time purchase, a credit pack. A plan keeps its withdrawal period (`billing.lifecycle.withdrawal`).')
+}
+
 /** A provider's refusal of the discount or the code a checkout asked it to apply. */
 class RefusedOffer extends Error {}
 
@@ -138,8 +143,8 @@ const REUSE_READS = 3
 
 /** The checkout link: the entity's own provider customer, then a checkout session by its external id. */
 export function createCheckoutFunctions(
-  { components, config, adapter, capabilities, reads, billTo, cache, catalogIds, requireEntity, requireLaunched, requireCapability, throttle, recordEvent, fn }: BillingContext,
-  { requireTrustedUrl, requireCatalogProducts, requireClientMetadata, requireCurrency }: PurchaseRules,
+  { components, config, adapter, capabilities, reads, cache, catalogIds, requireEntity, requireLaunched, requireCapability, throttle, recordEvent, fn }: BillingContext,
+  { requireTrustedUrl, requireClientMetadata, requireCurrency }: PurchaseRules,
   { profileOf, trialAllowed }: BillingCustomers,
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
   discounts: CatalogDiscounts,
@@ -152,25 +157,18 @@ export function createCheckoutFunctions(
   const planOfProduct = new Map(Object.entries(catalogIds?.plans ?? {}).flatMap(([plan, prices]) =>
     Object.entries(prices ?? {}).map(([interval, productId]) => [productId!, { plan, interval: interval as 'month' | 'year' }] as const)))
 
-  /** Whether a checkout sells a plan: one of its products is recurring. */
-  const sellsPlan = async (ctx: RunWriteCtx, options: ServerCheckoutOptions): Promise<boolean> => {
-    for (const productId of options.productIds) {
-      if ((await reads.product(ctx, productId))?.interval) return true
-    }
-    return false
-  }
+  /** Whether a checkout sells a plan: its product is recurring. */
+  const sellsPlan = async (ctx: RunWriteCtx, productId: string): Promise<boolean> => Boolean((await reads.product(ctx, productId))?.interval)
 
   /**
-   * One plan per entity: a checkout that would start a new subscription (a
-   * recurring product, no `subscriptionId` to act on) is refused while the
-   * entity holds one, so a stale or failed read in the browser can never
-   * bill a subscriber twice. A plan change goes through
-   * `updateSubscription`. The free plan is no plan held: it has
-   * no subscription at the provider, so a checkout starts one. Packs stay on sale, and `multipleSubscriptions` lifts the rule.
+   * One plan per entity: a checkout of a plan is refused while the entity
+   * holds one, so a stale or failed read in the browser can never bill a
+   * subscriber twice. `changePlan` switches a plan. The free plan is no
+   * plan held: it has no subscription at the provider, so a checkout starts
+   * one. Packs stay on sale, and `multipleSubscriptions` lifts the rule.
    */
-  const requireNoHeldSubscription = async (ctx: RunWriteCtx, userId: string, options: ServerCheckoutOptions): Promise<void> => {
-    if (config.multipleSubscriptions || options.subscriptionId) return
-    if (!await sellsPlan(ctx, options)) return
+  const requireNoHeldSubscription = async (ctx: RunWriteCtx, userId: string, productId: string): Promise<void> => {
+    if (config.multipleSubscriptions || !await sellsPlan(ctx, productId)) return
     const all = await reads.subscriptions(ctx, userId)
     const held = all.filter(subscription => subscription.endedAt == null && HELD_SUBSCRIPTION_STATUSES.has(subscription.status))
     let paid = false
@@ -207,19 +205,19 @@ export function createCheckoutFunctions(
   /**
    * The discount `billing.checkoutDiscount` picks for a checkout
    * of a catalog plan that names none of its own; `undefined` without one,
-   * or for one that applies to none of the checkout's products. A key the
+   * or for one that does not apply to the checkout's product. A key the
    * catalog does not have is the app's mistake, and throws.
    */
-  const pickedDiscount = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: ServerCheckoutOptions): Promise<KeyedDiscount | undefined> => {
+  const pickedDiscount = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, { productId }: Asked): Promise<KeyedDiscount | undefined> => {
     const pick = config.checkoutDiscount
-    const priced = options.productIds.flatMap(productId => planOfProduct.has(productId) ? [{ productId, ...planOfProduct.get(productId)! }] : [])[0]
-    if (!pick || !priced || options.discountId) return undefined
+    const plan = planOfProduct.get(productId)
+    if (!pick || !plan) return undefined
     const identity = await ctx.auth?.getUserIdentity()
-    const key = await pick(ctx as unknown as GenericActionCtx<GenericDataModel>, { userId: identity?.subject ?? entity.userId, entityId: entity.userId, ...priced })
+    const key = await pick(ctx as unknown as GenericActionCtx<GenericDataModel>, { userId: identity?.subject ?? entity.id, entityId: entity.id, productId, ...plan })
     if (key == null) return undefined
     const found = discounts.discountOf(key)
     if (!found) throw new Error(`[nuxt-backend] \`billing.checkoutDiscount\` picked '${key}', which is no discount of the catalog: declare it in billing.catalog.ts and run \`npx nuxt-backend billing sync\`.`)
-    return options.productIds.some(productId => found.productIds.includes(productId)) ? found : undefined
+    return found.productIds.includes(productId) ? found : undefined
   }
 
   /**
@@ -232,8 +230,8 @@ export function createCheckoutFunctions(
    * (`checkoutDiscount`, a referral's), dropped: the checkout opens at the
    * regular price.
    */
-  const offeredCheckout = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: ServerCheckoutOptions, discountCode: string | undefined, discount: KeyedDiscount | undefined, picked: boolean): Promise<{ url: string }> => {
-    const windowStart = discountCode ? await reserveDiscountCode(ctx, entity.userId) : undefined
+  const offeredCheckout = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: Asked, discountCode: string | undefined, discount: KeyedDiscount | undefined, picked: boolean): Promise<{ url: string }> => {
+    const windowStart = discountCode ? await reserveDiscountCode(ctx, entity.id) : undefined
     let refused = false
     try {
       return await adapterCheckout(ctx, entity, discount ? { ...options, discountId: discount.id, allowDiscountCodes: discount.code ? options.allowDiscountCodes : false } : options, discountCode)
@@ -242,13 +240,13 @@ export function createCheckoutFunctions(
       if (!(error instanceof RefusedOffer)) throw error
       refused = true
       if (discountCode) throw backendError('invalid_input', { field: 'discountCode' }, '[nuxt-backend] Billing: the provider refused the discount code for this checkout.')
-      if (!discount) throw backendError('invalid_input', { field: 'discountId' }, '[nuxt-backend] Billing: the provider refused the discount for this checkout — it has ended, is used up, or is not for this product.')
+      if (!discount) throw error
       if (!picked) throw backendError('invalid_input', { field: 'discount' }, `[nuxt-backend] Billing: the provider refused discount '${discount.key}' for this checkout — it has ended, is used up, or this customer redeemed it already.`)
       logBackend('warn', 'billing.checkout_discount_dropped', `The provider refused discount '${discount.key}', which the server picked (checkoutDiscount, or a referral's); the checkout opened at the regular price.`)
       return await adapterCheckout(ctx, entity, options, undefined)
     }
     finally {
-      if (windowStart !== undefined && !refused) await releaseDiscountCode(ctx, entity.userId, windowStart)
+      if (windowStart !== undefined && !refused) await releaseDiscountCode(ctx, entity.id, windowStart)
     }
   }
 
@@ -257,10 +255,10 @@ export function createCheckoutFunctions(
    * discount, and on an adapter, any the provider's capability does not
    * take: asked before a discount is looked up.
    */
-  const requireOneDiscount = (options: ServerCheckoutOptions): string | undefined => {
+  const requireOneDiscount = (options: CheckoutOptions): string | undefined => {
     const discountCode = discountCodeOf(options.discountCode)
-    if ([options.discount, discountCode, options.discountId].filter(Boolean).length > 1) throw backendError('invalid_input', { field: 'discount' }, ONE_DISCOUNT)
-    if (options.discount !== undefined || options.discountId) requireCatalogDiscounts()
+    if (options.discount && discountCode) throw backendError('invalid_input', { field: 'discount' }, ONE_DISCOUNT)
+    if (options.discount !== undefined) requireCatalogDiscounts()
     if (discountCode) requireCapability('discounts', 'take a discount code at checkout')
     return discountCode
   }
@@ -283,37 +281,45 @@ export function createCheckoutFunctions(
     }
   }
 
+  /** The trial days a checkout of `product` opens with: the ones asked for, else the plan's own, and none for an owner who had theirs. */
+  const trialFor = async (ctx: RunWriteCtx & { auth?: Auth }, entityId: string, profile: EntityProfile | null, product: NonNullable<CatalogProduct>, asked: Asked['trial']): Promise<number | undefined> => {
+    if (product.kind !== 'plan' || asked === false) return undefined
+    const days = trialDaysOf(asked ?? providerTrialOf(product.plan.trial))
+    if (!days) return undefined
+    // Refused before `trialAllowed` claims the owner's one trial: a provider that runs none leaves it unspent.
+    requireCapability('trials', 'start a plan with a trial')
+    return await trialAllowed(ctx, entityId, profile, true) ? days : undefined
+  }
+
   /**
    * A checkout of one catalog product at the provider's hosted checkout,
    * for the entity's own customer there once it has one. The entity's id
    * rides in the metadata, which every delivery of the order and the
-   * subscription carries back. A plan change goes through
-   * `updateSubscription`, never a checkout; a code is the provider's to check.
+   * subscription carries back. `changePlan` switches a plan, never a
+   * checkout; a code is the provider's to check.
    */
-  const adapterCheckout = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: ServerCheckoutOptions, discountCode: string | undefined): Promise<{ url: string }> => {
+  const adapterCheckout = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: Asked, discountCode: string | undefined): Promise<{ url: string }> => {
     const mode = adapter
-    const { userId } = entity
+    const { id: userId } = entity
+    const { productId } = options
     // One provider product per catalog product, priced in one currency there: a second one can't be picked here.
     if (options.currency && pricesManyCurrencies(mode.catalog)) requireCapability('currencies', 'choose the currency at checkout')
-    if (options.subscriptionId) throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] Billing: a checkout starts a subscription — switch a plan with updateSubscription (useBilling().changePlan).')
-    const [productId, ...more] = options.productIds
     const product = catalogProductOf(mode.catalog, mode.ids, productId)
-    if (!productId || more.length > 0 || !product) throw backendError('invalid_input', { field: 'productIds' }, `[nuxt-backend] Billing: a ${mode.name} checkout sells one product of the catalog.`)
-    await requireNoHeldSubscription(ctx, userId, options)
+    if (!product) throw outsideCatalog(options.pack === undefined ? 'plan' : 'pack')
+    await requireNoHeldSubscription(ctx, userId, productId)
     const profile = await profileOf(ctx, userId)
-    const trial = product.kind !== 'plan' || options.trial === false ? undefined : trialDaysOf(options.trial ?? providerTrialOf(product.plan.trial))
-    // Refused before `trialAllowed` claims the owner's one trial: a provider that runs none leaves it unspent.
-    if (trial) requireCapability('trials', 'start a plan with a trial')
-    const trialDays = trial && await trialAllowed(ctx, userId, profile, true) ? trial : undefined
+    const trialDays = await trialFor(ctx, userId, profile, product, options.trial)
     const openedBy = (await ctx.auth?.getUserIdentity())?.subject
     const input = checkoutInputOf(entity, options, { productId, product, customerId: await reads.customerId(ctx, userId), discountCode, trialDays, openedBy })
     const returnId = crypto.randomUUID()
+    const consented = options.digitalConsent === true
     // A plan paid meanwhile (another tab's, its delivery not here yet) is held once the reuse applies it: no second plan checkout opens.
-    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl }, () => requireNoHeldSubscription(ctx, userId, options))
+    // One open with the consent holds its proof already: the first tick's time stands.
+    const held = await heldCheckout(ctx, { entityId: userId, productId, key: returnId, openedBy }, { ...input, successUrl: options.successUrl, ...(consented ? { digitalConsent: DIGITAL_CONSENT.version } : {}) }, () => requireNoHeldSubscription(ctx, userId, productId))
     if (held) return held
     try {
       // A plan or pack checkout comes back with an id, which the client's checkout-return plugin reads to refresh the entitlements once.
-      const session = await createSession({ ...input, successUrl: withCheckoutReturn(options.successUrl, returnId), idempotencyKey: returnId })
+      const session = await createSession({ ...input, metadata: { ...input.metadata, ...(consented ? consentMetadata(Date.now()) : {}) }, successUrl: withCheckoutReturn(options.successUrl, returnId), idempotencyKey: returnId })
       const runEffects = await createFunctionHandle(makeFunctionReference<'action'>(RUN_BILLING_EFFECTS_FUNCTION)).catch(() => undefined)
       await ctx.runMutation(components.backend.records.recordCheckout, { provider: mode.name, entityId: userId, productId, key: returnId, checkoutId: session.id, url: session.url, expiresAt: session.expiresAt, ...(openedBy ? { openedBy } : {}), ...(runEffects ? { runEffects } : {}) })
       await recordConsent(ctx, userId, consentOf(session.id, productId, product))
@@ -326,10 +332,10 @@ export function createCheckoutFunctions(
   }
 
   /** What an adapter's checkout is asked for, but its return address and its key: the terms a reused one must match. */
-  const checkoutInputOf = (entity: BillingEntity, options: ServerCheckoutOptions, terms: { productId: string, product: NonNullable<CatalogProduct>, customerId: string | null, discountCode: string | undefined, trialDays: number | undefined, openedBy: string | undefined }): Omit<CheckoutInput, 'successUrl' | 'idempotencyKey'> => ({
+  const checkoutInputOf = (entity: BillingEntity, options: Asked, terms: { productId: string, product: NonNullable<CatalogProduct>, customerId: string | null, discountCode: string | undefined, trialDays: number | undefined, openedBy: string | undefined }): Omit<CheckoutInput, 'successUrl' | 'idempotencyKey'> => ({
     productId: terms.productId,
     kind: terms.product.kind === 'plan' ? 'subscription' : 'one_time',
-    entity: { id: entity.userId, kind: billTo === 'user' ? 'user' : 'workspace', email: options.prefill?.email || entity.email || '' },
+    entity: { id: entity.id, kind: entity.kind, email: options.prefill?.email || entity.email || '' },
     ...(terms.customerId ? { customerId: terms.customerId } : {}),
     ...(options.prefill?.name && capabilities.prefillName ? { name: options.prefill.name } : {}),
     ...(terms.discountCode ? { discountCode: terms.discountCode } : {}),
@@ -385,66 +391,65 @@ export function createCheckoutFunctions(
    * days, kept on the referral as it was claimed. Only for the entity the
    * person pays for (their own, not a workspace someone else owns), and
    * only while the referral waits for their first payment; a discount that
-   * applies to none of the checkout's products, and a trial on a checkout
+   * does not apply to the checkout's product, and a trial on a checkout
    * that sells no plan, are left for another checkout.
    */
-  const referralOffer = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: ServerCheckoutOptions): Promise<{ discount?: KeyedDiscount, trial?: CheckoutTrial } | undefined> => {
+  const referralOffer = async (ctx: RunWriteCtx & { auth?: Auth }, entity: BillingEntity, options: Asked): Promise<{ discount?: KeyedDiscount, trial?: CheckoutTrial } | undefined> => {
     const userId = (await ctx.auth?.getUserIdentity())?.subject
     if (!userId) return undefined
-    const profile = await profileOf(ctx, entity.userId)
-    if (!(profile ? profile.owner?.userId === userId : entity.userId === userId)) return undefined
+    const profile = await profileOf(ctx, entity.id)
+    if (!(profile ? profile.owner?.userId === userId : entity.id === userId)) return undefined
     const offer = await ctx.runQuery(components.backend.referrals.offerFor, { userId })
     if (!offer) return undefined
     if (offer.trialDays !== undefined) {
-      return options.trial === undefined && await sellsPlan(ctx, options) ? { trial: { interval: 'day', count: offer.trialDays } } : undefined
+      return options.trial === undefined && await sellsPlan(ctx, options.productId) ? { trial: { interval: 'day', count: offer.trialDays } } : undefined
     }
     const found = offer.discount === undefined ? undefined : discounts.discountOf(offer.discount)
     if (!found) {
       logBackend('warn', 'referrals.reward_unavailable', 'A referral promised a discount the catalog does not have, so the checkout opened at the regular price.')
       return undefined
     }
-    return options.productIds.some(productId => found.productIds.includes(productId)) ? { discount: found } : undefined
+    return found.productIds.includes(options.productId) ? { discount: found } : undefined
   }
 
   /**
    * One checkout for the caller's billing entity, by one of its billing
    * managers and never an impersonating administrator, every input checked
-   * before the provider is asked: catalog products, the site's own URLs,
-   * no reserved metadata, a trial of at most 30 days, the entity's own
-   * subscription, one discount at most (a catalog one for a product it
-   * applies to). With none named, `checkoutDiscount` may pick one.
-   * `billing.checkout` from server code, and the `createCheckout`
-   * action without the server-only fields.
+   * before the provider is asked: one plan or pack of the catalog, the
+   * site's own URLs, no reserved metadata, a trial of at most 30 days, one
+   * discount at most (a catalog one for a product it applies to). With none
+   * named, `checkoutDiscount` may pick one. `billing.checkout` from server
+   * code, and the `createCheckout` action without the trial.
    */
-  const checkout = async (ctx: RunWriteCtx & { auth?: Auth }, options: ServerCheckoutOptions): Promise<{ url: string }> => {
+  const checkout = async (ctx: RunWriteCtx & { auth?: Auth }, options: CheckoutOptions): Promise<{ url: string }> => {
     const entity = await requireEntity(ctx, BILLING_ACCESS.checkout)
-    const { userId } = entity
+    const { id: userId } = entity
     // Who is asking first, then whether checkout is paused, before anything is checked or asked of the provider.
     await refusePaused(paused, ctx, 'checkout')
     requireLaunched('checkout')
-    requireCatalogProducts(options.productIds, 'productIds')
+    const productId = productOfItem(catalogIds, options)
     requireTrustedUrl(options.origin, 'origin')
     requireTrustedUrl(options.successUrl, 'successUrl')
     requireClientMetadata(options.metadata)
+    requireConsent(options)
     if (options.customerIpAddress !== undefined && !isIpAddress(options.customerIpAddress)) {
       throw backendError('invalid_input', { field: 'customerIpAddress' }, '[nuxt-backend] Billing: `customerIpAddress` is no IP address.')
     }
-    const currency = await requireCurrency(ctx, options.currency, options.productIds)
+    const currency = await requireCurrency(ctx, options.currency, productId)
     const discountCode = requireOneDiscount(options)
-    const named = options.discount === undefined ? undefined : discounts.requireDiscount(options.discount, options.productIds, { client: false })
+    const named = options.discount === undefined ? undefined : discounts.requireDiscount(options.discount, [productId], { client: false })
     // Checked here, before anything reaches the provider.
     trialPayload(options.trial)
     await throttle(ctx, userId, 'checkouts')
-    const { discount: _key, ...checked } = { ...options, currency }
+    const { discount: _key, ...checked } = { ...options, currency, productId }
     // With none named, where the provider takes the catalog's discounts: the person's referral may have promised one, else `checkoutDiscount` picks one.
-    const offers = capabilities.discounts === 'catalog' && !discountCode && !named && !options.discountId
-    const referral = offers ? await referralOffer(ctx, entity, options) : undefined
+    const offers = capabilities.discounts === 'catalog' && !discountCode && !named
+    const referral = offers ? await referralOffer(ctx, entity, checked) : undefined
     const offered = referral?.trial ? { ...checked, trial: referral.trial } : checked
     const picked = offers && !referral?.discount ? await pickedDiscount(ctx, entity, offered) : undefined
     const opened = await offeredCheckout(ctx, entity, offered, discountCode, named ?? referral?.discount ?? picked, !named)
     // The billing manager who opened it acted; paying for it records the order.
-    const productId = options.productIds[0]
-    if (productId) await recordEvent(ctx, userId, { type: 'billing.checkout_started', data: { productId } })
+    await recordEvent(ctx, userId, { type: 'billing.checkout_started', data: { productId } })
     return opened
   }
 
@@ -453,11 +458,9 @@ export function createCheckoutFunctions(
    * interval, or a credit pack by its key. The server finds the provider's
    * product. It takes the buyer's name and email to prefill, a discount
    * code, a public promotion of the catalog by key and campaign
-   * attribution, every one checked by {@link checkout}. The trial, a
-   * discount by id and a promotion without a code are the server's: a
-   * client that sends them is refused with the field named, so an older
-   * client fails clearly instead of silently getting the product's
-   * defaults. A second call for the same item gets the open checkout back.
+   * attribution, every one checked by {@link checkout}. The trial and a
+   * promotion without a code are the server's: a client that sends one is
+   * refused. A second call for the same item gets the open checkout back.
    */
   const createCheckout = fn.action('createCheckout', {
     policy: { access: 'user', entity: 'manage', sensitive: true },
@@ -467,7 +470,6 @@ export function createCheckoutFunctions(
       pack: v.optional(v.string()),
       origin: v.string(),
       successUrl: v.string(),
-      subscriptionId: v.optional(v.string()),
       metadata: v.optional(v.record(v.string(), v.string())),
       locale: v.optional(v.string()),
       currency: v.optional(v.string()),
@@ -480,6 +482,7 @@ export function createCheckoutFunctions(
       discountCode: v.optional(v.string()),
       discount: v.optional(v.string()),
       emailOptOut: v.optional(v.boolean()),
+      digitalConsent: v.optional(v.boolean()),
       utm: v.optional(v.object({
         source: v.optional(v.string()),
         medium: v.optional(v.string()),
@@ -487,26 +490,16 @@ export function createCheckoutFunctions(
         term: v.optional(v.string()),
         content: v.optional(v.string()),
       })),
-      // Refused: the server's to choose (see SERVER_ONLY).
-      trialInterval: v.optional(v.union(v.string(), v.null())),
-      trialIntervalCount: v.optional(v.union(v.number(), v.null())),
-      discountId: v.optional(v.string()),
     },
     returns: v.object({ url: v.string() }),
-    handler: async (ctx, { trialInterval, trialIntervalCount, discountId, plan, interval, pack, ...sent }) => {
+    handler: async (ctx, options) => {
       // Who is asking comes first: a signed-out caller is `unauthenticated`,
       // and a member who manages no billing `forbidden`, whatever it sent.
       await requireEntity(ctx, BILLING_ACCESS.checkout)
-      const refused = Object.entries({ trialInterval, trialIntervalCount, discountId }).find(([, value]) => value != null)
-      if (refused) {
-        const field = refused[0] as keyof typeof SERVER_ONLY
-        throw backendError('invalid_input', { field }, `[nuxt-backend] createCheckout: \`${field}\` is refused from a client — ${SERVER_ONLY[field]}.`)
-      }
-      const options = { ...sent, productIds: [productOfItem(catalogIds, { plan, interval, pack })] }
       // A client names only a public promotion: one with a code, which anyone may type anyway.
       if (options.discount !== undefined) {
         requireCatalogDiscounts()
-        discounts.requireDiscount(options.discount, options.productIds, { client: true })
+        discounts.requireDiscount(options.discount, [productOfItem(catalogIds, options)], { client: true })
       }
       return checkout(ctx, options)
     },

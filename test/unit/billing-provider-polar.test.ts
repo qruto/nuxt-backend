@@ -6,7 +6,7 @@ import { hmacSha256Base64 } from '../../src/convex/billing/providers/http'
 import { createPolarProvider, POLAR_READ_EVENTS } from '../../src/convex/billing/providers/polar'
 import { polarWebhookKey, verifyPolarSignature } from '../../src/convex/billing/providers/polar/webhook'
 import { ProviderAnswerError } from '../../src/convex/billing/providers/types'
-import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
+import type { ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
 import type { DeliveryStamp, EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
@@ -78,7 +78,7 @@ function subscriptionData(state: ProviderSubscription): Json {
 }
 
 /** A recorded order with other facts. */
-function orderData(order: Order): Json {
+function orderData(order: ProviderOrder): Json {
   const data = base.order.data
   const item = (data.items as Json[])[0]!
   return {
@@ -93,6 +93,7 @@ function orderData(order: Order): Json {
     paid: true,
     total_amount: order.amount,
     tax_amount: order.taxAmount,
+    invoice_number: order.invoiceNumber,
     net_amount: order.amount - (order.taxAmount ?? 0),
     refundable_amount: order.amount - (order.taxAmount ?? 0),
     refundable_tax_amount: order.taxAmount ?? 0,
@@ -190,7 +191,7 @@ const events: EventCase[] = [
   { name: 'subscription.paused', recorded: false, body: built('subscription.paused', { status: 'paused', resumesAt: Date.UTC(2027, 1, 1) }), expect: [{ type: 'subscription.updated', subscription: { status: 'paused', resumesAt: Date.UTC(2027, 1, 1) } }] },
   { name: 'subscription.resumed', recorded: false, body: built('subscription.resumed', {}), expect: [{ type: 'subscription.updated', providerType: 'subscription.resumed', subscription: { status: 'active', resumesAt: null } }] },
   // A plan change's charge: 10.00 and 2.00 of tax, for the period its item names.
-  { name: 'order.paid', recorded: true, body: asRecorded(pick(paid, 'order.paid')), expect: [{ type: 'order.paid', providerType: 'order.paid', version: 1796503455036, order: { id: expect.stringMatching(/^e75f71ad-/), entityId: ENTITY, subscriptionId: expect.stringMatching(/^b60e5363-/), checkoutId: expect.stringMatching(/^ecfe1b56-/), reason: 'subscription_update', amount: 1200, taxAmount: 200, currency: 'eur', periodStart: 1796503453657, periodEnd: 1799181853657, paidAt: 1796503454558, updatedAt: 1796503455036, metadata: { openedBy: 'm9794rhcebvek32rak63szxvfs8k8qmg' } } }] },
+  { name: 'order.paid', recorded: true, body: asRecorded(pick(paid, 'order.paid')), expect: [{ type: 'order.paid', providerType: 'order.paid', version: 1796503455036, order: { id: expect.stringMatching(/^e75f71ad-/), entityId: ENTITY, subscriptionId: expect.stringMatching(/^b60e5363-/), checkoutId: expect.stringMatching(/^ecfe1b56-/), reason: 'subscription_update', amount: 1200, taxAmount: 200, currency: 'eur', invoiceNumber: 'QRUTO-XJXPLBPJES-0001', periodStart: 1796503453657, periodEnd: 1799181853657, paidAt: 1796503454558, updatedAt: 1796503455036, metadata: { openedBy: 'm9794rhcebvek32rak63szxvfs8k8qmg' } } }] },
   // A one-time purchase, updated after it was paid: the same order, a later version, no period. Its facts, and no news.
   { name: 'order.updated', recorded: true, body: asRecorded(purchase.findLast(event => event.type === 'order.updated')!), expect: [{ type: 'order.paid', providerType: 'order.updated', history: true, version: 1793189655492, order: { id: expect.stringMatching(/^c698f2f4-/), reason: 'purchase', amount: 1100, taxAmount: 176, currency: 'usd', subscriptionId: null, periodStart: null, periodEnd: null, checkoutId: expect.stringMatching(/^38dfa5c7-/), paidAt: 1793189650054, updatedAt: 1793189655492 } }] },
   { name: 'order.refunded', recorded: false, body: ({ at }) => envelope('order.refunded', { ...orderData(orderState()), status: 'refunded', refunded_amount: 1000, refunded_tax_amount: 200 }, at, base.order), expect: [{ type: 'order.paid', providerType: 'order.refunded', history: true, order: { id: 'ord_1', amount: 1200 } }] },

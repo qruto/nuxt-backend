@@ -10,7 +10,7 @@ import type { SyncLogEntry } from './provider'
 // `webhooks.find`, and made or brought in line through `webhooks.ensure`.
 // A dry run (and so `billing check`) reads it and writes nothing.
 
-/** The events the billing pipeline reads, by provider: what its endpoint is subscribed to. Creem's endpoint is made in its dashboard. */
+/** The events the billing pipeline reads, by provider: what its endpoint is subscribed to. Creem's endpoint is the merchant's to make. */
 const WEBHOOK_EVENTS: Readonly<Partial<Record<BillingProviderName, readonly string[]>>> = {
   polar: BILLING_WEBHOOK_PROVISION_EVENTS,
   stripe: STRIPE_WEBHOOK_EVENTS,
@@ -64,14 +64,14 @@ async function createEndpoint(webhooks: Webhooks, events: readonly string[], { u
  * The endpoint at `url`: read, then created, or turned back on and
  * subscribed to the events it misses, through the adapter. An endpoint the
  * provider holds as the sync wants it is not written, unless only a write
- * reveals its secret (Dodo). One entry goes in the log. On Creem, which
- * makes endpoints in its dashboard only, the entry says so.
+ * reveals its secret (Dodo). One entry goes in the log. Creem's API makes
+ * endpoints too, but its adapter does not yet: the entry says what to do.
  */
 export async function syncWebhookEndpoint(client: BillingProvider, provider: BillingProviderName, options: WebhookStepOptions, log: SyncLogEntry[]): Promise<ProvisionedWebhook | undefined> {
   const { url, dryRun } = options
   const events = WEBHOOK_EVENTS[provider]
   if (!client.webhooks || !events) {
-    log.push({ action: 'warn', kind: 'webhook', key: url, note: `${provider} makes webhook endpoints in its dashboard only: add ${url} there, and put its secret in BILLING_WEBHOOK_SECRET` })
+    log.push({ action: 'warn', kind: 'webhook', key: url, note: `the sync does not make ${provider}'s webhook endpoint: add ${url} in its dashboard, and put its secret in BILLING_WEBHOOK_SECRET` })
     return undefined
   }
   const found = await client.webhooks.find(url)

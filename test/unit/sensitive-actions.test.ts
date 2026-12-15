@@ -40,6 +40,7 @@ const UNLIMITED: Record<string, string> = {
   cancelAccountDeletion: 'The emailed link holds 256 random bits, kept as a hash, and undoes its one deletion: a guess writes nothing. A limit could keep a person from saving their account.',
   confirmEmailTopic: 'The emailed link is signed under the auth secret, and confirms the one topic it names: a forged one reads and writes nothing.',
   getSandboxInbox: 'Answers nothing on production, nor where EMAIL_DEV_INBOX is not set: it writes nothing, and its reads of the provider are cached whatever address is asked for.',
+  leaveRoom: 'The session token is the authorization: random bits a heartbeat handed one tab, which takes that tab alone out of its room. Leaving is a way out, sent as a page closes.',
   leaveWaitlist: 'The status link is signed under the auth secret, and takes out its one entry once: a forged or used one writes nothing. Leaving is a way out.',
   unsubscribeByLink: 'The emailed link is signed under the auth secret, and only takes mail away: a forged one reads and writes nothing. A limiter could keep mail coming that a person refused: the component alone counts, and only what the links of one contact change (20 a minute).',
 }

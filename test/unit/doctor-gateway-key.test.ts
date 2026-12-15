@@ -468,7 +468,7 @@ describe('doctor\'s moderation providers', () => {
 
   it('warns for each key a named provider lacks on the deployment, and status counts those alone', async () => {
     deployed.names = 'AUTH_SECRET\nSITE_URL\nKNOWN_ABUSE_KEY\n'
-    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ images: [azureContentSafety({ region: 'francecentral' })], knownAbuse: arachnidShield() }`) })
+    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' }, knownAbuse: { provider: 'arachnid-shield' } }`) })
     const findings = await runDoctorChecks(rootDir, { prod: false, only: ['ai'] })
     const keyFinding = (name: string) => findings.find(found => found.id === `deployment-${name.toLowerCase().replaceAll('_', '-')}`)!
     for (const name of ['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY']) {
@@ -486,15 +486,15 @@ describe('doctor\'s moderation providers', () => {
 
   it('warns when the backend checks images with no known-abuse match', async () => {
     deployed.names = 'AUTH_SECRET\nSITE_URL\nCONTENT_SAFETY_ENDPOINT\nCONTENT_SAFETY_KEY\n'
-    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ images: [azureContentSafety({ region: 'francecentral' })] }`) })
-    expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('no known-abuse match'), fixHint: expect.stringContaining('arachnidShield()') })
+    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' } }`) })
+    expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('no known-abuse match'), fixHint: expect.stringContaining('arachnid-shield') })
   })
 
   it('warns when an app that pins its processing to the EU checks images outside it', async () => {
     deployed.names = 'AUTH_SECRET\nSITE_URL\nCONTENT_SAFETY_ENDPOINT\nCONTENT_SAFETY_KEY\nKNOWN_ABUSE_KEY\n'
-    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ images: [azureContentSafety({ region: 'eastus' })], knownAbuse: arachnidShield() }`, `, inferenceRegion: 'eu'`) })
+    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'eastus' }, knownAbuse: { provider: 'arachnid-shield' } }`, `, inferenceRegion: 'eu'`) })
     expect(await providersFinding()).toMatchObject({ status: 'warn', message: expect.stringContaining('\'eastus\', which is no EU region') })
-    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ images: [azureContentSafety({ region: 'francecentral' })], knownAbuse: arachnidShield() }`, `, inferenceRegion: 'eu'`) })
+    app({ deployment: 'dev:happy-otter-123', backend: withProviders(`{ contentSafety: { provider: 'azure', region: 'francecentral' }, knownAbuse: { provider: 'arachnid-shield' } }`, `, inferenceRegion: 'eu'`) })
     expect((await providersFinding()).status).toBe('pass')
   })
 })

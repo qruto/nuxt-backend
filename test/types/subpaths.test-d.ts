@@ -18,8 +18,9 @@ import type { Audit } from '#hub/audit'
 import type { Notifications } from '#hub/notifications'
 import type { Storage } from '#hub/storage'
 import type * as packagedApi from 'nuxt-backend/api'
+import { createRetention } from '../../src/convex/core/retention'
 import { createFunctions, normalizeEmail, randomToken, type RetentionResult, sha256Hex } from '#hub/functions'
-import { defineRetention, scheduleRetention, DEFAULT_LIMITS, MINUTE, checkIn, MONITORING_TAGS, reportError, withReporting } from 'nuxt-backend/server'
+import { DEFAULT_LIMITS, MINUTE, checkIn, MONITORING_TAGS, reportError, withReporting } from 'nuxt-backend/server'
 import { RECENT_SIGN_IN_TTL, SENSITIVE_ACTIONS } from 'nuxt-backend/auth'
 import { env, forwardEnv, type Stage, stage } from 'nuxt-backend/app'
 import { BILLING_EVENTS, type BillingEntity, defineCatalog } from 'nuxt-backend/billing'
@@ -31,8 +32,8 @@ import type { NotifyOptions } from '../../src/convex/email/notifications/rules'
 import { setupEmail } from '#hub/email'
 import { setupPresence } from '#hub/presence'
 import { setupRateLimiter } from '#hub/rate-limit'
-import { defineSearch, search, defineEmailSequence } from 'nuxt-backend/data'
-import { setupWorkflows } from '#hub/workflows'
+import { search } from 'nuxt-backend/data'
+import { defineEmailSequence, setupWorkflows } from '#hub/workflows'
 import { type AuditPage, BACKEND_EVENTS, vBackendEvent } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
 import { ACCESS_PHASES, type AccessPhase } from 'nuxt-backend/access'
@@ -204,11 +205,9 @@ describe('integrations', () => {
   })
 
   test('presence, internal since 0.7', () => {
-    // The three functions backend/presence.ts exports, and the component's own client.
-    expectTypeOf(setupPresence).returns.toHaveProperty('heartbeat')
-    expectTypeOf(setupPresence).returns.toHaveProperty('list')
-    expectTypeOf(setupPresence).returns.toHaveProperty('disconnect')
-    expectTypeOf(setupPresence).returns.toHaveProperty('presence')
+    // The three functions nuxt-backend/api exports, and the component's own client.
+    expectTypeOf<keyof ReturnType<typeof setupPresence>['api']>().toEqualTypeOf<'listRoomMembers' | 'sendHeartbeat' | 'leaveRoom'>()
+    expectTypeOf(setupPresence).returns.toHaveProperty('removeRoomUser')
   })
 
   test('rate-limit, internal since 0.7', () => {
@@ -223,7 +222,7 @@ describe('integrations', () => {
   })
 
   test('nuxt-backend/data', () => {
-    expectTypeOf(defineSearch).toBeFunction()
+    expectTypeOf<Backend['search']['define']>().toBeFunction()
     expectTypeOf(search).toBeFunction()
   })
 
@@ -363,7 +362,8 @@ describe('integrations', () => {
     })
     type DM = DataModelFromSchemaDefinition<typeof _schema>
     const internalMutation = internalMutationGeneric as MutationBuilder<DM, 'internal'>
-    const rule = defineRetention(internalMutation, {
+    const retention = createRetention(internalMutation)
+    const rule = retention.define({
       fn: 'retention:pruneDrafts',
       table: 'strips',
       index: 'by_status_and_updatedAt',
@@ -379,20 +379,20 @@ describe('integrations', () => {
     expectTypeOf<RetentionResult>().toEqualTypeOf<{ deleted: number, more: boolean }>()
     // A builder wrapped with custom context (the trigger-wrapped one an aggregate needs) is a builder all the same.
     const wrapped = customMutation(internalMutation, customCtx(() => ({})))
-    defineRetention(wrapped, { fn: 'retention:a', table: 'todos', index: 'by_creation_time', ttl: 0 })
+    createRetention<DM>(wrapped).define({ fn: 'retention:a', table: 'todos', index: 'by_creation_time', ttl: 0 })
     // @ts-expect-error -- not a table of this app
-    defineRetention(internalMutation, { fn: 'retention:b', table: 'comments', index: 'by_creation_time', ttl: 0 })
+    retention.define({ fn: 'retention:b', table: 'comments', index: 'by_creation_time', ttl: 0 })
     // @ts-expect-error -- not an index of this table
-    defineRetention(internalMutation, { fn: 'retention:c', table: 'todos', index: 'by_status_and_updatedAt', ttl: 0 })
+    retention.define({ fn: 'retention:c', table: 'todos', index: 'by_status_and_updatedAt', ttl: 0 })
     // @ts-expect-error -- not a field of the index
-    defineRetention(internalMutation, { fn: 'retention:d', table: 'strips', index: 'by_status_and_updatedAt', match: { photoId: 'x' }, ttl: 0 })
+    retention.define({ fn: 'retention:d', table: 'strips', index: 'by_status_and_updatedAt', match: { photoId: 'x' }, ttl: 0 })
     // @ts-expect-error -- the age is required
-    defineRetention(internalMutation, { fn: 'retention:e', table: 'todos', index: 'by_creation_time' })
-    // A rule's schedule is a cron expression or an interval; scheduleRetention starts the scheduled ones from crons.ts.
-    const nightly = defineRetention(internalMutation, { fn: 'retention:f', table: 'todos', index: 'by_creation_time', ttl: 0, schedule: { cron: '10 3 * * *' } })
+    retention.define({ fn: 'retention:e', table: 'todos', index: 'by_creation_time' })
+    // A rule's schedule is a cron expression or an interval; `schedule` starts the scheduled ones from crons.ts.
+    const nightly = retention.define({ fn: 'retention:f', table: 'todos', index: 'by_creation_time', ttl: 0, schedule: { cron: '10 3 * * *' } })
     // @ts-expect-error -- a schedule is one of cron or every
-    defineRetention(internalMutation, { fn: 'retention:g', table: 'todos', index: 'by_creation_time', ttl: 0, schedule: { cron: '0 3 * * *', every: { hours: 1 } } })
-    expectTypeOf(scheduleRetention(cronJobs(), { nightly })).toEqualTypeOf<string[]>()
+    retention.define({ fn: 'retention:g', table: 'todos', index: 'by_creation_time', ttl: 0, schedule: { cron: '0 3 * * *', every: { hours: 1 } } })
+    expectTypeOf(retention.schedule(cronJobs(), { nightly })).toEqualTypeOf<string[]>()
     expectTypeOf(randomToken()).toBeString()
     expectTypeOf(sha256Hex('x')).toEqualTypeOf<Promise<string>>()
     expectTypeOf(normalizeEmail('A@b.c')).toBeString()

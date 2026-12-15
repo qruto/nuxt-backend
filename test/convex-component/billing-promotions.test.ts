@@ -86,7 +86,7 @@ const testApp = backendTest(defineSchema({}), {
     const { billing } = await registrationBackend<{ billing: Billing }>()
     const urls = { origin: SITE, successUrl: `${SITE}/billing` }
     return {
-      founderCheckout: actionGeneric({ args: { productId: v.string() }, handler: (ctx, { productId }) => billing.checkout(ctx, { productIds: [productId], ...urls, discount: 'founder' }) }),
+      founderCheckout: actionGeneric({ args: { plan: v.string() }, handler: (ctx, { plan }) => billing.checkout(ctx, { plan, ...urls, discount: 'founder' }) }),
       apply: internalActionGeneric({
         args: { entityId: v.string(), discount: v.union(v.string(), v.null()) },
         handler: async (ctx, args) => (await billing.applyDiscount(ctx, args)).id,
@@ -203,7 +203,7 @@ describe('promotions at checkout, on the fake provider', () => {
 
   test('server code applies a discount only it may name, locked on: the customer can\'t swap it for a code', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(fn<'action'>('promotions:founderCheckout'), { productId: ids.products.team! })
+    const { url } = await ada.action(fn<'action'>('promotions:founderCheckout'), { plan: 'team' })
     expect(checkoutAt(url)).toMatchObject({ discountId: ids.discounts!.founder!.id, allowDiscountCodes: false })
   })
 })

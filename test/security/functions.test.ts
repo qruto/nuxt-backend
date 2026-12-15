@@ -54,6 +54,7 @@ const SPENDS_NO_WRITE: Record<string, string> = {
   'backend:revokeShareLink': 'a way out: takes a shared link back',
   'backend:cancelSubscription': 'a way out: ends the plan',
   'backend:withdraw': 'a way out: the EU withdrawal right',
+  'backend:sendHeartbeat': 'beats every few seconds while a room is open',
   'backend:reportContent': 'spends its own `report`, ten an hour, far under `write`',
   'ai:transform': 'a metered AI call: spends the meter\'s own limit',
 }

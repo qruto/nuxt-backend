@@ -7,5 +7,5 @@ export default defineSchema({
     body: v.string(),
     authorId: v.string(),
     workspaceId: v.optional(v.string()),
-  }).index('by_author', ['authorId']),
+  }).index('by_author', ['authorId']).searchIndex('search_body', { searchField: 'body' }),
 })

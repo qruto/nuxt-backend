@@ -9,7 +9,7 @@ import type { UseTwoFactorReturn } from './auth/composables/use-two-factor'
 import type { UseAppShellReturn } from './shell/composables/use-app-shell'
 import type { UseAdminDirectoryReturn } from './auth/composables/use-admin-directory'
 import type { AuditEntry } from './events/composables/use-audit-log'
-import type { UseBillingReturn, BillingOrder, UsageEvent } from './billing/composables/use-billing'
+import type { UseBillingReturn, Order, UsageEvent } from './billing/composables/use-billing'
 import type { UseCreditsReturn } from './billing/composables/use-credits'
 import type { UseCancelFlowReturn } from './billing/components/cancel-flow'
 import type { SignInAlertsState } from './auth/components/account/security-alerts'
@@ -191,7 +191,7 @@ export interface AcceptInvitationActionsProps {
 /** `BillingHistoryOrder`. */
 export interface BillingHistoryOrderProps {
   /** One past charge. */
-  order: BillingOrder
+  order: Order
 }
 /** `UsageHistoryEvent`. */
 export interface UsageHistoryEventProps {

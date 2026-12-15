@@ -3,23 +3,22 @@ import type { CancellationReason, ClientProrationBehavior, UpdatedSubscription, 
 import type { CatalogInterval } from '../catalog.js'
 import type { BillingLaunch } from '../launch.js'
 import type { RecordBillingEvent } from '../activity.js'
+import type { Refund } from '../providers/records.js'
 import type { CancelFlow, CancelOutcome, AdminBilling, Withdrawal } from './lifecycle.js'
 import type { RevenueInterval, AdminRevenue } from './revenue.js'
 import type {
   ApplyDiscountOptions,
   BillingDiscounts,
-  BillingOrder,
   BillingPage,
   CancelSubscriptionOptions,
+  ChangePlanOptions,
   CheckoutOptions,
   FeatureCheckOptions,
+  Order,
   OrdersOptions,
   PauseSubscriptionOptions,
   RefundOrderOptions,
-  RefundRecord,
-  ServerCheckoutOptions,
   SubscriptionTarget,
-  UpdateSubscriptionOptions,
   UsageEvent,
   UsageOptions,
 } from './options.js'
@@ -86,7 +85,7 @@ export interface BillingDomain {
     getBilling: RegisteredQuery<'public', Record<string, never>, Promise<Billing | null>>
     getPricing: RegisteredQuery<'public', { currency?: string, discount?: string }, Promise<Pricing>>
     createGiftCheckout: ReturnType<typeof actionGeneric>
-    createCheckout: RegisteredAction<'public', CheckoutOptions, Promise<{ url: string }>>
+    createCheckout: RegisteredAction<'public', Omit<CheckoutOptions, 'trial'>, Promise<{ url: string }>>
     createPortal: RegisteredAction<'public', { returnUrl?: string }, Promise<{ url: string }>>
     // Then the feature-gating and credit-balance queries,
     // `syncEntitlements` to refresh the cache after checkout or a top-up,
@@ -203,29 +202,26 @@ export interface BillingDomain {
    */
   getCustomerState: (ctx: RunQueryCtx, args: { userId: string }) => Promise<Entitlements>
   /**
-   * A checkout for the caller's billing entity, from server code — the
-   * `createCheckout` checks, plus what only the server chooses: a
-   * `trial` of at most 30 days (or `false` to remove the product's own), a
-   * `discount` of the catalog by key (one without a code included) and a
-   * `discountId`. Call it from your own action, after deciding the caller
-   * qualifies. A discount the provider no longer redeems is refused as
-   * `invalid_input` (`discount`): check out again without it to sell at the
-   * regular price.
+   * A checkout for the caller's billing entity, from server code: a plan or
+   * a pack by its catalog key, with the checks of `createCheckout`, plus
+   * what only the server chooses: a `trial` of at most 30 days (or `false`
+   * to remove the product's own) and a `discount` of the catalog without a
+   * code. Call it from your own action, after deciding the caller qualifies.
    *
    * @example
    * ```ts
-   * // A 30-day trial for people who came through a partner. The product is
-   * // still checked against the catalog, and the URLs against the site.
+   * // A 30-day trial for people who came through a partner. The URLs are
+   * // still checked against the site.
    * export const partnerCheckout = user.action({
-   *   args: { productId: v.string(), origin: v.string(), successUrl: v.string() },
-   *   handler: async (ctx, { productId, ...urls }) => {
+   *   args: { origin: v.string(), successUrl: v.string() },
+   *   handler: async (ctx, urls) => {
    *     if (!(await cameThroughPartner(ctx))) throw backendError('forbidden', { reason: 'permission' })
-   *     return backend.billing.checkout(ctx, { productIds: [productId], ...urls, trial: { interval: 'day', count: 30 } })
+   *     return backend.billing.checkout(ctx, { plan: 'pro', ...urls, trial: { interval: 'day', count: 30 } })
    *   },
    * })
    * ```
    */
-  checkout: (ctx: RunWriteCtx & { auth?: Auth }, options: ServerCheckoutOptions) => Promise<{ url: string }>
+  checkout: (ctx: RunWriteCtx & { auth?: Auth }, options: CheckoutOptions) => Promise<{ url: string }>
   /**
    * A customer-portal session for the caller's billing entity, from server
    * code — what `createPortal` returns. With workspaces the
@@ -575,15 +571,16 @@ export interface BillingDomain {
    */
   applyDiscount: (ctx: RunWriteCtx, options: ApplyDiscountOptions) => Promise<UpdatedSubscription>
   /**
-   * Switch a subscription to another product (upgrade / downgrade), optionally
+   * Switch a subscription to another plan of the catalog, optionally
    * choosing how the mid-period difference is settled. A switch from a
    * yearly price to a monthly one is scheduled for the paid year's end
    * (`next_period`) whatever `proration` says: the yearly price granted the
    * year's credits up front, so an immediate switch would refund most of the
    * year while those credits stay spent. Call from an **action**; the
-   * ready-made `updateSubscription` function does it for the caller.
+   * packaged `changePlan` function does it for the caller, with the
+   * prorations a client may pick.
    */
-  updateSubscription: (ctx: RunWriteCtx & { auth?: Auth }, options?: UpdateSubscriptionOptions) => Promise<UpdatedSubscription>
+  changePlan: (ctx: RunWriteCtx & { auth?: Auth }, options: ChangePlanOptions) => Promise<UpdatedSubscription>
   /**
    * Cancel a subscription — at period end by default, immediately with
    * `atPeriodEnd: false`. The reason and comment are the customer's own words
@@ -624,7 +621,7 @@ export interface BillingDomain {
    * to nothing) is left out, while the provider's pages and `pagination`
    * still count it, so a page may list fewer than `limit`.
    */
-  getOrders: (ctx: RunWriteCtx & { auth?: Auth }, options?: OrdersOptions) => Promise<BillingPage<BillingOrder> | null>
+  getOrders: (ctx: RunWriteCtx & { auth?: Auth }, options?: OrdersOptions) => Promise<BillingPage<Order> | null>
   /**
    * A URL to one of the entity's own invoices. `null` when no access token is
    * configured, and `null` while the provider is still generating the PDF (the
@@ -646,5 +643,5 @@ export interface BillingDomain {
    * Credits are **not** reversed here: the refund's delivery, through the
    * billing pipeline, records it and takes the order's credits back.
    */
-  refundOrder: (ctx: RunWriteCtx & { auth?: Auth }, options: RefundOrderOptions) => Promise<RefundRecord>
+  refundOrder: (ctx: RunWriteCtx & { auth?: Auth }, options: RefundOrderOptions) => Promise<Refund>
 }

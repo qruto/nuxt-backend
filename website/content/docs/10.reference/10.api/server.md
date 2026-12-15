@@ -12,7 +12,7 @@ navigation:
 
 ## Interfaces
 
-### FunctionUser
+### User
 
 The signed-in user, as read from identity claims.
 
@@ -33,7 +33,7 @@ The signed-in user, as read from identity claims.
 
 ***
 
-### AuthorizationWorkspace
+### Workspace
 
 A workspace the caller belongs to, as the `member` builder injects it as `ctx.workspace`.
 
@@ -45,21 +45,6 @@ A workspace the caller belongs to, as the `member` builder injects it as `ctx.wo
 | <a id="slug"></a> `slug` | `string` | - |
 | <a id="name-1"></a> `name` | `string` | - |
 | <a id="role-1"></a> `role` | `string` | The caller's role *within the workspace* (owner/admin/member or custom). |
-
-***
-
-### FunctionWorkspace
-
-The workspace context the `member` builder injects as `ctx.workspace`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - |
-| <a id="slug-1"></a> `slug` | `string` | - |
-| <a id="name-2"></a> `name` | `string` | - |
-| <a id="role-2"></a> `role` | `string` | The caller's role within the workspace: `owner`, `admin` or `member`. |
 
 ***
 
@@ -109,7 +94,7 @@ A check-in's status, and what keeps its monitor in step with the code.
 
 ### RetentionOptions
 
-The options of [defineRetention](#defineretention).
+The options of `backend.retention.define`.
 
 #### Type Parameters
 
@@ -130,7 +115,7 @@ The options of [defineRetention](#defineretention).
 | <a id="ttl"></a> `ttl` | `number` | How old a row may get, in milliseconds, on the index's time field. `0` deletes a row once that time has passed, for an `expiresAt` field. |
 | <a id="batch"></a> `batch?` | `number` | Rows per transaction. Lower it for large rows or a heavy `onDelete`. Defaults to 100. |
 | <a id="ondelete"></a> `onDelete?` | (`ctx`, `row`) => `void` \| `Promise`\<`void`\> | Runs before each row is deleted, in the same transaction. |
-| <a id="schedule-1"></a> `schedule?` | [`CronSchedule`](#cronschedule) | When the rule runs: `every` an interval, or on a `cron` expression (five fields, UTC). `scheduleRetention(crons, rules)` in `backend/crons.ts` starts every rule that has one. Without it, start the rule from a cron of your own. |
+| <a id="schedule-1"></a> `schedule?` | [`CronSchedule`](#cronschedule) | When the rule runs: `every` an interval, or on a `cron` expression (five fields, UTC). `backend.retention.schedule(crons, rules)` in `backend/crons.ts` starts every rule that has one. Without it, start the rule from a cron of your own. |
 
 ***
 
@@ -196,6 +181,7 @@ dependencies the package now hands over itself.
 | <a id="billing"></a> `billing?` | [`BillingOptions`](/docs/reference/api/billing#billingoptions) | Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. | - |
 | <a id="ai"></a> `ai?` | [`AiOptions`](/docs/reference/api/ai#aioptions) | AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. | - |
 | <a id="referrals"></a> `referrals?` | [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions) | Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. | - |
+| <a id="presence"></a> `presence?` | [`PresenceOptions`](/docs/reference/api/data#presenceoptions) | Who is here. Optional, and needs `@convex-dev/presence` installed and mounted: without the key, the presence functions answer `unavailable`. | - |
 | <a id="builders"></a> `builders?` | `BackendBuilders` | Only query, mutation and action builders of your own. | - |
 | <a id="routes"></a> `routes?` | `BackendRoutes` | Where the provider webhooks and the AI stream mount, when not at their defaults (`/billing/events`, `/email/events`, `/ai/stream`). Point the provider dashboards at the paths you set. | - |
 
@@ -215,6 +201,8 @@ built, and every member of it reads as a function that throws
 | <a id="functions"></a> `functions` | `BackendFunctions` | The app's own function builders: `user`, `member`, `admin`. |
 | <a id="limits-1"></a> `limits` | `RateLimiter`\<\{ `emailOtp`: \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `5`; \}; `emailOtpGlobal`: \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \}; `emailOtpAttempt`: \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \}; `emailChange`: \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `5`; \}; `billingSync`: \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \}; `ai`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \}; `aiBudget`: \{ `kind`: `"fixed window"`; `rate`: `10000`; `period`: `number`; \}; `aiGlobal`: \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \}; `admin`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \}; `invitation`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \}; `invitationGlobal`: \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \}; `workspaceCreate`: \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \}; `accountDelete`: \{ `kind`: `"token bucket"`; `rate`: `3`; `period`: `number`; `capacity`: `3`; \}; `passkeySignIn`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `30`; \}; `passkeySignInGlobal`: \{ `kind`: `"fixed window"`; `rate`: `3000`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \}; `signUpOtpGlobal`: \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \}; `inviteCheck`: \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \}; `inviteCheckGlobal`: \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \}; `waitlistJoin`: \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `3`; \}; `waitlistJoinGlobal`: \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \}; `contact`: \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `3`; \}; `contactGlobal`: \{ `kind`: `"fixed window"`; `rate`: `500`; `period`: `number`; \}; `inboundMail`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \}; `inboundMailGlobal`: \{ `kind`: `"fixed window"`; `rate`: `3000`; `period`: `number`; \}; `report`: \{ `kind`: `"fixed window"`; `rate`: `10`; `period`: `number`; \}; `reportGlobal`: \{ `kind`: `"fixed window"`; `rate`: `500`; `period`: `number`; \}; `write`: \{ `kind`: `"token bucket"`; `rate`: `120`; `period`: `number`; `capacity`: `60`; \}; `upload`: \{ `kind`: `"token bucket"`; `rate`: `100`; `period`: `number`; `capacity`: `20`; \}; \} & [`LimitsOptions`](#limitsoptions)\> | The one rate limiter: the defaults and your `limits`. |
 | <a id="workflows"></a> `workflows` | `WorkflowManager` | The workflow manager durable work runs on. |
+| <a id="search"></a> `search` | `BackendSearch`\<`GenericDataModel`\> | Search queries over your own tables: `define`. |
+| <a id="retention"></a> `retention` | `BackendRetention`\<`GenericDataModel`\> | Rows of your own tables that age out: `define` a rule, `schedule` them in `backend/crons.ts`. |
 | <a id="auth-1"></a> `auth` | `BackendAuth` | - |
 | <a id="account-1"></a> `account` | `Account` | - |
 | <a id="admin-1"></a> `admin` | `Admin` | - |
@@ -226,8 +214,9 @@ built, and every member of it reads as a function that throws
 | <a id="storage-1"></a> `storage` | `Storage`\<`GenericDataModel`\> | - |
 | <a id="webhooks"></a> `webhooks` | `Webhooks` | - |
 | <a id="billing-1"></a> `billing` | `BillingDomain` | - |
-| <a id="ai-1"></a> `ai` | `Ai` | - |
-| <a id="referrals-1"></a> `referrals` | [`Referrals`](/docs/reference/api/billing#referrals-1) | - |
+| <a id="ai-1"></a> `ai` | `BackendAi` | - |
+| <a id="referrals-1"></a> `referrals` | `ReferralsDomain` | - |
+| <a id="presence-1"></a> `presence` | `BackendPresence` | Who is here: the rooms of `useRoomPresence`, and the presence component's client. |
 
 ## Type Aliases
 
@@ -962,7 +951,7 @@ count per identity and are enforced before the route runs.
 | `aiBudget.kind` | `"fixed window"` | `'fixed window'` | - |
 | `aiBudget.rate` | `10000` | `10_000` | - |
 | `aiBudget.period` | `number` | `DAY` | - |
-| <a id="property-aiglobal"></a> `aiGlobal` | \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \} | - | What the app pays for itself, across the whole deployment — 300 per hour, a fixed window, unkeyed. Every job a signed-out visitor starts (`defineJobQueue({ guest })`) spends one: no credits pay for those, so this window is what bounds the gateway bill a flood of visitors could run up. Over it, a guest job is refused with `rate_limited`. Raise it when a launch legitimately lets more visitors try than that. |
+| <a id="property-aiglobal"></a> `aiGlobal` | \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \} | - | What the app pays for itself, across the whole deployment — 300 per hour, a fixed window, unkeyed. Every job a signed-out visitor starts (`backend.ai.defineQueue({ guest })`) spends one: no credits pay for those, so this window is what bounds the gateway bill a flood of visitors could run up. Over it, a guest job is refused with `rate_limited`. Raise it when a launch legitimately lets more visitors try than that. |
 | `aiGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
 | `aiGlobal.rate` | `300` | `300` | - |
 | `aiGlobal.period` | `number` | `HOUR` | - |
@@ -1169,7 +1158,7 @@ It accepts either:
 A proof for a call that names no subject is bound to the browser that
 asked for it, by the visitor cookie the proof route sets: `jobs.enqueue`
 in the same function puts a signed-out caller's guest job under that
-visitor (`defineJobQueue({ guest })`).
+visitor (`backend.ai.defineQueue({ guest })`).
 
 With neither secret set, the deployment checks nobody and every call
 passes: bot protection is missing (`nuxt-backend doctor --prod` says so).
@@ -1437,137 +1426,6 @@ export const send = internalAction({
     await deliverDigests(ctx)
   }),
 })
-```
-
-***
-
-### defineRetention()
-
-```ts
-function defineRetention<DM, T, I>(internalMutation, options): RegisteredMutation<"internal", RetentionArgs, Promise<RetentionResult>>;
-```
-
-Delete a table's rows once they pass an age, a batch per transaction,
-until none is left. Returns the rule's internal mutation: export it from
-a file in `backend/`, and give it a `schedule` that
-[scheduleRetention](#scheduleretention) starts from `backend/crons.ts` (or start it
-from a cron of your own: `crons.cron(..., internal.retention.pruneDrafts, {})`).
-
-A pass fixes its cutoff when it starts (the current time minus `ttl`), so
-it always ends: each batch reads up to `batch` rows older than the cutoff
-through `index`, runs `onDelete` for each and deletes it, all in one
-transaction, and a batch that leaves rows behind schedules the next one
-through the rule's own `fn`, carrying the same clock. A batch that throws
-rolls back, ends the pass and logs `retention.batch_failed` with the table
-and the row; the next pass retries from the same oldest rows.
-
-Pass the builder your other writes use: when an aggregate counts the table,
-that is the trigger-wrapped `internalMutation`, so a pruned row leaves the
-count too.
-
-The mutation takes an optional `{ now }` (epoch milliseconds) and returns
-`{ deleted, more }`.
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` |
-| <a id="type-parameter-t-1"></a> `T` *extends* `string` |
-| <a id="type-parameter-i-1"></a> `I` *extends* `string` \| `number` \| `symbol` |
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `internalMutation` | `MutationBuilder`\<`DM`, `"internal"`\> |
-| `options` | [`RetentionOptions`](#retentionoptions)\<`DM`, `T`, `I`\> |
-
-#### Returns
-
-`RegisteredMutation`\<`"internal"`, `RetentionArgs`, `Promise`\<`RetentionResult`\>\>
-
-#### Guarantee
-
-A pass ends: its cutoff is fixed when it starts.
-
-#### Guarantee
-
-`onDelete` and the delete of its row are one transaction: both happen or neither does.
-
-#### Guarantee
-
-Rows are read through an index, never scanned, so a batch reads at most `batch + 1` rows.
-
-#### Guarantee
-
-A row whose time field is missing sorts first and is deleted on the first pass.
-
-#### Throws
-
-TypeError when `fn`, `ttl`, `batch`, `index` or `schedule` is malformed, as the module loads.
-
-#### Example
-
-```ts
-// backend/retention.ts
-import { DAY, defineRetention } from 'nuxt-backend/server'
-import { internalMutation } from './_generated/server'
-
-export const pruneDrafts = defineRetention(internalMutation, {
-  fn: 'retention:pruneDrafts',
-  table: 'strips',
-  index: 'by_status_and_updatedAt',
-  match: { status: 'draft' },
-  ttl: 30 * DAY,
-  schedule: { cron: '20 3 * * *' },
-})
-```
-
-***
-
-### scheduleRetention()
-
-```ts
-function scheduleRetention(crons, rules): string[];
-```
-
-Start every retention rule that has a `schedule` from your
-`backend/crons.ts`: one cron each, named after the rule's `fn`. Pass the
-rules' module (`import * as retention from './retention'`) or an object
-of rules; anything else in it, and a rule with no `schedule`, is left out.
-A rule it schedules needs no cron of yours: one under another name is a
-second cron, and the rule runs twice.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `crons` | `Crons` |
-| `rules` | `Record`\<`string`, `unknown`\> |
-
-#### Returns
-
-`string`[]
-
-The `fn` of each rule it scheduled.
-
-#### Guarantee
-
-Each rule runs on its own `schedule`, under its `fn` as the cron's name: renaming a rule renames its cron.
-
-#### Example
-
-```ts
-// backend/crons.ts
-import { cronJobs } from 'convex/server'
-import { scheduleRetention } from 'nuxt-backend/server'
-import * as retention from './retention'
-
-const crons = cronJobs()
-scheduleRetention(crons, retention)
-
-export default crons
 ```
 
 ***

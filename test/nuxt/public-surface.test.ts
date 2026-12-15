@@ -597,17 +597,17 @@ const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
 const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
 
 /**
  * Experimental modules behind a stable import path, tagged on the module:
  * the file, and the name STABILITY.md lists it by. 0.7.0 folded their own
- * paths, `nuxt-backend/monitoring` and `nuxt-backend/presence`, into
- * `nuxt-backend/server` and `nuxt-backend/data`.
+ * paths: `nuxt-backend/monitoring` went into `nuxt-backend/server`, and
+ * `nuxt-backend/presence` into the `presence` key of `defineBackend`.
  */
 const EXPERIMENTAL_MODULES: Record<string, string> = {
   'src/convex/core/monitoring/index.ts': 'reportError',
-  'src/convex/data/presence.ts': 'setupPresence',
+  'src/convex/data/presence.ts': 'defineBackend({ presence })',
 }
 
 /**

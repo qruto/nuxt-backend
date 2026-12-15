@@ -7,8 +7,7 @@ import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { verifyHuman } from 'nuxt-backend/server'
-import { defineJobQueue } from 'nuxt-backend/ai'
-import { setupAi } from '#hub/ai'
+import { defineJobQueue, setupAi } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { BILLING_METERS } from '../../src/convex/billing/context'
 import { setupRateLimiter } from '#hub/rate-limit'
@@ -44,7 +43,7 @@ const billing = {
   requireEntity: async (ctx: { auth: { getUserIdentity: () => Promise<Record<string, unknown> | null> } }) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
-    return { userId: identity.activeOrganizationId as string, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId as string, email: identity.email as string }
   },
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number, externalId: string, hold?: number }) => {
     const result = await ctx.runMutation(backend.billing.debit, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: event.externalId, ...(event.hold ? { hold: event.hold } : {}) })
@@ -126,7 +125,7 @@ const claimGuest = internalMutationGeneric({
 
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
-  './jobs.js': () => Promise.resolve(jobs.api),
+  './jobs.js': () => Promise.resolve(jobs),
   './strips.js': () => Promise.resolve({ preview, render, tryOnce, claimGuest }),
 })
 type App = ReturnType<typeof testApp>

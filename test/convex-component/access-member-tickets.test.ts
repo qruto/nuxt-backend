@@ -11,7 +11,7 @@ import { setupReferrals } from '#hub/referrals'
 import { setupEmail } from '#hub/email'
 import type { AdminAccess, MemberTicket, MemberTicketsOptions } from 'nuxt-backend/access'
 import { setupAccess } from '#hub/access'
-import type { ReferralCode, Referrals, ReferralsView } from '#hub/referrals'
+import type { ReferralCode, Referrals, ReferralsDomain } from '#hub/referrals'
 import { formatAuthSecret } from '../../src/convex/core/secrets'
 import { inviteHash, memberTicketToken } from '../../src/convex/access/tickets'
 
@@ -36,7 +36,7 @@ const program = { on: true }
 const referrals = setupReferrals(components as never, { billing: setupBilling(components as never, { email: setupEmail(components as never), catalog: {} }) })
 
 /** An app whose access runs member tickets, its gate re-exported for the tests. */
-function memberApp(options: Pick<MemberTicketsOptions, 'chain'> = {}, referralProgram: Pick<Referrals, 'claimFor'> | undefined = undefined) {
+function memberApp(options: Pick<MemberTicketsOptions, 'chain'> = {}, referralProgram: Pick<ReferralsDomain, 'claimFor'> | undefined = undefined) {
   const access = setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit, referrals: () => referralProgram })
   const memberTickets = access.memberTickets({ uses: 3, lifetime: 60 * DAY, enabled: () => program.on, ...options })
   const admission = queryGeneric({
@@ -72,7 +72,7 @@ const redeemRef = makeFunctionReference<'mutation', { email: string, code?: stri
 const attachRef = makeFunctionReference<'mutation', { email: string, userId: string }, { ticket: string, label?: string } | null>('access:attach')
 const listActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, { page: Array<{ type: string, data: Record<string, unknown> }> } | null>('audit:listActivity')
 const ensureReferralCode = makeFunctionReference<'mutation', Record<string, never>, ReferralCode>('referrals:ensureReferralCode')
-const getReferrals = makeFunctionReference<'query', Record<string, never>, ReferralsView | null>('referrals:getReferrals')
+const getReferrals = makeFunctionReference<'query', Record<string, never>, Referrals | null>('referrals:getReferrals')
 const claimReferral = makeFunctionReference<'mutation', { code: string }, { claimed: boolean, reason?: string }>('referrals:claimReferral')
 const ticketOf = components.backend.access.ticketOf as unknown as FunctionReference<'query', 'public', { userId: string }, { kind: string, label?: string } | null>
 

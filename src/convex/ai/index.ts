@@ -45,11 +45,10 @@ export { type TokenPriceTable, type TokenUsage, priceTokens } from './pricing.js
 export type { StoreImageOptions } from './provenance/index.js'
 export type { Chat, ChatOptions, ChatMessage, ChatThread } from './chat.js'
 export type { AiEmbeddingModel } from './embeddings.js'
-export type { Knowledge, KnowledgeApi, KnowledgeOptions, KnowledgeDocument, KnowledgePassage } from './knowledge.js'
+export type { Knowledge, KnowledgeOptions, KnowledgeDocument, KnowledgePassage } from './knowledge.js'
 export { setupAi } from './setup.js'
 export type { ModerationOptions, ModerationFlag, ModerationInput, ModerationStatement, Moderation } from './moderation.js'
-export { arachnidShield, azureContentSafety, openaiModeration } from './moderation-providers.js'
-export type { AzureContentSafetyOptions, KnownAbuseProvider, ModerationProvider, ProviderEnv } from './moderation-providers.js'
+export type { ModerationProvider } from './moderation-providers.js'
 export { DEFAULT_THRESHOLDS, MODERATION_CATEGORIES } from './moderation-taxonomy.js'
 export type { ModerationCategory } from './moderation-taxonomy.js'
 export type {
@@ -62,7 +61,6 @@ export type {
   JobChargeOptions,
   JobEnd,
   JobQueue,
-  JobQueueApi,
   JobStepContext,
   JobStepDefinition,
   Job,

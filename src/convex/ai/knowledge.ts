@@ -68,8 +68,11 @@ export interface KnowledgeOptions {
   limit?: string | false
 }
 
-/** The functions a page calls, and the embedding `add` schedules: export each from the store's module, by these names. */
-export interface KnowledgeApi {
+/** What the store's internals hand a chat. */
+export const KNOWLEDGE_SEARCH = Symbol.for('nuxt-backend.knowledgeSearch')
+
+/** A knowledge store: the functions a page calls, to export from the store's module by these names, and `addDocument` for your server code. */
+export interface Knowledge {
   /** The active workspace's documents, newest first, paginated. */
   documents: RegisteredQuery<'public', { paginationOpts: { numItems: number, cursor: string | null } }, Promise<{ page: KnowledgeDocument[], isDone: boolean, continueCursor: string }>>
   /** Add a document from `{ title, text }` or `{ title, storageId }`, optionally under a `key` that replaces the older one, and return its id. */
@@ -80,21 +83,13 @@ export interface KnowledgeApi {
   remove: RegisteredMutation<'public', { documentId: string }, Promise<null>>
   /** The embedding `add` schedules, by this name next to itself. Internal. */
   embed: RegisteredAction<'internal', Record<string, unknown>, Promise<null>>
-}
-
-/** What the store's internals hand a chat. */
-export const KNOWLEDGE_SEARCH = Symbol.for('nuxt-backend.knowledgeSearch')
-
-/** A knowledge store: its `api`, and `add` for your server code. */
-export interface Knowledge {
-  api: KnowledgeApi
   /**
    * Add a document from server code, charging no one: to the app's own
    * namespace (`'app'`), which chats the app pays for search, or to a
    * billing entity's by its id. Embeds at once, in this action. A `key`
    * replaces the document added under it before.
    */
-  add: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery' | 'runMutation' | 'runAction'>, document: { namespace: string, title: string, text: string, key?: string }) => Promise<{ documentId: string }>
+  addDocument: (ctx: Pick<GenericActionCtx<GenericDataModel>, 'runQuery' | 'runMutation' | 'runAction'>, document: { namespace: string, title: string, text: string, key?: string }) => Promise<{ documentId: string }>
   /**
    * The embedding model's id.
    *
@@ -137,7 +132,7 @@ type QueryCtx = GenericQueryCtx<GenericDataModel>
 type MutationCtx = GenericMutationCtx<GenericDataModel>
 type ActionCtx = GenericActionCtx<GenericDataModel>
 /** What embedding needs of an action's ctx: only its calls, so an action ctx typed by the app's own schema fits. */
-type EmbedCtx = Parameters<Knowledge['add']>[0]
+type EmbedCtx = Parameters<Knowledge['addDocument']>[0]
 
 interface DocumentRow {
   id: string
@@ -269,7 +264,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       }
       try {
         const entity = await billing.requireEntity(ctx as never, access === 'write' ? BILLING_ACCESS.spend : BILLING_ACCESS.read)
-        return { userId: identity.subject, owner: entity.userId }
+        return { userId: identity.subject, owner: entity.id }
       }
       catch (error) {
         if (access === 'read') return null
@@ -475,7 +470,7 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       },
     })
 
-    const addFromServer: Knowledge['add'] = async (ctx, document) => {
+    const addFromServer: Knowledge['addDocument'] = async (ctx, document) => {
       const title = requireTitle(document.title)
       const text = requireText(document.text, 'text')
       const namespace = document.namespace || APP_NAMESPACE
@@ -484,13 +479,13 @@ export function createKnowledge(context: AiContext, metering: AiMetering, ragCom
       const ready = await embedDocument(ctx, { documentId, owner: namespace, title, ...(document.key === undefined ? {} : { key: document.key }) }, text, calls)
       // The app's own document: its cost counts against the namespace it went to.
       await recordCost(ctx, { owner: namespace }, calls)
-      if (!ready) throw backendError('unavailable', { service: 'ai', reason: 'provider_refused' }, '[nuxt-backend] knowledge.add: the document could not be embedded; it reads failed.')
+      if (!ready) throw backendError('unavailable', { service: 'ai', reason: 'provider_refused' }, '[nuxt-backend] knowledge.addDocument: the document could not be embedded; it reads failed.')
       return { documentId }
     }
 
     return {
-      api: { documents, add, search, remove, embed } as unknown as KnowledgeApi,
-      add: addFromServer,
+      ...({ documents, add, search, remove, embed } as unknown as Pick<Knowledge, 'documents' | 'add' | 'search' | 'remove' | 'embed'>),
+      addDocument: addFromServer,
       modelId,
       reachable: () => embeddingReachable(definition.model, routing),
       [KNOWLEDGE_SEARCH]: searchIn,

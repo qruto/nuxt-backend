@@ -1,5 +1,5 @@
 import { APIError } from 'better-auth/api'
-import { BACKEND_ERRORS, backendError, type BackendErrorCode, type BackendErrorData } from '../core/errors.js'
+import { BACKEND_ERRORS, backendError, type BackendErrorCode, type BackendErrorData, getBackendError } from '../core/errors.js'
 
 // An auth route refuses with an `APIError`, not a `ConvexError`: Better Auth
 // answers it as the HTTP status and spreads the body into the client's
@@ -36,4 +36,36 @@ export function authRefusal<C extends BackendErrorCode>(code: C, ...[data]: Auth
   const error = backendError(code, ...([data] as never))
   const payload = error.data as Record<string, unknown>
   return new APIError(STATUS_NAMES[BACKEND_ERRORS[code].status], { ...payload, message: typeof payload.message === 'string' ? payload.message : error.message })
+}
+
+/**
+ * What an auth route answers a hook's throw with: a `backendError` becomes
+ * the `APIError` of its code, so the client reads the status, the code and
+ * the sentence. Anything else stays what it is, an `APIError` included:
+ * Better Auth answers an unexpected error as a bare 500, with nothing of
+ * its message.
+ */
+function asRefusal(error: unknown): unknown {
+  if (error instanceof APIError) return error
+  const refusal = getBackendError(error)
+  return refusal ? new APIError(STATUS_NAMES[BACKEND_ERRORS[refusal.code].status], { code: refusal.code, ...refusal.data, message: refusal.message }) : error
+}
+
+/**
+ * Hooks of the auth library, each function of them wrapped so a
+ * `backendError` thrown inside reaches the client as a refusal.
+ */
+export function withRefusals<T>(hooks: T): T {
+  if (typeof hooks === 'function') {
+    return (async (...args: unknown[]) => {
+      try {
+        return await (hooks as unknown as (...args: unknown[]) => unknown)(...args)
+      }
+      catch (error) {
+        throw asRefusal(error)
+      }
+    }) as T
+  }
+  if (typeof hooks !== 'object' || hooks === null || Array.isArray(hooks)) return hooks
+  return Object.fromEntries(Object.entries(hooks).map(([name, hook]) => [name, withRefusals(hook)])) as T
 }

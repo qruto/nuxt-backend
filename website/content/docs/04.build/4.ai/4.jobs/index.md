@@ -1,6 +1,6 @@
 ---
 title: Run generation jobs
-description: "Queue generations that take minutes and many model calls: defineJobQueue runs each job as durable steps, in a fair line where paid plans get a head start, more jobs at once, slots kept for them and a daily budget, holds its credits until it starts, lets a guest try once before sign-up, and useJob shows its place and progress."
+description: "Queue generations that take minutes and many model calls: backend.ai.defineQueue runs each job as durable steps, in a fair line where paid plans get a head start, more jobs at once, slots kept for them and a daily budget, holds its credits until it starts, lets a guest try once before sign-up, and useJob shows its place and progress."
 kind: how-to
 status: experimental
 capability: jobs
@@ -29,16 +29,13 @@ The queue is built from Convex parts you could wire yourself, and the package ad
 
 ## Set up the queue
 
-`defineJobQueue` declares the queue once, in `backend/jobs.ts`:
+`backend.ai.defineQueue` declares the queue once, in `backend/jobs.ts`:
 
 ```ts [backend/jobs.ts]
-import { defineJobQueue } from 'nuxt-backend/ai'
 import { MINUTE } from 'nuxt-backend/server'
-import { components } from './_generated/api'
-import { ai } from './ai'
+import { backend } from './backend'
 
-export const jobs = defineJobQueue(components, {
-  ai,
+export const jobs = backend.ai.defineQueue({
   concurrency: 3,
   tiers: {
     priority: { feature: 'priority_queue', headStart: 10 * MINUTE },
@@ -47,18 +44,14 @@ export const jobs = defineJobQueue(components, {
 })
 
 // The functions behind useJob() and the admin console's Queue tab.
-export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } = jobs.api
+export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } = jobs
 ```
 
 The queue schedules `runQueue` (the pick, the stall sweep, progress and each job's end) and `billJob` (the charge, the refund and the cost report) by these names, so export them from `backend/jobs.ts` with the rest. Both are internal: no client can call them.
 
-`defineJobQueue(components, options)` takes:
+`backend.ai.defineQueue(options)` takes the options below. Jobs share the `ai` key's billing, model route, `ai` rate limit, provenance settings and the `pause_ai` kill switch.
 
 ::field-group
-  :::field{name="ai" type="Ai" required}
-  Your `setupAi(...)` instance. Jobs share its billing, its model route, its `ai` rate limit, its provenance settings and the `pause_ai` kill switch.
-  :::
-
   :::field{name="concurrency" type="number"}
   How many jobs run at once across the app. Default `3`. Change it later from the admin console without a deploy.
   :::
@@ -207,8 +200,7 @@ export const ended = internalMutation({
 ```
 
 ```ts [backend/jobs.ts]
-export const jobs = defineJobQueue(components, {
-  ai,
+export const jobs = backend.ai.defineQueue({
   onJobEnd: internal.strips.ended,
 })
 ```

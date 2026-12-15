@@ -105,7 +105,7 @@ export function createQuotas(
 
   /** The entity a check is for: the one the server named, else the caller's, checked as a member. */
   const entityFor = async (ctx: RunQueryCtx & { auth?: Auth }, options: FeatureCheckOptions): Promise<string> =>
-    options.userId ?? (await requireEntity(ctx, { access: 'member' })).userId
+    options.userId ?? (await requireEntity(ctx, { access: 'member' })).id
 
   /**
    * Refuse any context but a mutation's: an action's read and write could
@@ -119,7 +119,7 @@ export function createQuotas(
 
   const getQuota: BillingDomain['getQuota'] = async (ctx, quota, options = {}) => {
     const key = checkedQuota(quota, 'getQuota')
-    const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.userId
+    const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.id
     if (key === '' || !entityId) return usageOf(key, 0, 0)
     const limit = (await limitsOf(ctx, entityId)).get(key) ?? 0
     return usageOf(key, limit, usedIn(await holdingsOf(ctx, entityId), key))

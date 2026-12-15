@@ -109,13 +109,13 @@ async function until(ask, done) {
 }
 
 async function checkPresence(person) {
-  const room = call('presence:heartbeat', { roomId: 'doc:1', userId: person, sessionId: 'tab', interval: 10_000 }, person)
-  expect('presence:heartbeat (a mutation) answers the room\'s token', typeof room?.roomToken === 'string', room)
-  const people = call('presence:list', { roomToken: room.roomToken }, person)
-  expect('presence:list (a query) lists who is in the room, by name', people?.[0]?.name === 'Ada' && people[0].online === true, people)
-  call('presence:disconnect', { sessionToken: room.sessionToken })
-  const left = call('presence:list', { roomToken: room.roomToken }, person)
-  expect('presence:disconnect (a mutation) takes them offline', left?.[0]?.online === false, left)
+  const room = call('presence:sendHeartbeat', { roomId: 'doc:1', userId: person, sessionId: 'tab', interval: 10_000 }, person)
+  expect('presence:sendHeartbeat (a mutation) answers the room\'s token', typeof room?.roomToken === 'string', room)
+  const people = call('presence:listRoomMembers', { roomToken: room.roomToken }, person)
+  expect('presence:listRoomMembers (a query) lists who is in the room, by name', people?.[0]?.name === 'Ada' && people[0].online === true, people)
+  call('presence:leaveRoom', { sessionToken: room.sessionToken })
+  const left = call('presence:listRoomMembers', { roomToken: room.roomToken }, person)
+  expect('presence:leaveRoom (a mutation) takes them offline', left?.[0]?.online === false, left)
 }
 
 async function checkChat(person) {

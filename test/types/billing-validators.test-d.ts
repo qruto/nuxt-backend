@@ -2,9 +2,10 @@ import type { Infer } from 'convex/values'
 import { describe, expectTypeOf, test } from 'vitest'
 import type { AdminBilling, CancelFlow } from '../../src/convex/billing/types/lifecycle'
 import type { Billing, BillingCapabilities, CreditBalance, OpenCheckout, PlanChange, PlanPass, Pricing, Quota, Subscription } from 'nuxt-backend/billing'
-import type { BillingOrder, RefundRecord, UsageEvent } from '../../src/convex/billing/types/options'
+import type { Refund } from '../../src/convex/billing/providers/records'
+import type { Order, UsageEvent } from '../../src/convex/billing/types/options'
 import type { AdminRevenue } from '../../src/convex/billing/types/revenue'
-import type { ReferralCode, AdminReferrals, ReferralPreview, ReferralsView } from '#hub/referrals'
+import type { ReferralCode, AdminReferrals, ReferralPreview, Referrals } from '#hub/referrals'
 import type * as validators from '../../src/convex/billing/validators'
 
 // Billing's return validators against the types its functions are written
@@ -30,15 +31,15 @@ describe('billing\'s return validators', () => {
     expectTypeOf<Of<'vQuotaUsage'>>().toEqualTypeOf<Quota>()
     expectTypeOf<Of<'vAdminBilling'>>().toEqualTypeOf<AdminBilling>()
     expectTypeOf<Of<'vAdminRevenue'>>().toEqualTypeOf<AdminRevenue>()
-    expectTypeOf<Of<'vRefundRecord'>>().toEqualTypeOf<RefundRecord>()
-    expectTypeOf<Of<'vBillingOrder'>>().toEqualTypeOf<BillingOrder>()
+    expectTypeOf<Of<'vRefund'>>().toEqualTypeOf<Refund>()
+    expectTypeOf<Of<'vOrder'>>().toEqualTypeOf<Order>()
     expectTypeOf<Of<'vUsageEvent'>>().toEqualTypeOf<UsageEvent>()
     expectTypeOf<{ offers: boolean, reasons: Array<Of<'vCancellationReason'>> }>().toEqualTypeOf<CancelFlow>()
   })
 
   test('read what the referral views\' types say', () => {
     expectTypeOf<Of<'vReferralCodeView'>>().toEqualTypeOf<ReferralCode>()
-    expectTypeOf<Of<'vReferralsView'>>().toEqualTypeOf<ReferralsView>()
+    expectTypeOf<Of<'vReferrals'>>().toEqualTypeOf<Referrals>()
     expectTypeOf<Of<'vReferralPreview'>>().toEqualTypeOf<ReferralPreview>()
     expectTypeOf<Of<'vReferralConsole'>>().toEqualTypeOf<AdminReferrals>()
   })

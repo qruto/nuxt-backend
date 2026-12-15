@@ -12,13 +12,9 @@ navigation:
 
 ## Interfaces
 
-### WaitlistStatusView
+### WaitlistPlace
 
 One person's standing, as their status page reads it.
-
-#### Extended by
-
-- [`WaitlistPlace`](#waitlistplace)
 
 #### Properties
 
@@ -35,33 +31,7 @@ One person's standing, as their status page reads it.
 | <a id="wave"></a> `wave` | `WaitlistWaveStanding` \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. |
 | <a id="sharecode"></a> `shareCode` | `string` | The code of their share link: `?ref=<shareCode>` on the page that holds the form. |
 | <a id="launchnews"></a> `launchNews` | `boolean` | Whether they asked for launch news. |
-
-***
-
-### WaitlistPlace
-
-What a join leaves behind in `useWaitlist` and the form's `joined` event: the place a verified address holds.
-
-#### Extends
-
-- [`WaitlistStatusView`](#waitliststatusview)
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="status-1"></a> `status` | [`WaitlistStatus`](#waitliststatus) | - | [`WaitlistStatusView`](#waitliststatusview).[`status`](#status) |
-| <a id="position-1"></a> `position` | `number` \| `null` | The place among the people waiting, 1-based; `null` once the person is no longer waiting, and always where rank is private (`place: { rank: false }`). | [`WaitlistStatusView`](#waitliststatusview).[`position`](#position) |
-| <a id="total-1"></a> `total` | `number` | How many people wait; 0 where rank is private. | [`WaitlistStatusView`](#waitliststatusview).[`total`](#total) |
-| <a id="joinedat-1"></a> `joinedAt` | `number` | When the code proved the address, epoch ms: the date the line goes by. Friends never move it; they move the place. 0 on `useWaitlist`'s stand-in before the live status answers. | [`WaitlistStatusView`](#waitliststatusview).[`joinedAt`](#joinedat) |
-| <a id="friends-1"></a> `friends` | `number` | The friends who joined through their link and count. | [`WaitlistStatusView`](#waitliststatusview).[`friends`](#friends) |
-| <a id="cap-1"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. | [`WaitlistStatusView`](#waitliststatusview).[`cap`](#cap) |
-| <a id="credit-1"></a> `credit` | `number` | How far up the line friends (and a friend's welcome) moved them, in ms; 0 once they stop waiting. | [`WaitlistStatusView`](#waitliststatusview).[`credit`](#credit) |
-| <a id="perfriend-1"></a> `perFriend` | `number` | How far each friend moves them, in ms; 0 when sharing is off. | [`WaitlistStatusView`](#waitliststatusview).[`perFriend`](#perfriend) |
-| <a id="wave-1"></a> `wave` | `WaitlistWaveStanding` \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. | [`WaitlistStatusView`](#waitliststatusview).[`wave`](#wave) |
-| <a id="sharecode-1"></a> `shareCode` | `string` | The code of their share link: `?ref=<shareCode>` on the page that holds the form. | [`WaitlistStatusView`](#waitliststatusview).[`shareCode`](#sharecode) |
-| <a id="launchnews-1"></a> `launchNews` | `boolean` | Whether they asked for launch news. | [`WaitlistStatusView`](#waitliststatusview).[`launchNews`](#launchnews) |
-| <a id="token"></a> `token` | `string` | The signed token of the status link, `/waitlist#<token>`. | - |
+| <a id="token"></a> `token?` | `string` | The signed token of the status link, `/waitlist#<token>`: on what a join returns only. |
 
 ***
 
@@ -75,14 +45,14 @@ One entry as the Waitlist tab lists it.
 | ------ | ------ | ------ |
 | <a id="id"></a> `id` | `string` | - |
 | <a id="email"></a> `email` | `string` | - |
-| <a id="status-2"></a> `status` | [`WaitlistStatus`](#waitliststatus) | - |
+| <a id="status-1"></a> `status` | [`WaitlistStatus`](#waitliststatus) | - |
 | <a id="source"></a> `source` | `string` | - |
 | <a id="answers"></a> `answers` | `Record`\<`string`, `string`\> | - |
 | <a id="locale"></a> `locale` | `string` \| `null` | - |
 | <a id="note"></a> `note` | `string` \| `null` | - |
 | <a id="verifiedat"></a> `verifiedAt` | `number` | When the code proved the address, epoch ms. |
 | <a id="boost"></a> `boost` | `number` | The friends who joined through its link. |
-| <a id="launchnews-2"></a> `launchNews` | `boolean` | Whether it asked for launch news. |
+| <a id="launchnews-1"></a> `launchNews` | `boolean` | Whether it asked for launch news. |
 | <a id="mirror"></a> `mirror` | `string` \| `null` | The state of its contact at the email provider: `pending`, `synced`, `drift` or `skipped`; `null` without launch news. |
 | <a id="declinedfor"></a> `declinedFor` | `string` \| `null` | `abuse` for an entry removed as abuse. |
 
@@ -102,7 +72,7 @@ Everything the Waitlist tab shows.
 | `mirror.drift` | `number` | - |
 | <a id="entries"></a> `entries` | [`WaitlistEntry`](#waitlistentry)[] | The oldest entries of the chosen status (waiting by default), at most 200. |
 | <a id="questions"></a> `questions` | `WaitlistQuestions` | The questions the app asks, with their choices: the filter's. |
-| <a id="wave-2"></a> `wave` | \| \{ `size`: `number`; `opensAt`: `number` \| `null`; \} \| `null` | The next wave as planned: how many from the front of the line, and when it opens; `null` when none is planned. |
+| <a id="wave-1"></a> `wave` | \| \{ `size`: `number`; `opensAt`: `number` \| `null`; \} \| `null` | The next wave as planned: how many from the front of the line, and when it opens; `null` when none is planned. |
 
 ***
 
@@ -129,7 +99,7 @@ The functions `backend/backend.ts` deploys.
 | ------ | ------ |
 | <a id="getwaitlistquestions"></a> `getWaitlistQuestions?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, `Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\> |
 | <a id="joinwaitlist"></a> `joinWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `email`: `string`; `answers?`: `Record`\<`string`, `string`\>; `launchNews?`: `boolean`; `launchNewsText?`: `string`; `source?`: `string`; `ref?`: `string`; `locale?`: `string`; `human?`: `string` \| `null`; \}, \| \{ `join`: `string`; \} \| `null`\> |
-| <a id="getwaitliststatus"></a> `getWaitlistStatus?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `token`: `string`; \}, [`WaitlistStatusView`](#waitliststatusview) \| `null`\> |
+| <a id="getwaitliststatus"></a> `getWaitlistStatus?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `token`: `string`; \}, [`WaitlistPlace`](#waitlistplace) \| `null`\> |
 | <a id="leavewaitlist"></a> `leaveWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `token`: `string`; \}, `null`\> |
 | <a id="getadminwaitlist"></a> `getAdminWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `status?`: [`WaitlistStatus`](#waitliststatus); `domain?`: `string`; `source?`: `string`; `question?`: `string`; `answer?`: `string`; \}, [`AdminWaitlist`](#adminwaitlist)\> |
 | <a id="admitwaitlist"></a> `admitWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `ids?`: `string`[]; `next?`: `number`; \}, \{ `admitted`: `number`; \}\> |
@@ -200,11 +170,11 @@ The attributes and handlers custom markup spreads on its elements.
 | <a id="questions-1"></a> `questions` | `ComputedRef`\<`Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\> | The questions your backend asks beside the address, with their choices; empty while they load or when there are none. |
 | <a id="email-1"></a> `email` | `Ref`\<`string`\> | - |
 | <a id="answers-1"></a> `answers` | `Record`\<`string`, `string`\> | The answers to your questions, by question. |
-| <a id="launchnews-3"></a> `launchNews` | `Ref`\<`boolean`\> | Whether the launch-news box is ticked. |
+| <a id="launchnews-2"></a> `launchNews` | `Ref`\<`boolean`\> | Whether the launch-news box is ticked. |
 | <a id="code"></a> `code` | `Ref`\<`string`\> | The sign-in code the person types. |
 | <a id="ref-1"></a> `ref` | `Ref`\<`string` \| `null`\> | The friend's share code the visitor came through, shown so they can drop it. |
 | <a id="dropreferral"></a> `dropReferral` | () => `void` | Forget the friend's share code: the join is then made without it. |
-| <a id="place"></a> `place` | `ComputedRef`\< \| [`WaitlistStatusView`](#waitliststatusview) \| [`WaitlistPlace`](#waitlistplace) \| `undefined`\> | The person's standing once their code checked (or a status link was opened), live: `undefined` before that. |
+| <a id="place"></a> `place` | `ComputedRef`\<[`WaitlistPlace`](#waitlistplace) \| `undefined`\> | The person's standing once their code checked (or a status link was opened), live: `undefined` before that. |
 | <a id="sharelink"></a> `shareLink` | `ComputedRef`\<`string` \| `null`\> | The link a waiting person shares: `shareTo` on the page's own origin (on the server, the request's own host, never a forwarded one), with their code as `?ref=<shareCode>`, which a join there carries. `null` until the place is a waiting one with a code. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while a status token's place is first read. |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
@@ -213,7 +183,7 @@ The attributes and handlers custom markup spreads on its elements.
 | <a id="issignedin"></a> `isSignedIn` | `Ref`\<`boolean`\> | `true` once the code signed the person in instead: they hold a ticket, or the app is no longer in early access. |
 | <a id="join"></a> `join` | () => `Promise`\<`void`\> | Ask for a code: the answers are checked and kept, the bot check passes, and a code goes to the address → `verify`. Never rejects: a failure is in `error`. |
 | <a id="verify"></a> `verify` | () => `Promise`\<[`WaitlistPlace`](#waitlistplace) \| `null`\> | Check the code → `status` with the person's place (the address is on the list now). Resolves with the place, or `null` when the code failed (see `error`, `invalid_input` on `otp` for a wrong or expired code) or signed the person in. Never rejects. |
-| <a id="status-3"></a> `status` | (`token`) => `void` | Read the place behind a status link's token (the `/waitlist` page's fragment) → `status`. Live: it follows the list. |
+| <a id="status-2"></a> `status` | (`token`) => `void` | Read the place behind a status link's token (the `/waitlist` page's fragment) → `status`. Live: it follows the list. |
 | <a id="leave"></a> `leave` | () => `Promise`\<`void`\> | Leave the list: the entry and the launch-news contact are removed → `join`. Never rejects. |
 | <a id="back"></a> `back` | () => `void` | Back from `verify` to `join`; a step on its way is dropped. |
 | <a id="clearerror"></a> `clearError` | () => `void` | Forget the last failure, where a form clears it as the person types. |

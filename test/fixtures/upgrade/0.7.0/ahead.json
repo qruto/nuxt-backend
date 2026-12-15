@@ -1,19 +1,19 @@
 {
   "$comment": "Where the code is not at surface.next.json yet, per import path: `extra` names it still exports, `missing` names it does not export yet, each group with what settles it. test/nuxt/public-surface.test.ts compares the two and fails on a name in neither, and on an entry here that is settled: the list only shrinks, and 0.7.0 ships with none.",
   "nuxt-backend/server": {
-    "extra": ["defineRetention", "scheduleRetention", "AuthorizationWorkspace", "FunctionUser", "FunctionWorkspace", "OnBackendEvent"],
-    "missing": ["User", "Workspace"],
-    "until": "`backend.retention`, one `User` and one `Workspace`, and the hooks"
+    "extra": ["OnBackendEvent"],
+    "missing": [],
+    "until": "the hooks"
   },
   "nuxt-backend/auth": {
-    "extra": ["APIError", "IMPERSONATION_SESSION_SECONDS", "AuthCreatedUser", "AuthDeletedUser", "WorkspaceCreatedEvent", "WorkspaceHook", "WorkspaceHookWorkspace", "WorkspaceMemberEvent"],
-    "missing": ["IMPERSONATION_TTL"],
-    "until": "hook refusals through `backendError`, `IMPERSONATION_TTL` in milliseconds, and the hooks"
+    "extra": ["WorkspaceCreatedEvent", "WorkspaceHook", "WorkspaceMemberEvent"],
+    "missing": [],
+    "until": "the hooks"
   },
   "nuxt-backend/billing": {
-    "extra": ["DIGITAL_CONTENT_CONSENT_TEXT", "DIGITAL_CONTENT_CONSENT_VERSION", "ReferralsView", "ReferredOffer", "ReferrerOffer", "BillingOrder", "RefundRecord", "ServerCheckoutOptions", "UpdateSubscriptionOptions"],
-    "missing": ["DIGITAL_CONSENT", "BillingProvider", "ChangePlanOptions", "Checkout", "Invoice", "ReferralOffer", "VerifiedDelivery"],
-    "until": "one `Order`, one `CheckoutOptions`, `changePlan`, the provider interface and the consent constant"
+    "extra": ["OrderReason", "OrderStatus", "ProviderOrder"],
+    "missing": ["DigitalConsent"],
+    "until": "the spec takes `ProviderOrder` and its two unions, and drops the proof the server now writes itself"
   },
   "nuxt-backend/email": {
     "extra": ["EmailWebhookEventHandlers"],
@@ -21,24 +21,9 @@
     "until": "the hooks"
   },
   "nuxt-backend/ai": {
-    "extra": ["arachnidShield", "azureContentSafety", "openaiModeration", "AzureContentSafetyOptions", "KnownAbuseProvider", "ProviderEnv", "defineJobQueue", "JobQueueApi", "KnowledgeApi", "OnJobEnd", "CreditsBalanceEvent"],
+    "extra": ["CreditsBalanceEvent", "OnJobEnd"],
     "missing": [],
-    "until": "`backend.ai.defineQueue`, moderation providers by name, and the hooks"
-  },
-  "nuxt-backend/data": {
-    "extra": ["defineEmailSequence", "defineSearch", "SearchConfig", "setupPresence", "PresenceComponents", "PresenceSetup"],
-    "missing": ["SearchOptions"],
-    "until": "`backend.search`, `backend.email.defineSequence` and `defineBackend({ presence })`"
-  },
-  "nuxt-backend/access": {
-    "extra": ["WaitlistStatusView"],
-    "missing": [],
-    "until": "the bare names of what a read answers"
-  },
-  "nuxt-backend/events": {
-    "extra": ["ActivationView"],
-    "missing": [],
-    "until": "the bare names of what a read answers"
+    "until": "the hooks"
   },
   "nuxt-backend/test": {
     "extra": ["TEST_FAINT", "TEST_KNOWN_ABUSE", "TEST_PNG", "TEST_STORAGE_URL", "TEST_UNSAFE", "TEST_UNSAFE_CODE", "register"],

@@ -1183,7 +1183,7 @@
         "withdrawalsHint": "Cada plan finalizó de inmediato. Te corresponde enviar el reembolso, descontando lo que la persona usó, en un plazo de 14 días.",
         "withdrawalsEmpty": "No hay desistimientos.",
         "consentsTitle": "Pruebas de consentimiento de renovación",
-        "consentsHint": "Lo que mostró cada pago con renovación y quién lo aceptó, conservado durante tres años.",
+        "consentsHint": "Lo que mostró cada pago con renovación y quién lo aceptó, conservado al menos tres años.",
         "consentsEmpty": "Aún no hay pruebas de consentimiento.",
         "columns": {
           "entity": "Entidad de facturación",
@@ -2874,6 +2874,12 @@
         "subject": "Recibimos tu desistimiento de {plan}",
         "intro": "Recibimos tu desistimiento del contrato de {plan} el {at} (UTC).",
         "next": "El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días."
+      },
+      "purchaseConfirmation": {
+        "subject": "Tu compra: {item}",
+        "intro": "Compraste {item} el {at} (UTC).",
+        "consent": "Al pagar pediste que el acceso empezara de inmediato y confirmaste que, en cuanto empieza, pierdes el derecho a desistir de esta compra.",
+        "receipt": "El recibo del pago llega en un correo aparte."
       },
       "waitlistConfirmation": {
         "subject": "Estás en la lista de espera",

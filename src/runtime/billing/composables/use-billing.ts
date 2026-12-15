@@ -10,6 +10,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 import { addMonths, type CatalogInterval, type MeterUnit } from '../../../convex/billing/catalog.js'
 import type { Billing, EntitlementBenefit, EntitlementMeter, PricedTrial, Pricing, Quota, Subscription } from '../../../convex/billing/types/records.js'
 import type { CancellationReason, ClientProrationBehavior } from '../../../convex/billing/types/base.js'
+import type { Order } from '../../../convex/billing/types/options.js'
 import type { Campaign } from '../../../convex/events/funnel.js'
 import type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
 import type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
@@ -21,6 +22,7 @@ import { createCheckout, notConfigured } from './billing-provider'
 
 export type { Campaign, CancelFlow, CancelOutcome, SaveOffer, Withdrawal }
 export type { Billing, Subscription } from '../../../convex/billing/types/records.js'
+export type { Order } from '../../../convex/billing/types/options.js'
 export type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
 export type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
 
@@ -50,30 +52,6 @@ export interface PlanPrice {
   plan: string
   interval?: CatalogInterval
 }
-
-/**
- * A past charge, as the provider's orders API returns it. Field names mirror
- * the provider `Order` shape so nothing is lost in translation; the index
- * signature keeps the rest reachable without a cast.
- */
-export type BillingOrder = {
-  id: string
-  /** ISO timestamp of the charge. */
-  createdAt: string
-  status: string
-  /** Amount in the currency's minor unit (cents), after discounts and taxes. */
-  totalAmount: number
-  currency: string
-  paid?: boolean
-  /** Assigned when the invoice is finalized; `null` on draft orders. */
-  invoiceNumber?: string | null
-  /** Whether an invoice PDF exists yet — `getInvoiceUrl` needs one. */
-  isInvoiceGenerated?: boolean
-  billingReason?: string
-  productId?: string | null
-  subscriptionId?: string | null
-  product?: { id: string, name: string } | null
-} & Record<string, unknown>
 
 /**
  * One spend as the credit ledger settled it, the record of consumption
@@ -120,7 +98,7 @@ export type PlanChangeInterval = CatalogInterval
  * What a plan change would do, before it is made ({@link UseBillingReturn.changeOf}):
  * when it takes effect, how the current period's difference is settled,
  * and the rule that decided it. The same rule the server applies
- * (`billing.updateSubscription`), for a switch made with
+ * (`backend.billing.changePlan`), for a switch made with
  * `changePlan(price, { proration: 'invoice' })`, the one the packaged
  * confirmations make, so a confirmation of your own that switches the same
  * way says what the switch will do. A `changePlan` without `proration`
@@ -277,7 +255,7 @@ export interface BillingApi {
   cancelPlanChange?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
   pauseSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, resumesAt?: number }, null>
   resumeSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
-  listOrders?: FunctionReference<'action', 'public', OrdersArgs, BillingPage<BillingOrder> | BillingOrder[] | null>
+  listOrders?: FunctionReference<'action', 'public', OrdersArgs, BillingPage<Order> | Order[] | null>
   getInvoiceUrl?: FunctionReference<'action', 'public', { orderId: string }, { url: string } | null>
   listUsageEvents?: FunctionReference<'action', 'public', UsageArgs, BillingPage<UsageEvent> | UsageEvent[] | null>
   getFeatures?: Query<Features | null>
@@ -394,12 +372,11 @@ export interface SentGift {
 
 /**
  * Per-call checkout overrides for {@link UseBillingReturn.checkout}. The
- * trial is the plan's own (the catalog's `trial`): a different one, a
- * promotion without a code, or a discount by id, is the server's choice —
- * see `billing.checkout`.
+ * trial is the plan's own (the catalog's `trial`): a different one, or a
+ * promotion without a code, is the server's choice — see
+ * `backend.billing.checkout`.
  */
 export interface CheckoutOptions {
-  subscriptionId?: string
   /** Your own keys: the server refuses the ones the package reads back. */
   metadata?: Record<string, string>
   locale?: string
@@ -440,6 +417,15 @@ export interface CheckoutOptions {
    * order then joins no topic.
    */
   emailOptOut?: boolean
+  /**
+   * For a credit pack whose use starts at once, sold to people in the EU:
+   * `true` once the buyer ticked a box labelled with `DIGITAL_CONSENT.text`
+   * (`nuxt-backend/billing`), or your translation of it. The server records
+   * the proof and emails the buyer a confirmation. `false` rejects the
+   * checkout as `invalid_input` (`digitalConsent`), so keep the buy button
+   * off until the box is ticked. Omit it where no box shows.
+   */
+  digitalConsent?: boolean
 }
 
 export interface UseBillingOptions {

@@ -8,8 +8,8 @@ import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
 import { sweep } from '../../src/convex/components/backend/jobs'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
-import { defineJobQueue, type OnJobEnd, retryable, vJobEnd } from 'nuxt-backend/ai'
-import { setupAi } from '#hub/ai'
+import { type OnJobEnd, retryable, vJobEnd } from 'nuxt-backend/ai'
+import { defineJobQueue, setupAi } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
@@ -43,7 +43,7 @@ const billing = {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
     if (typeof identity.activeOrganizationId !== 'string') throw backendError('forbidden', { reason: 'no_workspace' })
-    return { userId: identity.activeOrganizationId, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId, email: identity.email as string }
   },
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number, externalId: string, hold?: number }) => {
     const result = await ctx.runMutation(backend.billing.debit, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: event.externalId, ...(event.hold ? { hold: event.hold } : {}) })
@@ -248,7 +248,7 @@ const savePanel = mutationGeneric({
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
-  './jobs.js': () => Promise.resolve(jobs.api),
+  './jobs.js': () => Promise.resolve(jobs),
   './strips.js': () => Promise.resolve({ render, drawPanel, caption, misfire, doomed, negative, priceless, notAKind, create, start, takeTurns, savePanel, ended, peek, stop, drawCover, covered }),
 })
 type App = ReturnType<typeof testApp>
@@ -297,7 +297,7 @@ const heard = internalActionGeneric({
 const actionApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
-  './jobs.js': () => Promise.resolve(heardByAction.api),
+  './jobs.js': () => Promise.resolve(heardByAction),
   './quick.js': () => Promise.resolve({ quick, startQuick, noteEnd, heard }),
 })
 
@@ -387,7 +387,7 @@ afterEach(() => {
 
 describe('defineJobQueue', () => {
   test('refuses a queue it cannot run: no setupAi instance, no Workflow component, a guest rule it cannot keep, a model limit out of order', () => {
-    expect(() => defineJobQueue(components as never, { ai: {} as never })).toThrow(/`ai` is not your backend's\. Pass `backend\.ai`/)
+    expect(() => defineJobQueue(components as never, { ai: {} as never })).toThrow(/no AI domain to run jobs on/)
     expect(() => defineJobQueue({ backend: components.backend }, { ai })).toThrow(/no Workflow component/)
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 0 } })).toThrow(/`guest.perVisitor` is a whole number of 1 or more/)
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 1.5 } })).toThrow(/`guest.perVisitor`/)

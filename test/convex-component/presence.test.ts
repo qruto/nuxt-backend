@@ -19,35 +19,35 @@ const small = setupPresence(components, { limit: 1 })
 
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
-  './presence.js': () => Promise.resolve({ list: open.list, heartbeat: open.heartbeat, disconnect: open.disconnect }),
-  './guarded.js': () => Promise.resolve({ heartbeat: guarded.heartbeat }),
-  './small.js': () => Promise.resolve({ list: small.list }),
+  './presence.js': () => Promise.resolve(open.api),
+  './guarded.js': () => Promise.resolve({ sendHeartbeat: guarded.api.sendHeartbeat }),
+  './small.js': () => Promise.resolve({ listRoomMembers: small.api.listRoomMembers }),
   './rooms.js': () => Promise.resolve({
-    clear: mutationGeneric({ args: { roomId: v.string() }, handler: (ctx, { roomId }) => open.presence.removeRoom(ctx, roomId) }),
-    note: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.presence.updateRoomUser(ctx, roomId, userId, { cursor: 3 }) }),
-    people: queryGeneric({ args: { roomId: v.string(), onlineOnly: v.optional(v.boolean()) }, handler: (ctx, { roomId, onlineOnly }) => open.presence.listRoom(ctx, roomId, onlineOnly) }),
-    rooms: queryGeneric({ args: { userId: v.string() }, handler: (ctx, { userId }) => open.presence.listUser(ctx, userId) }),
-    remove: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.presence.removeRoomUser(ctx, roomId, userId) }),
+    clear: mutationGeneric({ args: { roomId: v.string() }, handler: (ctx, { roomId }) => open.removeRoom(ctx, roomId) }),
+    note: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.updateRoomUser(ctx, roomId, userId, { cursor: 3 }) }),
+    people: queryGeneric({ args: { roomId: v.string(), onlineOnly: v.optional(v.boolean()) }, handler: (ctx, { roomId, onlineOnly }) => open.listRoom(ctx, roomId, onlineOnly) }),
+    rooms: queryGeneric({ args: { userId: v.string() }, handler: (ctx, { userId }) => open.listUser(ctx, userId) }),
+    remove: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.removeRoomUser(ctx, roomId, userId) }),
   }),
 }, { mounts: { presence: presenceTest } })
 
 const refs = {
-  list: makeFunctionReference<'query', { roomToken: string }, Array<{ userId: string, online: boolean, name?: string }>>('presence:list'),
-  heartbeat: makeFunctionReference<'mutation', { roomId: string, userId: string, sessionId: string, interval: number }, { roomToken: string, sessionToken: string }>('presence:heartbeat'),
-  disconnect: makeFunctionReference<'mutation', { sessionToken: string }>('presence:disconnect'),
-  small: makeFunctionReference<'query', { roomToken: string }, Array<{ userId: string }>>('small:list'),
+  list: makeFunctionReference<'query', { roomToken: string }, Array<{ userId: string, online: boolean, name?: string }>>('presence:listRoomMembers'),
+  heartbeat: makeFunctionReference<'mutation', { roomId: string, userId: string, sessionId: string, interval: number }, { roomToken: string, sessionToken: string }>('presence:sendHeartbeat'),
+  disconnect: makeFunctionReference<'mutation', { sessionToken: string }>('presence:leaveRoom'),
+  small: makeFunctionReference<'query', { roomToken: string }, Array<{ userId: string }>>('small:listRoomMembers'),
   remove: makeFunctionReference<'mutation', { roomId: string, userId: string }>('rooms:remove'),
   clear: makeFunctionReference<'mutation', { roomId: string }>('rooms:clear'),
   note: makeFunctionReference<'mutation', { roomId: string, userId: string }>('rooms:note'),
   people: makeFunctionReference<'query', { roomId: string, onlineOnly?: boolean }, Array<{ userId: string, online: boolean }>>('rooms:people'),
   rooms: makeFunctionReference<'query', { userId: string }, Array<{ roomId: string }>>('rooms:rooms'),
-  guarded: makeFunctionReference<'mutation', { roomId: string, userId: string, sessionId: string, interval: number }, { roomToken: string, sessionToken: string }>('guarded:heartbeat'),
+  guarded: makeFunctionReference<'mutation', { roomId: string, userId: string, sessionId: string, interval: number }, { roomToken: string, sessionToken: string }>('guarded:sendHeartbeat'),
 }
 
 /** The same functions in an app that never mounted the component. */
 const unmountedApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
-  './presence.js': () => Promise.resolve({ list: open.list, heartbeat: open.heartbeat }),
+  './presence.js': () => Promise.resolve(open.api),
 })
 
 let t: ReturnType<typeof testApp>
@@ -160,8 +160,8 @@ describe('presence behind the sign-in', () => {
   })
 
   test('hands out its presence client as a plain object, which awaiting does not hold up', async () => {
-    expect((open.presence as unknown as { then?: unknown }).then).toBeUndefined()
-    await expect(Promise.resolve(open.presence)).resolves.toBe(open.presence)
+    expect((open as unknown as { then?: unknown }).then).toBeUndefined()
+    await expect(Promise.resolve(open)).resolves.toBe(open)
   })
 
   test('takes a limit from 1 to 200 only', () => {

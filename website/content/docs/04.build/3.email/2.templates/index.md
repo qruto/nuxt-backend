@@ -32,7 +32,7 @@ Each template takes the data of its email and returns `{ to, subject, html?, tex
 | `gift` | A gift is paid, to its recipient ([Gifts](/docs/build/growth/offers/gifts#the-notification-email)) | `{ recipientEmail, purchaserName?, item, claimUrl }`: the sender's name (at most 40 characters, no links), the pack's name and the app's URL, never the purchaser's email or message |
 | `notification` | A [notification](/docs/build/email/notifications) the person gets by email, every kind alike ([One email per notification kind](#one-email-per-notification-kind)) | `{ email, type, words: { title, body? }, link, fields }`: the kind, its words in the reader's language as the inbox shows them, the absolute URL it opens, and the kind's own fields |
 
-The rest of the registry, each overridable the same way, is listed with its data on [`nuxt-backend/email`](/docs/reference/api/email#emailtemplates): the new-device and recovery alerts, the deletion notices, the waitlist's, a topic's confirmation, the plan pass and renewal reminders, the withdrawal receipt and the notice-and-action emails. The billing provider's receipts and reminders never join: they stay the provider's.
+The rest of the registry, each overridable the same way, is listed with its data on [`nuxt-backend/email`](/docs/reference/api/email#emailtemplates): the new-device and recovery alerts, the deletion notices, the waitlist's, a topic's confirmation, the plan pass and renewal reminders, the withdrawal receipt, the confirmation of a pack bought with the digital-content consent and the notice-and-action emails. The billing provider's receipts and reminders never join: they stay the provider's.
 
 Each template also gets a render context:
 

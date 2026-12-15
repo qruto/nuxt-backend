@@ -1,12 +1,12 @@
 import { inject, provide, type ComputedRef, type InjectionKey } from 'vue'
-import type { BillingOrder } from '../composables/use-billing'
+import type { Order } from '../composables/use-billing'
 import type { UseLabelsReturn } from '../../core/composables/use-labels'
 import type { UseOrdersReturn } from '../composables/use-orders'
 
 export interface BillingHistorySlotContext {
   orders: UseOrdersReturn
   /** The page of charges in view (empty while loading or when there are none). */
-  items: BillingOrder[]
+  items: Order[]
   isLoading: boolean
   error: string | null
   /** Id of the order whose invoice is being fetched, `null` when idle. */
@@ -24,7 +24,7 @@ export interface BillingHistorySlots {
   /** When there is no charge to show. */
   empty: (context: BillingHistorySlotContext) => unknown
   /** One charge, with the order it renders. */
-  order: (context: BillingHistorySlotContext & { order: BillingOrder }) => unknown
+  order: (context: BillingHistorySlotContext & { order: Order }) => unknown
   /** The newer and older buttons. */
   pager: (context: BillingHistorySlotContext) => unknown
   /** Why the history could not be read, or why an invoice did not open. */

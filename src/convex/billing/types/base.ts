@@ -62,7 +62,7 @@ export type Proration = 'invoice' | 'prorate' | 'next_period' | 'reset'
  * hand over the new plan's credits and features immediately while deferring
  * (or waiving) the charge, so letting a caller pick one is letting them
  * upgrade themselves for free. Those two stay server-side: pass them from
- * app code through `billing.updateSubscription(ctx, …)`, or make them the
+ * app code through `backend.billing.changePlan(ctx, …)`, or make them the
  * organization's configured default.
  */
 export type ClientProrationBehavior = 'invoice' | 'prorate'

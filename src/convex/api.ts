@@ -168,6 +168,8 @@ export const getWithdrawal: PackagedApi['getWithdrawal'] = /* @__PURE__ */ forwa
 export const grantConsent: PackagedApi['grantConsent'] = /* @__PURE__ */ forward('account', 'grantConsent', 'mutation', 'public')
 /** `backend:joinWaitlist`: a public action of waitlist. */
 export const joinWaitlist: PackagedApi['joinWaitlist'] = /* @__PURE__ */ forward('waitlist', 'joinWaitlist', 'action', 'public')
+/** `backend:leaveRoom`: a public mutation of presence, with the `presence` key. */
+export const leaveRoom: PackagedApi['leaveRoom'] = /* @__PURE__ */ forward('presence', 'leaveRoom', 'mutation', 'public', 'presence')
 /** `backend:leaveWaitlist`: a public mutation of waitlist. */
 export const leaveWaitlist: PackagedApi['leaveWaitlist'] = /* @__PURE__ */ forward('waitlist', 'leaveWaitlist', 'mutation', 'public')
 /** `backend:liftSuppression`: a public action of email. */
@@ -196,6 +198,8 @@ export const listGifts: PackagedApi['listGifts'] = /* @__PURE__ */ forward('bill
 export const listNotifications: PackagedApi['listNotifications'] = /* @__PURE__ */ forward('notifications', 'listNotifications', 'query', 'public')
 /** `backend:listOrders`: a public action of billing, with the `billing` key. */
 export const listOrders: PackagedApi['listOrders'] = /* @__PURE__ */ forward('billing', 'listOrders', 'action', 'public', 'billing')
+/** `backend:listRoomMembers`: a public query of presence, with the `presence` key. */
+export const listRoomMembers: PackagedApi['listRoomMembers'] = /* @__PURE__ */ forward('presence', 'listRoomMembers', 'query', 'public', 'presence')
 /** `backend:listSessions`: a public query of auth. */
 export const listSessions: PackagedApi['listSessions'] = /* @__PURE__ */ forward('auth', 'listSessions', 'query', 'public')
 /** `backend:listSignInAlerts`: a public query of auth. */
@@ -260,6 +264,8 @@ export const runReferralSweep: PackagedApi['runReferralSweep'] = /* @__PURE__ */
 export const sendAnnouncement: PackagedApi['sendAnnouncement'] = /* @__PURE__ */ forward('email', 'sendAnnouncement', 'action', 'public')
 /** `backend:sendEmailPreview`: an internal mutation of email. */
 export const sendEmailPreview: PackagedApi['sendEmailPreview'] = /* @__PURE__ */ forward('email', 'sendEmailPreview', 'mutation', 'internal')
+/** `backend:sendHeartbeat`: a public mutation of presence, with the `presence` key. */
+export const sendHeartbeat: PackagedApi['sendHeartbeat'] = /* @__PURE__ */ forward('presence', 'sendHeartbeat', 'mutation', 'public', 'presence')
 /** `backend:sendNotice`: a public action of admin, with the `admin.reports` key. */
 export const sendNotice: PackagedApi['sendNotice'] = /* @__PURE__ */ forward('admin', 'sendNotice', 'action', 'public', 'admin.reports')
 /** `backend:setAccessPhase`: a public mutation of access. */

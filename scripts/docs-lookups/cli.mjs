@@ -348,27 +348,27 @@ export const FINDING_DOCS = {
     fix: 'Route moderation through the Convex AI Gateway: a paid Convex plan, `@convex-dev/ai-sdk-provider` installed, and `\'convex\'` first in `defineBackend({ ai: { gateway } })`. Or name a classifier that reads images in `defineBackend({ ai: { moderation: { model } } })`. See [Content safety](/docs/build/ai/content-safety).',
   },
   'ai-moderation-providers': {
-    checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azureContentSafety`, `openaiModeration`, `arachnidShield`): a backend that checks images has a known-abuse match; and, where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
+    checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azure`, `openai`, `arachnid-shield`): a backend that checks images has a known-abuse match; and, where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
     why: 'Without a known-abuse match, an upload of known child sexual abuse material reaches the other providers. A resource outside the EU processes images there.',
-    fix: 'Add `knownAbuse: arachnidShield()`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
+    fix: 'Add `knownAbuse: { provider: \'arachnid-shield\' }`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-content-safety-endpoint': {
-    checks: '`CONTENT_SAFETY_ENDPOINT` is set on the deployment, once a backend file names `azureContentSafety()` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
+    checks: '`CONTENT_SAFETY_ENDPOINT` is set on the deployment, once a backend file names `azure` for `contentSafety` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `CONTENT_SAFETY_ENDPOINT` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-content-safety-key': {
-    checks: '`CONTENT_SAFETY_KEY` is set on the deployment, once a backend file names `azureContentSafety()` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
+    checks: '`CONTENT_SAFETY_KEY` is set on the deployment, once a backend file names `azure` for `contentSafety` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `CONTENT_SAFETY_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-second-opinion-key': {
-    checks: '`SECOND_OPINION_KEY` is set on the deployment, once a backend file names `openaiModeration()` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
+    checks: '`SECOND_OPINION_KEY` is set on the deployment, once a backend file names `openai` for `secondOpinion` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `SECOND_OPINION_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-known-abuse-key': {
-    checks: '`KNOWN_ABUSE_KEY` is set on the deployment, once a backend file names `arachnidShield()` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
+    checks: '`KNOWN_ABUSE_KEY` is set on the deployment, once a backend file names `arachnid-shield` for `knownAbuse` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `KNOWN_ABUSE_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
@@ -417,7 +417,7 @@ export const FINDING_DOCS = {
     fix: 'On Vercel, set production\'s own `PROTECTION_PROOF_SECRET` in the app\'s env and on the deployment; elsewhere set the challenge\'s site key for the app and its secret key on the deployment ([Block bots](/docs/build/auth/sign-in/bots)).',
   },
   'protection-guest-jobs': {
-    checks: 'Whether a job queue open to signed-out visitors (`guest` on `defineJobQueue` or a kind) has `PROTECTION_PROOF_SECRET` on the deployment. No finding when no visitor may start a job.',
+    checks: 'Whether a job queue open to signed-out visitors (`guest` on `backend.ai.defineQueue` or a kind) has `PROTECTION_PROOF_SECRET` on the deployment. No finding when no visitor may start a job.',
     why: 'A guest job needs a proof that names its visitor, signed with `PROTECTION_PROOF_SECRET` like the visitor cookie: without it, every guest job is refused.',
     fix: 'Add `PROTECTION_PROOF_SECRET` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production); the Nuxt server needs the same value ([Let guests generate](/docs/build/ai/jobs/guests)).',
   },

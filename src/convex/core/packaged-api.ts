@@ -6,8 +6,9 @@ import type { Account } from '../auth/account/index.js'
 import type { Admin, ReportsApi } from '../auth/admin/index.js'
 import type { Webhooks } from '../auth/admin/webhooks.js'
 import type { setupAuth } from '../auth/index.js'
-import type { Referrals } from '../billing/referrals/index.js'
+import type { ReferralsDomain } from '../billing/referrals/index.js'
 import type { BillingDomain } from '../billing/types/surface.js'
+import type { BackendPresence } from '../data/presence.js'
 import type { Storage } from '../data/storage.js'
 import type { Email } from '../email/index.js'
 import type { Notifications } from '../email/notifications/index.js'
@@ -25,4 +26,4 @@ export type PackagedApi
     & Pick<ReturnType<typeof createFunctions<GenericDataModel>>, 'setUserRole'>
     & Account['api'] & Admin['api'] & ReportsApi & Webhooks['api'] & Email['api'] & Notifications['api'] & Audit['api']
     & Access['api'] & Waitlist['api'] & Flags<FlagDefinitions>['api'] & Storage<GenericDataModel>['api']
-    & BillingDomain['api'] & Ai['api'] & Referrals['api']
+    & BillingDomain['api'] & Ai['api'] & ReferralsDomain['api'] & BackendPresence['api']

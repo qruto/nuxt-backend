@@ -1,7 +1,7 @@
 import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericQueryCtx, paginationOptsValidator, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { vCampaignTouch, vRecordedEvent, vSourceView } from '../components/backend/schema.js'
-import type { Activation, ActivationLookup, ActivationView } from './activation.js'
+import type { Activation, ActivationLookup, ActivationTask } from './activation.js'
 import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
 import { type AppEventType, type BackendEventData, type BackendEventType, type EventDeliveries, eventProblem, type EventRow, type LateRecord } from './catalog.js'
@@ -19,7 +19,7 @@ import { vActivationView, vAuditPage } from './validators.js'
 export { defineActivation } from './activation.js'
 /** The UTM values of a campaign link, as `recordSource` takes them. */
 export type { Campaign } from './funnel.js'
-export type { Activation, ActivationTask, ActivationView } from './activation.js'
+export type { Activation, ActivationTask } from './activation.js'
 
 /** The event catalog: every kind the package records, with its fields, who reads it and what it derives. */
 export { BACKEND_EVENTS } from './catalog.js'
@@ -138,7 +138,7 @@ export interface AuditApi {
   /**
    * The activation checklist as the caller reads it: each task with whether its event landed, the progress and whether it was dismissed. `null` when nobody is signed in; with no `checklist` set up, a view with no tasks. While an administrator visits the account, the progress reads but `readOnly` is `true`.
    */
-  getActivation: RegisteredQuery<'public', Record<string, never>, Promise<ActivationView | null>>
+  getActivation: RegisteredQuery<'public', Record<string, never>, Promise<Activation | null>>
   /** Dismiss the activation checklist for the caller. Refused as `forbidden` (reason `impersonating`) for an administrator's visit. */
   dismissActivation: RegisteredMutation<'public', Record<string, never>, Promise<null>>
   /**
@@ -240,7 +240,7 @@ export interface SetupAuditOptions {
    * first tasks, each done when its event is recorded for the person.
    * `getActivation` serves it to `useActivation` and `<ActivationChecklist>`.
    */
-  checklist?: Activation
+  checklist?: readonly ActivationTask[]
   /**
    * The event kind that says a person got value from the app: the growth
    * funnel's activation step, recorded once per account as
@@ -414,7 +414,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
     policy: { access: 'user' },
     args: {},
     returns: v.union(vActivationView, v.null()),
-    handler: async (ctx): Promise<ActivationView> => {
+    handler: async (ctx): Promise<Activation> => {
       const userId = await callerId(ctx)
       const claims = await claimsOf(ctx)
       const active = claims.activeOrganizationId
@@ -429,11 +429,11 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
         ctx.runQuery(refs.audit.firstEvents, {
           userId,
           ...(workspaceId ? { workspaceId } : {}),
-          tasks: checklist.tasks.map(task => ({ key: task.key, kind: task.done, scope: task.scope ?? 'person' })),
+          tasks: checklist.map(task => ({ key: task.key, kind: task.done, scope: task.scope ?? 'person' })),
         }),
       ])
       const at = new Map(firsts.map(first => [first.key, first.at]))
-      const tasks = checklist.tasks.map((task) => {
+      const tasks = checklist.map((task) => {
         const doneAt = at.get(task.key) ?? null
         return { key: task.key, label: task.label, to: task.to ?? null, scope: task.scope ?? 'person', done: doneAt !== null, doneAt }
       })

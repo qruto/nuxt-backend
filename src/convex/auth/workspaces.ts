@@ -1,8 +1,9 @@
 import type { organization } from 'better-auth/plugins'
 import type { GenericDataModel } from 'convex/server'
-import type { WorkspaceHookWorkspace, WorkspaceOptions } from './types.js'
+import type { Workspace } from '../core/authorization.js'
+import type { WorkspaceOptions } from './types.js'
 import { announceEntity, deletionRefusal } from './entities.js'
-import { authRefusal } from './refusals.js'
+import { authRefusal, withRefusals } from './refusals.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 
 /** The organization plugin's options. */
@@ -95,7 +96,7 @@ type PluginOrganization = { id: string, name: string, slug: string }
 type PluginMember = { userId: string, role: string }
 
 /** A workspace as the package's hooks pass it on. */
-const workspaceOf = ({ id, name, slug }: PluginOrganization): WorkspaceHookWorkspace => ({ id, name, slug })
+const workspaceOf = ({ id, name, slug }: PluginOrganization): Omit<Workspace, 'role'> => ({ id, name, slug })
 
 /**
  * The organization plugin's options, from the package's own workspace
@@ -118,7 +119,7 @@ export function organizationOptions<DM extends GenericDataModel>(
   return {
     ...(invitationExpiresIn === undefined ? {} : { invitationExpiresIn }),
     ...(sendInvitationEmail ? { sendInvitationEmail } : {}),
-    organizationHooks: {
+    organizationHooks: withRefusals({
       // A workspace the plugin made, through its create route or the
       // server's own `auth.api.createOrganization`.
       afterCreateOrganization: async ({ organization, user }) => {
@@ -145,6 +146,6 @@ export function organizationOptions<DM extends GenericDataModel>(
       ...(onMemberRemoved && ctx
         ? { afterRemoveMember: async ({ member, organization }) => onMemberRemoved(ctx, { workspace: workspaceOf(organization), userId: member.userId, role: member.role }) }
         : {}),
-    },
+    }),
   }
 }

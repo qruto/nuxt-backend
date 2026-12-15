@@ -47,7 +47,7 @@ export interface WaitlistWaveStanding {
 }
 
 /** One person's standing, as their status page reads it. */
-export interface WaitlistStatusView {
+export interface WaitlistPlace {
   status: WaitlistStatus
   /** The place among the people waiting, 1-based; `null` once the person is no longer waiting, and always where rank is private (`place: { rank: false }`). */
   position: number | null
@@ -69,12 +69,8 @@ export interface WaitlistStatusView {
   shareCode: string
   /** Whether they asked for launch news. */
   launchNews: boolean
-}
-
-/** What a join leaves behind in `useWaitlist` and the form's `joined` event: the place a verified address holds. */
-export interface WaitlistPlace extends WaitlistStatusView {
-  /** The signed token of the status link, `/waitlist#<token>`. */
-  token: string
+  /** The signed token of the status link, `/waitlist#<token>`: on what a join returns only. */
+  token?: string
 }
 
 /** One entry as the Waitlist tab lists it. */
@@ -136,7 +132,7 @@ export interface WaitlistApi {
    */
   joinWaitlist: RegisteredAction<'public', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, Promise<{ join: string }>>
   /** A person's standing, by the signed token of their status link; `null` for a token that was not signed here or an entry that is gone. */
-  getWaitlistStatus: RegisteredQuery<'public', { token: string }, Promise<WaitlistStatusView | null>>
+  getWaitlistStatus: RegisteredQuery<'public', { token: string }, Promise<WaitlistPlace | null>>
   /** Leave the list by the signed token: the entry and the contact are removed. */
   leaveWaitlist: RegisteredMutation<'public', { token: string }, Promise<null>>
   /** The Waitlist tab. Refused (`forbidden`) to anyone who is not an administrator now. */
@@ -284,7 +280,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     wave.friendsShort !== null && rule.boost.cap !== null && wave.friendsShort > rule.boost.cap - friends ? { ...wave, friendsShort: null } : wave
 
   /** An entry's standing, as its status page reads it: the place and the count only where rank is shown. */
-  async function placeFor(ctx: Pick<AccessCtx, 'runQuery'>, id: string): Promise<WaitlistStatusView | null> {
+  async function placeFor(ctx: Pick<AccessCtx, 'runQuery'>, id: string): Promise<WaitlistPlace | null> {
     const place = await ctx.runQuery(refs.waitlist.place, { id, rank: rule.rank, perFriend: sharing ? rule.boost.perFriend : null })
     if (!place) return null
     return {
@@ -360,7 +356,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     policy: { access: 'public' },
     args: { token: v.string() },
     returns: v.union(vWaitlistStatusView, v.null()),
-    handler: async (ctx, { token }): Promise<WaitlistStatusView | null> => {
+    handler: async (ctx, { token }): Promise<WaitlistPlace | null> => {
       const id = await entryOf(token)
       return id ? placeFor(ctx, id) : null
     },

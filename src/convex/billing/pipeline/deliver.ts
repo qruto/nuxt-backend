@@ -1,5 +1,5 @@
 import type { BillingProvider } from '../providers/provider.js'
-import type { BillingDelivery, ProviderEvent, Order, ProviderSubscription } from '../providers/records.js'
+import type { VerifiedDelivery, ProviderEvent, ProviderOrder, ProviderSubscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, objectKey } from './apply.js'
 import type { ApplicableEvent, Applied, ApplyDeliveryArgs, ApplyDeliveryResult, DeliveredEvent, DeliveredOutcome, Effect, IncomingRefund, LedgerMove, OrderRow, Refetch, RefundRow, SubscriptionRow, UnreadableEvent } from './apply.js'
@@ -287,14 +287,14 @@ function deliveredOf(provider: BillingProviderName, event: Exclude<ProviderEvent
  * it; an `unreadable` one is kept for the delivery log, and its object read
  * by id where the event names it.
  */
-export function deliveredEvents(delivery: BillingDelivery): DeliveredEvents {
+export function deliveredEvents(delivery: VerifiedDelivery): DeliveredEvents {
   const out: DeliveredEvents = { events: [], unreadable: [], unreadableReads: [], historic: [] }
   for (const event of delivery.events) sortEvent(out, delivery.provider, event)
   return out
 }
 
 /** Put one verified event where `deliveredEvents` keeps it. */
-function sortEvent(out: DeliveredEvents, provider: BillingProviderName, event: BillingDelivery['events'][number]): void {
+function sortEvent(out: DeliveredEvents, provider: BillingProviderName, event: VerifiedDelivery['events'][number]): void {
   if (event.type === 'unreadable') {
     out.unreadable.push({ providerType: event.providerType, objectId: event.objectId })
     if (event.refetch) out.unreadableReads.push(event.refetch)
@@ -332,7 +332,7 @@ export async function readOf(provider: Pick<BillingProvider, 'name' | 'getSubscr
 }
 
 /** What a resync read from the provider, as the mutation takes reads: subscriptions as they are, orders as history (rule 16). */
-export function resyncReads(provider: BillingProviderName, read: { subscriptions?: ProviderSubscription[], orders?: Order[] }, startedAt: number): ApplicableEvent[] {
+export function resyncReads(provider: BillingProviderName, read: { subscriptions?: ProviderSubscription[], orders?: ProviderOrder[] }, startedAt: number): ApplicableEvent[] {
   const stated = { provider, source: 'read' as const }
   return [
     ...(read.subscriptions ?? []).map(subscription => ({ type: 'subscription.updated' as const, subscription, entityId: subscription.entityId, version: subscription.updatedAt ?? startedAt, ...stated })),

@@ -6,7 +6,7 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { type BillingRoute, handleBillingDelivery } from '../../src/convex/billing/pipeline/route'
-import type { BillingDelivery, ProviderEvent, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
+import type { VerifiedDelivery, ProviderEvent, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { createCreemProvider } from '../../src/convex/billing/providers/creem/index'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
@@ -34,7 +34,7 @@ function provider(served: { subscription?: () => Promise<ProviderSubscription> }
   return {
     name: 'stripe',
     verifyWebhook: async (_body, headers) => headers.get('x-test-signature') === 'good'
-      ? { provider: 'stripe', deliveryId: headers.get('webhook-id') ?? 'evt_1', sentAt: T0, ordering: 'refetch', events } satisfies BillingDelivery
+      ? { provider: 'stripe', deliveryId: headers.get('webhook-id') ?? 'evt_1', sentAt: T0, ordering: 'refetch', events } satisfies VerifiedDelivery
       : null,
     getSubscription: async () => {
       if (!served.subscription) throw new BillingUnsupportedError('stripe', 'subscription read', 'a stand-in')

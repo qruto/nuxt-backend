@@ -15,7 +15,7 @@ interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'acti
 const rows = manifest.functions as Row[]
 
 /** The domains, every one of whose functions is on the package's builder. */
-const ON_THE_BUILDER = ['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'notifications', 'referrals', 'storage', 'waitlist', 'webhooks']
+const ON_THE_BUILDER = ['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'notifications', 'presence', 'referrals', 'storage', 'waitlist', 'webhooks']
 
 describe('the package\'s functions on its builder', () => {
   it('lists every domain', () => {
@@ -166,6 +166,7 @@ const EXPECTED: Record<string, string> = {
   getAdminWorkspace: 'admin',
   grantConsent: 'user+sensitive',
   joinWaitlist: 'public',
+  leaveRoom: 'public',
   leaveWaitlist: 'public',
   liftSuppression: 'admin+recentSignIn',
   listActivity: 'user',
@@ -226,6 +227,8 @@ const EXPECTED: Record<string, string> = {
   unsubscribePush: 'user+sensitive',
   updateProfile: 'user',
   getWaitlistStatus: 'public',
+  listRoomMembers: 'user+sensitive',
+  sendHeartbeat: 'user+sensitive',
   withdraw: 'user+entity=manage+sensitive',
   withdrawConsent: 'user+sensitive',
 }

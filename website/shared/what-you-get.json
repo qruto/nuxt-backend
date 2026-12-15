@@ -961,15 +961,6 @@
       ]
     },
     {
-      "kind": "Setup helpers",
-      "items": [
-        {
-          "name": "defineEmailSequence",
-          "to": "/docs/reference/api/data"
-        }
-      ]
-    },
-    {
       "kind": "Environment variables",
       "items": [
         {
@@ -1126,15 +1117,6 @@
       ]
     },
     {
-      "kind": "Setup helpers",
-      "items": [
-        {
-          "name": "defineJobQueue",
-          "to": "/docs/reference/api/ai"
-        }
-      ]
-    },
-    {
       "kind": "Findings",
       "items": [
         {
@@ -1257,23 +1239,6 @@
         {
           "name": "useWorkflowStatus",
           "to": "/docs/reference/api/use-workflow"
-        }
-      ]
-    },
-    {
-      "kind": "Setup helpers",
-      "items": [
-        {
-          "name": "defineRetention",
-          "to": "/docs/reference/api/server"
-        },
-        {
-          "name": "defineSearch",
-          "to": "/docs/reference/api/data"
-        },
-        {
-          "name": "setupPresence",
-          "to": "/docs/reference/api/data"
         }
       ]
     }
@@ -1745,9 +1710,9 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "10 in all",
+          "name": "5 in all",
           "to": "/docs/reference/backend",
-          "label": "10 setup helpers in all"
+          "label": "5 setup helpers in all"
         }
       ]
     },

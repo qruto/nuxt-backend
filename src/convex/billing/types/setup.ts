@@ -1,7 +1,7 @@
 import type { ComponentApi } from '../../components/backend/_generated/component.js'
 import type { Auth, FunctionReference, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { Catalog, CatalogInterval } from '../catalog.js'
-import type { Order, Refund, ProviderSubscription } from '../providers/records.js'
+import type { ProviderOrder, Refund, ProviderSubscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 import type { CallerRule } from '../../core/policy.js'
 import type { Workpool } from '@convex-dev/workpool'
@@ -263,11 +263,11 @@ export type BillingEmail = Pick<Email, 'sendTemplate'> & {
 /**
  * Who a billing operation runs for: the entity that owns the subscription and
  * the credits — a workspace, or a user with `billTo: 'user'` — and the email
- * the provider customer is created with. `userId` is the entity's id either
- * way.
+ * the provider customer is created with.
  */
 export interface BillingEntity {
-  userId: string
+  id: string
+  kind: 'user' | 'workspace'
   email: string
 }
 
@@ -334,8 +334,8 @@ export interface BillingEntityCtx {
  */
 export type BillingEvent = (
   | { type: 'subscription.updated', subscription: ProviderSubscription }
-  | { type: 'order.paid', order: Order }
-  | { type: 'order.refunded' | 'order.disputed', refund: Refund, order: Order | null }
+  | { type: 'order.paid', order: ProviderOrder }
+  | { type: 'order.refunded' | 'order.disputed', refund: Refund, order: ProviderOrder | null }
 ) & {
   /** The change's own id: the same however often the hook hears it, and another for each change (two renewals of a subscription are two). */
   id: string

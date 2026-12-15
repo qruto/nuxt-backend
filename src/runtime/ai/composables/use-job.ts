@@ -96,7 +96,7 @@ export function useJob(jobId: MaybeRefOrGetter<string | null | undefined>, optio
     error: computed(() => (job.value?.status === 'failed' && job.value.error ? getBackendError({ name: 'ConvexError', data: job.value.error }) : reading.error.value)),
     canCancel: computed(() => job.value?.canCancel === true),
     cancel: async () => {
-      if (!runCancel) throw new Error('[nuxt-backend] useJob() needs `cancelJob` re-exported from defineJobQueue() in backend/jobs.ts (`export const { getJob, cancelJob } = jobs.api`), or pass `{ api }`.')
+      if (!runCancel) throw new Error('[nuxt-backend] useJob() needs `cancelJob` re-exported from backend.ai.defineQueue() in backend/jobs.ts (`export const { getJob, cancelJob } = jobs`), or pass `{ api }`.')
       if (!id.value) return
       await runCancel({ jobId: id.value })
     },

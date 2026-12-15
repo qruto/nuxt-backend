@@ -3,7 +3,7 @@ import { testDoubles } from './doubles.js'
 import { type CategoryScore, combineReadings, type ModerationCategory, type ProviderReading } from './moderation-taxonomy.js'
 
 // The moderation providers `defineBackend({ ai: { moderation } })` takes beside its text
-// classifier: an image checker (`images`), a second opinion asked only in a
+// classifier: an image checker (`contentSafety`), a second opinion asked only in a
 // gray band (`secondOpinion`), and a known-abuse hash match run on every
 // image before anything else sees it (`knownAbuse`). Each is a small
 // adapter over the provider's own API, called with the app's own account:
@@ -179,8 +179,9 @@ const AZURE_CATEGORIES = ['Hate', 'SelfHarm', 'Sexual', 'Violence'] as const
 /** The Azure AI Content Safety API version the adapter speaks. */
 const AZURE_API_VERSION = '2024-09-01'
 
-/** Options of {@link azureContentSafety}. */
-export interface AzureContentSafetyOptions {
+/** Azure AI Content Safety as `contentSafety` names it. */
+interface AzureContentSafetyOptions {
+  provider: 'azure'
   /**
    * The Azure region your Content Safety resource runs in, such as
    * `francecentral`: recorded with each decision, and checked by doctor
@@ -244,9 +245,9 @@ export function azureReading(analysis: unknown, input: 'text' | 'image'): Provid
  * refused `invalid_input` (reason `too_large`), naming the stage it was
  * checked at: downscale it first, a model's output included.
  */
-export function azureContentSafety(options: AzureContentSafetyOptions): ModerationProvider {
+export function azureContentSafety(options: Pick<AzureContentSafetyOptions, 'region'>): ModerationProvider {
   const id = AZURE
-  if (typeof options?.region !== 'string' || !options.region.trim()) throw new TypeError('[nuxt-backend] azureContentSafety: name the `region` your Content Safety resource runs in, such as \'francecentral\'.')
+  if (typeof options?.region !== 'string' || !options.region.trim()) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation: { contentSafety } } }): name the `region` your Content Safety resource runs in, such as \'francecentral\'.')
   const call = async (env: Env, path: string, body: object): Promise<unknown> => {
     const endpoint = withoutTrailingSlashes(envOf(env, 'CONTENT_SAFETY_ENDPOINT', id))
     const key = envOf(env, 'CONTENT_SAFETY_KEY', id)
@@ -393,5 +394,39 @@ export function arachnidShield(): KnownAbuseProvider {
       if (classification === 'csam' || classification === 'harmful-abusive-material') return { matched: true, code: classification }
       throw providerRefused(id, `answered no classification it knows (${typeof classification === 'string' ? classification : 'none'})`)
     },
+  }
+}
+
+// ── The providers by name ────────────────────────────────────────────────
+
+/** The provider that checks images: Azure AI Content Safety on your own resource, or one of your own. */
+export type ContentSafety = AzureContentSafetyOptions | ModerationProvider
+
+/** The provider asked in the gray band: OpenAI's moderation endpoint, or one of your own. */
+export type SecondOpinion = { provider: 'openai' } | ModerationProvider
+
+/** The hash match run on every image first: Project Arachnid Shield, or one of your own. */
+export type KnownAbuse = { provider: 'arachnid-shield' } | KnownAbuseProvider
+
+/** The providers a moderation config names, built. */
+export interface ModerationProviders {
+  contentSafety: readonly ModerationProvider[]
+  secondOpinion?: ModerationProvider
+  knownAbuse?: KnownAbuseProvider
+}
+
+/** A provider a key does not serve: a name of another key's, or a typo. */
+function unknownProvider(key: string, provider: unknown, served: string): never {
+  throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation: { ${key} } } }): no provider ${JSON.stringify(provider)}. Name \`provider: '${served}'\`, or pass a provider of your own.`)
+}
+
+/** Build the providers `moderation` names; one of the app's own is taken as it is. */
+export function moderationProvidersOf(config: { contentSafety?: ContentSafety | readonly ContentSafety[], secondOpinion?: SecondOpinion, knownAbuse?: KnownAbuse } | undefined): ModerationProviders {
+  const { contentSafety = [], secondOpinion, knownAbuse } = config ?? {}
+  const listed = (Array.isArray(contentSafety) ? contentSafety : [contentSafety]) as readonly ContentSafety[]
+  return {
+    contentSafety: listed.map(entry => 'check' in entry ? entry : entry.provider === 'azure' ? azureContentSafety(entry) : unknownProvider('contentSafety', (entry as { provider?: unknown }).provider, 'azure')),
+    ...(secondOpinion && { secondOpinion: 'check' in secondOpinion ? secondOpinion : secondOpinion.provider === 'openai' ? openaiModeration() : unknownProvider('secondOpinion', (secondOpinion as { provider?: unknown }).provider, 'openai') }),
+    ...(knownAbuse && { knownAbuse: 'match' in knownAbuse ? knownAbuse : knownAbuse.provider === 'arachnid-shield' ? arachnidShield() : unknownProvider('knownAbuse', (knownAbuse as { provider?: unknown }).provider, 'arachnid-shield') }),
   }
 }

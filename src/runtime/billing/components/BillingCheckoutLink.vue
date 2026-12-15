@@ -37,8 +37,8 @@ const props = withDefaults(defineProps<{
   interval?: CatalogInterval
   /** The credit pack to sell instead, by its catalog key (`'credits500'`). */
   pack?: string
-  /** Upgrade this subscription of the entity instead of starting a new one. */
-  subscriptionId?: string
+  /** For a one-time purchase of digital content: whether the buyer ticked the box labelled `DIGITAL_CONSENT.text`. `false` is refused. */
+  digitalConsent?: boolean
   /** Your own metadata keys; the server refuses the ones the package reads back. */
   metadata?: Record<string, string>
   locale?: string
@@ -57,14 +57,14 @@ const props = withDefaults(defineProps<{
   redirect?: boolean
   /** Override the injected `api.backend`. */
   api?: BillingApi
-}>(), { plan: undefined, interval: undefined, pack: undefined, subscriptionId: undefined, metadata: undefined, locale: undefined, discountCode: undefined, discount: undefined, utm: undefined, successUrl: undefined, redirect: true, api: undefined })
+}>(), { plan: undefined, interval: undefined, pack: undefined, digitalConsent: undefined, metadata: undefined, locale: undefined, discountCode: undefined, discount: undefined, utm: undefined, successUrl: undefined, redirect: true, api: undefined })
 
 const emit = defineEmits({ error: (_error: BackendError) => true })
 defineSlots<BillingLinkSlots>()
 
 const session = useBillingCheckoutLink(() => (props.pack === undefined ? { plan: props.plan ?? '', interval: props.interval } : { pack: props.pack }), {
   checkout: () => ({
-    subscriptionId: props.subscriptionId,
+    digitalConsent: props.digitalConsent,
     metadata: props.metadata,
     locale: props.locale,
     discountCode: props.discountCode,

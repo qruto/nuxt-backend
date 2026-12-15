@@ -3,6 +3,7 @@ import { components, internal } from './_generated/api.js'
 import type { Doc, TableNames } from './_generated/dataModel.js'
 import { internalMutation, type MutationCtx, query } from './_generated/server.js'
 import { logBackend } from '../../core/log.js'
+import { vBillingProvider } from './schema.js'
 import { SECRET_OUTBOX_TTL_MS } from './email.js'
 import { scheduleHeartbeat } from './monitoring.js'
 import { pruneJoins, retryMirrors, WAITLIST_JOIN_TTL_MS, WAITLIST_MIRROR_RETRY_MS } from './waitlist.js'
@@ -119,8 +120,13 @@ export const FAILED_ERASURE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 /** A billing entity's deletion mark is kept this long after the erasure that set it. */
 export const BILLING_DELETION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 
-/** California's automatic renewal law: proof of a renewing subscription's consent, kept three years. A withdrawal's record is kept as long. */
+/**
+ * California's automatic renewal law: the proof of a renewing
+ * subscription's consent is kept three years, or one year after the
+ * contract ended where that is later. A withdrawal's record is kept three.
+ */
 export const RENEWAL_CONSENT_RETENTION_MS = 3 * 365 * 24 * 60 * 60 * 1000
+export const ENDED_CONTRACT_RETENTION_MS = 365 * 24 * 60 * 60 * 1000
 
 /** A consent proof whose checkout never started a subscription goes after two days: the checkout expired. */
 const UNCONFIRMED_CONSENT_RETENTION_MS = 2 * 24 * 60 * 60 * 1000
@@ -166,35 +172,61 @@ const BATCH_BYTES_RESERVE = 4 * 1024 * 1024
  */
 export const BATCH_TRANSACTION_LIMITS = { bytesRead: 8 * 1024 * 1024, bytesWritten: 8 * 1024 * 1024, documentsRead: 16_000, documentsWritten: 8_000 }
 
+/** Delete one row, unless `before` keeps it. One that cannot be deleted is logged and skipped. */
+async function removeRow<Table extends TableNames>(ctx: MutationCtx, table: Table, row: Doc<Table>, before?: (row: Doc<Table>) => Promise<'kept' | undefined>): Promise<'pruned' | 'kept' | 'skipped'> {
+  try {
+    if (await before?.(row) === 'kept') return 'kept'
+    await ctx.db.delete(table, row._id)
+    return 'pruned'
+  }
+  catch (error) {
+    logBackend('error', 'maintenance.task_failed', `Maintenance could not delete a ${table} row; it is skipped.`, error)
+    return 'skipped'
+  }
+}
+
 /**
  * Delete what `queries` yield from `table`, one after another, up to
  * {@link MAINTENANCE_BATCH} rows, stopping early while the transaction's
  * byte budget runs low; a row that cannot be deleted is skipped (and
- * logged). More may be left when the batch stopped short, unless nothing in
- * it could be deleted: then the task stops rather than read the same rows
- * forever.
+ * logged). `before` runs first on each row, and answers `'kept'` for one it
+ * moved out of the query's range instead. More may be left when the batch
+ * stopped short, unless it got nothing out of the way: then the task stops
+ * rather than read the same rows forever.
  */
-async function remove<Table extends TableNames>(ctx: MutationCtx, table: Table, queries: Array<AsyncIterable<Doc<Table>>>, before?: (row: Doc<Table>) => Promise<void>): Promise<Batch> {
+async function remove<Table extends TableNames>(ctx: MutationCtx, table: Table, queries: Array<AsyncIterable<Doc<Table>>>, before?: (row: Doc<Table>) => Promise<'kept' | undefined>): Promise<Batch> {
+  const rows = { pruned: 0, kept: 0, skipped: 0 }
   let seen = 0
-  let pruned = 0
   let cut = false
   for (const query of queries) {
     for await (const row of query) {
-      try {
-        await before?.(row)
-        await ctx.db.delete(table, row._id)
-        pruned++
-      }
-      catch (error) {
-        logBackend('error', 'maintenance.task_failed', `Maintenance could not delete a ${table} row; it is skipped.`, error)
-      }
+      rows[await removeRow(ctx, table, row, before)]++
       const metrics = await ctx.meta.getTransactionMetrics()
       cut = ++seen >= MAINTENANCE_BATCH || metrics.bytesRead.remaining < BATCH_BYTES_RESERVE || metrics.bytesWritten.remaining < BATCH_BYTES_RESERVE
       if (cut) break
     }
     if (cut) break
   }
-  return { pruned, done: !cut || pruned === 0 }
+  return { pruned: rows.pruned, done: !cut || rows.pruned + rows.kept === 0 }
+}
+
+/**
+ * Whether a consent proof past its three years stays, and until when: a
+ * running subscription's is looked at again in a year, an ended one's goes
+ * a year after its end. A subscription no longer in the records (erased
+ * with its account) ended before now, so its proof stays one year more, once.
+ */
+async function keepRunningConsent(ctx: MutationCtx, row: Doc<'billingRenewalConsents'>, now: number): Promise<'kept' | undefined> {
+  const { subscriptionId } = row
+  const found = subscriptionId === undefined
+    ? []
+    : await Promise.all(vBillingProvider.members.map(({ value: provider }) => ctx.db.query('billingSubscriptions').withIndex('provider_subscriptionId', q => q.eq('provider', provider).eq('subscriptionId', subscriptionId)).unique()))
+  const subscription = found.find(entry => entry !== null)
+  if (!subscription && row.keepUntil !== undefined) return
+  const keepUntil = (subscription?.endedAt ?? now) + ENDED_CONTRACT_RETENTION_MS
+  if (keepUntil <= now) return
+  await ctx.db.patch('billingRenewalConsents', row._id, { keepUntil })
+  return 'kept'
 }
 
 /**
@@ -345,12 +377,14 @@ export const MAINTENANCE_TASKS = {
     .withIndex('at', q => q.lt('at', startedAt - BILLING_DELETION_RETENTION_MS))]),
 
   // The billing lifecycle's records, each past its own window: consent
-  // proofs three years after the consent (a day or two for a checkout that
-  // started nothing), withdrawals three years, save offers and once-marks two.
+  // proofs three years after the consent or one after the contract ended,
+  // the later of the two (two days for a checkout that started nothing),
+  // withdrawals three years, save offers and once-marks two.
   billingConsents: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingRenewalConsents', [
     ctx.db.query('billingRenewalConsents').withIndex('consentedAt_createdAt', q => q.eq('consentedAt', undefined).lt('createdAt', startedAt - UNCONFIRMED_CONSENT_RETENTION_MS)),
-    ctx.db.query('billingRenewalConsents').withIndex('consentedAt_createdAt', q => q.gt('consentedAt', 0).lt('consentedAt', startedAt - RENEWAL_CONSENT_RETENTION_MS)),
-  ]),
+    ctx.db.query('billingRenewalConsents').withIndex('keepUntil_consentedAt', q => q.eq('keepUntil', undefined).gt('consentedAt', 0).lt('consentedAt', startedAt - RENEWAL_CONSENT_RETENTION_MS)),
+    ctx.db.query('billingRenewalConsents').withIndex('keepUntil_consentedAt', q => q.gt('keepUntil', 0).lte('keepUntil', startedAt)),
+  ], async row => row.consentedAt === undefined ? undefined : await keepRunningConsent(ctx, row, startedAt)),
 
   billingWithdrawals: async (ctx: MutationCtx, startedAt: number) => remove(ctx, 'billingWithdrawals', [ctx.db.query('billingWithdrawals')
     .withIndex('at', q => q.lt('at', startedAt - RENEWAL_CONSENT_RETENTION_MS))]),

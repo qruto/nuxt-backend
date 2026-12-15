@@ -11,7 +11,7 @@ import { backendError } from './errors.js'
 // tests and its generator.
 
 /** A domain that is built only once its key is in `defineBackend`'s options. */
-export type OptionalDomain = 'billing' | 'ai' | 'referrals'
+export type OptionalDomain = 'billing' | 'ai' | 'referrals' | 'presence'
 
 /** A Convex function as `queryGeneric` and its siblings return it, read structurally. */
 export interface RegisteredFunction {

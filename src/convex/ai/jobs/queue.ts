@@ -21,7 +21,7 @@ import type { ImageStoreContext, JobProvenance, ProvenanceRefs } from '../proven
 
 export type { JobTier } from '../jobs-policy.js'
 
-// The generation queue: `defineJobQueue` in backend/jobs.ts. Jobs run as
+// The generation queue: `backend.ai.defineQueue` in backend/jobs.ts. Jobs run as
 // durable workflows on the app's Workflow component; the queue's policy
 // lives in the backend component (components/backend/jobs.ts) and in
 // jobs-policy.ts. The queue's own functions are exported from
@@ -29,7 +29,7 @@ export type { JobTier } from '../jobs-policy.js'
 // `jobs:runQueue` (the pick, the stall sweep, progress and each workflow's
 // end) and `jobs:billJob` (the charge, the refund and the cost report).
 
-/** The module `defineJobQueue` lives in: the queue schedules its own functions there, by name. */
+/** The module `backend.ai.defineQueue` lives in: the queue schedules its own functions there, by name. */
 export const MODULE = 'jobs'
 export const RUN_QUEUE = makeFunctionReference<'mutation'>(`${MODULE}:runQueue`) as unknown as FunctionReference<'mutation', 'internal'>
 export const BILL_JOB = makeFunctionReference<'action'>(`${MODULE}:billJob`) as unknown as FunctionReference<'action', 'internal'>
@@ -67,7 +67,7 @@ export const APP_OWNER = 'app'
 /** The prefix of a failed workflow's message that carries a catalog error from the job's handler. */
 export const CATALOG_MARK = 'nuxt-backend:job-error:'
 
-/** The components `defineJobQueue` reads from your generated `components` object. */
+/** The components `backend.ai.defineQueue` reads from your generated `components` object. */
 export interface JobQueueComponents {
   /** The `backend` component: the queue's rows live there. */
   backend: object
@@ -78,7 +78,7 @@ export interface JobQueueComponents {
 /** The backend component's handles the queue calls. */
 type JobBackend = Pick<ComponentApi<'backend'>, 'jobs' | 'adapter' | 'billing'> & Partial<Pick<ComponentApi<'backend'>, 'flags' | 'audit'>>
 
-/** Jobs a signed-out visitor may start (`defineJobQueue({ guest })`). */
+/** Jobs a signed-out visitor may start (`backend.ai.defineQueue({ guest })`). */
 export interface GuestJobs {
   /**
    * How many jobs one visitor (one browser, by its cookie) may start before
@@ -150,9 +150,8 @@ export interface JobModelLimit {
   max?: number
 }
 
+/** What `backend.ai.defineQueue` takes. Jobs share the `ai` key's billing, model route, `ai` rate limit and `pause_ai` switch. */
 export interface JobQueueOptions {
-  /** The app's AI domain: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. */
-  ai: Ai
   /** How many jobs run at once across the app. Default `3`; the admin console changes it without a deploy. */
   concurrency?: number
   /** Running jobs one owner may have, for a tier that sets none. Default `1`. */
@@ -270,7 +269,7 @@ export interface JobDefinition<Args extends PropertyValidators, Result> {
    */
   charge?: 'start' | 'output'
   /**
-   * A signed-out visitor may start it too (`defineJobQueue({ guest })`):
+   * A signed-out visitor may start it too (`backend.ai.defineQueue({ guest })`):
    * free for them, the app pays. A member who starts it pays as for any
    * other kind.
    */
@@ -430,21 +429,6 @@ export interface QueueChange {
   model?: { id: string, perMinute?: number, min?: number, max?: number }
 }
 
-/** The functions behind `useJob()` and the admin console's Queue tab, to re-export from `backend/jobs.ts`. */
-export interface JobQueueApi {
-  getJob: RegisteredQuery<'public', { jobId: string }, Promise<Job | null>>
-  cancelJob: RegisteredMutation<'public', { jobId: string, refund?: boolean }, Promise<null>>
-  getQueue: RegisteredQuery<'public', Record<string, never>, Promise<unknown>>
-  listJobs: RegisteredQuery<'public', { paginationOpts: { numItems: number, cursor: string | null }, deadLetters?: boolean }, Promise<unknown>>
-  setQueue: RegisteredMutation<'public', QueueChange & Record<string, unknown>, Promise<null>>
-  retryJob: RegisteredMutation<'public', { jobId: string }, Promise<null>>
-  discardJob: RegisteredMutation<'public', { jobId: string }, Promise<null>>
-  /** Internal: the pick, the stall sweep, a job's progress and each job's end. */
-  runQueue: RegisteredMutation<'internal', Record<string, unknown>, Promise<null>>
-  /** Internal: a job's charge, refund and cost report. */
-  billJob: RegisteredAction<'internal', { op: 'charge' | 'hold' | 'refund' | 'moderate', jobId: string, attempt?: number, amount?: number, metadata?: Record<string, string>, input?: ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'> }, Promise<null | { blocked: Record<string, unknown> } | { wait: number }>>
-}
-
 /** What `jobs.enqueue` takes beside the kind and its args. */
 export interface EnqueueOptions {
   /** Who owns and pays for the job: the caller's billing entity (`'entity'`, the default), or the app itself (`'app'`, a `meter: false` kind). */
@@ -457,7 +441,7 @@ export interface EnqueueOptions {
   free?: boolean
 }
 
-/** The queue `defineJobQueue` returns. */
+/** The queue `backend.ai.defineQueue` returns: what your code calls, and the functions `backend/jobs.ts` exports. */
 export interface JobQueue {
   /** Declare a kind of job. Export it: Convex registers it by name. */
   define: <Args extends PropertyValidators, Result>(definition: JobDefinition<Args, Result>) => RegisteredMutation<'internal', Record<string, unknown>, Promise<unknown>>
@@ -492,7 +476,18 @@ export interface JobQueue {
    * the end. Decide in your mutation who may cancel it.
    */
   cancel: (ctx: GenericMutationCtx<GenericDataModel>, jobId: string, options?: CancelOptions) => Promise<'queued' | 'running' | null>
-  api: JobQueueApi
+  // The functions behind `useJob()` and the admin console's Queue tab: export each from `backend/jobs.ts`, by these names.
+  getJob: RegisteredQuery<'public', { jobId: string }, Promise<Job | null>>
+  cancelJob: RegisteredMutation<'public', { jobId: string, refund?: boolean }, Promise<null>>
+  getQueue: RegisteredQuery<'public', Record<string, never>, Promise<unknown>>
+  listJobs: RegisteredQuery<'public', { paginationOpts: { numItems: number, cursor: string | null }, deadLetters?: boolean }, Promise<unknown>>
+  setQueue: RegisteredMutation<'public', QueueChange & Record<string, unknown>, Promise<null>>
+  retryJob: RegisteredMutation<'public', { jobId: string }, Promise<null>>
+  discardJob: RegisteredMutation<'public', { jobId: string }, Promise<null>>
+  /** Internal: the pick, the stall sweep, a job's progress and each job's end. */
+  runQueue: RegisteredMutation<'internal', Record<string, unknown>, Promise<null>>
+  /** Internal: a job's charge, refund and cost report. */
+  billJob: RegisteredAction<'internal', { op: 'charge' | 'hold' | 'refund' | 'moderate', jobId: string, attempt?: number, amount?: number, metadata?: Record<string, string>, input?: ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'> }, Promise<null | { blocked: Record<string, unknown> } | { wait: number }>>
 }
 
 export type Ctx = GenericMutationCtx<GenericDataModel>
@@ -586,12 +581,12 @@ const trailOf = (config: SetupAiConfig, components: JobQueueComponents): EventTr
   config.audit ?? ((components.backend as JobBackend).audit ? setupAudit(components as never) : undefined)
 
 /** What the queue's parts share: the app's options, its AI and billing setup, the component's handles and the queue's policy. */
-export function createQueueCore(components: JobQueueComponents, options: JobQueueOptions) {
+export function createQueueCore(components: JobQueueComponents, options: JobQueueOptions & { ai: Ai }) {
   const context = AI_CONTEXTS.get(options.ai)
-  if (!context) throw new TypeError('[nuxt-backend] defineJobQueue: `ai` is not your backend\'s. Pass `backend.ai`, with the `ai` key set in defineBackend.')
+  if (!context) throw new TypeError('[nuxt-backend] backend.ai.defineQueue: no AI domain to run jobs on. Set the `ai` key in defineBackend.')
   const { billing, rateLimiter, paused, refuseAi, config: aiConfig, routing } = context
   const workflowComponent = options.workflow ?? components.workflow
-  if (!workflowComponent) throw new TypeError('[nuxt-backend] defineJobQueue: no Workflow component. Mount `@convex-dev/workflow` in convex.config.ts as `workflow`, or pass `workflow`.')
+  if (!workflowComponent) throw new TypeError('[nuxt-backend] backend.ai.defineQueue: no Workflow component. Mount `@convex-dev/workflow` in convex.config.ts as `workflow`, or pass `workflow`.')
   const workflow = new WorkflowManager(workflowComponent)
   const backend = components.backend as JobBackend
   const queue = backend.jobs
@@ -606,15 +601,15 @@ export function createQueueCore(components: JobQueueComponents, options: JobQueu
   checkQueuePolicy(policy)
   const guest = options.guest
   if (guest !== undefined) {
-    if (!(Number.isInteger(guest.perVisitor) && guest.perVisitor >= 1)) throw new TypeError('[nuxt-backend] defineJobQueue: `guest.perVisitor` is a whole number of 1 or more.')
+    if (!(Number.isInteger(guest.perVisitor) && guest.perVisitor >= 1)) throw new TypeError('[nuxt-backend] backend.ai.defineQueue: `guest.perVisitor` is a whole number of 1 or more.')
     // Guest jobs are the app's cost, capped by `aiGlobal`. `defineBackend` always gives the limiter: an assertion, not a case an app meets.
-    if (!rateLimiter) throw new TypeError('[nuxt-backend] defineJobQueue({ guest }): no rate limiter.')
+    if (!rateLimiter) throw new TypeError('[nuxt-backend] backend.ai.defineQueue({ guest }): no rate limiter.')
   }
   const models = Object.entries(options.models ?? {}).map(([model, limit]) => {
-    requireModelId(model, 'defineJobQueue({ models })')
+    requireModelId(model, 'backend.ai.defineQueue({ models })')
     const resolved = { model, perMinute: limit.perMinute, min: limit.min ?? DEFAULT_MODEL_LIMIT.min, max: limit.max ?? DEFAULT_MODEL_LIMIT.max }
     if (!(resolved.min >= 1 && resolved.min <= resolved.perMinute && resolved.perMinute <= resolved.max)) {
-      throw new Error(`[nuxt-backend] defineJobQueue: model \`${model}\` needs 1 ≤ min ≤ perMinute ≤ max.`)
+      throw new Error(`[nuxt-backend] backend.ai.defineQueue: model \`${model}\` needs 1 ≤ min ≤ perMinute ≤ max.`)
     }
     return resolved
   })
@@ -809,7 +804,7 @@ export function joinLine(core: QueueCore) {
     // signed out, a visitor verifyHuman proved, for a kind open to guests.
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) return await enqueueGuest(ctx, kindRef, args, cost, forGuests)
-    const owner = (await billing.requireEntity(ctx as never, BILLING_ACCESS.spend)).userId
+    const owner = (await billing.requireEntity(ctx as never, BILLING_ACCESS.spend)).id
     // 2. The pause_ai switch. 3. The model routes. 4. The `ai` rate limit.
     await refuseAi(ctx)
     requireModelRoutes()

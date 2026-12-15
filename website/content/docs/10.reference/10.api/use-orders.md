@@ -43,7 +43,7 @@ Per-call options for [UseOrdersReturn.invoice](#invoice).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="orders"></a> `orders` | `Ref`\<[`BillingOrder`](/docs/reference/api/use-billing#billingorder)[] \| `undefined`\> | The current page of past charges — `undefined` until the first load. |
+| <a id="orders"></a> `orders` | `Ref`\<[`Order`](/docs/reference/api/use-billing#order)[] \| `undefined`\> | The current page of past charges — `undefined` until the first load. |
 | <a id="page"></a> `page` | `Ref`\<`number`\> | The page being shown; provider page numbers start at 1. |
 | <a id="total"></a> `total` | `ComputedRef`\<`number` \| `undefined`\> | Total orders across all pages, when the provider reported it: the provider's count, which includes the subscription orders that charged nothing (a free plan's cycle) the pages leave out. |
 | <a id="pagecount"></a> `pageCount` | `ComputedRef`\<`number` \| `undefined`\> | Number of pages, when the provider reported it (counting those orders too: a page may list fewer than `limit`). |
@@ -95,7 +95,7 @@ const orders = useOrders({ limit: 10 })
 </script>
 <template>
   <p v-for="order in orders.orders.value" :key="order.id">
-    {{ order.createdAt }} — {{ formatMoney(order.totalAmount, order.currency) }}
+    {{ formatDate(order.paidAt) }} — {{ formatMoney(order.amount, order.currency) }}
     <button @click="orders.invoice(order.id)">Invoice</button>
   </p>
 </template>

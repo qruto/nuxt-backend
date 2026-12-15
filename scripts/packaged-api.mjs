@@ -81,6 +81,7 @@ export const GATES = [
   { needs: 'billing', options: { billing: {} } },
   { needs: 'ai', options: { billing: {}, ai: {} } },
   { needs: 'referrals', options: { billing: {}, referrals: {} } },
+  { needs: 'presence', options: { presence: {} } },
   { needs: 'admin.reports', options: { admin: { reports: { describe: async () => null, hide: async () => {} } } } },
   { needs: 'email.contact', options: { email: { contact: {} } } },
 ]

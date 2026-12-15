@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, onMounted, ref, type Ref, shallowRef, watch } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { ClaimRefusal, ReferralCode, AdminReferrals, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
+import type { ClaimRefusal, ReferralCode, AdminReferrals, ReferralPreview, ReferralProgram, Referrals } from '../../../convex/billing/referrals/index'
 import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -12,12 +12,12 @@ import { usePageOrigin } from '../../core/utils/page-origin'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 
-export type { ClaimRefusal, ReferralCode, AdminReferrals, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
+export type { ClaimRefusal, ReferralCode, AdminReferrals, ReferralPreview, ReferralProgram, Referrals } from '../../../convex/billing/referrals/index'
 
 /** The referral program's functions, which `backend/backend.ts` deploys once `defineBackend` has the `referrals` key. */
 export interface ReferralsApiRefs {
   ensureReferralCode?: FunctionReference<'mutation', 'public', Record<string, never>, ReferralCode>
-  getReferrals?: FunctionReference<'query', 'public', Record<string, never>, ReferralsView | null>
+  getReferrals?: FunctionReference<'query', 'public', Record<string, never>, Referrals | null>
   claimReferral?: FunctionReference<'mutation', 'public', { code: string, fromSignIn?: boolean }, { claimed: true } | { claimed: false, reason: ClaimRefusal }>
   getReferralPreview?: FunctionReference<'query', 'public', { code: string }, ReferralPreview | null>
   setReferralSharing?: FunctionReference<'mutation', 'public', { share: boolean }, null>
@@ -40,7 +40,7 @@ export interface UseReferralsReturn {
   /** What each side gets, as the program names it; `null` until the code is read. */
   program: Ref<ReferralProgram | null>
   /** The referrals the code earned: counts of `claimed`, `held` and `rewarded`, and each one's state. `undefined` while loading. */
-  referrals: ComputedRef<ReferralsView | undefined>
+  referrals: ComputedRef<Referrals | undefined>
   /** Whether share pages carry the code (the person's choice). */
   sharePages: Ref<boolean>
   /** `true` until the code and the referrals are read. */

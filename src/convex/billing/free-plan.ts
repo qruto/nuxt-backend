@@ -181,14 +181,14 @@ export function createFreePlan(
   const entityOf = async (ctx: RunQueryCtx, entityId: string): Promise<FoundEntity | null> => {
     if (billTo === 'workspace') {
       const profile = await profileOf(ctx, entityId)
-      return profile?.owner ? { entity: { userId: entityId, email: profile.owner.email }, profile } : null
+      return profile?.owner ? { entity: { id: entityId, kind: 'workspace', email: profile.owner.email }, profile } : null
     }
     const user = await ctx.runQuery(components.backend.adapter.findOne as FunctionReference<'query', 'internal'>, { model: 'user', where: [{ field: '_id', value: entityId }] }) as { email?: string, emailVerified?: boolean, name?: string } | null
     if (!user?.email) return null
     // Nobody is signed in to a start: the account stands for itself, so an
     // earlier customer of its proven email is adopted as a checkout would.
     const account: Caller = { userId: entityId, email: user.email.toLowerCase(), emailVerified: user.emailVerified === true, ...(user.name ? { name: user.name } : {}) }
-    return { entity: { userId: entityId, email: user.email }, profile: null, account }
+    return { entity: { id: entityId, kind: 'user', email: user.email }, profile: null, account }
   }
 
   /**

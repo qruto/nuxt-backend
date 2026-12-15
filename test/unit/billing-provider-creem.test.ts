@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createCreemProvider, CREEM_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/creem/index'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { ProviderAnswerError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
-import type { ProviderEvent, Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
+import type { ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { fakeCredential } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
 import type { DeliveryStamp, EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
@@ -82,7 +82,7 @@ function subscriptionData(state: ProviderSubscription, from: Json = store.plain)
 }
 
 /** A recorded transaction with other facts: `amount` is before tax, `amount_paid` with it. */
-function transactionData(order: Order): Json {
+function transactionData(order: ProviderOrder): Json {
   const { subscription: _subscription, period_start: _start, period_end: _end, ...transaction } = transactions[0]!
   return {
     ...transaction,
@@ -111,7 +111,7 @@ function transactionData(order: Order): Json {
  * never the order's own later times. A first charge's period starts just
  * before the subscription was created.
  */
-function paidData(order: Order): Json {
+function paidData(order: ProviderOrder): Json {
   const periodStart = order.periodStart ?? order.paidAt
   const state = subscriptionState({ id: order.subscriptionId ?? 'sub_1', customerId: order.customerId, entityId: order.entityId, productId: order.productId ?? 'prod_a', currentPeriodStart: periodStart, currentPeriodEnd: order.periodEnd, updatedAt: periodStart })
   return {
@@ -124,7 +124,7 @@ function paidData(order: Order): Json {
 }
 
 /** A completed one-time checkout, on the recorded order of the pack. Creem's order opens with the checkout and is updated when it is paid. */
-function checkoutData(order: Order): Json {
+function checkoutData(order: ProviderOrder): Json {
   const net = order.amount - (order.taxAmount ?? 0)
   return {
     id: order.checkoutId ?? 'ch_1',
@@ -148,7 +148,7 @@ function reversalData(refund: Refund): Json {
   return { id: refund.id, object: 'refund', status: refund.status, refund_amount: refund.amount, refund_currency: refund.currency.toUpperCase(), reason: refund.reason ?? 'requested_by_customer', ...around }
 }
 
-const orderEvent = (order: Order, stamp: DeliveryStamp): string => order.subscriptionId ? envelope('subscription.paid', paidData(order), stamp) : envelope('checkout.completed', checkoutData(order), stamp)
+const orderEvent = (order: ProviderOrder, stamp: DeliveryStamp): string => order.subscriptionId ? envelope('subscription.paid', paidData(order), stamp) : envelope('checkout.completed', checkoutData(order), stamp)
 const refundEvent = (refund: Refund, stamp: DeliveryStamp): string => envelope(refund.kind === 'dispute' ? 'dispute.created' : 'refund.created', reversalData(refund), stamp)
 
 /** An object the API returned, as Creem would deliver it under `eventType`. */
@@ -167,13 +167,13 @@ const READ = {
 } satisfies Record<string, ProviderSubscription>
 
 /** The first charge after the trial: 12.00 and 2.40 of tax, for the period its transaction names. */
-const TRIAL_CHARGE: Order = { id: 'tran_6mKOtXHWbAcjtio8ff6nPK', customerId: READ.trial.customerId, entityId: READ.trial.entityId, productId: STUDIO, subscriptionId: READ.trial.id, checkoutId: null, reason: 'subscription_cycle', amount: 1440, taxAmount: 240, currency: 'usd', periodStart: 1796748811789, periodEnd: 1799427211375, paidAt: 1796748812153, metadata: { openedBy: 'm97aqyp8tr3zkm3y3sa8kqgmf18kpwn8', entity_id: READ.trial.entityId }, updatedAt: null }
+const TRIAL_CHARGE: ProviderOrder = { id: 'tran_6mKOtXHWbAcjtio8ff6nPK', customerId: READ.trial.customerId, entityId: READ.trial.entityId, productId: STUDIO, subscriptionId: READ.trial.id, checkoutId: null, reason: 'subscription_cycle', amount: 1440, taxAmount: 240, currency: 'usd', invoiceNumber: null, periodStart: 1796748811789, periodEnd: 1799427211375, paidAt: 1796748812153, metadata: { openedBy: 'm97aqyp8tr3zkm3y3sa8kqgmf18kpwn8', entity_id: READ.trial.entityId }, updatedAt: null }
 
 const subscriptionUpdated = (providerType: string, subscription: Record<string, unknown>) => ({ type: 'subscription.updated', providerType, subscription, version: expect.any(Number) })
 
 const events: EventCase[] = [
   // The pack's checkout: the order is under its transaction's id, at the order's own `updated_at`.
-  { name: 'checkout.completed', recorded: false, body: delivered('checkout.completed', { ...checkoutData(orderState({ checkoutId: 'ch_3hXkP0pack' })), order: store.packOrder, product: store.pack, customer: store.buyer, metadata: (store.yearly.metadata as Json) }), expect: [{ type: 'order.paid', providerType: 'checkout.completed', version: at('2026-12-08T15:38:15.108Z'), order: { id: 'tran_78CLljFch5I1U445wvbnbo', customerId: 'cust_3ABF8rkQRAnEJWvhzJPTdo', entityId: 'kn70en1w8rzh0rdak4kw25yefd8kq3sa', productId: 'prod_6Avq3cHUuz9QahelktvMp0', subscriptionId: null, checkoutId: 'ch_3hXkP0pack', reason: 'purchase', amount: 600, taxAmount: 100, currency: 'usd', periodStart: null, periodEnd: null, paidAt: at('2026-12-08T15:38:15.108Z'), updatedAt: at('2026-12-08T15:38:15.108Z') } }] },
+  { name: 'checkout.completed', recorded: false, body: delivered('checkout.completed', { ...checkoutData(orderState({ checkoutId: 'ch_3hXkP0pack' })), order: store.packOrder, product: store.pack, customer: store.buyer, metadata: (store.yearly.metadata as Json) }), expect: [{ type: 'order.paid', providerType: 'checkout.completed', version: at('2026-12-08T15:38:15.108Z'), order: { id: 'tran_78CLljFch5I1U445wvbnbo', customerId: 'cust_3ABF8rkQRAnEJWvhzJPTdo', entityId: 'kn70en1w8rzh0rdak4kw25yefd8kq3sa', productId: 'prod_6Avq3cHUuz9QahelktvMp0', subscriptionId: null, checkoutId: 'ch_3hXkP0pack', reason: 'purchase', amount: 600, taxAmount: 100, currency: 'usd', invoiceNumber: null, periodStart: null, periodEnd: null, paidAt: at('2026-12-08T15:38:15.108Z'), updatedAt: at('2026-12-08T15:38:15.108Z') } }] },
   { name: 'subscription.active', recorded: false, body: delivered('subscription.active', store.plain), expect: [{ type: 'subscription.updated', providerType: 'subscription.active', subscription: READ.plain, version: READ.plain.updatedAt }] },
   // The whole subscription and the charge, as one event at the subscription's version.
   { name: 'subscription.paid', recorded: false, body: delivered('subscription.paid', store.trial), expect: [{ type: 'order.paid', providerType: 'subscription.paid', version: READ.trial.updatedAt, subscription: READ.trial, order: TRIAL_CHARGE }] },
@@ -367,7 +367,7 @@ describe('creem, reading what Creem sends', () => {
       version: READ.plain.updatedAt,
       subscription: READ.plain,
       // The first charge: its period starts 1.4 seconds before the subscription's `created_at`. Refunded since, and paid all the same.
-      order: { id: 'tran_2eS9d0nMsXhXBp0oeeiPhu', customerId: READ.plain.customerId, entityId: READ.plain.entityId, productId: STUDIO, subscriptionId: READ.plain.id, checkoutId: null, reason: 'subscription_create', amount: 1440, taxAmount: 240, currency: 'usd', periodStart: 1796748143871, periodEnd: 1799426543871, paidAt: 1796748145827, metadata: { openedBy: 'm973h2bfn7ksvvvrp4tgcntmx58kqg4v', entity_id: READ.plain.entityId }, updatedAt: null },
+      order: { id: 'tran_2eS9d0nMsXhXBp0oeeiPhu', customerId: READ.plain.customerId, entityId: READ.plain.entityId, productId: STUDIO, subscriptionId: READ.plain.id, checkoutId: null, reason: 'subscription_create', amount: 1440, taxAmount: 240, currency: 'usd', invoiceNumber: null, periodStart: 1796748143871, periodEnd: 1799426543871, paidAt: 1796748145827, metadata: { openedBy: 'm973h2bfn7ksvvvrp4tgcntmx58kqg4v', entity_id: READ.plain.entityId }, updatedAt: null },
     })
   })
 
@@ -743,7 +743,7 @@ describe('creem, on the wire', () => {
     expect(await wire(answer).adapter.getOrder('tran_5UksFfCVAorz9JI8UCbvtm')).toMatchObject({ amount: 14_400, productId: 'prod_2T8RW70vfr8EakOe2aOqDw', reason: 'subscription_cycle' })
     // A one-time payment names no subscription: one request, and no entity or product to read.
     const pack = wire(answer)
-    expect(await pack.adapter.getOrder('tran_78CLljFch5I1U445wvbnbo')).toEqual({ id: 'tran_78CLljFch5I1U445wvbnbo', customerId: 'cust_3ABF8rkQRAnEJWvhzJPTdo', entityId: null, productId: null, subscriptionId: null, checkoutId: null, reason: 'purchase', amount: 600, taxAmount: 100, currency: 'usd', periodStart: null, periodEnd: null, paidAt: 1796744295310, metadata: {}, updatedAt: null })
+    expect(await pack.adapter.getOrder('tran_78CLljFch5I1U445wvbnbo')).toEqual({ id: 'tran_78CLljFch5I1U445wvbnbo', customerId: 'cust_3ABF8rkQRAnEJWvhzJPTdo', entityId: null, productId: null, subscriptionId: null, checkoutId: null, reason: 'purchase', amount: 600, taxAmount: 100, currency: 'usd', invoiceNumber: null, periodStart: null, periodEnd: null, paidAt: 1796744295310, metadata: {}, updatedAt: null })
     expect(pack.calls()).toEqual(['GET /v1/transactions'])
   })
 

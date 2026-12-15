@@ -297,7 +297,7 @@ Each action takes an optional `subscriptionId`. You need it only with `setupBill
 
 ## From server code
 
-`setupBilling` returns the same operations as methods for your own actions: `billing.updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`. They check the caller the way the registered functions do, and accept the whole `proration` set: `invoice`, `prorate`, `next_period` and `reset`. A client gets only `invoice` or `prorate`, the two that switch at once and settle the difference (`invoice` now, `prorate` on the next invoice): `next_period` schedules the switch for the period's end, and `reset` charges the new plan in full and restarts the billing cycle.
+`setupBilling` returns the same operations as methods for your own actions: `billing.changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`. They check the caller the way the registered functions do, and accept the whole `proration` set: `invoice`, `prorate`, `next_period` and `reset`. A client gets only `invoice` or `prorate`, the two that switch at once and settle the difference (`invoice` now, `prorate` on the next invoice): `next_period` schedules the switch for the period's end, and `reset` charges the new plan in full and restarts the billing cycle.
 
 ## What happens when…
 

@@ -336,6 +336,12 @@ const ROWS = {
   // Taking a link back is a way out: it spends no `write`.
   'backend:revokeShareLink': VISIT,
 
+  // Being in a room is the person's own: an administrator acting as them shows up nowhere. A beat comes
+  // every few seconds while a room is open, so it spends no `write`.
+  'backend:sendHeartbeat': OWN,
+  // The session token a heartbeat answered is the authorization: it takes its own tab out.
+  'backend:leaveRoom': VISIT,
+
   // A person's referrals are theirs. `ensureReferralCode` writes the code the first time it is asked for.
   'backend:ensureReferralCode': { ...OWN, limit: WRITE },
   'backend:claimReferral': { ...OWN, limit: WRITE },

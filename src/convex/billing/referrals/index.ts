@@ -7,7 +7,7 @@ import type { BillingDomain } from '../types/surface.js'
 import type { RunWriteCtx } from '../types/base.js'
 import { signInRefusal } from '../../core/policy.js'
 import { BILLING_REWARDS, type BillingRewards, type RewardRecipient } from '../rewards.js'
-import { vClaimOutcome, vReferralCodeView, vReferralConsole, vReferralPreview, vReferralsView } from '../validators.js'
+import { vClaimOutcome, vReferralCodeView, vReferralConsole, vReferralPreview, vReferrals } from '../validators.js'
 
 // The referral program: what the `referrals` key of `defineBackend`
 // builds. The rows, the caps and the state of every referral live in
@@ -106,20 +106,20 @@ export interface AdminReferrals extends ReferralConsoleRows {
   program: ReferralProgram
 }
 
-/** What the person referred gets, in words a page can show. */
-export type ReferredOffer
-  = | { kind: 'discount', name: string, percentOff?: number, months?: number }
-    | { kind: 'trial', days: number }
-
-/** What the referrer gets, in words a page can show. */
-export type ReferrerOffer
-  = | { kind: 'pack', name: string }
-    | { kind: 'months', months: number }
+/**
+ * What one side of a referral gets, in words a page can show:
+ * `ReferralOffer<'friend'>` the person referred, `ReferralOffer<'referrer'>`
+ * who referred them.
+ */
+export type ReferralOffer<Side extends 'friend' | 'referrer' = 'friend' | 'referrer'> = {
+  friend: { kind: 'discount', name: string, percentOff?: number, months?: number } | { kind: 'trial', days: number }
+  referrer: { kind: 'pack', name: string } | { kind: 'months', months: number }
+}[Side]
 
 /** The program a page describes: what each side gets. `null` for a side with no reward. */
 export interface ReferralProgram {
-  referred: ReferredOffer | null
-  referrer: ReferrerOffer | null
+  referred: ReferralOffer<'friend'> | null
+  referrer: ReferralOffer<'referrer'> | null
   /** The hold, in days. */
   holdDays: number
   caps: { perReferrer: number | null, perMonth: number | null }
@@ -135,7 +135,7 @@ export interface ReferralCode {
 }
 
 /** A person's referrals. */
-export interface ReferralsView {
+export interface Referrals {
   claimed: number
   held: number
   rewarded: number
@@ -154,7 +154,7 @@ export interface ReferralsApi {
   /** The signed-in person's code, made on the first call, and the program it belongs to. */
   ensureReferralCode: RegisteredMutation<'public', Record<string, never>, Promise<ReferralCode>>
   /** The signed-in person's referrals: counts, and each one's state. `null` when signed out. */
-  getReferrals: RegisteredQuery<'public', Record<string, never>, Promise<ReferralsView | null>>
+  getReferrals: RegisteredQuery<'public', Record<string, never>, Promise<Referrals | null>>
   /**
    * Claim a code for the signed-in account, the explicit step of a referral.
    * A code that cannot be used is ignored, never an error: `claimed` is
@@ -190,7 +190,7 @@ export interface SetupReferralsOptions {
 }
 
 /** The app's referral program, as `backend.referrals`. */
-export interface Referrals {
+export interface ReferralsDomain {
   /** The program's functions, which deploy from `backend/backend.ts`. */
   api: ReferralsApi
   /**
@@ -255,7 +255,7 @@ function rewardsOf(billing: BillingDomain | undefined): BillingRewards {
  * })
  * ```
  */
-export function setupReferrals(components: ReferralComponents, options: SetupReferralsOptions): Referrals {
+export function setupReferrals(components: ReferralComponents, options: SetupReferralsOptions): ReferralsDomain {
   const rewards = rewardsOf(options.billing)
   const terms = checkedReferralTerms(options)
   // Refused here, not at the first grant: the sweep would fail on it every hour, holding cap slots it never uses.
@@ -310,7 +310,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   }
 
   /** What the person referred gets, in words a page can show. */
-  const referredOffer = (): ReferredOffer | null => {
+  const referredOffer = (): ReferralOffer<'friend'> | null => {
     const referred = terms.rewards.referred
     if (referred && 'trialDays' in referred) return { kind: 'trial', days: referred.trialDays }
     const discount = referred ? rewards.discount(referred.discount) : undefined
@@ -319,7 +319,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   }
 
   /** What the referrer gets, in words a page can show. */
-  const referrerOffer = async (ctx: Pick<RunWriteCtx, 'runQuery'>): Promise<ReferrerOffer | null> => {
+  const referrerOffer = async (ctx: Pick<RunWriteCtx, 'runQuery'>): Promise<ReferralOffer<'referrer'> | null> => {
     const referrer = terms.rewards.referrer
     if (referrer && 'months' in referrer) return { kind: 'months', months: referrer.months }
     return referrer && await rewards.hasPack(ctx, referrer.pack) ? { kind: 'pack', name: await rewards.packName(ctx, referrer.pack) } : null
@@ -350,8 +350,8 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   const getReferrals = fn.query('getReferrals', {
     policy: { access: 'user' },
     args: NO_ARGS,
-    returns: v.union(v.null(), vReferralsView),
-    handler: async (ctx): Promise<ReferralsView | null> => {
+    returns: v.union(v.null(), vReferrals),
+    handler: async (ctx): Promise<Referrals | null> => {
       const identity = await ctx.auth.getUserIdentity()
       return identity ? await ctx.runQuery(refs.mine, { userId: identity.subject }) : null
     },

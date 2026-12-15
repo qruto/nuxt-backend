@@ -13,17 +13,14 @@
     "backendError",
     "checkIn",
     "defineBackend",
-    "defineRetention",
     "getBackendError",
     "isReportable",
     "reportError",
-    "scheduleRetention",
     "verifyHuman",
     "withCheckIn",
     "withReporting"
   ],
   "types": [
-    "AuthorizationWorkspace",
     "Backend",
     "BackendError",
     "BackendErrorCode",
@@ -33,13 +30,13 @@
     "CheckInOptions",
     "CronSchedule",
     "FunctionDeclaration",
-    "FunctionUser",
-    "FunctionWorkspace",
     "LimitsOptions",
     "OnBackendEvent",
     "Policy",
     "Register",
     "ReportErrorOptions",
-    "RetentionOptions"
+    "RetentionOptions",
+    "User",
+    "Workspace"
   ]
 }

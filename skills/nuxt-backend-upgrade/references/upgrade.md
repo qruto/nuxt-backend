@@ -60,6 +60,9 @@ agent files and skills.
 | `createBackendMock` | `mockBackend` |
 | `BackendMock` | `MockBackend` |
 | `BackendMockInit` | `MockBackendOptions` |
+| `AuthorizationWorkspace` | `Workspace` |
+| `FunctionUser` | `User` |
+| `FunctionWorkspace` | `Workspace` |
 | `ALL_EMAIL_EVENTS` | `EMAIL_EVENTS` |
 | `AnnouncementsConsole` | `AdminAnnouncements` |
 | `EmailLinkView` | `EmailLink` |
@@ -87,6 +90,8 @@ agent files and skills.
 | `SIGNED_URL_TTL_MS` | `SIGNED_URL_TTL` |
 | `ShareLinkState` | `ShareLink` |
 | `NotificationsPage` | `NotificationPage` |
+| `SearchConfig` | `SearchOptions` |
+| `WaitlistStatusView` | `WaitlistPlace` |
 | `defineBillingCatalog` | `defineCatalog` |
 | `BillingConsole` | `AdminBilling` |
 | `RevenueReport` | `AdminRevenue` |
@@ -98,7 +103,6 @@ agent files and skills.
 | `CheckoutRequest` | `CheckoutOptions` |
 | `ClientProrationBehavior` | `Proration` |
 | `CustomerEntitlements` | `Entitlements` |
-| `DigitalContentConsent` | `DigitalConsent` |
 | `GiftRecord` | `Gift` |
 | `PricedPack` | `Pack` |
 | `PricedPlan` | `Plan` |
@@ -114,6 +118,14 @@ agent files and skills.
 | `SpendReservation` | `Reservation` |
 | `UsageHistoryOptions` | `UsageOptions` |
 | `WithdrawalPeriod` | `Withdrawal` |
+| `BillingOrder` | `Order` |
+| `ChangePlanRequest` | `ChangePlanOptions` |
+| `CheckoutSession` | `Checkout` |
+| `InvoiceAnswer` | `Invoice` |
+| `ReferralsView` | `Referrals` |
+| `RefundRecord` | `Refund` |
+| `ServerCheckoutOptions` | `CheckoutOptions` |
+| `UpdateSubscriptionOptions` | `ChangePlanOptions` |
 | `DeviceSession` | `Session` |
 | `CampaignTouch` | `Campaign` |
 | `RecordedBackendEvent` | `BackendEvent` |
@@ -126,6 +138,11 @@ agent files and skills.
 | `FunnelReport` | `AdminFunnel` |
 | `ReportsConsole` | `AdminReports` |
 | `WebhookDeliveryRow` | `WebhookDelivery` |
+| `AuthCreatedUser` | `User` |
+| `AuthDeletedUser` | `User` |
+| `WorkspaceHookWorkspace` | `Workspace` |
+| `ActivationView` | `Activation` |
+| `IMPERSONATION_SESSION_SECONDS` | `IMPERSONATION_TTL` |
 | `<CheckoutLink>` | `<BillingCheckoutLink>` |
 | `<CustomerPortalLink>` | `<BillingPortalLink>` |
 | `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` |
@@ -134,10 +151,11 @@ agent files and skills.
 | `ProviderUnsupportedError` | `BillingUnsupportedError` |
 | `BillingCatalogIds` | `CatalogIds` |
 | `NeutralBillingEvent` | `BillingEvent` |
-| `NeutralOrder` | `Order` |
+| `NeutralOrder` | `ProviderOrder` |
 | `NeutralRefund` | `Refund` |
 | `NeutralSubscriptionStatus` | `SubscriptionStatus` |
 | `ProviderCapabilities` | `BillingCapabilities` |
+| `CommerceProvider` | `BillingProvider` |
 | `CallerRule` | `Policy` |
 | `formatBillingAmount()` | `formatMoney` |
 | `cancelPendingChange()` | `cancelPlanChange` |
@@ -221,6 +239,9 @@ agent files and skills.
 | `NotificationsComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
 | `NotificationsEmail` | — | removed | nothing is handed from one setup to another: `defineBackend` wires the domains |
 | `SetupNotificationsOptions` | `NotificationsOptions` | renamed |  |
+| `setupPresence` | `defineBackend({ presence })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `PresenceComponents` | — | removed | `defineBackend` finds the mounted components itself, so nothing hands them over |
+| `PresenceSetup` | `Backend['presence']` | removed | the domain object is `backend.presence` |
 | `setupBilling({ requireAdmin })` | `admin: { adminRoles, adminUserIds }` | removed | billing's administrator functions (`getAdminBilling`, `getAdminRevenue`, `refundOrder`, `getAdminReferrals`, `resolveReferral`) are `admin` policies: the one administrators list decides, the role read fresh, in person, and a refund on a sign-in from the last ten minutes. Name a finance team by its role in `adminRoles`, or its accounts in `adminUserIds` |
 | `setupBilling({ rateLimiter })` | `defineBackend({ limits })` | removed | billing spends the one limiter `defineBackend` builds: `write` per caller on every write, and `billingSync` per billing entity on each call that reaches the provider, always on. Tune either with `limits: { billingSync: { … } }` |
 | `setupBilling` | `defineBackend({ billing })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
@@ -336,6 +357,11 @@ agent files and skills.
 | `BackendMockState` | `MockBackend` | removed | a part of `MockBackend`: read it by indexed access |
 | `BackendMockUser` | `MockBackendOptions` | removed | a part of `MockBackendOptions`: read it by indexed access |
 | `BackendMockWorkspace` | `MockBackendOptions` | removed | a part of `MockBackendOptions`: read it by indexed access |
+| `defineRetention` | `backend.retention.define(options)` | removed | what registers functions is a method of `backend`: it takes one options object, and is handed no builder |
+| `scheduleRetention` | `backend.retention.schedule(crons, rules)` | removed | a method of `backend`, with the same arguments |
+| `AuthorizationWorkspace` | `Workspace` | renamed | one workspace shape, for `ctx.workspace` and the hooks |
+| `FunctionUser` | `User` | renamed | one user shape, for `ctx.user` and the hooks |
+| `FunctionWorkspace` | `Workspace` | renamed | one workspace shape, for `ctx.workspace` and the hooks |
 | `ExperimentResult` | — | removed | A/B experiments are cut |
 | `ExperimentVariantResult` | — | removed | A/B experiments are cut |
 | `ExperimentVerdict` | — | removed | A/B experiments are cut |
@@ -537,6 +563,21 @@ agent files and skills.
 | `NotifyKind` | `NotificationsOptions['notify']` | removed | an option of `NotificationsOptions`: read it by indexed access |
 | `NotifyOptions` | `NotificationsOptions['notify']` | removed |  |
 | `ScheduledDelivery` | — | removed | internal to the notifications' delivery |
+| `defineSearch` | `backend.search.define(options)` | removed | what registers functions is a method of `backend`: it takes one options object, `{ table, index, field }`, and is handed no query builder |
+| `SearchConfig` | `SearchOptions` | renamed | the options of `backend.search.define` |
+| `WaitlistPlace` | `WaitlistPlace` | reshaped | one shape for a person's place in line, 0.6's `WaitlistStatusView`; `token` is set only on what a join returns |
+| `WaitlistStatusView` | `WaitlistPlace` | renamed | what `getWaitlistStatus` reads; `WaitlistStatus` stays the union |
+| `defineEmailSequence` | `backend.email.defineSequence({ args, steps })` | removed | what registers functions is a method of `backend`, under the domain it sends through |
+| `arachnidShield` | `ai.moderation.knownAbuse` | removed | a provider is a key of the `moderation` options, never a factory: `knownAbuse: { provider: 'arachnid-shield' }` |
+| `azureContentSafety` | `ai.moderation.contentSafety` | removed | a provider is a key of the `moderation` options, never a factory: `contentSafety: { provider: 'azure', … }` |
+| `defineJobQueue` | `backend.ai.defineQueue(options)` | removed | what registers functions is a method of `backend` |
+| `openaiModeration` | `ai.moderation.secondOpinion` | removed | a provider is a key of the `moderation` options, never a factory: `secondOpinion: { provider: 'openai' }` |
+| `AzureContentSafetyOptions` | `ModerationOptions['contentSafety']` | removed |  |
+| `JobQueueApi` | `JobQueue` | removed | the queue's functions are members of `JobQueue` |
+| `KnowledgeApi` | `Knowledge` | removed | the store's functions are members of `Knowledge` |
+| `KnownAbuseProvider` | `ModerationOptions['knownAbuse']` | removed |  |
+| `ProviderEnv` | `ModerationProvider` | removed | what a provider of your own is handed: read it from its parameters |
+| `moderation.images` | `moderation.contentSafety` | renamed | `{ provider: 'azure', region }` where it took `azureContentSafety({ region })`, or a `ModerationProvider` of your own |
 | `defineBillingCatalog` | `defineCatalog` | renamed |  |
 | `Billing` | `Billing` | reshaped | names what `getBilling` reads; the domain object, 0.6's `Billing`, is `Backend['billing']` |
 | `CurrentSubscriptions` | `Billing` | removed | folded into what `getBilling` reads |
@@ -573,7 +614,6 @@ agent files and skills.
 | `ClientProrationBehavior` | `Proration` | renamed | one proration type; the server refuses the values a client may not choose |
 | `CreditMeterConfig` | `CatalogMeter` | removed | a meter is declared in the catalog |
 | `CustomerEntitlements` | `Entitlements` | renamed |  |
-| `DigitalContentConsent` | `DigitalConsent` | renamed |  |
 | `DueReferral` | — | removed | internal to the referral sweep |
 | `EntitlementBenefit` | `Entitlements` | removed | a part of `Entitlements`: read it by indexed access |
 | `EntitlementMeter` | `Entitlements` | removed | a part of `Entitlements`: read it by indexed access |
@@ -620,6 +660,19 @@ agent files and skills.
 | `SubscriptionTarget` | `CancelSubscriptionOptions` | removed | the keys every subscription call shares: read them from one of its options types |
 | `UsageHistoryOptions` | `UsageOptions` | renamed |  |
 | `WithdrawalPeriod` | `Withdrawal` | renamed | a read's result is the bare noun |
+| `DIGITAL_CONTENT_CONSENT_TEXT` | `DIGITAL_CONSENT.text` | removed | one constant, `{ text, version }` |
+| `DIGITAL_CONTENT_CONSENT_VERSION` | `DIGITAL_CONSENT.version` | removed | one constant, `{ text, version }` |
+| `BillingOrder` | `Order` | renamed | times are epoch ms, and `status`, `amount`, `refundedAmount` and `hasInvoice` replace `totalAmount`, `paid` and `isInvoiceGenerated` |
+| `ChangePlanRequest` | `ChangePlanOptions` | renamed | one options type for a plan change, on the provider interface and from your code |
+| `CheckoutSession` | `Checkout` | renamed |  |
+| `InvoiceAnswer` | `Invoice` | renamed |  |
+| `Referrals` | `Referrals` | reshaped | names what `getReferrals` reads, 0.6's `ReferralsView`; the domain object, 0.6's `Referrals`, is `Backend['referrals']` |
+| `ReferralsView` | `Referrals` | renamed | a read's result is the bare noun |
+| `ReferredOffer` | `ReferralOffer<'friend'>` | removed | one generic over the side |
+| `ReferrerOffer` | `ReferralOffer<'referrer'>` | removed | one generic over the side |
+| `RefundRecord` | `Refund` | renamed | one refund shape, for the provider interface and `refundOrder` |
+| `ServerCheckoutOptions` | `CheckoutOptions` | renamed | one checkout options type; a key only the server may set is refused from a client |
+| `UpdateSubscriptionOptions` | `ChangePlanOptions` | renamed | named for `changePlan` |
 | `resolveSignInMethod` | — | removed | Better Auth 1.7 names a code sign-in `email-otp` itself |
 | `storesLastSignInCookie` | — | removed | internal to the sign-in form |
 | `AdminPluginOptions` | `AdminOptions` | removed | named for Better Auth's plugin: the administrator's options are the `admin` key |
@@ -697,6 +750,13 @@ agent files and skills.
 | `WebhookService` | `WebhookDelivery` | removed | a part of `WebhookDelivery`: read it by indexed access |
 | `Webhooks` | — | removed | the delivery log needs no setup, so nothing returns it |
 | `WebhooksApi` | — | removed | the functions arrive through `export * from 'nuxt-backend/api'`, so there is no functions object to type |
+| `APIError` | — | removed | Better Auth's own class: throw `backendError` from your own code, and import `APIError` from `better-auth/api` where you catch one |
+| `AuthCreatedUser` | `User` | renamed | one user shape, for `ctx.user` and the hooks; from `nuxt-backend/server` |
+| `AuthDeletedUser` | `User` | renamed | one user shape, for `ctx.user` and the hooks; from `nuxt-backend/server` |
+| `WorkspaceHookWorkspace` | `Workspace` | renamed | one workspace shape, for `ctx.workspace` and the hooks; from `nuxt-backend/server` |
+| `Activation` | `Activation` | reshaped | names what `getActivation` reads, 0.6's `ActivationView`; `defineActivation(tasks)` returns its tasks, an `ActivationTask[]` |
+| `ActivationView` | `Activation` | renamed | a read's result is the bare noun |
+| `IMPERSONATION_SESSION_SECONDS` | `IMPERSONATION_TTL` | renamed | milliseconds, where it was seconds |
 
 ## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
 
@@ -736,7 +796,7 @@ agent files and skills.
 | `billing-benefit-grace` | `billing-feature-grace` | renamed | the `doctor` finding, by this id in `--json` too |
 | `billing-plan-benefits` | `billing-plan-features` | renamed | the `doctor` finding, by this id in `--json` too |
 | `billing-feature-benefits` | `billing-feature-flags` | renamed | the `doctor` finding, by this id in `--json` too |
-| `the answer of a subscription change` | `UpdatedSubscription` | reshaped | what `billing.updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription`, `resumeSubscription` and `applyDiscount` answer on the server: its times are epoch ms, not `Date`s, `pendingUpdate` is `pendingChange`, `modifiedAt` is `updatedAt`, `createdAt` is gone, and a subscription that is over has the status `ended`, not `canceled` |
+| `the answer of a subscription change` | `UpdatedSubscription` | reshaped | what `backend.billing`'s `changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription`, `resumeSubscription` and `applyDiscount` answer on the server: its times are epoch ms, not `Date`s, `pendingUpdate` is `pendingChange`, `modifiedAt` is `updatedAt`, `createdAt` is gone, and a subscription that is over has the status `ended`, not `canceled` |
 | `analytics-metrics` | — | removed | the `doctor` finding is gone: the Revenue view sums the records billing keeps, on every provider, so `BILLING_ACCESS_TOKEN` needs no `metrics:read` scope for it |
 | `billing-team-customers` | — | removed | the `doctor` finding is gone: a workspace is one customer at the provider, with no members, so there is no team customer to check |
 | `webhook secret created before 2026-09-08` | `npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod --yes` | reshaped | the pipeline checks Standard Webhooks signatures only, and Polar signed with its own scheme before 2026-09-08: its deliveries answer `403` until you run `npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod --yes` (and without `--prod` for the sandbox) |
@@ -763,18 +823,19 @@ agent files and skills.
 | `ProviderUnsupportedError` | `BillingUnsupportedError` | renamed |  |
 | `billingProviderName` | — | removed | the provider is read once by `defineBackend`; `getBilling` returns it as `provider` |
 | `commerceProviderFromEnv` | — | removed | adapter internals: the four adapters are built in |
-| `consentFromMetadata` | — | removed | the digital-content consent is recorded and passed with every provider's checkout by the package |
-| `consentMetadata` | — | removed | the digital-content consent is recorded and passed with every provider's checkout by the package |
+| `consentFromMetadata` | `checkout({ digitalConsent: true })` | removed | the server writes the proof itself: the text's version, the time and the entity, then the order's metadata on every provider |
+| `consentMetadata` | `checkout({ digitalConsent: true })` | removed | the server writes the proof itself: the text's version, the time and the entity, then the order's metadata on every provider |
 | `createCommerceProvider` | — | removed | adapter internals: the four adapters are built in |
 | `createCommerceWebhookHandler` | — | removed | one webhook pipeline serves every provider, on the router `nuxt-backend/http` exports |
-| `recordDigitalContentConsent` | — | removed | the digital-content consent is recorded and passed with every provider's checkout by the package |
+| `recordDigitalContentConsent` | `checkout({ digitalConsent: true })` | removed | the server writes the proof itself: the text's version, the time and the entity, then the order's metadata on every provider |
 | `webhookSecretsFromEnv` | — | removed | adapter internals: the pipeline reads `BILLING_WEBHOOK_SECRET` itself |
 | `BillingCatalogIds` | `CatalogIds` | renamed | one `Catalog*` prefix; `billing.generated.ts` exports it as `products` (it was `catalog`), the provider ids per environment |
 | `CommerceConfig` | — | removed | adapter internals |
 | `CommerceEventHandler` | `BackendHooks` | removed | one hook fires for every provider, from the outbox, with a `BillingEvent` |
 | `CommerceWebhookOptions` | — | removed | adapter internals |
+| `DigitalContentConsent` | `checkout({ digitalConsent: true })` | removed | the server writes the proof itself, so nothing hands an app one |
 | `NeutralBillingEvent` | `BillingEvent` | renamed |  |
-| `NeutralOrder` | `Order` | renamed |  |
+| `NeutralOrder` | `ProviderOrder` | renamed |  |
 | `NeutralRefund` | `Refund` | renamed |  |
 | `NeutralSubscriptionStatus` | `SubscriptionStatus` | renamed |  |
 | `ProviderCapabilities` | `BillingCapabilities` | renamed | values, not booleans; see `BILLING_CAPABILITIES` |
@@ -791,6 +852,12 @@ agent files and skills.
 | `components.backend.commerce.*` | `components.backend.ledger.*` | removed | adapter mode's ledger is the billing pipeline's: a grant of your own through `components.backend.ledger.grantCredits` and `revokeGrant`; orders, refunds and customers are records the pipeline keeps from the provider's deliveries, read through `getOrders` and heard through the `billing:event` hook |
 | `components.backend.billing.noteSubscriptionState` | — | removed | a subscription's state is its row in `billingSubscriptions`, ordered by the provider's own time in the mutation that applies a delivery |
 | `components.backend.billing.swapSubscriptionState` | — | removed | a subscription's state is its row in `billingSubscriptions`, ordered by the provider's own time in the mutation that applies a delivery |
+| `CommerceProvider` | `BillingProvider` | renamed | extended with `customers`, `listSubscriptions`, `catalog`, `webhooks`, `discounts`, `usage` and `rotateSecret` |
+| `VerifiedDelivery` | `VerifiedDelivery` | reshaped | `{ deliveryId, sentAt, ordering, events }`: the id comes from signed material only, and `ordering` is `timestamp` or `refetch` |
+| `userId` | `entityId` | reshaped | on the tables the billing pipeline added (customers, subscriptions, orders, checkouts); the tables 0.6 had keep their `userId` column, which holds the same id |
+| `BillingEntity.userId` | `BillingEntity.id` | reshaped | the entity says which kind it is: `{ id, kind: 'user' | 'workspace', email }`, from `resolveEntity` and in what `requireEntity` answers |
+| `billing.updateSubscription` | `backend.billing.changePlan` | renamed | takes `{ plan, interval }`, the catalog's keys, where it took `productId` |
+| `refundOrder({ revokeBenefits, metadata })` | `refundOrder({ orderId, amount, reason })` | removed | a refund always takes back the credits its order granted, in proportion to what was refunded |
 | `settings.files` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
 | `settings.benefitsPortal` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
 | `audit.events.billing.benefit_granted` | — | removed | Polar's license keys, downloads and repository access are no benefit the package reads or grants, so nothing shows them |
@@ -839,7 +906,6 @@ agent files and skills.
 | `api.referrals.previewReferral` | `api.backend.getReferralPreview` | renamed |  |
 | `api.referrals.getReferralCode` | `api.backend.ensureReferralCode` | renamed | a mutation that makes the code the first time it is asked |
 | `api.referrals.getReferralConsole` | `api.backend.getAdminReferrals` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`; it refuses anyone else with `forbidden` (`admin_only`), and an administrator's visit to an account with `impersonating`, in place of answering `null` |
-| `BillingOrder` | `BillingOrder` | reshaped | the order as the backend records it, on every provider, with no other provider fields: `refundedAmount`, `productId` and `subscriptionId` join it, and `taxAmount` where the provider reports one |
 | `UsageEvent` | `UsageEvent` | reshaped | a credit ledger entry, with no other provider fields: `id`, `timestamp`, `name`, `units`, `unit` and `metadata` |
 | `checkInvite` | `checkInvite` | reshaped | a signed-out caller spends `inviteCheck` by its network address, 10 a minute, where only the deployment-wide `inviteCheckGlobal` limited it |
 | `cancelJob` | `cancelJob` | reshaped | refuses an administrator visiting the account (`forbidden`, reason `impersonating`): cancelling forfeits what a running job was charged |

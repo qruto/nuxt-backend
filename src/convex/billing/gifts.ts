@@ -87,7 +87,7 @@ export function createGifts(
     // role, read fresh), and only when the person owns it: a gift is never
     // billed to, nor claimed into, a workspace they only belong to. A user
     // entity has no owner to compare.
-    const entity = (await requireEntity(ctx, rule)).userId
+    const entity = (await requireEntity(ctx, rule)).id
     const profile = entity ? await profileOf(ctx, entity) : null
     const owned = profile ? profile.owner?.userId === userId : billTo === 'user' || Boolean(config.resolveEntity)
     if (entity && owned) return entity
@@ -257,7 +257,7 @@ export function createGifts(
       // the pack is even read.
       await throttle(ctx, purchaser.userId, 'gift checkouts')
       const item = await requireGiftItem(ctx, args)
-      const currency = await requireCurrency(ctx, args.currency, [item.giftProductId])
+      const currency = await requireCurrency(ctx, args.currency, item.giftProductId)
       const entityId = await ownEntity(ctx, purchaser.userId, 'createGiftCheckout', GIFT_ACCESS.buy)
       await requireGiftAllowance(ctx, purchaser.userId)
       await askCanGift(ctx, { recipientEmail, purchaserUserId: purchaser.userId, purchaserEntityId: entityId })

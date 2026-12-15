@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, query } from './_generated/server.js'
 import { isOwnerRole } from './billing.js'
-import { CHECKOUT_EXPIRY_GRACE_MS, CHECKOUT_OPENING_MS, scheduleRunner } from './pipeline.js'
+import { CHECKOUT_EXPIRY_GRACE_MS, CHECKOUT_OPENING_MS, NOT_DELIVERED, scheduleRunner } from './pipeline.js'
 import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
 
 // The billing records the app reads where the backend keeps them (Stripe,
@@ -11,8 +11,8 @@ import { billingOrderFields, billingReversalFields, billingSubscriptionFields, v
 // the pipeline): an entity's subscriptions, customer, orders and usage, the
 // object an outbox effect names, and the rows the revenue view sums. The
 // billing pipeline writes most of them (pipeline.ts); here the app adds
-// what it starts itself: a checkout it opened, a spend it settled, the
-// refusal count a refund asked through it keeps.
+// what it starts itself: a checkout it opened, a spend it settled, a refund
+// an administrator asked for and the count of those the provider refused.
 //
 // Public component functions, like the rest of the cache: only the parent
 // app reaches them, through `components.backend.records.*`.
@@ -106,13 +106,35 @@ export const orderOf = query({
 })
 
 /**
- * Count a refund the provider refused for good: the next one asked of the
- * order goes under a new idempotency key. Answers the count.
+ * Keep who asks for a refund, before the provider is asked: a pending
+ * refund under its idempotency key, with nothing counted. The delivery that
+ * brings the refund takes the row over (pipeline.ts `refundAsked`). A retry
+ * of the same request finds its own row.
+ */
+export const askRefund = mutation({
+  args: { provider: vBillingProvider, orderId: v.string(), key: v.string(), amount: v.number(), reason: vNullableString, requestedBy: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { provider, orderId, key, requestedBy, amount, reason }) => {
+    const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
+    if (!order) return null
+    const asked = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', key)).unique()
+    if (asked) await ctx.db.patch('billingReversals', asked._id, { requestedBy, reason })
+    else await ctx.db.insert('billingReversals', { provider, refundId: key, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: Date.now(), providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, requestedBy })
+    return null
+  },
+})
+
+/**
+ * Count a refund the provider refused for good, and forget that it was
+ * asked (`key`): the next one asked of the order goes under a new
+ * idempotency key. Answers the count.
  */
 export const refundRefused = mutation({
-  args: { provider: vBillingProvider, orderId: v.string() },
+  args: { provider: vBillingProvider, orderId: v.string(), key: v.string() },
   returns: v.number(),
-  handler: async (ctx, { provider, orderId }) => {
+  handler: async (ctx, { provider, orderId, key }) => {
+    const asked = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', key)).unique()
+    if (asked) await ctx.db.delete('billingReversals', asked._id)
     const row = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
     if (!row) return 0
     const refundsRefused = (row.refundsRefused ?? 0) + 1

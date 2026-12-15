@@ -21,7 +21,6 @@
     "WaitlistEntry",
     "WaitlistOptions",
     "WaitlistPlace",
-    "WaitlistStatus",
-    "WaitlistStatusView"
+    "WaitlistStatus"
   ]
 }

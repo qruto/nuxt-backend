@@ -9,7 +9,7 @@ import { api } from '#hub/component-api'
 import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
 import { backendError } from '#hub/errors'
 import { hookEventOf } from '../../src/convex/billing/ledger-events'
-import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
+import type { ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { readUnreadableDeliveries, type RunComponentQuery } from '../../src/convex/billing/pipeline/unreadable'
 
 // The one mutation of the billing pipeline (components/backend/pipeline.ts)
@@ -61,7 +61,7 @@ const subscription = (patch: Partial<ProviderSubscription> = {}): ProviderSubscr
   ...patch,
 })
 
-const order = (patch: Partial<Order> = {}): Order => ({
+const order = (patch: Partial<ProviderOrder> = {}): ProviderOrder => ({
   id: 'ord_1',
   customerId: 'cus_1',
   entityId: null,
@@ -72,6 +72,7 @@ const order = (patch: Partial<Order> = {}): Order => ({
   amount: 1000,
   taxAmount: null,
   currency: 'usd',
+  invoiceNumber: null,
   periodStart: T0,
   periodEnd: T0 + 30 * DAY,
   paidAt: T0,
@@ -95,7 +96,7 @@ const refund = (patch: Partial<Refund> = {}): Refund => ({
 
 type Event = Args['events'][number]
 const updated = (state: ProviderSubscription, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'subscription.updated', subscription: state, entityId: entity, provider, version, source: 'delivery' })
-const paid = (state: Order, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'order.paid', order: state, entityId: entity, provider, version, source: 'delivery' })
+const paid = (state: ProviderOrder, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'order.paid', order: state, entityId: entity, provider, version, source: 'delivery' })
 const refunded = (state: Refund, version: number): Event => ({ type: 'order.refunded', refund: state, provider: 'polar', version, source: 'delivery' })
 
 const apply = (deliveryId: string, events: Event[], rest: Partial<Args> = {}) =>
@@ -367,7 +368,7 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
 
   // A3b2b review: the app's hook heard of a payment announced before its product was read with none, and never with it.
   test('the app\'s hook hears of an order announced with no product once with it: from its `order.named` effect, or from `order.paid` where no read named one', () => {
-    const order = { orderId: 'ord_pack', customerId: 'cus_1', entityId: entity, productId: 'prod_pack', subscriptionId: null, checkoutId: null, reason: 'purchase' as const, amount: 500, taxAmount: null, currency: 'usd', periodStart: null, periodEnd: null, paidAt: T0, metadata: {}, providerUpdatedAt: T0 }
+    const order = { orderId: 'ord_pack', customerId: 'cus_1', entityId: entity, productId: 'prod_pack', subscriptionId: null, checkoutId: null, reason: 'purchase' as const, amount: 500, taxAmount: null, currency: 'usd', invoiceNumber: null, periodStart: null, periodEnd: null, paidAt: T0, metadata: {}, providerUpdatedAt: T0 }
     const effect = (kind: string, productId: string | null) => ({ effectId: `order:polar:ord_pack:${kind}`, kind: `order.${kind}`, provider: 'polar' as const, entityId: entity, orderId: 'ord_pack', data: { productId }, attempts: 0, createdAt: T0, done: [] })
     const records = (productId: string | null) => ({ order: { ...order, productId } }) as never
     expect(hookEventOf(effect('paid', null), records('prod_pack'))).toBeNull()

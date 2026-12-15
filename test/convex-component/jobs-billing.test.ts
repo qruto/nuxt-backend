@@ -6,9 +6,8 @@ import { generateText } from 'ai'
 import { asUser, backendTest, drain, seedBilling, stubBilling, TEST_UNSAFE_CODE } from 'nuxt-backend/test'
 import type { TestBillingProvider } from '../../src/convex/billing/test-billing'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import { defineJobQueue } from 'nuxt-backend/ai'
 import type { StepJob } from '../../src/convex/ai/jobs/queue'
-import { setupAi } from '#hub/ai'
+import { defineJobQueue, setupAi } from '#hub/ai'
 import { setupBilling } from '#hub/billing'
 import { setupRateLimiter } from '#hub/rate-limit'
 
@@ -99,7 +98,7 @@ const sawJob = mutationGeneric({ args: { job: v.any() }, handler: async (ctx, { 
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
-  './jobs.js': () => Promise.resolve(jobs.api),
+  './jobs.js': () => Promise.resolve(jobs),
   './comics.js': () => Promise.resolve({ drawPage, print, misprint, start, read, sawJob }),
 })
 type App = ReturnType<typeof testApp>

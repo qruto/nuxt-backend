@@ -2,7 +2,7 @@ import { backendError, getBackendError } from '../core/errors.js'
 import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
 import { ProviderAnswerError } from './providers/types.js'
 import { BILLING_ACCESS, type BillingContext, resolveLimit } from './context.js'
-import type { BillingOrder, UsageEvent } from './types/options.js'
+import type { Order, UsageEvent } from './types/options.js'
 import type { BillingDomain } from './types/surface.js'
 
 // The order history, the invoices, the usage history and the refunds of a
@@ -12,34 +12,28 @@ import type { BillingDomain } from './types/surface.js'
 // spend writes, and the invoice and the refund through the adapter. The
 // provider, the merchant of record, issues the invoice and keeps the tax.
 
-interface OrderRecord {
+interface OrderRecord extends Omit<Order, 'id' | 'name' | 'hasInvoice'> {
   orderId: string
-  paidAt: number
-  status: string
-  amount: number
-  currency: string
-  productId: string | null
-  subscriptionId: string | null
-  taxAmount: number | null
-  refundedAmount: number
 }
 
-/** A kept order as `getOrders` lists one, in the shape `<BillingHistory>` reads. */
-function orderOf(order: OrderRecord, invoices: boolean): BillingOrder {
+/** A kept order as `listOrders` lists one. Field by field: the record also holds what stays on the server. */
+function orderOf(order: OrderRecord, name: string | null, invoices: boolean): Order {
   return {
     id: order.orderId,
-    createdAt: new Date(order.paidAt).toISOString(),
+    reason: order.reason,
     status: order.status,
-    totalAmount: order.amount,
-    currency: order.currency,
-    paid: true,
-    // The provider numbers its invoices; the records keep none. Creem's API has none to link: it emails each receipt.
-    invoiceNumber: null,
-    isInvoiceGenerated: invoices,
+    amount: order.amount,
+    taxAmount: order.taxAmount,
     refundedAmount: order.refundedAmount,
-    ...(order.taxAmount === null ? {} : { taxAmount: order.taxAmount }),
+    currency: order.currency,
+    paidAt: order.paidAt,
+    periodStart: order.periodStart,
+    periodEnd: order.periodEnd,
     productId: order.productId,
+    name,
     subscriptionId: order.subscriptionId,
+    invoiceNumber: order.invoiceNumber,
+    hasInvoice: invoices,
   }
 }
 
@@ -71,15 +65,16 @@ function pageOf<T>(items: T[], read: { isDone: boolean, continueCursor: string }
 
 /** The history of one billing setup on a provider whose records the backend keeps, in the shape {@link createHistory} returns. */
 export function createLedgerHistory(context: BillingContext, adapter: BillingAdapter) {
-  const { components, accessToken, creditMeters, resolveMeter, requireEntity, requireAdministrator, requireProviderAccess, requireCapability, throttle, recordEvent } = context
+  const { components, reads, accessToken, creditMeters, resolveMeter, requireEntity, requireAdministrator, requireProviderAccess, requireCapability, throttle, recordEvent } = context
   const records = components.backend.records
 
   const getOrders: BillingDomain['getOrders'] = async (ctx, options = {}) => {
-    const { userId } = await requireEntity(ctx, BILLING_ACCESS.records)
+    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.records)
     if (!accessToken) return null
     const read = await ctx.runQuery(records.ordersOf, { entityId: userId, paginationOpts: paginationOpts(options) })
     const invoices = adapter.capabilities.invoices !== 'none'
-    return pageOf(read.page.map(order => orderOf(order, invoices)), read)
+    const items = await Promise.all(read.page.map(async order => orderOf(order, order.productId === null ? null : (await reads.product(ctx, order.productId))?.name ?? null, invoices)))
+    return pageOf(items, read)
   }
 
   /** The order, when it is the entity's own; refused like someone else's when it is not there. */
@@ -91,7 +86,7 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
 
   const getInvoiceUrl: BillingDomain['getInvoiceUrl'] = async (ctx, orderId) => {
     requireCapability('invoices', 'read an invoice')
-    const { userId } = await requireEntity(ctx, BILLING_ACCESS.records)
+    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.records)
     if (!accessToken) return null
     await throttle(ctx, userId, 'invoice reads')
     const order = await ownOrder(ctx, userId, orderId)
@@ -113,7 +108,7 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
   }
 
   const getUsageHistory: BillingDomain['getUsageHistory'] = async (ctx, options = {}) => {
-    const { userId } = await requireEntity(ctx, BILLING_ACCESS.read)
+    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.read)
     // A friendly meter name resolves to its id; an unconfigured raw id passes straight through.
     const meterId = options.meter ? (creditMeters[options.meter] ? resolveMeter({ meter: options.meter })?.meterId : options.meter) : undefined
     const read = await ctx.runQuery(records.usageOf, {
@@ -131,7 +126,7 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
   }
 
   const refundOrder: BillingDomain['refundOrder'] = async (ctx, options) => {
-    await requireAdministrator(ctx, 'refundOrder', { recentSignIn: true })
+    const requestedBy = await requireAdministrator(ctx, 'refundOrder', { recentSignIn: true })
     requireCapability('refunds', 'refund an order')
     if (options.amount !== undefined) requireCapability('refunds', 'refund part of an order (refund it in the provider\'s dashboard)', ['partial'])
     requireProviderAccess('refund')
@@ -143,13 +138,16 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
     }
     // One key per request until the provider refuses it: a retry whose answer was lost is the same refund, however late; after a refusal (Stripe answers its key with it again for 24 hours) the next is a new request.
     const attempt = order.refundsRefused ?? 0
+    const key = `refund:${order.orderId}:${amount}:${order.refundedAmount}:${attempt}`
+    // Who asked is kept first: the provider's delivery names nobody, and can come before its answer.
+    await ctx.runMutation(records.askRefund, { provider: adapter.name, orderId: order.orderId, key, amount, reason: options.reason ? String(options.reason) : null, requestedBy })
     const refund = await adapterCall('refund', () => adapter.client().refundOrder({
       orderId: order.orderId,
       ...(options.amount === undefined ? {} : { amount }),
       ...(options.reason ? { reason: String(options.reason) } : {}),
-      idempotencyKey: `refund:${order.orderId}:${amount}:${order.refundedAmount}:${attempt}`,
+      idempotencyKey: key,
     })).catch(async (error: unknown) => {
-      if ((getBackendError(error)?.data as { reason?: string } | undefined)?.reason === 'refund_refused') await ctx.runMutation(records.refundRefused, { provider: adapter.name, orderId: order.orderId })
+      if ((getBackendError(error)?.data as { reason?: string } | undefined)?.reason === 'refund_refused') await ctx.runMutation(records.refundRefused, { provider: adapter.name, orderId: order.orderId, key })
       throw error
     })
     // The refund's delivery counts it in the records and takes the credits back.
@@ -158,15 +156,7 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
       targetId: order.orderId,
       data: { reason: String(options.reason ?? 'customer_request'), ...(options.amount === undefined ? {} : { amount }) },
     })
-    return {
-      id: refund.id,
-      orderId: refund.orderId ?? order.orderId,
-      status: refund.status,
-      reason: String(options.reason ?? 'customer_request'),
-      amount: refund.amount,
-      currency: refund.currency,
-      revokeBenefits: true,
-    }
+    return { ...refund, orderId: refund.orderId ?? order.orderId, reason: refund.reason ?? String(options.reason ?? 'customer_request') }
   }
 
   return { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }

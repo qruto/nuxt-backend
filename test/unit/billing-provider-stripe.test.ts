@@ -8,7 +8,7 @@ import { everyPage } from '../../src/convex/billing/providers/listing'
 import { stripeCancellationDetails, stripeChangePhases } from '../../src/convex/billing/providers/stripe/forms'
 import { stripeDisputeOf, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from '../../src/convex/billing/providers/stripe/read'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
-import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
+import type { ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { signingSecret } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
 import type { DeliveryStamp, EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
@@ -107,7 +107,7 @@ function subscriptionObject(state: ProviderSubscription, { status = STRIPE_WORD[
 }
 
 /** A recorded subscription invoice with other facts. */
-function invoiceObject(order: Order): Json {
+function invoiceObject(order: ProviderOrder): Json {
   const data = base.invoice.data.object
   const line = ((data.lines as Json).data as Json[])[0]!
   const net = order.amount - (order.taxAmount ?? 0)
@@ -117,6 +117,7 @@ function invoiceObject(order: Order): Json {
     customer: order.customerId,
     status: 'paid',
     billing_reason: order.reason,
+    number: order.invoiceNumber,
     amount_due: order.amount,
     amount_paid: order.amount,
     subtotal: net,
@@ -134,7 +135,7 @@ function invoiceObject(order: Order): Json {
 }
 
 /** A recorded one-time Checkout Session with other facts: the order is its PaymentIntent. */
-function sessionObject(order: Order): Json {
+function sessionObject(order: ProviderOrder): Json {
   const data = base.session.data.object
   return {
     ...data,

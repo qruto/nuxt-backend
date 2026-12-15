@@ -63,7 +63,7 @@ export interface AiContext {
   routing: ModelRouting
 }
 
-/** Each AI domain's context, for the job queue built on it (`defineJobQueue({ ai })`). */
+/** Each AI domain's context, for the job queue built on it (`backend.ai.defineQueue({ ai })`). */
 export const AI_CONTEXTS = new WeakMap<object, AiContext>()
 
 export function createAiContext(components: AiComponents, config: SetupAiConfig): AiContext {

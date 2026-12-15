@@ -47,10 +47,10 @@ describe('a helper that takes a ctx', () => {
     expectTypeOf<Refusing<Backend['workflows']>>().toBeNever()
   })
 
-  test('knowledge.add takes an action\'s', () => {
+  test('knowledge.addDocument takes an action\'s', () => {
     expectTypeOf<Refusing<Knowledge>>().toBeNever()
-    expectTypeOf<ActionCtx>().toExtend<Parameters<Knowledge['add']>[0]>()
-    const seed = (ctx: ActionCtx, knowledge: Knowledge) => knowledge.add(ctx, { namespace: 'app', title: 'Guide', text: 'How it works.' })
+    expectTypeOf<ActionCtx>().toExtend<Parameters<Knowledge['addDocument']>[0]>()
+    const seed = (ctx: ActionCtx, knowledge: Knowledge) => knowledge.addDocument(ctx, { namespace: 'app', title: 'Guide', text: 'How it works.' })
     expectTypeOf(seed).returns.resolves.toEqualTypeOf<{ documentId: string }>()
   })
 

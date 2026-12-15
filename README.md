@@ -311,17 +311,17 @@ On dev startup the module checks your environment — missing site URL, weak `AU
 
 ### The Convex side
 
-The scaffolded `backend/` files compose the backend from `nuxt-backend/*`:
+The scaffolded `backend/backend.ts` is one `defineBackend` call. Each domain is a key of its options and a member of the `backend` it returns:
 
 - `convex.config.ts` — the explicit app definition, scaffolded for you: declares the env contract (`env` from `nuxt-backend/app`), mounts the all-in-one `backend` component (auth + email + billing cache + gifts, with the email provider nested inside) and the upstream components one `app.use` each, and forwards the email and monitoring config
-- `setupAuth` — passwordless Better Auth (OTP + passkey plugins), workspaces with emailed invitations, its email sent through `setupEmail`
-- `setupBilling` — products, checkout, webhook handlers, entitlement cache, prepaid credits (`spendCredits`), and gift purchases (`createGiftCheckout` / `claimGift`)
-- `setupAi` (`nuxt-backend/ai`) — metered actions and persisted token streams: rate-limited, prepaid-credit-metered with reserve → run → settle (a failed run costs nothing), usage ingested into the billing provider; models named as `provider/model` ids reach the AI Gateway through the AI SDK (`ai`, an optional peer), each call charged at the cost it reports, through the Convex AI Gateway on a paid Convex plan or the Vercel AI Gateway with `AI_GATEWAY_API_KEY`
-- `registerBackendRoutes` — one call mounts every inbound route: auth routes, `/billing/events`, `/email/events`, `/ai/stream`, the agent token exchange at `/mcp/exchange`, and the backend's health at `/backend/health`
-- `setupEmail` — transactional and marketing email, and the templates of every email the package sends (auth and billing send through it), in one layout with your brand and in each recipient's language (`messages`, `user.locale`)
+- `auth` — passwordless Better Auth (OTP + passkey plugins), workspaces with emailed invitations, its email sent through `email`
+- `billing` — products, checkout, webhook handlers, entitlement cache, prepaid credits (`spendCredits`), and gift purchases (`createGiftCheckout` / `claimGift`)
+- `ai` — metered actions and persisted token streams: rate-limited, prepaid-credit-metered with reserve → run → settle (a failed run costs nothing), usage ingested into the billing provider; models named as `provider/model` ids reach the AI Gateway through the AI SDK (`ai`, an optional peer), each call charged at the cost it reports, through the Convex AI Gateway on a paid Convex plan or the Vercel AI Gateway with `AI_GATEWAY_API_KEY`
+- `http.ts` re-exports `nuxt-backend/http`, the router that mounts every inbound route: auth routes, `/billing/events`, `/email/events`, `/ai/stream`, the agent token exchange at `/mcp/exchange`, and the backend's health at `/backend/health`
+- `email` — transactional and marketing email, and the templates of every email the package sends (auth and billing send through it), in one layout with your brand and in each recipient's language (`messages`, `user.locale`)
 - `verifyHuman` (`nuxt-backend/server`) — checks that a person makes a call of your own (a waitlist join, a form): a proof the app's server signed after its bot check, or a challenge answer verified on the deployment
 - `nuxt-backend/server` — `reportError`, `withReporting` and `checkIn`: error reports and cron check-ins from your own actions, posted with `fetch` (no SDK in the backend; experimental)
-- `setupRateLimiter`, `setupWorkflows`, `defineSearch`. Counters, workpools, cached actions, aggregates, crons and migrations: import the Convex component directly
+- `limits`, `workflows`, `search` and `retention` — the rate limiter, durable workflows, live search over a table, and the daily deletion of old rows. Counters, workpools, cached actions, aggregates, crons and migrations: import the Convex component directly
 
 ### CLI
 

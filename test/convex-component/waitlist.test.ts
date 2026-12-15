@@ -11,7 +11,7 @@ import { setupRateLimiter } from '#hub/rate-limit'
 import { setupEmail } from '#hub/email'
 import type { AdminAccess } from 'nuxt-backend/access'
 import { setupAccess } from '#hub/access'
-import { setupWaitlist, type AdminWaitlist, type WaitlistStatusView } from '../../src/convex/access/waitlist/index'
+import { setupWaitlist, type AdminWaitlist, type WaitlistPlace } from '../../src/convex/access/waitlist/index'
 import { readStatusToken, statusToken } from '../../src/convex/access/waitlist/rules'
 
 // The waitlist over the mounted component: a join staged by the action, the
@@ -56,7 +56,7 @@ const testApp = backendTest(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const joinWaitlist = makeFunctionReference<'action', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, { join: string }>('waitlist:joinWaitlist')
-const getWaitlistStatus = makeFunctionReference<'query', { token: string }, WaitlistStatusView | null>('waitlist:getWaitlistStatus')
+const getWaitlistStatus = makeFunctionReference<'query', { token: string }, WaitlistPlace | null>('waitlist:getWaitlistStatus')
 const leaveWaitlist = makeFunctionReference<'mutation', { token: string }, null>('waitlist:leaveWaitlist')
 const getAdminWaitlist = makeFunctionReference<'query', { status?: string, domain?: string, source?: string, question?: string, answer?: string }, AdminWaitlist | null>('waitlist:getAdminWaitlist')
 const admitWaitlist = makeFunctionReference<'mutation', { ids?: string[], next?: number }, { admitted: number }>('waitlist:admitWaitlist')

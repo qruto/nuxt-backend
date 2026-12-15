@@ -110,8 +110,11 @@ export interface ProviderSubscription {
 /** Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the new plan's in full, in place of what the period had. */
 export type OrderReason = 'purchase' | 'subscription_create' | 'subscription_cycle' | 'subscription_update'
 
+/** What became of a paid order's money: kept, given back in part or whole, or disputed (a chargeback open or lost). */
+export type OrderStatus = 'paid' | 'partially_refunded' | 'refunded' | 'disputed'
+
 /** A paid charge: a one-time purchase, or one invoice of a subscription. */
-export interface Order {
+export interface ProviderOrder {
   /** Polar the order's UUID, Stripe the invoice id for a subscription's charge and the PaymentIntent for a one-time one, Dodo `pay_…`, Creem the transaction of `subscription.paid` or the order of `checkout.completed`. */
   id: string
   customerId: string
@@ -126,6 +129,8 @@ export interface Order {
   amount: number
   taxAmount: number | null
   currency: string
+  /** The number on the order's invoice, where the provider gives one with the order: Polar, and Stripe for a subscription's charge. */
+  invoiceNumber: string | null
   /** What the order's own lines span, where the provider says: a fact of the order, for its history. Never the key of the plan's grant, which is the subscription's current period start: a plan change's lines start on the day of the change. */
   periodStart: number | null
   /** The end of that span. */
@@ -202,7 +207,7 @@ export type Invoice = { state: 'ready', kind: 'link', url: string } | { state: '
  * `version` is the one thing a state is ordered by: the provider's own
  * time for the object's state, set by the adapter: Polar `modified_at`,
  * Creem `updated_at`. Never the signed time of the attempt
- * ({@link BillingDelivery.sentAt}), which a retry moves. `null` only with
+ * ({@link VerifiedDelivery.sentAt}), which a retry moves. `null` only with
  * `refetch`.
  *
  * Dodo has no such time. Its envelope's `timestamp` is when the event
@@ -224,7 +229,7 @@ export type Invoice = { state: 'ready', kind: 'link', url: string } | { state: '
  */
 export type ProviderEvent = (
   | { type: 'subscription.updated', subscription: ProviderSubscription, version: number | null }
-  | { type: 'order.paid', order: Order, subscription?: ProviderSubscription, version: number | null, history?: true }
+  | { type: 'order.paid', order: ProviderOrder, subscription?: ProviderSubscription, version: number | null, history?: true }
   | { type: 'order.refunded', refund: Refund, version: number | null }
   | { type: 'order.disputed', refund: Refund, version: number | null }
   | { type: 'customer.deleted', customerId: string }
@@ -240,9 +245,7 @@ export type ProviderEvent = (
 }
 
 /**
- * A delivery whose signature verified. Exported as `VerifiedDelivery` once
- * 0.6's type of that name (types.ts, `{ id, event }`) is removed with the
- * adapters that return it.
+ * A delivery whose signature verified.
  *
  * - `deliveryId`: from signed material only. The `webhook-id` header on
  *   Polar and Dodo (Standard Webhooks signs `id.timestamp.body`), the
@@ -260,7 +263,7 @@ export type ProviderEvent = (
  *   `created`; Dodo's event time does not version its payload), so each
  *   named object is read again and ordered by when that read started.
  */
-export interface BillingDelivery {
+export interface VerifiedDelivery {
   provider: BillingProviderName
   deliveryId: string
   sentAt: number

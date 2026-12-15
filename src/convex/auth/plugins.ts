@@ -4,7 +4,7 @@ import { admin, lastLoginMethod } from 'better-auth/plugins'
 import { adminAc, defaultRoles } from 'better-auth/plugins/admin/access'
 import { storageAllows, storageFromCookieHeader } from './account/consent.js'
 import { bannedSentence } from '../core/errors.js'
-import { DEFAULT_ADMIN_ROLES, IMPERSONATION_SESSION_SECONDS, LAST_SIGN_IN_COOKIE, type SignInMethod } from '../core/constants.js'
+import { DEFAULT_ADMIN_ROLES, IMPERSONATION_TTL, LAST_SIGN_IN_COOKIE, type SignInMethod } from '../core/constants.js'
 import type { Administrators } from '../core/policy.js'
 import { LOCALE_SCHEMA } from '../core/locale.js'
 import type { AdminPluginOptions } from './types.js'
@@ -183,13 +183,13 @@ export function defaultLastLoginMethod() {
 /**
  * How long an impersonation lasts, in seconds: the app's own
  * `impersonationSessionDuration` when it is shorter, else
- * `IMPERSONATION_SESSION_SECONDS` (thirty minutes). An administrator's
+ * `IMPERSONATION_TTL` (thirty minutes). An administrator's
  * visit is short by design: it ends on its own, and the administrator signs
  * in again as themselves.
  */
 export function impersonationSeconds(options: AdminPluginOptions | undefined): number {
   const asked = options?.impersonationSessionDuration
-  return typeof asked === 'number' && Number.isFinite(asked) && asked > 0 ? Math.min(asked, IMPERSONATION_SESSION_SECONDS) : IMPERSONATION_SESSION_SECONDS
+  return typeof asked === 'number' && Number.isFinite(asked) && asked > 0 ? Math.min(asked, IMPERSONATION_TTL / 1000) : IMPERSONATION_TTL / 1000
 }
 
 /**

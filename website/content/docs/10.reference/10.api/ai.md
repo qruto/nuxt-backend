@@ -231,11 +231,12 @@ What AI cost over a window (`getAdminCosts`): the admin console's Costs tab.
 
 **`Experimental`**
 
+What `backend.ai.defineQueue` takes. Jobs share the `ai` key's billing, model route, `ai` rate limit and `pause_ai` switch.
+
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="ai"></a> `ai` | `Ai` | **`Experimental`** The app's AI domain: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. |
 | <a id="concurrency"></a> `concurrency?` | `number` | **`Experimental`** How many jobs run at once across the app. Default `3`; the admin console changes it without a deploy. |
 | <a id="perowner"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner may have, for a tier that sets none. Default `1`. |
 | <a id="tiers"></a> `tiers?` | `Record`\<`string`, `JobTier`\> | **`Experimental`** What each plan gets in the line, best first. See `JobTier`. |
@@ -298,7 +299,7 @@ A kind of job: `jobs.define`.
 | <a id="meter-4"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter its price is held from and charged to, or `false` for a free job. |
 | <a id="cost-3"></a> `cost?` | `number` \| ((`args`) => `number`) | **`Experimental`** Its price in credits: a number, or read from the args once when it joins. Default `1`. With `charge: 'output'`, the most it may cost: what is held while it waits and runs. |
 | <a id="charge-2"></a> `charge?` | `"output"` \| `"start"` | **`Experimental`** When its credits are charged: `'start'` (the default), the whole `cost` as its first step; or `'output'`, what the handler passes to `job.charge(n)` once it knows what it made, the hold taken again as its first step. An `'output'` job that ends without `job.charge`, or fails, or is canceled before it, costs nothing. |
-| <a id="guest-1"></a> `guest?` | `boolean` | **`Experimental`** A signed-out visitor may start it too (`defineJobQueue({ guest })`): free for them, the app pays. A member who starts it pays as for any other kind. |
+| <a id="guest-1"></a> `guest?` | `boolean` | **`Experimental`** A signed-out visitor may start it too (`backend.ai.defineQueue({ guest })`): free for them, the app pays. A member who starts it pays as for any other kind. |
 | <a id="moderate-3"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<`ModerationSubject`, `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier (`defineBackend({ ai: { moderation } })`), from the args: as the job's first step, before the charge. A job the policy blocks fails with `invalid_input`, reason `content_blocked`, and its hold is released; one flagged in a category the policy lets through runs, recorded. Its flag names the job and its starter; add `subject` and `stage` to name them in your words. |
 | <a id="args-3"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler-2"></a> `handler` | (`job`, `args`) => `Promise`\<`Result`\> | **`Experimental`** The steps, in order. Runs as a durable workflow: read data and call models in steps, never here. |
@@ -398,28 +399,6 @@ A job as the admin console lists it.
 
 ***
 
-### JobQueueApi
-
-**`Experimental`**
-
-The functions behind `useJob()` and the admin console's Queue tab, to re-export from `backend/jobs.ts`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="getjob"></a> `getJob` | `RegisteredQuery`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<[`Job`](/docs/reference/api/use-job#job) \| `null`\>\> | **`Experimental`** |
-| <a id="canceljob"></a> `cancelJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; `refund?`: `boolean`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
-| <a id="getqueue"></a> `getQueue` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`unknown`\>\> | **`Experimental`** |
-| <a id="listjobs"></a> `listJobs` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; `deadLetters?`: `boolean`; \}, `Promise`\<`unknown`\>\> | **`Experimental`** |
-| <a id="setqueue"></a> `setQueue` | `RegisteredMutation`\<`"public"`, `QueueChange` & `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** |
-| <a id="retryjob"></a> `retryJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
-| <a id="discardjob"></a> `discardJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
-| <a id="runqueue"></a> `runQueue` | `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** Internal: the pick, the stall sweep, a job's progress and each job's end. |
-| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"hold"` \| `"refund"` \| `"charge"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<`ModerationSubject`, `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. |
-
-***
-
 ### EnqueueOptions
 
 **`Experimental`**
@@ -439,7 +418,7 @@ What `jobs.enqueue` takes beside the kind and its args.
 
 **`Experimental`**
 
-The queue `defineJobQueue` returns.
+The queue `backend.ai.defineQueue` returns: what your code calls, and the functions `backend/jobs.ts` exports.
 
 #### Properties
 
@@ -450,7 +429,15 @@ The queue `defineJobQueue` returns.
 | <a id="enqueue"></a> `enqueue` | \<`Kind`\>(`ctx`, `job`, `args`, `options?`) => `Promise`\<\{ `jobId`: `string`; \}\> | **`Experimental`** Put a job in line from a mutation of yours: checks the caller, the `pause_ai` switch, the model route, the `ai` limit, the tier's budget and the credits, in that order; a refusal throws and rolls the mutation back. Resolves with the job's id. `{ billTo: 'app' }` puts in line a job the app runs for itself, such as content it seeds for everyone: a `meter: false` kind, owned by the app rather than the caller's billing entity, with nobody signed in needed. It checks `pause_ai`, the model route and the `aiGlobal` limit, counts in no budget, and the images its steps store are the app's: in no account's quota, export or erasure, read with `storage.fileUrl` and deleted with `storage.release`. Decide in your mutation who may start it. |
 | <a id="get"></a> `get` | (`ctx`, `jobId`) => `Promise`\<`JobRecord` \| `null`\> | **`Experimental`** Read a job from a query or mutation of yours, whoever owns it: `getJob`'s view, with its owner and args, and its place in line while it waits. `null` for an id that is no job. Decide in your function who may see it. |
 | <a id="cancel"></a> `cancel` | (`ctx`, `jobId`, `options?`) => `Promise`\<`"running"` \| `"queued"` \| `null`\> | **`Experimental`** Cancel a job from a mutation of yours, whoever started it: a waiting job leaves the line and its hold goes back; a running one stops after its current step, charged unless `refund`. Resolves with how it was, or `null` for a job that had already ended or is none. `onJobEnd` hears of the end. Decide in your mutation who may cancel it. |
-| <a id="api"></a> `api` | [`JobQueueApi`](#jobqueueapi) | **`Experimental`** |
+| <a id="getjob"></a> `getJob` | `RegisteredQuery`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<[`Job`](/docs/reference/api/use-job#job) \| `null`\>\> | **`Experimental`** |
+| <a id="canceljob"></a> `cancelJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; `refund?`: `boolean`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
+| <a id="getqueue"></a> `getQueue` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`unknown`\>\> | **`Experimental`** |
+| <a id="listjobs"></a> `listJobs` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; `deadLetters?`: `boolean`; \}, `Promise`\<`unknown`\>\> | **`Experimental`** |
+| <a id="setqueue"></a> `setQueue` | `RegisteredMutation`\<`"public"`, `QueueChange` & `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** |
+| <a id="retryjob"></a> `retryJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
+| <a id="discardjob"></a> `discardJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
+| <a id="runqueue"></a> `runQueue` | `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** Internal: the pick, the stall sweep, a job's progress and each job's end. |
+| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"hold"` \| `"refund"` \| `"charge"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<`ModerationSubject`, `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. |
 
 ***
 
@@ -510,11 +497,11 @@ What `ai.knowledge` takes.
 
 ***
 
-### KnowledgeApi
+### Knowledge
 
 **`Experimental`**
 
-The functions a page calls, and the embedding `add` schedules: export each from the store's module, by these names.
+A knowledge store: the functions a page calls, to export from the store's module by these names, and `addDocument` for your server code.
 
 #### Properties
 
@@ -525,21 +512,7 @@ The functions a page calls, and the embedding `add` schedules: export each from 
 | <a id="search"></a> `search` | `RegisteredAction`\<`"public"`, \{ `query`: `string`; `limit?`: `number`; \}, `Promise`\<\{ `passages`: [`KnowledgePassage`](#knowledgepassage)[]; \}\>\> | **`Experimental`** Search the active workspace's documents for `{ query, limit? }`. |
 | <a id="remove-1"></a> `remove` | `RegisteredMutation`\<`"public"`, \{ `documentId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** Remove a document: the member who added it, or the workspace's owners and admins. |
 | <a id="embed"></a> `embed` | `RegisteredAction`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** The embedding `add` schedules, by this name next to itself. Internal. |
-
-***
-
-### Knowledge
-
-**`Experimental`**
-
-A knowledge store: its `api`, and `add` for your server code.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="api-1"></a> `api` | [`KnowledgeApi`](#knowledgeapi) | **`Experimental`** |
-| <a id="add-1"></a> `add` | (`ctx`, `document`) => `Promise`\<\{ `documentId`: `string`; \}\> | **`Experimental`** Add a document from server code, charging no one: to the app's own namespace (`'app'`), which chats the app pays for search, or to a billing entity's by its id. Embeds at once, in this action. A `key` replaces the document added under it before. |
+| <a id="adddocument"></a> `addDocument` | (`ctx`, `document`) => `Promise`\<\{ `documentId`: `string`; \}\> | **`Experimental`** Add a document from server code, charging no one: to the app's own namespace (`'app'`), which chats the app pays for search, or to a billing entity's by its id. Embeds at once, in this action. A `key` replaces the document added under it before. |
 
 ***
 
@@ -560,38 +533,6 @@ A provider that scores content in the shared categories.
 | <a id="env"></a> `env` | `readonly` | readonly `string`[] | **`Experimental`** The deployment env names it needs: what doctor checks. |
 | <a id="region"></a> `region?` | `readonly` | `string` | **`Experimental`** Where it processes content, as the app declares it: named in the record and checked by doctor. |
 | <a id="check"></a> `check` | `public` | (`input`, `env`) => `Promise`\<`ProviderReading`\> | **`Experimental`** Read the content, or refuse `unavailable` when the provider cannot. |
-
-***
-
-### KnownAbuseProvider
-
-**`Experimental`**
-
-A known-abuse hash match: whether an image is on a list of known abuse material.
-
-#### Properties
-
-| Property | Modifier | Type | Description |
-| ------ | ------ | ------ | ------ |
-| <a id="kind-3"></a> `kind` | `readonly` | `"known-abuse"` | **`Experimental`** |
-| <a id="id-6"></a> `id` | `readonly` | `string` | **`Experimental`** |
-| <a id="env-1"></a> `env` | `readonly` | readonly `string`[] | **`Experimental`** |
-| <a id="region-1"></a> `region?` | `readonly` | `string` | **`Experimental`** |
-| <a id="match"></a> `match` | `public` | (`image`, `env`) => `Promise`\<\{ `matched`: `boolean`; `code?`: `string`; \}\> | **`Experimental`** Match one image's bytes against the list: its hash, kept as evidence, and whether it matched. |
-
-***
-
-### AzureContentSafetyOptions
-
-**`Experimental`**
-
-Options of [azureContentSafety](#azurecontentsafety).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="region-2"></a> `region` | `string` | **`Experimental`** The Azure region your Content Safety resource runs in, such as `francecentral`: recorded with each decision, and checked by doctor against an app that keeps its processing in the EU. |
 
 ***
 
@@ -651,7 +592,7 @@ A flagged check as the Moderation tab lists it (`listAdminModerationFlags`).
 | <a id="owner-1"></a> `owner?` | `string` | **`Experimental`** The billing entity it was checked for: a workspace, or the account under `billTo: 'user'`. Default in a job's step: the job's owner. | `ModerationSubject.owner` |
 | <a id="subject"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. | `ModerationSubject.subject` |
 | <a id="stage"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. | `ModerationSubject.stage` |
-| <a id="id-7"></a> `id` | `string` | **`Experimental`** | - |
+| <a id="id-6"></a> `id` | `string` | **`Experimental`** | - |
 | <a id="at"></a> `at` | `number` | **`Experimental`** When it was checked, in epoch ms. | - |
 | <a id="categories-1"></a> `categories` | `string`[] | **`Experimental`** | - |
 | <a id="blocked-1"></a> `blocked` | `boolean` | **`Experimental`** | - |
@@ -684,7 +625,7 @@ to appeal, and to whom.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-8"></a> `id` | `string` | **`Experimental`** |
+| <a id="id-7"></a> `id` | `string` | **`Experimental`** |
 | <a id="at-1"></a> `at` | `number` | **`Experimental`** When it was decided, in epoch ms. |
 | <a id="decision"></a> `decision` | `"blocked"` \| `"flagged"` | **`Experimental`** `blocked`: the content was refused; `flagged`: recorded and let through. |
 | <a id="automated-1"></a> `automated` | `boolean` | **`Experimental`** Decided by automated means, with no person in the loop. |
@@ -708,9 +649,9 @@ to appeal, and to whom.
 | ------ | ------ | ------ |
 | <a id="model-9"></a> `model?` | `LanguageModel` | **`Experimental`** The classifier, a `provider/model` id or a model object, always used when named. By default, the one the gateway that answers serves: `meta-llama/llama-guard-4-12b` through the Convex AI Gateway, which reads images too; `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway (a pinned `inferenceRegion`, a Vercel-first order with the key, or the Convex one unable to serve the deployment), which reads text only: a check with images is then refused as unchecked. |
 | <a id="text-3"></a> `text?` | `LanguageModel` | **`Experimental`** The text classifier: `model`'s name beside the providers. Name one or the other. |
-| <a id="images-1"></a> `images?` | readonly [`ModerationProvider`](#moderationprovider)[] | **`Experimental`** Providers that check images in place of the text classifier, each with the app's own account: `azureContentSafety({ region })`. Any one that flags blocks. A check with images and no provider here goes to the classifier, which must read images. |
-| <a id="secondopinion"></a> `secondOpinion?` | [`ModerationProvider`](#moderationprovider) | **`Experimental`** A provider asked only when a score sits just under its threshold (a gray band of 0.15): `openaiModeration()`. It can raise a score, never lower one. |
-| <a id="knownabuse-1"></a> `knownAbuse?` | [`KnownAbuseProvider`](#knownabuseprovider) | **`Experimental`** A known-abuse hash match, run on every image before any other provider sees it: `arachnidShield()`. A match blocks the content whatever `block` says, escalates it with the CSAM playbook, sends the image nowhere else, and records its SHA-256, never the image. |
+| <a id="contentsafety"></a> `contentSafety?` | `ContentSafety` \| readonly `ContentSafety`[] | **`Experimental`** What checks images in place of the text classifier, with the app's own account: `{ provider: 'azure', region: 'francecentral' }` for Azure AI Content Safety, which reads `CONTENT_SAFETY_ENDPOINT` and `CONTENT_SAFETY_KEY`, or a [ModerationProvider](#moderationprovider) of your own. In a list, any one that flags blocks. A check with images and no provider here goes to the classifier, which must read images. |
+| <a id="secondopinion"></a> `secondOpinion?` | `SecondOpinion` | **`Experimental`** A provider asked only when a score sits just under its threshold (a gray band of 0.15): `{ provider: 'openai' }`, which reads `SECOND_OPINION_KEY`, or one of your own. It can raise a score, never lower one. |
+| <a id="knownabuse-1"></a> `knownAbuse?` | `KnownAbuse` | **`Experimental`** A known-abuse hash match, run on every image before any other provider sees it: `{ provider: 'arachnid-shield' }`, which reads `KNOWN_ABUSE_KEY`, or one of your own. A match blocks the content whatever `block` says, escalates it with the CSAM playbook, sends the image nowhere else, and records its SHA-256, never the image. |
 | <a id="thresholds-1"></a> `thresholds?` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), `number`\>\> | **`Experimental`** The score, from 0 to 1, at or above which a shared category flags. The defaults suit an app that takes no sexual content (`sexual` 0.3, `minors_sexual` 0.05, `suggestive` 0.7, `violence`, `self_harm` and `hate` 0.5); a prompt or a model's output flags any sexual signal. |
 | <a id="policy-1"></a> `policy?` | \{ `version`: `string`; \} | **`Experimental`** Your moderation policy's version, named in every statement of reasons. |
 | `policy.version` | `string` | - |
@@ -952,18 +893,6 @@ is the queue's own outcome and never reaches the handler.
 
 ***
 
-### ProviderEnv
-
-```ts
-type ProviderEnv = Readonly<Record<string, string | undefined>>;
-```
-
-**`Experimental`**
-
-The deployment's env, as a provider reads its keys: `process.env` on a deployment.
-
-***
-
 ### ModerationCategory
 
 ```ts
@@ -1121,126 +1050,6 @@ instead of failing the job at once.
 ```ts
 if (!image) throw retryable(`The model returned no image (${result.finishReason})`)
 ```
-
-***
-
-### defineJobQueue()
-
-```ts
-function defineJobQueue(components, options): JobQueue;
-```
-
-**`Experimental`**
-
-Declare the app's generation queue, once, in `backend/jobs.ts`: kinds of
-jobs (`jobs.define`) run their steps (`jobs.step`) in a fair line with
-tiers from plan features, each model under a limit that adapts to `429`s,
-credits held while a job waits, charged when it starts and refunded when
-it fails, and each job's cost reported to the billing provider.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `components` | `JobQueueComponents` |
-| `options` | [`JobQueueOptions`](#jobqueueoptions) |
-
-#### Returns
-
-[`JobQueue`](#jobqueue)
-
-#### Example
-
-```ts [backend/jobs.ts]
-import { defineJobQueue } from 'nuxt-backend/ai'
-import { MINUTE } from 'nuxt-backend/server'
-import { components } from './_generated/api'
-import { backend } from './backend'
-
-export const jobs = defineJobQueue(components, {
-  ai: backend.ai,
-  concurrency: 3,
-  tiers: { priority: { feature: 'priority_queue', headStart: 10 * MINUTE }, standard: {} },
-})
-
-export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } = jobs.api
-```
-
-***
-
-### azureContentSafety()
-
-```ts
-function azureContentSafety(options): ModerationProvider;
-```
-
-**`Experimental`**
-
-Azure AI Content Safety, on your own Azure resource: text and images, in
-the region you created it in (processing stays there, and inputs are
-neither stored nor trained on). It scores Hate, Sexual, Violence and
-SelfHarm, artwork included, and is no check for child sexual abuse
-material: pair it with `knownAbuse`. Reads `CONTENT_SAFETY_ENDPOINT`
-and `CONTENT_SAFETY_KEY`. An image over 4 MB or 7200 px a side is
-refused `invalid_input` (reason `too_large`), naming the stage it was
-checked at: downscale it first, a model's output included.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `options` | [`AzureContentSafetyOptions`](#azurecontentsafetyoptions) |
-
-#### Returns
-
-[`ModerationProvider`](#moderationprovider)
-
-***
-
-### openaiModeration()
-
-```ts
-function openaiModeration(): ModerationProvider;
-```
-
-**`Experimental`**
-
-OpenAI's moderation endpoint (`omni-moderation-latest`), free with an
-OpenAI API key: text and images. For images it scores sexual content,
-violence and self-harm only. Its usual place is `secondOpinion`, asked
-when another provider's score sits just under a threshold, never for
-suspected abuse material. Reads `SECOND_OPINION_KEY`.
-
-#### Returns
-
-[`ModerationProvider`](#moderationprovider)
-
-***
-
-### arachnidShield()
-
-```ts
-function arachnidShield(): KnownAbuseProvider;
-```
-
-**`Experimental`**
-
-Project Arachnid Shield (the Canadian Centre for Child Protection): a
-match of an image's hashes against known child sexual abuse material,
-free once your organization is vetted. Run as `knownAbuse`, on every
-image before any other provider sees it. A match blocks the content,
-sends the image nowhere else, escalates it with the CSAM playbook, and
-keeps the image's SHA-256 as evidence, never the image. Reads
-`KNOWN_ABUSE_KEY`, as `username:password`.
-
-Built against Shield's published API: `POST /v1/media/` with the raw
-bytes and basic auth, answering a `classification` of `no-known-match`,
-`csam` or `harmful-abusive-material`; any other answer, or none, refuses
-the content as unchecked. Not yet checked against a live account.
-
-#### Returns
-
-[`KnownAbuseProvider`](#knownabuseprovider)
 
 ***
 

@@ -236,7 +236,7 @@ describe('the package\'s builder', () => {
   })
 
   it('checks the billing entity an entity policy names, refusing a visit where the policy is sensitive', async () => {
-    const requireEntity = vi.fn(async () => ({ userId: 'org-1', email: '' }))
+    const requireEntity = vi.fn(async () => ({ kind: 'workspace', id: 'org-1', email: '' }))
     const fn = packagedBuilders({ components: component as never, requireEntity })
     const ctx = fakeCtx(signedIn, { user: { role: 'user' } })
     expect(await handlerOf(define(fn, 'query', { access: 'user', entity: 'read' }))(ctx, {})).toBe('done')
@@ -260,7 +260,7 @@ describe('the package\'s builder', () => {
   })
 
   it('asks for a recent sign-in after the entity check, from the token\'s claims', async () => {
-    const fn = packagedBuilders({ components: component as never, requireEntity: vi.fn(async () => ({ userId: 'org-1', email: '' })) })
+    const fn = packagedBuilders({ components: component as never, requireEntity: vi.fn(async () => ({ kind: 'workspace', id: 'org-1', email: '' })) })
     const stale = { ...signedIn, sessionId: 'session-1', authTime: Date.now() - 60 * 60 * 1000 }
     const error = await handlerOf(define(fn, 'mutation', { access: 'user', entity: 'manage', recentSignIn: true }))(fakeCtx(stale), {}).catch((error_: unknown) => error_)
     expect(getBackendError(error)?.code).toBe('reauthentication_required')

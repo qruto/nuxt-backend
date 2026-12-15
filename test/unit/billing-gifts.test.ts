@@ -317,7 +317,7 @@ describe('buying a gift', () => {
   })
 
   it('never bills a workspace an app\'s own resolver names but the purchaser does not own', async () => {
-    const resolveEntity = vi.fn(async () => ({ userId: 'org-shared', email: 'buyer@example.com' }))
+    const resolveEntity = vi.fn(async () => ({ kind: 'workspace', id: 'org-shared', email: 'buyer@example.com' }))
     const resolved = build({ resolveEntity })
     const { ctx, answer } = world()
     // An admin of the shared workspace: a manager there, still not its owner.
@@ -331,7 +331,7 @@ describe('buying a gift', () => {
 
   it('checks the workspace an older resolver names, whatever rule it ignores: a plain member buys nothing on it', async () => {
     // Written before resolvers got a rule: it names the active workspace to everyone.
-    const resolveEntity = vi.fn(async () => ({ userId: 'org-team', email: 'buyer@example.com' }))
+    const resolveEntity = vi.fn(async () => ({ kind: 'workspace', id: 'org-team', email: 'buyer@example.com' }))
     const resolved = build({ resolveEntity })
     // No profile of the workspace yet, and the purchaser only a member of it.
     for (const [memberships, refusal] of [[{ 'org-team': 'member' }, 'not_billing_manager'], [{}, 'not_member']] as const) {
@@ -351,7 +351,7 @@ describe('buying a gift', () => {
     // Teams of the app's own, billed per user: Buyer is a plain member of team-1.
     const resolveEntity = vi.fn(async (_ctx: unknown, rule?: { access: string }) => {
       if (rule?.access !== 'member') throw backendError('forbidden', { reason: 'not_billing_manager' })
-      return { userId: 'team-1', email: 'billing@team.test' }
+      return { kind: 'workspace', id: 'team-1', email: 'billing@team.test' }
     })
     const teams = build({ billTo: 'user', resolveEntity })
     await expect(giftCheckout(teams)(world().ctx, giftArgs)).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_billing_manager' } })

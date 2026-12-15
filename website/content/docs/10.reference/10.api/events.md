@@ -32,25 +32,13 @@ One first task of the checklist.
 
 ### Activation
 
-The checklist from [defineActivation](#defineactivation): pass it to `defineBackend({ events: { checklist } })`.
-
-#### Properties
-
-| Property | Modifier | Type |
-| ------ | ------ | ------ |
-| <a id="tasks"></a> `tasks` | `readonly` | readonly `Readonly`\<[`ActivationTask`](#activationtask)\>[] |
-
-***
-
-### ActivationView
-
 The checklist as one person reads it.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="tasks-1"></a> `tasks` | `ActivationTaskView`[] | - |
+| <a id="tasks"></a> `tasks` | `ActivationTaskView`[] | - |
 | <a id="done-1"></a> `done` | `number` | How many tasks are done. |
 | <a id="total"></a> `total` | `number` | How many tasks there are. |
 | <a id="progress"></a> `progress` | `number` | The fraction done, 0 to 1. |
@@ -580,7 +568,7 @@ const BACKEND_EVENTS: {
      };
      channels: readonly [];
      description: "An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned.";
-     recordedBy: "`jobs:setQueue` (`defineJobQueue`), from the admin console's Queue tab";
+     recordedBy: "`jobs:setQueue` (`backend.ai.defineQueue`), from the admin console's Queue tab";
   };
   "job.canceled": {
      scope: "entity";
@@ -591,7 +579,7 @@ const BACKEND_EVENTS: {
      };
      channels: readonly [];
      description: "Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back.";
-     recordedBy: "`jobs:cancelJob` (`defineJobQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation";
+     recordedBy: "`jobs:cancelJob` (`backend.ai.defineQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation";
   };
   "job.retried": {
      scope: "entity";
@@ -600,7 +588,7 @@ const BACKEND_EVENTS: {
      };
      channels: readonly [];
      description: "An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits.";
-     recordedBy: "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's dead letters";
+     recordedBy: "`jobs:retryJob` (`backend.ai.defineQueue`), from the Queue tab's dead letters";
   };
   "ai.spend_limit_reached": {
      scope: "account";
@@ -700,7 +688,7 @@ const BACKEND_EVENTS: {
         currency: "string";
      };
      channels: readonly ["in-app"];
-     description: "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. `targetId` is the order.";
+     description: "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. The actor is the administrator who asked with `backend:refundOrder`, and nobody for a refund made at the provider. `targetId` is the order.";
      recordedBy: "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing";
   };
   "billing.refund_issued": {
@@ -1253,7 +1241,7 @@ derives and what records it.
 | `waitlist.left.channels` | readonly \[\] | `[]` |
 | `waitlist.left.description` | `"A person left the waitlist from their status page: their entry and contact were removed."` | `'A person left the waitlist from their status page: their entry and contact were removed.'` |
 | `waitlist.left.recordedBy` | `` "`backend:leaveWaitlist`" `` | `` '`backend:leaveWaitlist`' `` |
-| <a id="property-jobqueue_changed"></a> `job.queue_changed` | \{ `scope`: `"account"`; `data`: \{ `change`: `"string"`; `tier`: `"string?"`; `model`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned." ``; `recordedBy`: `` "`jobs:setQueue` (`defineJobQueue`), from the admin console's Queue tab" ``; \} | - |
+| <a id="property-jobqueue_changed"></a> `job.queue_changed` | \{ `scope`: `"account"`; `data`: \{ `change`: `"string"`; `tier`: `"string?"`; `model`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned." ``; `recordedBy`: `` "`jobs:setQueue` (`backend.ai.defineQueue`), from the admin console's Queue tab" ``; \} | - |
 | `job.queue_changed.scope` | `"account"` | `'account'` |
 | `job.queue_changed.data` | \{ `change`: `"string"`; `tier`: `"string?"`; `model`: `"string?"`; \} | - |
 | `job.queue_changed.data.change` | `"string"` | `STRING` |
@@ -1261,8 +1249,8 @@ derives and what records it.
 | `job.queue_changed.data.model` | `"string?"` | `OPTIONAL_STRING` |
 | `job.queue_changed.channels` | readonly \[\] | `[]` |
 | `job.queue_changed.description` | `` "An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned." `` | `` 'An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned.' `` |
-| `job.queue_changed.recordedBy` | `` "`jobs:setQueue` (`defineJobQueue`), from the admin console's Queue tab" `` | '\`jobs:setQueue\` (\`defineJobQueue\`), from the admin console\\'s Queue tab' |
-| <a id="property-jobcanceled"></a> `job.canceled` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; `refunded`: `"boolean"`; `running`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back." ``; `recordedBy`: `` "`jobs:cancelJob` (`defineJobQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation" ``; \} | - |
+| `job.queue_changed.recordedBy` | `` "`jobs:setQueue` (`backend.ai.defineQueue`), from the admin console's Queue tab" `` | '\`jobs:setQueue\` (\`backend.ai.defineQueue\`), from the admin console\\'s Queue tab' |
+| <a id="property-jobcanceled"></a> `job.canceled` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; `refunded`: `"boolean"`; `running`: `"boolean"`; \}; `channels`: readonly \[\]; `description`: `` "Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back." ``; `recordedBy`: `` "`jobs:cancelJob` (`backend.ai.defineQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation" ``; \} | - |
 | `job.canceled.scope` | `"entity"` | `'entity'` |
 | `job.canceled.data` | \{ `kind`: `"string"`; `refunded`: `"boolean"`; `running`: `"boolean"`; \} | - |
 | `job.canceled.data.kind` | `"string"` | `STRING` |
@@ -1270,14 +1258,14 @@ derives and what records it.
 | `job.canceled.data.running` | `"boolean"` | `'boolean'` |
 | `job.canceled.channels` | readonly \[\] | `[]` |
 | `job.canceled.description` | `` "Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back." `` | `` 'Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back.' `` |
-| `job.canceled.recordedBy` | `` "`jobs:cancelJob` (`defineJobQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation" `` | '\`jobs:cancelJob\` (\`defineJobQueue\`), from \`useJob().cancel()\` or the admin console\\'s Queue tab, and \`jobs.cancel\` from the app\\'s own mutation' |
-| <a id="property-jobretried"></a> `job.retried` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; \}; `channels`: readonly \[\]; `description`: `"An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits."`; `recordedBy`: `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's dead letters" ``; \} | - |
+| `job.canceled.recordedBy` | `` "`jobs:cancelJob` (`backend.ai.defineQueue`), from `useJob().cancel()` or the admin console's Queue tab, and `jobs.cancel` from the app's own mutation" `` | '\`jobs:cancelJob\` (\`backend.ai.defineQueue\`), from \`useJob().cancel()\` or the admin console\\'s Queue tab, and \`jobs.cancel\` from the app\\'s own mutation' |
+| <a id="property-jobretried"></a> `job.retried` | \{ `scope`: `"entity"`; `data`: \{ `kind`: `"string"`; \}; `channels`: readonly \[\]; `description`: `"An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits."`; `recordedBy`: `` "`jobs:retryJob` (`backend.ai.defineQueue`), from the Queue tab's dead letters" ``; \} | - |
 | `job.retried.scope` | `"entity"` | `'entity'` |
 | `job.retried.data` | \{ `kind`: `"string"`; \} | - |
 | `job.retried.data.kind` | `"string"` | `STRING` |
 | `job.retried.channels` | readonly \[\] | `[]` |
 | `job.retried.description` | `"An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits."` | `'An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits.'` |
-| `job.retried.recordedBy` | `` "`jobs:retryJob` (`defineJobQueue`), from the Queue tab's dead letters" `` | '\`jobs:retryJob\` (\`defineJobQueue\`), from the Queue tab\\'s dead letters' |
+| `job.retried.recordedBy` | `` "`jobs:retryJob` (`backend.ai.defineQueue`), from the Queue tab's dead letters" `` | '\`jobs:retryJob\` (\`backend.ai.defineQueue\`), from the Queue tab\\'s dead letters' |
 | <a id="property-aispend_limit_reached"></a> `ai.spend_limit_reached` | \{ `scope`: `"account"`; `data`: \{ `usd`: `"number"`; `limit`: `"number"`; \}; `channels`: readonly \[\]; `description`: `` "What AI cost the whole app today (UTC), `usd`, reached the daily spend limit, `limit` (US dollars), so the app turned the `pause_ai` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators' view shows it." ``; `recordedBy`: `` "The cost record that reached `defineBackend({ ai: { spendLimit } })` (`costs.checkSpendLimit` in the `backend` component)" ``; \} | - |
 | `ai.spend_limit_reached.scope` | `"account"` | `'account'` |
 | `ai.spend_limit_reached.data` | \{ `usd`: `"number"`; `limit`: `"number"`; \} | - |
@@ -1351,13 +1339,13 @@ derives and what records it.
 | `billing.order_paid.channels` | readonly \[`"in-app"`\] | - |
 | `billing.order_paid.description` | `` "An order was paid: `amount` in the currency's smallest unit, `interval` the billing period of the subscription it pays for (`month`, `year`), and `promotion` the catalog key of the discount it was bought with, when it was one of the catalog's. `targetId` is the order." `` | 'An order was paid: \`amount\` in the currency\\'s smallest unit, \`interval\` the billing period of the subscription it pays for (\`month\`, \`year\`), and \`promotion\` the catalog key of the discount it was bought with, when it was one of the catalog\\'s. \`targetId\` is the order.' |
 | `billing.order_paid.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
-| <a id="property-billingorder_refunded"></a> `billing.order_refunded` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number"`; `currency`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. `targetId` is the order." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
+| <a id="property-billingorder_refunded"></a> `billing.order_refunded` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number"`; `currency`: `"string"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. The actor is the administrator who asked with `backend:refundOrder`, and nobody for a refund made at the provider. `targetId` is the order." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
 | `billing.order_refunded.scope` | `"entity"` | `'entity'` |
 | `billing.order_refunded.data` | \{ `amount`: `"number"`; `currency`: `"string"`; \} | - |
 | `billing.order_refunded.data.amount` | `"number"` | `NUMBER` |
 | `billing.order_refunded.data.currency` | `"string"` | `STRING` |
 | `billing.order_refunded.channels` | readonly \[`"in-app"`\] | - |
-| `billing.order_refunded.description` | `` "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. `targetId` is the order." `` | 'An order was refunded at the provider: \`amount\` is what it refunded so far, in the currency\\'s smallest unit. \`targetId\` is the order.' |
+| `billing.order_refunded.description` | `` "An order was refunded at the provider: `amount` is what it refunded so far, in the currency's smallest unit. The actor is the administrator who asked with `backend:refundOrder`, and nobody for a refund made at the provider. `targetId` is the order." `` | 'An order was refunded at the provider: \`amount\` is what it refunded so far, in the currency\\'s smallest unit. The actor is the administrator who asked with \`backend:refundOrder\`, and nobody for a refund made at the provider. \`targetId\` is the order.' |
 | `billing.order_refunded.recordedBy` | `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" `` | `BY_WEBHOOK` |
 | <a id="property-billingrefund_issued"></a> `billing.refund_issued` | \{ `scope`: `"entity"`; `data`: \{ `amount`: `"number?"`; `reason`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider's reason. `targetId` is the order." ``; `recordedBy`: `` "`backend:refundOrder`" ``; \} | - |
 | `billing.refund_issued.scope` | `"entity"` | `'entity'` |
@@ -1609,7 +1597,7 @@ happened (epoch ms). Use it as your action's `args`:
 ### defineActivation()
 
 ```ts
-function defineActivation(tasks): Activation;
+function defineActivation(tasks): ActivationTask[];
 ```
 
 The activation checklist: three to seven first tasks that lead to value,
@@ -1627,7 +1615,7 @@ mistake shows when the deployment loads.
 
 #### Returns
 
-[`Activation`](#activation)
+[`ActivationTask`](#activationtask)[]
 
 #### Example
 

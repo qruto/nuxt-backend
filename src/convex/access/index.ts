@@ -28,7 +28,7 @@ import { readEnv } from '../core/delivery.js'
 import { authSecrets, liveSecrets } from '../core/secrets.js'
 import { backendError } from '../core/errors.js'
 import type { Audit } from '../events/index.js'
-import type { Referrals } from '../billing/referrals/index.js'
+import type { ReferralsDomain } from '../billing/referrals/index.js'
 import type { EmailMessage, EmailRenderContext } from '../email/templates.js'
 import { logBackend } from '../core/log.js'
 import { type BackendPaths, resolveBackendPaths } from '../core/paths.js'
@@ -334,7 +334,7 @@ export interface SetupAccessOptions {
    */
   email?: AccessEmail
   /** The app's referral program, read as a sign-up is admitted: each friend a member's ticket admits is claimed as the member's referral. `undefined` with none. */
-  referrals?: () => Pick<Referrals, 'claimFor'> | undefined
+  referrals?: () => Pick<ReferralsDomain, 'claimFor'> | undefined
   /** The paths the Nuxt module writes to `config.generated.ts`: an invitation email links to the sign-in page and the privacy policy there. */
   paths?: Partial<BackendPaths>
   /**
@@ -911,7 +911,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
 }
 
 export { setupWaitlist } from './waitlist/index.js'
-export type { WaitlistCaps, AdminWaitlist, WaitlistEntry, WaitlistPlace, WaitlistStatusView } from './waitlist/index.js'
+export type { WaitlistCaps, AdminWaitlist, WaitlistEntry, WaitlistPlace } from './waitlist/index.js'
 export type { WaitlistOptions, WaitlistRule, WaitlistStatus } from './waitlist/rules.js'
 export { ACCESS_PHASES } from './tickets.js'
 export type { AccessPhase, AccessTicket, InviteKind, InviteStatus } from './tickets.js'

@@ -2,7 +2,7 @@ import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
-import type { Order, Refund, ProviderSubscription } from '../records.js'
+import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { dodoCardUpdate, dodoEvent, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
 import { verifyDodoSignature } from './webhook.js'
@@ -143,7 +143,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
    * product it paid for (it has no cart). `'skip'` for a card update,
    * which is no order.
    */
-  const wholeOrder = async (operation: string, paymentId: string): Promise<Order | 'skip' | null> => {
+  const wholeOrder = async (operation: string, paymentId: string): Promise<ProviderOrder | 'skip' | null> => {
     const payment = await getPayment(operation, paymentId)
     if (dodoCardUpdate(payment)) return 'skip'
     const charged = payment.status === 'succeeded' && str(payment.subscription_id) !== null
@@ -236,7 +236,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       return readAs('order read', order === 'skip' ? null : order)
     },
     // The list leaves out a payment's tax, its cart, its `updated_at` and whether it is a card update: each listed payment is read by id.
-    listOrders: (customerId, cursor) => pageOf<Order>(call, {
+    listOrders: (customerId, cursor) => pageOf<ProviderOrder>(call, {
       operation: 'order list',
       path: 'payments',
       query: { customer_id: customerId, status: 'succeeded' },

@@ -3,7 +3,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { billingOrderFields, billingReversalFields, billingSubscriptionFields } from '#hub/component-schema'
 import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, keepsPlan, subscriptionChanges, wakeAtOf } from '../../src/convex/billing/pipeline/apply'
 import type { IncomingOrder, IncomingRefund, IncomingSubscription, OrderRow, RefundRow, SubscriptionRow } from '../../src/convex/billing/pipeline/apply'
-import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
+import type { ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 
 // The billing pipeline's state machine (pipeline/apply.ts), with no Convex
 // and no provider: what a delivery does to a stored row, in every order the
@@ -259,7 +259,7 @@ describe('a subscription\'s state', () => {
   })
 })
 
-const order = (over: Partial<Order> = {}): Order => ({
+const order = (over: Partial<ProviderOrder> = {}): ProviderOrder => ({
   id: 'ord_1',
   customerId: 'cus_1',
   entityId: 'entity_1',
@@ -270,6 +270,7 @@ const order = (over: Partial<Order> = {}): Order => ({
   amount: 1000,
   taxAmount: 190,
   currency: 'eur',
+  invoiceNumber: null,
   periodStart: null,
   periodEnd: null,
   paidAt: T0,
@@ -279,9 +280,9 @@ const order = (over: Partial<Order> = {}): Order => ({
 })
 
 /** A one-time purchase's payment, as a delivery carries it. */
-const purchase = (version: number, over: Partial<Order> = {}): IncomingOrder => ({ order: order(over), entityId: 'entity_1', provider: 'stripe', version, source: 'delivery' })
+const purchase = (version: number, over: Partial<ProviderOrder> = {}): IncomingOrder => ({ order: order(over), entityId: 'entity_1', provider: 'stripe', version, source: 'delivery' })
 /** A charge of the subscription above. */
-const charge = (version: number, over: Partial<Order> = {}): IncomingOrder => purchase(version, { subscriptionId: 'sub_1', productId: 'prod_pro', reason: 'subscription_cycle', periodStart: T0, periodEnd: T0 + 30 * DAY, ...over })
+const charge = (version: number, over: Partial<ProviderOrder> = {}): IncomingOrder => purchase(version, { subscriptionId: 'sub_1', productId: 'prod_pro', reason: 'subscription_cycle', periodStart: T0, periodEnd: T0 + 30 * DAY, ...over })
 
 const refund = (over: Partial<Refund> = {}): Refund => ({ id: 'ref_1', kind: 'refund', orderId: 'ord_1', status: 'succeeded', amount: 400, currency: 'eur', reason: null, createdAt: T0 + DAY, updatedAt: null, ...over })
 const refunded = (version: number, over: Partial<Refund> = {}): IncomingRefund => ({ refund: refund(over), provider: 'stripe', version, source: 'delivery' })

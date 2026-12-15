@@ -33,7 +33,7 @@ vi.mock('nuxt-convex-module/presence/client', async () => {
 
 const { useRoomPresence } = await import('../../src/runtime/data/composables/use-room-presence')
 const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
-const api = { list: 'presence:list', heartbeat: 'presence:heartbeat', disconnect: 'presence:disconnect' }
+const api = { listRoomMembers: 'backend:listRoomMembers', sendHeartbeat: 'backend:sendHeartbeat', leaveRoom: 'backend:leaveRoom' }
 
 function host(roomId: MaybeRefOrGetter<string>, options: { withApi?: boolean } = {}) {
   let result!: ReturnType<typeof useRoomPresence>
@@ -119,7 +119,7 @@ describe('useRoomPresence', () => {
     expect(started[0]!.stopped).toBe(true)
   })
 
-  it('does nothing without backend/presence.ts', () => {
+  it('does nothing without the `presence` key', () => {
     const { result } = host('doc:1', { withApi: false })
     expect(started).toHaveLength(0)
     expect(result().others.value).toEqual([])

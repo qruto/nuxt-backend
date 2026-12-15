@@ -37,7 +37,7 @@ const billing = {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
     if (typeof identity.activeOrganizationId !== 'string') throw backendError('forbidden', { reason: 'no_workspace' })
-    return { userId: identity.activeOrganizationId, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId, email: identity.email as string }
   },
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number, externalId?: string }) => {
     const externalId = event.externalId ?? crypto.randomUUID()
@@ -66,14 +66,14 @@ const free = ai.knowledge({ model: 'openai/text-embedding-3-small', dimension: 5
 
 const publish = internalActionGeneric({
   args: { namespace: v.string(), title: v.string(), text: v.string() },
-  handler: async (ctx, document) => library.add(ctx, document),
+  handler: async (ctx, document) => library.addDocument(ctx, document),
 })
 
 const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
-  './library.js': () => Promise.resolve(library.api),
-  './notes.js': () => Promise.resolve(notes.api),
-  './free.js': () => Promise.resolve(free.api),
+  './library.js': () => Promise.resolve(library),
+  './notes.js': () => Promise.resolve(notes),
+  './free.js': () => Promise.resolve(free),
   './server.js': () => Promise.resolve({ publish }),
 })
 type App = ReturnType<typeof testApp>
@@ -334,7 +334,7 @@ describe('a free store', () => {
   })
 })
 
-describe('knowledge.add from server code', () => {
+describe('knowledge.addDocument from server code', () => {
   test('fills a workspace\'s own namespace, charging no one, and its members find it', async () => {
     const t = testApp()
     const ada = await asUser(t)

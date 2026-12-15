@@ -176,6 +176,12 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         intro: 'Мы получили ваш отказ от договора на тариф {plan} {at} (UTC).',
         next: 'Тариф прекращён. Причитающийся возврат будет отправлен на исходный способ оплаты в течение 14 дней.',
       },
+      purchaseConfirmation: {
+        subject: 'Ваша покупка: {item}',
+        intro: 'Вы купили {item} {at} (UTC).',
+        consent: 'При оформлении вы попросили открыть доступ сразу и подтвердили, что с его началом теряете право отказаться от этой покупки.',
+        receipt: 'Чек об оплате придёт отдельным письмом.',
+      },
       waitlistConfirmation: {
         subject: 'Вы в списке ожидания',
         intro: 'Ваше место в списке ожидания: {position} из {total}.',
@@ -653,6 +659,12 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         subject: 'Wir haben Ihren Widerruf für {plan} erhalten',
         intro: 'Wir haben Ihren Widerruf des Vertrags über {plan} am {at} (UTC) erhalten.',
         next: 'Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen.',
+      },
+      purchaseConfirmation: {
+        subject: 'Ihr Kauf: {item}',
+        intro: 'Sie haben {item} am {at} (UTC) gekauft.',
+        consent: 'Beim Bezahlen haben Sie verlangt, dass der Zugang sofort beginnt, und bestätigt, dass Sie damit Ihr Widerrufsrecht für diesen Kauf verlieren.',
+        receipt: 'Der Zahlungsbeleg kommt in einer eigenen E-Mail.',
       },
       waitlistConfirmation: {
         subject: 'Sie stehen auf der Warteliste',
@@ -1132,6 +1144,12 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         intro: 'Recibimos tu desistimiento del contrato de {plan} el {at} (UTC).',
         next: 'El plan ha terminado. Cualquier reembolso que corresponda se envía al método de pago original en un plazo de 14 días.',
       },
+      purchaseConfirmation: {
+        subject: 'Tu compra: {item}',
+        intro: 'Compraste {item} el {at} (UTC).',
+        consent: 'Al pagar pediste que el acceso empezara de inmediato y confirmaste que, en cuanto empieza, pierdes el derecho a desistir de esta compra.',
+        receipt: 'El recibo del pago llega en un correo aparte.',
+      },
       waitlistConfirmation: {
         subject: 'Estás en la lista de espera',
         intro: 'Ocupas el puesto {position} de {total} en la lista de espera.',
@@ -1609,6 +1627,12 @@ export const LABEL_TRANSLATIONS: Record<string, LabelTree> = {
         subject: 'Nous avons reçu votre rétractation du forfait {plan}',
         intro: 'Nous avons reçu votre rétractation du contrat {plan} le {at} (UTC).',
         next: 'Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours.',
+      },
+      purchaseConfirmation: {
+        subject: 'Votre achat : {item}',
+        intro: 'Vous avez acheté {item} le {at} (UTC).',
+        consent: 'Au moment de payer, vous avez demandé que l’accès commence immédiatement et confirmé que vous perdez alors votre droit de rétractation pour cet achat.',
+        receipt: 'Le reçu de votre paiement arrive dans un e-mail séparé.',
       },
       waitlistConfirmation: {
         subject: 'Vous êtes sur la liste d’attente',

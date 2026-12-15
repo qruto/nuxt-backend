@@ -59,10 +59,10 @@ import { FORWARDED_ENV } from './core/forwarded-env.js'
  *   answer it (a free plan, a self-hosted deployment). Without either, the id
  *   is refused when called.
  * - `CONTENT_SAFETY_ENDPOINT`, `CONTENT_SAFETY_KEY` — the Azure AI Content
- *   Safety resource `azureContentSafety()` checks images with.
- *   `SECOND_OPINION_KEY` — the OpenAI key `openaiModeration()` asks for a
+ *   Safety resource `contentSafety` checks images with.
+ *   `SECOND_OPINION_KEY` — the OpenAI key `secondOpinion` asks for a
  *   second opinion with. `KNOWN_ABUSE_KEY` — the credentials
- *   `arachnidShield()` matches known abuse material with. Unset, the
+ *   `knownAbuse` matches known abuse material with. Unset, the
  *   provider that reads one refuses every check, and the content is refused
  *   as unchecked.
  * - `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE` — the key that signs

@@ -193,7 +193,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     // same code from here.
     const limitName = options.limit ?? 'ai'
     if (rateLimiter && limitName !== false) {
-      const { ok, retryAfter } = await rateLimiter.limit(ctx as never, limitName as never, { key: entity.userId, throws: true })
+      const { ok, retryAfter } = await rateLimiter.limit(ctx as never, limitName as never, { key: entity.id, throws: true })
       if (!ok) throw limitRefusal(limitName, retryAfter, '[nuxt-backend] Rate limit reached.', 'Try again in')
     }
 
@@ -201,7 +201,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     // prompt is refused before the budget or the balance counts anything.
     if (options.moderate) {
       const { subject, stage, ...checked } = options.moderate
-      await moderation.requireSafe(ctx as never, checked, { userId: identity.subject, owner: entity.userId, ...(subject ? { subject } : {}), stage: stage ?? 'prompt' })
+      await moderation.requireSafe(ctx as never, checked, { userId: identity.subject, owner: entity.id, ...(subject ? { subject } : {}), stage: stage ?? 'prompt' })
     }
 
     // The budget is the same limiter, counting credits instead of calls: one
@@ -213,7 +213,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
         )
       }
       const { ok, retryAfter } = await rateLimiter.limit(ctx as never, budgetLimit as never, {
-        key: entity.userId,
+        key: entity.id,
         count: options.cost,
         config: budgetWindow,
         throws: true,
@@ -221,11 +221,11 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
       if (!ok) throw limitRefusal(budgetLimit, retryAfter, `[nuxt-backend] Credit budget reached — ${budget.units} credits per window.`, 'Resets in')
     }
 
-    const reservation = await reserveSpend(ctx, entity.userId, options)
+    const reservation = await reserveSpend(ctx, entity.id, options)
 
     return {
       usage: {
-        entityId: entity.userId,
+        entityId: entity.id,
         userId: identity.subject,
         meter: options.meter === false ? undefined : options.meter,
         cost: options.cost,

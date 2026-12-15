@@ -276,8 +276,8 @@ vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({ usePricing
 const tableRead = () => [...pricingReads].reverse().find(read => 'discount' in read)
 vi.mock('../../src/runtime/billing/composables/use-features', () => ({ useFeatures: () => features }))
 const orderList = ref<Array<Record<string, unknown>> | undefined>([
-  { id: 'ord_1', createdAt: '2026-08-01T10:00:00.000Z', status: 'paid', totalAmount: 900, currency: 'EUR', isInvoiceGenerated: true, product: { id: 'prod_pro', name: 'Pro' } },
-  { id: 'ord_2', createdAt: '2026-07-01T10:00:00.000Z', status: 'refunded', totalAmount: 900, currency: 'EUR', isInvoiceGenerated: false, product: { id: 'prod_pro', name: 'Pro' } },
+  { id: 'ord_1', reason: 'subscription_cycle', status: 'paid', amount: 900, taxAmount: null, refundedAmount: 0, currency: 'eur', paidAt: Date.parse('2026-08-01T10:00:00.000Z'), periodStart: null, periodEnd: null, productId: 'prod_pro', name: 'Pro', subscriptionId: 'sub_1', invoiceNumber: null, hasInvoice: true },
+  { id: 'ord_2', reason: 'subscription_cycle', status: 'refunded', amount: 900, taxAmount: null, refundedAmount: 900, currency: 'eur', paidAt: Date.parse('2026-07-01T10:00:00.000Z'), periodStart: null, periodEnd: null, productId: 'prod_pro', name: 'Pro', subscriptionId: 'sub_1', invoiceNumber: null, hasInvoice: false },
 ])
 type Failure = { code: string, data: Record<string, unknown>, message: string }
 /** A load failure as the composables hold it. */
@@ -2283,7 +2283,7 @@ describe('values the server names, in words', () => {
     }
 
     const orders = orderList.value
-    orderList.value = [{ id: 'o1', createdAt: '2026-08-01', status: 'partially_refunded', totalAmount: 900, currency: 'EUR', isInvoiceGenerated: false }, { id: 'o2', createdAt: '2026-08-02', status: 'void', totalAmount: 0, currency: 'EUR', isInvoiceGenerated: false }]
+    orderList.value = [{ id: 'o1', paidAt: Date.parse('2026-08-01'), status: 'partially_refunded', amount: 900, currency: 'eur', hasInvoice: false }, { id: 'o2', paidAt: Date.parse('2026-08-02'), status: 'void', amount: 0, currency: 'eur', hasInvoice: false }]
     expect(mount(BillingHistory).findAll('[data-history="order-status"]').map(entry => entry.text())).toEqual(['Partly refunded', 'void'])
     orderList.value = orders
 

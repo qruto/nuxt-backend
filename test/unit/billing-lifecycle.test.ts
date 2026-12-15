@@ -455,8 +455,8 @@ describe('the soft opt-in at checkout', () => {
   }
   const withTopics = () => make({}, { email: { ...email, preferences } as never })
   /** A paid order as the pipeline hands it to the step: a checkout's first charge. */
-  const paid = (metadata: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({ checkoutId: 'co_1', billingReason: 'subscription_create', totalAmount: 2900, metadata, ...extra })
-  const run = async (data: object, answers: Record<string, unknown> = {}) => {
+  const paid = (metadata: Record<string, string>, extra: { reason?: 'subscription_cycle', amount?: number } = {}) => ({ checkoutId: 'co_1', reason: 'subscription_create' as const, amount: 2900, metadata, ...extra })
+  const run = async (data: ReturnType<typeof paid>, answers: Record<string, unknown> = {}) => {
     const ctx = makeCtx(answers)
     await made.lifecycle!.softOptIn(ctx as never, data)
     return ctx
@@ -496,8 +496,8 @@ describe('the soft opt-in at checkout', () => {
     withTopics()
     await run(paid({ openedBy: 'u1', emailOptOut: 'true' }), answers)
     await run(paid({ openedBy: 'u1' }), answers)
-    await run(paid({ openedBy: 'u1', emailOptOut: 'false' }, { billingReason: 'subscription_cycle' }), answers)
-    await run(paid({ openedBy: 'u1', emailOptOut: 'false' }, { totalAmount: 0 }), answers)
+    await run(paid({ openedBy: 'u1', emailOptOut: 'false' }, { reason: 'subscription_cycle' }), answers)
+    await run(paid({ openedBy: 'u1', emailOptOut: 'false' }, { amount: 0 }), answers)
     make({})
     await run(paid({ openedBy: 'u1', emailOptOut: 'false' }), answers)
     expect(joined).toEqual([])
