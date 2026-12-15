@@ -1,4 +1,5 @@
 import { markRateLimited } from '../rate-limit.js'
+import type { BillingProviderOptions } from './provider.js'
 import { type BillingProviderName, ProviderAnswerError, ProviderHttpError } from './types.js'
 
 // The one HTTP path every commerce adapter calls its provider through, and
@@ -18,6 +19,9 @@ export interface ProviderRequest {
 
 /** The most bytes an invoice the package reads may have: 5 MB. */
 export const INVOICE_MAX_BYTES = 5 * 1024 * 1024
+
+/** How a client waits, and who hears why a request failed. */
+type ClientOptions = Pick<BillingProviderOptions, 'timeoutMs' | 'onRefusal'>
 
 /** A JSON client bound to one provider's base URL and credentials. */
 export type ProviderCall = <T = unknown>(operation: string, request: ProviderRequest) => Promise<T>
@@ -51,17 +55,21 @@ function encodedBody(body: unknown): { body?: string, headers: Record<string, st
 /**
  * The refusal a failed answer becomes: its status, and the provider's error
  * code when the body names one. A `429` carries the wait its `Retry-After`
- * asks for, server side only, for the code that paces many requests.
+ * asks for, server side only, for the code that paces many requests. The
+ * body itself goes to `onRefusal` alone, never on the error.
  */
-async function refusalOf(provider: BillingProviderName, operation: string, response: Response): Promise<ProviderHttpError> {
+async function refusalOf(provider: BillingProviderName, operation: string, response: Response, onRefusal: BillingProviderOptions['onRefusal']): Promise<ProviderHttpError> {
+  const body = await response.text().catch(() => '')
   let code: string | undefined
   try {
-    code = errorCodeOf(await response.json())
+    code = errorCodeOf(JSON.parse(body))
   }
   catch {
     // No JSON body: the status says enough.
   }
-  return markRateLimited(new ProviderHttpError(provider, operation, response.status, code), { statusCode: response.status, headers: response.headers })
+  const error = markRateLimited(new ProviderHttpError(provider, operation, response.status, code), { statusCode: response.status, headers: response.headers })
+  onRefusal?.(error, body)
+  return error
 }
 
 /**
@@ -95,6 +103,17 @@ async function answerOf<T>(provider: BillingProviderName, operation: string, res
 }
 
 /**
+ * The refusal a request with no answer becomes: status 0. Why goes to
+ * `onRefusal` alone, as a refusal's body does: what `fetch` throws can name
+ * the URL, and a customer search has an email in it.
+ */
+function unanswered(provider: BillingProviderName, operation: string, why: string, onRefusal: BillingProviderOptions['onRefusal']): ProviderHttpError {
+  const error = new ProviderHttpError(provider, operation, 0)
+  onRefusal?.(error, why)
+  return error
+}
+
+/**
  * One exchange under a deadline: the request, and the reading of its
  * answer's body, which can stall after the headers arrived. No whole
  * answer in time (the connection failed, or `timeoutMs` passed and the
@@ -102,14 +121,14 @@ async function answerOf<T>(provider: BillingProviderName, operation: string, res
  * retryable. Without a deadline the exchange runs as it always did, and a
  * failed connection throws what `fetch` throws.
  */
-async function within<T>(provider: BillingProviderName, operation: string, timeoutMs: number | undefined, exchange: (signal?: AbortSignal) => Promise<T>): Promise<T> {
+async function within<T>(provider: BillingProviderName, operation: string, { timeoutMs, onRefusal }: ClientOptions, exchange: (signal?: AbortSignal) => Promise<T>): Promise<T> {
   if (timeoutMs === undefined) return exchange()
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
       controller.abort()
-      reject(new ProviderHttpError(provider, operation, 0))
+      reject(unanswered(provider, operation, `no answer in ${timeoutMs} ms`, onRefusal))
     }, timeoutMs)
   })
   try {
@@ -117,7 +136,8 @@ async function within<T>(provider: BillingProviderName, operation: string, timeo
   }
   catch (error) {
     // The provider's own refusal, or an answer that cannot be read, as it is; anything else is no answer.
-    throw error instanceof ProviderHttpError ? error : new ProviderHttpError(provider, operation, 0)
+    if (error instanceof ProviderHttpError) throw error
+    throw unanswered(provider, operation, error instanceof Error ? error.message : 'no answer', onRefusal)
   }
   finally {
     clearTimeout(timer)
@@ -133,18 +153,18 @@ export function providerClient(
   baseUrl: string,
   headers: Record<string, string>,
   fetchImpl: typeof fetch = globalThis.fetch,
-  options: { timeoutMs?: number } = {},
+  options: ClientOptions = {},
 ): ProviderCall {
   return async <T>(operation: string, request: ProviderRequest): Promise<T> => {
     const encoded = encodedBody(request.body)
-    return within(provider, operation, options.timeoutMs, async (signal) => {
+    return within(provider, operation, options, async (signal) => {
       const response = await fetchImpl(requestUrl(baseUrl, request), {
         method: request.method,
         headers: { ...headers, ...encoded.headers, ...request.headers },
         body: encoded.body,
         ...(signal ? { signal } : {}),
       })
-      if (!response.ok) throw await refusalOf(provider, operation, response)
+      if (!response.ok) throw await refusalOf(provider, operation, response, options.onRefusal)
       return answerOf<T>(provider, operation, response, request.binary)
     })
   }

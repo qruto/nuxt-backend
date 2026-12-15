@@ -1,10 +1,9 @@
-import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readBillingOrganizationState, syncBillingCatalog } from '../../src/cli/billing'
-import * as polarApi from '../../src/cli/billing/polar-api'
-import { applyProviderChanges, planSettingChanges, providerClient, readProviderEndpoint, readProviderOrganization } from '../../src/cli/billing/settings'
-import { fakePolar, polarCall } from '../fixtures/polar-fake/client'
+import { polarProvider } from '../../src/cli/billing/provider'
+import { applyProviderChanges, planSettingChanges, readProviderAccount, readProviderEndpoint } from '../../src/cli/billing/settings'
+import { type PolarResult, polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
 import type { BillingCatalog } from '#hub/catalog'
@@ -12,28 +11,30 @@ import { verifyWebhookSignature } from '../../src/convex/core/webhook-signatures
 import { polarEvent } from '../../src/convex/billing/providers/polar/read'
 import { createBillingProvider } from '../../src/convex/billing/providers/index'
 
-// The drift check: every provider call the package makes — the CLI's
-// through its fetch client (src/cli/billing/polar-api.ts), the backend's
-// through its adapter — made through that client against the fake
-// provider, each answer read the way the package reads it. Every call
-// the CLI imports must be made here and answered (a call made through
-// the client module counts once its answer is `ok`), and every webhook the
-// fake provider posts must verify and parse the way the deployment's
-// `/billing/events` route reads it.
+// The drift check: every catalog call of the Polar adapter, made through it
+// against the fake provider, each answer read the way the package reads it.
+// Each one the CLI can make must be made here and answered (it counts once
+// its answer is read), and every webhook the fake provider posts must verify
+// and parse the way the deployment's `/billing/events` route reads it.
 
-/** The CLI's calls that answered, by name: the client module, wrapped. */
-const { called } = vi.hoisted(() => ({ called: new Set<string>() }))
+/** The calls the CLI's adapter answered, by name, and the adapter that records them. */
+const { called, recorded } = vi.hoisted(() => {
+  const called = new Set<string>()
+  const recorded = (provider: object) => Object.fromEntries(Object.entries(provider).map(([group, members]) => [group, typeof members !== 'object' || members === null
+    ? members
+    : Object.fromEntries(Object.entries(members as object).map(([name, member]) => [name, typeof member !== 'function'
+        ? member
+        : async (...args: unknown[]) => {
+          const answer = await (member as (...input: unknown[]) => unknown)(...args)
+          called.add(`${group}.${name}`)
+          return answer
+        }]))]))
+  return { called, recorded }
+})
 
-vi.mock('../../src/cli/billing/polar-api', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/cli/billing/polar-api')>()
-  const plumbing = new Set(['polarClient', 'polarRequest'])
-  return Object.fromEntries(Object.entries(actual).map(([name, value]) => [name, typeof value !== 'function' || plumbing.has(name)
-    ? value
-    : async (...args: unknown[]) => {
-      const result = await (value as (...input: unknown[]) => Promise<{ ok: boolean }>)(...args)
-      if (result.ok) called.add(name)
-      return result
-    }]))
+vi.mock('../../src/cli/billing/provider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/cli/billing/provider')>()
+  return { ...actual, polarProvider: (target: Parameters<typeof actual.polarProvider>[0]) => recorded(actual.polarProvider(target)) }
 })
 
 const BASE = 'http://127.0.0.1:4747'
@@ -52,54 +53,28 @@ const catalog: BillingCatalog = {
   customFields: { company: { type: 'text', name: 'Company' } },
 }
 
-/** Every source file under `dir` (relative to the repository). */
-function sourceFiles(dir: string): string[] {
-  return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
-    const path = `${dir}/${entry.name}`
-    if (entry.isDirectory()) return entry.name === '_generated' ? [] : sourceFiles(path)
-    return /\.(?:ts|vue)$/.test(entry.name) ? [path] : []
-  })
-}
+const TARGET = { provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' } as const
 
-const CLIENT_MODULE = String.raw`['"](?:\.{1,2}\/)+(?:[\w-]+\/)*polar-api(?:\.js)?['"]`
+/** The members of the adapter the CLI drives: what this suite must call. */
+const CLI_MEMBERS = ['catalog', 'meters', 'features', 'discounts', 'account', 'organization', 'checkoutFields', 'checkoutLinks', 'webhooks'] as const
 
-/**
- * The names a source imports from the CLI's client module for their value
- * (aliased and multi-line imports too): static imports but `import type`
- * and `type` specifiers, and destructured dynamic `import()`s.
- */
-function importedProviderCalls(source: string): string[] {
-  const statics = [...source.matchAll(new RegExp(String.raw`\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*${CLIENT_MODULE}`, 'g'))]
-    .filter(match => !match[1])
-    .map(match => match[2]!)
-  const dynamics = [...source.matchAll(new RegExp(String.raw`\{([^}]*)\}\s*=\s*await\s+import\(\s*${CLIENT_MODULE}\s*\)`, 'g'))].map(match => match[1]!)
-  return [...statics, ...dynamics]
-    .flatMap(list => list.split(','))
-    .map(specifier => specifier.trim())
-    .filter(specifier => specifier && !/^type\s/.test(specifier))
-    .map(specifier => specifier.split(/\s+as\s+|\s*:\s*/)[0]!)
-}
-
-/** Every provider call the package imports from the CLI's client (the CLI and the MCP server): what this suite must call. */
+/** Every call the CLI can make at the provider, by name. */
 function providerCalls(): string[] {
-  const names = sourceFiles('src')
-    .filter(file => !file.endsWith('/polar-api.ts'))
-    .flatMap(file => importedProviderCalls(readFileSync(join(root, file), 'utf8')))
-  const calls = (name: string) => typeof (polarApi as Record<string, unknown>)[name] === 'function' && name !== 'polarClient' && name !== 'polarRequest'
-  return [...new Set(names)].filter(calls).sort()
+  const provider = polarProvider(TARGET)
+  return [...CLI_MEMBERS.flatMap(group => Object.keys(provider[group]).map(name => `${group}.${name}`)), 'customers.known'].sort()
 }
 
 let fake: PolarFake
 let deliveries: Array<{ url: string, headers: Headers, body: string }>
 
 /** The value of a call that must answer. */
-function ok<T>(name: string, result: polarApi.PolarResult<T>): T {
+function ok<T>(name: string, result: PolarResult<T>): T {
   if (!result.ok) throw new Error(`${name} failed: ${result.error.message}`)
   return result.value
 }
 
 /** How the provider refused a call: its status and its error code. */
-const refusal = (result: polarApi.PolarResult<unknown>) => (result.ok ? null : result.error as Error & { statusCode?: number, code?: string })
+const refusal = (result: PolarResult<unknown>) => (result.ok ? null : result.error as Error & { statusCode?: number, code?: string })
 
 beforeEach(() => {
   called.clear()
@@ -122,7 +97,7 @@ afterEach(async () => {
 })
 
 async function sync() {
-  return syncBillingCatalog(catalog, { rootDir: root, environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {}, webhookUrl: ENDPOINT })
+  return syncBillingCatalog(catalog, { rootDir: root, provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {}, webhookUrl: ENDPOINT })
 }
 
 /** Pay a checkout on its page, as a person would. */
@@ -145,23 +120,10 @@ async function subscribe(productId: string, externalId: string) {
   await pay(ok('checkout create', await polarCall<Checkout>('POST', 'checkouts/', { products: [productId], externalCustomerId: externalId })).url)
 }
 
-describe('the drift check\'s reading of the sources', () => {
-  it('counts aliased, multi-line and dynamic imports from the client, and never a type-only one', () => {
-    const source = [
-      'import type { Product } from \'./polar-api\'',
-      'import {\n  productsList as listProducts,\n  type PolarClient,\n} from \'../cli/billing/polar-api\'',
-      'import { POLAR_API_URLS } from \'./polar-api\'',
-      'import { metersList } from \'./meters\'',
-      'const { refundsCreate } = await import(\'./billing/polar-api\')',
-    ].join('\n')
-    expect(importedProviderCalls(source)).toEqual(['productsList', 'POLAR_API_URLS', 'refundsCreate'])
-  })
-})
-
-describe('the fake provider through the fetch client', () => {
+describe('the fake provider through the Polar adapter', () => {
   it('answers every provider call the package makes, in the shapes the package reads', async () => {
-    const cli = fakePolar()
-    // The CLI's catalog sync and doctor read, through their own clients.
+    const provider = polarProvider(TARGET)
+    // The CLI's catalog sync and doctor read.
     const synced = await sync()
     expect(synced.ids.products.pro).toBe(stableId('product', 'pro'))
     expect(synced.ids.meters.credits?.meterId).toBe(stableId('meter', 'credits'))
@@ -169,24 +131,23 @@ describe('the fake provider through the fetch client', () => {
     expect(synced.webhook).toMatchObject({ created: true, secret: expect.stringMatching(/^whsec_/) })
     expect((await sync()).log.filter(entry => entry.action === 'created')).toEqual([])
     // A plan's quotas changed: the sync pushes them to the benefit carrying them.
-    const raised = await syncBillingCatalog({ ...catalog, plans: { ...catalog.plans, pro: { ...catalog.plans!.pro!, quotas: { projects: 4 } } } }, { rootDir: root, environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
-    expect(raised.log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'benefit', key: 'pro-quotas' }))
-    const organization = await readBillingOrganizationState({ accessToken: 'polar_oat_fake', environment: 'sandbox' })
+    const raised = await syncBillingCatalog({ ...catalog, plans: { ...catalog.plans, pro: { ...catalog.plans!.pro!, quotas: { projects: 4 } } } }, { rootDir: root, provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
+    expect(raised.log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'feature', key: 'pro-quotas' }))
+    const organization = await readBillingOrganizationState({ provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' })
     expect(organization).toMatchObject({ preventTrialAbuse: true, checkoutLinks: [] })
     // doctor --fix at the provider: the settings turned on, the endpoint back on with every event, then env rotate's reset.
-    const fixing = providerClient('polar_oat_fake', 'sandbox')
-    const settings = (await readProviderOrganization(fixing))!
-    const endpoint = (await readProviderEndpoint(fixing, ENDPOINT))!
-    await applyProviderChanges(fixing, { organization: settings, endpoint: { ...endpoint, enabled: false, events: [] } }, [
-      ...planSettingChanges({ plans: { pro: { name: 'Pro', price: { month: 900 }, trial: { days: 7 } } } } as never, { ...settings, subscriptionSettings: { ...settings.subscriptionSettings, preventTrialAbuse: false } }),
+    const { settings } = (await readProviderAccount(provider))!
+    const endpoint = (await readProviderEndpoint(provider, ENDPOINT))!
+    await applyProviderChanges(provider, { ...endpoint, enabled: false, events: [] }, [
+      ...planSettingChanges({ plans: { pro: { name: 'Pro', price: { month: 900 }, trial: { days: 7 } } } } as never, { settings: { ...settings, oneTrialPerCustomer: false } }),
       { key: 'webhook-enabled', finding: 'billing-webhook-enabled', description: '' },
       { key: 'webhook-events', finding: 'billing-webhook-events', description: '' },
     ])
-    expect((await readProviderOrganization(fixing))!.customerEmailSettings).toMatchObject({ subscriptionPastDue: true, subscriptionTrialConversionReminder: true })
+    expect((await readProviderAccount(provider))!.settings).toMatchObject({ oneTrialPerCustomer: true, emails: { subscriptionPastDue: true, trialReminder: true } })
     const reset = await createBillingProvider('polar', { apiKey: 'polar_oat_fake', environment: 'sandbox', fetch: (input, init) => globalThis.fetch(input, init) }).rotateSecret!(endpoint.id)
     expect(reset.secret).not.toBe(synced.webhook!.secret)
     const pack = synced.ids.products.credits500!
-    ok('product update', await polarApi.productsUpdate(cli, { id: pack, productUpdate: { prices: [{ amountType: 'fixed', priceAmount: 2000 }] } }))
+    expect(await provider.catalog.upsert({ id: pack, key: 'credits500', name: '500 credits', interval: null, prices: [{ amount: 2000, currency: 'usd' }] })).toMatchObject({ id: pack, managed: true, prices: [{ amount: 2000, currency: 'usd' }] })
 
     // Customers: a team keyed by its entity, its owner a member, a portal session for the owner.
     const team = ok('customer create', await polarCall<Row>('POST', 'customers/', { type: 'team', externalId: 'org_1', name: 'Acme', owner: { email: 'ada@example.com', name: 'Ada', externalId: 'user_1' }, metadata: { userId: 'org_1' } }))
@@ -194,7 +155,7 @@ describe('the fake provider through the fetch client', () => {
     expect(ok('customer read', await polarCall<Row>('GET', 'customers/external/org_1')).id).toBe(team.id)
     expect((await polarCall('GET', 'customers/external/nobody')).ok).toBe(false)
     // The CLI's own read of it: by id (doctor's mappings).
-    expect(ok('customer get', await polarApi.customersGet(cli, { id: team.id }))).toMatchObject({ id: team.id, externalId: 'org_1', createdAt: expect.any(String) })
+    expect([await provider.customers.known(team.id), await provider.customers.known('cus_nobody')]).toEqual([true, false])
     ok('customer create', await polarCall('POST', 'customers/', { email: 'solo@example.com', metadata: {} }))
     expect(ok('customer list', await polarCall<Page>('GET', 'customers/', undefined, { email: 'SOLO@example.com', limit: 1 })).items).toHaveLength(1)
     ok('customer update', await polarCall('PATCH', `customers/${team.id}`, { metadata: { userId: 'org_1', tier: 'gold' } }))
@@ -225,22 +186,22 @@ describe('the fake provider through the fetch client', () => {
     expect(events.items).toHaveLength(1)
     // The admin console's Revenue view: the meter's quantities, and the metrics over a window.
     const today = new Date().toISOString().slice(0, 10)
-    const quantities = ok('meter quantities', await polarApi.metersQuantities(cli, { id: synced.ids.meters.credits!.meterId, startTimestamp: new Date(Date.now() - 86_400_000), endTimestamp: new Date(Date.now() + 1000), interval: 'day' }))
-    expect(quantities.total).toBe(3)
+    expect(await provider.meters.total(synced.ids.meters.credits!.meterId, { from: Date.now() - 86_400_000, until: Date.now() + 1000 })).toBe(3)
     const metrics = ok('metrics', await polarCall<{ periods: unknown[], totals: { monthlyRecurringRevenue: number } }>('GET', 'metrics/', undefined, { start_date: today, end_date: today, interval: 'day', metrics: ['monthly_recurring_revenue', 'checkouts'] }))
     expect(metrics.periods).toHaveLength(1)
     expect(metrics.totals.monthlyRecurringRevenue).toBeGreaterThan(0)
     expect(ok('metric limits', await polarCall<{ minDate: string }>('GET', 'metrics/limits')).minDate).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
     // A discount code applied on the checkout through its client secret; an unknown one refused.
-    ok('discount create', await polarApi.discountsCreate(cli, { type: 'percentage', basisPoints: 1000, duration: 'once', name: 'Launch', code: 'SAVE10' }))
+    expect(await provider.discounts.upsert({ key: 'save10', name: 'Launch', code: 'SAVE10', percentOff: 10, duration: 'once' })).toMatchObject({ key: 'save10', managed: true, percentOff: 10, amountOff: null, redemptions: 0 })
     const packCheckout = ok('checkout create', await polarCall<Checkout>('POST', 'checkouts/', { products: [pack], externalCustomerId: 'org_1', allowDiscountCodes: true }))
     const applied = ok('checkout update', await polarCall<Checkout>('PATCH', `checkouts/client/${packCheckout.clientSecret}`, { discountCode: 'save10' }))
     expect(applied.totalAmount).toBe(1800)
     expect(refusal(await polarCall('PATCH', `checkouts/client/${packCheckout.clientSecret}`, { discountCode: 'NOPE' }))?.statusCode).toBe(422)
 
     // A code-free, single-use 100% discount: a $0 checkout the server confirms, then used up.
-    const gift = ok('discount create', await polarApi.discountsCreate(cli, { type: 'percentage', basisPoints: 10_000, duration: 'once', maxRedemptions: 1, products: [pack], name: 'gift-1', metadata: { giftId: 'gift-1' } }))
+    const gift = await provider.discounts.upsert({ key: 'gift-1', name: 'gift-1', percentOff: 100, duration: 'once', maxRedemptions: 1, productIds: [pack], metadata: { giftId: 'gift-1' } })
+    expect([await provider.discounts.customerLimit(gift.id), await provider.discounts.setCustomerLimit(gift.id, 1), await provider.discounts.customerLimit(gift.id)]).toEqual([null, 1, 1])
     const claim = ok('checkout create', await polarCall<Checkout>('POST', 'checkouts/', { products: [pack], externalCustomerId: 'org_1', discountId: gift.id, allowDiscountCodes: false, metadata: { giftId: 'gift-1', phase: 'claim' } }))
     expect(claim.totalAmount).toBe(0)
     expect(ok('checkout confirm', await polarCall<{ status: string }>('POST', `checkouts/client/${claim.clientSecret}/confirm`, {})).status).toBe('confirmed')
@@ -248,9 +209,10 @@ describe('the fake provider through the fetch client', () => {
     expect((await polarCall('POST', 'checkouts/', { products: [pack], externalCustomerId: 'org_1', discountId: gift.id })).ok).toBe(false)
     expect((await polarCall('POST', `checkouts/client/${packCheckout.clientSecret}/confirm`, {})).ok).toBe(false)
     expect(ok('discount list', await polarCall<Page>('GET', 'discounts/', undefined, { query: 'gift-1', limit: 10 })).items.map(entry => entry.id)).toEqual([gift.id])
-    expect(ok('discount list', await polarApi.discountsList(cli, { limit: 100 })).result.items.map(entry => entry.id)).toContain(gift.id)
-    ok('discount update', await polarApi.discountsUpdate(cli, { id: gift.id, discountUpdate: { endsAt: new Date() } }))
-    expect(ok('discount delete', await polarCall('DELETE', `discounts/${gift.id}`))).toBeUndefined()
+    expect((await provider.discounts.list()).find(entry => entry.id === gift.id)).toMatchObject({ key: 'gift-1', redemptions: 1, productIds: [pack] })
+    const endsAt = Date.now()
+    expect(await provider.discounts.upsert({ id: gift.id, key: 'gift-1', endsAt })).toMatchObject({ endsAt, percentOff: 100, metadata: { giftId: 'gift-1' } })
+    await provider.discounts.archive(gift.id)
     expect((await polarCall('GET', `discounts/${gift.id}`)).ok).toBe(false)
 
     // Orders and their invoice: asked for once, then there.
@@ -286,7 +248,7 @@ describe('the fake provider through the fetch client', () => {
       ...catalog,
       plans: { ...catalog.plans, free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 10 } } },
       packs: { credits500: { ...catalog.packs!.credits500!, price: { usd: 2000, eur: 1800 } } },
-    }, { rootDir: root, environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
+    }, { rootDir: root, provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
     expect(widened.ids).toMatchObject({ free: 'free', currency: 'usd' })
     expect(widened.log).toContainEqual(expect.objectContaining({ action: 'updated', key: 'credits500', note: 'adds its price in eur' }))
     const free = widened.ids.plans!.free!.month!
@@ -340,12 +302,12 @@ describe('the fake provider through the fetch client', () => {
     expect(fake.state.customers[unkeyed.id]).toMatchObject({ name: null, deletedAt: expect.any(Number) })
     expect((await polarCall('DELETE', `customers/${unkeyed.id}`)).ok).toBe(false)
 
-    // The product list doctor reads, archived ones left out.
-    expect(ok('product list', await polarApi.productsList(cli, { isArchived: false, limit: 100 })).result.items.map(product => product.id)).toEqual(expect.arrayContaining([synced.ids.products.pro, pack]))
+    // A product archived stays listed, as one that sells nothing.
+    await provider.catalog.archive(pack)
+    expect((await provider.catalog.list()).filter(product => [synced.ids.products.pro, pack].includes(product.id)).map(product => [product.id, product.archived]).sort()).toEqual([[synced.ids.products.pro, false], [pack, true]].sort())
 
-    // Every provider call the CLI imports was made, and answered.
-    expect([...called].sort()).toEqual(expect.arrayContaining(providerCalls()))
-    expect(providerCalls().length).toBeGreaterThanOrEqual(21)
+    // Every call the CLI can make was made, and answered.
+    expect(providerCalls().filter(name => !called.has(name))).toEqual([])
   })
 
   it('posts every event signed for the endpoint, in the shape the deployment\'s webhook route verifies and parses', async () => {
@@ -382,7 +344,7 @@ describe('the fake provider through the fetch client', () => {
     // A list by id, as a read of a few benefits makes it.
     expect(ok('benefit list', await polarCall<Page>('GET', 'benefits/', undefined, { id: native.map(benefit => benefit.id) })).items).toHaveLength(4)
     const pro = synced.ids.products.pro!
-    ok('product benefits', await polarApi.productsUpdateBenefits(fakePolar(), { id: pro, productBenefitsUpdate: { benefits: [...fake.state.products[pro]!.benefitIds, ...native.map(benefit => benefit.id)] } }))
+    await polarProvider(TARGET).features.attach(pro, [...fake.state.products[pro]!.benefitIds, ...native.map(benefit => benefit.id)])
     await subscribe(pro, 'user_1')
     await fake.idle()
     const grants = ok('customer state', await polarCall<State>('GET', 'customers/external/user_1/state')).grantedBenefits

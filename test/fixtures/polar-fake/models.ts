@@ -222,7 +222,7 @@ export function createModels(state: FakeState, baseUrl: string) {
 
   /**
    * A discount as the API answers it, with the per-customer limit, which
-   * the CLI reads and sets with its own pinned call (discount-limit.ts).
+   * the adapter reads and sets with its own pinned call (polar/catalog.ts).
    */
   const discount = (record: DiscountRecord) => ({
     ...discountFields(record),

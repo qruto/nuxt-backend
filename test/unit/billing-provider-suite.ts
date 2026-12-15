@@ -79,7 +79,8 @@ export interface World {
   pages: number
   invoiceReady: boolean
   products: ProviderProduct[]
-  discounts: Array<{ id: string, code: string | null, key: string | null }>
+  /** The catalog's other objects the provider holds, as it sends them, by the path of their kind: discounts, meters, features. */
+  objects: Record<string, Array<Record<string, unknown> & { id: string }>>
   /** The webhook endpoints the provider holds. */
   endpoints: Array<{ id: string, url: string, events: string[] }>
   /** The secret a rotation answers. */
@@ -373,7 +374,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
     beforeEach(() => {
       sent.length = 0
       fail = null
-      world = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [], discounts: [], endpoints: [], rotatedSecret: fixtures.secret() }
+      world = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [], objects: {}, endpoints: [], rotatedSecret: fixtures.secret() }
     })
 
     /** Sign a body as the provider does and hand it to the adapter. */
@@ -447,7 +448,10 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
     })
 
     it('has the optional members its capabilities promise, and no others', () => {
-      expect(adapter.usage !== undefined).toBe(capabilities.meters)
+      expect([adapter.usage !== undefined, adapter.meters !== undefined]).toEqual([capabilities.meters, capabilities.meters])
+      expect(adapter.features !== undefined).toBe(capabilities.features)
+      // What only Polar has, under names of their own rather than widening the rest.
+      for (const member of [adapter.organization, adapter.checkoutFields, adapter.checkoutLinks]) expect(member !== undefined).toBe(name === 'polar')
       if (!capabilities.catalog) expect(adapter.discounts).toBeUndefined()
       expect(sent).toEqual([])
     })
@@ -1097,6 +1101,19 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(await refusal(() => slow.getSubscription('sub_1'))).toMatchObject({ statusCode: 0, retryable: true })
       })
 
+      it('tells onRefusal alone what the provider said, or why it did not answer: the error quotes neither', async () => {
+        const told: Array<[ProviderHttpError, string]> = []
+        const body = JSON.stringify({ detail: `no customer ${entity.email}` })
+        const listening = (fetch: typeof recording) => makeAdapter({ apiKey: 'key-of-the-suite', environment: 'sandbox', fetch, timeoutMs: 20, onRefusal: (error, said) => void told.push([error, said]) })
+        fail = { status: 422, text: body }
+        const refused = await refusal(() => listening(recording).getSubscription('sub_1'))
+        fail = 'stall'
+        const late = await refusal(() => listening(recording).getSubscription('sub_1'))
+        const lost = await refusal(() => listening(() => Promise.reject(new TypeError(`fetch failed for ?email=${entity.email}`))).getSubscription('sub_1'))
+        expect(told).toEqual([[refused, body], [late, 'no answer in 20 ms'], [lost, `fetch failed for ?email=${entity.email}`]])
+        for (const error of [refused, late, lost]) expect(`${error.message} ${JSON.stringify(error)} ${String(error.cause)}`).not.toContain(entity.email)
+      })
+
       it('the deadline covers the answer\'s body: headers and then a body that never arrives is no answer', async () => {
         fail = 'stall'
         const slow = makeAdapter({ apiKey: 'key-of-the-suite', environment: 'sandbox', fetch: recording, timeoutMs: 20 })
@@ -1191,10 +1208,16 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
 
       it('discounts.list reads what discounts.upsert wrote, an update keeps its id, and archive takes it away', async () => {
         if (!adapter.discounts) return expect(capabilities.catalog).toBe(name !== 'polar')
-        const made = await adapter.discounts.upsert({ key: 'launch', code: 'LAUNCH', percent: 20, months: 3, productIds: ['prod_a'] })
-        expect(await adapter.discounts.list()).toEqual([{ id: made.id, code: 'LAUNCH', key: 'launch' }])
-        expect(await adapter.discounts.upsert({ id: made.id, key: 'launch', code: 'LAUNCH2', percent: 20, productIds: ['prod_a'] })).toEqual({ id: made.id })
-        expect(await adapter.discounts.list()).toEqual([{ id: made.id, code: 'LAUNCH2', key: 'launch' }])
+        const made = await adapter.discounts.upsert({ key: 'launch', code: 'LAUNCH', percentOff: 20, months: 3, productIds: ['prod_a'], startsAt: NOW })
+        expect(made).toMatchObject({ key: 'launch', managed: true, code: 'LAUNCH', percentOff: 20, amountOff: null, duration: 'repeating', months: 3, productIds: ['prod_a'], startsAt: NOW, endsAt: null, redemptions: 0 })
+        expect(await adapter.discounts.list()).toEqual([made])
+        // Only the terms named change.
+        expect(await adapter.discounts.upsert({ id: made.id, key: 'launch', code: 'LAUNCH2' })).toEqual({ ...made, code: 'LAUNCH2' })
+        expect(await adapter.discounts.list()).toEqual([{ ...made, code: 'LAUNCH2' }])
+        const { customerLimit, setCustomerLimit } = adapter.discounts
+        if (customerLimit && setCustomerLimit) {
+          expect([await customerLimit(made.id), await setCustomerLimit(made.id, 1), await customerLimit(made.id), await setCustomerLimit(made.id, null)]).toEqual([null, 1, 1, null])
+        }
         await adapter.discounts.archive(made.id)
         expect(await adapter.discounts.list()).toEqual([])
       })
@@ -1207,6 +1230,19 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(world.endpoints.map(endpoint => endpoint.id)).toEqual(['endpoint_other', 'endpoint_9'])
         expect(world.endpoints[1]!.events).toEqual([...fixtures.subscribed])
         expect(world.endpoints[0]!.events).toEqual([])
+      })
+
+      it('webhooks.update changes the endpoint it names, and makes none where that one is gone', async () => {
+        if (!adapter.webhooks) return expect(name).toBe('creem')
+        const url = 'https://app.example/billing/events'
+        world.endpoints = [{ id: 'endpoint_9', url, events: fixtures.subscribed.slice(0, 1) }]
+        await adapter.webhooks.update('endpoint_9', { enabled: true })
+        expect(world.endpoints).toEqual([{ id: 'endpoint_9', url, events: fixtures.subscribed.slice(0, 1) }])
+        await adapter.webhooks.update('endpoint_9', { events: fixtures.subscribed })
+        expect(world.endpoints).toEqual([{ id: 'endpoint_9', url, events: [...fixtures.subscribed] }])
+        world.endpoints = []
+        await expect(adapter.webhooks.update('endpoint_9', { events: fixtures.subscribed, enabled: true })).rejects.toMatchObject({ statusCode: 404 })
+        expect(world.endpoints).toEqual([])
       })
 
       it('webhooks.find reads the endpoint at the URL, a trailing slash aside, and writes nothing', async () => {
@@ -1340,6 +1376,52 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(wire.split('spend_2')).toHaveLength(2)
         await adapter.usage.ingest([])
         expect(sent).toHaveLength(1)
+      })
+
+      it('meters.create makes a meter once, meters.list reads what it counts, and meters.total what it took, where capabilities.meters', async () => {
+        if (!adapter.meters) return expect(capabilities.meters).toBe(false)
+        const sum = await adapter.meters.create({ key: 'credits', eventName: 'spend', property: 'amount' })
+        const count = await adapter.meters.create({ key: 'renders', eventName: 'render' })
+        expect(sum).toEqual({ id: sum.id, key: 'credits', managed: true, eventName: 'spend', aggregation: 'sum', property: 'amount' })
+        expect(count).toEqual({ id: count.id, key: 'renders', managed: true, eventName: 'render', aggregation: 'count', property: null })
+        expect(await adapter.meters.list()).toEqual([sum, count])
+        expect(await adapter.meters.total(sum.id, { from: NOW - DAY, until: NOW })).toBe(42)
+        const asked = sent.at(-1)!.url.searchParams
+        expect([...asked.values()]).toEqual(expect.arrayContaining([new Date(NOW - DAY).toISOString(), new Date(NOW).toISOString()]))
+      })
+
+      it('features.attach makes its list the whole of what a product grants, and features.upsert keeps an id, where capabilities.features', async () => {
+        if (!adapter.features) return expect(capabilities.features).toBe(false)
+        const priority = await adapter.features.upsert({ key: 'priority', description: 'Priority support' })
+        const quotas = await adapter.features.upsert({ key: 'pro-quotas', description: 'Quotas', metadata: { quota_projects: 10 } })
+        expect(priority).toMatchObject({ key: 'priority', managed: true, kind: 'flag' })
+        // A limit stays the number it was written as.
+        expect(quotas.metadata).toMatchObject({ quota_projects: 10 })
+        const raised = await adapter.features.upsert({ id: quotas.id, key: 'pro-quotas', metadata: { quota_projects: 20 } })
+        expect(raised).toMatchObject({ id: quotas.id, key: 'pro-quotas', managed: true, metadata: { quota_projects: 20 } })
+        expect(await adapter.features.list()).toEqual([priority, raised])
+        const product = await adapter.catalog.upsert({ key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'eur', amount: 1200 }] })
+        const granted = async () => (await adapter.catalog.list()).find(held => held.id === product.id)?.features?.map(feature => feature.key)
+        await adapter.features.attach(product.id, [priority.id, raised.id])
+        expect(await granted()).toEqual(['priority', 'pro-quotas'])
+        await adapter.features.attach(product.id, [raised.id])
+        expect(await granted()).toEqual(['pro-quotas'])
+      })
+
+      it('catalog.update changes the trial or adds a currency, and keeps every price the product has', async () => {
+        if (!adapter.catalog.update) return expect(name).not.toBe('polar')
+        const product = await adapter.catalog.upsert({ key: 'studio', name: 'Studio', interval: 'month', prices: [{ currency: 'eur', amount: 1200 }] })
+        expect(await adapter.catalog.update(product.id, { trial: { interval: 'day', count: 14 } })).toMatchObject({ id: product.id, trial: { interval: 'day', count: 14 }, prices: [{ currency: 'eur', amount: 1200 }] })
+        expect(await adapter.catalog.update(product.id, { addPrices: [{ currency: 'usd', amount: 1300 }] })).toMatchObject({ name: 'Studio', trialDays: 14, prices: [{ currency: 'eur', amount: 1200 }, { currency: 'usd', amount: 1300 }] })
+        expect(await adapter.catalog.update(product.id, { trial: null })).toMatchObject({ trial: null, trialDays: null })
+      })
+
+      it('account.update changes the settings named, and no other', async () => {
+        if (!adapter.account) return expect(name).not.toBe('polar')
+        const before = await adapter.account.read()
+        expect(before).toMatchObject({ currency: 'eur', settings: { oneTrialPerCustomer: false } })
+        await adapter.account.update({ oneTrialPerCustomer: true, emails: { subscriptionRenewal: true } })
+        expect(await adapter.account.read()).toEqual({ ...before, settings: { oneTrialPerCustomer: true, emails: { ...before.settings.emails, subscriptionRenewal: true } } })
       })
 
       it('catalog.list reads what catalog.upsert wrote, where capabilities.catalog', async () => {

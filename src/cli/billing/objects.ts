@@ -1,10 +1,10 @@
 import type { BillingCatalog, CatalogCustomField } from '../../convex/billing/catalog'
-import { organizationsListOrganizations, type CustomFieldCreate, type PolarClient, type ProductCreate } from './polar-api'
-import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import type { CheckoutFieldWrite, ProviderMeter } from '../../convex/billing/providers/objects'
+import type { BillingProvider, ProductPriceWrite, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { SyncLogEntry } from './provider'
 
 // A catalog entry against its provider object, for `billing sync`: the
-// currency and create payload it is created with, and what an existing
+// currency and checkout field it is created with, and what an existing
 // managed object no longer matches (drift).
 
 /**
@@ -12,45 +12,33 @@ import type { SyncLogEntry } from './provider'
  * aggregation (`count` vs `sum` of a property) or the event name its
  * filter selects. Returns `undefined` when they agree.
  */
-export function describeMeterDrift(
-  existing: { aggregation?: Record<string, unknown>, filter?: { clauses?: Array<Record<string, unknown>> } },
-  wanted: { property?: string, eventName: string },
-): string | undefined {
+export function describeMeterDrift(existing: ProviderMeter, wanted: { property?: string, eventName: string }): string | undefined {
   const parts: string[] = []
-  const liveFunc = typeof existing.aggregation?.func === 'string' ? existing.aggregation.func : undefined
-  const liveProperty = typeof existing.aggregation?.property === 'string' ? existing.aggregation.property : undefined
-  const wantedFunc = wanted.property ? 'sum' : 'count'
-  if (liveFunc !== undefined && (liveFunc !== wantedFunc || (wanted.property !== undefined && liveProperty !== wanted.property))) {
-    const describe = (func?: string, property?: string) => (func === 'sum' ? `sum of '${property ?? '?'}'` : func ?? 'unknown')
-    parts.push(`aggregates by ${describe(liveFunc, liveProperty)}, catalog says ${describe(wantedFunc, wanted.property)}`)
+  const aggregation = wanted.property ? 'sum' : 'count'
+  if (existing.aggregation !== null && (existing.aggregation !== aggregation || (wanted.property !== undefined && existing.property !== wanted.property))) {
+    const describe = (func: string, property: string | null | undefined) => (func === 'sum' ? `sum of '${property ?? '?'}'` : func)
+    parts.push(`aggregates by ${describe(existing.aggregation, existing.property)}, catalog says ${describe(aggregation, wanted.property)}`)
   }
-  const liveEventName = existing.filter?.clauses?.find(clause => clause.property === 'name')?.value
-  if (typeof liveEventName === 'string' && liveEventName !== wanted.eventName) {
-    parts.push(`counts events named "${liveEventName}", catalog says "${wanted.eventName}"`)
+  if (existing.eventName !== null && existing.eventName !== wanted.eventName) {
+    parts.push(`counts events named "${existing.eventName}", catalog says "${wanted.eventName}"`)
   }
   return parts.length > 0 ? parts.join('; ') : undefined
 }
 
-/** A fixed price as a create payload or a listed product carries it. */
-interface FixedAmount { priceAmount?: number, priceCurrency?: string }
-
 /**
- * The live fixed price a catalog price compares with: the one in its
- * currency, or the product's only one when neither names a currency (the
- * provider's default).
+ * The live price a catalog price compares with: the one in its currency,
+ * or the product's only one when the catalog's names none (the provider's
+ * default).
  */
-function liveFixedPrice(live: FixedAmount[], wanted: FixedAmount): FixedAmount | undefined {
-  const inCurrency = wanted.priceCurrency ? live.find(price => price.priceCurrency === wanted.priceCurrency) : undefined
-  if (inCurrency) return inCurrency
-  const only = live.length === 1 ? live[0] : undefined
-  return only && (!wanted.priceCurrency || !only.priceCurrency) ? only : undefined
+function livePrice(live: ProviderProduct['prices'], wanted: ProductPriceWrite): ProviderProduct['prices'][number] | undefined {
+  if (wanted.currency) return live.find(price => price.currency === wanted.currency)
+  return live.length === 1 ? live[0] : undefined
 }
 
 /** A product's meter cycle against the catalog's: the provider sets it once, as it makes the product. */
-function meterCycleDrift(existing: { meterInterval?: string | null }, wanted: { meterInterval?: string | null }): string[] {
-  const live = existing.meterInterval ?? null
-  const meant = wanted.meterInterval ?? null
-  return 'meterInterval' in existing && live !== meant ? [`meter cycle ${live ?? 'none'}, catalog says ${meant ?? 'none'}`] : []
+function meterCycleDrift(existing: ProviderProduct, wanted: ProductWrite): string[] {
+  const meant = wanted.meterCycle ?? null
+  return existing.meterCycle !== undefined && existing.meterCycle !== meant ? [`meter cycle ${existing.meterCycle ?? 'none'}, catalog says ${meant ?? 'none'}`] : []
 }
 
 /**
@@ -58,25 +46,17 @@ function meterCycleDrift(existing: { meterInterval?: string | null }, wanted: { 
  * display name, or the amount of a fixed price in a currency both name (one
  * per currency is the shape this CLI creates). A currency the product has
  * no price in yet is no drift: the sync adds it. Returns `undefined` when
- * they agree, or when the live product has a price shape this cannot
- * compare.
+ * they agree.
  */
-export function describeProductDrift(
-  existing: { name?: string, prices?: Array<Record<string, unknown>>, meterInterval?: string | null },
-  wanted: ProductCreate,
-): string | undefined {
-  const parts: string[] = meterCycleDrift(existing, wanted as { meterInterval?: string | null })
-  if (typeof existing.name === 'string' && existing.name !== wanted.name) {
-    parts.push(`named "${existing.name}", catalog says "${wanted.name}"`)
-  }
-  const live = (existing.prices ?? []).filter(price => price.amountType === 'fixed' && price.isArchived !== true) as FixedAmount[]
-  const fixed = (wanted.prices ?? []).filter(entry => entry.amountType === 'fixed') as FixedAmount[]
-  for (const price of fixed) {
-    const current = liveFixedPrice(live, price)
-    if (price.priceAmount === undefined || current?.priceAmount === undefined || current.priceAmount === price.priceAmount) continue
+export function describeProductDrift(existing: ProviderProduct, wanted: ProductWrite): string | undefined {
+  const parts = meterCycleDrift(existing, wanted)
+  if (existing.name !== wanted.name) parts.push(`named "${existing.name}", catalog says "${wanted.name}"`)
+  for (const price of wanted.prices) {
+    const current = livePrice(existing.prices, price)
+    if (!current || current.amount === price.amount) continue
     // The currency is named once there are several to tell apart.
-    const currency = fixed.length > 1 && price.priceCurrency ? ` ${price.priceCurrency}` : ''
-    parts.push(`priced ${current.priceAmount}${currency}, catalog says ${price.priceAmount}${currency}`)
+    const currency = wanted.prices.length > 1 && price.currency ? ` ${price.currency}` : ''
+    parts.push(`priced ${current.amount}${currency}, catalog says ${price.amount}${currency}`)
   }
   return parts.length > 0 ? parts.join('; ') : undefined
 }
@@ -84,21 +64,12 @@ export function describeProductDrift(
 /**
  * The fixed prices a catalog product wants that its live product has none
  * in the currency of: what the sync adds to a product that exists. Prices
- * that name no currency (the provider's default) are never missing.
+ * that name no currency (the provider's default) are never missing, and
+ * nothing is added to a product with no fixed price.
  */
-export function missingCurrencyPrices<Price extends { amountType: string }>(
-  existing: { prices?: unknown[] },
-  wanted: Price[],
-): Price[] {
-  const live = new Set(((existing.prices ?? []) as Array<{ amountType?: string, isArchived?: boolean, priceCurrency?: string }>)
-    .filter(price => price.amountType === 'fixed' && !price.isArchived)
-    .map(price => price.priceCurrency))
-  // No live price, or one that names no currency, is in one this can't tell: nothing is added beside it.
-  if (live.size === 0 || live.has(undefined)) return []
-  return wanted.filter((price) => {
-    const currency = (price as FixedAmount).priceCurrency
-    return price.amountType === 'fixed' && currency !== undefined && !live.has(currency)
-  })
+export function missingCurrencyPrices(existing: Pick<ProviderProduct, 'prices'>, wanted: ProductPriceWrite[]): ProductPriceWrite[] {
+  const live = new Set(existing.prices.map(price => price.currency))
+  return live.size === 0 ? [] : wanted.filter(price => price.currency !== undefined && !live.has(price.currency))
 }
 
 /**
@@ -119,11 +90,9 @@ export function existsOrDrift(
 }
 
 /** The organization's default presentment currency, lower-cased, or `undefined` when it cannot be read (a token without the organizations scope). */
-async function readOrganizationCurrency(client: PolarClient): Promise<string | undefined> {
+async function readOrganizationCurrency(provider: Pick<BillingProvider, 'account'>): Promise<string | undefined> {
   try {
-    const organizations = await organizationsListOrganizations(client, { limit: 1 })
-    const currency = organizations.ok ? organizations.value?.result.items[0]?.defaultPresentmentCurrency : undefined
-    return typeof currency === 'string' ? currency.toLowerCase() : undefined
+    return (await provider.account?.read())?.currency ?? undefined
   }
   catch {
     return undefined
@@ -138,10 +107,10 @@ async function readOrganizationCurrency(client: PolarClient): Promise<string | u
  * only when the organization cannot be read (a token without the
  * organizations scope): the log calls that out for a catalog that pins none.
  */
-export async function resolvePriceCurrency(catalog: BillingCatalog, client: PolarClient, log: SyncLogEntry[]): Promise<{ currency: string | undefined, organizationCurrency: string | undefined }> {
+export async function resolvePriceCurrency(catalog: BillingCatalog, provider: Pick<BillingProvider, 'account'>, log: SyncLogEntry[]): Promise<{ currency: string | undefined, organizationCurrency: string | undefined }> {
   const pinned = catalog.currency ? catalog.currency.toLowerCase() : undefined
   if (!catalog.plans && !catalog.packs) return { currency: pinned, organizationCurrency: undefined }
-  const organizationCurrency = await readOrganizationCurrency(client)
+  const organizationCurrency = await readOrganizationCurrency(provider)
   if (pinned) return { currency: pinned, organizationCurrency }
   if (!organizationCurrency) {
     log.push({ action: 'warn', kind: 'currency', key: 'provider default', note: 'organization unreadable — set `currency` in the catalog to pin one' })
@@ -151,27 +120,7 @@ export async function resolvePriceCurrency(catalog: BillingCatalog, client: Pola
   return { currency: organizationCurrency, organizationCurrency }
 }
 
-/**
- * A custom field's create payload. The provider's create schema is a
- * discriminated union — one member per field type — so the switch is what
- * makes `type` narrow rather than a cast.
- */
-export function customFieldCreatePayload(key: string, field: CatalogCustomField): CustomFieldCreate {
-  const base = {
-    slug: field.slug ?? key,
-    name: field.name ?? key,
-    metadata: { managedBy: MANAGED_BY, key },
-  }
-  switch (field.type) {
-    case 'select':
-      return { ...base, type: 'select', properties: { options: field.options ?? [] } }
-    case 'number':
-      return { ...base, type: 'number', properties: {} }
-    case 'checkbox':
-      return { ...base, type: 'checkbox', properties: {} }
-    case 'date':
-      return { ...base, type: 'date', properties: {} }
-    default:
-      return { ...base, type: 'text', properties: {} }
-  }
+/** A checkout field of the catalog, as the provider makes it: its key names it where the catalog gives no name of its own. */
+export function checkoutFieldWrite(key: string, field: CatalogCustomField): CheckoutFieldWrite {
+  return { key, type: field.type, slug: field.slug ?? key, name: field.name ?? key, ...(field.options ? { options: field.options } : {}) }
 }

@@ -1,8 +1,7 @@
 import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '../../convex/billing/catalog'
-import { billingEnvironment, parseBackendEnvironment } from '../../convex/core/environment'
 import { finding, type FindingId, type PreflightFinding } from '../../diagnostics/findings'
-import { organizationsListOrganizations, organizationsUpdate, polarClient, webhooksListWebhookEndpoints, webhooksUpdateWebhookEndpoint, type PolarClient } from './polar-api'
-import { listAllPages, type Environment } from './provider'
+import type { ProviderAccount, ProviderAccountSettings, ProviderEmail } from '../../convex/billing/providers/objects'
+import type { BillingProvider, WebhookEndpoint } from '../../convex/billing/providers/provider'
 
 // `doctor --fix`'s half at the billing provider: the organization settings
 // the warn-only billing findings recommend, and the webhook endpoint of the
@@ -14,15 +13,15 @@ import { listAllPages, type Environment } from './provider'
 const CUSTOMER_EMAILS = [
   'orderConfirmation',
   'subscriptionConfirmation',
-  'subscriptionCycled',
+  'subscriptionRenewal',
   'subscriptionPastDue',
   'subscriptionCancellation',
-  'subscriptionRevoked',
-  'subscriptionRenewalReminder',
-] as const
+  'subscriptionEnded',
+  'renewalReminder',
+] as const satisfies readonly ProviderEmail[]
 
 /** The trial reminder: the provider's email three days before a trial turns into a charge. */
-const TRIAL_REMINDER = 'subscriptionTrialConversionReminder'
+const TRIAL_REMINDER = 'trialReminder' satisfies ProviderEmail
 
 /** One change `doctor --fix` would make at the billing provider. */
 export interface ProviderChange {
@@ -34,19 +33,9 @@ export interface ProviderChange {
   description: string
 }
 
-/** The organization as `doctor --fix` reads it: its id and the full settings objects an update must send back. */
-export interface ProviderOrganization {
-  id: string
-  subscriptionSettings: Record<string, unknown> & { preventTrialAbuse: boolean }
-  customerEmailSettings: Record<string, unknown>
-}
-
 /** The deployment's webhook endpoint at the provider. */
-export interface ProviderEndpoint {
-  id: string
+export interface ProviderEndpoint extends Pick<WebhookEndpoint, 'id' | 'enabled' | 'events'> {
   url: string
-  enabled: boolean
-  events: string[]
 }
 
 /** The plans that offer a trial of their own (a plan pass's trial is the pass). */
@@ -54,8 +43,8 @@ function trialPlans(catalog: BillingCatalog): string[] {
   return Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired && plan.trial && !plan.trial.pass).map(([key]) => key)
 }
 
-/** A camel-cased email setting in words: `subscriptionPastDue` → `subscription past due`. */
-function words(name: string): string {
+/** A customer email's name in words: `subscriptionPastDue` → `subscription past due`. */
+export function emailWords(name: string): string {
   return name.replace(/[A-Z]/g, letter => ` ${letter.toLowerCase()}`)
 }
 
@@ -64,18 +53,18 @@ function words(name: string): string {
  * the trial reminder when a plan has a trial, and every customer email the
  * inbox leans on back on. Nothing is ever turned off.
  */
-export function planSettingChanges(catalog: BillingCatalog, organization: ProviderOrganization): ProviderChange[] {
+export function planSettingChanges(catalog: BillingCatalog, { settings }: Pick<ProviderAccount, 'settings'>): ProviderChange[] {
   const changes: ProviderChange[] = []
   const trials = trialPlans(catalog).length > 0
-  if (trials && !organization.subscriptionSettings.preventTrialAbuse) {
+  if (trials && !settings.oneTrialPerCustomer) {
     changes.push({ key: 'trial-abuse', finding: 'billing-trial-abuse', description: 'Turn on trial abuse prevention, so one customer cannot start the same trial again.' })
   }
-  if (trials && organization.customerEmailSettings[TRIAL_REMINDER] === false) {
+  if (trials && settings.emails[TRIAL_REMINDER] === false) {
     changes.push({ key: 'trial-reminders', finding: 'billing-customer-emails', description: 'Turn on the trial reminder, so a customer hears before a trial turns into a charge.' })
   }
-  const off = CUSTOMER_EMAILS.filter(name => organization.customerEmailSettings[name] === false)
+  const off = CUSTOMER_EMAILS.filter(name => settings.emails[name] === false)
   if (off.length > 0) {
-    changes.push({ key: 'customer-emails', finding: 'billing-customer-emails', description: `Turn the provider's ${off.map(words).join(', ')} customer email${off.length === 1 ? '' : 's'} back on.` })
+    changes.push({ key: 'customer-emails', finding: 'billing-customer-emails', description: `Turn the provider's ${off.map(emailWords).join(', ')} customer email${off.length === 1 ? '' : 's'} back on.` })
   }
   return changes
 }
@@ -123,88 +112,55 @@ export function billingEndpointFindings(endpoint: ProviderEndpoint | null, url: 
   ]
 }
 
-/** A client for the provider's environment. */
-export function providerClient(accessToken: string, environment: Environment): PolarClient {
-  return polarClient({ accessToken, environment })
-}
-
-/** The organization the token belongs to, with its settings; `null` when the provider cannot be read. */
-export async function readProviderOrganization(client: PolarClient): Promise<ProviderOrganization | null> {
-  try {
-    const listed = await organizationsListOrganizations(client, { limit: 1 })
-    const organization = listed.ok ? listed.value?.result.items[0] : undefined
-    if (!organization) return null
-    return {
-      id: organization.id,
-      subscriptionSettings: { ...organization.subscriptionSettings },
-      customerEmailSettings: { ...organization.customerEmailSettings },
-    }
-  }
-  catch {
-    return null
-  }
+/** The account the token belongs to, with its settings; `null` when the provider cannot be read, or has none to read. */
+export async function readProviderAccount(provider: Pick<BillingProvider, 'account'>): Promise<ProviderAccount | null> {
+  return await provider.account?.read().catch(() => null) ?? null
 }
 
 /** The endpoint at `url`; `null` when there is none, or the provider cannot be read. */
-export async function readProviderEndpoint(client: PolarClient, url: string): Promise<ProviderEndpoint | null> {
-  try {
-    const endpoints = await listAllPages(page => webhooksListWebhookEndpoints(client, { limit: 100, page }))
-    const endpoint = endpoints.find(entry => entry.url.replace(/\/+$/, '') === url.replace(/\/+$/, ''))
-    if (!endpoint) return null
-    return { id: endpoint.id, url: endpoint.url, enabled: endpoint.enabled !== false, events: [...endpoint.events ?? []] }
-  }
-  catch {
-    return null
-  }
+export async function readProviderEndpoint(provider: Pick<BillingProvider, 'webhooks'>, url: string): Promise<ProviderEndpoint | null> {
+  const endpoint = await provider.webhooks?.find(url).catch(() => null)
+  return endpoint ? { id: endpoint.id, url, enabled: endpoint.enabled, events: endpoint.events } : null
 }
 
 /**
- * Make the confirmed changes: one organization update for the settings
- * (sending each settings object whole, as the provider asks, with only the
- * recommended switches turned on), one endpoint update for the endpoint.
+ * Make the confirmed changes: one update of the account for the settings,
+ * only the recommended ones turned on, and one of the endpoint. The endpoint
+ * is the one the person was asked about, or none: a new one would sign with
+ * a secret the deployment does not hold.
  */
-export async function applyProviderChanges(client: PolarClient, { organization, endpoint }: { organization: ProviderOrganization | null, endpoint: ProviderEndpoint | null }, changes: readonly ProviderChange[]): Promise<void> {
+export async function applyProviderChanges(provider: Pick<BillingProvider, 'account' | 'webhooks'>, endpoint: ProviderEndpoint | null, changes: readonly ProviderChange[]): Promise<void> {
   const keys = new Set(changes.map(change => change.key))
-  const settings = organization ? organizationUpdate(organization, keys) : null
-  if (organization && settings) {
-    const updated = await organizationsUpdate(client, { id: organization.id, organizationUpdate: settings })
-    if (!updated.ok) throw updated.error
+  const settings = settingsUpdate(keys)
+  if (settings) await provider.account?.update(settings)
+  const turnOn = keys.has('webhook-enabled')
+  const subscribe = keys.has('webhook-events')
+  if (!endpoint || !(turnOn || subscribe)) return
+  // Deleted, or moved to another URL, while the person was asked.
+  if ((await provider.webhooks?.find(endpoint.url))?.id !== endpoint.id) throw endpointGone(endpoint)
+  try {
+    // An endpoint subscribed while it is off stays off: only its own change turns it on.
+    await provider.webhooks?.update(endpoint.id, {
+      ...(subscribe ? { events: [...new Set([...endpoint.events, ...BILLING_WEBHOOK_PROVISION_EVENTS])] } : {}),
+      ...(turnOn ? { enabled: true } : {}),
+    })
   }
-  const hook = endpoint ? endpointUpdate(endpoint, keys) : null
-  if (endpoint && hook) {
-    const updated = await webhooksUpdateWebhookEndpoint(client, { id: endpoint.id, webhookEndpointUpdate: hook })
-    if (!updated.ok) throw updated.error
+  catch (error) {
+    throw (error as { statusCode?: unknown }).statusCode === 404 ? endpointGone(endpoint) : error
   }
 }
 
-/** The organization update the confirmed changes make: each settings object whole, with only the recommended switches on; `null` for none. */
-function organizationUpdate(organization: ProviderOrganization, keys: ReadonlySet<ProviderChange['key']>): Record<string, unknown> | null {
-  const update: Record<string, unknown> = {}
-  if (keys.has('trial-abuse')) update.subscriptionSettings = { ...organization.subscriptionSettings, preventTrialAbuse: true }
+/** The endpoint the changes were confirmed for is not there to change. */
+function endpointGone({ url }: ProviderEndpoint): Error {
+  return new Error(`the webhook endpoint at ${url} is gone: it was deleted or given another URL since it was read. Nothing was created in its place: run \`npx nuxt-backend billing sync\`, which makes one and stores its secret.`)
+}
+
+/** The settings the confirmed changes turn on; `null` for none. */
+function settingsUpdate(keys: ReadonlySet<ProviderChange['key']>): Partial<ProviderAccountSettings> | null {
   const emails = [...keys.has('trial-reminders') ? [TRIAL_REMINDER] : [], ...keys.has('customer-emails') ? CUSTOMER_EMAILS : []]
-  if (emails.length > 0) update.customerEmailSettings = { ...organization.customerEmailSettings, ...Object.fromEntries(emails.map(name => [name, true])) }
-  return Object.keys(update).length > 0 ? update : null
-}
-
-/** The endpoint update the confirmed changes make: back on, every event the package handles; `null` for none. */
-function endpointUpdate(endpoint: ProviderEndpoint, keys: ReadonlySet<ProviderChange['key']>): Record<string, unknown> | null {
-  const update: Record<string, unknown> = {}
-  if (keys.has('webhook-enabled')) update.enabled = true
-  if (keys.has('webhook-events')) update.events = [...new Set([...endpoint.events, ...BILLING_WEBHOOK_PROVISION_EVENTS])]
-  return Object.keys(update).length > 0 ? update : null
-}
-
-/**
- * The token and environment `doctor` reaches the billing provider with:
- * the local env for the dev deployment, the process env alone under
- * `--prod` (a CI secret, `vercel env pull`), since `.env.local` holds dev's.
- * Production bills live unless that env names another kind. `null` without
- * a token.
- */
-export function billingProviderTarget(env: Readonly<Record<string, string | undefined>>, prod: boolean): { accessToken: string, environment: Environment } | null {
-  const source = prod ? process.env : env
-  const accessToken = source.BILLING_ACCESS_TOKEN
-  if (!accessToken) return null
-  const kind = parseBackendEnvironment(source.BACKEND_ENVIRONMENT) ?? (prod ? 'production' : undefined)
-  return { accessToken, environment: billingEnvironment(kind) }
+  const settings = {
+    ...(keys.has('trial-abuse') ? { oneTrialPerCustomer: true } : {}),
+    ...(emails.length > 0 ? { emails: Object.fromEntries(emails.map(name => [name, true])) } : {}),
+  }
+  return Object.keys(settings).length > 0 ? settings : null
 }

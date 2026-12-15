@@ -29,7 +29,7 @@ function organization(productByKey: BillingOrganizationState['productByKey']): B
     preventTrialAbuse: true,
     customerEmailsOff: [],
     portal: { updatePlan: true, pause: false },
-    benefitTypeByKey: {},
+    featureKindByKey: {},
     productByKey,
   }
 }

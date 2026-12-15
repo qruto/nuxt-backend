@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncBillingCatalog } from '../../src/cli/billing'
-import { DISCOUNT_LIMIT_API_VERSION } from '../../src/cli/billing/discount-limit'
+import { DISCOUNT_LIMIT_API_VERSION } from '../../src/convex/billing/providers/polar/catalog'
 import type { BillingCatalog, CatalogDiscount } from '#hub/catalog'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
@@ -47,7 +47,7 @@ afterEach(async () => {
 })
 
 const sync = (shape: BillingCatalog, options: { dryRun?: boolean, adopt?: Record<string, string> } = {}) =>
-  syncBillingCatalog(shape, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: options.adopt ?? {} })
+  syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: options.adopt ?? {} })
 
 const discountOf = (key: string) => Object.values(fake.state.discounts).find(discount => discount.metadata.key === key)
 const discountLog = (result: Awaited<ReturnType<typeof sync>>) => result.log.filter(entry => entry.kind === 'discount')

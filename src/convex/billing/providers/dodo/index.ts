@@ -1,7 +1,7 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { ProviderCall } from '../http.js'
-import type { BillingProvider, BillingProviderOptions, ProviderPage } from '../provider.js'
+import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { Order, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
 import { dodoCardUpdate, dodoEvent, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
@@ -45,9 +45,8 @@ const ORDER_PAGE_SIZE = 25
 type Raw = Record<string, unknown>
 
 /** A product as Dodo's `POST /products` and `PATCH /products/{id}` take it: its one price, recurring for a plan, once for a pack. A plan renews until it is canceled: its subscription period is Dodo's longest, 20 years (its docs: the subscription expires once the period ends, and 20 years is both the recommended value and the maximum). */
-function dodoProductBody(product: Parameters<BillingProvider['catalog']['upsert']>[0]): Raw {
-  const [price] = product.prices
-  if (!price) throw new TypeError(`[nuxt-backend] billing sync: ${product.key} has no price to sell on Dodo Payments.`)
+function dodoProductBody(product: ProductWrite): Raw {
+  const price = solePrice('Dodo Payments', product)
   const amount = { price: price.amount, currency: price.currency.toUpperCase(), discount: 0, purchasing_power_parity: false }
   return {
     name: product.name,
@@ -115,9 +114,9 @@ function refundableLine(lines: Raw | undefined): Raw | null {
 }
 
 /** The Dodo Payments adapter. */
-export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS }: BillingProviderOptions, paging: { subscriptions?: number, orders?: number } = {}): BillingProvider {
+export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS, onRefusal }: BillingProviderOptions, paging: { subscriptions?: number, orders?: number } = {}): BillingProvider {
   const base = BASE_URLS[environment]
-  const call = providerClient('dodo', base, { authorization: `Bearer ${apiKey}` }, fetchImpl, { timeoutMs })
+  const call = providerClient('dodo', base, { authorization: `Bearer ${apiKey}` }, fetchImpl, { timeoutMs, onRefusal })
   const id = pathSegment
   const getSubscription = async (operation: string, subscriptionId: string): Promise<ProviderSubscription> =>
     readAs(operation, readDodoSubscription(await call(operation, { method: 'GET', path: `subscriptions/${id(subscriptionId)}` })))
@@ -355,6 +354,9 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         // Dodo reveals an endpoint's signing key to its own API key, at any time.
         const key = await call<Raw>('webhook secret read', { method: 'GET', path: `webhooks/${id(endpointId)}/secret` })
         return { id: endpointId, secret: str(key?.secret) }
+      },
+      update: async (endpointId, { events, enabled }) => {
+        await call('webhook endpoint update', { method: 'PATCH', path: `webhooks/${id(endpointId)}`, body: { ...(events ? { filter_types: events } : {}), ...(enabled ? { disabled: false } : {}) } })
       },
     },
     verifyWebhook: async (body, headers, secrets, now = Date.now()) => {

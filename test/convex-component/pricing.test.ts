@@ -100,7 +100,7 @@ beforeEach(async () => {
   })
   vi.stubGlobal('fetch', routeToFake(fake, FAKE))
   fake.ensureEndpoint(ENDPOINT, SECRET)
-  const sync = (catalog: BillingCatalog) => syncBillingCatalog(catalog, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
+  const sync = (catalog: BillingCatalog) => syncBillingCatalog(catalog, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })
   // Sold first, then retired: the second sync archives what the first created.
   await sync(CATALOG)
   const { ids, log } = await sync(RETIRED)

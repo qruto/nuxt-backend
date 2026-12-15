@@ -285,7 +285,8 @@ function written(route: string, form: URLSearchParams, world: World): unknown {
   if (catalogWrite !== undefined) return catalogWrite
   const endpoint = world.endpoints.find(held => route === `POST webhook_endpoints/${held.id}`)
   if (!endpoint) return missing()
-  endpoint.events = formList(form, 'enabled_events')
+  const events = formList(form, 'enabled_events')
+  if (events.length > 0) endpoint.events = events
   return endpointObject(endpoint)
 }
 
@@ -384,7 +385,7 @@ const P2 = subscriptionState().currentPeriodEnd!
 /** The adapter over the fake, with what it sent. `answer` takes a request first; `undefined` leaves it to the fake. */
 function harness(answer: (request: SentRequest) => unknown = () => undefined) {
   const sent: SentRequest[] = []
-  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [], discounts: [], endpoints: [], rotatedSecret: '' }
+  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [], objects: {}, endpoints: [], rotatedSecret: '' }
   const fetchImpl = (async (input: URL | RequestInfo, init?: RequestInit) => {
     const request: SentRequest = { url: new URL(String(input)), method: init?.method ?? 'GET', headers: (init?.headers ?? {}) as Record<string, string>, body: typeof init?.body === 'string' ? init.body : undefined }
     sent.push(request)

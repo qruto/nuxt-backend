@@ -8,9 +8,12 @@ import { scopedForeverDiscounts } from './discounts'
 import { loadGenerated } from './generated'
 import { giftablePlans } from './passes'
 import { missingOrganizationCurrency, organizationCurrencyProblem } from './plans'
-import { benefitsList, checkoutLinksList, metersList, metersQuantities, organizationsListOrganizations, polarClient, productsList, type PolarClient } from './polar-api'
-import { MANAGED_BY } from '../../convex/billing/providers/provider'
-import { listAllPages, type CatalogIds, type Environment } from './provider'
+import { PROVIDER_EMAILS, type ProviderEmail, type ProviderFeatureKind } from '../../convex/billing/providers/objects'
+import type { PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { ProviderProduct } from '../../convex/billing/providers/provider'
+import { type CatalogIds, polarProvider } from './provider'
+import type { PolarTarget } from './target'
+import { emailWords } from './settings'
 
 // --- doctor: catalog ↔ provider cross-checks ---
 
@@ -26,7 +29,7 @@ export async function loadCatalog(rootDir: string): Promise<{ catalog: BillingCa
 /**
  * The provider-side state `doctor` reads once and cross-checks against the
  * catalog: the organization's subscription + customer-portal settings, plus
- * the benefit type behind every managed catalog key. Flattened out of the
+ * the kind of feature behind every managed catalog key. Flattened out of the
  * provider payloads so {@link collectBillingFindings} stays pure.
  */
 export interface BillingOrganizationState {
@@ -44,16 +47,16 @@ export interface BillingOrganizationState {
    * the ones the inbox leans on to tell a person of a charge, a failed payment
    * or an ended subscription (the organization's customer email settings).
    */
-  customerEmailsOff: string[]
+  customerEmailsOff: ProviderEmail[]
   /** Customer-portal toggles. */
   portal: { updatePlan: boolean, pause: boolean }
   /** The organization's default presentment currency, lower-cased: every product the provider makes needs a price in it. */
   defaultCurrency?: string
-  /** Managed catalog key → benefit type (`custom` is the legacy feature shape). */
-  benefitTypeByKey: Record<string, string>
+  /** Managed catalog key → the kind of its feature (`note` is the legacy shape). */
+  featureKindByKey: Record<string, ProviderFeatureKind>
   /**
    * Managed catalog key → the product's visibility, its live fixed prices
-   * (currency → amount, `''` for one that names no currency; absent when it
+   * (currency → amount; absent when it
    * has none), how many benefits it carries, for the gift twin checks, the
    * catalog keys of the managed ones among them, for the plan benefit check,
    * and how many of them are credit benefits the package attached before
@@ -69,67 +72,35 @@ export interface BillingOrganizationState {
 }
 
 /**
- * The provider's customer emails billing leans on: the app tells a person of
- * these events in the inbox alone, never by email of its own, so the provider's
- * email is the only one that reaches an inbox. The renewal and trial
- * reminders are the provider's too: the package's own reminders fill only
- * the cycles they leave out.
- */
-const RELIED_ON_CUSTOMER_EMAILS = [
-  'orderConfirmation',
-  'subscriptionConfirmation',
-  'subscriptionCycled',
-  'subscriptionPastDue',
-  'subscriptionCancellation',
-  'subscriptionRevoked',
-  'subscriptionRenewalReminder',
-  'subscriptionTrialConversionReminder',
-] as const
-
-/** The names of the customer emails the organization turned off, among the ones billing relies on. */
-function customerEmailsOff(settings: Record<string, unknown> | undefined): string[] {
-  // A setting the provider does not report is not read as off.
-  return RELIED_ON_CUSTOMER_EMAILS.filter(name => settings?.[name] === false)
-}
-
-/**
  * A managed product's catalog key. A plan's yearly product shares its key: it
  * goes by the generated map's `<plan>:year`. One made before plans had
  * intervals is untagged: its own interval says, as the sync finds it
  * (findPlanProduct).
  */
-function managedProductKey(key: string, interval: unknown, recurringInterval: unknown): string {
-  const yearly = interval === 'year' || (interval === undefined && recurringInterval === 'year')
+function managedProductKey({ key, interval, metadata }: ProviderProduct & { key: string }): string {
+  const yearly = metadata?.interval === 'year' || (metadata?.interval === undefined && interval === 'year')
   return yearly ? planProductKey(key, 'year') : key
 }
 
 /**
  * The managed products by catalog key: each one's visibility, its live
- * fixed prices, its benefit count and the package's credit benefits it still
- * carries; and each one's catalog key by its id.
+ * fixed prices, how many features it grants and the package's credit grants
+ * it still carries; and each one's catalog key by its id.
  */
-async function readManagedProducts(polar: PolarClient): Promise<{ productByKey: BillingOrganizationState['productByKey'], keyById: Map<string, string> }> {
+async function readManagedProducts(provider: PolarProvider): Promise<{ productByKey: BillingOrganizationState['productByKey'], keyById: Map<string, string> }> {
   const productByKey: BillingOrganizationState['productByKey'] = {}
   const keyById = new Map<string, string>()
-  for (const product of await listAllPages(page => productsList(polar, { metadata: { managedBy: MANAGED_BY }, limit: 100, page }))) {
-    const { metadata, prices, visibility, benefits, recurringInterval } = product as {
-      metadata?: Record<string, unknown>
-      recurringInterval?: unknown
-      prices?: Array<{ amountType?: string, priceAmount?: number, priceCurrency?: string, isArchived?: boolean }>
-      visibility?: unknown
-      benefits?: unknown[]
-    }
-    if (typeof metadata?.key !== 'string') continue
-    const fixed = (prices ?? []).filter(price => price.amountType === 'fixed' && !price.isArchived && typeof price.priceAmount === 'number')
-    const key = managedProductKey(metadata.key, metadata.interval, recurringInterval)
-    const managed = (benefits ?? []).filter(benefit => (benefit as { metadata?: Record<string, unknown> }).metadata?.managedBy === MANAGED_BY) as Array<{ type?: string, metadata: Record<string, unknown> }>
-    const benefitKeys = managed.flatMap(benefit => typeof benefit.metadata.key === 'string' ? [benefit.metadata.key] : [])
-    const creditBenefits = managed.filter(benefit => benefit.type === 'meter_credit').length
+  for (const product of await provider.catalog.list()) {
+    if (!product.managed || product.key === null) continue
+    const key = managedProductKey({ ...product, key: product.key })
+    const features = product.features ?? []
+    const managed = features.filter(feature => feature.managed)
+    const creditBenefits = managed.filter(feature => feature.kind === 'credits').length
     productByKey[key] = {
-      visibility: typeof visibility === 'string' ? visibility : '',
-      ...(fixed.length > 0 ? { prices: Object.fromEntries(fixed.map(price => [price.priceCurrency ?? '', price.priceAmount!])) } : {}),
-      benefits: benefits?.length ?? 0,
-      benefitKeys,
+      visibility: product.private ? 'private' : 'public',
+      ...(product.prices.length > 0 ? { prices: Object.fromEntries(product.prices.map(price => [price.currency, price.amount])) } : {}),
+      benefits: features.length,
+      benefitKeys: managed.flatMap(feature => feature.key ?? []),
       ...(creditBenefits > 0 ? { creditBenefits } : {}),
     }
     keyById.set(product.id, key)
@@ -142,13 +113,11 @@ async function readManagedProducts(polar: PolarClient): Promise<{ productByKey: 
  * keys they sell (an archived product sells nothing). `undefined` when the
  * links can't be read: a token without the checkout links scope.
  */
-async function readCheckoutLinks(polar: PolarClient, keyById: ReadonlyMap<string, string>): Promise<BillingOrganizationState['checkoutLinks']> {
+async function readCheckoutLinks(provider: PolarProvider, keyById: ReadonlyMap<string, string>): Promise<BillingOrganizationState['checkoutLinks']> {
   try {
-    const links = await listAllPages(page => checkoutLinksList(polar, { limit: 100, page }))
-    return links.flatMap((link) => {
-      const { label, products } = link as { label?: string | null, products?: Array<{ id: string, isArchived?: boolean }> }
-      const keys = [...new Set((products ?? []).filter(product => !product.isArchived).flatMap(product => keyById.get(product.id) ?? []))]
-      return keys.length > 0 ? [{ label: label ?? null, keys }] : []
+    return (await provider.checkoutLinks.list()).flatMap(({ label, productIds }) => {
+      const keys = [...new Set(productIds.flatMap(id => keyById.get(id) ?? []))]
+      return keys.length > 0 ? [{ label, keys }] : []
     })
   }
   catch {
@@ -164,37 +133,23 @@ async function readCheckoutLinks(polar: PolarClient, keyById: ReadonlyMap<string
  *
  * @internal
  */
-export async function readBillingOrganizationState(
-  options: { accessToken: string, environment: Environment },
-  client?: PolarClient,
-): Promise<BillingOrganizationState | null> {
+export async function readBillingOrganizationState(target: PolarTarget, provider: PolarProvider = polarProvider(target)): Promise<BillingOrganizationState | null> {
   try {
-    const polar = client ?? polarClient(options)
-    // An organization access token scopes the list to its own organization.
-    const organizations = await organizationsListOrganizations(polar, { limit: 1 })
-    const organization = organizations.ok ? organizations.value?.result.items[0] : undefined
-    if (!organization) return null
-
-    const benefitTypeByKey: Record<string, string> = {}
-    for (const benefit of await listAllPages(page => benefitsList(polar, { limit: 100, page }))) {
-      const metadata = (benefit as { metadata?: Record<string, unknown> }).metadata
-      if (metadata?.managedBy !== MANAGED_BY || typeof metadata.key !== 'string') continue
-      benefitTypeByKey[metadata.key] = (benefit as { type?: string }).type ?? ''
-    }
-
-    const { subscriptionSettings: subscription, customerPortalSettings: portal } = organization
-    const { productByKey, keyById } = await readManagedProducts(polar)
-    const checkoutLinks = await readCheckoutLinks(polar, keyById)
+    const [{ currency, settings }, organization] = await Promise.all([provider.account.read(), provider.organization.read()])
+    const features = (await provider.features.list()).filter(feature => feature.managed)
+    const { productByKey, keyById } = await readManagedProducts(provider)
+    const checkoutLinks = await readCheckoutLinks(provider, keyById)
     return {
       slug: organization.slug,
-      allowMultipleSubscriptions: subscription.allowMultipleSubscriptions,
-      prorationBehavior: String(subscription.prorationBehavior),
-      benefitRevocationGracePeriod: subscription.benefitRevocationGracePeriod,
-      preventTrialAbuse: subscription.preventTrialAbuse,
-      customerEmailsOff: customerEmailsOff(organization.customerEmailSettings),
-      portal: { updatePlan: portal.subscription.updatePlan, pause: portal.subscription.pause ?? false },
-      ...(typeof organization.defaultPresentmentCurrency === 'string' ? { defaultCurrency: organization.defaultPresentmentCurrency.toLowerCase() } : {}),
-      benefitTypeByKey,
+      allowMultipleSubscriptions: organization.multipleSubscriptions,
+      prorationBehavior: organization.proration,
+      benefitRevocationGracePeriod: organization.featureGracePeriod,
+      preventTrialAbuse: settings.oneTrialPerCustomer,
+      // A setting the provider does not report is not read as off.
+      customerEmailsOff: PROVIDER_EMAILS.filter(name => settings.emails[name] === false),
+      portal: organization.portal,
+      ...(currency ? { defaultCurrency: currency } : {}),
+      featureKindByKey: Object.fromEntries(features.flatMap(({ key, kind }) => key ? [[key, kind]] : [])),
       productByKey,
       ...(checkoutLinks ? { checkoutLinks } : {}),
     }
@@ -216,22 +171,16 @@ export interface MeterIngested { total: number, counts: boolean }
  * @internal
  */
 export async function readMeterUsage(
-  options: { accessToken: string, environment: Environment },
+  target: PolarTarget,
   since: Readonly<Record<string, number>>,
   until: number,
-  client?: PolarClient,
+  provider: Pick<PolarProvider, 'meters'> = polarProvider(target),
 ): Promise<Record<string, MeterIngested> | null> {
   try {
-    const polar = client ?? polarClient(options)
-    const meters = await listAllPages(page => metersList(polar, { limit: 100, page }))
     const ingested: Record<string, MeterIngested> = {}
-    for (const meter of meters) {
-      const from = since[meter.id]
-      if (from === undefined) continue
-      // In whole years: the window's total is the same whatever the buckets.
-      const read = await metersQuantities(polar, { id: meter.id, startTimestamp: new Date(from), endTimestamp: new Date(until), interval: 'year' })
-      if (!read.ok) return null
-      ingested[meter.id] = { total: read.value.total, counts: meter.aggregation.func === 'count' }
+    for (const { id, aggregation } of await provider.meters.list()) {
+      const from = since[id]
+      if (from !== undefined) ingested[id] = { total: await provider.meters.total(id, { from, until }), counts: aggregation === 'count' }
     }
     return ingested
   }
@@ -251,7 +200,7 @@ function customerEmailsFinding(state: BillingOrganizationState): PreflightFindin
   return finding(
     'billing-customer-emails',
     'warn',
-    `The provider's ${state.customerEmailsOff.map(name => name.replace(/[A-Z]/g, letter => ` ${letter.toLowerCase()}`)).join(', ')} customer email${state.customerEmailsOff.length === 1 ? ' is' : 's are'} off. Billing events reach people in the app only, so a renewal charge, a failed payment or an ended subscription would reach no inbox at all while the person is away, and a renewal or a trial's end would come without a reminder.`,
+    `The provider's ${state.customerEmailsOff.map(emailWords).join(', ')} customer email${state.customerEmailsOff.length === 1 ? ' is' : 's are'} off. Billing events reach people in the app only, so a renewal charge, a failed payment or an ended subscription would reach no inbox at all while the person is away, and a renewal or a trial's end would come without a reminder.`,
     'Turn the provider\'s customer emails back on in its dashboard (Settings, Customer notifications); the app never sends a copy of them.',
   )
 }
@@ -497,7 +446,7 @@ function skippedOrganizationFinding(prod: boolean): PreflightFinding {
     'billing-organization',
     'warn',
     `The ${prod ? 'production' : 'dev'} deployment holds BILLING_ACCESS_TOKEN, and the env doctor reads here does not, so the checks that read the provider were skipped: its organization's settings against the catalog (subscriptions, proration, trials, portal, emails, team customers, checkout links, gift and pass products, feature benefits), the webhook endpoint and the customer mappings.`,
-    `Run them with the deployment's token in the env: \`BILLING_ACCESS_TOKEN=<the deployment's token>${prod ? ' BACKEND_ENVIRONMENT=production' : ''} npx nuxt-backend doctor${flag} --only billing\`, or keep it in .env.local.`,
+    `Run them with the deployment's token in the env: \`BILLING_ACCESS_TOKEN=<the deployment's token>${prod ? ' BACKEND_ENVIRONMENT=production' : ''} npx nuxt-backend doctor${flag} --only billing\`${prod ? '' : ', or keep it in .env.local'}.`,
   )
 }
 
@@ -613,7 +562,7 @@ export function collectBillingFindings(
   findings.push(...giftFindings(catalog, state))
 
   if (features.length > 0) {
-    const legacy = features.filter(key => state.benefitTypeByKey[key] === 'custom')
+    const legacy = features.filter(key => state.featureKindByKey[key] === 'note')
     findings.push(legacy.length === 0
       ? finding('billing-feature-benefits', 'pass', 'Feature benefits use the provider\'s native feature-flag type.')
       : finding(

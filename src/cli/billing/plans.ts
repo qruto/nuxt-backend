@@ -1,24 +1,11 @@
 import { type BillingCatalog, CATALOG_INTERVALS, type CatalogInterval, type CatalogPlan, isFreePlan, packPricesByCurrency, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
-import { productsUpdate, type PolarClient } from './polar-api'
-import { MANAGED_BY } from '../../convex/billing/providers/provider'
-import type { CatalogIds, SyncLogEntry } from './provider'
+import type { PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { ProductTrial, ProviderProduct } from '../../convex/billing/providers/provider'
+import { type CatalogIds, isManaged, type SyncLogEntry } from './provider'
 
 // A plan's products in `billing sync`: one per priced interval, found by the
 // plan's key and the interval, the trial pushed to the ones that exist, and
 // a retired plan's archived — the sync's remote writes beyond creating.
-
-/** A managed product as the provider lists it, with the fields the plan sync reads. */
-export interface ListedProduct {
-  id: string
-  metadata?: unknown
-  recurringInterval?: string | null
-  trialInterval?: string | null
-  trialIntervalCount?: number | null
-  isArchived?: boolean
-  prices?: unknown[]
-  benefits?: unknown[]
-  name?: string
-}
 
 /**
  * Refuse a plan priced at no interval at all, before the provider hears of
@@ -186,15 +173,15 @@ export function zeroPrices(plan: Pick<CatalogPlan, 'prices'>, currency: string |
  * key and that interval, or — made before plans had intervals — tagged with
  * the key alone and billed at that interval.
  */
-export function findPlanProduct<T extends ListedProduct>(products: T[], key: string, interval: CatalogInterval): T | undefined {
-  const tagged = (product: T) => product.metadata as Record<string, unknown> | undefined
-  return products.find(product => tagged(product)?.managedBy === MANAGED_BY && tagged(product)?.key === key && tagged(product)?.interval === interval)
-    ?? products.find(product => tagged(product)?.managedBy === MANAGED_BY && tagged(product)?.key === key && tagged(product)?.interval === undefined && product.recurringInterval === interval)
+export function findPlanProduct(products: ProviderProduct[], key: string, interval: CatalogInterval): ProviderProduct | undefined {
+  const held = products.filter(product => isManaged(product, key))
+  return held.find(product => product.metadata?.interval === interval)
+    ?? held.find(product => product.metadata?.interval === undefined && product.interval === interval)
 }
 
 /** A product's live trial as the log shows it. */
-function showTrial(trial: { interval?: string | null, count?: number | null } | undefined): string {
-  return trial?.interval ? `${trial.count ?? 1} ${trial.interval}` : 'none'
+function showTrial(trial: ProductTrial | null): string {
+  return trial ? `${trial.count} ${trial.interval}` : 'none'
 }
 
 /**
@@ -203,25 +190,20 @@ function showTrial(trial: { interval?: string | null, count?: number | null } | 
  * reported. A subscriber already trialing keeps the one they started.
  */
 export async function pushPlanTrial(
-  client: PolarClient,
-  product: ListedProduct,
+  provider: Pick<PolarProvider, 'catalog'>,
+  product: ProviderProduct,
   productKey: string,
-  trial: { interval: 'day' | 'week' | 'month' | 'year', count?: number } | undefined,
+  wanted: ProductTrial | null,
   { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] },
 ): Promise<void> {
-  const wanted = trial ? { interval: trial.interval, count: trial.count ?? 1 } : undefined
-  const live = product.trialInterval ? { interval: product.trialInterval, count: product.trialIntervalCount ?? 1 } : undefined
-  if (live?.interval === wanted?.interval && (live === undefined || live.count === wanted?.count)) return
+  const live = product.trial ?? null
+  if (live?.interval === wanted?.interval && live?.count === wanted?.count) return
   const note = `trial ${showTrial(live)}, catalog says ${showTrial(wanted)}`
   if (dryRun) {
     log.push({ action: 'would-update', kind: 'product', key: productKey, id: product.id, note })
     return
   }
-  const updated = await productsUpdate(client, {
-    id: product.id,
-    productUpdate: { trialInterval: wanted?.interval ?? null, trialIntervalCount: wanted?.count ?? null },
-  })
-  if (!updated.ok) throw updated.error
+  await provider.catalog.update(product.id, { trial: wanted })
   log.push({ action: 'updated', kind: 'product', key: productKey, id: product.id, note })
 }
 
@@ -234,8 +216,8 @@ export async function pushPlanTrial(
  * retired before its first sync.
  */
 export async function retirePlan(
-  client: PolarClient,
-  products: ListedProduct[],
+  provider: Pick<PolarProvider, 'catalog'>,
+  products: ProviderProduct[],
   key: string,
   priced: CatalogInterval[],
   { dryRun, log, ids, adopt }: { dryRun: boolean, log: SyncLogEntry[], ids: CatalogIds, adopt: Record<string, string> },
@@ -251,7 +233,7 @@ export async function retirePlan(
     const product = findPlanProduct(products, key, interval)
     if (product) {
       recordPlanProduct(ids, key, interval, product.id)
-      await archivePlanProduct(client, product, productKey, { dryRun, log })
+      await archivePlanProduct(provider, product, productKey, { dryRun, log })
     }
     else if (priced.includes(interval)) {
       log.push({ action: 'warn', kind: 'product', key: productKey, note: 'retired before it was ever synced — nothing to archive, nothing created' })
@@ -262,12 +244,12 @@ export async function retirePlan(
 
 /** Archive one product of a retired plan, unless it is already. */
 async function archivePlanProduct(
-  client: PolarClient,
-  product: ListedProduct,
+  provider: Pick<PolarProvider, 'catalog'>,
+  product: ProviderProduct,
   productKey: string,
   { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] },
 ): Promise<void> {
-  if (product.isArchived) {
+  if (product.archived) {
     log.push({ action: 'exists', kind: 'product', key: productKey, id: product.id, note: 'retired (archived)' })
     return
   }
@@ -276,8 +258,7 @@ async function archivePlanProduct(
     log.push({ action: 'would-archive', kind: 'product', key: productKey, id: product.id, note })
     return
   }
-  const updated = await productsUpdate(client, { id: product.id, productUpdate: { isArchived: true } })
-  if (!updated.ok) throw updated.error
+  await provider.catalog.archive(product.id)
   log.push({ action: 'archived', kind: 'product', key: productKey, id: product.id, note })
 }
 
@@ -293,7 +274,7 @@ export function recordPlanProduct(ids: CatalogIds, key: string, interval: Catalo
  * the whole plan, or the dashboard, does that. A retired plan's are
  * archived with it, so none is reported.
  */
-export function unpricedPlanProducts(catalog: BillingCatalog, products: ListedProduct[]): SyncLogEntry[] {
+export function unpricedPlanProducts(catalog: BillingCatalog, products: ProviderProduct[]): SyncLogEntry[] {
   return Object.entries(catalog.plans ?? {}).flatMap(([key, plan]) => {
     if (plan.retired) return []
     const priced = new Set(pricedIntervals(plan))
@@ -301,7 +282,7 @@ export function unpricedPlanProducts(catalog: BillingCatalog, products: ListedPr
       .filter(interval => !priced.has(interval))
       .flatMap((interval) => {
         const product = findPlanProduct(products, key, interval)
-        return product && !product.isArchived
+        return product && !product.archived
           ? [{ action: 'drift' as const, kind: 'product' as const, key: planProductKey(key, interval), id: product.id, note: `the catalog no longer prices ${key} by the ${interval}, but this product still sells — retire the plan, or archive it in the provider dashboard` }]
           : []
       })

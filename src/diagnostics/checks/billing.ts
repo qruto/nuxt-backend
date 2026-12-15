@@ -8,7 +8,9 @@ import { productionCatalogFindings } from '../../cli/billing/doctor'
 import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, polarIdFindings } from '../../cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../cli/billing/launch'
 import type { BillingLaunch } from '../../convex/billing/launch'
-import { billingEndpointFindings, billingProviderTarget, providerClient, readProviderEndpoint } from '../../cli/billing/settings'
+import { polarProvider } from '../../cli/billing/provider'
+import { billingEndpointFindings, readProviderEndpoint } from '../../cli/billing/settings'
+import { billingProviderTarget, type DeployedProvider, isPolarTarget, keyOwner, type PolarTarget } from '../../cli/billing/target'
 import { checkMappedCustomers, customerMappingFindings, readMappedCustomers } from '../../cli/billing/mappings'
 import type { ProductionPosture } from '../../cli/posture'
 
@@ -28,11 +30,12 @@ async function catalogMissing(env: Record<string, string | undefined>, deployed:
  * organization settings with whatever token is visible here, and cross-check
  * the two. Local env only: when the deployment holds a token this machine
  * does not (`deployed`, its env names, read only then), the provider checks
- * do not run, and `billing-organization` says so.
+ * do not run, and `billing-organization` says so. It says so too when the
+ * provider the token is for can't be told: no provider is sent it then.
  *
  * @internal
  */
-export async function billingCatalogFindings(rootDir: string, env: Record<string, string | undefined>, { deployed, prod = false }: { deployed?: Promise<readonly string[] | null>, prod?: boolean } = {}): Promise<PreflightFinding[]> {
+export async function billingCatalogFindings(rootDir: string, env: Record<string, string | undefined>, { deployed, deployedProvider = async () => 'unset', prod = false }: { deployed?: Promise<readonly string[] | null>, deployedProvider?: () => Promise<DeployedProvider>, prod?: boolean } = {}): Promise<PreflightFinding[]> {
   let catalog: BillingCatalog | null
   try {
     catalog = (await loadCatalog(rootDir))?.catalog ?? null
@@ -42,61 +45,67 @@ export async function billingCatalogFindings(rootDir: string, env: Record<string
     // a reason for doctor to crash.
     return []
   }
-  const accessToken = env.BILLING_ACCESS_TOKEN
   if (!catalog) return await catalogMissing(env, deployed)
   // The sandbox, unless the env this run reads says it is production's.
   const environment = billingEnvironment(parseBackendEnvironment(env.BACKEND_ENVIRONMENT))
+  // Under --prod a key in .env.local is dev's: production's checks never use it.
+  const target = await billingProviderTarget(env, prod, deployedProvider)
+  const owner = target ?? await keyOwner({ env, production: false, deployed: deployedProvider })
+  if ('unsettled' in owner) return [...collectBillingFindings(catalog, null, { tokenPresent: false }), finding('billing-organization', 'warn', 'The checks that read the billing provider were skipped: the provider BILLING_ACCESS_TOKEN is for is not settled.', owner.unsettled)]
+  const { provider } = owner
   // Stripe, Dodo or Creem: their ids are billing.generated.ts's, under their name, and Polar's organization is not theirs.
-  const adapter = adapterProviderOf(env)
-  if (adapter) return adapterBillingFindings(rootDir, catalog, env, adapter, environment, { prod })
-  const state = accessToken ? await readBillingOrganizationState({ accessToken, environment }) : null
-  const deployedToken = !accessToken && (await deployed)?.includes('BILLING_ACCESS_TOKEN') ? { prod } : null
-  return [...prod ? [] : await polarIdFindings(rootDir, environment), ...collectBillingFindings(catalog, state, { tokenPresent: Boolean(accessToken), deployedToken })]
+  if (provider !== 'polar') return adapterBillingFindings(rootDir, catalog, env, provider, environment, { prod })
+  const state = isPolarTarget(target) ? await readBillingOrganizationState(target) : null
+  const deployedToken = !target && (await deployed)?.includes('BILLING_ACCESS_TOKEN') ? { prod } : null
+  return [...prod ? [] : await polarIdFindings(rootDir, environment), ...collectBillingFindings(catalog, state, { tokenPresent: target !== null, deployedToken })]
 }
 
 /**
  * The deployment's webhook endpoint at the billing provider: still
- * delivering, and subscribed to every event the package handles. Read with
- * the token visible here; nothing without one, or when the deployment has
- * no endpoint yet (`billing-webhook-secret` says so).
+ * delivering, and subscribed to every event the package handles. Nothing
+ * when the deployment has no endpoint yet (`billing-webhook-secret` says so).
  */
-async function billingEndpointCheck(env: Record<string, string | undefined>, { prod, siteUrl }: { prod: boolean, siteUrl: string }): Promise<PreflightFinding[]> {
-  const target = billingProviderTarget(env, prod)
-  if (!target) return []
+async function billingEndpointCheck(target: PolarTarget, siteUrl: string): Promise<PreflightFinding[]> {
   const url = `${siteUrl.replace(/\/+$/, '')}/billing/events`
-  return billingEndpointFindings(await readProviderEndpoint(providerClient(target.accessToken, target.environment), url), url)
+  return billingEndpointFindings(await readProviderEndpoint(polarProvider(target), url), url)
 }
 
 /**
  * Whether the provider knows the customers the deployment maps billing
  * entities onto, with the token `doctor` reaches it with: a page of the
  * mapped ids, read off the provider's component, then each asked for. No
- * finding without a token, or when either side cannot be read.
+ * finding when either side cannot be read.
  */
-async function customerMappingCheck(rootDir: string, env: Record<string, string | undefined>, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
-  const target = billingProviderTarget(env, prod)
-  if (!target) return []
+async function customerMappingCheck(rootDir: string, target: PolarTarget, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
   const ids = await readMappedCustomers(rootDir, { prod })
   if (!ids) return []
-  return customerMappingFindings(await checkMappedCustomers(providerClient(target.accessToken, target.environment), ids), { prod })
+  return customerMappingFindings(await checkMappedCustomers(polarProvider(target), ids), { prod })
 }
 
-/** Polar's meter totals, for the meter mirror's check: none on Stripe, Dodo or Creem, or without a token to read them with. */
-export function meterUsageReader(env: Record<string, string | undefined>, prod: boolean): { readIngested?: ReadIngested } {
-  const target = adapterProviderOf(env) ? null : billingProviderTarget(env, prod)
+/** Polar, reached with the token visible here; `null` without one, or with the key of Stripe, Dodo, Creem or a provider that can't be told. */
+async function polarTargetOf({ env, prod, deployedProvider }: Pick<DoctorContext, 'env' | 'prod' | 'deployedProvider'>): Promise<PolarTarget | null> {
+  const target = await billingProviderTarget(env, prod, deployedProvider)
+  return isPolarTarget(target) ? target : null
+}
+
+/** Polar's meter totals, for the meter mirror's check: none without a Polar token to read them with. */
+export async function meterUsageReader(context: Pick<DoctorContext, 'env' | 'prod' | 'deployedProvider'>): Promise<{ readIngested?: ReadIngested }> {
+  const target = await polarTargetOf(context)
   return target ? { readIngested: (since, until) => readMeterUsage(target, since, until) } : {}
 }
 
 /**
  * The deployment as the billing provider sees it: the webhook endpoint at
- * its site, and the customers it maps billing entities onto.
+ * its site, and the customers it maps billing entities onto. Both are
+ * Polar's: Stripe, Dodo and Creem keep neither where these read.
  */
-export async function billingProviderFindings(rootDir: string, env: Record<string, string | undefined>, { prod, reachable, siteUrl }: { prod: boolean, reachable: boolean, siteUrl: string | undefined }): Promise<PreflightFinding[]> {
-  // Polar's endpoint and customers: Stripe, Dodo and Creem keep neither where these read.
-  if (adapterProviderOf(env)) return []
+export async function billingProviderFindings(context: DoctorContext): Promise<PreflightFinding[]> {
+  const target = await polarTargetOf(context)
+  if (!target) return []
+  const siteUrl = await context.probeSiteUrl()
   const [endpoint, mappings] = await Promise.all([
-    siteUrl ? billingEndpointCheck(env, { prod, siteUrl }) : [],
-    reachable ? customerMappingCheck(rootDir, env, { prod }) : [],
+    siteUrl ? billingEndpointCheck(target, siteUrl) : [],
+    await context.deployed() !== null ? customerMappingCheck(context.rootDir, target, context) : [],
   ])
   return [...endpoint, ...mappings]
 }

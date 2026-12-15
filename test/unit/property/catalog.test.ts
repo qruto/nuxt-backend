@@ -58,7 +58,7 @@ const state: fc.Arbitrary<BillingOrganizationState> = fc.record({
   preventTrialAbuse: fc.boolean(),
   customerEmailsOff: fc.constant([]),
   portal: fc.record({ updatePlan: fc.boolean(), pause: fc.boolean() }),
-  benefitTypeByKey: fc.dictionary(featureKey, fc.constantFrom('feature_flag', 'custom', 'meter_credit')),
+  featureKindByKey: fc.dictionary(featureKey, fc.constantFrom('flag', 'note', 'credits')),
   productByKey: fc.constant({}),
 })
 
@@ -122,7 +122,7 @@ describe('collectBillingFindings', () => {
       expect(only(findings, 'billing-trial-abuse').status).toBe(status(sold.some(([, item]) => item.trial) && !settings.preventTrialAbuse))
       expect(only(findings, 'billing-portal').status).toBe(status(offered > 1 && !settings.portal.updatePlan))
       if (features.length > 0) {
-        const legacy = features.filter(key => settings.benefitTypeByKey[key] === 'custom')
+        const legacy = features.filter(key => settings.featureKindByKey[key] === 'note')
         expect(only(findings, 'billing-feature-benefits').status).toBe(status(legacy.length > 0))
       }
       else {

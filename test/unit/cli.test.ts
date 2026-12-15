@@ -4,14 +4,17 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { parse } from 'yaml'
-import { organizationsListOrganizations } from '../../src/cli/billing/polar-api'
 import { agentsSection, installedVersion, mergeAgentsMd, PROJECT_SKILLS } from '../../src/agents'
 import { AGENT_SKILLS } from '../../src/guidance/skills'
 import { main } from '../../src/cli/main'
 import { scaffoldBackendFiles } from '../../src/scaffold'
 import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from '../../src/templates'
 
-vi.mock('../../src/cli/billing/polar-api', async importOriginal => ({ ...await importOriginal<typeof import('../../src/cli/billing/polar-api')>(), organizationsListOrganizations: vi.fn() }))
+// A provider that refuses every call: no test here reaches a live one.
+vi.mock('../../src/cli/billing/provider', async (importOriginal) => {
+  const refuse = () => Promise.reject(new Error('401 Unauthorized'))
+  return { ...await importOriginal<typeof import('../../src/cli/billing/provider')>(), polarProvider: () => ({ account: { read: refuse }, organization: { read: refuse }, meters: { list: refuse }, webhooks: { find: refuse }, customers: { known: refuse } }) }
+})
 
 let rootDir: string
 
@@ -777,7 +780,6 @@ describe('doctor — billing catalog', () => {
   it('reports the provider checks as skipped when the token is refused', async () => {
     writeCatalog('export default { plans: { pro: { name: \'Pro\', interval: \'month\', price: 2900 } } }\n')
     writeFileSync(join(rootDir, '.env.local'), 'BILLING_ACCESS_TOKEN=polar_oat_expired\n')
-    vi.mocked(organizationsListOrganizations).mockResolvedValue({ ok: false, error: new Error('401 Unauthorized') } as never)
 
     const findings = await doctorFindings()
 

@@ -18,7 +18,7 @@ import { authFlow } from '../helpers/auth-flow'
 const BASE = 'http://127.0.0.1:4791'
 
 const sync = (catalog: BillingCatalog, dryRun = false) =>
-  syncBillingCatalog(catalog, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun, adopt: {} })
+  syncBillingCatalog(catalog, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun, adopt: {} })
 
 describe('the free plan in the catalog', () => {
   it('is the one plan priced at nothing, never a retired one', () => {

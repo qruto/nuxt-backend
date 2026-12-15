@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyProviderChanges, billingEndpointFindings, planEndpointChanges, planSettingChanges, providerClient, type ProviderOrganization } from '../../src/cli/billing/settings'
+import { applyProviderChanges, billingEndpointFindings, planEndpointChanges, planSettingChanges } from '../../src/cli/billing/settings'
+import { polarProvider } from '../../src/cli/billing/provider'
+import { PROVIDER_EMAILS, type ProviderAccount, type ProviderEmail } from '../../src/convex/billing/providers/objects'
 import { changeConfirmation, fixProviderSettings, syncEmailOnFix } from '../../src/cli/provider-fix'
 import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '#hub/catalog'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
@@ -17,41 +19,22 @@ afterEach(() => {
 const TRIAL_CATALOG = { plans: { pro: { name: 'Pro', price: { month: 900 }, trial: { days: 14 } } } } as unknown as BillingCatalog
 const NO_TRIAL = { plans: { pro: { name: 'Pro', price: { month: 900 } } } } as unknown as BillingCatalog
 
-const EMAILS_ON = {
-  orderConfirmation: true,
-  subscriptionCancellation: true,
-  subscriptionConfirmation: true,
-  subscriptionCycled: true,
-  subscriptionCycledAfterTrial: true,
-  subscriptionPastDue: true,
-  subscriptionPaused: true,
-  subscriptionResumed: true,
-  subscriptionRenewalReminder: true,
-  subscriptionRevoked: true,
-  subscriptionTrialConversionReminder: true,
-  subscriptionUncanceled: true,
-  subscriptionUpdated: true,
-}
-
-function organization(overrides: { preventTrialAbuse?: boolean, emails?: Record<string, boolean> } = {}): ProviderOrganization {
-  return {
-    id: 'org_1',
-    subscriptionSettings: { allowMultipleSubscriptions: false, prorationBehavior: 'invoice', benefitRevocationGracePeriod: 0, preventTrialAbuse: overrides.preventTrialAbuse ?? true, allowCustomerUpdates: true },
-    customerEmailSettings: { ...EMAILS_ON, ...overrides.emails },
-  }
+/** An account with every email and protection on, but what `overrides` says. */
+function account({ oneTrialPerCustomer = true, emails = {} }: { oneTrialPerCustomer?: boolean, emails?: Partial<Record<ProviderEmail, boolean>> } = {}): ProviderAccount {
+  return { id: 'org_1', currency: 'usd', settings: { oneTrialPerCustomer, emails: { ...Object.fromEntries(PROVIDER_EMAILS.map(name => [name, true])), ...emails } } }
 }
 
 describe('planSettingChanges', () => {
   it('turns on trial abuse prevention and the trial reminder only when a plan has a trial', () => {
-    const off = organization({ preventTrialAbuse: false, emails: { subscriptionTrialConversionReminder: false } })
+    const off = account({ oneTrialPerCustomer: false, emails: { trialReminder: false } })
     expect(planSettingChanges(TRIAL_CATALOG, off).map(change => change.key)).toEqual(['trial-abuse', 'trial-reminders'])
     expect(planSettingChanges(NO_TRIAL, off)).toEqual([])
   })
 
   it('turns the relied-on customer emails back on, and never asks to turn one off', () => {
-    const changes = planSettingChanges(NO_TRIAL, organization({ emails: { subscriptionPastDue: false, subscriptionPaused: false } }))
+    const changes = planSettingChanges(NO_TRIAL, account({ emails: { subscriptionPastDue: false } }))
     expect(changes).toEqual([{ key: 'customer-emails', finding: 'billing-customer-emails', description: 'Turn the provider\'s subscription past due customer email back on.' }])
-    expect(planSettingChanges(TRIAL_CATALOG, organization())).toEqual([])
+    expect(planSettingChanges(TRIAL_CATALOG, account())).toEqual([])
   })
 })
 
@@ -72,19 +55,66 @@ describe('the billing webhook endpoint', () => {
 })
 
 describe('applyProviderChanges', () => {
+  /** The organization as Polar holds it: settings the package never changes beside the ones it turns on. */
+  const held = {
+    id: 'org_1',
+    slug: 'acme',
+    subscription_settings: { allow_multiple_subscriptions: false, proration_behavior: 'invoice', benefit_revocation_grace_period: 0, prevent_trial_abuse: false },
+    customer_email_settings: { subscription_past_due: false, subscription_paused: false, subscription_trial_conversion_reminder: true },
+  }
+
   it('sends the settings objects whole, with only the recommended switches turned on', async () => {
     const sent: Array<{ method: string, url: string, body: unknown }> = []
-    vi.stubGlobal('fetch', vi.fn(async (input: Request | string, init?: RequestInit) => {
-      const request = input instanceof Request ? input : new Request(input, init)
+    vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
+      const request = new Request(input, init)
+      if (request.method === 'GET') return Response.json({ items: [held], pagination: { max_page: 1 } })
       sent.push({ method: request.method, url: request.url, body: JSON.parse(await request.text() || 'null') })
       return Response.json({ detail: 'stub' }, { status: 500 })
-    }))
-    const before = organization({ preventTrialAbuse: false, emails: { subscriptionPastDue: false, subscriptionPaused: false } })
-    await expect(applyProviderChanges(providerClient('polar_oat_test', 'sandbox'), { organization: before, endpoint: null }, planSettingChanges(TRIAL_CATALOG, before))).rejects.toBeTruthy()
+    })
+    const before = account({ oneTrialPerCustomer: false, emails: { subscriptionPastDue: false } })
+    await expect(applyProviderChanges(polarProvider({ provider: 'polar', accessToken: 'polar_oat_test', environment: 'sandbox' }), null, planSettingChanges(TRIAL_CATALOG, before))).rejects.toMatchObject({ statusCode: 500 })
+    expect(sent).toHaveLength(1)
     expect(sent[0]).toMatchObject({ method: 'PATCH', url: 'https://sandbox-api.polar.sh/v1/organizations/org_1' })
     const body = sent[0]!.body as { subscription_settings: Record<string, unknown>, customer_email_settings: Record<string, unknown> }
-    expect(body.subscription_settings).toMatchObject({ prevent_trial_abuse: true, allow_multiple_subscriptions: false, proration_behavior: 'invoice' })
+    expect(body.subscription_settings).toEqual({ ...held.subscription_settings, prevent_trial_abuse: true })
     expect(body.customer_email_settings).toMatchObject({ subscription_past_due: true, subscription_paused: false })
+  })
+
+  it('turns an endpoint on only when asked, and keeps one off that only gains events', async () => {
+    const update = vi.fn(async () => {})
+    const ensure = vi.fn(async () => ({ id: 'we_2', secret: null }))
+    const endpoint = { id: 'we_1', url: 'https://happy-otter-123.convex.site/billing/events', enabled: false, events: ['order.paid', 'benefit.created'] }
+    const change = (key: 'webhook-enabled' | 'webhook-events') => ({ key, finding: `billing-${key}` as const, description: 'x' })
+    const webhooks = { find: async () => ({ ...endpoint, secret: null }), ensure, update }
+    await applyProviderChanges({ webhooks }, endpoint, [change('webhook-events')])
+    await applyProviderChanges({ webhooks }, endpoint, [change('webhook-enabled')])
+    expect(update.mock.calls).toEqual([
+      [endpoint.id, { events: [...new Set([...endpoint.events, ...BILLING_WEBHOOK_PROVISION_EVENTS])] }],
+      [endpoint.id, { enabled: true }],
+    ])
+    expect(ensure).not.toHaveBeenCalled()
+  })
+
+  const read = { id: 'we_1', url: 'https://happy-otter-123.convex.site/billing/events', enabled: false, events: ['order.paid'] }
+  it.each([
+    ['deleted', []],
+    ['given another URL', [{ ...read, url: 'https://moved.example/billing/events' }]],
+    ['deleted and made anew by somebody else', [{ ...read, id: 'we_2' }]],
+    ['deleted right after it was read again', [read]],
+  ])('creates no endpoint, and says so, when the one confirmed was %s meanwhile', async (_case, listed) => {
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
+      const request = new Request(input, init)
+      sent.push(`${request.method} ${new URL(request.url).pathname}`)
+      if (request.method === 'GET') return Response.json({ items: listed, pagination: { max_page: 1 } })
+      return request.method === 'POST' ? Response.json({ id: 'we_new', secret: 'made-up' }) : Response.json({ detail: 'Not found' }, { status: 404 })
+    })
+    const changes = planEndpointChanges(read, { routeHealthy: true })
+    const provider = polarProvider({ provider: 'polar', accessToken: 'polar_oat_test', environment: 'sandbox' })
+    await expect(applyProviderChanges(provider, read, changes)).rejects.toThrow(`the webhook endpoint at ${read.url} is gone`)
+    expect(sent.filter(request => request.startsWith('POST'))).toEqual([])
+    // Only the one read again is written to, and the provider holds it no more.
+    expect(sent.filter(request => request.startsWith('PATCH'))).toEqual(listed[0] === read ? ['PATCH /v1/webhooks/endpoints/we_1'] : [])
   })
 })
 

@@ -71,7 +71,7 @@ export function createSubscriptions(
       const limit = resolveLimit(options.limit)
       const maxPage = Math.max(1, Math.ceil(found.length / limit))
       return {
-        items: found.slice((page - 1) * limit, page * limit),
+        items: found.slice((page - 1) * limit, page * limit).map(({ id, code, key }) => ({ id, code, key })),
         pagination: { totalCount: found.length, maxPage },
         ...(page < maxPage ? { nextCursor: String(page + 1) } : {}),
       }
@@ -131,8 +131,8 @@ export function createSubscriptions(
   }
 
   /**
-   * Subscription rows with `pendingChange` and `resumesAt` joined on, as ISO
-   * strings like the rows' own dates, read by the rows' own ids. `null` for
+   * Subscription rows with `pendingChange` and `resumesAt` joined on, in
+   * epoch ms like the rows' own times, read by the rows' own ids. `null` for
    * a subscription nothing was recorded for, and for a record that is out of
    * date: older than the synced row (the subscription moved on since), or a
    * date that has already passed (the change applied, the pause ended).

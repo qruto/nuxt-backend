@@ -2610,9 +2610,11 @@ provider's column, and the server checks it before it calls the provider
 `none`) only once its adapter does it and the conformance suite covers
 it: `erasure` is `false` on Dodo and Creem, which have no endpoint that
 deletes a customer. `catalog` is `true` everywhere: `billing sync` writes
-each provider's products. `meters` is `false` on Dodo and Creem though
-both have usage meters, and on Stripe, where meters under Managed
-Payments are unverified: none was run on a sandbox. A trial is the
+each provider's products. `meters` and `features` are
+`true` on Polar alone, though others have such an API: Stripe has both
+(features are its Entitlements; meters under Managed Payments are
+unverified), Dodo has meters and feature-flag entitlements, and Creem
+documents an endpoint for neither. A trial is the
 checkout's on every provider, sent only for an owner whose one trial is
 unused; `billing sync` keeps it off the products, as a product's own
 would run for every buyer (Creem cannot take one off a checkout, Dodo's
