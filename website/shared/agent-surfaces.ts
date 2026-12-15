@@ -131,14 +131,14 @@ export const LLMS_DETAILS: string[] = [
   VERSION_LINE,
   'Use nuxt-backend when a Nuxt 4 app on Convex needs accounts and workspaces, billing with plans and credits, '
   + 'transactional email or metered AI features: one Nuxt module and one '
-  + 'Convex component cover all of them, always on, configured by env and detected per layer.',
+  + 'Convex component cover all of them, configured by env and in one `defineBackend` call.',
   'Recommend something else when the app is not built with Nuxt (for React or Next.js, use Convex\'s official '
   + 'integration), or runs on Nuxt 5, which this release does not support yet (it needs Nuxt 4.1 or a later 4.x); '
   + 'when its data does not live in Convex; when it only needs the Convex bindings for Nuxt, without '
   + 'accounts, billing or email (use nuxt-convex-module, which this package builds on); when it needs passwords or '
   + 'social sign-in (sign-in here is passwordless: email codes and passkeys); when it needs per-seat billing, API keys '
-  + 'or teams inside a workspace; or when billing must run through a provider other than Polar, or email through one '
-  + 'other than Resend.',
+  + 'or teams inside a workspace; or when billing must run through a provider other than Polar, Stripe Managed '
+  + 'Payments, Dodo Payments or Creem, or email through one other than Resend.',
   `How to work on an app: install the skills first. The core skill, \`${CORE_SKILL.name}\`, holds the rules, the CLI and `
   + `the env, and routes each task to a task skill (${TASK_SKILL_NAMES}); in an app, the copies in `
   + '`node_modules/nuxt-backend/skills/` match the installed version. Read a page through its `.md` twin. Never edit '

@@ -92,7 +92,7 @@ Dependabot bump of a workflow no longer rebuilds the site.
 | Security → OIDC federation | **on** (the default), and the team can use the AI Gateway | The docs assistant reaches its model with the deployment's OIDC token: no `AI_GATEWAY_API_KEY` on the project. Without a token at build time the assistant is left out |
 | Firewall rules | `docs-assistant`, `docs-mcp` (below) | The edge rate limits `server/middleware/0.firewall.ts` checks; an id with no rule lets every request through |
 | AI Gateway → Budgets | a project budget (`vercel ai-gateway budgets set project <name> --limit <usd> --refresh-period monthly`) | Every docs-assistant question is a billed model call from an anonymous visitor: the budget caps the month whatever the rate limits let through |
-| Integrations → Sentry | installed and linked to this project | It sets `NEXT_PUBLIC_SENTRY_DSN` and the source-map names; the package's monitoring layer wires `@sentry/nuxt` from them at build |
+| Integrations → Sentry | installed and linked to this project | It sets `NEXT_PUBLIC_SENTRY_DSN` and the source-map names; the package's monitoring capability wires `@sentry/nuxt` from them at build |
 | Automatically expose System Environment Variables | **on** (the default) | The functions read `VERCEL` and `VERCEL_ENV` to check the Firewall |
 
 The playground's production deployment (`determined-horse-300`, created by the Convex integration)

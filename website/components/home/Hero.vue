@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { HOME_SERVICES } from '~~/shared/home'
+import { HOME_SERVICES, HOME_TALLY } from '~~/shared/home'
 import { SITE } from '~~/shared/site'
 
 /**
@@ -16,7 +16,7 @@ const [first, second] = SITE.title.split(', ')
   <section class="mx-auto grid w-full max-w-(--ui-container) justify-items-start gap-8 px-4 pt-16 pb-12 sm:px-6 lg:px-8 lg:pt-24">
     <p class="flex items-center gap-3">
       <Strip class="h-1.5 w-10" />
-      <span class="stamp">One module · twelve layers · six services</span>
+      <span class="stamp">{{ HOME_TALLY }}</span>
     </p>
 
     <h1 class="grid gap-1 font-display text-[clamp(2.4rem,7vw,5.25rem)] leading-[1.02] font-bold [font-stretch:118%] uppercase">
@@ -56,7 +56,7 @@ const [first, second] = SITE.title.split(', ')
 
     <div class="grid w-full gap-3 pt-4">
       <p class="stamp">
-        Under the hood · one layer over all of them
+        Under the hood · one API over all of them
       </p>
       <ul class="slot grid grid-cols-2 gap-1 p-1.5 sm:grid-cols-3 lg:grid-cols-6">
         <li
@@ -70,7 +70,7 @@ const [first, second] = SITE.title.split(', ')
       </ul>
       <p class="max-w-[70ch] text-sm text-(--ink-dim) text-pretty">
         Your code calls the package, and the package calls them. Each service keeps its own dashboard and
-        pricing; none of their SDKs reach your pages.
+        pricing, and you never write against its SDK.
       </p>
     </div>
   </section>

@@ -1,6 +1,6 @@
 /**
  * The homepage console: what each detent of the dial runs and what the LCD
- * prints, as `npx nuxt-backend doctor --only <layer>` prints it for a
+ * prints, as `npx nuxt-backend doctor --only <capability>` prints it for a
  * configured app (src/cli/main.ts): every line, in the order the doctor
  * reports them. test/docs/homepage.test.ts runs the doctor against such an
  * app (a dev deployment with the env set, its routes mounted, a billing
@@ -19,17 +19,17 @@ export interface ConsoleLine {
 
 /** One position of the dial. */
 export interface ConsoleDetent {
-  /** The app layer it checks: the name `doctor --only` takes. */
-  layer: string
+  /** The capability it checks: the name `doctor --only` takes. */
+  capability: string
   label: string
-  /** Where the docs of that layer start. */
+  /** Where the docs of that capability start. */
   docs: string
   lines: ConsoleLine[]
 }
 
 export const CONSOLE_DETENTS: ConsoleDetent[] = [
   {
-    layer: 'auth',
+    capability: 'auth',
     label: 'Auth',
     docs: '/docs/build/auth',
     lines: [
@@ -41,7 +41,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
     ],
   },
   {
-    layer: 'billing',
+    capability: 'billing',
     label: 'Billing',
     docs: '/docs/build/billing',
     lines: [
@@ -59,7 +59,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
     ],
   },
   {
-    layer: 'email',
+    capability: 'email',
     label: 'Email',
     docs: '/docs/build/email',
     lines: [
@@ -72,7 +72,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
     ],
   },
   {
-    layer: 'ai',
+    capability: 'ai',
     label: 'AI',
     docs: '/docs/build/ai',
     lines: [
@@ -90,7 +90,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
     ],
   },
   {
-    layer: 'protection',
+    capability: 'protection',
     label: 'Protection',
     docs: '/docs/build/auth/sign-in/bots',
     lines: [
@@ -100,7 +100,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
     ],
   },
   {
-    layer: 'monitoring',
+    capability: 'monitoring',
     label: 'Monitoring',
     docs: '/docs/ship/operate/monitoring',
     lines: [
@@ -111,7 +111,7 @@ export const CONSOLE_DETENTS: ConsoleDetent[] = [
 ]
 
 /** The command a detent runs. */
-export const consoleCommand = (detent: ConsoleDetent) => `npx nuxt-backend doctor --only ${detent.layer}`
+export const consoleCommand = (detent: ConsoleDetent) => `npx nuxt-backend doctor --only ${detent.capability}`
 
 /** The line under the findings, as the CLI prints it (formatPreflightSummary). */
 export function consoleSummary(lines: readonly ConsoleLine[]): string {

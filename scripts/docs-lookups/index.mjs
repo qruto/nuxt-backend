@@ -15,6 +15,7 @@ import { DOCS_MCP_LOOKUPS_FILE, DOCS_MCP_PAGE_FILE, docsMcpLookups, docsMcpTools
 import { agentSkillsTable, appConfigTable, catalogIds, catalogTypes, envExample, envTable, labelGroups, projectFilesTable, projectTree } from './configuration.mjs'
 import { errorCodes } from './errors.mjs'
 import { FEATURE_MAP_FILE, featureMap } from './feature-map.mjs'
+import { HOME_FACTS_FILE, HOME_PAGE_FILE, homeFacts, homeWiring, WIRING_FILE } from './home.mjs'
 import { hooksSections } from './hooks.mjs'
 import { capabilitiesPage } from './capabilities.mjs'
 import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable, importTree, readmeComponents, readmeComposables } from './nuxt.mjs'
@@ -104,7 +105,9 @@ const ALL = [
   { file: 'website/content/docs/03.develop/8.agents/1.skills.md', region: 'agent-skills', source: 'src/guidance/skills.ts', render: agentSkillsTable },
   { file: DOCS_MCP_PAGE_FILE, region: 'docs-mcp-tools', source: 'website/shared/docs-mcp.ts', render: docsMcpToolsTable },
   { file: DOCS_MCP_LOOKUPS_FILE, source: 'the registries', render: docsMcpLookups },
-  // Every tab landing, and the README
+  // The homepage, every tab landing, and the README
+  { file: HOME_FACTS_FILE, source: 'the registries', render: homeFacts },
+  { file: HOME_PAGE_FILE, region: 'wiring', source: WIRING_FILE, render: homeWiring },
   { file: WHAT_YOU_GET_FILE, source: 'scripts/docs-lookups/areas.mjs', render: whatYouGet },
   { file: 'README.md', region: 'readme-composables', source: 'src/nuxt/registry/', render: readmeComposables },
   { file: 'README.md', region: 'readme-components', source: 'src/nuxt/registry/', render: readmeComponents },
@@ -127,7 +130,7 @@ const routeOf = file => `/${file.slice('website/content/'.length).replace(/\.md$
  * sections written by hand.
  */
 function generatedSectionsSource() {
-  const files = [...new Set(LOOKUPS.filter(lookup => lookup.file.startsWith('website/content/')).map(lookup => lookup.file))]
+  const files = [...new Set(LOOKUPS.filter(lookup => lookup.file.startsWith('website/content/docs/')).map(lookup => lookup.file))]
   const ids = files.flatMap(file => sectionsOf(routeOf(file), expectedText(file)).filter(section => section.generated).map(section => section.id)).sort()
   return [
     '/**',

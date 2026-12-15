@@ -4,6 +4,7 @@ import * as vue from 'vue'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import * as shared from '../../website/shared/console'
+import * as home from '../../website/shared/home'
 import { read } from './helpers'
 
 /** The Vue functions Nuxt auto-imports that the site's components call. */
@@ -58,20 +59,20 @@ export function parts(): Record<string, vue.Component> {
   return Object.fromEntries(['Console', 'EngravedTitle', 'Key', 'Lcd', 'Led', 'Strip'].map(name => [name, component(`website/components/${name}.vue`)]))
 }
 
-/** The rows the home console's LCD draws for a layer: the command, each finding and its fix, the summary. */
-export function lcdRowCount(layer: string): number {
-  const { lines } = shared.CONSOLE_DETENTS.find(entry => entry.layer === layer)!
+/** The rows the home console's LCD draws for a capability: the command, each finding and its fix, the summary. */
+export function lcdRowCount(capability: string): number {
+  const { lines } = shared.CONSOLE_DETENTS.find(entry => entry.capability === capability)!
   return 2 + lines.length + lines.filter(line => line.fixHint).length
 }
 
 /**
- * The homepage console (home/Console.vue) with `layer` on the dial's
+ * The homepage console (home/Console.vue) with `capability` on the dial's
  * first detent, the one the page renders, and the parts it is built from;
  * `from` stands in for the page's detents.
  */
-export function homeConsole(layer: string, from: readonly shared.ConsoleDetent[] = shared.CONSOLE_DETENTS): { root: vue.Component, components: Record<string, vue.Component> } {
-  const detents = [...from].sort((a, b) => Number(b.layer === layer) - Number(a.layer === layer))
-  const root = component('website/components/home/Console.vue', { '~~/shared/console': { ...shared, CONSOLE_DETENTS: detents } })
+export function homeConsole(capability: string, from: readonly shared.ConsoleDetent[] = shared.CONSOLE_DETENTS): { root: vue.Component, components: Record<string, vue.Component> } {
+  const detents = [...from].sort((a, b) => Number(b.capability === capability) - Number(a.capability === capability))
+  const root = component('website/components/home/Console.vue', { '~~/shared/console': { ...shared, CONSOLE_DETENTS: detents }, '~~/shared/home': home })
   return { root, components: { ...parts(), Dial } }
 }
 
