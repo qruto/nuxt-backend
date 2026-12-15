@@ -10,6 +10,8 @@ import type { UpgradeEnvelope, UpgradeReport } from '../../src/cli/upgrade'
 import { migrateData } from '../../src/cli/upgrade/data'
 import { REPLACED_FILES } from '../../src/layout'
 import { repairProjectFiles } from '../../src/cli/repair'
+import { scaffoldFindings } from '../../src/diagnostics/checks/data'
+import { appConfigLoader } from '../../src/diagnostics/context'
 import { backfillPools, POOL_BACKFILL } from '../../src/cli/upgrade/pools'
 import { ConvexCliError, runConvex } from '#hub/convex-cli'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
@@ -208,6 +210,27 @@ describe('a 0.6 starter, which upgrade moves to backend.ts', () => {
     for (const value of Object.values(CUSTOM)) expect(config, value).toContain(value)
     // Before the fix the scratch copy had no config to read, and a dry run of the upgraded app emptied it.
     expect((await upgradeJson('--dry-run')).scaffold).toEqual({ written: [], changes: [], diffs: [] })
+  })
+})
+
+describe('a monorepo root whose convex.json points into the app', () => {
+  it('leaves the app\'s config.generated.ts, and doctor asks nothing of it: there is no nuxt.config to read', async () => {
+    dir = mkdtempSync(join(parent, 'monorepo-'))
+    const app = join(dir, 'apps/web')
+    cpSync(join(__dirname, '../../templates/starter'), app, { recursive: true, filter: source => !/[/\\](?:node_modules|\.nuxt|\.output|\.env\.local)(?:[/\\]|$)/.test(source) })
+    customizeStarter(app)
+    await repairProjectFiles(app)
+    const file = join(app, 'backend/config.generated.ts')
+    const held = readFileSync(file, 'utf-8')
+    expect(held).toContain(Object.values(CUSTOM)[0])
+    writeFileSync(join(dir, 'package.json'), '{ "name": "monorepo", "private": true }\n')
+    writeFileSync(join(dir, 'convex.json'), '{ "functions": "apps/web/backend/" }\n')
+
+    expect((await upgradeJson('--dry-run')).scaffold.changes).toEqual([])
+    expect((await repairProjectFiles(dir)).changes).toEqual([])
+    expect(readFileSync(file, 'utf-8')).toBe(held)
+    expect((await scaffoldFindings(dir, appConfigLoader(dir))).filter(found => found.id === 'config-file')).toEqual([])
+    expect((await scaffoldFindings(app, appConfigLoader(app))).filter(found => found.id === 'config-file')).toMatchObject([{ status: 'pass' }])
   })
 })
 

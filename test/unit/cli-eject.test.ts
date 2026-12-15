@@ -24,6 +24,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'nb-eject-'))
   mkdirSync(join(root, 'app'), { recursive: true })
   mkdirSync(join(root, 'backend'), { recursive: true })
+  writeFileSync(join(root, 'nuxt.config.mjs'), 'export default {}\n')
   backendFile('backend')
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
@@ -117,9 +118,11 @@ describe('eject', () => {
     await expect(eject(root, 'page:referral')).rejects.toThrow(/app\/pages\/join\/\[code\]\.vue already exists/)
   })
 
-  it('writes no page while nuxt.config does not load', async () => {
+  it('writes no page while nuxt.config does not load, or where there is none', async () => {
     writeFileSync(join(root, 'nuxt.config.mjs'), 'throw new Error(\'broken\')\n')
-    await expect(eject(root, 'page:pricing')).rejects.toThrow(/nuxt\.config did not load/)
+    await expect(eject(root, 'page:pricing')).rejects.toThrow(/no nuxt\.config loaded here/)
+    rmSync(join(root, 'nuxt.config.mjs'))
+    await expect(eject(root, 'page:pricing')).rejects.toThrow(/no nuxt\.config loaded here/)
     await expect(eject(root, 'AuthFormCode')).resolves.toBeDefined()
   })
 

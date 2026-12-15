@@ -215,8 +215,8 @@ describe('syncBillingCatalog', () => {
     // Nothing is created, and the detached benefits stay at the provider, said to grant nothing.
     expect(benefitsCreate).not.toHaveBeenCalled()
     expect(result.log.filter(entry => entry.action === 'drift').map(entry => [entry.key, entry.note])).toEqual([
-      ['pro-credits', expect.stringMatching(/^a credit grant of the package's, detached from its products/)],
-      ['credits500-credits', expect.stringMatching(/^a credit grant of the package's, detached from its products/)],
+      ['pro-credits', expect.stringMatching(/^a credit grant of the package's, on none of the products this app sells/)],
+      ['credits500-credits', expect.stringMatching(/^a credit grant of the package's, on none of the products this app sells/)],
     ])
     // A second run finds nothing left to detach.
     vi.mocked(productsList).mockResolvedValue(page([

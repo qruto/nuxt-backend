@@ -185,6 +185,14 @@ describe('syncAdapterCatalog', () => {
     expect(writes).toContain(`webhook ${url}`)
   })
 
+  it('finds its own product by the id the last sync wrote, where another app in the same account has one of the same key', async () => {
+    const pro: ProviderProduct = { id: 'prod_theirs', key: 'pro', name: 'Pro, the other app\'s', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 5000 }], trialDays: null }
+    const { client, writes } = fakeProvider([pro, { ...pro, id: 'prod_ours', name: 'Pro', prices: [{ currency: 'usd', amount: 1200 }] }])
+    const { ids } = await syncAdapterCatalog(CATALOG, { ...options('dodo'), previous: { products: { pro: 'prod_ours' }, meters: {} } }, client)
+    expect(ids.products.pro).toBe('prod_ours')
+    expect(writes.filter(write => write.startsWith('upsert pro '))).toEqual([])
+  })
+
   it('keeps a retired plan\'s ids, a sync later too, so its subscribers keep their plan, its features and credits (review of A3b1)', async () => {
     const legacy: ProviderProduct = { id: 'price_legacy', key: 'legacy', name: 'Legacy', archived: true, interval: 'month', prices: [{ currency: 'usd', amount: 900 }], trialDays: null }
     const first = await syncAdapterCatalog(CATALOG, options('stripe'), fakeProvider([legacy]).client)

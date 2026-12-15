@@ -68,12 +68,15 @@ afterEach(() => {
 })
 
 /** A run's context: the entities' page, each entity the provider's customer `cus_<id>`, and nothing else stored. */
-const ctx = (page: { page: Array<{ _id: string }>, isDone: boolean, continueCursor: string } = { page: [], isDone: true, continueCursor: '' }) => ({
+const ctx = (page: { page: Array<{ _id: string }>, isDone: boolean, continueCursor: string } = { page: [], isDone: true, continueCursor: '' }, unlinked: readonly string[] = []) => ({
   runQuery: vi.fn(async (ref: unknown, args?: unknown) => {
     const name = String(ref)
     if (name === 'adapter.findMany') return page
     if (name === 'account.isDeleting') return false
-    if (name === 'records.customerOf') return `cus_${(args as { entityId: string }).entityId}`
+    const { entityId } = (args ?? {}) as { entityId?: string }
+    if (name === 'records.customerOf') return unlinked.includes(entityId!) ? null : `cus_${entityId}`
+    // No address to look a customer up by either.
+    if (name === 'records.entityContact') return null
     // Linked by a delivery, never carried over from 0.6: the provider is not asked about it.
     if (name === 'records.carriedCustomer') return null
     return name === 'billing.getByUser' ? null : []
@@ -91,7 +94,7 @@ async function run(context: ReturnType<typeof ctx>, args: object): Promise<unkno
   return await done
 }
 
-const ZERO = { synced: 0, gone: 0, failed: 0, failedIds: [] }
+const ZERO = { synced: 0, unlinked: 0, gone: 0, failed: 0, failedIds: [] }
 const logged = (level: 'info' | 'warn', code: string) => vi.mocked(console[level]).mock.calls.map(([line]) => String(line)).filter(line => line.includes(code))
 
 describe('the sweep', () => {
@@ -114,6 +117,12 @@ describe('the sweep', () => {
     expect(asked.map(entry => entry.id)).toEqual(['a', 'a'])
     expect(asked[1]!.at - asked[0]!.at).toBe(3000)
     expect(logged('info', 'billing.resync_done')[0]).toContain('1 read again, 0 left to an erasure, 0 given up on.')
+  })
+
+  it('counts the entities with no customer at the provider, whose plans it could not read, in the closing line', async () => {
+    await run(ctx(undefined, ['b', 'c']), { pending: ['a', 'b', 'c'], last: true, tally: ZERO })
+    expect(asked.map(entry => entry.id)).toEqual(['a'])
+    expect(logged('info', 'billing.resync_done')[0]).toContain('3 read again (2 with no customer at the provider, so no subscription to read), 0 left to an erasure')
   })
 
   it('backs off on a 429 that names no wait, from two seconds', async () => {
@@ -141,12 +150,12 @@ describe('the sweep', () => {
   it('hands the next page on with the tally, and logs nothing until the last', async () => {
     answers.b = [1]
     const page = ctx()
-    await run(page, { pending: ['a', 'b'], cursor: 'c2', last: false, tally: { synced: 4, gone: 1, failed: 0, failedIds: [] } })
-    expect(page.scheduler.runAfter).toHaveBeenCalledWith(0, expect.anything(), { cursor: 'c2', tally: { synced: 5, gone: 1, failed: 1, failedIds: ['b'] } })
+    await run(page, { pending: ['a', 'b'], cursor: 'c2', last: false, tally: { synced: 4, unlinked: 0, gone: 1, failed: 0, failedIds: [] } })
+    expect(page.scheduler.runAfter).toHaveBeenCalledWith(0, expect.anything(), { cursor: 'c2', tally: { synced: 5, unlinked: 0, gone: 1, failed: 1, failedIds: ['b'] } })
     expect(logged('info', 'billing.resync_done')).toEqual([])
     // The next run reads that page itself.
     const next = ctx({ page: [{ _id: 'c' }], isDone: true, continueCursor: '' })
-    await run(next, { cursor: 'c2', tally: { synced: 5, gone: 1, failed: 1, failedIds: ['b'] } })
+    await run(next, { cursor: 'c2', tally: { synced: 5, unlinked: 0, gone: 1, failed: 1, failedIds: ['b'] } })
     expect(next.runQuery.mock.calls.find(([ref]) => String(ref) === 'adapter.findMany')?.[1]).toMatchObject({ paginationOpts: { cursor: 'c2', numItems: 100 } })
     expect(logged('info', 'billing.resync_done')[0]).toContain('6 read again, 1 left to an erasure, 1 given up on. Given up on: b;')
   })

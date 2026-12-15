@@ -22,6 +22,11 @@ export function derivedPassKeys(catalog: Catalog): string[] {
   return giftablePlans(catalog).flatMap(([key, , lengths]) => lengths.map(months => passPurchaseKey(key, months)))
 }
 
+/** Every product key the catalog sells under: its plans' (a yearly product shares its plan's), packs' and gifts'. */
+export function productKeys(catalog: Catalog): string[] {
+  return [...Object.keys(catalog.plans ?? {}), ...Object.keys(catalog.packs ?? {}), ...derivedPassKeys(catalog)]
+}
+
 /** What is wrong with one plan's reverse trial, if anything: `freeKey` is the catalog's free plan. */
 function trialPassProblem(key: string, plan: CatalogPlan, freeKey: string | undefined): string | undefined {
   const days = trialPassDays(plan.trial)

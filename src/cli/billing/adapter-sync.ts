@@ -3,7 +3,7 @@ import { type Catalog, isFreePlan, packPricesByCurrency, passPurchaseAmounts, pa
 import { createBillingProvider } from '../../convex/billing/providers/index'
 import type { BillingProvider, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
-import type { ProviderIds, SyncLogEntry } from './provider'
+import { ownFirst, type ProviderIds, type SyncLogEntry } from './provider'
 import { giftablePlans, refuseInvalidGifts } from './passes'
 import type { BillingSyncOptions, BillingSyncResult } from './sync'
 import { syncWebhookEndpoint } from './webhook'
@@ -79,8 +79,9 @@ function driftOf(held: ProviderProduct, wanted: Wanted): string | undefined {
 /**
  * The provider's product of each catalog key: the one `--adopt` or 0.6's
  * `billing.products.ts` names (with its own key, so the sync writes the
- * catalog's), else the first listed still sold that carries the key, else
- * the first listed archived one (brought back by the upsert).
+ * catalog's), else the first listed still sold that carries the key, the
+ * last sync's own listed first, else the first archived one (brought back
+ * by the upsert).
  */
 function heldByKey(listed: readonly ProviderProduct[], adopt: Readonly<Record<string, string>>): Map<string, ProviderProduct> {
   const held = new Map<string, ProviderProduct>()
@@ -136,14 +137,14 @@ async function syncProduct(client: BillingProvider, wanted: Wanted, held: Provid
  */
 export async function syncAdapterCatalog(
   catalog: Catalog,
-  options: BillingSyncOptions & { provider: AdapterName, previous?: ProviderIds },
+  options: BillingSyncOptions & { provider: AdapterName },
   client: BillingProvider = createBillingProvider(options.provider, { apiKey: options.accessToken, environment: options.environment, fetch: (input, init) => globalThis.fetch(input, init) }),
 ): Promise<BillingSyncResult> {
   const log: SyncLogEntry[] = []
   const ids: ProviderIds = { products: {}, meters: {} }
   refuseInvalidGifts(catalog, new Set([...Object.keys(catalog.plans ?? {}), ...Object.keys(catalog.packs ?? {})]))
   const kept = new KeptIds(ids, options.previous)
-  const held = heldByKey(await client.catalog.list(), options.adopt)
+  const held = heldByKey(ownFirst(await client.catalog.list(), options.previous).products, options.adopt)
   for (const wanted of adapterProducts(catalog)) {
     const { entry, id } = await syncProduct(client, wanted, held.get(wanted.key), options.dryRun, options.provider)
     log.push(entry)

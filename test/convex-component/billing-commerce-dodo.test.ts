@@ -133,13 +133,13 @@ commerceSuite({
         if (!held || !(idKey in held)) return undefined
         return lines ? json({ currency: 'USD', items: [{ items_id: LINES.get(objectId!) ?? (held.product_cart as Array<{ product_id: string }> | null | undefined)?.[0]?.product_id ?? null, amount: held.total_amount }] }) : json(held)
       }
-      // `billing resync`'s reads: the customer found by its address and the entity in its metadata, then its subscriptions.
+      // `billing resync`'s reads: the customer found by its address and the entity in its metadata (one a 0.6 checkout made, `objects.legacy`, has none), then its subscriptions.
       const holding = Object.values(state.subscriptions)
       if (call.path === 'customers' && call.method === 'GET') {
-        return json({ items: holding.map(subscription => ({ ...subscription.customer as object, email: call.query.get('email'), metadata: subscription.metadata })) })
+        return json({ items: holding.map(subscription => ({ ...subscription.customer as object, email: call.query.get('email'), metadata: state.objects.legacy ? {} : subscription.metadata })) })
       }
-      // Its paid orders: none the provider holds outside the tests that deliver them.
-      if (call.path === 'payments' && call.method === 'GET') return json({ items: [] })
+      // Its paid orders, where a test reads them back (`objects.legacy`); none in the others, which deliver them.
+      if (call.path === 'payments' && call.method === 'GET') return json({ items: state.objects.legacy ? Object.values(state.objects).filter(object => 'payment_id' in object && 'product_cart' in object) : [] })
       if (call.path === 'subscriptions' && call.method === 'GET') {
         return json({ items: holding.filter(subscription => (subscription.customer as { customer_id: string }).customer_id === call.query.get('customer_id')) })
       }

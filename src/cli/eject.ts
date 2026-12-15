@@ -223,7 +223,7 @@ async function placed(rootDir: string, found: Ejectable): Promise<Ejectable> {
   if (found.kind !== 'page') return found
   const key = BACKEND_PAGE_DEFS.find(def => `page:${def.key}` === found.target)!.key
   const options = await loadedBackendOptions(appConfigLoader(rootDir))
-  if (!options) throw refusal(`nuxt.config did not load, and it says where \`${found.target}\` is. Fix the error \`npx nuxt prepare\` prints, then eject again.`)
+  if (!options) throw refusal(`no nuxt.config loaded here, and it says where \`${found.target}\` is. Run this in the app's folder, or fix the error \`npx nuxt prepare\` prints, then eject again.`)
   const path = resolvePagePath(options.pages, key)
   const destination = pageDestination(rootDir, path)
   if (!destination) throw refusal(`No page file name gives the path \`pages.${key}\` sets, \`${path}\`. Give the page a path with plain parameters, then eject again.`)

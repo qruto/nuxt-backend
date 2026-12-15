@@ -25,6 +25,8 @@ export async function liveSiteFindings(posture: Promise<ProductionPosture | null
   }
   const config = await appConfig()
   const paths = backendPathsOf(config ? pathsSourceOf(config) : undefined)
+  // Without nuxt.config nothing says where the app's pages are: the two probes that ask for one are left out.
+  const probes = (group: FindingGroup) => wants(group) && (group !== 'auth' || config !== null)
   return siteProbeFindings({
     origin,
     backendUrl: deploymentUrl,
@@ -32,6 +34,6 @@ export async function liveSiteFindings(posture: Promise<ProductionPosture | null
     loginPath: paths.login,
     authRoute: paths.auth,
     llms: servesAgentDocs(config),
-    wants,
+    wants: probes,
   })
 }

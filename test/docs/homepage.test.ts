@@ -55,6 +55,7 @@ describe('the console', () => {
   beforeAll(() => {
     app = mkdtempSync(join(tmpdir(), 'homepage-console-'))
     mkdirSync(join(app, 'backend'))
+    writeFileSync(join(app, 'nuxt.config.mjs'), 'export default {}\n')
     writeFileSync(join(app, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_ACCESS_TOKEN=polar_oat_example\n')
     // backend.ts turns billing and AI on, so their checks run.
     writeFileSync(join(app, 'backend/backend.ts'), 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\n\nexport const backend = defineBackend({ ...config, billing: {}, ai: {} })\n')

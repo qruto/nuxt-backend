@@ -5,6 +5,7 @@
  * backend.ts. A read that cannot be made resolves to `null`, and the checks
  * that need it report nothing, or say why.
  */
+import { existsSync } from 'node:fs'
 import { readEnvFiles, computeDeployment, deriveDeploymentUrls, resolveSiteUrl } from '../deployment'
 import { runConvex } from '../convex-cli'
 import { deploymentEnvNames, deploymentFlags, deploymentFunctionSpec } from '../env-push'
@@ -28,14 +29,18 @@ export interface AppConfig {
 
 /**
  * The app's resolved nuxt.config, loaded once per run however many checks
- * read it; `null` when it does not load.
+ * read it; `null` when it does not load, or when the folder has none: a
+ * monorepo's root whose `convex.json` points into the app. Nuxt answers its
+ * defaults there, which say nothing of the app's own paths, brand or labels.
  */
 export function appConfigLoader(rootDir: string): () => Promise<AppConfig | null> {
   let loading: Promise<AppConfig | null> | undefined
   return () => loading ??= (async () => {
     try {
       const { loadNuxtConfig } = await import('@nuxt/kit')
-      return await loadNuxtConfig({ cwd: rootDir }) as AppConfig
+      const config = await loadNuxtConfig({ cwd: rootDir }) as AppConfig & { _nuxtConfigFile?: string }
+      // The file it read; only the name it looked for when there is none.
+      return config._nuxtConfigFile && existsSync(config._nuxtConfigFile) ? config : null
     }
     catch {
       return null
@@ -43,7 +48,7 @@ export function appConfigLoader(rootDir: string): () => Promise<AppConfig | null
   })()
 }
 
-/** nuxt.config's options for the module once the config loaded, inline ones over its `backend` key (empty when it sets none); `null` when it did not. */
+/** nuxt.config's options for the module once the config loaded, inline ones over its `backend` key (empty when it sets none); `null` when there is none, or it did not load. */
 export async function loadedBackendOptions(appConfig: () => Promise<AppConfig | null>): Promise<NonNullable<AppConfig['backend']> | null> {
   const config = await appConfig()
   return config ? pathsSourceOf(config) : null
@@ -119,7 +124,7 @@ export interface DoctorContext {
   probeSiteUrl: () => Promise<string | undefined>
   /** The deployment's own URL, as its function spec reports it. */
   deploymentUrl: () => Promise<string | null>
-  /** The app's resolved nuxt.config; `null` when it does not load. */
+  /** The app's resolved nuxt.config; `null` when there is none, or it does not load. */
   appConfig: () => Promise<AppConfig | null>
   /** backend.ts, read; `null` when there is none. */
   backendFile: () => Promise<BackendFile | null>

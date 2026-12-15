@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { liveSiteFindings } from '../../src/diagnostics/checks/hosting'
+import type { ProductionPosture } from '../../src/cli/posture'
 import { cspAllows, deploymentOrigins, hstsMaxAge, parseCsp, parseCspList, siteProbeFindings, type SiteProbeInput } from '../../src/cli/probes'
 import type { FindingGroup, PreflightFinding } from '../../src/diagnostics/findings'
 
@@ -159,6 +161,25 @@ describe('the live probes', () => {
     expect(findings.map(finding => finding.id).sort()).toEqual(['agent-docs', 'site-backend-url', 'site-csp', 'site-https'])
     expect(asked).not.toContain('GET /settings')
     expect(asked).not.toContain('GET /api/backend/health')
+  })
+
+  it('ask for no page of the app where no nuxt.config says its path', async () => {
+    // Read before the stub: the fetcher itself asks the local server through it.
+    const real = fetch
+    vi.stubGlobal('fetch', async (url: string | URL, init?: RequestInit) => {
+      const response = await real(String(url).replace(PUBLIC, local), init)
+      Object.defineProperty(response, 'url', { value: response.url.replace(local, PUBLIC), configurable: true })
+      return response
+    })
+    onTestFinished(() => void vi.unstubAllGlobals())
+    const posture = Promise.resolve({ siteOrigin: { origin: PUBLIC } } as unknown as ProductionPosture)
+    const ids = async (config: object | null) => (await liveSiteFindings(posture, { appConfig: async () => config, deploymentUrl: PRODUCTION, wants: () => true })).map(finding => finding.id)
+    expect(await ids({})).toEqual(expect.arrayContaining(['site-https', 'site-gated-page', 'site-auth-proxy', 'monitoring-health']))
+    asked = []
+    const without = await ids(null)
+    expect(without).toEqual(expect.arrayContaining(['site-https', 'monitoring-health']))
+    expect(without.filter(id => id === 'site-gated-page' || id === 'site-auth-proxy')).toEqual([])
+    expect(asked).not.toContain('GET /settings')
   })
 
   it('report a site that does not answer once, and ask nothing else', async () => {

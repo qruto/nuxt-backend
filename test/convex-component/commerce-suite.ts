@@ -12,6 +12,7 @@ import type { BillingEvent, SetupBillingConfig } from '../../src/convex/billing/
 import type { BillingDomain } from '../../src/convex/billing/types/surface'
 import type { Billing } from '#hub/billing-records'
 import { asUser, backendTest } from 'nuxt-backend/test'
+import { seedLegacyRow } from '../helpers/billing-records'
 import { registrationBackend } from '../helpers/registration-backend'
 
 // The flows every adapter provider must carry the same way, through the
@@ -662,6 +663,36 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(built.heard ?? []).toEqual([])
       expect(await t.query(components.backend.pipeline.nextEffectAt, { provider: fixture.name })).toBeNull()
     })
+
+    if (fixture.name !== 'polar') {
+      test('an upgrade from 0.6 keeps its subscriber: the data migration carries the customer link over, and `billing resync` reads the subscription and its order back', async () => {
+        const ada = await freeAda()
+        const subscription = events.subscription(ada.workspaceId!)
+        const charge = events.charge(subscription, 'order_06')
+        fixture.hold(events.created(subscription), api)
+        fixture.hold(charge, api)
+        // 0.6 wrote the entity on the subscription, never on the customer its checkout made: the provider's lookup finds none.
+        api.objects.legacy = { id: 'made by 0.6' }
+        const { customer } = subscription as { customer: string | { customer_id?: string, id?: string } }
+        await seedLegacyRow(t, 'billingCommerceCustomers', { entityId: ada.workspaceId!, provider: fixture.name, customerId: typeof customer === 'string' ? customer : customer.customer_id ?? customer.id })
+        const held = await credits(ada)
+        vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.now() })
+        try {
+          await t.mutation((components.backend as unknown as { migrations: { run: FunctionReference<'mutation', 'internal'> } }).migrations.run, {})
+          await t.finishAllScheduledFunctions(() => vi.runOnlyPendingTimers())
+        }
+        finally {
+          vi.useRealTimers()
+        }
+
+        expect(await t.action(internalFn('backend:resyncEntitlements'), { entityId: ada.workspaceId! })).toBe('synced')
+        expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'month', status: 'active' })
+        const { items } = await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Order[] }
+        expect(items).toMatchObject([{ id: 'order_06', amount: 1200 }])
+        // Read back as history: 0.6 granted the order's credits already.
+        expect(await credits(ada)).toBe(held)
+      })
+    }
 
     test('reads the Revenue view and the usage history from the records the backend keeps', async () => {
       const { ada } = await subscribedAda()
