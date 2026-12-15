@@ -1,6 +1,6 @@
 import { aiSpendLimitFinding, aiGatewayBudgetFinding, aiComponentsFinding, convexGatewayProviderInstalled, namesConvex, routesNameConvex } from './ai'
 import { billingDeploymentFindings } from '../../api-doctor'
-import type { CapabilityName } from '../../capabilities'
+import type { CapabilityName } from '../../convex/core/capabilities'
 import { adminBootstrapFindings, deploymentHasAdmin } from '../../cli/admin'
 import { activationFindings } from '../../cli/analytics/activation'
 import { consentFindings } from '../../cli/consents'

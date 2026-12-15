@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_NAME, root, siblingOrigin, TRY_FLAGS } from '../../scripts/try/kit.mjs'
 import { NOTES_FILE } from '../../scripts/try/notes.mjs'
 import { PERSONAS } from '../../scripts/try/personas.mjs'
-import { CAPABILITIES } from '../../src/capabilities/registry'
+import { CAPABILITIES } from '../../src/convex/core/capabilities/registry'
 import { playgroundRoutes } from '../helpers/playground-routes'
 import { read } from './helpers'
 

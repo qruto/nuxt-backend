@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { HEALTH_ROUTE, LOCAL_LOG_ROUTE } from '../../../../src/convex/core/constants'
-import type { CapabilityState } from '../../../../src/capabilities/types'
+import type { CapabilityState } from '../../../../src/convex/core/capabilities/types'
 import type { LocalErrorEntry } from '../../../../src/runtime/monitoring/report'
 import { layerSignal, type Signal } from '~/utils/signal'
 

@@ -1,5 +1,5 @@
 import { configuredDeployment, deploymentEnvNames, isDevDeployment } from '../env-push'
-import { CAPABILITY_NAMES, type CapabilityName } from '../capabilities'
+import { CAPABILITY_NAMES, type CapabilityName } from '../convex/core/capabilities'
 import type { Diagnosis } from '../diagnostics/engine'
 import type { PreflightFinding } from '../diagnostics/preflight'
 import { envTier, resolveBackendSource, type DevtoolsLastDoctorRun } from './info'

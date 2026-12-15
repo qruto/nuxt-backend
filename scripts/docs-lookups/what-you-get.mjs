@@ -12,7 +12,7 @@
  * (planEnvPush) and the component's maintenance
  * tasks, so a file, page, route or task added later appears there unedited.
  */
-import { BACKEND_ENV } from '../../src/env-registry.ts'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
 import { planEnvPush } from '../../src/env-push.ts'
 import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry.ts'

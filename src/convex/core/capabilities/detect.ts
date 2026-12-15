@@ -1,7 +1,6 @@
-import { type BackendEnvironment, isLive, parseBackendEnvironment } from '../convex/core/environment.js'
-import { TEST_CHALLENGE_SITE_KEYS } from '../convex/core/proof.js'
-import { DEPLOYMENT_KIND_LABEL } from '../devtools/rpc-types.js'
-import type { CapabilityContext, CapabilityDetection, CapabilityName, CapabilitySwitch } from './types.js'
+import { type BackendEnvironment, isLive, parseBackendEnvironment } from '../environment.js'
+import { TEST_CHALLENGE_SITE_KEYS } from '../proof.js'
+import { type CapabilityContext, type CapabilityDetection, type CapabilityName, type CapabilitySwitch, DEPLOYMENT_KIND_LABEL } from './types.js'
 import { GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from './gateway-route.js'
 
 // The probes every capability's `detect` is built from. They read the env (names,

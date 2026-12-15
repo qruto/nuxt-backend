@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { capabilityOfEnv, renderEnvExample, type CapabilityName } from './capabilities'
-import { BACKEND_ENV } from './env-registry'
+import { capabilityOfEnv, renderEnvExample, type CapabilityName } from './convex/core/capabilities'
+import { BACKEND_ENV } from './convex/core/env-registry'
 import { readEnvFiles } from './deployment'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import { readTextIfPresent } from './source-text'
 
 // doctor's `env-example`: the app's `.env.example` against the names the
-// package's own (`init` writes it, src/capabilities/env-example.ts) lists,
+// package's own (`init` writes it, src/convex/core/capabilities/env-example.ts) lists,
 // and against what reads them. It drifts both ways as the package moves on:
 // a release adds a name the app's copy never gets, and a name an earlier
 // release (or the app itself) stopped reading stays listed. Only the

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { currentText, expectedText } from '../../scripts/docs-lookups/index.mjs'
 import { FEATURE_MAP_FILE, STATUS_LABELS, statusCell } from '../../scripts/docs-lookups/feature-map.mjs'
-import { CAPABILITY_NAMES } from '../../src/capabilities/registry'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities/registry'
 import { changingCallout, enrichPage, PLANNED_CALLOUT } from '../../website/modules/docs-pages'
 import { openTwin } from '../../website/shared/agent-markdown'
 import { llmsSections } from '../../website/shared/agent-surfaces'

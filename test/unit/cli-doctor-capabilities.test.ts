@@ -10,7 +10,7 @@ import { diagnose } from '../../src/diagnostics/engine'
 import { formatCapabilities, terminalShowsColor, type StatusReport } from '../../src/diagnostics/status'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 import { runConvex } from '#hub/convex-cli'
-import { CAPABILITY_NAMES } from '../../src/capabilities'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 import { scaffoldBackendFiles } from '../../src/scaffold'
 import { aheadOfCode, contentFile, read } from '../docs/helpers'
 

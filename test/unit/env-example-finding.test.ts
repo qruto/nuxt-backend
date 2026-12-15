@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderEnvExample } from '../../src/capabilities'
+import { renderEnvExample } from '../../src/convex/core/capabilities'
 import { envExampleFinding, listedEnvNames } from '../../src/env-example'
 
 // doctor's `env-example`: the app's .env.example against the one `init`

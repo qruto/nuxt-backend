@@ -4,6 +4,9 @@
   "compilerOptions": {
     "composite": false,
     "incremental": false,
+    // A build that fails writes nothing. Otherwise tsc answers an import from
+    // outside `rootDir` with an error, and writes that file's output into src/.
+    "noEmitOnError": true,
     // `@internal`-tagged declarations never reach the published d.ts files
     // (test/nuxt/public-surface.test.ts keeps the tag off anything an entry
     // re-exports, so runtime and types cannot diverge).

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { backendHealth, deploymentLayerContext, readHealthHints } from '../../src/convex/core/health'
 import { registerBackendRoutes } from '#hub/routes'
-import { BACKEND_ENV } from '../../src/env-registry'
-import { CAPABILITY_NAMES } from '../../src/capabilities'
+import { BACKEND_ENV } from '../../src/convex/core/env-registry'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 
 // The backend's own health route: every app capability's state, detected from
 // the env the deployment holds with the registry's own detect. The public

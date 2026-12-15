@@ -6,7 +6,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { BACKEND_ENV, type BackendEnvName } from '../../src/env-registry'
+import { BACKEND_ENV, type BackendEnvName } from '../../src/convex/core/env-registry'
 import { fakeCredential, signingSecret } from './secrets'
 
 /** The env names that hold a secret (a key, a token, a signing secret), the public ones left out. */

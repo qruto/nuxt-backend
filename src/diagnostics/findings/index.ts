@@ -9,15 +9,16 @@ import { NOTIFICATIONS_FINDINGS } from './notifications'
 import { PROTECTION_FINDINGS } from './protection'
 import { SCAFFOLD_FINDINGS } from './scaffold'
 import { SITE_FINDINGS } from './site'
-import { CAPABILITY_NAMES } from '../../capabilities/registry'
-import { capabilityOfGroup } from '../../capabilities/status'
-import type { CapabilityName } from '../../capabilities/types'
-import type { FindingEntry, FindingGroup, PreflightFinding } from './types'
+import { CAPABILITY_NAMES } from '../../convex/core/capabilities/registry'
+import { capabilityOfGroup } from '../../convex/core/capabilities/status'
+import type { CapabilityName, FindingGroup, PreflightFinding } from '../../convex/core/capabilities/types'
+import type { FindingEntry } from './types'
 
-export type { FindingEntry, FindingGroup, PreflightFinding } from './types'
+export type { FindingGroup, PreflightFinding } from '../../convex/core/capabilities/types'
+export type { FindingEntry } from './types'
 
 // Every finding the preflight, `doctor` and the DevTools panel can report,
-// one file per group, each group in one app capability (src/capabilities/registry.ts).
+// one file per group, each group in one app capability (src/convex/core/capabilities/registry.ts).
 // Adding a finding is one line in its group's file; emitting an id that isn't
 // here is a type error, so the registry, the docs pins and `doctor --json`
 // always agree.

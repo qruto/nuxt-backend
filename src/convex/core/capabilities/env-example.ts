@@ -1,6 +1,6 @@
-import { BACKEND_ENV, type BackendEnvEntry } from '../env-registry'
-import { CAPABILITIES } from './registry'
-import type { CapabilityName } from './types'
+import { BACKEND_ENV, type BackendEnvEntry } from '../env-registry.js'
+import { CAPABILITIES } from './registry.js'
+import type { CapabilityName } from './types.js'
 
 const INTRO = `# Nothing here is required in development: the backend URL derives from the
 # deployment the Convex CLI writes, and AUTH_SECRET, SITE_URL and

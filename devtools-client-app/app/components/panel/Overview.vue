@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { DEPLOYMENT_KIND_LABEL, type DevtoolsPanelId, type DevtoolsPreflightFinding } from '../../../../src/devtools/rpc-types'
-import { capabilitySummary } from '../../../../src/capabilities/health'
+import type { DevtoolsPreflightFinding } from '../../../../src/devtools/rpc-types'
+import { DEPLOYMENT_KIND_LABEL, type DevtoolsPanelId } from '../../../../src/convex/core/capabilities/types'
+import { capabilitySummary } from '../../../../src/convex/core/capabilities/health'
 import { PANEL_TABS } from '~/nav'
 import { connectionLabel, connectionSignal, findingSignal, layerSignal, type Signal } from '~/utils/signal'
 

@@ -1,13 +1,11 @@
-import type { DevtoolsDeploymentKind, DevtoolsPanelId } from '../devtools/rpc-types.js'
 import type { BackendEnvName } from '../env-registry.js'
-import type { FindingGroup, PreflightFinding } from '../diagnostics/findings/types.js'
 
 /**
  * The app capabilities: the package's services composed into parts with neutral
  * names, each one what an app gets (auth, data, billing…) rather than the
  * service underneath. `doctor` (its `--only` and the states it opens with), the DevTools
  * Overview, the `.env.example` groups and the docs' Capabilities page all read
- * them from one registry (src/capabilities/registry.ts).
+ * them from one registry (src/convex/core/capabilities/registry.ts).
  *
  * Adding a capability is how a later feature joins the app: its name
  * goes here, its entry into `CAPABILITIES` with every field of
@@ -53,8 +51,50 @@ export interface CapabilityProvider {
   gives: string
 }
 
-/** What the deployment the app talks to is, as `CONVEX_DEPLOYMENT` (or `CONVEX_SELF_HOSTED_URL`) names it. */
-export type CapabilityDeployment = DevtoolsDeploymentKind
+/**
+ * What the deployment the app talks to is, as `CONVEX_DEPLOYMENT` (or
+ * `CONVEX_SELF_HOSTED_URL`) names it. `cloud-dev`, `local` and `anonymous` are
+ * the dev-class kinds the dev server provisions.
+ */
+export type CapabilityDeployment = 'cloud-dev' | 'local' | 'anonymous' | 'self-hosted' | 'production' | 'preview' | 'none'
+
+/** How the panel, `nuxt-backend doctor` and a capability's reason name each kind of deployment. */
+export const DEPLOYMENT_KIND_LABEL: Record<CapabilityDeployment, string> = {
+  'cloud-dev': 'cloud dev deployment',
+  'local': 'local deployment',
+  'anonymous': 'local deployment, no account',
+  'self-hosted': 'self-hosted backend',
+  'production': 'production deployment',
+  'preview': 'preview deployment',
+  'none': 'no deployment configured',
+}
+
+/**
+ * The panel's tabs, by id, in order. The panel's own nav (`devtools-client-app/app/nav.ts`)
+ * labels them; the capability registry names the tab that shows each capability.
+ */
+export const DEVTOOLS_PANELS = ['overview', 'account', 'billing', 'email', 'webhooks', 'monitoring', 'activity', 'bundles'] as const
+
+export type DevtoolsPanelId = (typeof DEVTOOLS_PANELS)[number]
+
+/**
+ * A group of findings, one file of src/diagnostics/findings/ each. Every group belongs to
+ * one app capability (src/convex/core/capabilities/registry.ts), the name `doctor --only` selects.
+ */
+export type FindingGroup = 'deployment' | 'auth' | 'email' | 'notifications' | 'billing' | 'ai' | 'scaffold' | 'site' | 'protection' | 'monitoring' | 'analytics'
+
+/** One check's result, as `doctor --json` reports it. */
+export interface PreflightFinding {
+  id: string
+  /** The app capability it is about: the name `doctor --only` selects it by. */
+  capability: CapabilityName
+  title: string
+  status: 'pass' | 'warn' | 'fail'
+  message: string
+  fixHint: string
+  /** The finding's entry in the docs: `https://nuxt-backend.dev/d/<id>`. */
+  docsUrl: string
+}
 
 /**
  * The env name whose value picks every provider's mode, and not only whether
@@ -130,7 +170,7 @@ export interface CapabilityDefinition {
   providers: readonly CapabilityProvider[]
   /** What it runs on in development, in prose: `the provider's sandbox`. */
   development: string
-  /** The env names it owns (src/env-registry.ts): each name belongs to one capability. */
+  /** The env names it owns (src/convex/core/env-registry.ts): each name belongs to one capability. */
   env: readonly BackendEnvName[]
   /** The finding groups it owns (src/diagnostics/findings/): each group, and so each finding, belongs to one capability. */
   findings: readonly FindingGroup[]

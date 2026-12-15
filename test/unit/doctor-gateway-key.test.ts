@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runDoctorChecks } from '../../src/diagnostics/engine'
-import { CAPABILITIES, capabilityStatus } from '../../src/capabilities'
+import { CAPABILITIES, capabilityStatus } from '../../src/convex/core/capabilities'
 import { MODEL_ID, NAMED_MODEL } from '../../src/convex/ai/model-id'
 import { chosenGateways, chosenRoutes, modelIdsIn, namedModels } from '../../src/named-models'
 

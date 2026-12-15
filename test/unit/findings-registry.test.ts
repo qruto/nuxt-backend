@@ -2,10 +2,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { BACKEND_ENV, CONTRACT_ENV_NAMES } from '../../src/env-registry'
+import { BACKEND_ENV, CONTRACT_ENV_NAMES } from '../../src/convex/core/env-registry'
 import { applyProductionPosture, deploymentEnvId, finding, FINDINGS, type FindingId } from '../../src/diagnostics/findings'
 import { schemaUrl } from '../../src/cli/contract'
-import { CAPABILITY_NAMES } from '../../src/capabilities'
+import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 import { doctorEnvelope } from '../../src/diagnostics/engine'
 import { schemaErrors } from '../helpers/json-schema'
 
@@ -27,7 +27,7 @@ function walk(dir: string): string[] {
 }
 
 /** The checks' sources: everything that can emit a finding, the registry itself left out. */
-const checks = walk('src').filter(path => !path.startsWith('src/diagnostics/findings/') && path !== 'src/env-registry.ts').map(read).join('\n')
+const checks = walk('src').filter(path => !path.startsWith('src/diagnostics/findings/') && path !== 'src/convex/core/env-registry.ts').map(read).join('\n')
 
 /** The backticked names between two markers of a page. */
 function namesBetween(text: string, from: string, to: string): Set<string> {
