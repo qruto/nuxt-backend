@@ -50,7 +50,7 @@ export interface AgentSkill {
 export const CORE_SKILL = {
   name: 'nuxt-backend',
   covers: 'the ground rules, install, the CLI and env, and where each task lives',
-  docs: ['/docs/start', '/docs/develop'],
+  docs: ['/docs/start', '/docs/test/sandboxes', '/docs/test/doctor', '/docs/test/analyze'],
   entrypoints: ['nuxt-backend', 'nuxt-backend/server', 'nuxt-backend/api', 'nuxt-backend/app', 'nuxt-backend/convex.config', 'nuxt-backend/_generated/component'],
   commands: ['init', 'add', 'dev', 'open'],
   // The `scaffold` group holds `agent-files`, which checks the coding-agent files this skill explains.
@@ -93,7 +93,7 @@ export const TASK_SKILLS = [
   {
     name: 'nuxt-backend-email',
     covers: 'transactional email, templates, delivery tracking, the dev inbox and notifications',
-    docs: ['/docs/build/email', '/docs/develop/dev-inbox'],
+    docs: ['/docs/build/email', '/docs/test/dev-inbox'],
     entrypoints: ['nuxt-backend/email'],
     composables: ['useEmailStatus', 'useSandboxInbox', 'useNotifications', 'useNotificationInbox', 'useEmailPreferences', 'useEmailLink', 'usePushSubscription', 'useInstallPrompt', 'useAnnouncements', 'useAdminAnnouncements', 'useContactForm', 'useAdminInbox'],
     components: ['NotificationInbox', 'ContactForm'],
@@ -130,7 +130,7 @@ export const TASK_SKILLS = [
   {
     name: 'nuxt-backend-ship',
     covers: 'provider setup, tests, deploying, production checks, monitoring, flags and kill switches, webhooks and rate limits',
-    docs: ['/docs/services', '/docs/develop/testing', '/docs/ship'],
+    docs: ['/docs/test', '/docs/ship', '/docs/operate'],
     entrypoints: ['nuxt-backend/http', 'nuxt-backend/flags', 'nuxt-backend/test', 'nuxt-backend/test-utils', 'nuxt-backend/eslint'],
     composables: ['useFlag', 'useAdminFlags', 'useReportForm', 'useReportAppeal', 'useLegalProcessors', 'useLegalStorage', 'useLegalDetail', 'useLegalVersion', 'useLegalContactPoints', 'useLegalModeration'],
     components: ['LegalProcessors', 'LegalStorage', 'LegalDetail', 'LegalVersion', 'LegalContactPoints', 'LegalModeration'],
@@ -141,7 +141,7 @@ export const TASK_SKILLS = [
   {
     name: 'nuxt-backend-upgrade',
     covers: 'moving an app to a new version, and every name a release renamed or removed',
-    docs: ['/docs/ship/releases'],
+    docs: ['/docs/operate/releases'],
     commands: ['upgrade'],
   },
 ] as const satisfies readonly AgentSkill[]

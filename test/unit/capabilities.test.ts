@@ -375,6 +375,6 @@ describe('the capabilities in the docs', () => {
     }
     const lights = CAPABILITY_STATES.map(state => CAPABILITY_STATE_MEANING[state].light)
     if (pinned('/docs/reference/cli')) expect(read(contentFile('/docs/reference/cli'))).toContain(`in ${lights.slice(0, -1).join(', ')} and ${lights.at(-1)} on a terminal`)
-    if (pinned('/docs/develop/devtools')) expect(read(contentFile('/docs/develop/devtools'))).toContain(CAPABILITY_STATES.map(state => `${CAPABILITY_STATE_MEANING[state].light} ${state}`).join(', '))
+    if (pinned('/docs/start/devtools')) expect(read(contentFile('/docs/start/devtools'))).toContain(CAPABILITY_STATES.map(state => `${CAPABILITY_STATE_MEANING[state].light} ${state}`).join(', '))
   })
 })

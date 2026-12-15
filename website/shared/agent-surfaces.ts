@@ -1,5 +1,5 @@
 import { CORE_SKILL, TASK_SKILLS } from '../../src/guidance/skills'
-import { DOCS_MCP_PAGE, DOCS_MCP_URL } from './docs-mcp'
+import { DOCS_MCP_URL } from './docs-mcp'
 import { BUILD_GROUPS, DOCS_TABS, REFERENCE_ROUTE } from './docs-routes'
 import { DOCS_VERSION } from './docs-version'
 import { markedDescription, PLANNED_RELEASE } from './planned'
@@ -173,7 +173,7 @@ export function llmsSections(pages: readonly AgentPage[], siteUrl: string): Llms
   return LLMS_SECTIONS.map(tab => ({
     title: tab.title,
     ...(llmsSectionOf(REFERENCE_ROUTE) === tab
-      ? { description: `The generated API reference, one page per import path, is a lookup rather than a page to read through: start at its [index](${siteUrl}/raw${REFERENCE_ROUTE}.md), or follow a page's API link.` }
+      ? { description: `The generated API reference, one page per import path and one for the composables, is a lookup rather than a page to read through: start at its [index](${siteUrl}/raw${REFERENCE_ROUTE}.md), or follow a page's API link.` }
       : {}),
     links: readable.filter(page => llmsSectionOf(page.route) === tab).map(page => ({
       title: page.title,
@@ -184,7 +184,7 @@ export function llmsSections(pages: readonly AgentPage[], siteUrl: string): Llms
 }
 
 /** The page that lists every surface below for people. */
-export const DOCS_FOR_AGENTS = '/docs/develop/agents/docs-for-agents'
+export const DOCS_FOR_AGENTS = '/docs/start/agents/docs-for-agents'
 
 /**
  * The site's own discovery links (`agentDiscovery.discovery.links`), beside
@@ -197,8 +197,7 @@ export const AGENT_LINKS = [
   { href: SURFACE_URL, rel: 'describedby', type: 'application/json', title: `Public surface: every public name of nuxt-backend ${DOCS_VERSION.line}, as JSON` },
   { href: RENAMES_URL, rel: 'version-history', type: 'application/json', title: 'Rename map: every name a release renamed, reshaped or removed, with its upgrade note' },
   { href: '/schemas/doctor.json', rel: 'describedby', type: 'application/schema+json', title: 'Doctor report schema: what `npx nuxt-backend doctor --json` prints' },
-  { href: DOCS_FOR_AGENTS, rel: 'help', type: 'text/html', title: 'Docs for agents: every machine-readable surface of this site' },
-  { href: DOCS_MCP_PAGE, rel: 'help', type: 'text/html', title: `Docs MCP: these docs as MCP tools at ${DOCS_MCP_URL}, read-only, with no sign-in` },
+  { href: DOCS_FOR_AGENTS, rel: 'help', type: 'text/html', title: `Docs for agents: every machine-readable surface of this site, and these docs as MCP tools at ${DOCS_MCP_URL}, read-only, with no sign-in` },
 ]
 
 /** The sitemap.md section key of a tab: the segment after `/docs`. */

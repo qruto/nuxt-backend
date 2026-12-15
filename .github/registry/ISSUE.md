@@ -6,7 +6,7 @@ https://github.com/nuxt/modules/issues/new?template=module_request.yml
 
 ### Description
 
-`nuxt-backend` is an all-in-one SaaS backend for Nuxt on Convex: one module, one Convex component,
+`nuxt-backend` is the backend for client apps on Nuxt and Convex: one module, one Convex component,
 scaffolded into the app by `npx nuxt-backend init`.
 
 What it ships, enabled out of the box: passwordless auth (email OTP + passkeys, no passwords, no

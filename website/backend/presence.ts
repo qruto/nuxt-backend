@@ -5,7 +5,7 @@ import { backend } from './backend'
 // A heartbeat lets people into a strip's room (the `presence` key of
 // backend.ts) but never takes them out, so the mutations that take access
 // away do: hiding a strip empties its room (the `admin` key), and a member
-// removed from a workspace leaves its strips' rooms (the `auth` key).
+// removed from a workspace leaves its strips' rooms (the `hooks` key).
 export const leaveWorkspace = internalMutation({
   args: { workspaceId: v.string(), userId: v.string() },
   handler: async (ctx, { workspaceId, userId }) => {

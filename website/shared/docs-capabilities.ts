@@ -31,12 +31,12 @@ export const DOCS_CAPABILITIES: readonly DocsCapability[] = [
   { id: 'notifications', title: 'Notifications', intro: 'What the app tells people in the app and by push, each kind opted into. Its pages are in the [Email & notifications](/docs/build/email) group.' },
   { id: 'ai', title: 'AI', intro: 'Metered model calls, generation jobs and chat, through the Convex AI Gateway ([AI](/docs/build/ai)).' },
   { id: 'protection', title: 'Protection', intro: 'Bot checks, rate limits and content safety: Vercel BotID on Vercel, a Cloudflare Turnstile challenge elsewhere ([Bot protection](/docs/build/auth/sign-in/bots)).' },
-  { id: 'monitoring', title: 'Monitoring', intro: 'Errors and uptime, on Sentry ([Monitor errors and uptime](/docs/ship/operate/monitoring)).' },
-  { id: 'flags', title: 'Flags', intro: 'Feature flags read inside your own functions ([Roll out features and pause services](/docs/ship/operate/flags)).' },
+  { id: 'monitoring', title: 'Monitoring', intro: 'Errors and uptime, on Sentry ([Monitor errors and uptime](/docs/operate/monitoring)).' },
+  { id: 'flags', title: 'Flags', intro: 'Feature flags read inside your own functions ([Roll out features and pause services](/docs/operate/flags)).' },
   { id: 'analytics', title: 'Analytics', intro: 'How the app is doing, in the admin console, from data that stays in your deployment and at the billing provider ([Measure growth](/docs/build/growth/measure)).' },
   { id: 'hosting', title: 'Hosting', intro: 'Shipping the app and its backend: Vercel first, any host that runs Nuxt otherwise ([Ship](/docs/ship)).' },
   { id: 'ui', title: 'UI', intro: 'Not a capability: the pages and components of every capability, restyled rather than rebuilt ([Pages and components](/docs/build/ui)).' },
-  { id: 'tools', title: 'Developer tools', intro: 'Not a capability: what you build with, from the first run to the upgrade ([Develop](/docs/develop)).' },
+  { id: 'tools', title: 'Developer tools', intro: 'Not a capability: what you build with, from the first run to the upgrade ([Start](/docs/start), [Test](/docs/test)).' },
 ]
 
 /** The values `capability:` takes. */

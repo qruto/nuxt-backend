@@ -7,11 +7,13 @@ import { applyProductionPosture, deploymentEnvId, finding, FINDINGS, type Findin
 import { schemaUrl } from '../../src/cli/contract'
 import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 import { doctorEnvelope } from '../../src/diagnostics/engine'
+import { RENAMES } from '../../src/guidance/renames'
+import before from '../fixtures/upgrade/0.6.0/surface.json'
 import { schemaErrors } from '../helpers/json-schema'
 
 // The findings registry against everything that names a finding: the checks
 // that emit them, the env registry, the production posture, the docs pages,
-// STABILITY.md's frozen list and the published JSON Schema. The Diagnostics
+// the ids the last release published and the JSON Schema. The Diagnostics
 // page is generated from it (test/docs/docs-lookups.test.ts).
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
@@ -89,26 +91,28 @@ describe('the findings registry', () => {
 
 describe('the findings in the docs', () => {
   it('escalates under --prod exactly what the production page lists', () => {
-    const listed = namesBetween(read('website/content/docs/05.ship/2.checklist.md'), 'These findings escalate', 'Everything else')
+    const listed = namesBetween(read('website/content/docs/06.ship/2.checklist.md'), 'These findings escalate', 'Everything else')
     expect([...listed].filter(name => (ids as string[]).includes(name)).sort()).toEqual(ids.filter(id => FINDINGS[id].prod === 'fail').sort())
   })
 
   // Every id's Diagnostics entry, where /d/<id> lands, is generated from
   // this registry: test/docs/docs-lookups.test.ts holds the page to it.
 
-  it('freezes every id under its capability in STABILITY.md, and nothing else', () => {
-    const stability = read('STABILITY.md')
-    const section = stability.slice(stability.indexOf('### 5. Diagnostics'), stability.indexOf('The environment variables the package reads'))
-    const frozen: Record<string, string> = {}
-    let capability = ''
-    for (const line of section.split('\n')) {
-      const group = line.match(/^- `([a-z]+)`:$/)
-      if (group) capability = group[1]!
-      const item = line.match(/^ {2}- `([a-z0-9-]+)`$/)
-      if (item) frozen[item[1]!] = capability
-    }
-    expect(frozen).toEqual(Object.fromEntries(ids.map(id => [id, FINDINGS[id].capability])))
-    expect(section).toContain(`The capabilities are \`${CAPABILITY_NAMES.join('`, `')}\``)
+  // STABILITY.md promises the ids: the surface 0.6.0 published is the frozen
+  // list, and its diff with the registry is what a release renamed or dropped.
+  it('keeps every id 0.6.0 published, in its capability, or says in the rename map where it went', () => {
+    const published: Record<string, string> = before.findings
+    const kept = Object.keys(published).filter(id => id in FINDINGS)
+    expect(kept.length).toBeGreaterThan(30)
+    expect(kept.filter(id => FINDINGS[id as FindingId].capability !== published[id])).toEqual([])
+    // Four went with what they checked: the app's own auth provider, and the three files `config.generated.ts` replaces.
+    const withTheirSubject = ['auth-provider', 'paths-file', 'brand-file', 'labels-file']
+    const renamed = new Set(RENAMES.map(entry => entry.from))
+    expect(Object.keys(published).filter(id => !kept.includes(id) && !renamed.has(id) && !withTheirSubject.includes(id))).toEqual([])
+  })
+
+  it('never drops a capability 0.6.0 published', () => {
+    expect(CAPABILITY_NAMES).toEqual(expect.arrayContaining(Object.keys(before.capabilities)))
   })
 })
 

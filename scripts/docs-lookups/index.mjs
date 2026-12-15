@@ -7,7 +7,8 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { appRoutesTable, backendEventsTable, billingEventsTable, componentFunctionsTable, componentTablesTable, browserStorageTable, dataInventoryTable, dataMapTable, deploymentRoutesTable, emailEventsTable, limitsTable, noPersonalDataTable, retentionTable, setupHelpersTable, subprocessorsTable } from './backend.mjs'
+import { appRoutesTable, backendEventsTable, billingEventsTable, componentFunctionsTable, componentTablesTable, browserStorageTable, dataInventoryTable, deploymentRoutesTable, emailEventsTable, limitsTable, noPersonalDataTable, retentionTable, subprocessorsTable } from './backend.mjs'
+import { billingProvidersTable } from './billing-providers.mjs'
 import { cheatSheet } from './cheat-sheet.mjs'
 import { commandPaths, contractLine, contractRegion, diagnostics, findingIdsSource, reportSchema } from './cli.mjs'
 import { contractTable, FAMILY_PAGES, familiesTable, familySections, familyTable, tokensTable } from './components.mjs'
@@ -18,7 +19,7 @@ import { FEATURE_MAP_FILE, featureMap } from './feature-map.mjs'
 import { HOME_FACTS_FILE, HOME_PAGE_FILE, homeFacts, homeWiring, WIRING_FILE } from './home.mjs'
 import { hooksSections } from './hooks.mjs'
 import { capabilitiesPage } from './capabilities.mjs'
-import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable, importTree, readmeComponents, readmeComposables } from './nuxt.mjs'
+import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable, importTree } from './nuxt.mjs'
 import { writeRegion } from './regions.mjs'
 import { RENAME_REGIONS, renamesTable, UPGRADE_PAGE_FILE } from './renames.mjs'
 import { sectionsOf } from './sections.mjs'
@@ -69,7 +70,9 @@ const ALL = [
   { file: `${REFERENCE}/06.nuxt/2.conventions.md`, region: 'conventions', source: 'the composables\' return types', render: conventionsTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'bindings', source: 'the composables\' return types', render: bindingsTable },
   // Auth
-  { file: 'website/content/docs/04.build/1.auth/3.access/4.step-up.md', region: 'sensitive-actions', source: 'src/convex/core/sensitive-actions.ts', render: sensitiveActionsTable },
+  { file: 'website/content/docs/04.build/1.auth/3.access/3.step-up.md', region: 'sensitive-actions', source: 'src/convex/core/sensitive-actions.ts', render: sensitiveActionsTable },
+  // Billing
+  { file: 'website/content/docs/04.build/2.billing/8.providers/index.md', region: 'provider-capabilities', source: 'src/convex/billing/providers/capabilities.ts', render: billingProvidersTable },
   // Components
   { file: `${COMPONENTS}/index.md`, region: 'contract', source: 'test/nuxt/component-contract.ts', render: contractTable },
   { file: `${COMPONENTS}/index.md`, region: 'families', source: 'src/nuxt/registry/', render: familyTable },
@@ -77,7 +80,6 @@ const ALL = [
   { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'tokens', source: 'src/runtime/core/components/tokens.css', render: tokensTable },
   { file: `${COMPONENTS}/5.theme-tokens.md`, region: 'families', source: 'test/nuxt/component-contract.ts', render: familiesTable },
   // Backend
-  { file: `${BACKEND}/index.md`, region: 'setup-helpers', source: 'package.json and src/templates.ts', render: setupHelpersTable },
   { file: `${BACKEND}/1.component.md`, region: 'component-functions', source: 'src/convex/components/backend/_generated/component.ts', render: componentFunctionsTable },
   { file: `${BACKEND}/1.component.md`, region: 'component-tables', source: 'src/convex/components/backend/schema/*.tables.ts', render: componentTablesTable },
   { file: `${BACKEND}/2.http-routes.md`, region: 'deployment-routes', source: 'src/convex/http.ts', render: deploymentRoutesTable },
@@ -86,33 +88,31 @@ const ALL = [
   { file: `${BACKEND}/3.events.md`, region: 'billing-events', source: 'src/convex/billing/events.ts', render: billingEventsTable },
   { file: `${BACKEND}/3.events.md`, region: 'email-events', source: 'src/convex/email/index.ts', render: emailEventsTable },
   { file: `${BACKEND}/5.errors.md`, region: 'error-codes', source: 'src/convex/core/errors.ts', render: errorCodes },
-  { file: `${BACKEND}/6.hooks.md`, region: 'hooks', source: 'the setup helpers\' option types', render: hooksSections },
+  { file: `${BACKEND}/6.hooks.md`, region: 'hooks', source: 'the option types', render: hooksSections },
   { file: `${BACKEND}/7.limits.md`, region: 'rate-limits', source: 'src/convex/core/rate-limit.ts', render: limitsTable },
   { file: `${BACKEND}/7.limits.md`, region: 'retention', source: 'the constants it names', render: retentionTable },
   // Ship
-  ...RENAME_REGIONS.map(([region, section]) => ({ file: UPGRADE_PAGE_FILE, region, source: 'src/guidance/renames/', render: () => renamesTable(section), next: true })),
-  { file: 'website/content/docs/05.ship/3.security/6.invariants.md', region: 'invariants', source: 'src/guidance/invariants.ts', render: invariantsTable, next: true },
-  { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventoryTable },
-  { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
-  { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'subprocessors', source: 'src/convex/auth/account/legal.ts', render: subprocessorsTable },
-  { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'data-map', source: 'src/convex/auth/account/data.ts and src/convex/auth/account/legal.ts', render: dataMapTable },
-  { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'browser-storage', source: 'src/convex/auth/account/legal.ts', render: browserStorageTable },
+  { file: 'website/content/docs/06.ship/3.security/1.guarantees.md', region: 'invariants', source: 'src/guidance/invariants.ts', render: invariantsTable, next: true },
+  { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventoryTable },
+  { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },
+  { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'subprocessors', source: 'src/convex/auth/account/legal.ts', render: subprocessorsTable },
+  { file: 'website/content/docs/06.ship/4.compliance/1.privacy.md', region: 'browser-storage', source: 'src/convex/auth/account/legal.ts', render: browserStorageTable },
   // CLI
   ...commandPaths().map(path => ({ file: `${CLI}/index.md`, region: contractRegion(path), source: 'src/cli/contract.ts', render: () => contractLine(path) })),
   { file: `${CLI}/1.diagnostics.md`, region: 'diagnostics', source: 'src/diagnostics/findings/', render: diagnostics },
   { file: `${CLI}/1.diagnostics.md`, region: 'doctor-report', source: 'website/public/schemas/doctor.json', render: reportSchema },
   { file: 'website/shared/docs-routes.ts', region: 'finding-ids', source: 'src/diagnostics/findings/index.ts', render: findingIdsSource },
   { file: 'website/shared/docs-routes.ts', region: 'generated-sections', source: 'scripts/docs-lookups/sections.mjs', render: () => generatedSectionsSource() },
+  // Operate
+  ...RENAME_REGIONS.map(([region, section]) => ({ file: UPGRADE_PAGE_FILE, region, source: 'src/guidance/renames/', render: () => renamesTable(section), next: true })),
   // Agents
-  { file: 'website/content/docs/03.develop/8.agents/1.skills.md', region: 'agent-skills', source: 'src/guidance/skills.ts', render: agentSkillsTable },
+  { file: 'website/content/docs/01.start/07.agents/index.md', region: 'agent-skills', source: 'src/guidance/skills.ts', render: agentSkillsTable },
   { file: DOCS_MCP_PAGE_FILE, region: 'docs-mcp-tools', source: 'website/shared/docs-mcp.ts', render: docsMcpToolsTable },
   { file: DOCS_MCP_LOOKUPS_FILE, source: 'the registries', render: docsMcpLookups },
-  // The homepage, every tab landing, and the README
+  // The homepage, and every tab landing
   { file: HOME_FACTS_FILE, source: 'the registries', render: homeFacts },
   { file: HOME_PAGE_FILE, region: 'wiring', source: WIRING_FILE, render: homeWiring },
   { file: WHAT_YOU_GET_FILE, source: 'scripts/docs-lookups/areas.mjs', render: whatYouGet },
-  { file: 'README.md', region: 'readme-composables', source: 'src/nuxt/registry/', render: readmeComposables },
-  { file: 'README.md', region: 'readme-components', source: 'src/nuxt/registry/', render: readmeComponents },
 ]
 
 /**

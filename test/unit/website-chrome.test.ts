@@ -78,8 +78,8 @@ describe('Experimental badges', () => {
   it('sit where the surface starts: a whole tab, a whole group, or one page', () => {
     const [ai, agents, email] = hoistBadges([
       { title: 'AI', path: '/docs/build/ai', children: [page('/docs/build/ai', true), page('/docs/build/ai/streaming', true)] },
-      { title: 'Agents', path: '/docs/develop/agents', children: [page('/docs/develop/agents'), { title: 'MCP', path: '/docs/develop/agents/mcp', children: [page('/docs/develop/agents/mcp', true), page('/docs/agents/mcp/tools', true)] }] },
-      { title: 'Email', path: '/docs/build/email', children: [page('/docs/build/email'), page('/docs/develop/dev-inbox', true)] },
+      { title: 'Agents', path: '/docs/start/agents', children: [page('/docs/start/agents'), { title: 'MCP', path: '/docs/start/agents/mcp', children: [page('/docs/start/agents/mcp', true), page('/docs/agents/mcp/tools', true)] }] },
+      { title: 'Email', path: '/docs/build/email', children: [page('/docs/build/email'), page('/docs/test/dev-inbox', true)] },
     ])
     expect(ai!.badge).toEqual(EXPERIMENTAL_BADGE)
     expect(ai!.children!.some(child => child.badge)).toBe(false)

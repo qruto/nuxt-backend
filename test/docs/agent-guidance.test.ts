@@ -86,11 +86,11 @@ describe('the skills registry', () => {
   })
 
   it('gives a page to the skill with the longest prefix of its route', () => {
-    expect(skillOf('/docs/ship/releases/upgrade')?.name).toBe('nuxt-backend-upgrade')
+    expect(skillOf('/docs/operate/releases/upgrade')?.name).toBe('nuxt-backend-upgrade')
     expect(skillOf('/docs/ship/deploy')?.name).toBe('nuxt-backend-ship')
-    expect(skillOf('/docs/develop/agents')?.name).toBe('nuxt-backend')
-    expect(skillOf('/docs/develop/agents/mcp')?.name).toBe('nuxt-backend')
-    expect(skillOf('/docs/develop/testing/e2e')?.name).toBe('nuxt-backend-ship')
+    expect(skillOf('/docs/start/agents')?.name).toBe('nuxt-backend')
+    expect(skillOf('/docs/start/agents/mcp')?.name).toBe('nuxt-backend')
+    expect(skillOf('/docs/test/e2e')?.name).toBe('nuxt-backend-ship')
     expect(skillOf('/docs/build/growth/offers')?.name).toBe('nuxt-backend-growth')
     expect(skillOf('/docs/shipping')).toBeUndefined()
   })
@@ -130,7 +130,7 @@ describe('the rename map', () => {
   // "Before 0.2.0"): the headings under those only keep the anchors an
   // earlier release links (test/docs/docs-structure.test.ts), and their names
   // are in the rename map as that release published it, 0.6.0's and 0.2.1's.
-  const whole = read(contentFile('/docs/ship/releases/upgrade'))
+  const whole = read(contentFile('/docs/operate/releases/upgrade'))
   const archives = whole.search(/^## Before \d/m)
   const page = archives === -1 ? whole : whole.slice(0, archives)
   const sections = new Map(page.split(/^## /m).slice(1).map(chunk => [chunk.slice(0, chunk.indexOf('\n')), chunk]))

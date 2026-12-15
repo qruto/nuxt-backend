@@ -146,8 +146,6 @@
     // `pnpm exec attw`) rather than imported, so no static reference exists.
     "publint",
     "@arethetypeswrong/cli",
-    "typedoc-plugin-frontmatter", // both listed as plain strings in typedoc.json "plugin"
-    "typedoc-plugin-markdown",
     "@convex-dev/bundle-analyzer", // `nuxt-backend analyze` runs its entry file as a child process, resolved by name in src/analyze/convex.ts
     "playwright-core", // the e2e project's browser, which `scripts/check-website-browser.mjs` opens the built site with in CI
     "@iconify-json/carbon", // the DevTools panel's icons; UnoCSS loads the set by name at build time

@@ -129,7 +129,7 @@ What moving comics.my to 0.3 turned up. A job charged by what it made keeps its 
 
 ### Upgrading from 0.3
 
-Each change, with the edit to make, is on the [Upgrade page](https://nuxt-backend.dev/docs/ship/releases/upgrade). In short:
+Each change, with the edit to make, is on the [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade). In short:
 
 - **`doctor --fix` asks before it syncs email.** At a terminal it asks; in CI it syncs only with `--yes`.
 - **A deploy runs the package's migrations.** `npx nuxt-backend deploy` and `deploy --build` run the data migrations and the workpool's backfill after a production push. A migration that fails fails the deploy.
@@ -241,7 +241,7 @@ The work comics.my, the first app built on 0.2, had to do itself moves into the 
 
 ### Upgrading from 0.2
 
-Each change, with the edit to make, is on the [Upgrade page](https://nuxt-backend.dev/docs/ship/releases/upgrade). In short:
+Each change, with the edit to make, is on the [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade). In short:
 
 - **Better Auth 1.7.** The package runs `better-auth` 1.7 (`>=1.7.16`), `@convex-dev/better-auth` 0.13 and `nuxt-convex-module` 0.14. A Better Auth plugin you add through `authOptions` must support 1.7, and `getIp` from `better-auth/api` is now `getIP`.
 - **Deploy the backend, then upgrade.** The `backend` component gains tables and fields. Start `npx nuxt-backend dev` once, then run `npx nuxt-backend upgrade`; in production, run `npx nuxt-backend upgrade --prod --yes` after the deploy. It also runs the workpool's backfill in every pool.
@@ -556,7 +556,7 @@ terminal), and nothing is simulated.
 ### Coming from a preview of `main`
 
 `npx nuxt-backend upgrade` repairs the scaffold and migrates data; it rewrites none of your code.
-The [Upgrade page](https://nuxt-backend.dev/docs/ship/releases/upgrade) lists every rename between
+The [Upgrade page](https://nuxt-backend.dev/docs/operate/releases/upgrade) lists every rename between
 the previews with the edit to make. Its preview sections leave the page with the next release.
 
 ### Behaviour changes in testing

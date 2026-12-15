@@ -1,6 +1,6 @@
 ---
 name: nuxt-backend-auth
-description: Sign-in, sessions and access control in a Nuxt app on nuxt-backend. Passwordless sign-in with email codes and passkeys, the packaged sign-in, profile and security pages, protecting pages, the current user, roles, user-scoped Convex functions (authed, org, admin, withRole, withFeature), Nitro routes that call Convex as the user, workspaces with members and invitations, the admin console and impersonation, the activity trail (audit log), and bot protection (BotID, Turnstile, verifyHuman). Use when adding or changing sign-in or sign-out, guarding a page, component or function, reading the user or the active workspace, building workspace, member and invitation flows, administering accounts, recording or showing activity, or keeping bots off sign-in and public forms. Read the nuxt-backend core skill first.
+description: Sign-in, sessions and access control in a Nuxt app on nuxt-backend. Passwordless sign-in with email codes and passkeys, the packaged sign-in, profile and security pages, protecting pages, the current user, roles, guarded Convex functions (the user, member and admin builders), Nitro routes that call Convex as the user, workspaces with members and invitations, the admin console and impersonation, the activity trail (audit log), and bot protection (BotID, Turnstile, verifyHuman). Use when adding or changing sign-in or sign-out, guarding a page, component or function, reading the user or the active workspace, building workspace, member and invitation flows, administering accounts, recording or showing activity, or keeping bots off sign-in and public forms. Read the nuxt-backend core skill first.
 ---
 
 # nuxt-backend: auth and workspaces
@@ -12,24 +12,27 @@ holds the rules every change follows; this one covers who the caller is and what
 
 ## Sign-in and pages
 
-- `useAuth()` only reads the session (`user`, `role`, `hasRole()`, `isSignedIn`, `isAuthenticated` for
-  signed-in reads, `impersonating`)
-  and signs out; `<AuthForm>` signs in with passkeys and email codes. `definePageMeta({ auth: true })`
+- `useAuth()` only reads the session (`user`, `isAdmin`, `role`, `hasRole()`, `isSignedIn`,
+  `isAuthenticated` for signed-in reads, `impersonating`) and signs out; `<AuthForm>` signs in with passkeys and email codes. `definePageMeta({ auth: true })`
   protects a page: the one page guard, no named middleware.
-- `definePageMeta({ auth: { role: 'admin' } })` opens a page only to a role (also `workspace: true`
-  or a workspace role like `['owner', 'admin']`, and `feature: 'key'`, every one must pass;
-  `hidden: true` answers 404 instead). A signed-in person who fails gets a fatal 403 with
+- `definePageMeta({ auth: { role: 'editor' } })` opens a page only to an app-wide role of yours
+  (also `workspace: true` or a workspace role like `['owner', 'admin']`, and `feature: 'key'`;
+  every one must pass; `hidden: true` answers 404 instead). A page for administrators is
+  `auth: { admin: true, hidden: true }`, and a component asks `useAuth().isAdmin`: both follow
+  the `admin` key's `adminRoles` and `adminUserIds`, as `/admin` does, which a check for the
+  role `admin` misses. A signed-in person who fails gets a fatal 403 with
   `data.reason` (`role`, `workspace`, `feature`, `banned`), which the module's error page shows with `<AccessDenied>`; an app's own
   `error.vue` renders `<AccessDenied :error="error" />` for it. A key that is no rule refuses the
-  page. The guard is for the screen; the functions the page calls must still check on the server.
-- The module mounts `/login`, `/pricing`, `/settings`, `/profile`, `/security`,
-  `/accept-invitation` and `/admin` (the `admin` role only; it is hidden, so anyone else, signed in or not,
-  gets a 404), every one of them always. Private pages carry a `noindex` robots meta tag. A path under
-  `backend.pages` in `nuxt.config` moves a page (`pages: { pricing: '/plans' }`); an app page at a
-  page's path replaces it. A page key takes a path only: `true` or `false` stops the build.
+  page. All of these only decide what is shown: the builder of the function the page calls
+  (`user`, `member`, `admin`) is what protects the data.
+- The module mounts every page: `/login`, `/pricing`, `/settings`, `/profile`, `/security`,
+  `/accept-invitation`, `/admin` (administrators only; anyone else, signed in or not, gets a
+  404) and the rest of https://nuxt-backend.dev/docs/build/ui/pages. Under `backend.pages` in
+  `nuxt.config`, a path moves a page (`pages: { pricing: '/plans' }`) and `false` turns it off.
+  An app page at a page's path replaces it. Private pages carry a `noindex` robots meta tag.
 - A tool of your own for the admin console is a page under `app/pages/admin/` with
-  `definePageMeta({ auth: { role: 'admin', hidden: true }, adminTab: { label, icon, order } })`: it
-  becomes a tab at its own address, and its functions use the `admin` tier
+  `definePageMeta({ auth: { admin: true, hidden: true }, adminTab: { label, icon, order } })`: it
+  becomes a tab at its own address. Build every function it calls with `admin`
   (https://nuxt-backend.dev/docs/build/auth/admin/custom-tabs).
 - After sign-in, `/login` returns to `?redirect=` when it names a page of this site, else to
   `backend.redirects.afterSignIn` (`/`); on a page of your own, use
@@ -38,17 +41,15 @@ holds the rules every change follows; this one covers who the caller is and what
   `backend:session-ended` hook can change `to` or call `preventDefault()`.
 - `<AuthForm>` offers saved passkeys in the email field's autofill and marks the way this
   browser last signed in "Last used". A page of your own gets both from
-  `useLoginFlow({ autofill: true, preferLastMethod: true })` and its `lastMethod`, and its email
-  field must keep `autocomplete="username webauthn"`. `useAuth().lastSignInMethod` (`'passkey'`
-  or `'email-otp'`) reads Better Auth's `lastLoginMethod` cookie, in the server render too:
+  `useLoginFlow({ autofill: true, preferLastMethod: true })` and its `lastMethod` (`'passkey'` or
+  `'email-otp'`), and its email field must keep `autocomplete="username webauthn"`:
   https://nuxt-backend.dev/docs/build/auth/sign-in#passkey-autofill.
 - Custom sign-in page: https://nuxt-backend.dev/docs/build/auth/sign-in/custom-page.
 
 ## Composables
 
-- `useAuth`, `useWorkspace` and `usePasskeys` actions resolve with their
-  data (`signInWithOtp` with the user, `create` with the workspace) and reject on a refusal,
-  keeping it in `error` as `{ code, data, message }`. Never wrap one in `unwrapAuth()`: that is
+- `useWorkspace` and `usePasskeys` actions resolve with their data (`create` with the workspace)
+  and reject on a refusal, keeping it in `error` as `{ code, data, message }`. Never wrap one in `unwrapAuth()`: that is
   for a raw `client.…` call only.
 - `useLoginFlow` and `useEmailChange` are step machines that never reject: read `isPending`,
   `error` and `retryAfter`.
@@ -68,9 +69,17 @@ holds the rules every change follows; this one covers who the caller is and what
 
 - `user.query(...)` gets `ctx.user`;
 - `member.mutation(...)` adds `ctx.workspace`; `roles: ['owner']` narrows it to workspace roles;
-- `admin.*` requires the app-wide admin role, in person;
+- `admin.*` requires an administrator, in person, and its mutations and actions a recent sign-in;
 - beside `args`: `feature: 'reports'` (a plan's feature, `feature_required` otherwise),
-  `sensitive: true` (refuses an administrator's visit), `recentSignIn` and `limit`.
+  `sensitive: true` (refuses an administrator's visit), `recentSignIn: true` and `limit`.
+
+A function that needs a recent sign-in is called through
+`useReauthentication().withReauthentication(() => …)`. `<AppShell>` includes the dialog that asks;
+a page outside it renders `<ReauthenticateDialog />` once itself:
+https://nuxt-backend.dev/docs/build/auth/access/step-up.
+
+In a function, `ctx.user.id` and `ctx.workspace.id` come from the session. Never take either as an
+argument, and check that a row belongs to `ctx.workspace.id` before you return or change it.
 
 In Nitro, `backendAuth(event)` runs Convex calls as the signed-in user.
 
@@ -111,59 +120,58 @@ exact paths only.
 ## Admin console and impersonation
 
 - `/admin` is the console: accounts (`<AdminUsers>`: search, ban, role, sign devices out,
-  impersonate), workspaces read-only (`<AdminWorkspaces>`), all activity and each capability's health.
-  `useAdminDirectory({ search, userId, list: 'workspaces' })` is its data; its reads
-  answer `null` to anyone who is not an administrator now (the `admin` key's `adminRoles` and
-  `adminUserIds`), which the composable holds as `forbidden` in `error`.
+  impersonate), workspaces read-only (`<AdminWorkspaces>`), all activity, and what is connected.
+  `useAdminDirectory({ search, userId, list: 'workspaces' })` is its data, read from
+  `api.backend.listAdminUsers`, `getAdminUser`, `listAdminWorkspaces` and `getAdminWorkspace`. They refuse
+  (`forbidden`) anyone who is not an administrator now; the composable keeps that in `error`.
+- `defineBackend({ admin: { adminRoles, adminUserIds } })` names the administrators, the role
+  `admin` by default: everyone named opens `/admin` and passes the `admin` builder.
 - Role, ban and impersonation take a recent sign-in: wrap them in
   `useReauthentication().withReauthentication`. After `impersonate()`, reload the app.
 - An administrator acts inside a workspace only by impersonating a member. A visit lasts thirty
   minutes at most, never of an administrator (reason `admin_target`; `invalid_input` on `userId`
   in `useAdminDirectory().error`), and refuses
-  anything sensitive. `useAuth().impersonating` says so; put `<BackendNotices />` in the
-  layout, and `useAdminDirectory().stopImpersonating()` ends a visit. Refuse visits in your functions with `sensitive: true`.
+  anything sensitive. `useAuth().impersonating` says so. `<AppShell>` shows the visit's notice; a layout of
+  your own adds `<BackendNotices />`, and `useAdminDirectory().stopImpersonating()` ends a visit. Refuse visits in your functions with `sensitive: true`.
 - The first admin: `npx nuxt-backend doctor --fix` asks for the address (`admin-bootstrap`):
   https://nuxt-backend.dev/docs/build/auth/admin.
 
 ## Activity trail
 
 - Sign-ins and sign-outs, passkeys, email and session changes, workspace invitations, joins,
-  departures, removals and role changes, and administrator impersonations and role changes are recorded
+  removals and role changes, and administrator impersonations and role changes are recorded
   already, kept 365 days. `<AuditLog scope="mine">` (also `workspace` for its owners
   and admins, `all` for administrators) and `useAuditLog({ scope })` read them; `/security` and
   `/settings` show them. A scope the caller may not read renders nothing, never an error on the
   page; `useAuditLog` holds `forbidden` in `error`.
-- Record your own from a mutation or action with `backend.events.recordBackendEvent(ctx,
-  { type: 'app.project_archived', entityId, targetId })`: a type under `app.`,
+- Record your own from a mutation or action with `backend.events.recordBackendEvent(ctx, {
+  type: 'app.project_archived', entityId, targetId })`: a type under `app.`,
   ids and flat values only, never an address in `data`. The actor comes from the caller's token.
-- The `event:recorded` hook, `defineBackend({ hooks: { 'event:recorded': async (ctx, event) => … } })`,
-  hears every event once it is recorded, in an action of its own: https://nuxt-backend.dev/docs/build/auth/admin/audit-log.
+- The `'event:recorded'` hook of `defineBackend({ hooks })` hears every event, the package's too, in
+  an action, once it is recorded and without a retry: https://nuxt-backend.dev/docs/build/auth/admin/audit-log.
 
 ## Tasks
 
 <!-- generated:tasks -->
-- [Build a custom sign-in page](https://nuxt-backend.dev/docs/build/auth/sign-in/custom-page): Replace /login with a page of your own: restyle `<AuthForm>` through its slots, or drive useLoginFlow with your own markup, and keep ?redirect=, passkey autofill and every step working. Reach for `useLoginFlow()`.
-- [Hook into sign-in and sign-up](https://nuxt-backend.dev/docs/build/auth/sign-in/hooks): Decide who may sign in with canSignIn, run your own code when an account is created or deleted, and add Better Auth hooks of your own that compose with the package's. Reach for `nuxt-backend/auth`.
-- [Stop bots](https://nuxt-backend.dev/docs/build/auth/sign-in/bots): Check that a person, not a script, asks for a sign-in code or creates an account: Vercel BotID on Vercel, a Turnstile challenge elsewhere, and verifyHuman for your own calls. Reach for `useHumanCheck()`.
-- [Sign users in](https://nuxt-backend.dev/docs/build/auth/sign-in): Sign people in with a sign-in code or a passkey: useLoginFlow drives every step, `<AuthForm>` renders it at /login, codes work only in the browser that asked, a passkey is offered after the first code, and passkey-only accounts recover with a code of their own. Reach for `useLoginFlow()`.
-- [Protect pages and routes](https://nuxt-backend.dev/docs/build/auth/access/pages): Open a page only to the right people with definePageMeta({ auth }): signed in, an app-wide role, a workspace, a plan feature. Anyone else gets a 403 that shows `<AccessDenied>`, or a 404 for a hidden page. Also: when a session ends, and server routes.
-- [Protect backend functions](https://nuxt-backend.dev/docs/build/auth/access/functions): Declare each Convex function with the builder for who may call it: a signed-in person, a workspace member, or an administrator, and beside its args the workspace roles, plan feature, recent sign-in and rate limit it takes. Reach for `verifyHuman()` from `nuxt-backend/server`.
-- [Give people roles](https://nuxt-backend.dev/docs/build/auth/access/roles): Two kinds of role decide what a person may do: an app-wide role (user, admin or one of yours) and a built-in role in each workspace (owner, admin, member). How to give each, and how pages and functions check them.
-- [Require a recent sign-in](https://nuxt-backend.dev/docs/build/auth/access/step-up): Ask the person to confirm it's them before a sensitive action: which actions ask, the dialog that asks, and recentSignIn on your own functions. Reach for `useReauthentication()`.
-- [Let users edit their profile](https://nuxt-backend.dev/docs/build/auth/accounts/profile): Let a signed-in person change their display name and avatar, pick the language their emails are written in, and move their account to a new email address with a code from each address. Reach for `useEmailChange()`.
-- [Manage passkeys and sessions](https://nuxt-backend.dev/docs/build/auth/accounts/security): Let a signed-in person add and remove passkeys, turn sign-in codes off for a passkey-only account, see and sign out their devices, read their account's recent activity, and reach its export and deletion, all on /security. Reach for `useSessions()`.
-- [Export and delete an account](https://nuxt-backend.dev/docs/build/auth/accounts/data): Give a person one export of everything the app keeps of them, files included, and delete their account after a grace period they can cancel, erasing it everywhere: the backend's tables, the billing customer, the email contact and your own tables. Reach for `nuxt-backend/auth`.
-- [Record consents](https://nuxt-backend.dev/docs/build/auth/accounts/consents): Keep a versioned record of what each person agreed to: your terms, your privacy policy and opt-ins of your own, asked again after a change. Ask before any optional storage with the consent manager, and refuse sign-ups under a minimum age.
-- [Alert people to new sign-ins](https://nuxt-backend.dev/docs/build/auth/accounts/alerts): Tell a person when their account signs in from a device it has not used before, in the app and by email, with a link to sign that device out from /security.
-- [Invite people to a workspace](https://nuxt-backend.dev/docs/build/auth/workspaces/invitations): The invitation flow end to end: an owner or admin invites by email, the invitee signs in and accepts on /accept-invitation, and the inviter can cancel. The email, the link, the page and their limits. Reach for `<AcceptInvitation>`.
-- [Manage members](https://nuxt-backend.dev/docs/build/auth/workspaces/members): List a workspace's members, change their built-in role and remove them from your own team page: who may do what, what a removal does at once, and the owner a workspace always keeps. Reach for `useWorkspace()`.
-- [Create and switch workspaces](https://nuxt-backend.dev/docs/build/auth/workspaces): Workspaces are how people share an app: a personal workspace for everyone, more on demand, the active one carried on the session, one composable for the list, the switch and the members, `<WorkspaceSettings>` on /settings and the workspace function tier. Reach for `useWorkspace()`.
-- [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): The activity trail: what the package records, who reads which part of it, events of your own with recordBackendEvent, the event:recorded hook, a year of retention and erasure. Reach for `nuxt-backend/events`.
-- [Add your own admin tabs](https://nuxt-backend.dev/docs/build/auth/admin/custom-tabs): Put the tools your team runs the app with inside the admin console: a page under app/pages/admin/ becomes a tab beside the built-in ones, guarded like the console, hidden from everyone else, and backed by admin-tier functions.
-- [Run the admin console](https://nuxt-backend.dev/docs/build/auth/admin): Make the first administrator, then run /admin: every account and workspace, bans, roles, signed-out devices and impersonation, the activity trail, flags and system health, with useAdminDirectory, `<AdminUsers>`, setupAdmin and tabs of your own. Reach for `nuxt-backend/auth`.
-- [Run a waitlist](https://nuxt-backend.dev/docs/build/growth/launch/waitlist): A verified waitlist for early access: joins proven by an email code, a public position with a referral boost, launch news only for those who opted in, admission in waves from the admin console, and a launch that opens the doors.
-- [Hand out invite codes and access links](https://nuxt-backend.dev/docs/build/growth/launch/invites): While your app is in early access or invite only, administrators admit people from the console's Access tab: invite codes to share, access links for a whole cohort, invitations by address with no email unless asked, and useInvite to redeem them.
-- [Launch in phases](https://nuxt-backend.dev/docs/build/growth/launch): Open your app in three phases, early access with a waitlist, then invite only, then public: setupAccess, the tickets that admit a new address, useAccessPhase on your pages, and a phase you change from the admin console with no deploy.
+- [Set up auth](https://nuxt-backend.dev/docs/build/auth/setup): The auth key of defineBackend: decide who may sign in, run your code when an account is created or deleted, change session and invitation lengths, add Better Auth hooks, and move the auth route. Reach for `nuxt-backend/auth`.
+- [Build a custom sign-in page](https://nuxt-backend.dev/docs/build/auth/sign-in/custom-page): Replace /login with a page of your own: restyle `<AuthForm>` through its slots, swap one part, or write all the markup on useLoginFlow, and keep redirects, passkey autofill and every step working. Reach for `useLoginFlow()`.
+- [Stop bots](https://nuxt-backend.dev/docs/build/auth/sign-in/bots): Check that a person, not a script, asks for a sign-in code: Vercel BotID on Vercel, a Cloudflare Turnstile challenge on any other host, and the same check for your own public forms. Reach for `useHumanCheck()`.
+- [Sign users in](https://nuxt-backend.dev/docs/build/auth/sign-in): Sign people in with an email code or a passkey: the ready-made /login page, useLoginFlow for a page of your own, useAuth for the session, passkey autofill, passkey-only accounts and account recovery. Reach for `useLoginFlow()`.
+- [Protect pages and routes](https://nuxt-backend.dev/docs/build/auth/access/pages): Open a page only to the right people with definePageMeta({ auth }): signed in, an app-wide role, a workspace role or a plan feature. Also the 403 page, hidden pages, sessions that end while a page is open, and server routes.
+- [Protect backend functions](https://nuxt-backend.dev/docs/build/auth/access/functions): Build each Convex function with user, member or admin, so callers are checked before your code runs, and add workspace roles, a plan feature, a recent sign-in or a rate limit beside its args. Reach for `verifyHuman()` from `nuxt-backend/server`.
+- [Require a recent sign-in](https://nuxt-backend.dev/docs/build/auth/access/step-up): Ask the person to confirm it's them before a sensitive action: recentSignIn on your own functions, the dialog that asks, and the full list of actions that ask already. Reach for `useReauthentication()`.
+- [Control access](https://nuxt-backend.dev/docs/build/auth/access): Who may open a page or call a backend function: how page rules and function builders work together, app-wide roles, workspace roles, how to make an administrator, and where to check each role.
+- [Manage passkeys and sessions](https://nuxt-backend.dev/docs/build/auth/accounts/security): The /security page: passkeys, signed-in devices, alerts about new devices, an authenticator app, passkey-only accounts and recent activity, with a composable behind each section for a page of your own. Reach for `useSessions()`.
+- [Export and delete an account](https://nuxt-backend.dev/docs/build/auth/accounts/data): Give people a file of everything the app keeps about them, and let them delete their account after a grace period they can cancel. Add your own tables, so both cover them too. Reach for `nuxt-backend/auth`.
+- [Record consents](https://nuxt-backend.dev/docs/build/auth/accounts/consents): Keep a record of who agreed to which version of your terms, ask again when they change, add opt-ins of your own, ask before optional cookies and storage, and refuse sign-ups under a minimum age.
+- [Accounts](https://nuxt-backend.dev/docs/build/auth/accounts): What people manage about their own account: the /profile and /security pages, their name, avatar, language and email choices, and moving an account to a new email address with a code from each mailbox. Reach for `useEmailChange()`.
+- [Share work in workspaces](https://nuxt-backend.dev/docs/build/auth/workspaces): Workspaces let people share an app: everyone starts with a personal one, can create more, switch between them, invite people by email, change members' roles, and pay for a plan together. Reach for `useWorkspace()`.
+- [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): The activity trail keeps a year of what happened in your app: sign-ins, passkeys, members, roles and administrators' visits. Show people their part of it, add events of your own, and react to any event in your code. Reach for `nuxt-backend/events`.
+- [Add your own admin tabs](https://nuxt-backend.dev/docs/build/auth/admin/custom-tabs): Put your team's own tools in the admin console: a page under app/pages/admin/ becomes a tab beside the built-in ones, hidden from everyone but administrators, with functions that check the role again.
+- [Run the admin console](https://nuxt-backend.dev/docs/build/auth/admin): Make yourself an administrator, then use /admin: find accounts, change roles, ban spammers, visit an account to help someone, and see activity, reports, billing and system health in one place. Reach for `nuxt-backend/auth`.
+- [Run a waitlist](https://nuxt-backend.dev/docs/build/growth/launch/waitlist): Collect people who want in before you open. Everyone proves their address with a code, sees their place, and moves up when friends join. You let them in wave by wave.
+- [Hand out invites](https://nuxt-backend.dev/docs/build/growth/launch/invites): Let people in before you open to everyone: a code to read out, a link to post, an invitation by address, or a link each member can share with a few friends.
+- [Launch in phases](https://nuxt-backend.dev/docs/build/growth/launch): Open your app step by step: a waitlist while you build, invitations while you test with real people, then open doors. You move between them in the admin console, without a deploy.
 <!-- /generated:tasks -->
 
 ## The API

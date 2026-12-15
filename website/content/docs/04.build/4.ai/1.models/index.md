@@ -1,0 +1,167 @@
+---
+title: Choose a model
+description: "Call a model from any provider by its name, charge for what each call cost, and set limits: per workspace, per day, and for the whole app."
+kind: how-to
+capability: ai
+status: experimental
+playground: /playground/strips
+api: /docs/reference/api/ai
+source: src/convex/ai/models.ts
+navigation:
+  title: Models
+  icon: i-lucide-boxes
+---
+
+You name a model as `provider/model`, such as `openai/gpt-5-mini` or `anthropic/claude-sonnet-4.5`. The same code works for all of them, so you can switch by changing the name.
+
+## Name a model
+
+Set a default for the app, and another one where you need it:
+
+```ts [backend/backend.ts]
+export const backend = defineBackend({
+  ...config,
+  billing: { catalog, products },
+  ai: { model: 'openai/gpt-5-mini' },
+})
+```
+
+```ts [backend/ideas.ts]
+import { generateText } from 'ai'
+import { v } from 'convex/values'
+import { backend } from './backend'
+
+export const summarize = backend.ai.meteredAction({
+  meter: 'credits',
+  cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 },
+  model: 'anthropic/claude-sonnet-4.5',
+  args: { text: v.string() },
+  returns: v.string(),
+  handler: async (ctx, { text }) => {
+    const { text: summary } = await generateText({ model: ctx.model(), prompt: `Summarize: ${text}` })
+    return summary
+  },
+})
+```
+
+`ctx.model()` gives you a model for the [AI SDK](https://ai-sdk.dev), so all of its functions work: tools, structured output, several steps. `ctx.model('google/gemini-2.5-flash')` calls another one in the same run.
+
+You can also pass a model from any AI SDK provider package, with your own key. Such a model doesn't say what it cost, so [price it by tokens](/docs/build/ai/metered-actions#token-pricing).
+
+A name that isn't `provider/model` stops your deploy. A model that can't be reached is refused before anything is charged. Convex lists [the models it serves](https://docs.convex.dev/ai-gateway/models).
+
+[AI gateway](/docs/build/ai/models/gateway) explains how a call reaches the provider, who sends you the bill, and what to set up.
+
+## Charge what a call cost
+
+Prices per call differ, so you can charge what the model really cost, with your margin:
+
+```ts
+cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 }
+```
+
+| Key | What it does |
+|---|---|
+| `estimate` | Credits reserved before the run, and the most it can cost. Set it high: the rest goes back. |
+| `creditsPerUsd` | Your price: how many credits for one dollar of model cost. |
+| `round`, `minimum` | Whole credits, and the least a run costs. |
+| `prices` | [Token prices](/docs/build/ai/metered-actions#token-pricing) for models that don't report their cost. |
+
+If a call doesn't say what it cost and has no price, the whole estimate is charged, so a call is never free by accident. If every model call in a run fails, everything goes back to the person. You still pay the provider for the tokens it used.
+
+This needs a meter that counts amounts, which is what `meters: { credits: {} }` in your catalog gives you.
+
+## Budgets and costs
+
+Credits already limit what a workspace spends. These limits protect you as well:
+
+| Limit | Set it with | When it is reached |
+|---|---|---|
+| Calls per workspace | [`limits: { ai }`](#limit-calls) | `rate_limited` |
+| Credits per workspace and day | [`ai: { budget }`](#cap-spend-per-window) | `rate_limited` |
+| Dollars per day, for the whole app | [`ai: { spendLimit }`](#cap-the-daily-spend) | All AI pauses until midnight UTC |
+| Dollars at the gateway | [Its own settings](/docs/build/ai/models/gateway#cap-what-the-gateway-spends) | The gateway refuses calls |
+
+### Limit calls
+
+Each workspace may make 30 AI calls a minute, with a burst of 10. Change that, or add a limit of your own and name it in an action's `limit`:
+
+```ts [backend/backend.ts]
+limits: {
+  ai: { kind: 'token bucket', rate: 60, period: 60_000 },
+  imageGen: { kind: 'fixed window', rate: 5, period: 60_000 },
+},
+```
+
+### Cap spend per window
+
+```ts [backend/backend.ts]
+import { DAY, defineBackend } from 'nuxt-backend/server'
+
+export const backend = defineBackend({
+  ...config,
+  billing: { catalog, products },
+  ai: {
+    budget: { units: 500, period: DAY },
+    spendLimit: { usdPerDay: 20 },
+    credits: { lowBalanceThreshold: 50 },
+  },
+})
+```
+
+`budget` is the most credits one workspace can spend in a period, even if it has more. While a call runs, its whole estimate counts. What it didn't spend goes back to the budget. Make the budget larger than your largest estimate, or that call can never run. Jobs have [a budget of their own](/docs/build/ai/jobs/priority#cap-what-an-owner-spends-per-day).
+
+### Cap the daily spend
+
+`spendLimit` is the most your whole app may cost you in one day, in dollars. When it is reached, the app pauses AI, records `ai.spend_limit_reached`, and raises an [alert](/docs/operate/monitoring#alerts). At midnight UTC, AI starts again by itself.
+
+It counts what the gateway reports: actions, streams, chat, jobs, document search and content checks. Calls with your own provider key report nothing, so they don't count. Calls that already run when the limit is reached still finish, so a day can end a little above it.
+
+An administrator can switch AI on again by hand the same day. The limit works again the next day, whatever was switched by hand before.
+
+A public demo (`BACKEND_ENVIRONMENT=sandbox`) refuses all AI until you set a `spendLimit`.
+
+### React to a low balance
+
+With `lowBalanceThreshold`, the workspace's activity shows `billing.credits_low` when its balance falls below that number, and its owners and admins are [notified](/docs/build/email/notifications). To run code of your own, use the [hooks](/docs/reference/backend/hooks) `credits:low` and `credits:exhausted`. Each runs once, when the line is crossed. On the page, people see [a notice and a way to buy more](/docs/build/billing/credits).
+
+### See what it cost
+
+- **Per person,** in the **Costs** tab of the [admin console](/docs/build/auth/admin), for the last 90 days.
+- **Per customer,** as usage at your billing provider.
+- **Per model,** on the dashboard of your gateway.
+
+If the log says `ai.cost_over_reservation`, raise that action's estimate. `ai.cost_unreported` means that a call had no price.
+
+## Pause AI
+
+Turn on **Pause AI** in the **Flags** tab of the admin console. Every AI call is refused at once, without a deploy, and people read "AI features are paused for now. Try again later." New jobs are refused too, and waiting ones stay in line. Nothing is charged.
+
+The switch also stops [content checks](/docs/build/ai/content-safety): what needs one is refused, not let through. It doesn't stop calls that your code makes without `backend.ai`.
+
+## Pin inference to the EU
+
+If prompts must be processed in the EU, say so:
+
+```ts [backend/backend.ts]
+ai: { model: 'anthropic/claude-sonnet-4.5', inferenceRegion: 'eu' },
+```
+
+All calls then go through the Vercel AI Gateway with a fixed EU region, which needs its key. Convex's gateway offers no region (checked on 2026-11-08). A model that nobody serves in the EU is refused. If a call reports that it ran somewhere else, the log says `ai.region_mismatch`.
+
+::warning
+This covers the model call only. Your data stays in your deployment's own [region](/docs/build/data/convex), and the gateway keeps its logs by its own rules. [Privacy, GDPR and cookies](/docs/ship/compliance/privacy) lists who processes what.
+::
+
+## Develop and test
+
+Development calls real models, so it costs real money. Use a small model and a low limit.
+
+In tests nothing is called. `nuxt-backend/test` answers every `provider/model` name with a stand-in that repeats the prompt and reports a fixed cost, so you need no key ([Test your functions](/docs/test/functions)).
+
+## Related
+
+- [AI gateway](/docs/build/ai/models/gateway): reach the models, and limit the bill.
+- [Meter an AI action](/docs/build/ai/metered-actions): every option of a call.
+- [Run generation jobs](/docs/build/ai/jobs): for calls that take long.
+- [Roll out features and pause services](/docs/operate/flags): the other switches.

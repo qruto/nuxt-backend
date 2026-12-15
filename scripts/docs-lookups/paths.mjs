@@ -7,7 +7,7 @@ export const PAGES = {
   labels: '/docs/reference/configuration/labels',
   composables: '/docs/reference/nuxt/composables',
   components: '/docs/reference/components',
-  setupHelpers: '/docs/reference/backend',
+  setupHelpers: '/docs/reference/cheat-sheet#backend-helpers',
   httpRoutes: '/docs/reference/backend/http-routes',
   cli: '/docs/reference/cli',
   diagnostics: '/docs/reference/cli/diagnostics',

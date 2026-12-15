@@ -74,7 +74,9 @@ describe('the header keys', () => {
   })
 
   it.each(withField('api'))('%s: API opens a generated reference page (%s)', (_route, target) => {
-    expect(contentFile(target)).toContain(GENERATED_REFERENCE)
+    const [route, heading] = target.split('#') as [string, string | undefined]
+    expect(contentFile(route)).toContain(GENERATED_REFERENCE)
+    if (heading) expect(read(contentFile(route)).toLowerCase(), `no ${heading}() on the page`).toContain(`\n### ${heading}()\n`)
   })
 
   it.each(withField('source'))('%s: Source opens a path in the repository (%s)', (_route, target) => {

@@ -78,7 +78,7 @@ import { HOME_PROVIDER_ROWS, HOME_PROVIDERS, inWordsCapitalized } from '~~/share
     </div>
 
     <div class="flex flex-wrap items-center gap-x-6 gap-y-4">
-      <Key to="/docs/services/merchants">
+      <Key to="/docs/build/billing/providers">
         Full matrix
       </Key>
       <p class="max-w-[62ch] text-sm text-(--ink-dim) text-pretty">

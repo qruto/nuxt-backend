@@ -32,8 +32,8 @@ const DOCS_MCP_HOST_LABEL = 'mcp'
 /** The path the docs host answers the docs MCP at. */
 export const DOCS_MCP_PATH = '/mcp'
 
-/** The docs page that says how to connect a client. */
-export const DOCS_MCP_PAGE = '/docs/develop/agents/docs-mcp'
+/** The docs page that says how to connect a client, in its section on the docs MCP server. */
+export const DOCS_MCP_PAGE = '/docs/start/agents/docs-for-agents'
 
 /** The server's name, in its `serverInfo` and on the MCP server card. */
 export const DOCS_MCP_NAME = 'nuxt-backend-docs'

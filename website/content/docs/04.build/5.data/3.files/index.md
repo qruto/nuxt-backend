@@ -1,69 +1,181 @@
 ---
 title: Files
-description: "Let people upload photos and files: checked on the server, stripped of location data, counted against quotas, shown only to who may see them, shared by link and swept when nobody keeps them, on Convex file storage."
-kind: landing
+description: "Let people upload photos and files, keep each one with the row it belongs to, give it an end, and know what is cleaned up for you: forgotten uploads, and everything a deleted account leaves behind."
+kind: how-to
 capability: data
 navigation:
-  title: Overview
+  title: Files
   icon: i-lucide-folder-up
 ---
 
-People upload photos, covers and attachments; your app keeps them, shows them and shares some of them. Convex file storage holds the bytes, mints upload URLs and serves file URLs. `setupStorage` adds the backend half in one call: the checks, the owner records, access, share links and cleanup. The base module's `useUpload` and `useUploadQueue`, and `<UploadField>` around the queue, do the browser half.
+Your app can keep files that people upload, next to your data. Every file is checked on the server: its size, and what it really is. Photos lose their location data. Each file has an owner, so only the right people can open it.
 
-## How it works
+There is nothing to switch on: `backend.storage` is ready in a new app, and accepts PNG, JPEG and WebP images of up to 10 MB. [Accept checked uploads](/docs/build/data/files/checked-uploads) changes those rules.
 
-```text
-browser              your mutation                    backend component
-photo bytes ───────▶ storage.store()   checked, stripped, stored with your row
-large file ─▶ URL ─▶ storage.claim()   size and quota now; type and stripping next
-                     storage.fileUrl() / signedUrl()  shown to who may see it
-                     storage.shareable()              a link anyone holding it opens
-                                                      sweep: unclaimed uploads, after a day
+## Store a photo with its row
+
+Add a field for the file's id to your table. It is a plain string:
+
+```ts [backend/schema.ts]
+strips: defineTable({
+  workspaceId: v.string(),
+  authorId: v.string(),
+  title: v.string(),
+  photoId: v.optional(v.string()),
+})
 ```
 
-1. **Store or claim.** A photo goes to your mutation as bytes, and `storage.store` keeps it with your row in one transaction. A large file goes to an upload URL first, and your mutation claims its storage id.
-2. **Check.** The size, the type read from the file's bytes, file and byte quotas, and EXIF and GPS data removed from images.
-3. **Show.** A file reaches a page only through a check: its owner, a member of its workspace, or your own query that decided. An expiring URL serves a private file for a set time.
-4. **Share.** A row you mark `shareable` gets a link its owner turns on, rotates and revokes, with a preview card and the sharer's referral code.
-5. **Sweep.** An upload nobody claimed is deleted by the component's maintenance after a day.
+Send the photo to a mutation of yours. `backend.storage.store` checks it and keeps it:
 
-## Who does what
+```ts [backend/strips.ts]
+import { backendError } from 'nuxt-backend/server'
+import { v } from 'convex/values'
+import { backend, member } from './backend'
 
-| | Convex | The package | Your app |
-|---|---|---|---|
-| Storing bytes | [File storage](https://docs.convex.dev/file-storage), upload URLs, `ctx.storage` in mutations | Keeps files in the `backend` component's storage, beside their owner records | Nothing |
-| Checking uploads | The stored size and the declared type | `maxSize`, `accept` on the sniffed type, `stripMetadata`, file and byte quotas | The limits, and where each file is attached |
-| Access | None: a file URL works for whoever holds it | `getFileUrl` for the owner and their workspace; `signedUrl` that expires | Which of your rows point at which file |
-| Images | The original bytes | An image provider for `@nuxt/image` | Sizes and formats, in `<NuxtImg>` |
-| Sharing | None | Hashed share links, `useShareLink`, preview cards, the share loop | Which tables are shareable, and the public page |
-| Cleanup | None | Owner records, `release`, the orphan sweep, export and erasure | When your rows let go of a file |
+export const setPhoto = member.mutation({
+  args: { id: v.id('strips'), photo: v.bytes() },
+  returns: v.null(),
+  handler: async (ctx, { id, photo }) => {
+    const strip = await ctx.db.get('strips', id)
+    if (strip?.workspaceId !== ctx.workspace.id) throw backendError('forbidden', { reason: 'other_workspace' })
+    const { storageId } = await backend.storage.store(ctx, photo, { userId: ctx.user.id, workspaceId: ctx.workspace.id })
+    await backend.storage.release(ctx, strip.photoId) // the photo it replaces
+    await ctx.db.patch('strips', id, { photoId: storageId })
+    return null
+  },
+})
+```
 
-## In development and in production
+```vue [app/components/StripPhoto.vue]
+<script setup lang="ts">
+import { api } from '#backend/api'
+import type { Id } from '#backend/dataModel'
 
-Files live on the deployment you run: your dev deployment while you build, the production one once you ship. There is no provider key: the `data` capability reads `test` on a dev deployment and `live` on production ([Capabilities](/docs/start/concepts/capabilities)). Storage and bandwidth count against your Convex plan ([Convex](/docs/services/convex)). A person's files join their [data export](/docs/build/auth/accounts/data), and their account's erasure deletes them.
+const props = defineProps<{ id: Id<'strips'>, photoId?: string }>()
+const setPhoto = useMutation(api.strips.setPhoto)
+const error = ref('')
+
+async function pick(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  error.value = ''
+  try {
+    await setPhoto({ id: props.id, photo: await file.arrayBuffer() })
+  }
+  catch (cause) {
+    error.value = getBackendError(cause)?.message ?? 'Could not keep that photo. Try another one.'
+  }
+}
+</script>
+
+<template>
+  <StorageImage v-if="photoId" :get-url="api.backend.getFileUrl" :storage-id="photoId" alt="The strip's photo" width="320" />
+  <label>Photo <input type="file" accept="image/png,image/jpeg,image/webp" @change="pick"></label>
+  <p v-if="error" role="alert">{{ error }}</p>
+</template>
+```
+
+The file and the row are saved together. If either is refused, neither is kept.
+
+A function call can carry up to 16 MiB. For larger files, a progress bar or a ready-made field, use an [upload URL](/docs/build/data/files/checked-uploads#upload-a-large-file).
+
+## Who owns a file
+
+| You store it with | Who can open it | Deleted with |
+|---|---|---|
+| `{ userId }` | That person. | Their account. |
+| `{ userId, workspaceId }` | Every member of the workspace. | The workspace. It stays when the uploader leaves. |
+
+`api.backend.getFileUrl` follows these rules, and gives everyone else `null`.
+
+## Release and expire
+
+Convex keeps a file until something deletes it. When a row lets go of a file, release it in the same mutation:
+
+```ts [backend/strips.ts]
+export const remove = member.mutation({
+  args: { id: v.id('strips') },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const strip = await ctx.db.get('strips', id)
+    if (strip?.workspaceId !== ctx.workspace.id) throw backendError('forbidden', { reason: 'other_workspace' })
+    await backend.storage.release(ctx, strip.photoId)
+    await ctx.db.delete('strips', id)
+    return null
+  },
+})
+```
+
+`release` deletes the file and makes room in the [quota](/docs/build/data/files/checked-uploads#set-the-rules). It does nothing when there is no file, so you don't have to check.
+
+To delete a file later, give it an end:
+
+```ts
+import { DAY } from 'nuxt-backend/server'
+
+await backend.storage.expire(ctx, strip.photoId, Date.now() + 30 * DAY)
+```
+
+The file is deleted within an hour of that time. Until then it can be opened as before. Call `expire` again to move the end, or with `null` to keep the file.
+
+::warning
+`release` and `expire` don't check who is calling. Give them an id from a row you have checked, never one that the page sent.
+::
+
+## What is cleaned up for you
+
+- **Forgotten uploads.** A file that was uploaded but never kept is deleted after a day.
+- **Files that failed the check** are deleted at once.
+- **A deleted account.** Its files go too, and so do those of its personal workspace and of any workspace where the person was the only member. A shared workspace keeps its files.
+- **A data export** includes the person's files ([Export and delete an account](/docs/build/auth/accounts/data)).
+
+This covers only files kept with `backend.storage`. Files you store with Convex's own `ctx.storage` are yours to delete, export and protect.
+
+A row that still points to a deleted file gets `null` instead of a URL, and `<StorageImage>` shows its `missing` slot.
+
+## Test it
+
+```ts [backend/strips.test.ts]
+import { readFile } from 'node:fs/promises'
+import { asUser, backendTest } from 'nuxt-backend/test'
+import { expect, test } from 'vitest'
+import { api } from './_generated/api'
+import type { Id } from './_generated/dataModel'
+import schema from './schema'
+
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
+
+test('deleting a strip deletes its photo', async () => {
+  const author = await asUser(testApp())
+  const id = await author.mutation(api.strips.create, { title: 'Monday' })
+  const png = new Uint8Array(await readFile(new URL('./fixtures/photo.png', import.meta.url))).buffer
+  await author.mutation(api.strips.setPhoto, { id, photo: png })
+  const { photoId } = (await author.query(api.strips.get, { id }))!
+  await author.mutation(api.strips.remove, { id })
+  expect(await author.query(api.backend.getFileUrl, { storageId: photoId as Id<'_storage'> })).toBeNull()
+})
+```
+
+Put a small image in `backend/fixtures/photo.png` first.
 
 ## In this section
 
 ::card-group
   :::card{icon="i-lucide-file-check" title="Accept checked uploads" to="/docs/build/data/files/checked-uploads"}
-  `setupStorage`, a photo stored with its row in one mutation, upload URLs and `<UploadField>` for large files.
+  Sizes, types and quotas, large files, the ready-made field, and phone photos.
   :::
 
   :::card{icon="i-lucide-image" title="Show images" to="/docs/build/data/files/images"}
-  `<StorageImage>`, the image provider for `<NuxtImg>`, and expiring private URLs.
+  The right size for each page, and links that stop working after a while.
   :::
 
   :::card{icon="i-lucide-link" title="Share by link" to="/docs/build/data/files/share-links"}
-  A link to one row, its public page, a preview card and the share loop.
-  :::
-
-  :::card{icon="i-lucide-trash-2" title="Keep storage clean" to="/docs/build/data/files/cleanup"}
-  Release files with their rows, the orphan sweep, and files in export and erasure.
+  A public page for one row, that its owner can turn on and off.
   :::
 ::
 
-## Not included
+## Related
 
-- **Moderation.** What an image shows is content safety: [Keep content safe](/docs/build/ai/content-safety).
-- **Image transforms in storage.** Convex serves original bytes; resizing comes from your host's optimizer through the [image provider](/docs/build/data/files/images#resize-with-the-image-provider).
-- **Video processing.** No transcoding or streaming formats: store video as a download, or use a video service.
+- [Keep content safe](/docs/build/ai/content-safety): check what an uploaded image shows.
+- [Delete old data on a schedule](/docs/build/data/retention): rows that take their files with them.
+- [Convex](/docs/build/data/convex#costs-and-limits): what storage and bandwidth cost.

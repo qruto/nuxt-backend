@@ -182,7 +182,7 @@ describe('the console on a phone', () => {
 
   it('folds nothing and draws no key when the transcript fits', async () => {
     // Every detent the page has folds; a short transcript stands in.
-    const short: ConsoleDetent = { capability: 'agents', label: 'Agents', docs: '/docs/develop/agents', lines: [{ id: 'agent-login-path', status: 'pass', title: 'Agent sign-in route', message: 'Agent authorizations and the sign-in page agree on /login.' }] }
+    const short: ConsoleDetent = { capability: 'agents', label: 'Agents', docs: '/docs/start/agents', lines: [{ id: 'agent-login-path', status: 'pass', title: 'Agent sign-in route', message: 'Agent authorizations and the sign-in page agree on /login.' }] }
     const html = await renderConsole('agents', [short])
     expect(lcdRows(html)).toHaveLength(3)
     expect(html).not.toMatch(/max-sm:hidden|Show all/)
@@ -312,8 +312,8 @@ describe('the providers', () => {
   it('say the table is what the adapters support, and link the matrix that marks what has not run', () => {
     const source = read('website/components/home/Providers.vue').replace(/\s+/g, ' ')
     expect(source).toContain('what each adapter supports in code')
-    expect(source).toContain('to="/docs/services/merchants"')
-    expect(frontmatter(read(contentFile('/docs/services/merchants'))).status === 'experimental').toBe(source.includes('<span class="stamp">Experimental</span>'))
+    expect(source).toContain('to="/docs/build/billing/providers"')
+    expect(frontmatter(read(contentFile('/docs/build/billing/providers'))).status === 'experimental').toBe(source.includes('<span class="stamp">Experimental</span>'))
   })
 })
 

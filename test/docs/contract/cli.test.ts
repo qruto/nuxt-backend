@@ -48,7 +48,7 @@ describe('doctor --prod\'s thresholds', () => {
   const complaint = percent(EMAIL_LIMITS.complaint)
 
   it('states the provider\'s bounce and complaint limits as the check applies them', () => {
-    const pages = ['website/content/docs/04.build/3.email/3.delivery/1.deliverability.md', 'website/content/docs/05.ship/2.checklist.md']
+    const pages = ['website/content/docs/04.build/3.email/3.delivery/1.deliverability.md', 'website/content/docs/06.ship/2.checklist.md']
     for (const text of [...pages.map(read), FINDING_DOCS['email-reputation']!.checks]) {
       expect(text).toContain(bounce)
       expect(text).toContain(complaint)
@@ -56,7 +56,7 @@ describe('doctor --prod\'s thresholds', () => {
   })
 
   it('states the volume below which a rate above its limit only warns', () => {
-    expect(read('website/content/docs/05.ship/2.checklist.md')).toContain(`on ${RATE_VOLUME} sends or more`)
+    expect(read('website/content/docs/06.ship/2.checklist.md')).toContain(`on ${RATE_VOLUME} sends or more`)
     expect(FINDING_DOCS['email-reputation']!.checks).toContain(`once ${RATE_VOLUME} or more were sent`)
     expect(FINDING_DOCS['email-reputation']!.prodFails).toContain(`${RATE_VOLUME} sends or more`)
   })
@@ -101,7 +101,7 @@ describe('nuxt-backend upgrade', () => {
   })
 
   it('is what the Upgrade page starts with', () => {
-    const upgrade = read(contentFile('/docs/ship/releases/upgrade'))
+    const upgrade = read(contentFile('/docs/operate/releases/upgrade'))
     expect(upgrade.slice(0, upgrade.indexOf('\n## '))).toContain('npx nuxt-backend upgrade --dry-run')
   })
 })

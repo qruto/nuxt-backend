@@ -150,7 +150,7 @@ export interface BackendAppConfig {
      */
     purposes: StoragePurpose[]
   }
-  /** The error-reporting service's browser features ([Monitor errors and uptime](/docs/ship/operate/monitoring)). */
+  /** The error-reporting service's browser features ([Monitor errors and uptime](/docs/operate/monitoring)). */
   monitoring: {
     /**
      * Show the service's user feedback widget: a button that sends a report

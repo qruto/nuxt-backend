@@ -11,10 +11,8 @@ import { contentFile, read } from '../helpers'
 
 describe('the admin console pages', () => {
   // The how-to restates the console's tabs, the admin routes' rows of the
-  // sensitive-action table and setupAdmin's reads; the impersonation page
-  // states how long a visit lasts. Each is held to the code that decides it.
+  // sensitive-action table, the admin reads, and how long a visit lasts. Each is held to the code that decides it.
   const howTo = read(contentFile('/docs/build/auth/admin'))
-  const impersonation = read(contentFile('/docs/build/auth/admin/impersonation'))
   /** The body rows of the first table after a heading row that starts with `header`, as cells. */
   const tableAfter = (page: string, header: string) => {
     const table = page.slice(page.indexOf(header)).split('\n\n')[0]!
@@ -46,6 +44,6 @@ describe('the admin console pages', () => {
   it('states how long a visit lasts', () => {
     const word = ({ 10: 'ten', 15: 'fifteen', 20: 'twenty', 30: 'thirty' } as Record<number, string>)[IMPERSONATION_TTL / 60_000]
     expect(word, 'the window, in a word the pages use').toBeDefined()
-    expect(impersonation).toContain(`**${word![0]!.toUpperCase()}${word!.slice(1)} minutes at most.**`)
+    expect(howTo).toContain(`**${word![0]!.toUpperCase()}${word!.slice(1)} minutes at most.**`)
   })
 })

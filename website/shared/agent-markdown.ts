@@ -101,7 +101,7 @@ const HOME_FILLERS: Fillers = {
     ['h2', {}, 'Choose who sells for you'],
     ['p', {}, `${inWordsCapitalized(HOME_PROVIDERS.length)} billing providers (experimental), each a merchant of record: the seller in its own name, who collects and remits the sales tax. `, code('BILLING_PROVIDER'), ' picks one, and your code stays the same. What each adapter supports in code:'],
     ['ul', {}, ...HOME_PROVIDERS.map(({ id, name }) => item(`${name}: ${HOME_PROVIDER_ROWS.map(row => `${row.name.toLowerCase()}: ${row.cells.find(cell => cell.provider === id)!.text.toLowerCase().replace('pdf', 'PDF')}`).join('; ')}.`))],
-    ['p', {}, link('/docs/services/merchants', 'The full matrix'), ' has every row, and marks each cell that has not run on the provider\'s sandbox yet.'],
+    ['p', {}, link('/docs/build/billing/providers', 'The full matrix'), ' has every row, and marks each cell that has not run on the provider\'s sandbox yet.'],
   ],
   'home-agents': () => [
     ['h2', {}, 'Your agent knows the way'],
@@ -109,7 +109,7 @@ const HOME_FILLERS: Fillers = {
     ['ul', {}, ...HOME_AGENT_TOOLS.map(tool => item(tool.title, ': ', tool.body, ' ', link(tool.link.to, tool.link.label), '.'))],
     ['p', {}, 'A coding agent that builds an app on the package reads its skills: the core, ', code(CORE_SKILL.name), ', with the rules, the CLI and the env, and a task skill for each part of the app:'],
     ['ul', {}, ...TASK_SKILLS.map(({ name, covers }) => item(link(`/.well-known/skills/${name}/SKILL.md`, code(name)), `: ${covers}`))],
-    ['p', {}, 'Outside an app, install them with ', code(skillsAddCommand(SITE.url)), '. ', link('/docs/develop/agents', 'Skills and agent files'), ' covers what each holds, and ', link(DOCS_FOR_AGENTS, 'Docs for agents'), ' lists everything this site serves to agents.'],
+    ['p', {}, 'Outside an app, install them with ', code(skillsAddCommand(SITE.url)), '. ', link('/docs/start/agents', 'Skills and agent files'), ' covers what each holds, and ', link(DOCS_FOR_AGENTS, 'Docs for agents'), ' lists everything this site serves to agents.'],
     ['p', {}, 'These docs answer as MCP tools too, read-only and with no sign-in: ', code(DOCS_MCP_URL), '. ', link(DOCS_MCP_PAGE, 'Docs MCP'), ' lists the tools and connects a client.'],
   ],
   'home-closing-cta': () => [

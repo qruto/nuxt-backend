@@ -27,7 +27,7 @@ export type Found<T> = { found: true, name: string } & T
 type LookupRecord<K extends LookupKind> = Omit<(typeof LOOKUPS)[K][keyof (typeof LOOKUPS)[K]], 'url'> & { url: string }
 
 /** The Upgrade page, which every rename points into. */
-const UPGRADE_PAGE = '/docs/ship/releases/upgrade'
+const UPGRADE_PAGE = '/docs/operate/releases/upgrade'
 
 /** What each kind is called in a message, and the page that lists every one. */
 const KINDS: { [K in LookupKind]: { what: string, page: string } } = {

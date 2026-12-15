@@ -1,194 +1,168 @@
 ---
 title: Customize email templates
-description: "The emails the package sends for you (the sign-in code, the email-change notice, the welcome, the workspace invitation and the gift), how to restyle any of them in one place without replacing the transport, and how to preview them before they go out."
+description: "Give every email your logo, colors and words, write emails of your own in the same layout, and look at each one before it goes out."
 kind: how-to
 capability: email
 api: /docs/reference/api/email
-source: src/convex/email/templates.ts
 navigation:
   title: Customize templates
   icon: i-lucide-layout-template
 ---
 
-- **You get:** every email the package sends (the sign-in code, the email-change notice, the welcome, the invitation, the gift), restyled or rewritten in one place, and previewed before it goes out.
-- **Powered by:** your `setupEmail` instance; Resend only delivers what the template renders. Resend's hosted templates work for your own sends through `template`.
-- **The package adds:** the template registry, dependency-free defaults in light and dark with a plain-text twin, overrides that keep the transport, previews in DevTools, and `eject` for a full copy.
+Every email your app sends uses one layout: your logo or name at the top, the message on a card, and a footer that says who sent it. It works in light and dark, and there is always a plain-text version. Set your brand once, and all of them change.
 
-Change what any email the package sends says, or how it looks, in one place. Every email the package sends for you comes from a template on your `setupEmail` instance in `backend/email.ts`. `setupAuth` and `setupBilling` send through that instance, so one override restyles an email wherever it goes out. The defaults are dependency-free HTML in one [branded layout](/docs/build/email/templates/theme), light and dark, with a plain-text twin, in the [recipient's language](/docs/build/email/templates/languages).
+## Brand
 
-## The templates
+Write your brand in `app.config.ts`. Your pages and your emails both read it:
 
-Each template takes the data of its email and returns `{ to, subject, html?, text? }`, an `EmailMessage`. Return `blocks` in place of `html` and the layout renders them in your [theme](/docs/build/email/templates/theme#your-own-emails-in-the-layout), with the text version written for you:
-
-| Name | Sent when | Data |
-|---|---|---|
-| `otp` | A one-time code: to sign in, to verify an address (`email-verification`, which with `reason: 'email-change'` confirms the current address at the start of an email change), and for the new address of an email change (`change-email`). With `reason: 'passkey-only'` and an empty `otp`, a sign-in code asked for a [passkey-only account](/docs/build/auth/sign-in#passkey-only-accounts): no code, and the way back in. `requestedFrom` is who asked: the device, an approximate place and the time | `{ email, otp, type: 'sign-in' \| 'email-verification' \| 'forget-password' \| 'change-email', reason?: 'email-change' \| 'passkey-only', requestedFrom?: { device?: { browser?, os? }, place?: { city?, country? }, at, timeZone? } }` |
-| `passkeyRecovered` | A passkey-only account signed in with its recovery code: where from, and a link to `/security` to sign other devices out | `{ email, requestedFrom?, url }` |
-| `emailChanged` | An email change went through: to the old address, so whoever holds it hears of a change they didn't make | `{ email, newEmail }` |
-| `deletionScheduled` | An account's [deletion](/docs/build/auth/accounts/data#delete-an-account) is scheduled: the date it happens and the "keep my account" link | `{ email, deletesAt, keepUrl }` |
-| `deletionCanceled` | The deletion was cancelled: nothing was deleted | `{ email }` |
-| `welcome` | Once, right after a user is created | `{ email, name }` |
-| `invite` | A workspace invitation, with an accept link | `{ email, url, inviterName, inviterEmail, workspaceName, role }` |
-| `gift` | A gift is paid, to its recipient ([Gifts](/docs/build/growth/offers/gifts#the-notification-email)) | `{ recipientEmail, purchaserName?, item, claimUrl }`: the sender's name (at most 40 characters, no links), the pack's name and the app's URL, never the purchaser's email or message |
-| `notification` | A [notification](/docs/build/email/notifications) the person gets by email, every kind alike ([One email per notification kind](#one-email-per-notification-kind)) | `{ email, type, words: { title, body? }, link, fields }`: the kind, its words in the reader's language as the inbox shows them, the absolute URL it opens, and the kind's own fields |
-
-The rest of the registry, each overridable the same way, is listed with its data on [`nuxt-backend/email`](/docs/reference/api/email#emailtemplates): the new-device and recovery alerts, the deletion notices, the waitlist's, a topic's confirmation, the plan pass and renewal reminders, the withdrawal receipt, the confirmation of a pack bought with the digital-content consent and the notice-and-action emails. The billing provider's receipts and reminders never join: they stay the provider's.
-
-Each template also gets a render context:
-
-- `t(key, params?)` reads the words the defaults are made of, in the recipient's language: `t('email.invite.subject', { workspace: 'Studio Nine' })` is `Join Studio Nine`, or its translation in `setupEmail`'s `messages`. A key of your own reads from the root of those messages.
-- `locale` is the language the email is written in ([Send email in each reader's language](/docs/build/email/templates/languages)).
-- `brand` is `{ name, url, logo? }`, the app the email is sent for ([Brand your emails](/docs/build/email/templates/theme#your-name-and-logo)).
-- `theme` is `{ colors, dark, fonts }`, every color and font in effect, for an email you write as `html` ([Your colors and fonts](/docs/build/email/templates/theme#your-colors-and-fonts)).
-- `link(url)` turns a link to one of your pages into the recipient's language's ([Localized links](/docs/build/email/templates/languages#localized-links)).
-
-## Override a template
-
-Pass any subset as `templates` on `setupEmail`. The transport stays the component's; only the message changes. Each override gets the data, the render context, and `byDefault`, the packaged template bound to the same context:
-
-```ts [backend/email.ts]
-import { setupEmail } from 'nuxt-backend/email'
-import { components } from './_generated/api'
-
-export const email = setupEmail(components, {
-  brand: { name: 'Panels' },
-  templates: {
-    otp: ({ email, otp, type }) => ({
-      to: email,
-      subject: type === 'sign-in' ? 'Your Panels sign-in code' : 'Your Panels verification code',
-      text: `Your code: ${otp}. It expires in 5 minutes.`,
-    }),
-    invite: (data, { byDefault }) => ({
-      ...byDefault(data),
-      subject: `${data.inviterName || data.inviterEmail} wants you on ${data.workspaceName || 'their workspace'}`,
-    }),
-  },
-})
-```
-
-Render however you like: the layout's `blocks`, a string builder, `@vue-email`, `@react-email`, anything that returns HTML and text. An override that returns `blocks` goes into the layout; one that returns `html` is sent as it is. An override may be `async`, so a renderer that returns a promise works as it is; `byDefault` stays synchronous. The [advanced example](/docs/start/templates#example-advanced) overrides `otp`, `invite` and `gift` this way.
-
-Some fields hold text a user typed: a name, a workspace name, a gift sender's name. Escape them when you write your own HTML, or that user can put markup into an email your domain sends. The `html` tag of `nuxt-backend/email` escapes every value it interpolates:
-
-```ts [backend/email.ts]
-import { html } from 'nuxt-backend/email'
-
-gift: (data, { byDefault }) => ({
-  ...byDefault(data),
-  html: html`<p>From ${data.purchaserName ?? 'someone'}</p>`,
-}),
-```
-
-::note
-`backend/auth.ts` imports `email` from `backend/email.ts`, so `email.ts` must not import `auth.ts` back: the import cycle leaves `email` undefined while `setupAuth` runs. To read the signed-in user in `email.ts`, use `ctx.auth.getUserIdentity()`.
-::
-
-### The welcome email
-
-`welcome` goes out once, right after sign-up, on every app. Onboarding that follows it belongs in an [email sequence](/docs/build/growth/engage/lifecycle-emails): the scaffold's `onSignup` sequence starts three days later. Restyle the welcome itself through `templates.welcome`.
-
-## One email per notification kind
-
-Every notification a person gets by email, a package kind or one of [yours](/docs/build/email/notifications/custom-events), renders through the `notification` template: the kind's title as the subject and heading, its body, a button to the page it opens, and the line on where to choose which notifications arrive by email. The words come worded already, in the reader's language, as the inbox shows them, so an override changes how they look, not what they say. `type` names the kind, so one override gives a kind its own email and hands every other kind to `byDefault`:
-
-```ts [backend/email.ts]
-import { setupEmail } from 'nuxt-backend/email'
-import de from '../i18n/locales/de.json'
-import en from '../i18n/locales/en.json'
-import { components } from './_generated/api'
-import { labels } from './labels.generated'
-
-export const email = setupEmail(components, {
-  labels,
-  messages: { en, de },
-  templates: {
-    notification: (data, { byDefault, t, link }) => {
-      switch (data.type) {
-        case 'app.strip_printed':
-          return {
-            to: data.email,
-            subject: data.words.title,
-            blocks: [
-              { heading: data.words.title },
-              { paragraph: t('strips.printedCopies', { count: Number(data.fields.copies) }) },
-              { button: { label: t('strips.track'), url: link(data.link) } },
-            ],
-          }
-        default:
-          return byDefault(data)
-      }
+```ts [app/app.config.ts]
+export default defineAppConfig({
+  backend: {
+    brand: {
+      name: 'Panels',
+      logo: '/email-logo.png',
+      address: 'Panels Ltd., 1 Market St, San Francisco, CA 94105',
     },
   },
 })
 ```
 
-The words come from two places. `data.words` is the kind's own title and body, as the inbox shows them: `notifications.strip_printed` in app config, which reaches the backend through `labels.generated.ts` ([Labels reach the backend](/docs/build/ui/customize/labels#labels-reach-the-backend)). Words of the email alone, `strips.printedCopies` and `strips.track` here, are keys of your own: `t` reads them from the root of `setupEmail`'s `messages`, in the reader's language, then your default language, then English ([Send email in each reader's language](/docs/build/email/templates/languages)):
+| Key | What it does |
+|---|---|
+| `name` | The name at the top, in the footer, and in a passkey prompt. Without it, the name in `EMAIL_FROM`, or your site's host. |
+| `logo` | Shown in place of the name, 32 px high. Use a PNG with a transparent background that works on light and dark. Some mail apps hide images, and then show the name. |
+| `address` | Your postal address, in the footer of marketing emails. |
 
-```json [i18n/locales/en.json]
-{
-  "strips": {
-    "printedCopies": "One copy ships today. | {count} copies ship today.",
-    "track": "Track it"
-  }
-}
-```
+The module copies these into `backend/config.generated.ts`. Commit that file, because your backend is deployed with it.
 
-```json [i18n/locales/de.json]
-{
-  "strips": {
-    "printedCopies": "Heute verschicken wir 1 Exemplar. | Heute verschicken wir {count} Exemplare.",
-    "track": "Sendung verfolgen"
-  }
-}
-```
+::warning
+Marketing email must carry the sender's postal address in most countries. Set `address` before you send any. `npx nuxt-backend doctor --prod` fails without it once you have [topics](/docs/build/email/preferences).
+::
 
-`link` is absolute, on `SITE_URL` (a bare path on a deployment without one, which a `button` refuses: `linkBlocks` gives it a line of text instead). The default passes it through `context.link`, as the sample does, so it opens in the reader's language when your pages carry the language in their path. `fields` holds the event's own values, as the event was recorded: escape any a person typed when you write `html`. `npx nuxt-backend eject email:notification` copies the default, to switch on `type` inside it.
+### Colors and fonts
 
-## Sent once
-
-The welcome email, the email-change notice and a gift notification carry an idempotency key under the package's own prefix: `nuxt-backend:welcome:<user>`, `nuxt-backend:email-changed:<user>:<address>` and `nuxt-backend:gift:<id>`. While the first email is on record (final records are pruned after a week), a second send with the same key returns its id and delivers nothing. A retried request or a redelivered webhook never emails twice. An invitation carries no key: every send of it, a resend included, goes out. Your own sends take the same option, `email.send(ctx, { …, idempotencyKey })`.
-
-## Previewing
-
-Preview every email before it reaches anyone:
-
-- **DevTools.** The **Email** tab renders every email the package sends with sample data, on your dev deployment: in each language your messages cover, light or dark, wide or at phone width. **Send to delivered@resend.dev** sends the one in view to Resend's test address, where the [dev inbox](/docs/develop/dev-inbox) reads it. It runs `previewEmails` and `sendEmailPreview`, two internal functions the scaffolded `backend/email.ts` re-exports from `email.api`. `sendEmailPreview` sends to test addresses only, and neither is reachable from a page or an agent.
-- **A page of your own.** `email.render(name, data, { locale? })` resolves one template in effect, override included, without sending it. `email.previews({ locale? })` renders them all with sample data, `{ key, template, variant?, note, locale, to, subject, html, text }` each. `forceColorScheme(html, 'dark')` from `nuxt-backend/email` shows an email as a dark-mode reader sees it.
-- **Tests.** `renderEmail(name, data, options)` from [`nuxt-backend/test-utils`](/docs/reference/api/test-utils) renders one email as your `setupEmail` options would, without a deployment.
-
-A page that shows every email is a query over `previews`, each in light and dark:
-
-```ts [backend/emailTemplates.ts]
-import { v } from 'convex/values'
-import { forceColorScheme } from 'nuxt-backend/email'
-import { query } from './_generated/server'
-import { email } from './email'
-
-export const previews = query({
-  args: { locale: v.optional(v.string()) },
-  // Sample data only: nothing a visitor typed, nothing of an account.
-  handler: async (_ctx, { locale }) => ({
-    locales: email.locales,
-    previews: (await email.previews({ locale })).map(preview => ({
-      ...preview,
-      html: forceColorScheme(preview.html, 'light'),
-      htmlDark: forceColorScheme(preview.html, 'dark'),
-    })),
-  }),
+```ts [backend/backend.ts]
+export const backend = defineBackend({
+  ...config,
+  email: {
+    theme: {
+      colors: { background: '#fff7e6', card: '#ffffff', text: '#1c1620', accent: '#d500f9', accentText: '#ffffff' },
+      fonts: { heading: "'Arial Black', Arial, sans-serif" },
+    },
+  },
 })
 ```
 
-`email.sendTemplate(ctx, name, data, { locale?, senderId?, idempotencyKey? })` renders and sends in one call, the way auth and billing do, in the recipient's language ([The recipient's language](/docs/build/email/templates/languages#the-recipients-language)).
+`accent` is the color of buttons and codes, and `accentText` the text on them. Colors are hex values. The dark version is worked out from the light one; set `dark`, with the same keys, to choose it yourself. Most mail apps load no web fonts, so end `heading` and `body` with a font that every device has.
 
-## Eject an email
+## Change one email
 
-An override changes what a template returns. When you want the template's whole source in your app, to edit line by line, eject it:
+Each email the package sends has a template. Replace any of them under `templates`. You get the email's data and, in the second argument, the original as `byDefault`:
+
+```ts [backend/backend.ts]
+email: {
+  templates: {
+    invite: (data, { byDefault }) => ({
+      ...byDefault(data),
+      subject: `${data.inviterName || data.inviterEmail} wants you on ${data.workspaceName || 'their workspace'}`,
+    }),
+    welcome: ({ email, name }) => ({
+      to: email,
+      subject: 'Welcome to Panels',
+      blocks: [
+        { heading: `Hi ${name}!` },
+        { paragraph: 'Your studio is ready. Start with one idea, and we draw the rest.' },
+        { button: { label: 'Open my studio', url: 'https://panels.app/studio' } },
+      ],
+    }),
+  },
+},
+```
+
+Return `blocks` to keep the layout, or `html` and `text` to write the whole email yourself.
+
+| Template | Sent |
+|---|---|
+| `otp` | A code to sign in or to check an address. |
+| `welcome` | Once, after sign-up. |
+| `invite` | An invitation to a workspace. |
+| `notification` | A [notification](/docs/build/email/notifications) by email, whatever its kind. |
+| `newDevice`, `passkeyRecovered`, `emailChanged` | Something about the account's security changed. |
+| `deletionScheduled`, `deletionCanceled` | An account is about to be deleted, or is kept after all. |
+| `topicConfirmation` | Someone must confirm that they want a [newsletter](/docs/build/email/preferences#double-opt-in). |
+| `gift`, `giftPassEnding`, `renewalReminder`, `withdrawalReceipt` | Gifts and subscriptions. |
+| `purchaseConfirmation` | Someone bought credits and [gave up the right to withdraw](/docs/ship/compliance/subscriptions). |
+| `waitlistConfirmation`, `waitlistFriendJoined`, `waitlistAdmitted` | The [waitlist](/docs/build/growth/launch/waitlist). |
+| `noticeReceived`, `noticeDecided`, `contentRestricted`, `appealDecided` | [Reports](/docs/ship/compliance/moderation) about content. |
+
+The [reference](/docs/reference/api/email#emailtemplates) has the data of each one. Some of these emails carry information the law asks for, such as the appeal link in `contentRestricted`. If you rewrite one, keep it.
+
+The second argument also has `t` (the words, in the reader's language), `locale`, `brand`, `theme` and `link(url)`, which points a link at the page in the reader's language.
+
+::warning
+Names and workspace names are typed by users. `blocks` and the `html` tag from `nuxt-backend/email` make them safe. Don't build `html` in any other way, or a user can put markup into mail from your domain.
+::
+
+In `invite`, links and domains are already taken out of `inviterName` and `workspaceName`. A name that was nothing else arrives empty, so have something to show in its place, such as `inviterEmail`.
+
+### One email per notification kind
+
+All notifications share the `notification` template. Look at `type` to treat one of them differently:
+
+```ts [backend/backend.ts]
+notification: (data, { byDefault, link }) => data.type !== 'app.strip_printed'
+  ? byDefault(data)
+  : {
+      to: data.email,
+      subject: data.words.title,
+      blocks: [
+        { heading: data.words.title },
+        { paragraph: `${data.fields.copies} copies ship today.` },
+        { button: { label: 'Track it', url: link(data.link) } },
+      ],
+    },
+```
+
+`words` are the title and body the person also sees in the app, and `fields` the values you recorded with the [event](/docs/build/email/notifications/custom-events).
+
+## Write an email of your own
+
+`compose` puts your own message in the same layout:
+
+```ts [backend/strips.ts]
+const message = await backend.email.compose(({ brand }) => ({
+  to: ctx.user.email,
+  subject: `Your strip is ready: ${strip.title}`,
+  blocks: [
+    { kicker: 'Ready to read' },
+    { heading: strip.title },
+    { paragraph: 'We drew all four panels.' },
+    { button: { label: 'Open it', url: `${brand.url}/strips/${strip._id}` } },
+    { note: 'You get this because you asked us to draw it.' },
+  ],
+}), { locale: ctx.user.locale })
+
+await backend.email.send(ctx, message)
+```
+
+| Block | What it is |
+|---|---|
+| `{ kicker }` | A short line above the title. |
+| `{ heading }` | The title. |
+| `{ paragraph }` | Text. A line break stays a line break. |
+| `{ code }` | A code, in large type. |
+| `{ button: { label, url } }` | A button. The URL starts with `https://`, `http://` or `mailto:`. |
+| `{ note }` | Small print. |
+
+Everything in a block is plain text, so a title that a user typed is safe. The plain-text version and the line that mailboxes preview are written for you.
+
+## Copy a template into your app
+
+If you want to edit a template line by line, copy its source:
 
 ```bash
 npx nuxt-backend eject email:invite
 ```
-
-`eject` copies the packaged template's own source into `backend/emails/invite.ts`, with a version stamp at the top, and wires it into `templates` for you. The copy is a function of the data and the render context, as an override is: the blocks the email is made of, each word read from its labels through `t`, and the plain text, so you change a block, its order or its words line by line:
 
 ```ts [backend/emails/invite.ts]
 // nuxt-backend eject: email:invite@0.2.0
@@ -218,47 +192,41 @@ export function invite({ email, url, inviterName, inviterEmail, workspaceName, r
 }
 ```
 
-Two helpers the packaged emails share come from `nuxt-backend/email`, for your own emails too: `linkBlocks(url, label, context)`, a button and the link written out (a bare path, from a deployment with no `SITE_URL`, gets its text alone) and `describeOrigin(requestedFrom, context)`, the "Requested from Chrome on macOS, near Lisbon…" line of the code emails. An invitation's `inviterName` and `workspaceName` reach every template with links and domains taken out, so an email from your domain never carries one: a name that was nothing else is empty, so fall back to `inviterEmail`.
+The command also adds it to `email: { templates }` in `backend/backend.ts`. If it can't read your `defineBackend` call, it prints the line to add. From then on the file is yours. After an upgrade, `npx nuxt-backend upgrade` shows what changed in the original, so you can carry a fix over ([Copy the source](/docs/build/ui/customize#eject)).
 
-From then on the copy is yours: the package never changes it. `npx nuxt-backend upgrade` compares each ejected file with the template of the new version and shows what changed, so you can carry a fix over by hand. Eject only what an override cannot reach, since every ejected email is one more file to keep in step ([Eject a part, page or email](/docs/build/ui/customize/eject)).
+## See every email
 
-## What happens when…
+The **Email** tab in [DevTools](/docs/start/devtools) shows every email with example data, in each language, light and dark, at phone width. Its send button sends the one you look at to a test address.
 
-| The template | What happens |
-|---|---|
-| Throws while it renders | The send fails before it reaches the provider, and the log names the template. A sign-in code request answers with the catalog error `unavailable`, so the person is never left waiting |
-| Returns neither `html` nor `text` | The send is refused with an error that names the template |
-| Is an `async` override that never resolves | The send times out like any other action, and is retried |
-| Puts a user's text into `html` unescaped | Nothing stops it: write it with the `html` tag |
+`backend.email.previews()` gives you the same list in code, for a page of your own.
 
 ## Test it
 
-`renderEmail(name, data, options)` from [`nuxt-backend/test-utils`](/docs/reference/api/test-utils) renders one email as your `setupEmail` options would, with no deployment:
+`renderEmail` renders one email without a deployment. Give it the same options you give your backend:
 
-```ts [backend/email.test.ts]
+```ts [backend/emails/invite.test.ts]
 import { renderEmail } from 'nuxt-backend/test-utils'
 import { expect, test } from 'vitest'
-import { templates } from './email'
+import { invite } from './invite'
 
 test('the invitation names the workspace', async () => {
   const message = await renderEmail('invite', {
     email: 'kai@example.com',
-    url: 'https://panels.app/invite/abc',
+    url: 'https://panels.app/accept-invitation?id=1',
     inviterName: 'Ada',
     inviterEmail: 'ada@example.com',
     workspaceName: 'Studio Nine',
     role: 'member',
-  }, { templates })
+  }, { templates: { invite } })
   expect(message.subject).toContain('Studio Nine')
 })
 ```
 
-Export the `templates` object you pass to `setupEmail` so the test renders the same overrides.
+A template that throws stops the email, and the log names the template.
 
 ## Related
 
-- [Send email in each reader's language](/docs/build/email/templates/languages): the messages every template reads.
-- [Brand your emails](/docs/build/email/templates/theme): the layout every template renders into.
-- [Send transactional email](/docs/build/email/sending): the instance the templates live on, and your own sends.
-- [Eject a part, page or email](/docs/build/ui/customize/eject): the version stamp, and upgrading afterwards.
-- [`nuxt-backend/email`](/docs/reference/api/email): `EmailTemplates`, `EmailTemplateOverrides` and every data type.
+- [Write in each reader's language](/docs/build/email/templates/languages): translate all of these.
+- [Send an email](/docs/build/email/sending): send what you composed.
+- [Labels](/docs/build/ui/customize/labels): change the words without writing a template.
+- [`nuxt-backend/email`](/docs/reference/api/email): every template's data.

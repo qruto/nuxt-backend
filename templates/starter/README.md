@@ -64,7 +64,7 @@ Sign in with a test address such as `delivered+you@resend.dev`; its code prints 
 click through the pages the module mounts: `/login`, `/settings` (the workspace and its members),
 `/profile` and `/security`. Email reads `missing` until you connect the provider's sandbox below,
 and billing is off until `backend/backend.ts` turns it on.
-[Develop on real sandboxes](https://nuxt-backend.dev/docs/develop/sandboxes) covers each provider's
+[Develop on real sandboxes](https://nuxt-backend.dev/docs/test/sandboxes) covers each provider's
 test mode.
 
 ## Connect services
@@ -146,7 +146,7 @@ The button copies this app into your Git account, adds Convex through the Vercel
 deploys it. `vercel.json` sets the build command, `npx nuxt-backend deploy --build`: it puts the
 env the first push needs on the new production deployment, then ships the backend and the app
 against it. The app starts on the providers' test modes; run `npx nuxt-backend deploy` from a clone
-to make it live ([Start from the deploy template](https://nuxt-backend.dev/docs/ship/deploy/template)).
+to make it live ([Start from the deploy template](https://nuxt-backend.dev/docs/ship/deploy/vercel#start-from-the-template)).
 
 See [Deployment](https://nuxt-backend.dev/docs/ship/deploy) for the production env vars, and
 the [Nuxt deployment documentation](https://nuxt.com/docs/getting-started/deployment) for hosts.

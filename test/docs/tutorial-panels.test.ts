@@ -19,7 +19,7 @@ import { at, read, walk } from './helpers'
 // - `.env.local` is the one label with no file behind it: it holds secrets,
 //   so no template commits it.
 
-const TUTORIAL = 'website/content/docs/01.start/8.tutorial'
+const TUTORIAL = 'website/content/docs/01.start/08.tutorial'
 const TEMPLATE = 'templates/panels'
 const UNCOMMITTED = new Set(['.env.local'])
 

@@ -155,7 +155,7 @@ const docusGetPage = {
   inputSchema: {
     path: z.string().min(1).max(200).describe('The page\'s path, from list-pages or search, such as `/docs/start/quickstart`'),
   },
-  inputExamples: [{ path: '/docs/start/quickstart' }, { path: '/docs/reference/api/use-credits' }],
+  inputExamples: [{ path: '/docs/start/quickstart' }, { path: '/docs/reference/api/billing' }],
 }
 
 /** Every tool, in DOCS_MCP_TOOLS' order: Docus's two, then the lookups. */

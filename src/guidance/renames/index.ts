@@ -104,7 +104,7 @@ export interface Rename {
 }
 
 /** The Upgrade page, which explains every entry in one of its sections. */
-export const UPGRADE_PAGE = 'https://nuxt-backend.dev/docs/ship/releases/upgrade'
+export const UPGRADE_PAGE = 'https://nuxt-backend.dev/docs/operate/releases/upgrade'
 
 /** The Upgrade page as 0.2.1 published it: every change between the previews of `main`, before 0.2.0. */
 export const PREVIEW_UPGRADE_PAGE = 'https://github.com/qruto/nuxt-backend/blob/v0.2.1/website/content/docs/05.ship/6.releases/4.upgrade.md'

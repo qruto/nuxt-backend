@@ -4,9 +4,9 @@
  * variables, labels, app config, project and catalog files, entrypoints,
  * composables, components and theme tokens, the backend's helpers, routes,
  * events, errors, hooks and limits, the CLI and its diagnostics, the cheat
- * sheet, each tab's "What you get", and the README inventory. Each lookup
- * owns a marked region of a page (scripts/docs-lookups/regions.mjs), so the
- * prose around it stays hand-written.
+ * sheet, and each tab's "What you get". Each lookup owns a marked region of
+ * a page (scripts/docs-lookups/regions.mjs), so the prose around it stays
+ * hand-written.
  *
  *   node scripts/docs-lookups.mjs          write every lookup (part of `pnpm generate`)
  *   node scripts/docs-lookups.mjs --check  fail when one is stale

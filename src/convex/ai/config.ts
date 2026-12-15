@@ -207,7 +207,7 @@ export type AiModel = LanguageModel
  *   `AI_GATEWAY_API_KEY`. Any plan and any host, budgets per key, region
  *   pinning, and Vercel's own routing options.
  *
- * See https://nuxt-backend.dev/docs/services/ai-gateway#choose-a-gateway.
+ * See https://nuxt-backend.dev/docs/build/ai/models/gateway#choose-a-gateway.
  *
  * @example
  * ```ts

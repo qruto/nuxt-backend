@@ -504,7 +504,7 @@ describe('the base module over the mock', () => {
 })
 
 describe('a component rendered over the mock', () => {
-  // The example on the Testing page (website/content/docs/03.develop/7.testing).
+  // The example on the Testing page (website/content/docs/05.test).
   it('records a subscriber\'s cancellation, and follows the session out', async () => {
     const backend = mockBackend({
       user: { name: 'Ada' },

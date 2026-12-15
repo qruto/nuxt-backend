@@ -59,21 +59,6 @@ The module registers about thirty components of its own, auto-imported in every 
 
 Apps add tabs of their own to the admin console ([Add your own admin tabs](/docs/build/auth/admin/custom-tabs)).
 
-## Names from before 0.2.0
-
-The previews of `main` before `0.2.0` had these components. Each one's job is the name beside it now:
-
-| Was | Its job now |
-|---|---|
-| `RoleBoundary` | `<Gate role>` |
-| `OrganizationBoundary` | `<Gate workspace>` |
-| `FeatureBoundary` | `<Gate feature>` |
-| `QuotaBoundary` | `<Gate quota>` |
-| `ImpersonationBanner` | The `impersonation` notice of `<BackendNotices>` |
-| `MaintenanceBanner` | The `maintenance` notice of `<BackendNotices>` |
-| `CreditsLowBanner` | The `low-credits` notice of `<BackendNotices>` |
-| `GiftClaimBanner` | The `gift` notice of `<BackendNotices>` |
-
 ## The component contract
 
 Every packaged component:

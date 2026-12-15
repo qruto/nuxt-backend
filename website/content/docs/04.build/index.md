@@ -10,17 +10,17 @@ navigation:
 
 This tab is where you build the product people sign in to, pay for and create things in. Each group below is one part of the app, and each page in it does one job: the code, the page that shows it, what refuses, the limits and the test. The examples build Panels, a comic-strip maker, the same app the [tutorial](/docs/start/tutorial) builds end to end.
 
-Every group says what the provider does natively and what the package adds on top. When a group needs a provider account, its pages link to the provider's page under [Services](/docs/services).
+Every group says what the provider does natively and what the package adds on top. When a group needs a provider account, its pages link to the provider's page under [Services](/docs/start/concepts/capabilities#what-powers-each).
 
 ## The groups and their capabilities
 
 | Group | Capabilities | Powered by |
 |---|---|---|
-| [Auth, accounts and workspaces](/docs/build/auth) | `auth`, `protection` | Better Auth inside your [Convex](/docs/services/convex) deployment |
-| [Billing and credits](/docs/build/billing) | `billing` | [Polar](/docs/services/polar), as merchant of record |
-| [Email and notifications](/docs/build/email) | `email`, `notifications` | [Resend](/docs/services/resend), and the browser's push service |
-| [AI features](/docs/build/ai) | `ai`, `jobs`, `protection` | The [AI gateway](/docs/services/ai-gateway) |
-| [Data, files and jobs](/docs/build/data) | `data`, `jobs` | [Convex](/docs/services/convex): database, file storage, scheduler, components |
+| [Auth, accounts and workspaces](/docs/build/auth) | `auth`, `protection` | Better Auth inside your [Convex](/docs/build/data/convex) deployment |
+| [Billing and credits](/docs/build/billing) | `billing` | [Polar](/docs/build/billing/providers/polar), as merchant of record |
+| [Email and notifications](/docs/build/email) | `email`, `notifications` | [Resend](/docs/build/email/resend), and the browser's push service |
+| [AI features](/docs/build/ai) | `ai`, `jobs`, `protection` | The [AI gateway](/docs/build/ai/models/gateway) |
+| [Data, files and jobs](/docs/build/data) | `data`, `jobs` | [Convex](/docs/build/data/convex): database, file storage, scheduler, components |
 | [Grow your app](/docs/build/growth) | `auth`, `billing`, `email`, `analytics`, `flags` | The providers above |
 | [Pages and components](/docs/build/ui) | spans them all | Nuxt and Vue |
 
@@ -29,7 +29,7 @@ Every group says what the provider does natively and what the package adds on to
 ## Where to start
 
 1. **Sign people in.** [Auth setup](/docs/build/auth/setup) and [Sign users in](/docs/build/auth/sign-in) work with no options.
-2. **Model your data.** [Your data](/docs/build/data/your-data), then [Scope tables to a workspace](/docs/build/data/read-write/workspace-scoped).
+2. **Model your data.** [Your data](/docs/build/data/your-data), then [Scope tables to a workspace](/docs/build/data/your-data#scope-a-table-to-a-workspace).
 3. **Charge for it.** [Set up billing](/docs/build/billing/setup), then plans or [credits](/docs/build/billing/credits).
 4. **Make it yours.** The packaged pages work as installed; [restyle them](/docs/build/ui/customize) when they need your look.
 

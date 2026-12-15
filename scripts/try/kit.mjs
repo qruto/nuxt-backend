@@ -141,7 +141,7 @@ export function proxyDeployment(app, name, ports, env, cleanup) {
   return { api: siblingOrigin(app, 'api'), site: siblingOrigin(app, 'site') }
 }
 
-/** The flags `pnpm try` takes, each documented in the Try everything guide. */
+/** The flags `pnpm try` takes, each documented in CONTRIBUTING.md (Try Everything). */
 export const TRY_FLAGS = ['--lan', '--tailscale', '--name']
 
 /** The flags `pnpm try` takes. */

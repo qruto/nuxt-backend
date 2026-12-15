@@ -1,6 +1,6 @@
 ---
 title: React to billing events
-description: "Run your own code when a payment, a plan change or a refund lands, once billing's records hold it: the billing:event hook, on every provider, and billing's rows on the activity trail."
+description: "Run your own code when someone pays, changes their plan or gets a refund, and see who emails your customers about it."
 kind: how-to
 capability: billing
 api: /docs/reference/api/billing
@@ -9,115 +9,144 @@ navigation:
   icon: i-lucide-zap
 ---
 
-When someone pays, upgrades or gets a refund, your app may need to act: unlock a project, send a welcome, record the sale.
-
-- **Polar does natively:** it reports every change to the deployment's `/billing/events` route as a signed webhook, retries a failed delivery, and disables an endpoint after 10 failures in a row. Secrets created on or after 2026-09-08 sign with Standard Webhooks, the only scheme the package accepts; older ones sign with Polar's own HMAC (checked on 2026-10-25), so rotate them ([Polar](/docs/services/polar#link-it)).
-- **The package adds:** it verifies the signature, drops a replay, reads each event back from the provider, brings the subscription, order and credit records up to date in one pipeline, fulfils gifts, and records the change on the [activity trail](#on-the-activity-trail).
-
-Your hook runs after that, on the change as the records hold it, in the package's own words on every provider: plans, features and credits already read the new state inside it.
-
-## Run your code on an event
-
-Pass a `billing:event` hook to `defineBackend`:
+Plans, credits, gifts and invoices need no code of yours. When something of your own should happen after a payment, add a hook:
 
 ```ts [backend/backend.ts]
+import { defineBackend } from 'nuxt-backend/server'
+import { internal } from './_generated/api'
+import catalog from './billing.catalog'
+import { products } from './billing.generated'
+import { config } from './config.generated'
+
+export * from 'nuxt-backend/api'
+
 export const backend = defineBackend({
-  // …
+  ...config,
+  billing: { catalog, products },
   hooks: {
     'billing:event': async (ctx, event) => {
-      // The order is recorded and its credits granted: provision what it bought.
-      if (event.type === 'order.paid') await ctx.runMutation(internal.onboarding.markPaid, { orderId: event.order.id })
+      if (event.type === 'order.paid') {
+        await ctx.runMutation(internal.library.unlock, { workspaceId: event.entityId, eventId: event.id })
+      }
     },
   },
 })
 ```
 
-It hears `subscription.updated` for every change of a subscription, `order.paid`, and `order.refunded` or `order.disputed`, each with the object as the records hold it; `change` names what changed (`subscription.renewed`, `order.dispute_won`, …). It runs from the billing outbox, so a hook that throws hears the same change again later, with the same `event.id`: key what it starts on that id. [Hooks and guarantees](/docs/reference/backend/hooks) has the whole promise. [`registerBackendRoutes`](/docs/ship/security/webhooks) mounts the webhook route with its secret, `BILLING_WEBHOOK_SECRET`.
+`internal.library.unlock` is your own code. It runs after your app has recorded the payment, so the new plan and the new credits are already there.
+
+## Run your code on an event
+
+| `event.type` | When |
+|---|---|
+| `order.paid` | A plan, a renewal or a pack was paid |
+| `order.refunded` | Money went back |
+| `order.disputed` | Someone disputed the payment with their bank |
+| `subscription.updated` | A plan started, changed, renewed, paused, was cancelled or ended |
+
+`event.change` says exactly what happened, such as `subscription.renewed`. `event.entityId` is the workspace that pays. It is the same on every provider.
+
+::warning
+Your hook may run twice for one event. If it throws, it runs again after 30 seconds, 2 minutes, 10 minutes and an hour. So save `event.id` with what you do, and skip an id you have already seen.
+::
+
+[Hooks](/docs/reference/backend/hooks) has the exact rules.
+
+## What happens to a payment
+
+1. The provider sends a signed webhook to `/billing/events`. A delivery with a wrong signature is refused.
+2. Your app writes the order, the plan and the credits in one step. A delivery that comes twice changes nothing the second time, and an old one that arrives late can't undo a newer one.
+3. Then come the notices, the emails, the gifts and your hook.
+
+[The delivery log](/docs/ship/security/webhooks#the-delivery-log) shows each webhook, and you can [run one again](/docs/operate/replay).
 
 ## Lifecycle events
 
-Two of Polar's events carry moments a subscription business acts on:
+Some moments need a message or a reminder. Turn on what you want:
 
-| Event | Polar sends it when | What the app usually does |
-|---|---|---|
-| `checkout.expired` | A checkout reaches its expiry without being completed | Remind the person once, if they agreed to hear from you |
-| `subscription.past_due` | A renewal payment fails; Polar retries over 21 days | Tell every billing manager in the app, with a link to the portal |
-
-`setupBilling({ lifecycle })` handles them for you, as below.
-
-```ts [backend/billing.ts]
-export const billing = setupBilling(components, {
-  catalog,
-  email,
-  audit,
-  lifecycle: {
-    abandonedCheckout: true,                       // checkout.expired → the checkoutAbandoned lifecycle email, once
-    renewalReminders: true,                        // the yearly reminder Polar doesn't send for short cycles
-    withdrawal: true,                              // the EU withdrawal button, where Polar doesn't provide one
+```ts [backend/backend.ts]
+export const backend = defineBackend({
+  ...config,
+  billing: {
+    catalog,
+    products,
+    lifecycle: {
+      abandonedCheckout: true,
+      renewalReminders: true,
+      withdrawal: true,
+    },
   },
 })
 ```
 
-- **`abandonedCheckout`** records `billing.checkout_abandoned` once per checkout that expired unpaid, with the person who opened it as its actor: what the `checkoutAbandoned` flow of [Send lifecycle emails](/docs/build/growth/engage/lifecycle-emails) starts from, only for an address with marketing consent. A free checkout records nothing.
-- **`subscription.past_due`** needs no switch: it records `billing.subscription_past_due`, and the `past-due` notice of the app-wide notices region shows to the entity's billing managers while the status is `past_due`, and goes on recovery ([When a payment fails](/docs/build/billing/subscriptions#when-a-payment-fails)).
-- **`renewalReminders`** sends the annual reminder of a renewing subscription's terms that California's auto-renewal law asks for, to subscriptions Polar sends no reminder to ([Customer emails and notifications](/docs/build/billing/events/customer-emails)).
-- **`saveOffers`** and **`withdrawal`** belong to the [cancel flow](/docs/build/growth/engage/cancel-flow) and to [Follow subscription law](/docs/ship/compliance/subscriptions).
+| Option | What it does |
+|---|---|
+| `abandonedCheckout` | Records when someone leaves a checkout without paying. The [`checkoutAbandoned` email](/docs/build/growth/engage/lifecycle-emails) starts from it, only for people who agreed to marketing |
+| `renewalReminders` | Emails a yearly reminder of the terms to people who pay by the month. California asks for it |
+| `withdrawal` | Adds the EU withdrawal button, with a receipt by email ([Follow subscription law](/docs/ship/compliance/subscriptions)) |
+| `saveOffers` | Offers something before a cancellation ([Handle cancellations](/docs/build/growth/engage/cancel-flow)) |
+
+A failed payment needs no option. Everyone who can pay sees a notice until it is settled.
+
+## Who emails the customer
+
+The provider sells to your customer, so it writes to them about money. Your app doesn't repeat it, so nobody gets two emails about one payment.
+
+| Message | Who sends it |
+|---|---|
+| Receipts, renewals, failed payments, cancellations | The provider |
+| A gift, for the person who gets it | Your app ([Gifts](/docs/build/growth/offers/gifts#the-notification-email)) |
+| A gifted plan or a free trial without a card is about to end | Your app ([Plan passes](/docs/build/growth/offers/plan-passes)) |
+| The yearly reminder and the withdrawal receipt | Your app, if you turned them on above |
+| Credits run low, a plan changed, a gift was claimed | Your app, in its [inbox](/docs/build/email/notifications), never by email |
+
+::warning
+Keep your provider's emails on. Without them people get no receipt, and no warning before they pay again. Which reminders the law asks for depends on where your customers live ([Follow subscription law](/docs/ship/compliance/subscriptions)). This is not legal advice.
+::
+
+The gift notice carries no offers, and neither does any other message about a purchase. For marketing, use [announcements](/docs/build/growth/engage/announcements), which go only to people who agreed. You can restyle what your app sends with [email templates](/docs/build/email/templates), and what the provider sends in its dashboard ([Polar](/docs/build/billing/providers/polar#customer-emails)).
 
 ## On the activity trail
 
-Billing also records its own events on the app's activity trail: who opened a checkout, who changed the plan, what the provider reported. Each one is a row for the billing entity, read by its workspace's owners and admins (or by the account billed on its own) and by administrators. Each row reaches your `event:recorded` hook:
+Billing writes what happened to the workspace's [activity trail](/docs/build/auth/admin/audit-log), with who did it:
 
-| Recorded when | Kinds |
+| When | Recorded as |
 |---|---|
-| A billing manager opens a checkout, or changes, cancels, pauses or resumes the plan | `billing.checkout_started`, `billing.plan_changed` |
-| The cancel flow makes a save offer, and a billing manager takes it; a billing manager withdraws within 14 days | `billing.save_offer_made`, `billing.save_offer_accepted`, `billing.contract_withdrawn` |
-| A checkout expires unpaid, with `lifecycle.abandonedCheckout`; a new workspace starts a reverse trial | `billing.checkout_abandoned`, `billing.trial_pass_started` |
-| A verified delivery reports a paid subscription, an order or a refund | `billing.subscription_created`, `billing.subscription_updated`, `billing.subscription_canceled` (with the customer's `reason`), `billing.subscription_past_due`, `billing.subscription_revoked`, `billing.order_paid`, `billing.order_refunded` |
-| An administrator refunds an order | `billing.refund_issued` |
-| A metered spend takes a balance to its low mark, or to zero | `billing.credits_low`, `billing.credits_exhausted` |
-| A gift is paid for, claimed, or refunded before its claim | `gift.purchased`, `gift.claimed`, `gift.refunded` |
+| Someone opens a checkout, or changes the plan | `billing.checkout_started`, `billing.plan_changed` |
+| A plan starts, changes, is cancelled, fails to renew or ends | `billing.subscription_created`, `billing.subscription_updated`, `billing.subscription_canceled`, `billing.subscription_past_due`, `billing.subscription_revoked` |
+| Money comes in or goes back | `billing.order_paid`, `billing.order_refunded`, `billing.refund_issued` |
+| Credits run low or out | `billing.credits_low`, `billing.credits_exhausted` |
+| A gift is bought, claimed or refunded | `gift.purchased`, `gift.claimed`, `gift.refunded` |
+| A checkout is left, or a trial without a card starts | `billing.checkout_abandoned`, `billing.trial_pass_started` |
+| Someone gets or takes a save offer, or withdraws | `billing.save_offer_made`, `billing.save_offer_accepted`, `billing.contract_withdrawn` |
 
-Some things record nothing:
+The owner and admins of the workspace can read it, and so can your app's administrators. It holds ids and amounts, never an address or a name. Things that cost nothing, such as the free plan, aren't recorded. [All events](/docs/reference/backend/events#backend-events) lists what each carries.
 
-- a free plan's own lifecycle: its $0 subscriptions and orders;
-- an order that charged nothing, such as a gift's claim.
+## When webhooks don't arrive
 
-Recording never fails what it records: a row that could not be written leaves `audit.record_failed` in the deployment's log. A row holds ids and amounts, never an address or a name. The [events reference](/docs/reference/backend/events#backend-events) has each kind's data and the channels it may notify on: billing kinds notify in the app only, never by email ([Customer emails and notifications](/docs/build/billing/events/customer-emails)).
-
-## Events the package does not read
-
-`billing sync` subscribes the endpoint to the events the pipeline reads, and no others. A verified delivery of any other type, such as an event newer than the package, is answered `202` and recorded as ignored in the delivery log, so the provider never retries it in a loop.
-
-## What happens when…
-
-| Symptom | Fix |
+| What you see | What to do |
 |---|---|
-| Deliveries answer `503` | `BILLING_WEBHOOK_SECRET` is not set on the deployment: see [`billing-webhook-secret`](/docs/reference/cli/diagnostics#billing-webhook-secret). |
-| Deliveries answer `403` | The deployment's secret is not the endpoint's: run `npx nuxt-backend billing sync --force` to store the endpoint's own. |
-| Your hook's work happens twice | A hook that threw hears the change again: key what it starts on `event.id`. |
-| An event type is newer than the package | It is answered `202`, logged as ignored and never retried |
-| Ten deliveries in a row fail | Polar disables the endpoint and emails your organization; [Replay a webhook delivery](/docs/ship/operate/replay) resends what was missed |
+| The provider gets `503` | The deployment has no secret. Run `npx nuxt-backend billing sync` |
+| The provider gets `403` | The secret is another one. Run `npx nuxt-backend billing sync --force` |
+| Nothing arrives on your own machine | The provider can't reach it. Use a [tunnel](/docs/start/dev-loop#let-a-provider-reach-your-machine) |
+| Many failed in a row | Some providers stop sending. Check their dashboard, then [send the missed ones again](/docs/operate/replay) |
 
-## Limits
+`npx nuxt-backend doctor --only billing` finds most of these for you.
 
-- **At least once.** The hook must be idempotent: key what it starts on `event.id`.
-- **Webhooks need a reachable URL.** A local deployment gets none without a tunnel.
-- **No email from billing events.** Billing, gift and referral kinds notify in the app only ([Customer emails and notifications](/docs/build/billing/events/customer-emails)).
+## Good to know
+
+- **The hook hears your app's words, not the provider's.** So it stays the same if you change provider.
+- **An event your app has no use for** is answered `200`, logged as `ok`, and changes nothing.
 
 ## Test it
 
-Test on Polar's sandbox, where every event is real and no money moves ([Develop with real sandboxes](/docs/develop/sandboxes#billing-on-polars-sandbox)):
-
-1. Buy a plan or a pack on `/pricing` with the test card `4242 4242 4242 4242`.
-2. Watch the delivery arrive in the delivery log: the admin console's Webhooks tab, or `listAdminWebhooks` for administrators ([The delivery log](/docs/ship/security/webhooks#the-delivery-log)).
-3. To run it again, redeliver the event from the provider's webhook dashboard. The admin console [replays a delivery](/docs/ship/operate/replay) too.
-
-Polar's webhooks need a URL they can reach. A cloud dev deployment has one. A local deployment does not: there the return from checkout refreshes the entitlements once, and the provider's changes land only when a tunnel forwards the deliveries (`npx nuxt-backend billing sync --webhook https://your-tunnel-host/billing/events`).
+1. Buy a pack on `/pricing` with your provider's [test card](/docs/test/sandboxes#billing-in-a-sandbox).
+2. Look at the delivery in the [delivery log](/docs/ship/security/webhooks#the-delivery-log), and check that your code ran.
+3. [Run the delivery again](/docs/operate/replay). Your code should change nothing the second time.
 
 ## Related
 
-- [Polar](/docs/services/polar): the webhook endpoint, its secret and the sandbox.
-- [Register webhooks](/docs/ship/security/webhooks): every route the backend mounts, its secret and the delivery log.
-- [Customer emails and notifications](/docs/build/billing/events/customer-emails): who tells the customer about each change.
-- [Record and review activity](/docs/build/auth/admin/audit-log): the trail these events are recorded on, and the hook that hears of each.
-- [Events reference](/docs/reference/backend/events#billing-events): what the package does with each provider event.
+- [Protect webhooks](/docs/ship/security/webhooks): secrets, signatures and the delivery log.
+- [Send lifecycle emails](/docs/build/growth/engage/lifecycle-emails): messages that start from these events.
+- [Record and review activity](/docs/build/auth/admin/audit-log): read the trail, and send it elsewhere.
+- [Hooks](/docs/reference/backend/hooks): every hook, and what each promises.

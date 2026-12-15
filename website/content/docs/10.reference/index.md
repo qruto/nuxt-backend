@@ -1,17 +1,17 @@
 ---
 title: "Reference"
-description: "How the reference is organized: configuration, the Nuxt app surface, components, the backend, the CLI and the generated API, with what each page says about 0.2.0 and what is generated from the code."
+description: "How the reference is organized: configuration, the Nuxt app surface, components, the backend, the CLI and the generated API, and what is generated from the code."
 kind: landing
 navigation:
   title: Overview
   icon: i-lucide-compass
 ---
 
-The reference lists every name the package gives you, exactly, so you can look one up while you build. It follows the shape of the package: its configuration, what it adds to the Nuxt app, its components, the backend it mounts, and its CLI. The [API reference](/docs/reference/api) under it is TypeDoc's, one page per import path and per composable.
+The reference lists every name the package gives you, exactly, so you can look one up while you build. It follows the shape of the package: its configuration, what it adds to the Nuxt app, its components, the backend it mounts, and its CLI. The [API reference](/docs/reference/api) under it is TypeDoc's, one page per import path and one for the composables.
 
-The pages describe the code as it is. Their lookups are generated from the code by `pnpm docs:lookups`, and a test fails when a lookup and its code drift apart, so a generated table is always the code as it stands. The [Feature map](/docs/start/feature-map) lists every feature with its status. A name that leaves with the end-user MCP endpoint, or waits with the other service-app features, says so too, and the [Roadmap](/docs/start/roadmap) says why it waits.
+The pages describe the code as it is. Their lookups are generated from the code by `pnpm docs:lookups`, and a test fails when a lookup and its code drift apart, so a generated table is always the code as it stands. The [Feature map](/docs/start/feature-map) lists every feature with its status. The [Roadmap](/docs/start/roadmap) says what waits for a later release.
 
-A page header's keys lead to the code: **Source** opens the registry the page is generated from, **API** the generated page of what it documents. A name marked experimental may change shape in a minor release ([Stability](/docs/ship/releases/stability)).
+A page header's keys lead to the code: **Source** opens the registry the page is generated from, **API** the generated page of what it documents. A name marked experimental may change shape in a minor release ([Stability](/docs/operate/releases/stability)).
 
 ## What you get
 
@@ -32,7 +32,7 @@ How much of each kind the package ships, in all:
   :::
 
   :::card{icon="i-lucide-scroll-text" title="Cheat sheet" to="/docs/reference/cheat-sheet"}
-  Every composable, component, setup helper, command and variable on one page, by area.
+  Every composable, component, backend helper, command and variable on one page.
   :::
 
   :::card{icon="i-lucide-package" title="Package entrypoints" to="/docs/reference/entrypoints"}
@@ -52,11 +52,11 @@ How much of each kind the package ships, in all:
   :::
 
   :::card{icon="i-lucide-settings" title="Module options" to="/docs/reference/configuration/module-options"}
-  The five `backend` options with their defaults, the removed ones, and the runtime config.
+  Every `backend` option with its default, the removed ones, and the runtime config.
   :::
 
   :::card{icon="i-lucide-key-round" title="Environment variables" to="/docs/reference/configuration/environment-variables"}
-  Every variable by group, `BACKEND_ENVIRONMENT`, and the variables that leave.
+  Every variable by group, with where it is read and what needs it.
   :::
 
   :::card{icon="i-lucide-palette" title="App config" to="/docs/reference/configuration/app-config"}
@@ -68,7 +68,7 @@ How much of each kind the package ships, in all:
   :::
 
   :::card{icon="i-lucide-folder-tree" title="Project files" to="/docs/reference/configuration/project-files"}
-  Every scaffolded file, the files you add for new features, and what each must export.
+  Every file `init` writes, what goes in `backend.ts`, and the files you add.
   :::
 
   :::card{icon="i-lucide-book-marked" title="Catalog files" to="/docs/reference/configuration/catalogs"}
@@ -104,7 +104,7 @@ How much of each kind the package ships, in all:
 
 ::card-group
   :::card{icon="i-lucide-component" title="Components" to="/docs/reference/components"}
-  Every component by area with its status, the contract each keeps, and what leaves.
+  Every component by area with its status, and the contract each keeps.
   :::
 
   :::card{icon="i-lucide-circle-user" title="Account components" to="/docs/reference/components/account"}
@@ -135,8 +135,8 @@ How much of each kind the package ships, in all:
 ## Backend
 
 ::card-group
-  :::card{icon="i-lucide-blocks" title="Setup helpers" to="/docs/reference/backend"}
-  Every Convex-side helper, the file that calls it, and what it gives you.
+  :::card{icon="i-lucide-blocks" title="Functions and access" to="/docs/reference/backend"}
+  The packaged functions, the options of `defineBackend`, and who may call what.
   :::
 
   :::card{icon="i-lucide-box" title="Component API" to="/docs/reference/backend/component"}
@@ -156,7 +156,7 @@ How much of each kind the package ships, in all:
   :::
 
   :::card{icon="i-lucide-anchor" title="Hooks and guarantees" to="/docs/reference/backend/hooks"}
-  Every hook the setup helpers call, and what the package promises about each call.
+  Every hook the package calls, and what it promises about each call.
   :::
 
   :::card{icon="i-lucide-gauge" title="Limits and retention" to="/docs/reference/backend/limits"}
@@ -168,7 +168,7 @@ How much of each kind the package ships, in all:
 
 ::card-group
   :::card{icon="i-lucide-square-terminal" title="CLI" to="/docs/reference/cli"}
-  Every command with its flags, side effects, JSON and exit codes, the new ones included.
+  Every command with its flags, side effects, JSON and exit codes.
   :::
 
   :::card{icon="i-lucide-stethoscope" title="Diagnostics" to="/docs/reference/cli/diagnostics"}

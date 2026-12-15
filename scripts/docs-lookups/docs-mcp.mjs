@@ -19,10 +19,10 @@ import { code, table } from './markdown.mjs'
 import { PAGES } from './paths.mjs'
 import { registeredComponents, registeredComposables, summaryOf, areaTitle, tierOf } from './registry.mjs'
 
-/** The Docs MCP page, whose tools table is generated from DOCS_MCP_TOOLS. */
-export const DOCS_MCP_PAGE_FILE = 'website/content/docs/03.develop/8.agents/4.docs-mcp.md'
+/** The page with the docs MCP's section, whose tools table is generated from DOCS_MCP_TOOLS. */
+export const DOCS_MCP_PAGE_FILE = 'website/content/docs/01.start/07.agents/3.docs-for-agents.md'
 
-/** The Docs MCP page's tools table: every tool, what it takes and what it answers. */
+/** The docs MCP's tools table: every tool, what it takes and what it answers. */
 export function docsMcpToolsTable() {
   return table(['Tool', 'Takes', 'Answers'], DOCS_MCP_TOOLS.map(tool => [code(tool.name), tool.input, tool.description]))
 }

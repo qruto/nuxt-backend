@@ -94,7 +94,7 @@ describe('doctor --fix at the billing provider', () => {
     expect(endpoint.events).toEqual(expect.arrayContaining([...BILLING_WEBHOOK_PROVISION_EVENTS]))
     expect(report.applied).toEqual(['webhook-enabled', 'webhook-events'])
     expect(report.reenabled).toEqual(['billing'])
-    expect(lines).toContain('[nuxt-backend] Replay what the provider held back while it was off: the admin console\'s Webhooks tab, https://nuxt-backend.dev/docs/ship/operate/replay.')
+    expect(lines).toContain('[nuxt-backend] Replay what the provider held back while it was off: the admin console\'s Webhooks tab, https://nuxt-backend.dev/docs/operate/replay.')
   })
 
   it('keeps the endpoint off while its route fails the probe, and still offers the events it lacks', async () => {

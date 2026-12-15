@@ -416,13 +416,13 @@ const MCP_HEADERS = { 'content-type': 'application/json', 'accept': 'application
  */
 export const DOCS_MCP_CALLS = [
   { name: 'list-pages', arguments: {}, holds: answer => Array.isArray(answer) && answer.some(page => page.path === DOCS_MCP_PAGE), says: `lists ${DOCS_MCP_PAGE}` },
-  { name: 'get-page', arguments: { path: DOCS_MCP_PAGE }, holds: answer => answer.title === 'Docs MCP' && answer.content?.includes('Version: nuxt-backend'), says: 'returns the page\'s twin' },
+  { name: 'get-page', arguments: { path: DOCS_MCP_PAGE }, holds: answer => answer.title === 'Docs for agents' && answer.content?.includes('Version: nuxt-backend'), says: 'returns the page\'s twin' },
   { name: 'search', arguments: { query: 'passkey sign-in' }, holds: answer => answer.results?.length > 0 && answer.results.every(result => result.path?.startsWith('/docs/')), says: 'finds docs sections' },
   { name: 'get-diagnostic', arguments: { id: '/d/auth-secret' }, holds: answer => answer.capability === 'auth' && answer.entry?.includes('### `auth-secret`'), says: 'returns the Diagnostics entry' },
   { name: 'get-env-var', arguments: { name: 'AUTH_SECRET' }, holds: answer => answer.required === 'Required' && answer.checkedBy?.includes('auth-secret'), says: 'returns the env table\'s row' },
-  { name: 'get-composable', arguments: { name: 'useCredits()' }, holds: answer => answer.name === 'useCredits' && answer.api?.endsWith('/docs/reference/api/use-credits'), says: 'returns the composable with its API page' },
+  { name: 'get-composable', arguments: { name: 'useCredits()' }, holds: answer => answer.name === 'useCredits' && answer.api?.endsWith('/docs/reference/api/composables#usecredits'), says: 'returns the composable with its API page' },
   { name: 'get-component', arguments: { name: '<PricingTable>' }, holds: answer => answer.name === 'PricingTable' && answer.entry?.includes('## `<PricingTable>`'), says: 'returns the family page\'s section' },
-  { name: 'get-upgrade-guide', arguments: {}, holds: answer => answer.guide?.endsWith('/docs/ship/releases/upgrade') && Array.isArray(answer.sections) && answer.total === answer.sections.reduce((sum, section) => sum + section.names, 0), says: 'lists the Upgrade page\'s sections' },
+  { name: 'get-upgrade-guide', arguments: {}, holds: answer => answer.guide?.endsWith('/docs/operate/releases/upgrade') && Array.isArray(answer.sections) && answer.total === answer.sections.reduce((sum, section) => sum + section.names, 0), says: 'lists the Upgrade page\'s sections' },
 ]
 
 /** A JSON-RPC call to the docs MCP: its HTTP response, and the body as JSON when it is. */

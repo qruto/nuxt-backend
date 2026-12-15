@@ -276,7 +276,7 @@ async function protectionStep(state: DeployState): Promise<void> {
   const { host } = state.deps
   const deployed = state.names.has('PROTECTION_PROOF_SECRET')
   if (host.kind !== 'vercel') {
-    return record(state, { ...base, outcome: 'skipped', detail: deployed ? 'set on production; off Vercel nothing signs a proof, so set it on your host by hand or rely on the challenge keys' : 'off Vercel nothing signs a proof: set the challenge keys instead (/docs/services/bot-protection)' })
+    return record(state, { ...base, outcome: 'skipped', detail: deployed ? 'set on production; off Vercel nothing signs a proof, so set it on your host by hand or rely on the challenge keys' : 'off Vercel nothing signs a proof: set the challenge keys instead (/docs/build/auth/sign-in/bots)' })
   }
   if (state.hostNames === null) return record(state, { ...base, outcome: 'skipped', detail: 'the Vercel project\'s env could not be read (vercel env ls production): check your Vercel login and run deploy again' })
   const onHost = state.hostNames!.includes('PROTECTION_PROOF_SECRET')

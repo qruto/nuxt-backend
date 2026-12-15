@@ -156,7 +156,7 @@ describe('search', () => {
   })
 
   it('weighs a section by where it comes from', () => {
-    expect(searchWeight(`${REFERENCE_ROUTE}/use-auth#returns`)).toBe(API_WEIGHT)
+    expect(searchWeight(`${REFERENCE_ROUTE}/composables#useauth`)).toBe(API_WEIGHT)
     expect(searchWeight(REFERENCE_ROUTE)).toBe(API_WEIGHT)
     expect(searchWeight(GENERATED_SECTIONS[0]!)).toBe(LOOKUP_WEIGHT)
     expect(searchWeight('/docs/build/billing/credits#spend')).toBe(1)

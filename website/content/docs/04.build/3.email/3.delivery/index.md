@@ -1,147 +1,120 @@
 ---
 title: Track delivery
-description: "Follow every email you send to delivered, bounced or complained: the /email/events webhook, useEmailStatus in a page, your own handlers for each provider event, bounces on the activity trail, and the delivery log."
+description: "Show whether an email arrived, run your own code when one bounces, and help people whose address no longer gets your mail."
 kind: how-to
 capability: email
-api: /docs/reference/api/use-email-status
-source: src/runtime/email/composables/use-email-status.ts
+api: /docs/reference/api/composables#useemailstatus
 navigation:
   icon: i-lucide-mail-check
 ---
 
-- **You get:** each email's status, live in a page, and your own code run on every bounce, complaint or delivery.
-- **Powered by:** Resend's signed delivery webhooks and its test addresses, which send real events in development.
-- **The package adds:** the `/email/events` route that verifies, deduplicates and logs each delivery, the status record, `useEmailStatus`, typed handlers, and bounces on the activity trail.
+Resend tells your app what happened to each email: it arrived, it bounced, or someone marked it as spam. A page can show that live, and your code can act on it.
 
-Show whether an email arrived, and act when one bounces. Resend posts a delivery event for every email the component sends to the `/email/events` webhook, which [`registerBackendRoutes`](/docs/ship/security/webhooks) mounts. The package verifies each event with `EMAIL_WEBHOOK_SECRET` and advances the email's status: `queued`, `sent`, then `delivered`, `bounced`, `complained` or `failed`, with `delivery_delayed`, `opened` and `clicked` beside them. `useEmailStatus` follows that status live in a page.
+## Connect Resend
 
-## Point the provider at the route
-
-In the Resend dashboard, add a webhook to `https://<slug>.convex.site/email/events`, subscribed to the `email.*` events. Add the `contact.*` and `suppression.*` events when you use [topics](/docs/build/email/preferences) and [suppressions](/docs/build/email/delivery/suppressions). Store its signing secret:
+Resend sends its reports to your deployment, at `/email/events`. One command sets this up:
 
 ```bash
-echo 'EMAIL_WEBHOOK_SECRET=your_webhook_signing_secret' >> .env.local
-npx nuxt-backend env push
+npx nuxt-backend email sync
 ```
 
-Until the secret is set, the route is mounted but fails closed: every delivery answers `503`, `useEmailStatus` stays at `sent`, and `npx nuxt-backend doctor` reports it (`email-webhook-route`). The secret takes a comma-separated list (`whsec_new,whsec_old`) for a rotation with no downtime.
+It adds the webhook at Resend and stores its secret, `EMAIL_WEBHOOK_SECRET`, on your deployment. Until then every report is refused, and a status stays at `sent`. You can also [set it up by hand](/docs/build/email/resend#link-it).
 
-## On your dev deployment
+This works in development too, with Resend's test addresses: `delivered@resend.dev` arrives, `bounced@resend.dev` bounces, and `complained@resend.dev` marks your email as spam. Resend can't reach a deployment that runs on your own machine, so there you need a tunnel.
 
-The events in development are real. Send to one of Resend's test addresses, and Resend posts the event it stands for: `delivered@resend.dev` sends `email.delivered`, `bounced@resend.dev` sends `email.bounced`, and `complained@resend.dev` sends `email.complained` ([Develop with real sandboxes](/docs/develop/sandboxes#email-on-resends-test-addresses)).
+## Show the status on a page
 
-A cloud dev deployment has a public URL, so the events reach it as they reach production. A local or account-free deployment runs on your machine, where Resend cannot reach it, so its emails stay at `sent`. To track them there, point the webhook at a tunnel (Cloudflare Tunnel or ngrok, for one) to the deployment's HTTP origin.
-
-## Show the status in a page
-
-`useEmailStatus` follows one email the browser asked for. Return the id from an action of the `user` tier, whose `ctx.user` is the signed-in caller, that emails the person's own address:
-
-```ts [backend/strips.ts]
-import { v } from 'convex/values'
-import { email } from './email'
-import { user } from './backend'
-
-export const emailMeMyStrip = user.action({
-  args: { title: v.string() },
-  returns: v.union(v.string(), v.null()),
-  handler: async (ctx, { title }) => email.send(ctx, {
-    to: ctx.user.email,
-    subject: `Your strip: ${title}`,
-    text: 'Open it from your studio.',
-  }),
-})
-```
+Give `useEmailStatus` the id that `send` returned:
 
 ```vue [app/pages/studio.vue]
 <script setup lang="ts">
 import { api } from '#backend/api'
 
-const send = useAction(api.strips.emailMeMyStrip)
-const emailId = ref<string>()
-const delivery = useEmailStatus(emailId)
+const emailMe = useMutation(api.strips.emailMe)
+const emailId = ref<string | null>(null)
+const { status, isDelivered, isFailed } = useEmailStatus(emailId)
 
-async function emailMe() {
-  emailId.value = (await send({ title: 'The lighthouse' })) ?? undefined
+async function send() {
+  emailId.value = await emailMe({ title: 'The lighthouse' })
 }
 </script>
 
 <template>
-  <button @click="emailMe">Email it to me</button>
-  <p v-if="delivery.isLoading.value">Sending…</p>
-  <p v-else-if="delivery.isDelivered.value">Delivered</p>
-  <p v-else-if="delivery.isFailed.value">{{ delivery.data.value?.errorMessage ?? delivery.status.value }}</p>
-  <p v-else-if="delivery.error.value">{{ delivery.error.value.message }}</p>
-  <p v-else>{{ delivery.status.value }}</p>
+  <button @click="send">Email it to me</button>
+  <p v-if="isDelivered" role="status">It is in your inbox.</p>
+  <p v-else-if="isFailed" role="alert">That email did not arrive.</p>
+  <p v-else-if="status" role="status">On its way…</p>
 </template>
 ```
 
-`useEmailStatus(emailId)` returns:
+[Send an email](/docs/build/email/sending) has the `emailMe` function. The composable waits while the id is empty, and then follows the email live.
 
-::field-group
-  :::field{name="data" type="ComputedRef<EmailStatus | null | undefined>"}
-  The full record: `status`, `errorMessage`, `bounced`, `complained`, `failed`, `deliveryDelayed`, `opened`, `clicked`. `null` when unknown, `undefined` while loading.
-  :::
+| Returns | What it is |
+|---|---|
+| `status` | `waiting`, `queued`, `sent`, `delivered`, `delivery_delayed`, `bounced`, `failed` or `cancelled`. |
+| `isDelivered`, `isFailed` | It arrived; or it bounced, failed or was marked as spam. |
+| `data` | All of it, with `errorMessage`, `complained`, `opened` and `clicked`. `null` for an email you may not see. |
+| `error` | Why the status could not be read. |
 
-  :::field{name="status" type="ComputedRef<string | undefined>"}
-  The status string.
-  :::
-
-  :::field{name="isLoading / isDelivered / isFailed" type="ComputedRef<boolean>"}
-  Loading until the first status arrives; delivered; or bounced, complained or failed.
-  :::
-
-  :::field{name="error" type="ComputedRef<BackendError | null>"}
-  Why the status could not be read (`{ code, data, message }`), or `null`. A failed delivery is `isFailed`, not `error`, and a failed read never throws.
-  :::
-::
-
-`useAction`, `useEmailStatus` and `ref` are auto-imported, and `#backend/api` is your backend's generated API. Tracking pauses while `emailId` (a value, a ref or a getter) is `undefined` or empty, and `isLoading` stays `true` until the first status arrives. The composable reads `getEmailStatus`, which the scaffolded `backend/email.ts` re-exports from `email.api`; pass `{ api }` to point it elsewhere.
+Only the person the email went to can read its status, and an administrator.
 
 ::note
-`getEmailStatus` requires a signed-in caller. Delivery records carry the recipient and error details, and email ids leak through return values and logs, so the lookup is never anonymous.
+Don't trust `opened`. Some mail apps load every image by themselves, so an email counts as opened that nobody read. `clicked` is a better sign.
 ::
 
-## Reacting to events
+## Run your own code
 
-The `email:event` hook hears of every verified event from the provider, named in `event.type`: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.opened`, `email.clicked`, `email.failed`, `email.scheduled`, `email.received`, `inbox.email.received`, `email.suppressed`, `contact.created` / `updated` / `deleted`, and `domain.created` / `updated` / `deleted`. It runs after the component has verified the signature and recorded the status, so `useEmailStatus` already shows the event. The two received events run after the package routed and stored the mail ([Receive email](/docs/build/email/inbound)):
+The `email:event` hook hears of every event Resend reports. Look at `type` to pick the ones you care about:
 
 ```ts [backend/backend.ts]
 export const backend = defineBackend({
   ...config,
   hooks: {
-    'email:event': async (ctx, event) => {
-      // `event.type` narrows `event.data`: { email_id, to, subject, bounce: { type, subType, message }, … }
-      if (event.type === 'email.bounced') console.warn('bounced', event.data.email_id, event.data.bounce?.type)
-      if (event.type === 'email.complained') { /* alert an admin */ }
+    'email:event': async (_ctx, event) => {
+      if (event.type === 'email.bounced') {
+        console.warn('An email bounced', event.data.email_id, event.data.bounce?.type)
+      }
     },
   },
 })
 ```
 
-An event newer than the package reaches the hook too, and is answered `202`. A hook that throws answers `500`, so the provider redelivers: key what it writes on `event.id`, the delivery's signed id, the same each time. Each delivery is claimed by that id before the hook runs: a redelivery of one already fully processed answers `200` without running anything again, and one that arrives while the first still runs answers `409`, so the provider tries again later. When the hook runs, how often and in what order are on [Hooks](/docs/reference/backend/hooks#definebackend-hooks-emailevent).
+[Events](/docs/reference/backend/events#email-events) lists the types. Four things to know:
 
-A broadcast's emails arrive as `email.*` events too, with a `broadcast_id` in their data. The component keeps no record of them, so `useEmailStatus` does not follow them; your hook does.
+- If your function throws, Resend sends the event again later, so it can run twice for one event. `event.id` is the same each time.
+- A type that Resend adds later arrives too, so ignore the ones you don't know.
+- Events can arrive in another order than they happened: `clicked` before `delivered`, for example.
+- The hook also hears of the emails of a [broadcast](/docs/build/growth/engage/announcements). Those have no status to read with `useEmailStatus`.
 
-## Bounces on the activity trail
+When an email to one of your accounts bounces, or Resend drops it because the address is on its list, the [activity trail](/docs/build/auth/admin/audit-log) gets a row. After a bounce, the person also sees a notice in their [inbox](/docs/build/email/notifications).
 
-A bounce to an address an account holds is recorded on the [activity trail](/docs/build/auth/admin/audit-log) as `email.bounced`, about that account. The row names the account, never the address or the email. An address no account holds records nothing. The event reaches your `event:recorded` hook, and puts a notice in the person's [in-app inbox](/docs/build/email/notifications), never an email, since mail to that address is what bounced. Addresses the provider stops delivering to altogether are [suppressions](/docs/build/email/delivery/suppressions).
+An administrator can see each report that arrived, and [run one again](/docs/operate/replay).
 
-## The delivery log
+## Addresses that stopped
 
-The component logs the outcome of every request to the route: `ok`, `invalid_signature`, `unknown_type`, `handler_error`, `duplicate`, `oversized`, `missing_secret` or `unverified`. A delivery whose signature verified gets a row of its own, kept 30 days, past the provider's retries; its note, when it has one, is a code such as `handler_threw`, never the error's message. A request refused before that, or a duplicate, is counted on one row per kind, so a flood of them can't push a real delivery out.
+When an address bounces for good, or its owner marks your email as spam, Resend puts it on a list and drops every later email to it. That includes sign-in codes. People would wait for a code that never comes.
 
-`listAdminWebhooks` serves the log to administrators, and DevTools reads it through the same function; anyone else gets `null`. An administrator replays a delivery through the provider from the admin console ([Replay a webhook delivery](/docs/ship/operate/replay)).
+So your deployment keeps a copy of that list and reads it before it sends a code. A person with such an address sees a step that says so and asks for another address. The words are the same whether or not the address has an account, so nobody can find out who uses your app.
 
-## Limits
+### Let an address get mail again
 
-- **Opens are not reliable.** Apple Mail Privacy Protection loads every image on receipt, so `opened` fires for mail nobody read. Judge engagement by clicks and by activity in your app, as the [sunset rule](/docs/build/email/preferences#sunset-inactive-readers) does.
-- **Webhooks are per Resend team.** A webhook belongs to a Resend team and gets every matching event of that team, so a dev or demo deployment needs a Resend team of its own, or it receives production's events ([Develop on real sandboxes](/docs/develop/sandboxes#email-on-resends-test-addresses)).
-- **Events can arrive out of order.** A `delivered` can land after a `clicked`. The record keeps the furthest status it has seen, and your handlers should not assume an order.
-- **Broadcast emails keep no record.** Your handlers see them; `useEmailStatus` does not.
+An administrator opens **Suppressions** in the [admin console](/docs/build/auth/admin) and lifts the address. Do it when the cause is gone, such as a mailbox that works again.
+
+::warning
+If the reason is a complaint, the person told their mailbox they don't want your mail. Lift it only when they ask you to.
+::
+
+In code, `listAdminSuppressions` pages through the list and `liftSuppression` takes one address off it. Both are for administrators. Lifting asks for a recent sign-in, needs a full-access `EMAIL_API_KEY`, and works on `development` and `production` only.
+
+Good to know:
+
+- The copy follows Resend by a few seconds, so one code can still get lost right after a bounce.
+- Only codes are stopped early. An invitation or an email of yours to such an address goes to Resend, which drops it and reports `email.suppressed`.
+- A suppressed address is personal data. It goes when the person's account is deleted.
 
 ## Related
 
-- [Resend](/docs/services/resend): the webhook and its signing secret.
-- [Register webhooks](/docs/ship/security/webhooks): the routes `registerBackendRoutes` mounts.
-- [Events](/docs/reference/backend/events): the provider's event names, and the backend's own.
-- [`useEmailStatus`](/docs/reference/api/use-email-status): the composable's generated reference.
+- [Get email into inboxes](/docs/build/email/delivery/deliverability): keep bounces and complaints low.
+- [Build your own sign-in page](/docs/build/auth/sign-in/custom-page): show the step for a dead address.
+- [Webhooks](/docs/ship/security/webhooks): how a report is checked before it counts.
+- [`useEmailStatus`](/docs/reference/api/composables#useemailstatus): the reference.
