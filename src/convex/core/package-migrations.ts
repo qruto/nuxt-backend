@@ -101,6 +101,14 @@ export const PACKAGE_MIGRATIONS = [
     since: '0.7.0',
     does: 'hands back the credits a 0.6 job held while its owed charge was tried again, uncharged, and removes the owed charge, which 0.7 no longer tries',
   },
+  // 0.7.0: the plan quotas count in the backend component; storage's quota
+  // keys move into the same table.
+  {
+    name: 'quotaCounters',
+    table: 'quotaCounters',
+    since: '0.7.0',
+    does: 'moves the quota keys storage counts files and bytes under into the table the plan quotas count in',
+  },
 ] as const
 
 /** A package migration's name, the export that defines it. */

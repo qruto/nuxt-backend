@@ -51,9 +51,6 @@ importers:
       '@convex-dev/resend':
         specifier: ^0.2.10
         version: 0.2.10(@standard-schema/spec@1.1.0)(convex-helpers@0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.0))(hono@4.13.18)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.51.1(react@19.3.0))(hono@4.13.18)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
-      '@convex-dev/sharded-counter':
-        specifier: ^0.2.3
-        version: 0.2.4(convex@1.51.1(react@19.3.0))
       '@convex-dev/workflow':
         specifier: ^0.5.1
         version: 0.5.1(@convex-dev/workpool@0.5.1(@standard-schema/spec@1.1.0)(convex-helpers@0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.0))(hono@4.13.18)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.51.1(react@19.3.0))(hono@4.13.18)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex-helpers@0.1.137(@standard-schema/spec@1.1.0)(convex@1.51.1(react@19.3.0))(hono@4.13.18)(prettier@3.9.10)(react@19.3.0)(typescript@6.0.3)(zod@4.6.7))(convex@1.51.1(react@19.3.0))

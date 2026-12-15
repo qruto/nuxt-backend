@@ -9,7 +9,7 @@
 // template is a Nuxt 4 app (`app/` + `backend/`); the site keeps the flat
 // layout (pages/, components/ … at its root), so `app/<x>` lands at
 // `website/<x>` and `backend/<x>` at `website/backend/<x>`, byte for byte,
-// with three exceptions:
+// with four exceptions:
 //
 // - `app/layouts/default.vue` becomes `layouts/panels.vue`: the site's
 //   default layout is the docs', and its nuxt.config gives every
@@ -18,7 +18,9 @@
 //   the other pages keep their paths and the site's `pages:extend` hook
 //   mounts them under /playground (website/shared/panels.ts);
 // - `backend/routes.ts` says `base = '/playground'`, where the site mounts
-//   the pages, so the links the backend writes open there.
+//   the pages, so the links the backend writes open there;
+// - `backend/convex.config.ts` also mounts the sharded counter the docs
+//   demos' counter (`backend/counter.ts`, the site's own) counts with.
 //
 // What only the template has (its config, its root component, its
 // stylesheet, its tests) is never copied; what only the site has (its
@@ -132,6 +134,21 @@ export function mountRoutes(text) {
   return lines.join('\n')
 }
 
+/** The component the site mounts beside Panels' own: the sharded counter its docs demos' counter counts with. */
+export const SITE_MOUNT = { local: 'shardedCounter', from: '@convex-dev/sharded-counter/convex.config' }
+
+/** The site's backend/convex.config.ts: the template's, with {@link SITE_MOUNT} imported after its last import and used after its last mount. */
+export function mountSiteComponents(text) {
+  const lines = text.split('\n')
+  const lastIndex = pattern => lines.findLastIndex(line => pattern.test(line))
+  const imported = lastIndex(/^import /)
+  const used = lastIndex(/^app\.use\(/)
+  if (imported === -1 || used === -1) throw new Error('templates/panels/backend/convex.config.ts must import its components and mount them with app.use(…), one a line')
+  lines.splice(used + 1, 0, `app.use(${SITE_MOUNT.local})`)
+  lines.splice(imported + 1, 0, `import ${SITE_MOUNT.local} from '${SITE_MOUNT.from}'`)
+  return lines.join('\n')
+}
+
 /** Every synced site path → the content it must have. */
 export function expected() {
   const files = FOLDERS.flatMap(({ from }) => walkDir(join(SOURCE, from)).map(file => `${from}/${file}`)).sort()
@@ -142,7 +159,7 @@ export function expected() {
     if (isOwned(target)) throw new Error(`templates/panels/${file} would overwrite website/${target}, which the site owns`)
     if (want.has(target)) throw new Error(`two template files land on website/${target}`)
     const text = readFileSync(join(SOURCE, file), 'utf8')
-    want.set(target, file === 'backend/routes.ts' ? mountRoutes(text) : text)
+    want.set(target, file === 'backend/routes.ts' ? mountRoutes(text) : file === 'backend/convex.config.ts' ? mountSiteComponents(text) : text)
   }
   return want
 }

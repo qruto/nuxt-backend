@@ -193,6 +193,20 @@ export const jobHolds = migrations.define({
   },
 })
 
+/**
+ * 0.7.0: storage registered its quota keys in `quotaCounters`; the plan
+ * quotas count in `billingQuotaKeys` now, beside them. Each registration
+ * moves there, unless the key registered again since, and its row goes.
+ */
+export const quotaCounters = migrations.define({
+  table: 'quotaCounters',
+  migrateOne: async (ctx, row) => {
+    const registered = await ctx.db.query('billingQuotaKeys').withIndex('userId_key', q => q.eq('userId', undefined).eq('key', row.key)).first()
+    if (!registered) await ctx.db.insert('billingQuotaKeys', { key: row.key, source: row.source })
+    await ctx.db.delete('quotaCounters', row._id)
+  },
+})
+
 /** Each package migration's definition, by its registry name. */
 const DEFINED = {
   personalWorkspaces: internal.migrations.personalWorkspaces,
@@ -208,6 +222,7 @@ const DEFINED = {
   flagWinners: internal.migrations.flagWinners,
   polarCustomers: internal.migrations.polarCustomers,
   jobHolds: internal.migrations.jobHolds,
+  quotaCounters: internal.migrations.quotaCounters,
 } satisfies Record<PackageMigrationName, unknown>
 
 const ORDER = PACKAGE_MIGRATIONS.map(migration => DEFINED[migration.name])

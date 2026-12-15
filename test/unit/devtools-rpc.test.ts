@@ -252,10 +252,10 @@ describe('getHealth', () => {
   it('reads the mounts from the app\'s files, and no maintenance without a dev deployment', async () => {
     const { mkdirSync } = await import('node:fs')
     mkdirSync(join(rootDir, 'backend'))
-    writeFileSync(join(rootDir, 'backend/convex.config.ts'), BACKEND_FILE_TEMPLATES['convex.config.ts']!.replace('app.use(shardedCounter)\n', '').replace('import shardedCounter from \'@convex-dev/sharded-counter/convex.config\'\n', ''))
+    writeFileSync(join(rootDir, 'backend/convex.config.ts'), BACKEND_FILE_TEMPLATES['convex.config.ts']!.replace('app.use(workflow)\n', '').replace('import workflow from \'@convex-dev/workflow/convex.config\'\n', ''))
     const health = await readBackendHealth(rootDir, () => 7)
     expect(health.readAt).toBe(7)
-    expect(health.mounts.find(mount => mount.name === 'shardedCounter')).toMatchObject({ mounted: false, scaffold: true })
+    expect(health.mounts.find(mount => mount.name === 'workflow')).toMatchObject({ mounted: false, scaffold: true })
     expect(health.mounts.find(mount => mount.name === 'backend')).toMatchObject({ mounted: true })
     expect(health.maintenance).toMatchObject({ status: 'unavailable', reason: expect.stringContaining('No deployment') })
   })

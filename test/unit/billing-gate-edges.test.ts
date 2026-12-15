@@ -4,14 +4,14 @@ import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 
 // The server gates and the credit calls at their edges, against a mocked
-// component and a provider API that must never be called: an app that
-// mounts no sharded counter, what a gate takes as a quota, a feature or an
+// component and a provider API that must never be called: the quota
+// counts in the component, what a gate takes as a quota, a feature or an
 // amount, the refusal that names no plan, and the spend and refund calls
 // with an entity or an event name missing; and the pricing read of a
 // deployment whose catalog was never synced.
 
 const ref = (name: string) => `ref:${name}`
-/** The components an app passes, without the sharded counter or the storage module. */
+/** The components an app passes. */
 const components = {
   backend: {
     adapter: { findOne: ref('findOne') },
@@ -19,9 +19,9 @@ const components = {
     account: { isDeleting: ref('account.isDeleting') },
     audit: { record: ref('audit.record') },
     flags: { get: ref('flags.get') },
-    storage: { quotaUsage: ref('storage.quotaUsage') },
+    quotas: { usage: ref('quotas.usage'), claim: ref('quotas.claim'), release: ref('quotas.release') },
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
-    billing: Object.fromEntries(['getByUser', 'getBenefitMetadata', 'deleteByUser', 'quotaKeys', 'recordQuotaKey', 'debit', 'settle', 'finalize', 'release', 'credit'].map(name => [name, ref(name)])),
+    billing: Object.fromEntries(['getByUser', 'getBenefitMetadata', 'deleteByUser', 'debit', 'settle', 'finalize', 'release', 'credit'].map(name => [name, ref(name)])),
     ledger: { forgetEntity: ref('ledger.forgetEntity'), grantCredits: ref('ledger.grantCredits') },
     records: { invoiceFilesOf: ref('records.invoiceFilesOf') },
   },
@@ -61,11 +61,16 @@ function makeCtx(identity: object | null = { subject: 'u1', email: 'u1@example.c
   const runQuery = vi.fn(async (name: unknown, args?: unknown): Promise<unknown> => {
     if (name === 'ref:getByUser') return grants
     if (name === 'ref:getBenefitMetadata') return []
-    if (name === 'ref:quotaKeys') return ['projects']
+    if (name === 'ref:quotas.usage') return { claimed: { projects: 1 }, stored: {} }
     if (name === 'ref:findOne') return (args as { model?: string }).model === 'user' ? { role: 'user', banned: false } : null
     return null
   })
-  const runMutation = vi.fn(async (name: unknown): Promise<unknown> => name === 'ref:ledger.grantCredits' ? { granted: true } : null)
+  const runMutation = vi.fn(async (name: unknown): Promise<unknown> => {
+    if (name === 'ref:ledger.grantCredits') return { granted: true }
+    if (name === 'ref:quotas.claim') return { used: 1, claimed: true }
+    if (name === 'ref:quotas.release') return 0
+    return null
+  })
   return { runQuery, runMutation, auth: { getUserIdentity: vi.fn(async () => identity) } }
 }
 
@@ -86,21 +91,22 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe('quotas in an app that mounts no sharded counter', () => {
-  it('refuse a claim and a release with how to mount it, and read the plan\'s limit with nothing claimed', async () => {
+describe('quotas, counted in the backend component', () => {
+  it('claim and release in one component call each, against the limit the cached grants allow', async () => {
     const ctx = makeCtx()
-    await expect(billing.requireQuota(ctx as never, 'projects')).rejects.toThrow(/sharded counter component.*app\.use\(shardedCounter\)/)
-    await expect(billing.releaseQuota(ctx as never, 'projects')).rejects.toThrow(/app\.use\(shardedCounter\)/)
-    expect(ctx.runMutation).not.toHaveBeenCalled()
-    expect(await billing.getQuota(ctx as never, 'projects')).toEqual({ limit: 3, used: 0, description: 'Projects' })
+    expect(await billing.getQuota(ctx as never, 'projects')).toEqual({ limit: 3, used: 1, description: 'Projects' })
+    expect(await billing.requireQuota(ctx as never, 'projects', 2)).toEqual({ limit: 3, used: 3, description: 'Projects' })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:quotas.claim', { userId: 'u1', key: 'projects', amount: 2, limit: 3 })
+    expect(await billing.releaseQuota(ctx as never, 'projects')).toEqual({ limit: 3, used: 0, description: 'Projects' })
+    expect(ctx.runMutation).toHaveBeenCalledWith('ref:quotas.release', { userId: 'u1', key: 'projects', amount: 1 })
   })
 
-  it('forget an entity\'s cache row alone: there is no count to clear', async () => {
+  it('forget an entity with its cache row, which its counts go with', async () => {
     const ctx = makeCtx()
     await billing.forgetEntity(ctx as never, 'u1')
     expect(ctx.runMutation).toHaveBeenCalledWith('ref:deleteByUser', { userId: 'u1' })
     expect(ctx.runMutation).toHaveBeenCalledWith('ref:ledger.forgetEntity', { entityId: 'u1' })
-    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:quotaKeys', expect.anything())
+    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:quotas.usage', expect.anything())
   })
 })
 

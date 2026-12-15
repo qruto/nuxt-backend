@@ -626,36 +626,6 @@ export const deleteByUser = mutation({
   },
 })
 
-/**
- * Note that a billing entity counts a plan quota, once per entity and key:
- * `billing.requireQuota` calls it with the first claim, in the same
- * transaction, so a refused or failed claim notes nothing.
- */
-export const recordQuotaKey = mutation({
-  args: { userId: v.string(), key: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { userId, key }) => {
-    const existing = await ctx.db.query('billingQuotaKeys').withIndex('userId_key', q => q.eq('userId', userId).eq('key', key)).first()
-    if (!existing) await ctx.db.insert('billingQuotaKeys', { userId, key })
-    return null
-  },
-})
-
-/**
- * Every plan quota a billing entity has counted, by key: what
- * `billing.forgetEntity` resets in the app's counter before
- * `deleteByUser` drops these rows.
- */
-export const quotaKeys = query({
-  args: { userId: v.string() },
-  returns: v.array(v.string()),
-  handler: async (ctx, { userId }) => {
-    // An app declares a handful of quotas; the bound only keeps the read finite.
-    const rows = await ctx.db.query('billingQuotaKeys').withIndex('userId_key', q => q.eq('userId', userId)).take(1000)
-    return rows.map(row => row.key)
-  },
-})
-
 const vPendingChange = v.union(v.null(), v.object({ productId: v.string(), appliesAt: v.number() }))
 
 /**

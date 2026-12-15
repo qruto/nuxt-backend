@@ -42,6 +42,7 @@ import type * as pipeline from "../pipeline.js";
 import type * as posture from "../posture.js";
 import type * as preferences from "../preferences.js";
 import type * as push from "../push.js";
+import type * as quotas from "../quotas.js";
 import type * as records from "../records.js";
 import type * as referrals from "../referrals.js";
 import type * as reports from "../reports.js";
@@ -94,6 +95,7 @@ const fullApi: ApiFromModules<{
   posture: typeof posture;
   preferences: typeof preferences;
   push: typeof push;
+  quotas: typeof quotas;
   records: typeof records;
   referrals: typeof referrals;
   reports: typeof reports;

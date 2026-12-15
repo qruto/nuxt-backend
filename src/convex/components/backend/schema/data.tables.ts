@@ -51,11 +51,7 @@ export const storageTables = {
     bytes: v.number(),
   })
     .index('holder', ['holder']),
-  /**
-   * The billing quota keys the file counts are registered under: `setupStorage`
-   * names them with each store and claim, so billing's quota reads (which run
-   * where storage's module may not be loaded) find the count by key.
-   */
+  /** @deprecated Read by nothing since 0.7: storage registers its quota keys in `billingQuotaKeys`, and a 0.7.0 package migration moves these there. Removed in 0.8. */
   quotaCounters: defineTable({
     key: v.string(),
     source: v.union(v.literal('files'), v.literal('bytes')),

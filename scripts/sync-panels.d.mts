@@ -16,6 +16,10 @@ export declare const OWNED: readonly RegExp[]
 export declare function targetOf(file: string): string | null
 /** The site's backend/routes.ts from the template's: `base` set to {@link BASE}. */
 export declare function mountRoutes(text: string): string
+/** The component the site mounts beside Panels' own. */
+export declare const SITE_MOUNT: { local: string, from: string }
+/** The site's backend/convex.config.ts from the template's: {@link SITE_MOUNT} imported and mounted too. */
+export declare function mountSiteComponents(text: string): string
 /** Every synced site path → the content it must have. */
 export declare function expected(): Map<string, string>
 /** How the site differs from the template: missing, changed and stale files. */

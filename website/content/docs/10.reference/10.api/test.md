@@ -485,8 +485,8 @@ function defineBackendTestApp<Schema>(
 Your app under test: a fresh convex-test instance per call, with the
 `backend` component and every component the scaffolded `convex.config.ts`
 mounts (the action cache, aggregate, migrations, persistent text
-streaming, the billing provider, the rate limiter, the sharded counter,
-workflows and the workpool) registered under the names it mounts them by,
+streaming, the billing provider, the rate limiter, workflows and the
+workpool) registered under the names it mounts them by,
 and the Agent and RAG components (`agent`, `rag`) when the app installs
 them.
 Call it once per test, so no test sees another's rows.

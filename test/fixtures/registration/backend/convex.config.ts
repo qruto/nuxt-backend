@@ -7,7 +7,6 @@ import { backendEnv } from 'nuxt-backend/app'
 import backend from 'nuxt-backend/convex.config'
 import persistentTextStreaming from '@convex-dev/persistent-text-streaming/convex.config'
 import rateLimiter from '@convex-dev/rate-limiter/convex.config'
-import shardedCounter from '@convex-dev/sharded-counter/convex.config'
 import workflow from '@convex-dev/workflow/convex.config'
 import workpool from '@convex-dev/workpool/convex.config'
 
@@ -39,7 +38,6 @@ app.use(backend, {
 })
 app.use(persistentTextStreaming)
 app.use(rateLimiter)
-app.use(shardedCounter)
 app.use(workflow)
 app.use(workpool)
 

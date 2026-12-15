@@ -185,7 +185,7 @@ export function setupBilling(
   const pricing = createPricing(context, catalogDiscounts)
   const { getPricing } = pricing
   const quotas = createQuotas(context, pricing)
-  const { getQuota, requireQuota, releaseQuota, forgetQuotas, plansAllowing } = quotas
+  const { getQuota, requireQuota, releaseQuota, plansAllowing } = quotas
   const gifts = createGifts(context, customers, rules, freePlan)
   const lifecycle = createLifecycle(context, subscriptions, catalogDiscounts, gifts.passes, freePlan)
   const rewards = createRewards(context, customers, rules, catalogDiscounts, gifts.passes)
@@ -203,12 +203,7 @@ export function setupBilling(
   // A resync reads the subscriptions back from the provider before the plan.
   const { resyncEntitlements } = createResync(context, entitlements, ledgerEvents.rebuildSubscriptions)
   const { hasFeature, requireFeature, activePlans } = createFeatures(context, pricing)
-  // The counts first: they are found by the grants the cache still holds.
-  const forgetBillingEntity: BillingDomain['forgetEntity'] = async (ctx, userId) => {
-    await forgetQuotas(ctx, userId)
-    await forgetEntity(ctx, userId)
-  }
-  const { forgetAccount, exportAccount } = createBillingErasure(context, forgetBillingEntity)
+  const { forgetAccount, exportAccount } = createBillingErasure(context, forgetEntity)
 
   const billing: BillingDomain = {
     api: {
@@ -270,7 +265,7 @@ export function setupBilling(
     requireQuota,
     releaseQuota,
     plansAllowing,
-    forgetEntity: forgetBillingEntity,
+    forgetEntity,
     forgetAccount,
     exportAccount,
     discounts,
