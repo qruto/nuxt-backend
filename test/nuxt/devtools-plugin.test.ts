@@ -235,7 +235,7 @@ describe('the DevTools bridge plugin', () => {
     await vi.waitFor(() => expect(bridge.getSnapshot().webhookReplay).toMatchObject({ service: 'email', deliveryId: 'msg_1', state: 'error', message: expect.any(String) }))
   })
 
-  it('names the scaffolded function modules the app is missing', () => {
+  it('names the domains whose functions the app is missing', () => {
     namespaces.delete('email')
     expect(install().getSnapshot().missingNamespaces).toEqual(['email'])
   })

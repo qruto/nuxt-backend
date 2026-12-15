@@ -10,7 +10,7 @@ import { type BillingApi, type BillingOrder, createProviderPager } from './use-b
 import { notConfigured } from './billing-provider'
 
 export interface UseOrdersOptions {
-  /** Override the injected `api.billing` namespace. */
+  /** Override the injected `api.backend`. */
   api?: BillingApi
   /** Orders per page (reactive). Defaults to the provider's own page size. */
   limit?: MaybeRefOrGetter<number | undefined>

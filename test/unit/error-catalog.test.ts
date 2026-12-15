@@ -254,6 +254,9 @@ describe('getBackendError', () => {
       expect(label({ code: 'unavailable', service: 'email', reason }), reason).not.toMatch(/try again/i)
     }
     expect(label({ code: 'unavailable', service: 'email', reason: 'test_mode' })).toMatch(/this address can't receive mail here/)
+    // A domain without its key in defineBackend has nothing to do with email.
+    expect(label({ code: 'unavailable', service: 'email', reason: 'unconfigured' })).toBe('This app can\'t send email yet.')
+    for (const service of ['billing', 'ai', 'referrals', 'admin']) expect(label({ code: 'unavailable', service, reason: 'unconfigured' }), service).toBe('This isn\'t set up on this app yet.')
   })
 
   it('is null for anything that is not a refusal', () => {

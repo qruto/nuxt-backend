@@ -72,9 +72,8 @@ const keyOf = (alert: SignInAlert) => `${alert.at}:${alert.sessionId ?? ''}`
  * recovery code (the ones the person is also emailed about), each with its
  * device and time, and a button that signs that session out while it is
  * still signed in and is not this browser's. `<SecuritySettings>`' Alerts
- * section is this with the package's markup. Needs `listSignInAlerts` and
- * the session functions of `backend/backend.ts`, as the
- * scaffold does.
+ * section is this with the package's markup. Reads `listSignInAlerts` and
+ * the session functions of `backend/backend.ts`.
  *
  * @example
  * ```vue

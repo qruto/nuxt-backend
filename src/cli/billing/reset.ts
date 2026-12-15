@@ -31,7 +31,7 @@ export interface BillingResetReport {
   sync: BillingSyncReport
   /** Each table, in order: cleared, failed (and nothing after it was tried), or not reached. */
   cleared: Array<{ component: string, table: string, status: 'cleared' | 'failed' | 'skipped', note?: string }>
-  /** `billing:startFreePlan` for every billing entity: queued, skipped without a free plan or after a failed clear, or failed. */
+  /** `backend:startFreePlan` for every billing entity: queued, skipped without a free plan or after a failed clear, or failed. */
   freePlan: { status: 'queued' | 'skipped' | 'failed', note?: string }
 }
 
@@ -98,7 +98,7 @@ async function clearTables(rootDir: string, print: (line: string) => void): Prom
 }
 
 /**
- * Put every billing entity back on the free plan (`billing:startFreePlan
+ * Put every billing entity back on the free plan (`backend:startFreePlan
  * '{}'`), in the organization the catalog was just synced to. A rewritten id
  * map is pushed first: the deployment subscribes the free product the map it
  * runs names.

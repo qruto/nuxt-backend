@@ -16,7 +16,7 @@ const PAGE_SIZE = 100
 
 type PaginationArgs = { numItems: number, cursor: string | null }
 
-/** The functions of `email.api` the Suppressions tab calls. */
+/** The functions the Suppressions tab calls. */
 export interface SuppressionsApiRefs {
   getSuppressions?: FunctionReference<'query', 'public', { paginationOpts: PaginationArgs }, SuppressionsPage>
   liftSuppression?: FunctionReference<'action', 'public', { email: string }, { lifted: boolean }>

@@ -9,7 +9,7 @@ export default defineNuxtConfig({
   telemetry: false,
   backend: {
     // CUSTOMIZATION: the invitation page lives at /join, the one place the
-    // path is written: the module carries it to backend/paths.generated.ts,
+    // path is written: the module carries it to backend/config.generated.ts,
     // which invitation emails link from. The app's own page there
     // (app/pages/join.vue) replaces the built-in one.
     pages: { acceptInvitation: '/join' },

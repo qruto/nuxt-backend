@@ -36,7 +36,7 @@ export interface SuppressionsPage {
 
 type PaginationArgs = typeof paginationOptsValidator.type
 
-/** The functions the email domain adds to `email.api` for the Suppressions tab. */
+/** The functions the Suppressions tab calls. */
 export interface SuppressionsApi {
   /**
    * The addresses the provider suppressed, newest first, a page at a time: a
@@ -131,8 +131,7 @@ export interface SuppressionsDeps {
 }
 
 /**
- * The Suppressions tab's functions, for the email domain to return on
- * `email.api`.
+ * The Suppressions tab's functions, for the email domain to return.
  *
  * @internal
  */

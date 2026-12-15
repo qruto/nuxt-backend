@@ -288,8 +288,8 @@ export type CheckoutArgs = {
 }
 
 /**
- * The billing function references — the result of `setupBilling().api` re-exported
- * from your `backend/billing.ts`. Supplied automatically from the injected `api.billing` namespace;
+ * The billing functions, which `backend/backend.ts` deploys once `defineBackend` has the `billing` key.
+ * Supplied automatically from the injected `api.backend`;
  * pass `options.api` to override.
  */
 export interface BillingApi {
@@ -476,7 +476,7 @@ export interface CheckoutOptions {
 }
 
 export interface UseBillingOptions {
-  /** Override the injected `api.billing` namespace (or individual references). */
+  /** Override the injected `api.backend` (or individual references). */
   api?: BillingApi
 }
 
@@ -512,7 +512,7 @@ export interface CancelOptions extends SubscriptionTargetOptions {
   comment?: string
   /**
    * `false` cancels now, past the save offer the reason may have
-   * (`setupBilling({ lifecycle: { saveOffers } })`): "Cancel my plan" on the
+   * (`billing.lifecycle.saveOffers`): "Cancel my plan" on the
    * offer's screen.
    */
   offer?: false
@@ -580,14 +580,14 @@ export interface UseBillingReturn {
   canManage: ComputedRef<boolean>
   /**
    * Whether the cancel flow has a save offer for some reason
-   * (`setupBilling({ lifecycle: { saveOffers } })`): the billing section of
+   * (`billing.lifecycle.saveOffers`): the billing section of
    * `/settings` then opens `<CancelFlow>` for "Cancel plan". `false` until
    * known.
    */
   saveOffers: ComputedRef<boolean>
   /**
    * Whether a paid checkout joins the topics with `softOptIn` (the EU soft
-   * opt-in, `setupEmail({ topics })`): `<PricingTable>` and
+   * opt-in, `email.topics`): `<PricingTable>` and
    * `<BillingCheckoutLink>` then show the notice and its "Don't email me"
    * box, and a checkout of yours should too (`checkout(item, { emailOptOut })`).
    * `false` until known.
@@ -685,7 +685,7 @@ export interface UseBillingReturn {
    * Cancel the active subscription — at period end by default, with the
    * customer's optional reason and comment, which go with the cancellation
    * itself. Where the reason has a save offer
-   * (`setupBilling({ lifecycle: { saveOffers } })`) and nothing bars one, it
+   * (`billing.lifecycle.saveOffers`) and nothing bars one, it
    * answers `{ offer }` instead, and cancels nothing: the next call, or one
    * with `offer: false`, cancels. Otherwise `{ canceled: true, endsAt }`
    * (epoch ms, when the plan ends). Rejects as `invalid_input` (reason
@@ -788,7 +788,7 @@ export interface GiftOptions {
 /**
  * Reactive billing state plus the full subscription lifecycle — checkout,
  * portal, plan change and undoing a scheduled one, cancel (with its save
- * offer) and uncancel, pause/resume — linked to your auth user. Works with no arguments via the auto-provided `api.billing`
+ * offer) and uncancel, pause/resume — linked to your auth user. Works with no arguments via the auto-provided `api.backend`
  * namespace; pass `{ api }` to override.
  *
  * Follows the composable conventions: the reads never throw (a failed read

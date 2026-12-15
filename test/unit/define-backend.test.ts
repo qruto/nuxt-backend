@@ -178,7 +178,7 @@ describe('defineBackend()', () => {
     expect(thrownBy(() => backend.billing.activePlans({} as never))).toEqual(unconfigured('billing'))
     expect(thrownBy(() => backend.ai.meteredAction({} as never))).toEqual(unconfigured('ai'))
     expect(thrownBy(() => backend.referrals.codeFor({} as never, 'u1'))).toEqual(unconfigured('referrals'))
-    expect(messageOf(() => backend.billing.activePlans({} as never))).toBe('[nuxt-backend] backend.billing.activePlans needs the `billing` key in defineBackend (backend/backend.ts).')
+    expect(messageOf(() => backend.billing.activePlans({} as never))).toBe('[nuxt-backend] backend.billing.activePlans needs the `billing` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.')
     // Nothing was built, so there is no value to read either.
     expect(thrownBy(() => (backend.referrals.terms as unknown as () => void)())).toEqual(unconfigured('referrals'))
     // A promise check and a serializer find nothing to call.
@@ -193,7 +193,7 @@ describe('defineBackend()', () => {
     expect(thrownBy(() => registered(getCosts)._handler({}, {}))).toEqual(unconfigured('ai'))
     // Nothing stands behind an internal one either: `npx convex run backend:resyncEntitlements` says why.
     for (const internal of [runGiftSweep, resyncEntitlements, startFreePlan]) expect(thrownBy(() => registered(internal)._handler({}, {}))).toEqual(unconfigured('billing'))
-    expect(messageOf(() => registered(getPricing)._handler({}, {}))).toBe('[nuxt-backend] getPricing needs the `billing` key in defineBackend (backend/backend.ts).')
+    expect(messageOf(() => registered(getPricing)._handler({}, {}))).toBe('[nuxt-backend] getPricing needs the `billing` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.')
     // All it does is refuse, so it takes any arguments: the push needs no validator of a domain that was never built.
     expect(registered(getPricing).exportArgs()).toBe('{"type":"any"}')
     expect(registered(getPricing).exportReturns()).toBe('null')
@@ -205,7 +205,7 @@ describe('defineBackend()', () => {
     for (const name of namesNeeding('admin.reports')) {
       const fn = registered((loaded.api as Record<string, unknown>)[name])
       expect(thrownBy(() => fn._handler({}, {})), name).toEqual(unconfigured('admin'))
-      expect(messageOf(() => fn._handler({}, {})), name).toBe(`[nuxt-backend] ${name} needs the \`admin.reports\` key in defineBackend (backend/backend.ts).`)
+      expect(messageOf(() => fn._handler({}, {})), name).toBe(`[nuxt-backend] ${name} needs the \`admin.reports\` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.`)
     }
     expect(namesNeeding('admin.reports')).toEqual(['appealDecision', 'decideAppeal', 'decideReport', 'flagCrime', 'getAppeal', 'getReports', 'reportContent', 'sendNotice'])
   })
@@ -299,7 +299,7 @@ describe('the options', () => {
     const fn = registered((loaded.api as Record<string, unknown>).submitContactMessage)
     expect(loaded.useBackend('a test').forwarded.has('submitContactMessage')).toBe(false)
     expect(thrownBy(() => fn._handler({}, {}))).toEqual(unconfigured('email'))
-    expect(messageOf(() => fn._handler({}, {}))).toBe('[nuxt-backend] submitContactMessage needs the `email.contact` key in defineBackend (backend/backend.ts).')
+    expect(messageOf(() => fn._handler({}, {}))).toBe('[nuxt-backend] submitContactMessage needs the `email.contact` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.')
 
     again({ email: { contact: {} } })
     expect(loaded.useBackend('a test').forwarded.get('submitContactMessage')).toMatchObject({ domain: 'email' })
@@ -347,7 +347,7 @@ describe('called the way a deployment calls them', () => {
     expect(JSON.parse(await registered(loaded.api.getAccessPhase).invokeQuery('[{}]'))).toEqual({ phase: 'public' })
     expect(await rejection(registered(loaded.api.getPricing).invokeQuery('[{}]'))).toEqual({
       data: { ...unconfigured('billing'), message: undefined },
-      message: '[nuxt-backend] getPricing needs the `billing` key in defineBackend (backend/backend.ts).',
+      message: '[nuxt-backend] getPricing needs the `billing` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.',
       serialized: true,
     })
   })

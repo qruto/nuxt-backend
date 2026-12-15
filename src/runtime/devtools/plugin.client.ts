@@ -22,8 +22,8 @@ import type {
   DevtoolsWebhookDeliverySnapshot,
 } from './types'
 
-/** The scaffolded function modules the composables bind to by name. */
-const SCAFFOLDED_NAMESPACES = ['auth', 'billing', 'email', 'webhooks'] as const
+/** The domains every app has, whose functions the composables call. Billing is a key an app may leave out. */
+const PACKAGED_NAMESPACES = ['auth', 'email', 'webhooks'] as const
 
 /** How many recent webhook deliveries the panel lists. */
 const DELIVERY_LIMIT = 50
@@ -136,7 +136,7 @@ export default defineNuxtPlugin({
 
           const auth = useAuthSession()
           const appConfig = useAppConfig() as { backend?: BackendAppConfigInput }
-          bridge.patch('missingNamespaces', SCAFFOLDED_NAMESPACES.filter(name => useApiNamespace(name) === undefined))
+          bridge.patch('missingNamespaces', PACKAGED_NAMESPACES.filter(name => useApiNamespace(name) === undefined))
 
           // Every read is optional-chained: a missing namespace or a signed-out
           // session degrades a section, never the plugin.

@@ -11,7 +11,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index.js'
 
-/** The functions of `email.api` the Inbox tab reads and calls. */
+/** The functions the Inbox tab reads and calls. */
 export interface InboxApiRefs {
   getInboxConsole?: FunctionReference<'query', 'public', Record<string, never>, InboxConsole>
   replyToInbox?: FunctionReference<'action', 'public', { kind: 'contact' | 'inbound', id: string, text: string }, null>

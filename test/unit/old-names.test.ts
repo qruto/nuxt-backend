@@ -29,6 +29,8 @@ const OLD = [
   new RegExp(`(?<![\\w/])backend/(?:${MODULES})\\.ts\\b`, 'g'),
   new RegExp(`\\b(?:${MODULES}):(?:${packaged})\\b`, 'g'),
   new RegExp(`\\b(?:api|internal)\\.(?:${MODULES})\\.(?:${packaged})\\b`, 'g'),
+  // What 0.6's `setupX` returned, for an app to re-export: `email.api`. Not `auth.api`, which is Better Auth's own.
+  new RegExp(`(?<![\\w.])(?!auth\\b)(?:${MODULES})\\.api\\b`, 'g'),
 ]
 
 /** The old names in a text. */
@@ -74,28 +76,19 @@ const ABOUT_0_6 = [
  * you fix a file, and take the line out at none. Add none.
  */
 const REMAINING: Readonly<Record<string, number>> = {
-  'src/runtime/billing/composables/use-billing.ts': 6,
-  'src/runtime/billing/composables/use-gifts.ts': 1,
-  'src/runtime/billing/composables/use-referral-invite.ts': 1,
-  'src/runtime/billing/composables/use-referrals.ts': 3,
-  'src/runtime/billing/composables/use-revenue.ts': 1,
-  'src/runtime/billing/composables/use-withdrawal.ts': 1,
-  'src/runtime/billing/components/withdrawal-button.ts': 1,
-  'src/runtime/billing/components/CancelFlow.vue': 1,
-  'src/runtime/billing/components/WithdrawalButton.vue': 1,
   'src/convex/billing/activity.ts': 3,
   'src/convex/billing/adapter.ts': 1,
   'src/convex/billing/catalog-keys.ts': 1,
   'src/convex/billing/checkout.ts': 2,
-  'src/convex/billing/context.ts': 8,
+  'src/convex/billing/context.ts': 9,
   'src/convex/billing/credits.ts': 2,
   'src/convex/billing/customers.ts': 1,
   'src/convex/billing/discounts.ts': 1,
   'src/convex/billing/erasure.ts': 1,
   'src/convex/billing/free-plan.ts': 5,
-  'src/convex/billing/functions.ts': 1,
+  'src/convex/billing/functions.ts': 2,
   'src/convex/billing/gifts.ts': 1,
-  'src/convex/billing/index.ts': 5,
+  'src/convex/billing/index.ts': 6,
   'src/convex/billing/launch.ts': 1,
   'src/convex/billing/ledger-events.ts': 1,
   'src/convex/billing/ledger-gifts.ts': 1,
@@ -113,14 +106,11 @@ const REMAINING: Readonly<Record<string, number>> = {
   'src/convex/billing/types/records.ts': 2,
   'src/convex/billing/types/setup.ts': 12,
   'src/convex/billing/types/surface.ts': 15,
-  'src/convex/billing/referrals/index.ts': 19,
+  'src/convex/billing/referrals/index.ts': 21,
   'src/convex/billing/referrals/rules.ts': 5,
-  'src/cli/billing/doctor.ts': 1,
-  'src/cli/billing/reset.ts': 2,
-  'src/cli/billing/resync.ts': 1,
 }
 
-const found = new Map(globSync('src/**/*.{ts,mjs,vue,json}', { cwd: root })
+const found = new Map(globSync(['src/**/*.{ts,mjs,vue,json}', 'devtools-client-app/app/**/*.{ts,vue}'], { cwd: root })
   .map(file => file.replaceAll('\\', '/'))
   .filter(file => !file.includes('/_generated/') && !ABOUT_0_6.some(path => path.test(file)))
   .map(file => [file, saidIn(file, readFileSync(join(root, file), 'utf8')).flatMap(oldNames)] as const)
@@ -131,6 +121,7 @@ describe('what the package says to a 0.7 app', () => {
     const source = '/** Pass `setupEmail` one. */\nimport { setupEmail } from \'./setup\'\n// setupEmail here\nexport const hint = `see backend/email.ts`\nsetupEmail(\'npx convex run account:eraseAccountData\', \'email:inbox\')\n'
     expect(saidIn('x.ts', source).flatMap(oldNames)).toEqual(['setupEmail', 'account:eraseAccountData', 'backend/email.ts'].sort((left, right) => source.indexOf(left) - source.indexOf(right)))
     expect(saidIn('x.vue', `<script setup lang="ts">\n/** \`api.billing.getCredits\` */\n</script>\n<template>paths.generated.ts</template>`).flatMap(oldNames)).toEqual(['api.billing.getCredits', 'paths.generated'])
+    expect(oldNames('export const { getCosts } = ai.api, auth.api.getSession, jobs.api')).toEqual(['ai.api'])
     expect(oldNames('nuxt-backend/email, src/convex/components/backend/email.ts, backend:syncEmail, access:staleInvites')).toEqual([])
   })
 

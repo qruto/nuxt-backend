@@ -20,12 +20,14 @@ type Visibility = 'public' | 'internal'
 /**
  * The error of a call into what the options left out: code `unavailable`,
  * reason `unconfigured`, and for its service the domain the key belongs to.
+ * While a key is being added, the app reads its functions before the push
+ * that turns them on has landed, so the message names that too.
  *
  * @param needs - The key that turns it on, as `defineBackend` takes it: `billing`, `admin.reports`.
  * @param subject - What was called: `getPricing`, `backend.billing.activePlans`.
  */
 export function unconfigured(needs: string, subject: string): Error {
-  return backendError('unavailable', { service: needs.split('.')[0]!, reason: 'unconfigured' }, `[nuxt-backend] ${subject} needs the \`${needs}\` key in defineBackend (backend/backend.ts).`)
+  return backendError('unavailable', { service: needs.split('.')[0]!, reason: 'unconfigured' }, `[nuxt-backend] ${subject} needs the \`${needs}\` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.`)
 }
 
 /** The error of a listed function nothing builds and no key turns on: the package's own mistake. */

@@ -610,7 +610,7 @@ function marketingSender(): string {
 
 export interface Email {
   /**
-   * Ready-made, client-callable functions to re-export from your `backend/backend.ts`:
+   * Ready-made, client-callable functions, which `backend/backend.ts` deploys:
    * `getEmailStatus` (the reactive query behind `useEmailStatus`) and
    * `getSandboxInbox` (behind `useSandboxInbox`).
    */
@@ -623,7 +623,7 @@ export interface Email {
      * here) — for a demo, a preview deployment or an e2e run that has to read
      * a sign-in code without a real mailbox. A public action, unauthenticated
      * by design (the visitor is not signed in yet), so knowing an address is
-     * enough to read its mail: re-export it only where every account is a
+     * enough to read its mail: turn it on only where every account is a
      * throwaway test one. It answers only once the deployment opts in with
      * `EMAIL_DEV_INBOX=1` (`nuxt-backend dev` sets it on dev deployments) and
      * its `BACKEND_ENVIRONMENT` is set and not `production`; empty

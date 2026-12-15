@@ -40,7 +40,7 @@ function useSessionOpener(open: () => Promise<unknown>, onError: ((error: Backen
 export interface UseBillingCheckoutLinkOptions {
   /** The checkout's options: the subscription to upgrade, metadata, discounts, where the buyer lands, and whether to open in this tab. */
   checkout?: MaybeRefOrGetter<BillingCheckoutLinkOptions | undefined>
-  /** Override the injected `api.billing` namespace. */
+  /** Override the injected `api.backend`. */
   api?: BillingApi
   /** Called when the session could not be created. */
   onError?: (error: BackendError) => void
@@ -92,7 +92,7 @@ export interface UseBillingPortalLinkOptions {
   returnUrl?: MaybeRefOrGetter<string | undefined>
   /** Open in the same tab (the default); `false` opens a new tab, which a browser may block. */
   redirect?: MaybeRefOrGetter<boolean | undefined>
-  /** Override the injected `api.billing` namespace. */
+  /** Override the injected `api.backend`. */
   api?: BillingApi
   /** Called when the portal could not be opened. */
   onError?: (error: BackendError) => void

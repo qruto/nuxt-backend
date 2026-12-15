@@ -17,7 +17,7 @@ import { useApiNamespace } from '../../core/utils/namespace'
 /** How long after sign-up the redirect still leads an account to the first run. */
 export const ONBOARDING_REDIRECT_WINDOW_MS = 24 * 60 * 60 * 1000
 
-/** The consents function of `account.api` the redirect waits on. */
+/** The consents function the redirect waits on. */
 interface ConsentsApi {
   getConsents?: Parameters<typeof useLiveQuery>[0]
 }

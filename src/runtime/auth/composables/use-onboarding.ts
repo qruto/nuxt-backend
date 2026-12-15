@@ -15,7 +15,7 @@ export type { OnboardingState } from '../../../convex/auth/account/index'
 /** The steps the package renders, in the order a new account sees them. */
 export const ONBOARDING_STEPS = ['profile', 'workspace', 'teammates', 'plan'] as const
 
-/** The functions of `account.api` the first run reads. */
+/** The functions the first run reads. */
 export interface OnboardingApi {
   getOnboarding?: FunctionReference<'query', 'public', Record<string, never>, OnboardingState | null>
   completeOnboarding?: FunctionReference<'mutation', 'public', Record<string, never>, OnboardingState>

@@ -68,10 +68,10 @@ const lookupSignal = computed<Signal>(() => {
       <NButton
         n="xs"
         icon="carbon-launch"
-        title="Open email.ts in the editor"
-        @click="openBackendFile('email.ts')"
+        title="Open backend.ts in the editor"
+        @click="openBackendFile('backend.ts')"
       >
-        email.ts
+        backend.ts
       </NButton>
     </template>
     <div
@@ -166,10 +166,10 @@ const lookupSignal = computed<Signal>(() => {
       <NButton
         n="xs"
         icon="carbon-launch"
-        title="Open email.ts, where templates, messages and the brand are set"
-        @click="openBackendFile('email.ts')"
+        title="Open backend.ts, where the brand and the emails are set"
+        @click="openBackendFile('backend.ts')"
       >
-        email.ts
+        backend.ts
       </NButton>
     </template>
     <div
@@ -249,7 +249,7 @@ const lookupSignal = computed<Signal>(() => {
       </template>
     </template>
     <div class="text-xs op50">
-      Rendered by the dev deployment from <code>email.ts</code>: your <code>templates</code>, <code>messages</code> and <code>brand</code>, in every language your messages cover.
+      Rendered by the dev deployment from <code>backend.ts</code>: your <code>brand</code>, and the <code>templates</code> and <code>messages</code> of its <code>email</code> key, in every language your messages cover.
     </div>
   </PanelCard>
 </template>

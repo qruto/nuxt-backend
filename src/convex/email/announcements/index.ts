@@ -21,7 +21,7 @@ import type { Audit } from '../../events/index.js'
 // Announcements, for the app: the notice `<BackendNotices>` shows every
 // signed-in person, and the admin console's Announcements tab that
 // publishes it, ends it, and sends the broadcast that may go with it.
-// the email domain builds it and returns its functions on `email.api`.
+// The email domain builds it and returns its functions.
 
 /** Resend's own unsubscribe link, which a broadcast's template carries: the provider fills it per contact. */
 export const PROVIDER_UNSUBSCRIBE_URL = '{{{RESEND_UNSUBSCRIBE_URL}}}'
@@ -85,7 +85,7 @@ export type PublishAnnouncementInput = {
   broadcast?: { audience: AnnouncementAudience, topic?: string, subject: string, body: string }
 }
 
-/** The announcement functions `backend/backend.ts` deploys from `email.api`. */
+/** The announcement functions, which `backend/backend.ts` deploys. */
 export interface AnnouncementsApi {
   /** The announcements the caller sees now, the newest first: `[]` signed out. */
   getAnnouncements: RegisteredQuery<'public', Record<string, never>, Promise<LiveAnnouncement[]>>
@@ -208,7 +208,7 @@ async function provider<T>(what: string, call: Promise<{ data: T | null, error: 
 }
 
 /**
- * The announcement functions, for the email domain to return on `email.api`.
+ * The announcement functions, for the email domain to return.
  *
  * @internal
  */

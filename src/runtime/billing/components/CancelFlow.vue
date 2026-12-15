@@ -13,7 +13,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  * screen and finishes at once, a button of the same size and style as the
  * offer's. Which offer, and whether one may be made at all (none in the
  * withdrawal period, on a past-due plan or a trial, one per customer in 12
- * months), is the server's: `setupBilling({ lifecycle: { saveOffers } })`.
+ * months), is the server's: `billing.lifecycle.saveOffers`.
  * When none can stand for the reason, the question's button is "Cancel my
  * plan" itself, and a confirmation comes before the plan ends.
  * The logic is `useCancelFlow`, so markup of your own can do the same.

@@ -18,7 +18,7 @@ navigation:
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace. |
+| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.backend`. |
 | <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Orders per page (reactive). Defaults to the provider's own page size. |
 | <a id="immediate"></a> `immediate?` | `boolean` | Load the first page on mount. Default `true`. |
 

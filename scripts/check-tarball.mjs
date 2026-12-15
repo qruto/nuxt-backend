@@ -166,6 +166,12 @@ try {
   const eslintTypes = readFileSync(join(pkgRoot, 'dist/eslint.d.mts'), 'utf8')
   if (!/from ['"]eslint['"]/.test(eslintTypes)) problems.push('dist/eslint.d.mts inlines the ESLint types instead of importing them from `eslint`')
 
+  // An app's test passes `import.meta.glob` to `defineBackendTestApp`, and
+  // these declarations bring its type. TypeScript drops a reference without
+  // `preserve="true"` from what it emits.
+  const testTypes = readFileSync(join(pkgRoot, 'dist/convex/test.d.ts'), 'utf8')
+  if (!testTypes.includes('types="vite/client"')) problems.push('dist/convex/test.d.ts does not reference vite/client: `import.meta.glob` has no type in an app\'s tests')
+
   // Each skill's links between its own files (SKILL.md to its references,
   // the references to each other) must land inside the tarball: an agent
   // follows them from node_modules, where nothing else is there.

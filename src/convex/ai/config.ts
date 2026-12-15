@@ -677,7 +677,7 @@ export interface AiCosts {
   truncated: boolean
 }
 
-/** The functions the AI domain builds for the admin console, to re-export from `backend/backend.ts`. */
+/** The functions the AI domain builds for the admin console, which `backend/backend.ts` deploys. */
 export interface AiApi {
   /**
    * What AI cost per person from `since` (a moment; its UTC day counts
@@ -865,15 +865,10 @@ export interface Ai {
    */
   requireSafe: (ctx: ModerationCtx, input: ModerationInput, about?: ModerationSubject) => Promise<void>
   /**
-   * The admin console's functions, to re-export from `backend/backend.ts`:
+   * The admin console's functions, which `backend/backend.ts` deploys:
    * `getCosts`, what each person's AI calls cost, which the Costs tab
    * reads, and `listModerationFlags`, what the safety classifier flagged,
    * which the Moderation tab reads.
-   *
-   * @example
-   * ```ts
-   * export const { getCosts, listModerationFlags } = ai.api
-   * ```
    */
   api: AiApi
 }

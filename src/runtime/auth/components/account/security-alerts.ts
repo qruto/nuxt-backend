@@ -21,7 +21,7 @@ export interface SignInAlertsState {
   error: ComputedRef<BackendError | null>
 }
 
-/** The function of `auth.api` the alerts read. */
+/** The function the alerts read. */
 export interface SignInAlertsApi {
   listSignInAlerts?: FunctionReference<'query', 'public', Record<string, never>, SignInAlert[] | null>
 }

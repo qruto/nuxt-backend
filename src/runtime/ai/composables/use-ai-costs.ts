@@ -14,7 +14,7 @@ export const COST_WINDOWS = [30, 7, 90] as const
 /** One of {@link COST_WINDOWS}. */
 export type CostWindow = typeof COST_WINDOWS[number]
 
-/** The function of `ai.api` the Costs tab reads. */
+/** The function the Costs tab reads. */
 export interface AiCostsApiRefs {
   getCosts?: FunctionReference<'query', 'public', { since: number }, AiCosts>
 }

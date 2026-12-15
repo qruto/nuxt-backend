@@ -72,6 +72,25 @@ export function declareMcpSdkDependency(rootDir: string): string | undefined {
 }
 
 /**
+ * The version of `name` the app has installed, from the manifest at the root
+ * of its folder. `resolve('<name>/package.json')` would go through the
+ * package's `exports`, which may answer with another file: the MCP SDK's
+ * gives `dist/esm/package.json`, which has no version.
+ */
+function installedPeer(appManifest: string, name: string): string | undefined {
+  for (const modules of createRequire(appManifest).resolve.paths(name) ?? []) {
+    try {
+      const manifest = JSON.parse(readFileSync(join(modules, name, 'package.json'), 'utf-8')) as { name?: unknown, version?: unknown }
+      if (manifest.name === name && typeof manifest.version === 'string') return manifest.version
+    }
+    catch {
+      // Not in this node_modules: the next one up.
+    }
+  }
+  return undefined
+}
+
+/**
  * Declare one of this package's peers in the app's manifest, under `field`,
  * unless the app lists it already. The range comes from the copy already
  * installed (a caret on its version, so nothing changes on the next
@@ -92,15 +111,9 @@ function declarePeer(rootDir: string, name: string, field: 'dependencies' | 'dev
   }
   if (manifest.dependencies?.[name] || manifest.devDependencies?.[name]) return undefined
 
-  let range: string | undefined
-  try {
-    const installed = JSON.parse(readFileSync(createRequire(manifestPath).resolve(`${name}/package.json`), 'utf-8')) as { version: string }
-    range = `^${installed.version}`
-  }
-  catch {
-    const own = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf-8')) as { peerDependencies?: Record<string, string> }
-    range = own.peerDependencies?.[name]
-  }
+  const installed = installedPeer(manifestPath, name)
+  const own = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf-8')) as { peerDependencies?: Record<string, string> }
+  const range = installed ? `^${installed}` : own.peerDependencies?.[name]
   if (!range) return undefined
 
   // Keys sorted like a package manager would write them, so the diff is

@@ -53,7 +53,7 @@ export interface UseWithdrawalButtonReturn {
  * The headless EU withdrawal button `<WithdrawalButton>` renders, over
  * `useWithdrawal()`:
  * shown for a purchase inside its 14 days, to a billing manager, while
- * `setupBilling({ lifecycle: { withdrawal: true } })` is on. A confirm step,
+ * `billing.lifecycle.withdrawal` is on. A confirm step,
  * then the server ends the plan and emails the receipt. A step machine:
  * `confirm` never rejects, and a failed withdrawal stays on the confirm
  * step with the reason in `error`.

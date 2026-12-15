@@ -7,7 +7,7 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import type { BillingApi, BillingPage, CheckoutItem, CheckoutOptions, GiftOptions, PageFetcher, ProviderPager, ProviderPagerOptions } from './use-billing'
 
 // The round trips to the billing provider that more than one composable
-// makes through the `api.billing` actions — a checkout, paged history, a
+// makes through the billing actions — a checkout, paged history, a
 // gift checkout — and the error a billing action throws when its function
 // is not deployed.
 

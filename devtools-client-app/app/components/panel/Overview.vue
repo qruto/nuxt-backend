@@ -248,9 +248,9 @@ function when(at: number | undefined): string {
       n="amber"
       icon="carbon-warning"
     >
-      The app has no <code>{{ state.snapshot.missingNamespaces.map(name => `${state.info!.functionsDir}/${name}.ts`).join(', ') }}</code>
-      deployed, so the composables that bind to it stay empty. Restore it with
-      <code>npx nuxt-backend init</code>.
+      The app's api has no {{ state.snapshot.missingNamespaces.join(', ') }} functions, so the composables that call them
+      stay empty. <code>{{ state.info!.functionsDir }}/backend.ts</code> deploys them with
+      <code>export * from 'nuxt-backend/api'</code>: run <code>npx nuxt-backend dev</code> once it does.
     </NTip>
 
     <PanelCard title="Health">

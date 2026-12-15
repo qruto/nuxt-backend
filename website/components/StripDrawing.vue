@@ -81,9 +81,15 @@ async function again() {
       </p>
     </template>
 
-    <p v-else-if="job.status.value === 'queued'">
-      Number {{ job.position.value ?? '100+' }} in line
-    </p>
+    <template v-else-if="job.status.value === 'queued'">
+      <p>Number {{ job.position.value ?? '100+' }} in line</p>
+      <button
+        type="button"
+        @click="job.cancel()"
+      >
+        Cancel
+      </button>
+    </template>
     <template v-else-if="job.status.value === 'running'">
       <progress
         :value="job.progress.value?.done"

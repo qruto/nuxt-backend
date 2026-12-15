@@ -12,13 +12,13 @@ export const REVENUE_WINDOWS = [30, 90, 365] as const
 /** One of {@link REVENUE_WINDOWS}. */
 export type RevenueWindow = typeof REVENUE_WINDOWS[number]
 
-/** The function of `billing.api` the Revenue view reads. */
+/** The function the Revenue view reads. */
 export interface RevenueApiRefs {
   getAdminRevenue?: FunctionReference<'action', 'public', { since: number, until?: number, interval?: RevenueInterval }, AdminRevenue>
 }
 
 export interface UseRevenueOptions {
-  /** Override the injected `api.billing` namespace. */
+  /** Override the injected `api.backend`. */
   api?: RevenueApiRefs
   /** The window to open on, in days. Default 30. */
   days?: RevenueWindow
@@ -60,8 +60,8 @@ export function revenueWindowStart(days: number, now = Date.now()): number {
 
 /**
  * The admin console's Revenue view, as data: the records billing keeps,
- * summed over the last 30, 90 or 365 days, through `backend/billing.ts`'s
- * `getAdminRevenue`, which answers administrators in person only. A read, not a
+ * summed over the last 30, 90 or 365 days, through `getAdminRevenue`,
+ * which answers administrators in person only. A read, not a
  * subscription: it runs when the view opens, when the window or the
  * interval changes and on `refresh()`.
  *

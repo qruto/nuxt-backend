@@ -23,7 +23,7 @@ export type ReferralInviteState = 'checking' | 'invalid' | 'ready' | 'claimable'
 
 /** The options of {@link useReferralInvite}. */
 export interface UseReferralInviteOptions {
-  /** Override the injected `api.referrals` namespace. */
+  /** Override the injected `api.backend`. */
   api?: ReferralsApiRefs
 }
 
@@ -54,7 +54,7 @@ export interface UseReferralInviteReturn {
    * needs a ticket first, an invite or an admitted place on the waitlist,
    * so signing up here without one only joins the waitlist. An account
    * claims within a day of its sign-up, so it comes back to the link then.
-   * `false` once the app is public, for an app without `backend/access.ts`,
+   * `false` once the app is public, for an app without launch phases,
    * and when the phase could not be read (the sign-up's own check still
    * holds a visitor without a ticket to the waitlist). `undefined` while
    * the phase loads, so a page offers neither the sign-up nor the ways to a
@@ -106,7 +106,7 @@ export function useReferralInvite(options: UseReferralInviteOptions = {}): UseRe
   const loginPath = usePagePath('login')
   const landing = usePagePath('referral')
   const invitePath = usePagePath('invite')
-  // An app without backend/access.ts is open, and lacks no file: its phase reads as public, with no warning.
+  // An app without the `access` key is open, and lacks nothing: its phase reads as public, with no warning.
   const access = useAccessPhase({ api: useApiNamespace<AccessApiRefs>('access') ?? {} })
   const { phase, isLoading: phaseLoading } = access
   // In the browser only: the server renders the wait, and hydrates unchanged.
@@ -118,7 +118,7 @@ export function useReferralInvite(options: UseReferralInviteOptions = {}): UseRe
   })
   const read = useLiveQuery(api.getReferralPreview, () => ({ code: code.value }), { server: true })
   const readFailure = read.error
-  // An app without backend/referrals.ts has no referral program: no link of it works.
+  // An app without the `referrals` key has no referral program: no link of it works.
   const preview = computed(() => (!api.getReferralPreview || (read.data.value === undefined && readFailure.value) ? null : read.data.value))
   const runClaim = api.claimReferral ? useMutation(api.claimReferral) : null
 
@@ -174,7 +174,7 @@ export function useReferralInvite(options: UseReferralInviteOptions = {}): UseRe
     code,
     state,
     preview,
-    // Loading until the preview of this code lands; ready at once in an app without backend/referrals.ts, where no link works.
+    // Loading until the preview of this code lands; ready at once in an app without the `referrals` key, where no link works.
     isLoading: read.isLoading,
     isReady: read.isReady,
     isPending: computed(() => outcome.value === 'claiming'),
