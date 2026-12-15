@@ -23,15 +23,15 @@
  * on macOS, Linux and Windows.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { delimiter, join, resolve } from 'node:path'
-import { defineCommand } from 'citty'
+import { delimiter, join } from 'node:path'
 import { spawnConvex } from '../convex-cli'
 import { isDevDeploymentId } from '../deployment'
 import { configuredDeployment, devPushRefusal, isEnvProvisioned, markEnvProvisioned, runEnvPush, type EnvPushRunResult } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
 import { resolveFunctionsDir } from '../functions-dir'
-import { withContract } from './contract'
+import { canPrompt, withContract } from './contract'
+import { CommandFailure } from './failure'
 
 /** The side effects `runDev` performs, injectable for tests. */
 export interface DevSteps {
@@ -218,6 +218,11 @@ async function provisionEnv(rootDir: string, deployment: string, steps: DevSteps
   if (run.results.every(result => result.outcome !== 'failed')) markEnvProvisioned(rootDir, deployment)
 }
 
+/** Whether the first run would have to ask for a login and a project: no deployment yet, and nothing in the env that stands in for a person. */
+function needsLogin(rootDir: string): boolean {
+  return !configuredDeployment(rootDir) && process.env.CONVEX_AGENT_MODE !== 'anonymous' && !process.env.CONVEX_DEPLOY_KEY && !process.env.CONVEX_SELF_HOSTED_URL
+}
+
 /** Run the four steps (see the file header); resolves with the exit code to pass on. */
 export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps: DevSteps, { anonymous = false } = {}): Promise<number> {
   // `nuxt` for the command Convex starts, whether this runs from a package
@@ -247,24 +252,26 @@ export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps
 
 export const dev = withContract('dev', {
   sideEffects: ['writes project files', 'writes the dev deployment'],
-  json: 'none: it runs until stopped, with Convex and Nuxt printing to the terminal',
+  data: null,
   exitCodes: {
     0: 'Convex and Nuxt stopped cleanly',
     1: 'no deployment could be set up, or Convex failed (its own exit code is passed on)',
-    130: 'stopped by Ctrl-C, SIGINT or SIGTERM',
+    3: 'the first run needs a Convex login, and nobody is at a terminal: sign in, or pass `--anonymous`',
   },
-}, defineCommand({
+}, {
   meta: {
     name: 'dev',
     description: 'Run Convex and Nuxt together: set up the dev deployment on the first run, provision its env, then `convex dev --start "nuxt dev"` (other arguments go to nuxt dev)',
   },
   args: {
-    cwd: { type: 'string', description: 'Project directory', default: '.' },
     anonymous: { type: 'boolean', description: 'Start on an account-free local deployment, with no Convex login and no question, on every OS', default: false },
   },
-  async run({ rawArgs }) {
-    const { cwd, anonymous, nuxtArgs } = splitDevArgs(rawArgs)
-    const rootDir = resolve(process.cwd(), cwd)
+  forwards: true,
+  async run({ rawArgs, rootDir }) {
+    const { anonymous, nuxtArgs } = splitDevArgs(rawArgs)
+    if (!anonymous && !canPrompt() && needsLogin(rootDir)) {
+      throw new CommandFailure({ code: 'convex-login', message: 'there is no Convex deployment yet, and setting one up asks for a login and a project: run it once at a terminal, or pass --anonymous for an account-free local one.', fix: 'npx nuxt-backend dev --anonymous', kind: 'person' })
+    }
     // While Convex runs, a stop signal sent here is passed on to it and this
     // process waits for it to clean up (spawnConvex). On Windows a console
     // Ctrl-C reaches Convex, and through it Nuxt, on its own, and the child
@@ -277,4 +284,4 @@ export const dev = withContract('dev', {
       log,
     }, { anonymous })
   },
-}))
+})

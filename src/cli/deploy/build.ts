@@ -1,4 +1,5 @@
 import { deployKeyType } from '../../env-push'
+import { CommandFailure, refusal } from '../failure'
 import { execBinary, type PackageManager, runScript } from './package-manager'
 import type { DeploymentMigrations } from '../upgrade/data'
 import { generateSecret, migrationsOutcome, migrationsUnanswered, productionOrigin, type DeployBackend } from './run'
@@ -65,20 +66,16 @@ async function firstPushEnv(deps: BuildDeps): Promise<string | null> {
   return null
 }
 
-/** Run as the host's build command. Resolves with the exit code the build should end with. */
+/** Run as the host's build command. Resolves with the exit code the build ended with; a build that can't start throws. */
 export async function runBuild(deps: BuildDeps): Promise<number> {
   const type = deployKeyType({ ...deps.env })
   if (type === null || type === 'dev') {
-    deps.print(`[nuxt-backend] deploy --build refused: it runs in the host's build, with a production or preview CONVEX_DEPLOY_KEY in the host's env${type === 'dev' ? ', not a dev one' : ''}. On Vercel, add Convex through the Marketplace, or set the key from the Convex dashboard.`)
-    return 1
+    throw refusal(`--build runs in the host's build, with a production or preview CONVEX_DEPLOY_KEY in the host's env${type === 'dev' ? ', not a dev one' : ''}. On Vercel, add Convex through the Marketplace, or set the key from the Convex dashboard.`)
   }
   const preview = type === 'preview'
   if (!preview) {
-    const refusal = await firstPushEnv(deps)
-    if (refusal) {
-      deps.print(`[nuxt-backend] deploy --build: ${refusal}`)
-      return 1
-    }
+    const lacking = await firstPushEnv(deps)
+    if (lacking) throw new CommandFailure({ code: 'first-push-env', message: lacking })
   }
   const code = await deps.convexDeploy(['deploy', '--cmd', buildCmd(preview, deps.env, deps.packageManager), '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL'])
   if (code !== 0 || preview || !deps.migrate) return code

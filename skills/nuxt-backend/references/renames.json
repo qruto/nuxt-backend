@@ -1131,10 +1131,10 @@
       "release": "0.7.0",
       "kind": "option",
       "from": "webhook secret created before 2026-09-08",
-      "to": "npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod",
+      "to": "npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod --yes",
       "change": "reshaped",
       "section": "Billing keeps its own records, and every provider runs one pipeline",
-      "note": "the pipeline checks Standard Webhooks signatures only, and Polar signed with its own scheme before 2026-09-08: its deliveries answer `403` until you run `npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod` (and without `--prod` for the sandbox)",
+      "note": "the pipeline checks Standard Webhooks signatures only, and Polar signed with its own scheme before 2026-09-08: its deliveries answer `403` until you run `npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod --yes` (and without `--prod` for the sandbox)",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
     },
     {
@@ -4174,7 +4174,7 @@
       "to": "npx nuxt-backend upgrade --json",
       "change": "reshaped",
       "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
-      "note": "the report is the envelope's `data`, which gains `from`, the version the app's AGENTS.md section names; `next` and `dryRun` sit beside `data`, a failed migration or backfill is in `errors`, and `ok` is false exactly when the command exits 1; `upgrade --diff --json` prints `data.ejected` alone, and `--dry-run` reads the same way",
+      "note": "the report is the envelope's `data`, which gains `from`, the version the app's AGENTS.md section names; `next` and `dryRun` sit beside `data`, a failed migration or backfill is in `errors`, and `ok` is false exactly when the command exits with another code than 0; `upgrade --diff --json` prints `data.ejected` alone, and `--dry-run` reads the same way",
       "scope": [
         "package.json",
         ".github/workflows/*.yml",
@@ -4213,6 +4213,54 @@
         "scripts/**"
       ],
       "match": "nuxt-backend upgrade[^\\n]*--json",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend <command> --json",
+      "to": "npx nuxt-backend <command> --json",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "every command prints one envelope, `{ schema, ok, command, version, dryRun, deployment, data, errors, next }`, when it fails too: the document 0.6 printed is its `data`, and that document's `deployment` and `next` move up into the envelope",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "match": "nuxt-backend [^\\n]*--json",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "exit code 1",
+      "to": "exit codes 1, 2, 3 and 4",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "`1` stays a check or a run that failed; a usage error or a refusal is `2`, a step that needs a person `3` (with `errors[].fix`), and a provider or a deployment that did not answer `4`",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**"
+      ],
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend env push --prod",
+      "to": "npx nuxt-backend env push --prod --yes",
+      "change": "reshaped",
+      "section": "The CLI prints one envelope, and `doctor` absorbs `status`",
+      "note": "every command that writes production needs `--yes`, or exits `2` (only a person at a terminal is asked instead): `env push`, `env rotate`, `email sync`, `billing resync`, `access admit` and `doctor --fix` with `--prod`, and `billing sync --env production`; reading production (`doctor --prod`, `billing check --prod`, any `--dry-run`) needs none",
+      "scope": [
+        "package.json",
+        ".github/workflows/*.yml",
+        "scripts/**",
+        "*.md"
+      ],
+      "match": "nuxt-backend (?:(?:env (?:push|rotate)|email sync|billing resync|access admit|doctor)[^\\n]*--prod\\b|billing sync[^\\n]*--env production)",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status"
     },
     {

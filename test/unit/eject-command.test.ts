@@ -5,6 +5,7 @@ import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ejectCommand, packagedSource } from '../../src/cli/eject'
 import { packageVersion } from '../../src/dirs'
+import type { Envelope } from '../../src/cli/contract'
 
 // `nuxt-backend eject` at the terminal: what it prints, where, and its exit
 // codes, against a real app directory; and where `upgrade` reads the
@@ -47,48 +48,51 @@ describe('nuxt-backend eject, the command', () => {
     expect(existsSync(join(root, 'app/pages'))).toBe(false)
   })
 
-  it('lists them as JSON with --json, and exits 1 when no name was given', async () => {
-    await run('--json')
-    const list = JSON.parse(stdout[0]!) as Array<{ target: string, kind: string, ejected: boolean }>
-    expect(list).toEqual(expect.arrayContaining([{ target: 'page:login', kind: 'page', ejected: false }, { target: 'email:otp', kind: 'email', ejected: false }]))
-    expect(process.exitCode).toBe(1)
+  it('lists them in the envelope with --json, and exits 2 when no name was given', async () => {
+    await run('--list', '--json')
+    const list = JSON.parse(stdout[0]!) as Envelope<Array<{ target: string, kind: string, ejected: boolean }>>
+    expect(list.data).toEqual(expect.arrayContaining([{ target: 'page:login', kind: 'page', ejected: false }, { target: 'email:otp', kind: 'email', ejected: false }, { target: 'api', kind: 'api', ejected: false }]))
+    expect(process.exitCode).toBeUndefined()
+    await run()
+    expect(process.exitCode).toBe(2)
   })
 
   it('says each file it wrote and the version it came from', async () => {
     await run('PricingPlanCard')
-    expect(stdout).toHaveLength(2)
-    expect(stdout[0]).toMatch(/PricingPlanCard\.vue\s+from nuxt-backend /)
-    expect(stdout[0]!.endsWith(`from nuxt-backend ${version}`)).toBe(true)
-    expect(stdout[1]).toMatch(/PricingPlanCard\.css\s+from nuxt-backend /)
+    const lines = stdout.join('\n').split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toMatch(/PricingPlanCard\.vue\s+from nuxt-backend /)
+    expect(lines[0]!.endsWith(`from nuxt-backend ${version}`)).toBe(true)
+    expect(lines[1]).toMatch(/PricingPlanCard\.css\s+from nuxt-backend /)
     expect(readFileSync(join(root, 'app/components/PricingPlanCard.vue'), 'utf8')).toContain(`nuxt-backend eject: PricingPlanCard@${version}`)
   })
 
-  it('prints the report as JSON with --json', async () => {
+  it('prints the report in the envelope with --json', async () => {
     await run('page:pricing', '--json')
-    expect(JSON.parse(stdout.join('\n'))).toEqual({ target: 'page:pricing', version, written: ['app/pages/pricing.vue'] })
+    expect(JSON.parse(stdout.join('\n')).data).toEqual({ target: 'page:pricing', version, written: ['app/pages/pricing.vue'] })
   })
 
   it('names the line to add by hand when backend.ts has a shape it does not edit', async () => {
     writeFileSync(join(root, 'backend/backend.ts'), 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\nconst options = { ...config }\nexport const backend = defineBackend(options)\n')
     await run('email:invite')
-    expect(stdout.at(-1)).toBe('  ↳ Add `invite` to `defineBackend({ email: { templates } })` in backend/backend.ts: `import { invite } from \'./emails/invite\'`.')
+    expect(stdout.join('\n').split('\n').at(-1)).toBe('  ↳ Add `invite` to `defineBackend({ email: { templates } })` in backend/backend.ts: `import { invite } from \'./emails/invite\'`.')
     expect(readFileSync(join(root, 'backend/backend.ts'), 'utf8')).not.toContain('./emails/invite')
   })
 
-  it('exits 1 for a name it does not know, naming the close ones, and writes nothing', async () => {
+  it('refuses a name it does not know, naming the close ones, and writes nothing', async () => {
     await run('PricingPlanCrad')
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(stderr).toHaveLength(1)
-    expect(stderr[0]).toMatch(/^\[nuxt-backend\] eject: `PricingPlanCrad` is no part, page or email to eject\. Did you mean `PricingPlanCard`/)
+    expect(stderr[0]).toMatch(/^\[nuxt-backend\] eject refused: `PricingPlanCrad` is no part, page or email to eject\. Did you mean `PricingPlanCard`/)
     expect(existsSync(join(root, 'app/components'))).toBe(false)
   })
 
-  it('exits 1 rather than overwrite the app\'s own file, and overwrites it with --force', async () => {
+  it('refuses to overwrite the app\'s own file, and overwrites it with --force', async () => {
     mkdirSync(join(root, 'app/pages'))
     writeFileSync(join(root, 'app/pages/pricing.vue'), '<template>mine</template>\n')
     await run('page:pricing')
-    expect(process.exitCode).toBe(1)
-    expect(stderr[0]).toBe('[nuxt-backend] eject: app/pages/pricing.vue already exists: pass --force to overwrite it.')
+    expect(process.exitCode).toBe(2)
+    expect(stderr[0]).toBe('[nuxt-backend] eject refused: app/pages/pricing.vue already exists: pass --force to overwrite it.')
     expect(readFileSync(join(root, 'app/pages/pricing.vue'), 'utf8')).toBe('<template>mine</template>\n')
 
     process.exitCode = undefined

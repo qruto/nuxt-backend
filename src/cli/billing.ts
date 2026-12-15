@@ -34,8 +34,7 @@
  */
 import { writeFileSync } from 'node:fs'
 import { readTextIfPresent } from '../source-text'
-import { join, resolve } from 'node:path'
-import { defineCommand } from 'citty'
+import { join } from 'node:path'
 import { billingEnvironment, type BackendEnvironment } from '../convex/core/environment'
 import { deployKeyType, deploymentBackendEnvironment, executeEnvPush } from '../env-push'
 import { readEnvFiles } from '../deployment'
@@ -47,11 +46,12 @@ import { type LeftoverProducts, loadLeftoverProducts, settleLeftover } from './b
 import type { CatalogIds, Environment, SyncLogEntry } from './billing/provider'
 import type { BillingProviderName } from '../convex/billing/providers/types'
 import { keyOwner } from './billing/target'
-import { runBillingReset } from './billing/reset'
-import { type BillingResyncReport, resyncEntityRefusal, resyncLines, resyncRefused, runBillingResync } from './billing/resync'
+import { type BillingResetReport, runBillingReset } from './billing/reset'
+import { type BillingResyncReport, resyncEntityRefusal, resyncLines, runBillingResync } from './billing/resync'
 import { syncBillingCatalog, type BillingSyncOptions, type BillingSyncResult, type ProvisionedWebhook } from './billing/sync'
 import { syncAdapterCatalog } from './billing/adapter-sync'
-import { finish, progress, withContract } from './contract'
+import { confirmProduction, deploymentOf, type Outcome, withContract } from './contract'
+import { CommandFailure, type Failure, refusal } from './failure'
 import { targetKeyRefusal } from './target'
 
 // The command lives here; the reconciliation (billing/sync.ts), the
@@ -80,12 +80,11 @@ export interface BillingSyncCommandOptions {
   production?: boolean
 }
 
-/** What `billing sync --json` prints. The webhook secret never appears in it. */
+/** What `billing sync` did, or would do. The webhook secret never appears in it. */
 export interface BillingSyncReport {
+  /** The billing environment written. */
   environment: Environment
-  dryRun: boolean
-  /** The deployment written — its client URL, from `convex function-spec` — or null when it could not be read. */
-  deployment: string | null
+  /** Each object of the catalog, and what became of it at the provider. */
   log: SyncLogEntry[]
   /**
    * The id map written, or `null` when it already held these ids, or on a
@@ -93,6 +92,7 @@ export interface BillingSyncReport {
    * reaches it with the next push.
    */
   generated: string | null
+  /** The webhook endpoint. */
   webhook: {
     /** The endpoint; null when the step was left out before one was known. */
     url: string | null
@@ -119,7 +119,15 @@ export interface BillingSyncDeps {
   readDeployment?: (rootDir: string, prod: boolean) => Promise<SyncDeployment>
   /** Sets one variable on the deployment, through the `env push` engine. */
   setEnv?: (rootDir: string, name: string, value: string) => Promise<void>
+  /** Asked before a sync that writes production because the deployment says it bills there, and no `--env` does. */
+  confirm?: () => Promise<void>
   print?: (line: string) => void
+}
+
+/** What a `billing sync` ends with: refused or stopped, it throws. */
+export interface BillingSyncRun {
+  data: BillingSyncReport
+  errors: Failure[]
 }
 
 type Print = (line: string) => void
@@ -162,12 +170,12 @@ function deployKeyRefusal(type: string | null, prod: boolean, deployed: BackendE
   if (type === null) return null
   const reachesProduction = type === 'prod' || type === 'project'
   if (prod && !reachesProduction) {
-    return `--env production refused: CONVEX_DEPLOY_KEY is a ${type} deployment key, so the webhook secret would land on that deployment instead of production. Use the production deploy key.`
+    return `CONVEX_DEPLOY_KEY is a ${type} deployment key, so the webhook secret would land on that deployment instead of production. Use the production deploy key.`
   }
   if (!prod && reachesProduction && !(type === 'prod' && deployed === 'sandbox')) {
     return type === 'prod'
-      ? 'Sandbox sync refused: CONVEX_DEPLOY_KEY is a production deploy key, and the Convex CLI follows it whatever the flags say — the sandbox webhook secret would replace production\'s. Unset it for a sandbox sync, or sync production with --env production. (A demo or staging deployment whose BACKEND_ENVIRONMENT is sandbox takes a sandbox sync with its own production key.)'
-      : 'Sandbox sync refused: CONVEX_DEPLOY_KEY is a project deploy key, so the Convex CLI would write the deployment that key selects, not the dev deployment .env.local names. Unset it for a sandbox sync, or sync production with --env production.'
+      ? 'CONVEX_DEPLOY_KEY is a production deploy key, and the Convex CLI follows it whatever the flags say — the sandbox webhook secret would replace production\'s. Unset it for a sandbox sync, or sync production with --env production --yes. (A demo or staging deployment whose BACKEND_ENVIRONMENT is sandbox takes a sandbox sync with its own production key.)'
+      : 'CONVEX_DEPLOY_KEY is a project deploy key, so the Convex CLI would write the deployment that key selects, not the dev deployment .env.local names. Unset it for a sandbox sync, or sync production with --env production --yes.'
   }
   return null
 }
@@ -178,26 +186,30 @@ function deployKeyRefusal(type: string | null, prod: boolean, deployed: BackendE
  * only on `production`, its sandbox for every other value), else the
  * sandbox. Production is only ever synced as asked or as the deployment says.
  */
-function resolveSyncEnvironment(options: BillingSyncCommandOptions, deployed: BackendEnvironment | null): { environment: Environment } | { refusal: string } {
+function resolveSyncEnvironment(options: BillingSyncCommandOptions, deployed: BackendEnvironment | null): Environment {
   const environment = options.environment || billingEnvironment(deployed ?? undefined)
-  if (environment === 'sandbox' || environment === 'production') return { environment }
-  return { refusal: `Unknown billing environment '${environment}' — use sandbox or production.` }
+  if (environment === 'sandbox' || environment === 'production') return environment
+  throw refusal(`unknown billing environment '${environment}' — use sandbox or production.`)
+}
+
+/** Refuse over a file of the app's that does not load, with what is wrong in it. */
+const refuse = (error: Error): never => {
+  throw refusal(error.message)
 }
 
 /**
  * On Stripe, Dodo or Creem, 0.6's hand-kept ids and which of them to adopt:
  * the products it sold, and every subscriber on them, carry over.
  */
-async function readLeftover(rootDir: string, environment: Environment, provider: BillingProviderName): Promise<Pick<SyncInputs, 'adopt' | 'leftover'> | { refusal: string }> {
-  const leftover = provider !== 'polar' ? await loadLeftoverProducts(rootDir).catch((error: Error) => error) : null
-  if (leftover instanceof Error) return { refusal: leftover.message }
+async function readLeftover(rootDir: string, environment: Environment, provider: BillingProviderName): Promise<Pick<SyncInputs, 'adopt' | 'leftover'>> {
+  const leftover = provider !== 'polar' ? await loadLeftoverProducts(rootDir).catch(refuse) : null
   if (!leftover) return { adopt: {}, leftover }
   const synced = (await loadGenerated(rootDir))[environment]?.[provider]?.products
   return { adopt: leftoverToAdopt(leftover.products[environment], synced), leftover }
 }
 
-/** What a sync runs against, or why it can't run. */
-async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps, readDeployment: (prod: boolean) => Promise<SyncDeployment>): Promise<SyncInputs | { refusal: string }> {
+/** What a sync runs against; refused when it can't run. */
+async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps, readDeployment: (prod: boolean) => Promise<SyncDeployment>): Promise<SyncInputs> {
   const localEnv = readEnvFiles(rootDir)
   // Where the Convex CLI looks for the key: the process env, then
   // .env.local, then .env.
@@ -206,30 +218,26 @@ async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOpt
   // --env says, and whether a production key may take a sandbox sync.
   const needsDeployment = !options.environment || (options.environment === 'sandbox' && keyType === 'prod')
   const deployed = needsDeployment ? await (deps.readEnvironment ?? (dir => deploymentBackendEnvironment(dir)))(rootDir) : null
-  const target = resolveSyncEnvironment(options, deployed)
-  if ('refusal' in target) return target
-  const { environment } = target
+  const environment = resolveSyncEnvironment(options, deployed)
   const prod = environment === 'production' || options.production === true
   const keyRefusal = deployKeyRefusal(keyType, prod, deployed)
-  if (keyRefusal) return { refusal: keyRefusal }
+  if (keyRefusal) throw refusal(keyRefusal)
   const shellToken = options.accessToken || process.env.BILLING_ACCESS_TOKEN
   const accessToken = shellToken || localEnv.BILLING_ACCESS_TOKEN
   if (!accessToken) {
-    return { refusal: 'BILLING_ACCESS_TOKEN is not set (env or .env.local) — create an organization access token in the provider dashboard.' }
+    throw new CommandFailure({ code: 'billing-access', message: 'BILLING_ACCESS_TOKEN is not set (env or .env.local): create an organization access token in the provider dashboard.', fix: `npx nuxt-backend open billing${prod ? ' --prod' : ''}`, kind: 'person' })
   }
   const loaded = await loadCatalog(rootDir)
   if (!loaded) {
-    return { refusal: 'No billing.catalog.ts found — run `npx nuxt-backend init` (or create backend/billing.catalog.ts) first.' }
+    throw refusal('no billing.catalog.ts found.', { code: 'no-catalog', fix: 'npx nuxt-backend add billing' })
   }
   // Before the provider hears of anything: the id map the run rewrites at
   // the end must load, or it would lose the other environment's ids.
-  const unreadable = await loadGenerated(rootDir).then(() => null, (error: Error) => error.message)
-  if (unreadable) return { refusal: unreadable }
+  await loadGenerated(rootDir).catch(refuse)
   const owner = await keyOwner({ env: { ...localEnv, ...process.env }, production: prod && Boolean(shellToken), deployed: async () => (await readDeployment(prod)).billingProvider })
-  if ('unsettled' in owner) return { refusal: `billing sync refused: ${owner.unsettled}` }
+  if ('unsettled' in owner) throw refusal(owner.unsettled)
   const { provider } = owner
   const held = await readLeftover(rootDir, environment, provider)
-  if ('refusal' in held) return held
   // --adopt wins over the ids 0.6 kept.
   const adopt = { ...held.adopt, ...parseAdopt(options.adopt) }
   return { environment, prod, accessToken, catalog: loaded.catalog, adopt, leftover: held.leftover, localEnv, provider }
@@ -273,7 +281,7 @@ function settleLeftoverFile(leftover: LeftoverProducts, generated: GeneratedIds,
   if (!settled.deleted && settled.pending.length === 0) return
   print(settled.deleted
     ? `[nuxt-backend] Deleted ${leftover.path}: each of its ids is in billing.generated.ts now. Import \`products\` from './billing.generated' in backend.ts.`
-    : `[nuxt-backend] Kept ${leftover.path}: billing.generated.ts has no ${provider} ids for ${settled.pending.join(' or ')} yet. Run \`npx nuxt-backend billing sync${settled.pending.includes('production') ? ' --env production' : ''}\`, and the file is deleted once every environment it names is synced.`)
+    : `[nuxt-backend] Kept ${leftover.path}: billing.generated.ts has no ${provider} ids for ${settled.pending.join(' or ')} yet. Run \`npx nuxt-backend billing sync${settled.pending.includes('production') ? ' --env production --yes' : ''}\`, and the file is deleted once every environment it names is synced.`)
 }
 
 /** Merge this environment's ids for this provider into billing.generated.ts; resolves with its path once written, or null when it held them already. */
@@ -375,18 +383,18 @@ async function setWebhookSecret(rootDir: string, secret: string, prod: boolean, 
 
 /**
  * What the sync writes, read before anything is written — the inputs, the
- * deployment the Convex CLI acts on and its env, and the webhook plan — or
- * why it cannot run. Under production, `.env.local`'s site URL is dev's.
+ * deployment the Convex CLI acts on and its env, and the webhook plan.
+ * It throws why the sync cannot run. Under production, `.env.local`'s site URL is dev's.
  */
-async function resolveSyncTarget(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps): Promise<{ inputs: SyncInputs, deployment: SyncDeployment, plan: GoingAhead } | { refusal: string }> {
+async function resolveSyncTarget(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps): Promise<{ inputs: SyncInputs, deployment: SyncDeployment, plan: GoingAhead }> {
   let read: Promise<SyncDeployment> | undefined
   const readDeployment = (prod: boolean) => read ??= (deps.readDeployment ?? readSyncDeployment)(rootDir, prod)
   const inputs = await resolveSyncInputs(rootDir, options, deps, readDeployment)
-  if ('refusal' in inputs) return inputs
   const { prod, localEnv } = inputs
   const deployment = await readDeployment(prod)
   const plan = planWebhook(options.webhook, { prod, deployment, env: prod ? process.env : { ...localEnv, ...process.env } })
-  return 'refusal' in plan ? plan : { inputs, deployment, plan }
+  if ('refusal' in plan) throw refusal(plan.refusal)
+  return { inputs, deployment, plan }
 }
 
 /**
@@ -399,22 +407,18 @@ async function resolveSyncTarget(rootDir: string, options: BillingSyncCommandOpt
  */
 function syncStopped(error: unknown): string | undefined {
   if (!(error instanceof Error)) return undefined
-  if (error.message.startsWith('[nuxt-backend] billing sync: ')) return error.message.slice('[nuxt-backend] '.length)
+  if (error.message.startsWith('[nuxt-backend] billing sync: ')) return error.message.slice('[nuxt-backend] billing sync: '.length)
   const { statusCode, detail } = error as { statusCode?: unknown, detail?: unknown }
   const reasons = Array.isArray(detail) ? detail.flatMap(entry => typeof (entry as { msg?: unknown }).msg === 'string' ? [(entry as { msg: string }).msg] : []) : []
-  return statusCode === 422 && reasons.length > 0 ? `billing sync: the provider refused a request as invalid: ${reasons.join('; ')}` : undefined
+  return statusCode === 422 && reasons.length > 0 ? `the provider refused a request as invalid: ${reasons.join('; ')}` : undefined
 }
 
-/** The provider sync's result, or the line that stopped it (see {@link syncStopped}); any other failure throws. */
-async function syncOrStopped(run: () => Promise<BillingSyncResult>): Promise<BillingSyncResult | { refusal: string }> {
-  try {
-    return await run()
-  }
-  catch (error) {
-    const refusal = syncStopped(error)
-    if (refusal === undefined) throw error
-    return { refusal }
-  }
+/** The provider sync's result; one stopped for a reason a person can read (see {@link syncStopped}) fails with it. */
+async function syncOrStopped(run: () => Promise<BillingSyncResult>): Promise<BillingSyncResult> {
+  return run().catch((error: unknown) => {
+    const message = syncStopped(error)
+    throw message === undefined ? error : new CommandFailure({ code: 'billing-refused', message })
+  })
 }
 
 /**
@@ -424,24 +428,16 @@ async function syncOrStopped(run: () => Promise<BillingSyncResult>): Promise<Bil
  * writes the production deployment; sandbox writes the one the Convex CLI
  * selects — the one `.env.local` names.
  */
-export async function runBillingSync(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps = {}): Promise<{ exitCode: 0 | 1, report: BillingSyncReport | null, refusal?: string }> {
+export async function runBillingSync(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps = {}): Promise<BillingSyncRun> {
   const print = deps.print ?? (line => console.log(line))
-  const target = await resolveSyncTarget(rootDir, options, deps)
-  if ('refusal' in target) {
-    console.error(`[nuxt-backend] ${target.refusal}`)
-    return { exitCode: 1, report: null, refusal: target.refusal }
-  }
-  const { inputs, deployment, plan } = target
+  const { inputs, deployment, plan } = await resolveSyncTarget(rootDir, options, deps)
   const { environment, prod, accessToken, adopt, provider } = inputs
   const dryRun = options.dryRun === true
+  if (prod && !dryRun && !options.environment) await deps.confirm?.()
   const context: SecretContext = { force: options.force === true, prod, where: deploymentLabel(deployment.url, prod) }
   print(`[nuxt-backend] billing sync → ${provider} ${environment} (${deployment.url ? context.where : 'deployment not readable'})${dryRun ? ' — dry run' : ''}`)
 
   const result = await pushCatalog({ rootDir, provider, environment, accessToken, dryRun, adopt, ...webhookSyncOptions(plan, context) }, inputs, deps)
-  if ('refusal' in result) {
-    console.error(`[nuxt-backend] ${result.refusal}`)
-    return { exitCode: 1, report: null, refusal: result.refusal }
-  }
   for (const entry of result.log) {
     print(`  ${entry.action.padEnd(12)} ${entry.kind.padEnd(8)} ${entry.key}${entry.id ? ` (${entry.id})` : ''}${entry.note ? ` — ${entry.note}` : ''}`)
   }
@@ -449,82 +445,79 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
   const webhook = await settleWebhook(rootDir, plan, { ...context, result, dryRun }, deps, print)
   const generated = dryRun ? null : await writeIds(rootDir, inputs, result.ids, print)
   return {
-    exitCode: webhook.secret === 'not-stored' ? 1 : 0,
-    report: { environment, dryRun, deployment: deployment.url, log: result.log, generated, webhook },
+    data: { environment, log: result.log, generated, webhook },
+    errors: webhook.secret === 'not-stored' ? [{ code: 'billing-webhook-secret', message: `the webhook endpoint's ${webhook.note}.`, fix: `npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET` }] : [],
   }
 }
 
 export const billingSync = withContract('billing sync', {
-  sideEffects: ['writes provider accounts', 'writes project files', 'writes the dev deployment', 'writes production'],
-  json: '{ environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "updated" | "would-create" | "would-update" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? } }',
+  sideEffects: ['writes provider accounts', 'writes project files', 'writes the dev deployment'],
+  byFlag: { '--env production --yes': ['writes provider accounts', 'writes project files', 'writes production'] },
+  data: '`{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value',
   exitCodes: {
-    0: 'Synced, or a dry run. A webhook endpoint the sync skipped, or whose secret it kept, is reported, not fatal',
-    1: 'Refused or failed: unknown environment, no access token or catalog, a catalog plan priced at no interval, an id map (`billing.generated.ts`) that does not load, a deploy key for the other kind of deployment, a production webhook URL that cannot be derived, a webhook URL on a deployment other than the one written, a provider error, or a webhook secret that belongs on the deployment and could not be stored',
+    0: 'synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal',
+    1: 'a product was refused, or the webhook\'s secret could not be stored',
+    3: 'no `BILLING_ACCESS_TOKEN` here',
+    4: 'the provider did not answer',
   },
-}, defineCommand({
+}, {
   meta: { name: 'sync', description: 'Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Polar meters, custom fields, feature benefits (the package\'s credit benefits detached: the credit ledger grants credits), plans (a product per monthly and yearly price, trials, usage prices, tax behaviour; retired plans archived) and packs; on Stripe, Dodo or Creem a product per paid plan price and pack in the catalog\'s currency, retired plans archived, the products 0.6\'s billing.products.ts names adopted (the file deleted once billing.generated.ts holds its ids) — then store the webhook endpoint\'s secret on the deployment, and write billing.generated.ts (find-or-create, never deletes; drift reported), which the deployment sells from. Sandbox writes the deployment .env.local names; production writes the production deployment' },
   args: {
-    'cwd': { type: 'string', description: 'Project directory', default: '.' },
-    'env': { type: 'string', description: 'Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)' },
-    'dry-run': { type: 'boolean', description: 'Print the plan without creating anything', default: false },
-    'webhook': { type: 'string', description: 'Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)' },
-    'force': { type: 'boolean', description: 'Store the webhook endpoint\'s secret even over a BILLING_WEBHOOK_SECRET the deployment already holds', default: false },
-    'adopt': { type: 'string', description: 'Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched' },
-    'json': { type: 'boolean', description: 'Print the outcome as one JSON document; progress goes to stderr', default: false },
+    env: { type: 'string', description: 'Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)' },
+    webhook: { type: 'string', description: 'Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)' },
+    force: { type: 'boolean', description: 'Store the webhook endpoint\'s secret even over a BILLING_WEBHOOK_SECRET the deployment already holds', default: false },
+    adopt: { type: 'string', description: 'Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched' },
   },
-  async run({ args }) {
-    const { exitCode, report } = await runBillingSync(resolve(process.cwd(), args.cwd), {
+  async run({ args, rootDir, json, dryRun, print }): Promise<Outcome<BillingSyncReport>> {
+    const run = await runBillingSync(rootDir, {
       ...(args.env ? { environment: args.env } : {}),
-      dryRun: args['dry-run'],
+      dryRun,
       ...(args.webhook ? { webhook: args.webhook } : {}),
       force: args.force,
       ...(args.adopt ? { adopt: args.adopt } : {}),
-    }, { print: progress(args.json) })
-    finish(args.json, { exitCode, output: report })
+    }, { print, confirm: () => confirmProduction({ yes: args.yes, json, command: 'npx nuxt-backend billing sync --env production --yes' }) })
+    return { ...run, deployment: deploymentOf(rootDir, run.data.environment === 'production') }
   },
-}))
+})
 
 export const billingReset = withContract('billing reset', {
   sideEffects: ['writes provider accounts', 'writes project files', 'writes the dev deployment'],
-  json: '{ sync: <billing sync --json>, cleared: [{ component, table, status: "cleared" | "failed" | "skipped", note? }], freePlan: { status: "queued" | "skipped" | "failed", note? } }',
+  data: '`{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table\'s `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan\'s `queued`, `planned`, `skipped` or `failed`',
   exitCodes: {
-    0: 'Reset: the catalog synced, the billing data cleared, and the free plan queued (or the catalog has none)',
-    1: 'Refused or failed: a deploy key for any deployment but a dev one, a deployment that bills in production, a refused billing sync (nothing is cleared then), a table that could not be cleared, or a free plan that could not be queued',
+    1: 'a table could not be cleared, or the free plan could not be queued',
+    2: '`--prod`, a deploy key for any deployment but a dev one, or a deployment that bills in production',
   },
-}, defineCommand({
+}, {
   meta: { name: 'reset', description: 'Start the dev deployment\'s billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the customer links, the subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only' },
   args: {
-    cwd: { type: 'string', description: 'Project directory', default: '.' },
-    json: { type: 'boolean', description: 'Print the outcome as one JSON document; progress goes to stderr', default: false },
+    prod: { type: 'boolean', description: 'Refused: it clears a dev deployment only', default: false },
   },
-  async run({ args }) {
-    const { exitCode, report } = await runBillingReset(resolve(process.cwd(), args.cwd), { sync: runBillingSync, print: progress(args.json) })
-    finish(args.json, { exitCode, output: report })
+  async run({ args, rootDir, dryRun, print }): Promise<Outcome<BillingResetReport>> {
+    if (args.prod) throw refusal('it clears the billing data of a dev deployment only: --prod is refused.')
+    return runBillingReset(rootDir, { sync: runBillingSync, print, dryRun })
   },
-}))
+})
 
 export const billingResync = withContract('billing resync', {
   sideEffects: ['writes the dev deployment'],
-  byFlag: { '--prod': ['writes production'] },
-  json: '`{ deployment: "dev" | "production", status: "queued" | "synced" | "custom_entities" | "refused" | "missing" | "failed", queued, more, entities: [{ id, outcome: "synced" | "gone" | "failed" }], note? }`: `queued` counts the billing entities of the first page, and `more` says further pages follow; the deployment logs each entity it gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`); `entities` lists each one `--entity` named that was read',
+  byFlag: { '--prod --yes': ['writes production'] },
+  data: '`{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity\'s `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`)',
   exitCodes: {
-    0: 'queued: every billing entity\'s entitlements are read again on the deployment, in turn, paced under the provider\'s rate limit; or synced: each entity `--entity` named was read again',
-    1: 'refused or not run: a deploy key for another deployment than the flags name, an `--entity` list that is empty or names more than 100, an app that bills entities of its own (`billTo: "user"` with its own `resolveEntity`) resynced without `--entity`, a deployment whose billing.ts does not export resyncEntitlements (scaffolded before it), one that refused the resync, or an entity `--entity` named that the provider kept refusing',
+    0: 'the entitlements are read again: queued on the deployment, or done for each entity `--entity` names',
+    4: 'the deployment did not answer, or the provider kept refusing an entity `--entity` names',
   },
-}, defineCommand({
+}, {
   meta: { name: 'resync', description: 'Read every billing entity\'s entitlements again from the billing provider into the deployment\'s cache (backend:resyncEntitlements), in turn on the deployment, paced under the provider\'s rate limit: after missed webhooks, or a restored deployment. An app that bills entities of its own (billTo: "user" with its own resolveEntity) names them with --entity' },
   args: {
-    cwd: { type: 'string', description: 'Project directory', default: '.' },
     prod: { type: 'boolean', description: 'Resync the production deployment', default: false },
     entity: { type: 'string', description: 'Read only these billing entities again, by id, comma-separated (at most 100), and wait for each: the way for an app whose own resolveEntity bills entities of its own' },
-    json: { type: 'boolean', description: 'Print the outcome as one JSON document; progress goes to stderr', default: false },
   },
-  async run({ args }) {
-    const rootDir = resolve(process.cwd(), args.cwd)
+  async run({ args, rootDir, dryRun, print }): Promise<Outcome<BillingResyncReport>> {
     const entities = (args.entity ?? '').split(',').map(id => id.trim()).filter(Boolean)
     const refused = (args.entity === undefined ? null : resyncEntityRefusal(entities)) ?? targetKeyRefusal(rootDir, args.prod)
-    const report: BillingResyncReport = refused ? resyncRefused(args.prod, refused) : await runBillingResync(rootDir, { prod: args.prod, entities })
-    for (const line of resyncLines(report)) (refused ? console.error : progress(args.json))(line)
-    finish(args.json, { exitCode: report.status === 'queued' || report.status === 'synced' ? 0 : 1, output: report })
+    if (refused) throw refusal(refused)
+    const run = await runBillingResync(rootDir, { prod: args.prod, entities, dryRun })
+    for (const line of resyncLines(run.data, args.prod)) print(line)
+    return run
   },
-}))
+})

@@ -86,6 +86,7 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 | Command | What it does |
 |---|---|
 | `npx nuxt-backend init` | Writes `backend/`, `convex.json`, `.env.example` and the agent files (`AGENTS.md`, `.mcp.json`, these skills in `.agents/skills/`), and adds the module to `nuxt.config`. `--agents`: only the agent files, after an upgrade |
+| `npx nuxt-backend add <capability>` | Turns a capability on: config, env names and files. Exits `3` and names the secret it waits on |
 | `npx nuxt-backend dev` | The `dev` script: creates a dev deployment on first run, pushes its env, runs Convex and Nuxt together. `--anonymous`: an account-free local deployment |
 | `npx nuxt-backend doctor` | Each capability as live, test, missing or failing, then checks env, codegen, routes, the function contract, webhooks, the catalog and agent files. `--fix` repairs what it can, `--prod` checks production, `--only <capability>` one capability |
 | `npx nuxt-backend env push` | Syncs `.env` and `.env.local` to the deployment |
@@ -93,9 +94,10 @@ Common guesses that don't exist here; write the name after the arrow. Older name
 | `npx nuxt-backend email inbox [address]` | Prints the codes a dev deployment sent to a test address |
 | `npx nuxt-backend mcp` | The MCP server `.mcp.json` runs: doctor, capabilities, upgrade plan, billing check, dev inbox, docs; writes plan first |
 
-No command prompts. `--json` prints one JSON document (progress on stderr), exit code `1`
-means refused or failed, `--help` ends with what the command may change. Run a command that
-writes production only when the user asks for it.
+No command prompts you. `--json` prints one envelope, `{ ok, data, errors, next }`, on failure too
+(progress on stderr). Exit codes: `1` failed, `2` refused, `3` a person must act (`errors[].fix`),
+`4` no answer, run again. `--help` ends with what the command may change, `--dry-run` writes nothing.
+Writing production takes `--prod --yes`: only when the user asks for it.
 
 ## Environment
 

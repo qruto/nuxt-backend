@@ -189,8 +189,8 @@ describe('init — agent files', () => {
 
     expect(readdirSync(join(rootDir, PROJECT_SKILLS)).sort()).toEqual(AGENT_SKILLS.map(skill => skill.name).sort())
     expect(progress.mock.calls.flat().join('\n')).toContain(`Installed the nuxt-backend agent skills in ${PROJECT_SKILLS}`)
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string) as { skills: unknown }
-    expect(report.skills).toEqual({ installed: AGENT_SKILLS.map(skill => skill.name).sort(), refreshed: [], removed: [], stale: [] })
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string) as { data: { skills: unknown } }
+    expect(report.data.skills).toEqual({ installed: AGENT_SKILLS.map(skill => skill.name).sort(), refreshed: [], removed: [], stale: [] })
   })
 
   it('refreshes a skill another version wrote with --agents, and only reports it without', async () => {
@@ -207,7 +207,7 @@ describe('init — agent files', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await run(['init', '--agents', '--json'])
     expect(readFileSync(skill, 'utf-8')).toBe(current)
-    expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string)).toEqual({ agentsMd: 'unchanged', mcpJson: 'unchanged', skills: { installed: [], refreshed: ['nuxt-backend-billing'], removed: [], stale: [] }, mcpSdkDependency: null, pnpmWorkspace: null })
+    expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string).data).toEqual({ agentsMd: 'unchanged', mcpJson: 'unchanged', skills: { installed: [], refreshed: ['nuxt-backend-billing'], removed: [], stale: [] }, mcpSdkDependency: null, pnpmWorkspace: null })
   })
 
   it('refreshes a skill another version wrote with --force too, beside the scaffold', async () => {
@@ -244,13 +244,13 @@ describe('init — agent files', () => {
 
       expect(parse(readFileSync(workspace(), 'utf-8'))).toEqual({ permissions: { 'nuxt-backend': { skills: false } } })
       expect(progress.mock.calls.flat().join('\n')).toContain('Created pnpm-workspace.yaml with skills: false for nuxt-backend under permissions')
-      expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string)).toMatchObject({ pnpmWorkspace: 'created' })
+      expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string).data).toMatchObject({ pnpmWorkspace: 'created' })
 
       // A second run finds the entry, and changes nothing.
       const written = readFileSync(workspace(), 'utf-8')
       await run(['init', '--agents', '--json'])
       expect(readFileSync(workspace(), 'utf-8')).toBe(written)
-      expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string)).toMatchObject({ pnpmWorkspace: 'unchanged' })
+      expect(JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string).data).toMatchObject({ pnpmWorkspace: 'unchanged' })
     })
 
     it('adds the entry to the file the project has, keeping every key and comment', async () => {
@@ -298,6 +298,19 @@ describe('init', () => {
     expect(existsSync(join(rootDir, 'backend/api.lock.json'))).toBe(true)
     expect(readFileSync(join(rootDir, '.env.example'), 'utf-8')).toContain('nuxt-backend env push')
     expect(readFileSync(join(rootDir, 'nuxt.config.ts'), 'utf-8')).toContain('nuxt-backend')
+  })
+
+  it.each([
+    ['by name', 'export default defineNuxtConfig({\n  // Mine.\n  modules: ["nuxt-backend"]\n})'],
+    ['with its options', 'export default defineNuxtConfig({ modules: [[\'nuxt-backend\', { pages: false }]] })\n'],
+  ])('leaves a nuxt.config that lists the module %s as it is, and does not say it added it', async (_form, config) => {
+    const path = join(rootDir, 'nuxt.config.ts')
+    writeFileSync(path, config)
+    const log = vi.mocked(console.log)
+    await runCommand(main, { rawArgs: ['init', '--cwd', rootDir] })
+    expect(readFileSync(path, 'utf8')).toBe(config)
+    expect(log.mock.calls.flat().join('\n')).not.toContain('nuxt.config modules')
+    expect(log.mock.calls.flat().join('\n')).not.toContain('Add the module yourself')
   })
 
   it('puts the router outlet into the nuxi starter app.vue, and leaves a touched one alone', async () => {
@@ -366,8 +379,8 @@ describe('init', () => {
 
       expect(readFileSync(home(), 'utf-8')).toBe(DEFAULT_INDEX_PAGE_TEMPLATE)
       expect(progress.mock.calls.flat().join('\n')).toContain('Created app/pages/index.vue: the home page')
-      const report = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string) as { created: string[] }
-      expect(report.created).toContain('app/pages/index.vue')
+      const report = JSON.parse(vi.mocked(console.log).mock.calls.at(-1)![0] as string) as { data: { created: string[] } }
+      expect(report.data.created).toContain('app/pages/index.vue')
     })
 
     it('never writes over the one the app has, or beside a page that answers / already', async () => {
@@ -595,7 +608,7 @@ describe('doctor', () => {
 
     expect(error.mock.calls.flat().join('\n')).toContain('payments, workspaces is not a capability. Capabilities: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting.')
     error.mockRestore()
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
   })
 
   it('warns about the base module\'s convex dev --start script', async () => {

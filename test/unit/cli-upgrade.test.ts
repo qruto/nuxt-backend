@@ -418,7 +418,7 @@ describe('the data migrations', () => {
     deployment(statuses('pending'), statuses('done'))
     const report = await upgradeJson('--prod', '--yes')
     expect(report.migrations).toMatchObject({ deployment: 'production', state: 'done' })
-    expect(report.next).toContain('npx nuxt-backend billing resync --prod')
+    expect(report.next).toContain('npx nuxt-backend billing resync --prod --yes')
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toEqual([
       ['run', '--component', 'backend', '--prod', 'migrations:status', '{}'],
       ['run', '--component', 'backend', '--prod', 'migrations:run', '{}'],
@@ -562,15 +562,15 @@ describe('what it refuses, before it reads or writes anything', () => {
   })
 
   it.each([
-    [['--prod'], [], '--prod migrates the production data, and erases the accounts whose deletion an earlier release left past its date: add --yes to confirm, or --dry-run to see where it stands.'],
+    [['--prod'], [], 'it writes production, which takes --yes: add it to confirm, or --dry-run to see the plan. The production data is migrated, and the accounts whose deletion an earlier release left past its date are erased.'],
     [['--prod', '--yes'], ['dev'], 'CONVEX_DEPLOY_KEY is a dev deploy key, and the Convex CLI would migrate that deployment instead of production. Use the production deploy key.'],
     [[], ['prod'], 'CONVEX_DEPLOY_KEY is a prod deploy key, and the Convex CLI follows it whatever the flags say, so the dev data migrations would run on that deployment. Unset it to migrate the dev deployment, or run with --prod --yes for production.'],
   ])('%j with a %j deploy key', async (args, key, message) => {
     if (key[0]) vi.stubEnv('CONVEX_DEPLOY_KEY', deployKey(key[0]))
     const before = snapshot()
     await upgrade(...args)
-    expect(stderr).toEqual([`[nuxt-backend] upgrade refused: ${message}`])
-    expect(process.exitCode).toBe(1)
+    expect(stderr[0]).toBe(`[nuxt-backend] upgrade refused: ${message}`)
+    expect(process.exitCode).toBe(2)
     expect(snapshot()).toEqual(before)
     expect(runConvex).not.toHaveBeenCalled()
   })

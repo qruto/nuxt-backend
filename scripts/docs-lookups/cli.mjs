@@ -33,13 +33,16 @@ export function clause(text) {
   return PROPER_NOUNS.some(noun => trimmed.startsWith(noun)) ? trimmed : trimmed.replace(/^([A-Z])(?=[a-z])/, first => first.toLowerCase())
 }
 
-/** A command's contract on one line: what it may change, what `--json` prints, what each exit code means. */
+/** A command's contract on one line: what it may change, what the envelope's `data` holds, and what an exit code says here beyond the CLI's table. */
 export function contractLine(path) {
   const contract = COMMAND_CONTRACTS.get(path)
   if (!contract) throw new Error(`\`${path}\` declares no contract (withContract in src/cli/)`)
-  const json = /^[`n]/.test(contract.json) ? contract.json : code(contract.json)
-  const exits = Object.entries(contract.exitCodes).map(([exit, meaning]) => `${code(exit)} ${clause(meaning)}`).join('; ')
-  return `**Side effects:** ${describeSideEffects(contract)}. **\`--json\`:** ${clause(json)}. **Exit codes:** ${exits}.`
+  const exits = Object.entries(contract.exitCodes ?? {}).map(([exit, meaning]) => `${code(exit)} ${clause(meaning)}`).join('; ')
+  return [
+    `**Side effects:** ${describeSideEffects(contract)}.`,
+    ...contract.data ? [`**\`--json\`:** \`data\` is ${clause(contract.data)}.`] : [],
+    ...exits ? [`**Exit codes:** ${exits}.`] : [],
+  ].join(' ')
 }
 
 /** The region name of a command's contract line: `env push` → `cli-env-push`. */
@@ -524,7 +527,7 @@ export const FINDING_DOCS = {
     checks: 'Under `--prod`, whether `EMAIL_MARKETING_FROM` is set when topics are declared.',
     prodOnly: true,
     why: 'Without it, marketing mail goes from `EMAIL_FROM`: a spam complaint about a newsletter then counts against the address that sends sign-in codes.',
-    fix: 'Set `EMAIL_MARKETING_FROM` to an address on a subdomain of its own, and run `npx nuxt-backend env push --prod`.',
+    fix: 'Set `EMAIL_MARKETING_FROM` to an address on a subdomain of its own, and run `npx nuxt-backend env push --prod --yes`.',
   },
   'email-quota': {
     checks: 'The sending quota production\'s account has used, as the email provider\'s response headers report it: a daily quota (the free plan\'s) warns, with what it has used today and this month; a monthly quota alone passes. No finding when no header carries it.',
@@ -561,13 +564,13 @@ export const FINDING_DOCS = {
     prodFails: 'production bills in the production environment, its billing is launched, and an id is missing',
     prodOnly: true,
     why: 'The backend looks a product up by its catalog key in the production ids: one without its id cannot be checked out, and a meter without its id records no spend.',
-    fix: 'Run `npx nuxt-backend billing sync --env production`, and commit the `billing.generated.ts` it writes.',
+    fix: 'Run `npx nuxt-backend billing sync --env production --yes`, and commit the `billing.generated.ts` it writes.',
   },
   'billing-launch': {
     checks: 'Whether billing sells on production yet, by the rule the deployment follows: a production that bills in the provider\'s production environment (`BACKEND_ENVIRONMENT=production`) is launched once it holds `BILLING_ACCESS_TOKEN` and `billing.generated.ts` has production products. Not launched warns, naming which is missing and the steps that launch it; until then [`billing-access`](#billing-access), [`deployment-billing-access-token`](#deployment-billing-access-token), [`billing-webhook-secret`](#billing-webhook-secret), [`deployment-billing-webhook-secret`](#deployment-billing-webhook-secret), a fail-closed [`billing-webhook-route`](#billing-webhook-route) and [`billing-catalog-production`](#billing-catalog-production) warn rather than fail, and `doctor --prod` reads billing as missing, not failing. No finding while production bills in the sandbox, where billing is always launched, or for an app with no billing catalog.',
     prodOnly: true,
     why: 'A production deployment can open before its billing does, while the provider reviews the organization: its pricing reads "Plans open soon" and every sale is refused (`unavailable`, reason `not_launched`), by design rather than by a broken setup ([Before billing launches](/docs/build/billing/setup#before-billing-launches)).',
-    fix: 'Launch it as [Go live](/docs/build/billing/setup#go-live) says: set the live token on production, run `npx nuxt-backend billing sync --env production` with production\'s deploy key, commit and deploy the `billing.generated.ts` it writes, then start everyone who joined meanwhile on the free plan with `npx convex run --prod backend:startFreePlan \'{}\'`.',
+    fix: 'Launch it as [Go live](/docs/build/billing/setup#go-live) says: set the live token on production, run `npx nuxt-backend billing sync --env production --yes` with production\'s deploy key, commit and deploy the `billing.generated.ts` it writes, then start everyone who joined meanwhile on the free plan with `npx convex run --prod backend:startFreePlan \'{}\'`.',
   },
   'site-https': {
     checks: 'An anonymous request to the root of production\'s site, at the `https` origin its `SITE_URL` names, following its redirects: answered at that origin, with `Strict-Transport-Security` for a day or more. A redirect to plain HTTP fails; a redirect to another origin, no HSTS, a shorter one or a `5xx` warns. A site that was not probed at all is one warning, on the first probe the run checks (this one, else `site-gated-page`, `mcp-challenge` or `monitoring-health`), and no other probe runs: a site that does not answer, or, in a run without the auth capability, whose `site-url-origin` would say so, a `SITE_URL` that names no `https` origin of its own.',
@@ -672,7 +675,7 @@ export const FINDING_DOCS = {
   'deployment-monitoring-dsn': {
     checks: '`MONITORING_DSN` is set on the deployment. Unset on a dev deployment passes: the dev server\'s local error log stands in.',
     why: 'Without it the backend reports nothing: errors in its actions and its cron check-ins go nowhere.',
-    fix: 'Add the DSN to `.env.local` and push it: `npx nuxt-backend env push --prod`, or `doctor --fix` on a dev deployment.',
+    fix: 'Add the DSN to `.env.local` and push it: `npx nuxt-backend env push --prod --yes`, or `doctor --fix` on a dev deployment.',
   },
   'monitoring-app': {
     checks: 'Where a DSN is visible to the app (`MONITORING_DSN`, or the `NEXT_PUBLIC_SENTRY_DSN` Sentry\'s Vercel integration sets), that `@sentry/nuxt` is installed for the module to wire it, at 11.10 or later, the first with the managed tunnel: an older one warns. Without a DSN it passes in dev; under `--prod` it warns, unless the app deploys to Vercel and its env is not here to read.',
@@ -689,7 +692,7 @@ export const FINDING_DOCS = {
     prodFails: 'it shows the capabilities\' detail to an anonymous caller',
     prodOnly: true,
     why: 'Uptime checks read the public shape; the detail names env names and findings, which only admins should see.',
-    fix: 'Production shows the detail to everyone only when its `BACKEND_ENVIRONMENT` says `development`: name it `production` with `npx nuxt-backend env push --prod --force BACKEND_ENVIRONMENT` (`env push` leaves a value already set unless forced).',
+    fix: 'Production shows the detail to everyone only when its `BACKEND_ENVIRONMENT` says `development`: name it `production` with `npx nuxt-backend env push --prod --yes --force BACKEND_ENVIRONMENT` (`env push` leaves a value already set unless forced).',
   },
   'monitoring-uptime': {
     notChecked: true,
@@ -769,10 +772,10 @@ export function reportSchema() {
   const rows = (properties, prefix) => Object.entries(properties).map(([name, property]) => [code(`${prefix}${name}`), property.description])
   return table(['Field', 'What it is'], [
     ...rows(schema.properties, ''),
-    ...rows(schema.$defs.data.properties, 'data.'),
-    ...rows(schema.$defs.capability.properties, 'data.capabilities[].'),
-    ...rows(schema.$defs.finding.properties, 'data.findings[].'),
-    ...rows(schema.$defs.error.properties, 'errors[].'),
+    ...rows(schema.$defs.DoctorData.properties, 'data.'),
+    ...rows(schema.$defs.ReportedCapability.properties, 'data.capabilities[].'),
+    ...rows(schema.$defs.Finding.properties, 'data.findings[].'),
+    ...rows(schema.$defs.EnvelopeError.properties, 'errors[].'),
   ])
 }
 

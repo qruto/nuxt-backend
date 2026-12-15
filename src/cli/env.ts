@@ -1,35 +1,41 @@
 import { defineCommand, type ArgsDef } from 'citty'
+import { runConvex } from '../convex-cli'
 import { readEnvFiles } from '../deployment'
 import { ENV_DEFAULT_TYPES, runEnvDefaults, type EnvDefaultType } from '../env-defaults'
-import { deployKeyType, devPushRefusal, envPushLines, runEnvPush, type EnvPushRunResult } from '../env-push'
-import { cwdArg, projectRoot, withContract } from './contract'
-import { forceRefusal, parseEnvPushArgs, parseForce } from './env-push-args'
+import { deployKeyType, deploymentFlags, devPushRefusal, envPushLines, runEnvPush, type EnvPushRunResult } from '../env-push'
+import { type EnvelopeDeployment, deploymentOf, type Outcome, withContract } from './contract'
+import { forceRefusal, parseForce } from './env-push-args'
+import { type Failure, failureOf, refusal } from './failure'
 import { envRotate } from './rotate'
-import { refuseNonProductionKey } from './target'
+import { targetKeyRefusal } from './target'
 
-/** A run as `env push --json` prints it, and the MCP server's `env_push` tool answers it as `data`: names and outcomes, never a value. */
-export function envPushData(run: EnvPushRunResult) {
-  return {
-    deployment: run.deployment,
-    dev: run.dev,
-    results: run.results.map(({ action, outcome, error }) => ({ name: action.name, action: action.action, detail: action.detail, outcome, error })),
-    missingRequired: run.missingRequired,
-  }
+/** What `env push` did with each name: names and outcomes, never a value. */
+export interface EnvPushData {
+  /** Every name it looked at, in order. */
+  results: Array<{
+    name: string
+    action: EnvPushRunResult['results'][number]['action']['action']
+    /** Why it is set, kept or left out. */
+    detail: string
+    outcome: EnvPushRunResult['results'][number]['outcome']
+    error?: string
+  }>
+  /** The required names with no value to push. */
+  missingRequired: string[]
 }
 
-/**
- * Print an env-push run as a summary table (values never printed), or JSON.
- * Returns whether anything failed / was missing.
- */
-function reportEnvPush(run: EnvPushRunResult, { json, dryRun, print = console.log }: { json: boolean, dryRun: boolean, print?: (line: string) => void }): boolean {
-  const failed = run.results.filter(result => result.outcome === 'failed')
-  if (json) {
-    console.log(JSON.stringify(envPushData(run), null, 2))
+/** A run as `env push` ends with it, and as the MCP server's `env_push` tool answers it. */
+export function envPushOutcome(run: EnvPushRunResult): { data: EnvPushData, errors: Failure[] } {
+  return {
+    data: {
+      results: run.results.map(({ action, outcome, error }) => ({ name: action.name, action: action.action, detail: action.detail, outcome, ...(error ? { error } : {}) })),
+      missingRequired: run.missingRequired,
+    },
+    errors: [
+      ...run.results.filter(result => result.outcome === 'failed').map(result => ({ code: 'env-set-failed', message: `${result.action.name}: ${result.error ?? 'failed'}` })),
+      ...run.missingRequired.map(name => ({ code: 'env-missing', message: `${name} is required and has no value to push` })),
+    ],
   }
-  else {
-    for (const line of envPushLines(run, { dryRun })) print(line)
-  }
-  return failed.length > 0 || run.missingRequired.length > 0
 }
 
 /**
@@ -58,29 +64,29 @@ interface EnvPushFlags {
   'site-url'?: string
 }
 
-/** `--preview [name]` and `--defaults <type>`, checked: the target, or why the flags are refused. */
-function envPushTarget(args: EnvPushFlags): EnvPushTarget | { refusal: string } {
+/** `--preview [name]` and `--defaults <type>`, checked: the target, or a refusal of the flags. */
+function envPushTarget(args: EnvPushFlags): EnvPushTarget {
   const preview = args.preview
   const defaults = args.defaults
   if ([args.prod, preview !== undefined, defaults !== undefined].filter(Boolean).length > 1) {
-    return { refusal: 'env push takes one target: --prod, --preview or --defaults.' }
+    throw refusal('it takes one target: --prod, --preview or --defaults.')
   }
   if (defaults !== undefined) {
     if (!(ENV_DEFAULT_TYPES as readonly string[]).includes(defaults)) {
-      return { refusal: `--defaults takes ${ENV_DEFAULT_TYPES.join(' or ')}${defaults.startsWith('prod') ? ': production never starts from generated values' : ''}.` }
+      throw refusal(`--defaults takes ${ENV_DEFAULT_TYPES.join(' or ')}${defaults.startsWith('prod') ? ': production never starts from generated values' : ''}.`)
     }
     return { kind: 'defaults', type: defaults as EnvDefaultType }
   }
   if (preview !== undefined) {
     const name = preview || ciBranch()
-    if (!name) return { refusal: '--preview needs the preview deployment\'s name: the branch `convex deploy` named it after (outside a CI build that names one, pass it: --preview <name>).' }
+    if (!name) throw refusal('--preview needs the preview deployment\'s name: the branch `convex deploy` named it after (outside a CI build that names one, pass it: --preview <name>).')
     return { kind: 'preview', name }
   }
   return { kind: 'deployment', prod: args.prod }
 }
 
-/** `--site-url`: an http(s) URL, without a trailing slash. Undefined when not given; null (with the error printed) when malformed. */
-function parseSiteUrl(raw: string | undefined): string | undefined | null {
+/** `--site-url`: an http(s) URL, without a trailing slash. Undefined when not given; a malformed one is refused. */
+function parseSiteUrl(raw: string | undefined): string | undefined {
   if (raw === undefined || raw.trim() === '') return undefined
   try {
     const url = new URL(raw.trim())
@@ -89,94 +95,85 @@ function parseSiteUrl(raw: string | undefined): string | undefined | null {
   catch {
     // reported below
   }
-  console.error(`[nuxt-backend] --site-url must be an http(s) URL, such as https://my-branch.example.app — got "${raw}".`)
-  process.exitCode = 1
-  return null
+  throw refusal(`--site-url must be an http(s) URL, such as https://my-branch.example.app — got "${raw}".`)
 }
 
 /**
  * A deploy key the Convex CLI would follow somewhere other than the target.
  * A preview is reached with the developer's login or a preview key; project
  * defaults are never written with a production key in hand; the dev
- * deployment is pushed to with no key or a dev one (`devPushRefusal`).
+ * deployment is pushed to with no key or a dev one (`devPushRefusal`), and
+ * production with none or its own.
  */
 function deployKeyRefusal(target: EnvPushTarget, rootDir: string): string | null {
   const type = deployKeyType({ ...readEnvFiles(rootDir), ...process.env })
   if (target.kind === 'preview' && type !== null && type !== 'preview') {
-    return `--preview refused: CONVEX_DEPLOY_KEY is a ${type} deploy key, and the Convex CLI would act on that deployment instead of the preview. Use a preview deploy key, or unset it to use your login.`
+    return `CONVEX_DEPLOY_KEY is a ${type} deploy key, and the Convex CLI would act on that deployment instead of the preview. Use a preview deploy key, or unset it to use your login.`
   }
   if (target.kind === 'defaults' && type === 'prod') {
-    return '--defaults refused: CONVEX_DEPLOY_KEY is a production deploy key. Write project env defaults with your login, or a dev or preview key.'
+    return 'CONVEX_DEPLOY_KEY is a production deploy key. Write project env defaults with your login, or a dev or preview key.'
   }
-  if (target.kind === 'deployment' && !target.prod) {
-    const refusal = devPushRefusal(rootDir)
-    if (refusal) return `env push refused: ${refusal}`
-  }
-  return null
+  if (target.kind !== 'deployment') return null
+  return target.prod ? targetKeyRefusal(rootDir, true) ?? null : devPushRefusal(rootDir)
+}
+
+/** Where `env push` writes, as its envelope's `deployment` and its first line say it: project defaults are no deployment. */
+function describeTarget(rootDir: string, target: EnvPushTarget, run: EnvPushRunResult): { deployment: EnvelopeDeployment | null, label: string } {
+  if (target.kind === 'defaults') return { deployment: null, label: `project env defaults for new ${target.type} deployments` }
+  const deployment = target.kind === 'preview' ? { kind: 'preview' as const, id: `preview:${target.name}` } : deploymentOf(rootDir, target.prod)
+  return { deployment, label: `${run.deployment ?? 'deployment'}${run.dev ? ' (dev)' : ''}` }
+}
+
+/** Why the deployment's env (or the project's defaults) could not be read: asked once more, for the reason the push keeps to itself. */
+async function unreachable(rootDir: string, target: EnvPushTarget): Promise<Failure> {
+  if (target.kind === 'defaults') return { code: 'no-cloud-project', message: 'the project\'s env defaults could not be read: they exist for cloud projects, with your Convex login or a deploy key. Run `npx convex dev` once with a cloud deployment, then push again.', fix: 'npx convex dev', kind: 'person' }
+  const flags = deploymentFlags(target.kind === 'preview' ? { preview: target.name } : { prod: target.prod })
+  return runConvex(rootDir, ['env', 'list', '--names-only', ...flags]).then(
+    () => ({ code: 'deployment-unanswered', message: 'the deployment did not answer the first time, and does now: push again.', kind: 'unanswered' as const }),
+    (error: unknown) => failureOf(error, `the deployment's env could not be read (${error instanceof Error ? error.message : String(error)}).`),
+  )
 }
 
 const envPushArgs = {
-  ...cwdArg,
   'prod': { type: 'boolean', description: 'Act on the production deployment; never invent values; fail on missing required env', default: false },
   'preview': { type: 'string', description: 'Act on the preview deployment of this name (empty: the branch the CI build names, as convex deploy does); fills AUTH_SECRET, test-mode email and sandbox billing' },
   'defaults': { type: 'string', description: 'Write the project env defaults new deployments of this type start with: preview or dev' },
   'site-url': { type: 'string', description: 'The SITE_URL to write, replacing the one already set (a preview\'s own origin)' },
-  'dry-run': { type: 'boolean', description: 'Print the plan without setting anything', default: false },
   'force': { type: 'string', description: 'Replace values already on the deployment with the local ones: a comma-separated list of names, or every name but BACKEND_ENVIRONMENT when bare (or "all"), which --prod refuses' },
-  'json': { type: 'boolean', description: 'Machine-readable output', default: false },
-} satisfies ArgsDef
+} as const satisfies ArgsDef
 
 const envPush = withContract('env push', {
   sideEffects: ['writes the dev deployment'],
   byFlag: {
-    '--prod': ['writes production'],
+    '--prod --yes': ['writes production'],
     '--preview': ['writes a preview deployment'],
     '--defaults': ['writes project env defaults'],
-    '--dry-run': ['reads only'],
   },
-  json: '`{ deployment, dev, results: [{ name, action, detail, outcome, error }], missingRequired }`: `deployment` names what was written (`dev:<slug>`, `production`, `preview:<name>`, `defaults:<type>`); values never appear',
+  data: '`{ results: [{ name, action, detail, outcome, error? }], missingRequired }`; values never appear',
   exitCodes: {
-    0: 'every value set, or nothing to set',
-    1: 'refused, no deployment (or project defaults) reachable, a set failed, or required env is missing',
+    1: 'a name could not be set, or a required one has no value',
   },
-}, defineCommand({
+}, {
   meta: { name: 'push', description: 'Sync backend env from .env(.local) to the Convex deployment (dev deployments also get AUTH_SECRET/SITE_URL provisioned)' },
   args: envPushArgs,
-  async run({ rawArgs }) {
-    // Parsed again, with a bare `--preview` read as one without a name, and a bare `--force` as every name.
-    const args = parseEnvPushArgs(rawArgs, envPushArgs)
-    const rootDir = projectRoot(args)
+  bare: ['--preview', '--force'],
+  async run({ args, rootDir, dryRun, print }): Promise<Outcome<EnvPushData>> {
     const target = envPushTarget(args)
     const siteUrl = parseSiteUrl(args['site-url'])
-    if (siteUrl === null) return
-    const refusal = 'refusal' in target ? target.refusal : deployKeyRefusal(target, rootDir) ?? forceRefusal(args.force, { prod: target.kind === 'deployment' && target.prod })
-    if (refusal || 'refusal' in target) {
-      console.error(`[nuxt-backend] ${refusal}`)
-      process.exitCode = 1
-      return
-    }
-    const resolved: EnvPushTarget = target
-    if (resolved.kind === 'deployment' && refuseNonProductionKey(resolved.prod, rootDir)) return
+    const refused = deployKeyRefusal(target, rootDir) ?? forceRefusal(args.force, { prod: target.kind === 'deployment' && target.prod })
+    if (refused) throw refusal(refused)
     const force = parseForce(args.force)
-    const common = { dryRun: args['dry-run'], ...(force ? { force } : {}), ...(siteUrl ? { siteUrl } : {}) }
-    const run = resolved.kind === 'defaults'
-      ? await runEnvDefaults(rootDir, { type: resolved.type, ...common })
-      : await runEnvPush(rootDir, { ...common, ...(resolved.kind === 'preview' ? { preview: resolved.name } : { prod: resolved.prod }) })
-    if (!run) {
-      console.error(resolved.kind === 'defaults'
-        ? '[nuxt-backend] Could not read the project\'s env defaults: they exist for cloud projects, with your Convex login or a deploy key. Run `npx convex dev` once with a cloud deployment, then push again.'
-        : '[nuxt-backend] No Convex deployment reachable — run `npx convex dev` once, then push again.')
-      process.exitCode = 1
-      return
-    }
-    if (!args.json) {
-      const label = resolved.kind === 'defaults' ? `project env defaults for new ${resolved.type} deployments` : run.deployment ?? 'deployment'
-      console.log(`[nuxt-backend] env push → ${label}${run.dev ? ' (dev)' : ''}${args['dry-run'] ? ' — dry run' : ''}`)
-    }
-    const problems = reportEnvPush(run, { json: args.json, dryRun: args['dry-run'] })
-    if (problems) process.exitCode = 1
+    const common = { dryRun, ...(force ? { force } : {}), ...(siteUrl ? { siteUrl } : {}) }
+    const run = target.kind === 'defaults'
+      ? await runEnvDefaults(rootDir, { type: target.type, ...common })
+      : await runEnvPush(rootDir, { ...common, ...(target.kind === 'preview' ? { preview: target.name } : { prod: target.prod }) })
+    if (!run) return { data: null, errors: [await unreachable(rootDir, target)] }
+    const { deployment, label } = describeTarget(rootDir, target, run)
+    print(`[nuxt-backend] env push → ${label}${dryRun ? ' — dry run' : ''}`)
+    for (const line of envPushLines(run, { dryRun })) print(line)
+    return { ...envPushOutcome(run), deployment }
   },
-}))
+})
 
 export const env = defineCommand({
   meta: { name: 'env', description: 'Deployment environment helpers' },

@@ -98,14 +98,14 @@ function environmentFinding(posture: ProductionPosture): PreflightFinding {
     case 'production':
       return finding('deployment-backend-environment', 'pass', 'BACKEND_ENVIRONMENT is production: mail reaches real inboxes and billing bills live.')
     case 'sandbox':
-      return finding('deployment-backend-environment', 'warn', 'BACKEND_ENVIRONMENT is sandbox on production, on purpose: it runs in production mode on the providers\' test modes, so mail reaches only the email provider\'s test addresses and checkout takes test cards, and nobody pays.', 'For a live product: verify the sending domain, run npx nuxt-backend billing sync --env production, then npx convex env set --prod BACKEND_ENVIRONMENT production')
+      return finding('deployment-backend-environment', 'warn', 'BACKEND_ENVIRONMENT is sandbox on production, on purpose: it runs in production mode on the providers\' test modes, so mail reaches only the email provider\'s test addresses and checkout takes test cards, and nobody pays.', 'For a live product: verify the sending domain, run npx nuxt-backend billing sync --env production --yes, then npx convex env set --prod BACKEND_ENVIRONMENT production')
     case 'development':
     case 'preview':
-      return finding('deployment-backend-environment', 'fail', `BACKEND_ENVIRONMENT is ${environment} on production: every provider stays in its test mode${environment === 'development' ? ', local origins are trusted and sign-in codes are logged' : ''}.`, 'Set it: npx convex env set --prod BACKEND_ENVIRONMENT production (npx nuxt-backend env push --prod --force BACKEND_ENVIRONMENT derives it).')
+      return finding('deployment-backend-environment', 'fail', `BACKEND_ENVIRONMENT is ${environment} on production: every provider stays in its test mode${environment === 'development' ? ', local origins are trusted and sign-in codes are logged' : ''}.`, 'Set it: npx convex env set --prod BACKEND_ENVIRONMENT production (npx nuxt-backend env push --prod --yes --force BACKEND_ENVIRONMENT derives it).')
     case 'unread':
       return finding('deployment-backend-environment', 'warn', 'BACKEND_ENVIRONMENT is set on production, and its value could not be read as development, preview, sandbox or production: the backend keeps every provider in its test mode on any other value.', 'Check it: npx convex env get --prod BACKEND_ENVIRONMENT')
     default:
-      return finding('deployment-backend-environment', 'fail', 'BACKEND_ENVIRONMENT is not set on production, so every provider stays in its test mode: mail reaches only the email provider\'s test addresses, checkout takes test cards, and nobody else can get a sign-in code.', 'Run npx nuxt-backend env push --prod: it derives production. A deliberate demo or staging app sets it to sandbox instead, which doctor reports as a warning.')
+      return finding('deployment-backend-environment', 'fail', 'BACKEND_ENVIRONMENT is not set on production, so every provider stays in its test mode: mail reaches only the email provider\'s test addresses, checkout takes test cards, and nobody else can get a sign-in code.', 'Run npx nuxt-backend env push --prod --yes: it derives production. A deliberate demo or staging app sets it to sandbox instead, which doctor reports as a warning.')
   }
 }
 

@@ -116,6 +116,9 @@ function commandName(args: readonly string[]): string {
 const STDERR_TAIL_LINES = 3
 const STDERR_TAIL_CHARS = 400
 
+/** A stack frame's line: `at handler (src/convex/files.ts:12:8)`. */
+const STACK_FRAME = /^at .+:\d+:\d+\)?$/
+
 /**
  * Below this length an input is a switch ('1', 'sandbox', 'production'),
  * never one of the secrets the package handles, and scrubbing it would garble
@@ -124,7 +127,8 @@ const STDERR_TAIL_CHARS = 400
 const SCRUB_MIN_LENGTH = 12
 
 /**
- * The last few lines of a failed run's stderr, on one line. The input is
+ * The last few lines of a failed run's stderr, on one line, without the
+ * stack of a function that threw: what it said sits above it. The input is
  * scrubbed out before anything is cut, so no fragment of it survives — the
  * Convex CLI does not echo what it reads, and this keeps it that way should
  * that ever change.
@@ -133,7 +137,7 @@ function stderrTail(stderr: string, input: string | undefined): string {
   // Colour and cursor codes a CLI may write even into a pipe go first.
   let text = stripVTControlCharacters(stderr)
   if (input !== undefined && input.length >= SCRUB_MIN_LENGTH) text = text.split(input).join('[redacted]')
-  const tail = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(-STDERR_TAIL_LINES).join(' ')
+  const tail = text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !STACK_FRAME.test(line)).slice(-STDERR_TAIL_LINES).join(' ')
   return tail.length > STDERR_TAIL_CHARS ? `…${tail.slice(-STDERR_TAIL_CHARS)}` : tail
 }
 

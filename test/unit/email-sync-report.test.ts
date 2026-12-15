@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emailSync, emailSyncFindings, emailSyncLines, runEmailSyncCommand } from '../../src/cli/email'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
 import { signingSecret } from '../helpers/secrets'
+import { ended } from '../helpers/cli-outcome'
 
 // `nuxt-backend email sync` from the outside: the lines it prints for each
 // report the deployment's sync can give, the findings `doctor` makes of a
@@ -189,20 +190,27 @@ describe('doctor\'s email findings', () => {
   })
 })
 
+/** The sync as the command ends it, its failures among the lines a person reads. */
+async function sync(...args: Parameters<typeof runEmailSyncCommand>) {
+  const { data: output, errors, exitCode } = await ended(runEmailSyncCommand(...args))
+  for (const { message } of errors) args[2](message)
+  return { exitCode, output }
+}
+
 describe('email sync, the command', () => {
   it('refuses to write the dev deployment with a production deploy key, and production with a dev one', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOY_KEY=prod:happy-otter-123|secret-prod-key\n')
-    expect(await runEmailSyncCommand(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
-    expect(printed).toEqual(['[nuxt-backend] email sync refused: CONVEX_DEPLOY_KEY is a production deploy key: pass --prod to write production, or unset it.'])
+    expect(await sync(rootDir, {}, print)).toEqual({ exitCode: 2, output: null })
+    expect(printed).toEqual([expect.stringMatching(/^CONVEX_DEPLOY_KEY is a prod deploy key, .* pass --prod for production\.$/)])
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-otter-123|secret-dev-key')
-    expect((await runEmailSyncCommand(rootDir, { prod: true }, print)).exitCode).toBe(1)
-    expect(printed.at(-1)).toBe('[nuxt-backend] email sync refused: --prod writes production, and CONVEX_DEPLOY_KEY is a dev deploy key.')
+    expect((await sync(rootDir, { prod: true }, print)).exitCode).toBe(2)
+    expect(printed.at(-1)).toMatch(/^CONVEX_DEPLOY_KEY is a dev deploy key, /)
     expect(deployment.calls).toEqual([])
   })
 
   it('stores a new webhook\'s signing secret on the deployment, on stdin, and never prints it', async () => {
     deployment.report = report({ webhook: { url: WEBHOOK, action: 'created', missingEvents: [], secret: NEW_SECRET } })
-    const { exitCode, output } = await runEmailSyncCommand(rootDir, {}, print)
+    const { exitCode, output } = await sync(rootDir, {}, print)
     expect(exitCode).toBe(0)
     expect(deployment.env.get('EMAIL_WEBHOOK_SECRET')).toBe(NEW_SECRET)
     const set = deployment.calls.find(call => call.args[1] === 'set')!
@@ -215,45 +223,45 @@ describe('email sync, the command', () => {
   it('fails, naming the command to store it by hand, when the deployment will not take the secret', async () => {
     deployment.report = report({ webhook: { url: WEBHOOK, action: 'created', missingEvents: [], secret: NEW_SECRET } })
     deployment.refuseSet = true
-    const { exitCode, output } = await runEmailSyncCommand(rootDir, { prod: true }, print)
+    const { exitCode, output } = await sync(rootDir, { prod: true }, print)
     expect(exitCode).toBe(1)
     expect(output?.webhook.secret).toBe('not-stored')
     expect(printed.join('\n')).toContain('The webhook\'s signing secret could not be stored (convex env set exited with code 1: not authorized). Copy it from the email provider and run `npx convex env set --prod EMAIL_WEBHOOK_SECRET`.')
     expect(printed.join('\n')).not.toContain(NEW_SECRET)
   })
 
-  it('exits 1 for a key that cannot manage the account, a deployment without the sync, or a sync that fails', async () => {
+  it('needs a person for a key that cannot manage the account, and exits 1 for a deployment without the sync or a sync that fails', async () => {
     deployment.report = report({ key: 'restricted' })
-    const restricted = await runEmailSyncCommand(rootDir, {}, print)
-    expect(restricted.exitCode).toBe(1)
+    const restricted = await sync(rootDir, {}, print)
+    expect(restricted.exitCode).toBe(3)
     // A sending-only key cannot manage the support inbox either: its sync is not run.
     expect(deployment.calls.some(call => call.args.includes('backend:syncInbound'))).toBe(false)
 
     deployment.missing.add('backend:syncEmail')
-    expect(await runEmailSyncCommand(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
-    expect(printed.at(-1)).toBe('[nuxt-backend] The deployment has no backend:syncEmail: backend/backend.ts must keep `export * from \'nuxt-backend/api\'`, which exports it; then push the backend (npx nuxt-backend dev, or deploy).')
+    expect(await sync(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
+    expect(printed.at(-1)).toBe('The deployment has no backend:syncEmail: backend/backend.ts must keep `export * from \'nuxt-backend/api\'`, which exports it; then push the backend (npx nuxt-backend dev, or deploy).')
 
     deployment.missing.clear()
     deployment.failing.set('backend:syncEmail', new Error('convex run exited with code 1: Uncaught Error: provider says 500'))
-    expect(await runEmailSyncCommand(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
-    expect(printed.at(-1)).toBe('[nuxt-backend] email sync failed: convex run exited with code 1: Uncaught Error: provider says 500')
+    expect(await sync(rootDir, {}, print)).toEqual({ exitCode: 1, output: null })
+    expect(printed.at(-1)).toBe('convex run exited with code 1: Uncaught Error: provider says 500')
   })
 
   it('keeps the rest of the sync when the support inbox\'s fails, and exits 1', async () => {
     deployment.failing.set('backend:syncInbound', new Error('convex run exited with code 1: the inbox address is taken'))
-    const { exitCode, output } = await runEmailSyncCommand(rootDir, {}, print)
+    const { exitCode, output } = await sync(rootDir, {}, print)
     expect(exitCode).toBe(1)
-    expect(output).toMatchObject({ deployment: 'dev', inbound: null, webhook: { url: WEBHOOK, action: 'exists', secret: 'none' } })
-    expect(printed.at(-1)).toBe('[nuxt-backend] email sync: the support inbox\'s sync failed: convex run exited with code 1: the inbox address is taken')
+    expect(output).toMatchObject({ inbound: null, webhook: { url: WEBHOOK, action: 'exists', secret: 'none' } })
+    expect(printed.at(-2)).toBe('[nuxt-backend] email sync: the support inbox\'s sync failed: convex run exited with code 1: the inbox address is taken')
   })
 
   it('says a support address that is not declared, and passes the flags it was given to the deployment', async () => {
-    const { exitCode } = await runEmailSyncCommand(rootDir, { prod: true, webhook: 'https://panels.example/email/events' }, print)
+    const { exitCode } = await sync(rootDir, { prod: true, webhook: 'https://panels.example/email/events' }, print)
     expect(exitCode).toBe(0)
     expect(printed).toContain('  ·             inbox     none: defineBackend({ email: { inbound: { support } } }) names no support address')
-    const sync = deployment.calls[0]!.args
-    expect(sync.slice(0, 3)).toEqual(['run', '--prod', 'backend:syncEmail'])
-    expect(JSON.parse(sync[3]!)).toEqual({ dryRun: false, webhook: 'https://panels.example/email/events' })
+    const call = deployment.calls[0]!.args
+    expect(call.slice(0, 3)).toEqual(['run', '--prod', 'backend:syncEmail'])
+    expect(JSON.parse(call[3]!)).toEqual({ dryRun: false, webhook: 'https://panels.example/email/events' })
   })
 
   it('prints one JSON document on stdout under --json, its progress on stderr, and sets the exit code', async () => {
@@ -263,14 +271,14 @@ describe('email sync, the command', () => {
     vi.spyOn(console, 'error').mockImplementation((line: unknown) => void stderr.push(String(line)))
     await runCommand(emailSync, { rawArgs: ['--cwd', rootDir, '--dry-run', '--json'] })
     expect(stdout).toHaveLength(1)
-    expect(JSON.parse(stdout[0]!)).toMatchObject({ deployment: 'dev', dryRun: true, inbound: null })
+    expect(JSON.parse(stdout[0]!)).toMatchObject({ command: 'email sync', ok: true, dryRun: true, deployment: { kind: 'cloud-dev' }, data: { inbound: null } })
     expect(stderr).toContain('  skipped       inbound   a dry run leaves the support inbox and its webhook events unchecked')
     expect(JSON.parse(deployment.calls[0]!.args.at(-1)!)).toEqual({ dryRun: true })
     expect(process.exitCode).toBeUndefined()
 
     deployment.report = report({ key: 'missing' })
     await runCommand(emailSync, { rawArgs: ['--cwd', rootDir] })
-    expect(stdout.at(-1)).toContain('EMAIL_API_KEY is not set on the deployment')
-    expect(process.exitCode).toBe(1)
+    expect([...stdout, ...stderr].join('\n')).toContain('EMAIL_API_KEY is not set on the deployment')
+    expect(process.exitCode).toBe(3)
   })
 })

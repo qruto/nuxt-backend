@@ -17,6 +17,8 @@ import { BACKEND_MODULE } from '../backend-file'
 import { CAPABILITY_NAMES, capabilitySummary, detectCapabilities, healthStatus, type CapabilityName, type CapabilityStatus, type CapabilitySwitch, type HealthStatus } from '../convex/core/capabilities'
 import { askOnTerminal } from '../cli/ask'
 import { envelope, type Envelope } from '../cli/contract'
+import type { Failure } from '../cli/failure'
+import { DEPLOY_COMMAND } from '../cli/deploy/host'
 import { withBillingLaunch } from '../cli/billing/launch'
 import type { ProductionPosture } from '../cli/posture'
 import { changeConfirmation } from '../cli/provider-fix'
@@ -75,8 +77,11 @@ export async function runDoctorChecks(rootDir: string, scope: DoctorScope): Prom
 
 /** The versions a run reports: the range `package.json` asks for, the one installed, and the one the deployment's backend runs, `null` where unknown. */
 export interface ProjectVersions {
+  /** The range package.json asks for. */
   package: string | null
+  /** The version installed. */
   installed: string
+  /** The version the deployment's backend runs. */
   backend: string | null
 }
 
@@ -182,10 +187,15 @@ export async function repair(rootDir: string, { prod, only, print, interactive, 
 
 /** A finding as `doctor --json`, the MCP server and the DevTools tab report it. */
 export interface Finding {
+  /** Stable across releases: a removal or rename follows the deprecation cycle in STABILITY.md. */
   id: string
+  /** The capability the finding is about, and the name `--only` selects it by. A finding never moves between capabilities in a minor release. */
   capability: CapabilityName
+  /** A short label. Its wording may change in any release. */
   title: string
+  /** `fail` breaks the app or a deploy; `warn` is a designed degradation or an unreachable check; `pass` is healthy. */
   status: PreflightFinding['status']
+  /** What the check found. Its wording may change in any release. */
   message: string
   /** One command or step that fixes it; `null` when there is none. */
   fix: string | null
@@ -211,17 +221,26 @@ export function reportedFinding(finding: PreflightFinding): Finding {
 
 /** A capability as it is reported: its docs and its top finding named the way a finding's are. */
 export type ReportedCapability = Omit<CapabilityStatus, 'docsUrl' | 'top'> & {
+  /** Where its docs start. */
   docs: string
+  /** Its first failing finding, else its first warning; `null` when every check passes. */
   top: { id: string, status: PreflightFinding['status'], title: string, message: string, fix: string | null, docs: string } | null
 }
 
 /** What `doctor --json` puts in its envelope's `data`. */
 export interface DoctorData {
+  /** The versions: the range package.json asks for, the one installed, and the one the deployment's backend runs (`null` where unknown). */
   project: ProjectVersions
+  /** `ok` while every capability is live or test, `degraded` once one is missing, `failing` once one fails. */
   status: HealthStatus
+  /** Each capability the run covers, in console order. */
   capabilities: ReportedCapability[]
+  /** Every check that ran, in report order. `--only` limits them to some capabilities. */
   findings: Finding[]
+  /** One line: `<n> checks ✓` (`1 check ✓` for one) when every check passes, the count and the ids of the findings that warn or fail when some do (`2 findings: auth-secret, site-url`), and `no checks ran` when none did. */
   summary: string
+  /** With `--fix`, the repairs it made, or would make under `--dry-run`. */
+  repairs?: string[]
 }
 
 /** Each capability as it is reported, by `doctor --json` and the MCP server's `doctor` and `capabilities` tools alike. */
@@ -244,11 +263,8 @@ export function doctorData({ findings, report, project }: Diagnosis): DoctorData
   }
 }
 
-/** What `doctor --json` prints: the envelope, with the run as `data`, and the repairs `--fix` made, or would make under `--dry-run`. */
-export type DoctorEnvelope = Envelope<DoctorData & { repairs?: string[] }>
-
-/** Where `doctor --fix` is explained, which a failed repair's error links. */
-const FIX_DOCS = 'https://nuxt-backend.dev/docs/reference/cli#doctor'
+/** What `doctor --json` prints: the envelope, with the run as `data`. */
+export type DoctorEnvelope = Envelope<DoctorData>
 
 /**
  * The commands that fix a run's failing findings: `doctor --fix` when it
@@ -257,27 +273,29 @@ const FIX_DOCS = 'https://nuxt-backend.dev/docs/reference/cli#doctor'
 function nextCommands(failing: readonly Finding[], prod: boolean): string[] {
   return [
     ...failing.some(finding => finding.fixable) ? [`npx nuxt-backend doctor --fix${prod ? ' --prod --yes' : ''}`] : [],
-    ...failing.some(finding => finding.id === 'function-contract') ? [prod ? 'npx nuxt-backend deploy' : 'npx nuxt-backend dev'] : [],
+    ...failing.some(finding => finding.id === 'function-contract') ? [prod ? DEPLOY_COMMAND : 'npx nuxt-backend dev'] : [],
   ]
 }
 
 /**
- * A run as the envelope reports it: each failing finding is an error, and
- * so is each repair `--fix` made that failed, so `ok` is true exactly when
- * `doctor` exits 0.
+ * A run as `doctor` ends with it: each failing finding is an error, and so
+ * is each repair `--fix` made that failed.
  */
-export function doctorEnvelope(diagnosis: Diagnosis, { prod, dryRun, repairs, failedRepairs = [] }: { prod: boolean, dryRun: boolean, repairs?: string[] | undefined, failedRepairs?: readonly string[] | undefined }): DoctorEnvelope {
+export function doctorOutcome(diagnosis: Diagnosis, { prod, repairs, failedRepairs = [] }: { prod: boolean, repairs?: string[] | undefined, failedRepairs?: readonly string[] | undefined }) {
   const data = doctorData(diagnosis)
   const failing = data.findings.filter(finding => finding.status === 'fail')
-  const errors = [
-    ...failing.map(finding => ({ code: finding.id, message: finding.message, fix: finding.fix, docs: finding.docs })),
-    ...failedRepairs.map(name => ({ code: 'repair-failed', message: `doctor --fix: the ${name} repair failed; its progress lines say why`, fix: null, docs: FIX_DOCS })),
-  ]
-  return envelope('doctor', {
-    dryRun,
+  return {
     deployment: diagnosis.report.deployment,
     data: { ...data, ...(repairs ? { repairs } : {}) },
-    errors,
+    errors: [
+      ...failing.map(({ id, message, fix, docs }): Failure => ({ code: id, message, fix, docs })),
+      ...failedRepairs.map((name): Failure => ({ code: 'repair-failed', message: `doctor --fix: the ${name} repair failed; its progress lines say why` })),
+    ],
     next: nextCommands(failing, prod),
-  })
+  }
+}
+
+/** {@link doctorOutcome} as the envelope `doctor --json` prints, for the MCP server and the DevTools tab. */
+export function doctorEnvelope(diagnosis: Diagnosis, { dryRun, ...options }: { dryRun: boolean } & Parameters<typeof doctorOutcome>[1]): DoctorEnvelope {
+  return envelope('doctor', { dryRun, ...doctorOutcome(diagnosis, options) })
 }

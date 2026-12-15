@@ -1,6 +1,7 @@
 import { ConvexCliError, runConvex } from '../../convex-cli'
 import { deploymentFlags } from '../../env-push'
 import { BACKEND_MODULE, keepTheStar } from '../../backend-file'
+import { DEPLOY_COMMAND } from '../deploy/host'
 import type { ConfirmChange } from '../provider-fix'
 
 // What billing deliveries owed the rest of the app that ran out of tries:
@@ -119,7 +120,7 @@ export async function retryEffectsOnFix(rootDir: string, { prod, confirm, print 
   if (!await confirm({ description: `Run again ${which}: the emails, gifts and \`billing:event\` hooks they still owe go out now.` })) return 'declined'
   const { retried, error } = await putBack(rootDir, prod)
   if (retried === 0 && error instanceof ConvexCliError && error.missingFunction) {
-    say(`skipped: the deployment runs a backend that cannot run them again. Push this version first (${prod ? 'npx nuxt-backend deploy' : 'npx nuxt-backend dev'}), then run doctor --fix again.`)
+    say(`skipped: the deployment runs a backend that cannot run them again. Push this version first (${prod ? DEPLOY_COMMAND : 'npx nuxt-backend dev'}), then run doctor --fix again.`)
     return 'skipped'
   }
   if (error !== undefined) say(`failed: ${retried} of them were put back, then the deployment refused: ${messageOf(error)}`)

@@ -7,6 +7,7 @@ import { envRotate, runRotate } from '../../src/cli/rotate'
 import { AUTH_SECRET_WINDOW_MS } from '../../src/convex/core/secrets'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
+import { ended } from '../helpers/cli-outcome'
 
 // `nuxt-backend env rotate` with nothing injected but the clock: the
 // deployment is reached the way the command reaches it, through `convex env
@@ -82,10 +83,17 @@ afterEach(() => {
 /** Every argument the Convex CLI was given, and every line printed: where no secret may be. */
 const exposed = () => `${deployment.calls.map(call => call.args.join(' ')).join('\n')}\n${lines.join('\n')}`
 
+/** A rotation as the command ends it, its failures among the lines a person reads. */
+async function rotate(...args: Parameters<typeof runRotate>) {
+  const { data: output, errors, exitCode } = await ended(runRotate(...args))
+  for (const { message } of errors) args[3](message)
+  return { exitCode, output }
+}
+
 describe('env rotate AUTH_SECRET, on the deployment', () => {
   it('reads the secret with env get, writes the new pair on env set\'s stdin, then rotates the keys on the component', async () => {
     deployment.env.set('AUTH_SECRET', OLD)
-    const { exitCode, output } = await runRotate(rootDir, 'AUTH_SECRET', {}, print, clock)
+    const { exitCode, output } = await rotate(rootDir, 'AUTH_SECRET', {}, print, clock)
     expect(exitCode).toBe(0)
     expect(deployment.calls.map(call => call.args)).toEqual([
       ['env', 'get', 'AUTH_SECRET'],
@@ -105,7 +113,7 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
   it('warns that .env.local still holds the old secret, which a forced push would put back', async () => {
     writeFileSync(join(rootDir, '.env.local'), `CONVEX_DEPLOYMENT=dev:happy-otter-123\nAUTH_SECRET=${OLD}\n`)
     deployment.env.set('AUTH_SECRET', OLD)
-    await runRotate(rootDir, 'AUTH_SECRET', {}, print, clock)
+    await rotate(rootDir, 'AUTH_SECRET', {}, print, clock)
     expect(lines.at(-1)).toContain('.env.local still holds the old AUTH_SECRET')
     expect(lines.at(-1)).not.toContain(OLD)
 
@@ -113,17 +121,17 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     lines = []
     deployment.calls.length = 0
     deployment.env.set('AUTH_SECRET', OLD)
-    await runRotate(rootDir, 'AUTH_SECRET', { prod: true }, print, clock)
+    await rotate(rootDir, 'AUTH_SECRET', { prod: true }, print, clock)
     expect(lines.join('\n')).not.toContain('.env.local')
-    expect(lines.join('\n')).toContain('npx nuxt-backend env rotate AUTH_SECRET --prod')
+    expect(lines.join('\n')).toContain('npx nuxt-backend env rotate AUTH_SECRET --prod --yes')
     expect(deployment.calls.every(call => call.args.includes('--prod'))).toBe(true)
   })
 
   it('refuses a deployment without the secret, naming the push that sets one', async () => {
-    expect(await runRotate(rootDir, 'AUTH_SECRET', {}, print, clock)).toEqual({ exitCode: 1, output: null })
-    expect(lines.at(-1)).toBe('[nuxt-backend] env rotate refused: AUTH_SECRET is not set on the deployment: set one first (`npx nuxt-backend env push`).')
-    await runRotate(rootDir, 'AUTH_SECRET', { prod: true }, print, clock)
-    expect(lines.at(-1)).toBe('[nuxt-backend] env rotate refused: AUTH_SECRET is not set on the production deployment: set one first (`npx nuxt-backend env push --prod`).')
+    expect(await rotate(rootDir, 'AUTH_SECRET', {}, print, clock)).toEqual({ exitCode: 2, output: null })
+    expect(lines.at(-1)).toBe('AUTH_SECRET is not set on the deployment: set one first (`npx nuxt-backend env push`).')
+    await rotate(rootDir, 'AUTH_SECRET', { prod: true }, print, clock)
+    expect(lines.at(-1)).toBe('AUTH_SECRET is not set on the production deployment: set one first (`npx nuxt-backend env push --prod --yes`).')
   })
 
   it('counts the open invites under the old version before it retires, and says when there are more', async () => {
@@ -133,7 +141,7 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
       asked.push(args)
       return { count: 50, more: true }
     }
-    const { exitCode, output } = await runRotate(rootDir, 'AUTH_SECRET', { retire: true }, print, clock)
+    const { exitCode, output } = await rotate(rootDir, 'AUTH_SECRET', { retire: true }, print, clock)
     expect(exitCode).toBe(0)
     expect(asked).toEqual([{ keyVersion: VERSION, now: NOW }])
     expect(deployment.calls.map(call => call.args)).toEqual([
@@ -148,19 +156,19 @@ describe('env rotate AUTH_SECRET, on the deployment', () => {
     expect(output?.state).toBe('rotated')
   })
 
-  it('stops as failed, exit 1, when the deployment fails a step', async () => {
+  it('stops when the deployment fails a step', async () => {
     deployment.env.set('AUTH_SECRET', OLD)
     deployment.functions['keys:rotate'] = () => {
       throw new Error('convex run exited with code 1: the backend component is not mounted')
     }
-    expect(await runRotate(rootDir, 'AUTH_SECRET', {}, print, clock)).toEqual({ exitCode: 1, output: null })
-    expect(lines.at(-1)).toBe('[nuxt-backend] env rotate failed: convex run exited with code 1: the backend component is not mounted')
+    // Not a refusal: the runner reports the error itself.
+    await expect(runRotate(rootDir, 'AUTH_SECRET', {}, print, clock)).rejects.toThrow('the backend component is not mounted')
   })
 
   it('refuses to rotate the dev deployment with a production deploy key in the shell', async () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:happy-otter-123|secret-deploy-key')
-    expect((await runRotate(rootDir, 'AUTH_SECRET', {}, print, clock)).exitCode).toBe(1)
-    expect(lines.at(-1)).toContain('pass --prod to write production')
+    expect((await rotate(rootDir, 'AUTH_SECRET', {}, print, clock)).exitCode).toBe(2)
+    expect(lines.at(-1)).toContain('pass --prod for production')
     expect(deployment.calls).toEqual([])
   })
 })
@@ -179,7 +187,7 @@ describe('env rotate EMAIL_WEBHOOK_SECRET, through the deployment\'s email sync'
       asked.push(args)
       return synced()(args)
     }
-    const { exitCode, output } = await runRotate(rootDir, 'EMAIL_WEBHOOK_SECRET', { dryRun: true }, print, clock)
+    const { exitCode, output } = await rotate(rootDir, 'EMAIL_WEBHOOK_SECRET', { dryRun: true }, print, clock)
     expect(exitCode).toBe(0)
     expect(asked).toEqual([{ dryRun: true, rotateWebhookSecret: true }])
     expect(output?.steps.map(step => step.outcome)).toEqual(['planned', 'planned'])
@@ -189,7 +197,7 @@ describe('env rotate EMAIL_WEBHOOK_SECRET, through the deployment\'s email sync'
 
   it('stores the provider\'s new secret on env set\'s stdin', async () => {
     deployment.functions['backend:syncEmail'] = synced()
-    const { output } = await runRotate(rootDir, 'EMAIL_WEBHOOK_SECRET', {}, print, clock)
+    const { output } = await rotate(rootDir, 'EMAIL_WEBHOOK_SECRET', {}, print, clock)
     expect(output?.state).toBe('rotated')
     expect(deployment.env.get('EMAIL_WEBHOOK_SECRET')).toBe('whsec_resend_rotated')
     expect(exposed()).not.toContain('whsec_resend_rotated')
@@ -204,9 +212,8 @@ describe('env rotate EMAIL_WEBHOOK_SECRET, through the deployment\'s email sync'
     ['the provider returned no new secret', synced({ webhook: { secret: undefined } }), 'The email provider did not return the new signing secret.'],
   ])('refuses when %s, and writes nothing', async (_case, handler, message) => {
     if (handler) deployment.functions['backend:syncEmail'] = handler as (args: Record<string, unknown>) => unknown
-    expect(await runRotate(rootDir, 'EMAIL_WEBHOOK_SECRET', {}, print, clock)).toEqual({ exitCode: 1, output: null })
+    expect(await rotate(rootDir, 'EMAIL_WEBHOOK_SECRET', {}, print, clock)).toEqual({ exitCode: 2, output: null })
     expect(lines.at(-1)).toContain(message)
-    expect(lines.at(-1)).toMatch(/^\[nuxt-backend\] env rotate refused: /)
     expect(deployment.env.size).toBe(0)
   })
 })
@@ -228,7 +235,7 @@ describe('env rotate BILLING_WEBHOOK_SECRET, at the billing provider', () => {
   it('resets the deployment\'s endpoint at the provider, holds new,old, then the new one alone', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nBILLING_ACCESS_TOKEN=polar_oat_sandbox\n')
     fake.ensureEndpoint(BILLING_ENDPOINT, 'whsec_old')
-    const { exitCode, output } = await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, print, clock)
+    const { exitCode, output } = await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, print, clock)
     expect(exitCode).toBe(0)
     const fresh = endpointSecret()
     expect(fresh).not.toBe('whsec_old')
@@ -241,35 +248,35 @@ describe('env rotate BILLING_WEBHOOK_SECRET, at the billing provider', () => {
   it('plans the reset and both writes on a dry run, and asks the provider nothing', async () => {
     const reached = vi.fn(fake.handle)
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => reached(new Request(input, init)))
-    const { output } = await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', { dryRun: true }, print, clock)
+    const { output } = await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', { dryRun: true }, print, clock)
     expect(output?.steps.map(step => step.outcome)).toEqual(['planned', 'planned', 'planned'])
     expect(reached).not.toHaveBeenCalled()
     expect(deployment.env.get('BILLING_WEBHOOK_SECRET')).toBe('whsec_old')
   })
 
   it('refuses without a token here, and reads production\'s from the shell alone', async () => {
-    await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, print, clock)
-    expect(lines.at(-1)).toBe('[nuxt-backend] env rotate refused: BILLING_ACCESS_TOKEN is not visible here: the endpoint\'s secret is reset with it.')
+    await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, print, clock)
+    expect(lines.at(-1)).toBe('BILLING_ACCESS_TOKEN is not visible here: the endpoint\'s secret is reset with it.')
     writeFileSync(join(rootDir, '.env.local'), 'BILLING_ACCESS_TOKEN=polar_oat_sandbox\n')
-    await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', { prod: true }, print, clock)
+    await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', { prod: true }, print, clock)
     expect(lines.at(-1)).toContain('(under --prod, only the process env speaks for production)')
     expect(deployment.env.get('BILLING_WEBHOOK_SECRET')).toBe('whsec_old')
   })
 
   it('refuses when the provider has no endpoint at the deployment, naming the sync that creates it', async () => {
     vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_production')
-    await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', { prod: true }, print, clock)
-    expect(lines.at(-1)).toBe(`[nuxt-backend] env rotate refused: The billing provider has no webhook endpoint at ${BILLING_ENDPOINT}. Run \`npx nuxt-backend billing sync --env production\` to create it.`)
+    await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', { prod: true }, print, clock)
+    expect(lines.at(-1)).toBe(`The billing provider has no webhook endpoint at ${BILLING_ENDPOINT}. Run \`npx nuxt-backend billing sync --env production --yes\` to create it.`)
   })
 
   it('refuses when the deployment\'s own address cannot be read, or holds no secret yet', async () => {
     vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_sandbox')
     deployment.url = null
-    await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, print, clock)
+    await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, print, clock)
     expect(lines.at(-1)).toContain('the deployment could not be read')
 
     deployment.env.clear()
-    await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, print, clock)
+    await rotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, print, clock)
     expect(lines.at(-1)).toContain('BILLING_WEBHOOK_SECRET is not set on the deployment')
   })
 })
@@ -283,18 +290,18 @@ describe('env rotate, the command', () => {
     vi.spyOn(console, 'error').mockImplementation((line: unknown) => void stderr.push(String(line)))
     await runCommand(envRotate, { rawArgs: ['AUTH_SECRET', '--cwd', rootDir, '--dry-run', '--json'] })
     expect(stdout).toHaveLength(1)
-    expect(JSON.parse(stdout[0]!)).toMatchObject({ name: 'AUTH_SECRET', deployment: 'dev', dryRun: true, state: 'rotating' })
+    expect(JSON.parse(stdout[0]!)).toMatchObject({ ok: true, deployment: { kind: 'cloud-dev' }, dryRun: true, data: { name: 'AUTH_SECRET', state: 'rotating' } })
     expect(stderr[0]).toBe('[nuxt-backend] env rotate AUTH_SECRET → the dev deployment — dry run')
     expect(`${stdout.join('')}${stderr.join('')}`).not.toContain(OLD)
     expect(process.exitCode).toBeUndefined()
   })
 
-  it('exits 1 on a refusal, and prints no JSON', async () => {
+  it('exits 2 on a refusal, and says why in the envelope', async () => {
     const stdout: string[] = []
     vi.spyOn(console, 'log').mockImplementation((line: unknown) => void stdout.push(String(line)))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     await runCommand(envRotate, { rawArgs: ['SITE_URL', '--cwd', rootDir, '--json'] })
-    expect(process.exitCode).toBe(1)
-    expect(stdout).toEqual([])
+    expect(process.exitCode).toBe(2)
+    expect(JSON.parse(stdout.join('\n'))).toMatchObject({ ok: false, data: null, errors: [{ message: expect.stringContaining('SITE_URL') }] })
   })
 })

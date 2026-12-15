@@ -64,7 +64,7 @@ export async function webhookRouteFindings(siteUrl: string, { ai, wants, prod }:
         `${route.path} is mounted but fail-closed — its webhook secret is not set, so every delivery is rejected (503).`,
         route.secret === 'BILLING_WEBHOOK_SECRET'
           ? billingWebhookSecretHint(prod)
-          : `Add ${route.secret} to .env.local and run \`npx nuxt-backend env push${prod ? ' --prod' : ''}\`.`,
+          : `Add ${route.secret} to .env.local and run \`npx nuxt-backend env push${prod ? ' --prod --yes' : ''}\`.`,
       )
     }
     if (state === 'mounted') {

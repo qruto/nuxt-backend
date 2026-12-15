@@ -18,8 +18,6 @@
  *   secret in its dashboard only (Stripe, Dodo, Creem), the command says
  *   how and exits 3: it needs a person.
  */
-import { resolve } from 'node:path'
-import { defineCommand } from 'citty'
 import { runConvex } from '../convex-cli'
 import { AUTH_SECRET_WINDOW_MS, formatAuthSecret, parseAuthSecret, retirementDue, type AuthSecretEntry, type AuthSecrets } from '../convex/core/secrets'
 import { parseSecretList } from '../convex/core/webhook-guard'
@@ -30,8 +28,10 @@ import type { BillingProvider } from '../convex/billing/providers/provider'
 import type { BillingProviderName } from '../convex/billing/providers/types'
 import { readSyncDeployment, planWebhook } from './billing/deployment'
 import { billingProviderTarget, keyOwner, readDeployedProvider } from './billing/target'
-import { finish, progress, withContract } from './contract'
-import { emailSyncRefusal, noEmailSync, runEmailSync } from './email'
+import { type Outcome, withContract } from './contract'
+import { noEmailSync, runEmailSync } from './email'
+import { type Failure, refusal } from './failure'
+import { targetKeyRefusal } from './target'
 
 /** The secrets `env rotate` rotates. */
 export const ROTATED_SECRETS = ['AUTH_SECRET', 'EMAIL_WEBHOOK_SECRET', 'BILLING_WEBHOOK_SECRET'] as const
@@ -54,11 +54,10 @@ export interface RotateStep {
   note?: string
 }
 
-/** What `env rotate --json` prints: the steps and the secret's state after them; never a value. */
-export interface RotateOutput {
+/** What `env rotate` did: the steps and the secret's state after them; never a value. */
+export interface RotateReport {
   name: RotatedSecret
-  deployment: 'dev' | 'production'
-  dryRun: boolean
+  /** The steps, in order. */
   steps: RotateStep[]
   /** `rotating`: the new value signs and the old one still verifies; `rotated`: the new one alone. */
   state: 'rotating' | 'rotated' | 'unchanged'
@@ -108,7 +107,7 @@ async function billingProvider(rootDir: string, prod: boolean): Promise<BillingP
     production: prod,
     deployed: async () => readDeployedProvider(rootDir, await deploymentEnvNames(rootDir, { prod }), prod),
   })
-  if ('unsettled' in owner) throw new RotateRefusal(owner.unsettled)
+  if ('unsettled' in owner) throw refusal(owner.unsettled)
   return owner.provider
 }
 
@@ -136,7 +135,7 @@ async function resetBillingSecret(rootDir: string, prod: boolean): Promise<{ sec
   if (!('url' in plan)) return { refusal: 'skip' in plan ? plan.skip : plan.refusal }
   const client: BillingProvider = createBillingProvider(target.provider, { apiKey: target.accessToken, environment: target.environment, fetch: (input, init) => globalThis.fetch(input, init) })
   const endpoint = await client.webhooks?.find(plan.url)
-  if (!endpoint || !client.rotateSecret) return { refusal: `The billing provider has no webhook endpoint at ${plan.url}. Run \`npx nuxt-backend billing sync${prod ? ' --env production' : ''}\` to create it.` }
+  if (!endpoint || !client.rotateSecret) return { refusal: `The billing provider has no webhook endpoint at ${plan.url}. Run \`npx nuxt-backend billing sync${prod ? ' --env production --yes' : ''}\` to create it.` }
   return client.rotateSecret(endpoint.id)
 }
 
@@ -146,7 +145,7 @@ function versionAt(now: number): number {
 }
 
 /** The writes of an `AUTH_SECRET` rotation, each one a step: planned on a dry run, done otherwise. */
-function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, deps: Required<RotateDeps>, print: (line: string) => void, output: RotateOutput) {
+function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, deps: Required<RotateDeps>, print: (line: string) => void, output: RotateReport) {
   const step = (entry: RotateStep) => {
     output.steps.push(entry)
     print(`  ${entry.outcome.padEnd(8)} ${entry.step}${entry.note ? ` — ${entry.note}` : ''}`)
@@ -189,7 +188,7 @@ function authSteps(rootDir: string, { prod, dryRun }: Required<RotateOptions>, d
 async function retirePrevious(current: AuthSecrets, steps: ReturnType<typeof authSteps>, { retire, now }: { retire: boolean, now: number }): Promise<void> {
   const signing = current.entries![0]!
   if (!retire && !retirementDue(current, now)) {
-    throw new RotateRefusal(`A rotation is under way: the previous AUTH_SECRET verifies until ${new Date(signing.version * 1000 + AUTH_SECRET_WINDOW_MS).toISOString()}. Run \`env rotate AUTH_SECRET\` again then to retire it, or now with --retire.`)
+    throw refusal(`A rotation is under way: the previous AUTH_SECRET verifies until ${new Date(signing.version * 1000 + AUTH_SECRET_WINDOW_MS).toISOString()}. Run \`env rotate AUTH_SECRET\` again then to retire it, or now with --retire.`)
   }
   await steps.countStaleInvites(signing.version)
   // The keys first: none is left encrypted with the secret about to go.
@@ -198,11 +197,11 @@ async function retirePrevious(current: AuthSecrets, steps: ReturnType<typeof aut
 }
 
 /** `AUTH_SECRET`: a new version beside the old and the keys rotated, or the old one retired. */
-async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>, deps: Required<RotateDeps>, print: (line: string) => void): Promise<RotateOutput> {
+async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>, deps: Required<RotateDeps>, print: (line: string) => void): Promise<RotateReport> {
   const { prod, dryRun, retire } = flags
-  const output: RotateOutput = { name: 'AUTH_SECRET', deployment: prod ? 'production' : 'dev', dryRun, steps: [], state: 'unchanged' }
+  const output: RotateReport = { name: 'AUTH_SECRET', steps: [], state: 'unchanged' }
   const current = parseAuthSecret(await deps.getEnv(rootDir, 'AUTH_SECRET', prod))
-  if (!current) throw new RotateRefusal(`AUTH_SECRET is not set on the ${prod ? 'production ' : ''}deployment: set one first (\`npx nuxt-backend env push${prod ? ' --prod' : ''}\`).`)
+  if (!current) throw refusal(`AUTH_SECRET is not set on the ${prod ? 'production ' : ''}deployment: set one first (\`npx nuxt-backend env push${prod ? ' --prod --yes' : ''}\`).`)
   const steps = authSteps(rootDir, flags, deps, print, output)
   const now = deps.now()
   const finished = dryRun ? 'rotating' as const : 'rotated' as const
@@ -223,7 +222,7 @@ async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>,
     return { ...output, state: finished }
   }
   const retiresAt = new Date(signing.version * 1000 + AUTH_SECRET_WINDOW_MS).toISOString()
-  print(`  The old AUTH_SECRET verifies until ${retiresAt}. Run \`npx nuxt-backend env rotate AUTH_SECRET${prod ? ' --prod' : ''}\` then to retire it.`)
+  print(`  The old AUTH_SECRET verifies until ${retiresAt}. Run \`npx nuxt-backend env rotate AUTH_SECRET${prod ? ' --prod --yes' : ''}\` then to retire it.`)
   if (!prod && readEnvFiles(rootDir).AUTH_SECRET) {
     print('  .env.local still holds the old AUTH_SECRET: nothing pushes it over the deployment\'s, but `env push --force AUTH_SECRET` would. Remove it from .env.local, or leave --force alone.')
   }
@@ -231,18 +230,18 @@ async function rotateAuthSecret(rootDir: string, flags: Required<RotateOptions>,
 }
 
 /** `EMAIL_WEBHOOK_SECRET`: rotated at the provider by the deployment's own email sync, the new one stored. */
-async function rotateEmailSecret(rootDir: string, { prod, dryRun }: Required<RotateOptions>, deps: Required<RotateDeps>, print: (line: string) => void): Promise<RotateOutput> {
-  const output: RotateOutput = { name: 'EMAIL_WEBHOOK_SECRET', deployment: prod ? 'production' : 'dev', dryRun, steps: [], state: 'unchanged' }
+async function rotateEmailSecret(rootDir: string, { prod, dryRun }: Required<RotateOptions>, deps: Required<RotateDeps>, print: (line: string) => void): Promise<RotateReport> {
+  const output: RotateReport = { name: 'EMAIL_WEBHOOK_SECRET', steps: [], state: 'unchanged' }
   const report = await deps.emailSync(rootDir, { prod, dryRun, rotateWebhookSecret: true })
-  if (!report) throw new RotateRefusal(noEmailSync(rootDir))
-  if (report.key !== 'full') throw new RotateRefusal(report.key === 'missing' ? 'EMAIL_API_KEY is not set on the deployment.' : 'EMAIL_API_KEY may only send: rotating the webhook\'s secret needs a full-access key.')
-  if (!report.webhook.url || report.webhook.action === 'missing') throw new RotateRefusal('The email provider has no webhook for the deployment\'s /email/events. Run `npx nuxt-backend email sync` to create it.')
+  if (!report) throw refusal(noEmailSync(rootDir))
+  if (report.key !== 'full') throw refusal(report.key === 'missing' ? 'EMAIL_API_KEY is not set on the deployment.' : 'EMAIL_API_KEY may only send: rotating the webhook\'s secret needs a full-access key.')
+  if (!report.webhook.url || report.webhook.action === 'missing') throw refusal('The email provider has no webhook for the deployment\'s /email/events. Run `npx nuxt-backend email sync` to create it.')
   const description = 'rotate the webhook\'s signing secret at the email provider: it signs with the new and the old one for 24 hours'
   if (dryRun) {
     output.steps.push({ step: description, outcome: 'planned' }, { step: 'store the new secret on the deployment as EMAIL_WEBHOOK_SECRET', outcome: 'planned' })
   }
   else {
-    if (!report.webhook.secret) throw new RotateRefusal('The email provider did not return the new signing secret.')
+    if (!report.webhook.secret) throw refusal('The email provider did not return the new signing secret.')
     output.steps.push({ step: description, outcome: 'done' })
     await deps.setEnv(rootDir, 'EMAIL_WEBHOOK_SECRET', report.webhook.secret, prod)
     output.steps.push({ step: 'store the new secret on the deployment as EMAIL_WEBHOOK_SECRET', outcome: 'done' })
@@ -253,14 +252,14 @@ async function rotateEmailSecret(rootDir: string, { prod, dryRun }: Required<Rot
 }
 
 /** `BILLING_WEBHOOK_SECRET`: reset at the provider, `new,old` on the deployment, then the new alone. */
-async function rotateBillingSecret(rootDir: string, { prod, dryRun }: Required<RotateOptions>, deps: Required<RotateDeps>, print: (line: string) => void): Promise<RotateOutput> {
-  const output: RotateOutput = { name: 'BILLING_WEBHOOK_SECRET', deployment: prod ? 'production' : 'dev', dryRun, steps: [], state: 'unchanged' }
+async function rotateBillingSecret(rootDir: string, { prod, dryRun }: Required<RotateOptions>, deps: Required<RotateDeps>, print: (line: string) => void): Promise<RotateReport | { report: RotateReport, person: string }> {
+  const output: RotateReport = { name: 'BILLING_WEBHOOK_SECRET', steps: [], state: 'unchanged' }
   const step = (entry: RotateStep) => {
     output.steps.push(entry)
     print(`  ${entry.outcome.padEnd(8)} ${entry.step}`)
   }
   const old = parseSecretList(await deps.getEnv(rootDir, 'BILLING_WEBHOOK_SECRET', prod) ?? undefined)[0]
-  if (!old) throw new RotateRefusal('BILLING_WEBHOOK_SECRET is not set on the deployment: `npx nuxt-backend billing sync` stores the endpoint\'s secret there.')
+  if (!old) throw refusal('BILLING_WEBHOOK_SECRET is not set on the deployment: `npx nuxt-backend billing sync` stores the endpoint\'s secret there.')
   const provider = await deps.billingProvider(rootDir, prod)
   if (!rotatesWebhookSecret(provider)) {
     const label = PROVIDER_LABEL[provider]
@@ -270,7 +269,7 @@ async function rotateBillingSecret(rootDir: string, { prod, dryRun }: Required<R
       outcome: 'manual',
       note: `${label}'s API makes none. Then set BILLING_WEBHOOK_SECRET to \`new,old\` (\`${set}\` asks for it), and to the new one alone once ${label} signs with it only`,
     })
-    throw new RotateManual(output, `${label} makes a webhook's new signing secret in its dashboard only: make one there, set BILLING_WEBHOOK_SECRET to \`new,old\` on the deployment (\`${set}\` asks for it, so no value is typed into a command line), then to the new one alone once ${label} signs with it only.`)
+    return { report: output, person: `${label} makes a webhook's new signing secret in its dashboard only: make one there, set BILLING_WEBHOOK_SECRET to \`new,old\` on the deployment (\`${set}\` asks for it, so no value is typed into a command line), then to the new one alone once ${label} signs with it only.` }
   }
   const steps = [
     'reset the endpoint\'s secret at the billing provider: it signs with the new one at once',
@@ -282,7 +281,7 @@ async function rotateBillingSecret(rootDir: string, { prod, dryRun }: Required<R
     return output
   }
   const reset = await deps.resetBillingSecret(rootDir, prod)
-  if ('refusal' in reset) throw new RotateRefusal(reset.refusal)
+  if ('refusal' in reset) throw refusal(reset.refusal)
   step({ step: steps[0]!, outcome: 'done' })
   await deps.setEnv(rootDir, 'BILLING_WEBHOOK_SECRET', `${reset.secret},${old}`, prod)
   step({ step: steps[1]!, outcome: 'done', note: 'a delivery refused in between is retried by the provider' })
@@ -292,25 +291,13 @@ async function rotateBillingSecret(rootDir: string, { prod, dryRun }: Required<R
   return output
 }
 
-/** A rotation that will not run, with why. */
-export class RotateRefusal extends Error {}
-
-/** A rotation a person takes in the provider's dashboard: exits 3, with the steps so far. */
-class RotateManual extends Error {
-  readonly output: RotateOutput
-  constructor(output: RotateOutput, message: string) {
-    super(message)
-    this.output = output
-  }
-}
-
 /** Why `env rotate` will not run for `name`, or `null`. */
 function rotateRefusal(rootDir: string, name: string, prod: boolean): string | null {
   if (!(ROTATED_SECRETS as readonly string[]).includes(name)) {
     const elsewhere = GUIDED_ELSEWHERE[name]
     return elsewhere ? `${name} keeps steps of its own: ${elsewhere}` : `${name} is no secret env rotate rotates. It takes ${ROTATED_SECRETS.join(', ')}.`
   }
-  return emailSyncRefusal(rootDir, prod)
+  return targetKeyRefusal(rootDir, prod) ?? null
 }
 
 /** The seams, the real ones where a test gave none. */
@@ -329,59 +316,38 @@ function resolveDeps(deps: RotateDeps): Required<RotateDeps> {
 }
 
 /** Each secret's rotation. */
-const ROTATIONS: Readonly<Record<RotatedSecret, typeof rotateAuthSecret>> = {
+const ROTATIONS: Readonly<Record<RotatedSecret, (...args: Parameters<typeof rotateAuthSecret>) => ReturnType<typeof rotateBillingSecret>>> = {
   AUTH_SECRET: rotateAuthSecret,
   EMAIL_WEBHOOK_SECRET: rotateEmailSecret,
   BILLING_WEBHOOK_SECRET: rotateBillingSecret,
 }
 
-/** Run `env rotate` end to end. */
-export async function runRotate(rootDir: string, name: string, options: RotateOptions, print: (line: string) => void, deps: RotateDeps = {}): Promise<{ exitCode: 0 | 1 | 3, output: RotateOutput | null }> {
+/** Run `env rotate` end to end: what it did, and the step it leaves to a person when the provider makes a secret in its dashboard only. */
+export async function runRotate(rootDir: string, name: string, options: RotateOptions, print: (line: string) => void, deps: RotateDeps = {}): Promise<{ data: RotateReport, errors: Failure[] }> {
   const prod = options.prod === true
-  const refusal = rotateRefusal(rootDir, name, prod)
-  if (refusal) {
-    print(`[nuxt-backend] env rotate refused: ${refusal}`)
-    return { exitCode: 1, output: null }
-  }
-  const resolved = resolveDeps(deps)
+  const refused = rotateRefusal(rootDir, name, prod)
+  if (refused) throw refusal(refused)
   const flags = { prod, dryRun: options.dryRun === true, retire: options.retire === true }
   print(`[nuxt-backend] env rotate ${name} → ${prod ? 'production' : 'the dev deployment'}${flags.dryRun ? ' — dry run' : ''}`)
-  try {
-    return { exitCode: 0, output: await ROTATIONS[name as RotatedSecret](rootDir, flags, resolved, print) }
-  }
-  catch (error) {
-    if (error instanceof RotateManual) {
-      print(`[nuxt-backend] env rotate needs a person: ${error.message}`)
-      return { exitCode: 3, output: error.output }
-    }
-    print(`[nuxt-backend] env rotate ${error instanceof RotateRefusal ? 'refused' : 'failed'}: ${error instanceof Error ? error.message : String(error)}`)
-    return { exitCode: 1, output: null }
-  }
+  const rotated = await ROTATIONS[name as RotatedSecret](rootDir, flags, resolveDeps(deps), print)
+  return 'person' in rotated
+    ? { data: rotated.report, errors: [{ code: 'rotate-by-hand', message: rotated.person, fix: `npx nuxt-backend open billing${prod ? ' --prod' : ''}`, kind: 'person' }] }
+    : { data: rotated, errors: [] }
 }
 
 export const envRotate = withContract('env rotate', {
   sideEffects: ['writes the dev deployment', 'writes provider accounts'],
-  byFlag: {
-    '--prod': ['writes production'],
-    '--dry-run': ['reads only'],
-  },
-  json: '`{ name, deployment, dryRun, steps: [{ step, outcome: "done" | "planned" | "skipped" | "manual", note? }], state, retiresAt? }`: the steps it took and the secret\'s new state; values never appear',
+  byFlag: { '--prod --yes': ['writes production', 'writes provider accounts'] },
+  data: '`{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`: `outcome` is `done`, `planned`, `skipped` or `manual`, and `state` `rotating`, `rotated` or `unchanged`; values never appear',
   exitCodes: {
-    0: 'rotated, or a dry run',
-    1: 'refused, or a step failed',
-    3: 'BILLING_WEBHOOK_SECRET on a provider that makes a new signing secret in its dashboard only (Stripe, Dodo, Creem): the `manual` step says how, with no value on a command line',
+    3: 'the provider makes a new webhook secret in its dashboard only (Stripe, Dodo, Creem): the `manual` step says how',
   },
-}, defineCommand({
+}, {
   meta: { name: 'rotate', description: 'Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downtime: the new value beside the old, then the old retired' },
   args: {
-    'name': { type: 'positional', description: 'The secret: AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET', required: true },
-    'cwd': { type: 'string', description: 'Project directory', default: '.' },
-    'prod': { type: 'boolean', description: 'Rotate production\'s secret', default: false },
-    'dry-run': { type: 'boolean', description: 'Print each step it would take, and change nothing', default: false },
-    'retire': { type: 'boolean', description: 'AUTH_SECRET: retire the old value now, not after the 30-day window (after a leak)', default: false },
-    'json': { type: 'boolean', description: 'Print the outcome as one JSON document; progress goes to stderr', default: false },
+    name: { type: 'positional', description: 'The secret: AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET', required: true },
+    prod: { type: 'boolean', description: 'Rotate production\'s secret', default: false },
+    retire: { type: 'boolean', description: 'AUTH_SECRET: retire the old value now, not after the 30-day window (after a leak)', default: false },
   },
-  async run({ args }) {
-    finish(args.json, await runRotate(resolve(process.cwd(), args.cwd), String(args.name), { prod: args.prod, dryRun: args['dry-run'], retire: args.retire }, progress(args.json)))
-  },
-}))
+  run: ({ args, rootDir, dryRun, print }): Promise<Outcome<RotateReport>> => runRotate(rootDir, args.name, { prod: args.prod, dryRun, retire: args.retire }, print),
+})

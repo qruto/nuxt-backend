@@ -175,8 +175,9 @@
   ],
 
   // Provided by the system, not a package: scripts/try/index.mjs runs the
-  // Tailscale CLI for `pnpm try --tailscale`, and says so when it is missing.
-  "ignoreBinaries": ["tailscale"],
+  // Tailscale CLI for `pnpm try --tailscale`, and says so when it is missing,
+  // and `nuxt-backend open` runs Windows' own URL opener.
+  "ignoreBinaries": ["tailscale", "rundll32"],
 
   "ignoreExportsUsedInFile": true,
 

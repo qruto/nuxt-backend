@@ -672,7 +672,7 @@ export async function productionCatalogFindings(rootDir: string, environment: 's
   const missing = missingProductionIds(catalog, ids)
   if (missing.length === 0) return [finding('billing-catalog-production', 'pass', 'Every plan price, pack, meter and promotion of the catalog has its production id.')]
   const gap = `The catalog has no production id for ${missing.join(', ')}`
-  const hint = 'Run npx nuxt-backend billing sync --env production, and commit the billing.generated.ts it writes.'
+  const hint = 'Run npx nuxt-backend billing sync --env production --yes, and commit the billing.generated.ts it writes.'
   if (environment !== 'production') return [finding('billing-catalog-production', 'warn', `${gap}: once production bills in the production environment, their checkout is refused.`, hint)]
   // Before billing launches, production sells nothing anyway: the gap is a step of the launch.
   return [launched

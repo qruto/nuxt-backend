@@ -13,7 +13,8 @@ import {
   type ProviderChange,
 } from './billing/settings'
 import type { InboundSyncReport } from '../convex/email/inbound/index'
-import { emailSyncLines, emailSyncRefusal, inboundSyncLines, runEmailSync, runEmailSyncCommand, runInboundSync, type EmailSyncReport } from './email'
+import { targetKeyRefusal } from './target'
+import { emailSyncLines, inboundSyncLines, runEmailSync, runEmailSyncCommand, runInboundSync, type EmailSyncReport } from './email'
 
 /**
  * `doctor --fix`'s provider half: the billing settings the warn-only
@@ -219,7 +220,7 @@ export interface EmailSyncFixDeps {
  * inbox's among them, and is not asked when neither dry run finds one. A
  * deployment that cannot sync (no `EMAIL_API_KEY`, a send-only key, no
  * `backend:syncEmail`) is skipped, as doctor's findings name it; a refusal,
- * a provider error or a sync that ends with a nonzero exit code fails.
+ * a provider error or a sync that leaves something undone fails.
  */
 export async function syncEmailOnFix(rootDir: string, { prod, confirm, print }: { prod: boolean, confirm: ConfirmChange, print: (line: string) => void }, deps: EmailSyncFixDeps = {}): Promise<EmailSyncFixOutcome> {
   const planned = await planEmailSync(rootDir, prod, print, deps.plan ?? runEmailSync)
@@ -233,15 +234,17 @@ export async function syncEmailOnFix(rootDir: string, { prod, confirm, print }: 
   for (const line of [...emailSyncLines(planned.report), ...inbound.lines]) print(line)
   const account = prod ? 'production\'s email provider account' : 'the dev email provider account'
   if (!await confirm({ description: `Sync ${account}: ${plans.join(', ')}.` })) return 'declined'
-  const { exitCode } = await (deps.apply ?? runEmailSyncCommand)(rootDir, { prod }, print)
-  if (exitCode === 0) return 'applied'
-  print(`[nuxt-backend] doctor --fix: email sync failed: run \`npx nuxt-backend email sync${prod ? ' --prod' : ''}\` for its full output.`)
+  const synced = await (deps.apply ?? runEmailSyncCommand)(rootDir, { prod }, print).catch((error: unknown) => {
+    print(`[nuxt-backend] ${error instanceof Error ? error.message : String(error)}`)
+  })
+  if (synced?.errors.length === 0) return 'applied'
+  print(`[nuxt-backend] doctor --fix: email sync failed: run \`npx nuxt-backend email sync${prod ? ' --prod --yes' : ''}\` for its full output.`)
   return 'failed'
 }
 
 /** The dry run {@link syncEmailOnFix} asks about: its report and what it would change, or why there is nothing to ask. */
 async function planEmailSync(rootDir: string, prod: boolean, print: (line: string) => void, plan: typeof runEmailSync): Promise<EmailSyncFixOutcome | { report: EmailSyncReport, plans: string[] }> {
-  const refusal = emailSyncRefusal(rootDir, prod)
+  const refusal = targetKeyRefusal(rootDir, prod)
   if (refusal) {
     print(`[nuxt-backend] doctor --fix: email sync refused: ${refusal}`)
     return 'failed'

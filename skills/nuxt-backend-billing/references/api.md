@@ -71,13 +71,14 @@ Push backend/billing.catalog.ts to the provider BILLING_PROVIDER names — on Po
 
 - `--cwd`: Project directory
 - `--env`: Target environment: sandbox | production (default: the environment the deployment bills in, read from its BACKEND_ENVIRONMENT, else sandbox)
-- `--dry-run`: Print the plan without creating anything
 - `--webhook`: Provision the webhook endpoint at this URL (default: <site>/billing/events of the deployment written; pass "off" to skip)
 - `--force`: Store the webhook endpoint's secret even over a BILLING_WEBHOOK_SECRET the deployment already holds
 - `--adopt`: Adopt existing objects (products, meters, custom fields): key=<id>[,key=<id>…] — recorded as-is, benefits untouched
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: { environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "updated" | "would-create" | "would-update" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? } }.
+`--json`: the envelope, whose `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value.
 
 ### `npx nuxt-backend billing check`
 
@@ -85,18 +86,20 @@ Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.
 
 - `--cwd`: Project directory
 - `--prod`: Check production: its provider environment, deployment and webhook endpoint
-- `--json`: Print one JSON document: the envelope, with the check as `data`
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ schema, ok, command, version, dryRun, deployment, data: { environment, findings, differences, webhook }, errors: [{ code, message, fix, docs }], next }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `webhook` the endpoint as the sync would leave it; a failing finding is an error under its own id, any difference one `billing-differs`, and a plan that could not be made one `billing-unplanned`.
+`--json`: the envelope, whose `data` is `{ environment, findings, differences, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), and `webhook` the endpoint as the sync would leave it.
 
 ### `npx nuxt-backend billing reset`
 
 Start the dev deployment's billing over in the organization BILLING_ACCESS_TOKEN names, after the token moved to another one (a new sandbox): sync the catalog, clear the customer links, the subscriptions and the entitlement cache, and put every billing entity back on the free plan. Dev deployments only.
 
 - `--cwd`: Project directory
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--prod`: Refused: it clears a dev deployment only
+- `--dry-run`: Print the plan, and write nothing
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: { sync: <billing sync --json>, cleared: [{ component, table, status: "cleared" | "failed" | "skipped", note? }], freePlan: { status: "queued" | "skipped" | "failed", note? } }.
+`--json`: the envelope, whose `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table's `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan's `queued`, `planned`, `skipped` or `failed`.
 
 ### `npx nuxt-backend billing resync`
 
@@ -105,9 +108,11 @@ Read every billing entity's entitlements again from the billing provider into th
 - `--cwd`: Project directory
 - `--prod`: Resync the production deployment
 - `--entity`: Read only these billing entities again, by id, comma-separated (at most 100), and wait for each: the way for an app whose own resolveEntity bills entities of its own
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment: "dev" | "production", status: "queued" | "synced" | "custom_entities" | "refused" | "missing" | "failed", queued, more, entities: [{ id, outcome: "synced" | "gone" | "failed" }], note? }`: `queued` counts the billing entities of the first page, and `more` says further pages follow; the deployment logs each entity it gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`); `entities` lists each one `--entity` named that was read.
+`--json`: the envelope, whose `data` is `{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity's `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`).
 
 ## Doctor findings
 

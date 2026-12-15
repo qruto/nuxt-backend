@@ -30,12 +30,13 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 ### `npx nuxt-backend eject`
 
-Copy a part's, a page's or an email's packaged source into the app, stamped with its version, so the app owns it.
+Copy a part's, a page's or an email's packaged source into the app, stamped with its version, so the app owns it; api lists the packaged functions backend.ts exports, by name.
 
-- `<target>`: A part or a component (`PricingPlanCard`), `page:<key>` or `email:<name>`
 - `--cwd`: Project directory
+- `<target>`: A part or a component (`PricingPlanCard`), `page:<key>`, `email:<name>`, or `api`: backend.ts's star as the list of the functions it exports
 - `--list`: Print every name it can eject, and change nothing
 - `--force`: Overwrite a file of that name already in the app
-- `--json`: Machine-readable output
+- `--dry-run`: Name the files it would write, and write none
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: each file it wrote, with the version stamped in it: `{ target, version, written, todo? }`; with `--list`, `[{ target, kind, ejected }]`.
+`--json`: the envelope, whose `data` is `{ target, version, written, todo? }`: each file it wrote, with the version stamped in it; with `--list`, `[{ target, kind, ejected }]`.

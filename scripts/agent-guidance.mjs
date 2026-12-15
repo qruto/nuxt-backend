@@ -466,7 +466,7 @@ function entrySection(entry) {
 /** One CLI command's section: what it does, its flags and its `--json`. */
 function commandSection(item) {
   const flags = item.flags.map(flag => `- ${code(flag.flag)}: ${flag.description}`).join('\n')
-  return [`### ${code(`npx nuxt-backend ${item.path}`)}`, `${item.description}.`, flags, item.contract ? `\`--json\`: ${item.contract.json}.` : ''].filter(Boolean).join('\n\n')
+  return [`### ${code(`npx nuxt-backend ${item.path}`)}`, `${item.description}.`, flags, item.contract?.data ? `\`--json\`: the envelope, whose \`data\` is ${item.contract.data}.` : ''].filter(Boolean).join('\n\n')
 }
 
 const composablesTable = list => table(['Composable', 'What it does'], list.map(item => [code(`${item.name}()`), summary(item.doc)]))

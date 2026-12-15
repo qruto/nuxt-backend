@@ -4,14 +4,15 @@ import type { BackendEnvironment } from '../../convex/core/environment'
 import { isLoopbackUrl } from '../../convex/core/loopback'
 import { siteFromCloudUrl } from '../../convex/core/urls'
 import type { PreflightFinding } from '../../diagnostics/findings'
-import type { BillingSyncCommandOptions, BillingSyncReport } from '../billing'
+import type { BillingSyncCommandOptions, BillingSyncRun } from '../billing'
+import { CommandFailure, type Failure, failureOf } from '../failure'
 import type { EmailSyncReport } from '../email'
 import { countOf, describeLost, type ErasuresReport } from '../erasures'
 import type { DataReport, DeploymentMigrations } from '../upgrade/data'
 import type { PoolsReport } from '../upgrade/pools'
 import type { DeployAsk } from '../ask'
 import type { EmailWebhookResult } from './email-webhook'
-import { BUILD_COMMAND, type DeployHost } from './host'
+import { BUILD_COMMAND, DEPLOY_COMMAND, type DeployHost } from './host'
 
 // `nuxt-backend deploy`, as data: each step of the first deploy the package
 // can take, under the capability it belongs to. Every step looks before it
@@ -32,13 +33,13 @@ export interface DeployStep {
   detail: string
 }
 
-/** What `deploy --json` prints. */
+/** What `deploy` did, or would do. */
 export interface DeployReport {
-  dryRun: boolean
   /** What production's `BACKEND_ENVIRONMENT` is, or becomes. */
   environment: 'production' | 'sandbox'
   /** The app's host: the linked Vercel project, or another one written by hand. */
   host: DeployHost['kind']
+  /** Each step, in order. */
   steps: DeployStep[]
   /** `doctor --prod`'s outcome; null when it did not run. */
   doctor: { pass: number, warn: number, fail: number, failing: string[] } | null
@@ -69,7 +70,7 @@ export interface DeployDeps {
   ask?: DeployAsk
   /** The shell's env: where a key only you hold comes from without a terminal. Never `.env.local`, which holds development's. */
   env: Readonly<Record<string, string | undefined>>
-  billingSync: (options: BillingSyncCommandOptions) => Promise<{ exitCode: 0 | 1, report: BillingSyncReport | null, refusal?: string }>
+  billingSync: (options: BillingSyncCommandOptions) => Promise<BillingSyncRun>
   emailWebhook: (apiKey: string, url: string, options: { dryRun: boolean }) => Promise<EmailWebhookResult>
   /** Production's own `email sync` (`backend:syncEmail`, with its key): the topics, segments, contact properties and flows. `null` when production has no `backend:syncEmail`. Absent: the step is skipped. */
   emailSync?: (options: { dryRun: boolean }) => Promise<EmailSyncReport | null>
@@ -117,6 +118,8 @@ interface DeployState {
   options: DeployOptions
   deps: DeployDeps
   steps: DeployStep[]
+  /** What failed, and what waits on a person. */
+  errors: Failure[]
   /** Production's env names, with the ones this run set. */
   names: Set<string>
   environment: 'production' | 'sandbox'
@@ -130,8 +133,10 @@ interface DeployState {
   stopped: boolean
 }
 
-function record(state: DeployState, step: DeployStep): void {
+/** Report a step: one that failed is an error, and so is one `why` says waits on a person. */
+function record(state: DeployState, step: DeployStep, why?: Partial<Failure>): void {
   state.steps.push(step)
+  if (step.outcome === 'failed' || why?.kind === 'person') state.errors.push({ code: step.id, message: `${step.title}: ${step.detail}`, ...why })
   state.deps.print(formatStep(step))
   if (step.outcome === 'failed' && ['deployment', 'environment'].includes(step.id)) state.stopped = true
 }
@@ -182,16 +187,16 @@ async function deploymentStep(state: DeployState): Promise<void> {
   }
   const create = ask && YES.test(await ask('Production does not answer. Create the project\'s production deployment, and make it the default? Say yes only when the project has none yet (y/N): '))
   if (!create) {
-    return record(state, { ...base, outcome: 'failed', detail: 'production does not answer: check your Convex login (npx convex login) and the network, and run deploy again. When the project has no production deployment yet, run deploy at a terminal and say yes, or create it with npx convex deployment create --type prod --default.' })
+    return record(state, { ...base, outcome: 'failed', detail: 'production does not answer: check your Convex login (npx convex login) and the network, and run deploy again. When the project has no production deployment yet, run deploy at a terminal and say yes, or create it with npx convex deployment create --type prod --default.' }, { kind: 'person', fix: 'npx convex login' })
   }
   try {
     await backend.create()
   }
   catch (error) {
-    return record(state, { ...base, outcome: 'failed', detail: `could not create the production deployment (${error instanceof Error ? error.message : String(error)}). Sign in with npx convex login, link the project in this folder (npx nuxt-backend dev does once), and run deploy again.` })
+    return record(state, { ...base, outcome: 'failed', detail: `could not create the production deployment (${error instanceof Error ? error.message : String(error)}). Sign in with npx convex login, link the project in this folder (npx nuxt-backend dev does once), and run deploy again.` }, { kind: 'person', fix: 'npx convex login' })
   }
   names = await backend.envNames()
-  if (!names) return record(state, { ...base, outcome: 'failed', detail: 'created the production deployment, and it does not answer yet: run deploy again.' })
+  if (!names) return record(state, { ...base, outcome: 'failed', detail: 'created the production deployment, and it does not answer yet: run deploy again.' }, { kind: 'unanswered', fix: DEPLOY_COMMAND })
   state.names = new Set(names)
   record(state, { ...base, outcome: 'done', detail: 'created the project\'s production deployment' })
 }
@@ -231,7 +236,7 @@ async function siteUrlStep(state: DeployState): Promise<void> {
   const { env, ask } = state.deps
   const given = env.SITE_URL || env.NUXT_SITE_URL || (env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '') || (ask ? await ask('The app\'s public origin (SITE_URL), such as https://app.example.com: ') : '')
   if (!given) {
-    return record(state, { ...base, outcome: 'skipped', detail: 'needs the app\'s public origin: run deploy at a terminal, or with SITE_URL=https://… in the shell. The backend push waits for it.' })
+    return record(state, { ...base, outcome: 'skipped', detail: 'needs the app\'s public origin: run deploy at a terminal, or with SITE_URL=https://… in the shell. The backend push waits for it.' }, { kind: 'person', fix: `SITE_URL=https://app.example.com ${DEPLOY_COMMAND}` })
   }
   const origin = productionOrigin(given)
   if (!origin) return record(state, { ...base, outcome: 'failed', detail: `"${given}" is not an https origin off this machine, which production's SITE_URL must be.` })
@@ -257,7 +262,7 @@ async function providerKeyStep(state: DeployState, name: keyof typeof PROVIDER_K
   const value = env[name] || (ask ? await ask(`Paste ${label}${set ? ' to sync with (production has one; Enter to skip)' : ' (Enter to skip)'}: `, { secret: true }) : '')
   if (value) state[field] = value
   if (set) return record(state, { ...base, outcome: 'unchanged', detail: `${name} is set on production${value ? '' : `; the steps that call the provider need it here too: give it in the shell as ${name}, or at a terminal`}` })
-  if (!value) return record(state, { ...base, outcome: 'skipped', detail: `needs ${label}: in a terminal deploy asks for it; elsewhere set ${name} in the shell, and run deploy again` })
+  if (!value) return record(state, { ...base, outcome: 'skipped', detail: `needs ${label}: in a terminal deploy asks for it; elsewhere set ${name} in the shell, and run deploy again` }, { kind: 'person', fix: `npx nuxt-backend open ${capability} --prod` })
   await writeStep(state, base, name, value, 'set on production')
 }
 
@@ -320,6 +325,11 @@ function providerFailure(error: unknown, key: string): string {
   return message.split(key).join('[redacted]').replace(/\s+/g, ' ').trim()
 }
 
+/** Whether a provider did not answer, or said no: what tells a step to run again from one to fix. */
+function kindOf(error: unknown): Partial<Failure> {
+  return { kind: failureOf(error).kind === 'unanswered' ? 'unanswered' : 'failed' }
+}
+
 /** 8. The billing catalog, synced to the environment production bills in, with its webhook and products; resolves with the id map it rewrote, if any. */
 async function billingStep(state: DeployState): Promise<string | null> {
   const base = { id: 'billing-catalog', capability: 'billing', title: 'The billing catalog' } as const
@@ -328,22 +338,19 @@ async function billingStep(state: DeployState): Promise<string | null> {
     return null
   }
   const environment = state.environment === 'sandbox' ? 'sandbox' : 'production'
-  let synced: Awaited<ReturnType<DeployDeps['billingSync']>>
+  let synced: BillingSyncRun
   try {
     synced = await state.deps.billingSync({ environment, production: true, accessToken: state.billingToken, dryRun: state.options.dryRun })
   }
   catch (error) {
-    record(state, { ...base, outcome: 'failed', detail: `${providerFailure(error, state.billingToken)}: check the billing access token and the network, and run deploy again` })
+    const said = providerFailure(error, state.billingToken)
+    record(state, { ...base, outcome: 'failed', detail: error instanceof CommandFailure ? said : `${said}: check the billing access token and the network, and run deploy again` }, kindOf(error))
     return null
   }
-  const { exitCode, report, refusal } = synced
-  if (!report) {
-    record(state, { ...base, outcome: 'failed', detail: refusal ?? 'billing sync failed' })
-    return null
-  }
-  const detail = `synced to Polar's ${environment === 'sandbox' ? 'sandbox' : 'production'}; webhook ${report.webhook.action}, secret ${report.webhook.secret}`
-  record(state, { ...base, outcome: exitCode !== 0 ? 'failed' : state.options.dryRun ? 'planned' : 'done', detail: report.webhook.note ? `${detail} (${report.webhook.note})` : detail })
-  return report.generated
+  const { generated, webhook } = synced.data
+  const detail = `synced to Polar's ${environment === 'sandbox' ? 'sandbox' : 'production'}; webhook ${webhook.action}, secret ${webhook.secret}`
+  record(state, { ...base, outcome: synced.errors.length > 0 ? 'failed' : state.options.dryRun ? 'planned' : 'done', detail: webhook.note ? `${detail} (${webhook.note})` : detail })
+  return generated
 }
 
 /**
@@ -492,7 +499,7 @@ async function emailWebhookStep(state: DeployState): Promise<void> {
     result = await state.deps.emailWebhook(state.emailKey, endpoint, { dryRun: state.options.dryRun })
   }
   catch (error) {
-    return record(state, { ...base, outcome: 'failed', detail: `${error instanceof Error ? error.message : String(error)} (a key restricted to sending cannot manage webhooks)` })
+    return record(state, { ...base, outcome: 'failed', detail: `${error instanceof Error ? error.message : String(error)} (a key restricted to sending cannot manage webhooks)` }, kindOf(error))
   }
   if (state.options.dryRun) return record(state, { ...base, outcome: 'planned', detail: `${result.action === 'exists' ? 'found' : 'would create'} the webhook at ${endpoint}` })
   await storeEmailSecret(state, base, endpoint, result)
@@ -514,7 +521,7 @@ async function emailSyncStep(state: DeployState): Promise<void> {
     report = await state.deps.emailSync({ dryRun: state.options.dryRun })
   }
   catch (error) {
-    return record(state, { ...base, outcome: 'failed', detail: `${error instanceof Error ? error.message : String(error)}: run npx nuxt-backend email sync --prod` })
+    return record(state, { ...base, outcome: 'failed', detail: `${error instanceof Error ? error.message : String(error)}: run npx nuxt-backend email sync --prod --yes` }, kindOf(error))
   }
   record(state, { ...base, ...emailSyncOutcome(report, state.options.dryRun) })
 }
@@ -595,6 +602,18 @@ const ENV_STEPS: Array<(state: DeployState) => Promise<void>> = [
 ]
 
 /**
+ * What the run ends with. A key nobody gave stops it only where `doctor
+ * --prod` fails without it: an app that sells nothing needs no billing
+ * token. The gate's own failure waits on the same person.
+ */
+function deployErrors({ errors, stopped }: DeployState): Failure[] {
+  if (stopped) return errors
+  const waits = errors.some(error => error.kind === 'person')
+  if (!errors.some(error => error.code === 'gate')) return errors.filter(error => error.kind !== 'person')
+  return errors.map(error => error.code === 'gate' && waits ? { ...error, kind: 'person' } : error)
+}
+
+/**
  * Take production from nothing to a passing `doctor --prod`: link or create
  * the deployment, push its env, push the backend, sync the billing catalog
  * (and push again when that wrote new ids), run the data migrations on it,
@@ -602,8 +621,8 @@ const ENV_STEPS: Array<(state: DeployState) => Promise<void>> = [
  * gate. A step that needs what another could not get is skipped and says
  * so; the next run picks it up.
  */
-export async function runDeploy(options: DeployOptions, deps: DeployDeps): Promise<{ exitCode: 0 | 1, report: DeployReport }> {
-  const state: DeployState = { options, deps, steps: [], names: new Set(), environment: options.sandbox ? 'sandbox' : 'production', stopped: false }
+export async function runDeploy(options: DeployOptions, deps: DeployDeps): Promise<{ data: DeployReport, errors: Failure[] }> {
+  const state: DeployState = { options, deps, steps: [], errors: [], names: new Set(), environment: options.sandbox ? 'sandbox' : 'production', stopped: false }
   let doctor: DeployReport['doctor'] = null
   await deploymentStep(state)
   if (!state.stopped) await environmentStep(state)
@@ -618,6 +637,5 @@ export async function runDeploy(options: DeployOptions, deps: DeployDeps): Promi
     await appEnvStep(state)
     doctor = await gateStep(state)
   }
-  const report: DeployReport = { dryRun: options.dryRun, environment: state.environment, host: deps.host.kind, steps: state.steps, doctor }
-  return { exitCode: state.steps.some(step => step.outcome === 'failed') ? 1 : 0, report }
+  return { data: { environment: state.environment, host: deps.host.kind, steps: state.steps, doctor }, errors: deployErrors(state) }
 }

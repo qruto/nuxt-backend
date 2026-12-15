@@ -19,23 +19,22 @@
  * It changes nothing that is right already, so run it after each change.
  * `doctor` reads its dry run for findings; `doctor --fix` runs it.
  */
-import { resolve } from 'node:path'
 import { defineCommand } from 'citty'
 import { runConvex } from '../convex-cli'
 import type { EmailSyncReport } from '../convex/email/sync'
 import type { InboundSyncReport } from '../convex/email/inbound/index'
-import { deployKeyType, deploymentFlags, executeEnvPush } from '../env-push'
-import { readEnvFiles } from '../deployment'
+import { deploymentFlags, executeEnvPush } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
-import { finish, progress, withContract } from './contract'
+import { type Outcome, withContract } from './contract'
+import { DEPLOY_COMMAND } from './deploy/host'
+import { CommandFailure, type Failure, failureOf, refusal } from './failure'
+import { targetKeyRefusal } from './target'
 import { BACKEND_MODULE, keepTheStar } from '../backend-file'
 
 export type { EmailSyncReport } from '../convex/email/sync'
 
-/** What `email sync --json` prints: the report, without the webhook's secret. */
-export interface EmailSyncOutput {
-  deployment: 'dev' | 'production'
-  dryRun: boolean
+/** What `email sync` did: the deployment's report, without the webhook's secret. */
+export interface EmailSyncData {
   log: EmailSyncReport['log']
   webhook: { url: string | null, action: EmailSyncReport['webhook']['action'], secret: 'stored' | 'not-stored' | 'none' }
   senders: EmailSyncReport['senders']
@@ -140,14 +139,6 @@ async function syncInbound(rootDir: string, report: EmailSyncReport, prod: boole
   }
 }
 
-/** Why `email sync` will not write this deployment, or `null`: a deploy key for the other kind of deployment. */
-export function emailSyncRefusal(rootDir: string, prod: boolean): string | null {
-  const keyType = deployKeyType({ ...readEnvFiles(rootDir), ...process.env })
-  if (prod && (keyType === 'dev' || keyType === 'preview')) return `--prod writes production, and CONVEX_DEPLOY_KEY is a ${keyType} deploy key.`
-  if (!prod && (keyType === 'prod' || keyType === 'project')) return `CONVEX_DEPLOY_KEY is a ${keyType === 'prod' ? 'production' : 'project'} deploy key: pass --prod to write production, or unset it.`
-  return null
-}
-
 /** The report as lines a person reads. */
 export function emailSyncLines(report: EmailSyncReport): string[] {
   if (report.key === 'missing') return ['EMAIL_API_KEY is not set on the deployment: nothing to sync. Add it to .env.local and run `npx nuxt-backend env push`.']
@@ -205,7 +196,7 @@ export function emailSyncFindings(report: EmailSyncReport, { prod }: { prod: boo
     findings.push(finding('email-postal-address', 'fail', 'Topics are declared and the brand has no postal address: marketing email must carry one.', 'Set `backend.brand.address` in app.config.'))
   }
   if (prod && report.topics > 0 && !report.senders.some(sender => sender.variable === 'EMAIL_MARKETING_FROM')) {
-    findings.push(finding('email-marketing-from', 'warn', 'Topics are declared and EMAIL_MARKETING_FROM is not set: marketing mail goes from EMAIL_FROM, so a complaint about it can hold up sign-in codes.', 'Set EMAIL_MARKETING_FROM to an address on a subdomain of its own, then run `npx nuxt-backend env push --prod`.'))
+    findings.push(finding('email-marketing-from', 'warn', 'Topics are declared and EMAIL_MARKETING_FROM is not set: marketing mail goes from EMAIL_FROM, so a complaint about it can hold up sign-in codes.', 'Set EMAIL_MARKETING_FROM to an address on a subdomain of its own, then run `npx nuxt-backend env push --prod --yes`.'))
   }
   return findings
 }
@@ -233,7 +224,7 @@ function regionFindings(report: EmailSyncReport): PreflightFinding[] {
   if (!expected) return [finding('email-region', 'pass', `The sending domain sends from ${actual}; EMAIL_REGION is not set, so nothing records it.`)]
   return [expected === actual
     ? finding('email-region', 'pass', `EMAIL_REGION is ${actual}, the sending domain's region.`)
-    : finding('email-region', 'warn', `EMAIL_REGION is ${expected}, but the email provider sends the sending domain's mail from ${actual}: the privacy pages and the data map name the wrong region.`, `Set EMAIL_REGION=${actual} in .env.local and run \`npx nuxt-backend env push\` (\`--prod\` for production).`)]
+    : finding('email-region', 'warn', `EMAIL_REGION is ${expected}, but the email provider sends the sending domain's mail from ${actual}: the privacy pages and the data map name the wrong region.`, `Set EMAIL_REGION=${actual} in .env.local and run \`npx nuxt-backend env push\` (\`--prod --yes\` for production).`)]
 }
 
 /**
@@ -262,61 +253,52 @@ async function storeSecret(rootDir: string, secret: string, prod: boolean, print
   return 'not-stored'
 }
 
+/** What an `email sync` left undone: a key that cannot manage the account, a secret not stored, the support inbox not synced. */
+function syncErrors(report: EmailSyncReport, { secret, inboundFailed, prod }: { secret: EmailSyncData['webhook']['secret'], inboundFailed: boolean, prod: boolean }): Failure[] {
+  const open = `npx nuxt-backend open email${prod ? ' --prod' : ''}`
+  if (report.key === 'missing') return [{ code: 'email-transport', message: 'EMAIL_API_KEY is not set on the deployment, so there is nothing to sync.', fix: open, kind: 'person' }]
+  if (report.key === 'restricted') return [{ code: 'email-key-permission', message: 'EMAIL_API_KEY may only send: topics, segments and webhooks need a full-access key.', fix: open, kind: 'person' }]
+  return [
+    ...secret === 'not-stored' ? [{ code: 'email-webhook-secret', message: 'the webhook\'s signing secret could not be stored on the deployment.', fix: `npx convex env set${prod ? ' --prod' : ''} EMAIL_WEBHOOK_SECRET` }] : [],
+    ...inboundFailed ? [{ code: 'inbound-failed', message: 'the support inbox was not synced; the progress lines say why.' }] : [],
+  ]
+}
+
 /** Run `email sync` end to end: the deployment's sync, then the new webhook's secret stored. */
-export async function runEmailSyncCommand(rootDir: string, options: EmailSyncCommandOptions, print: (line: string) => void): Promise<{ exitCode: number, output: EmailSyncOutput | null }> {
+export async function runEmailSyncCommand(rootDir: string, options: EmailSyncCommandOptions, print: (line: string) => void): Promise<{ data: EmailSyncData, errors: Failure[] }> {
   const prod = options.prod === true
-  const refusal = emailSyncRefusal(rootDir, prod)
-  if (refusal) {
-    print(`[nuxt-backend] email sync refused: ${refusal}`)
-    return { exitCode: 1, output: null }
-  }
-  let report: EmailSyncReport | null
-  try {
-    report = await runEmailSync(rootDir, options)
-  }
-  catch (error) {
-    print(`[nuxt-backend] email sync failed: ${error instanceof Error ? error.message : String(error)}`)
-    return { exitCode: 1, output: null }
-  }
-  if (!report) {
-    print(`[nuxt-backend] ${noEmailSync(rootDir)}`)
-    return { exitCode: 1, output: null }
-  }
+  const refused = targetKeyRefusal(rootDir, prod)
+  if (refused) throw refusal(refused)
+  const report = await runEmailSync(rootDir, options).catch((error: unknown) => {
+    throw new CommandFailure(failureOf(error))
+  })
+  if (!report) throw new CommandFailure({ code: 'backend-outdated', message: noEmailSync(rootDir), fix: prod ? DEPLOY_COMMAND : 'npx nuxt-backend dev' })
   for (const line of emailSyncLines(report)) print(line)
   const secret = report.webhook.secret ? await storeSecret(rootDir, report.webhook.secret, prod, print) : 'none'
   // After the webhook exists, so the inbound sync finds it and adds its events.
   const { inbound, failed } = await syncInbound(rootDir, report, prod, print)
-  const { webhook } = report
+  const { webhook, log, senders, region } = report
   return {
-    exitCode: report.key === 'full' && secret !== 'not-stored' && !failed ? 0 : 1,
-    output: { deployment: prod ? 'production' : 'dev', dryRun: report.dryRun, log: report.log, webhook: { url: webhook.url, action: webhook.action, secret }, senders: report.senders, region: report.region, inbound },
+    data: { log, webhook: { url: webhook.url, action: webhook.action, secret }, senders, region, inbound },
+    errors: syncErrors(report, { secret, inboundFailed: failed, prod }),
   }
 }
 
 export const emailSync = withContract('email sync', {
-  sideEffects: ['writes provider accounts', 'writes the dev deployment', 'writes production'],
-  json: '`{ deployment, dryRun, log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret: "stored" | "not-stored" | "none" }, senders, region, inbound: { support, inbox, domain, webhook, todo } | null }`, the secret never in it',
+  sideEffects: ['writes provider accounts', 'writes the dev deployment'],
+  byFlag: { '--prod --yes': ['writes provider accounts', 'writes production'] },
+  data: '`{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`: `webhook.secret` is `stored`, `not-stored` or `none`, never the value, and `inbound` the support inbox, or `null`',
   exitCodes: {
-    0: 'synced, or a dry run',
-    1: 'refused or failed: no `EMAIL_API_KEY`, a key restricted to sending, a deploy key for the other kind of deployment, no `backend:syncEmail` on the deployment, a provider error, a webhook secret that could not be stored, or a support inbox sync that failed',
+    3: '`EMAIL_API_KEY` is not set on the deployment, or may only send',
   },
-}, defineCommand({
+}, {
   meta: { name: 'sync', description: 'Create the email topics, the accounts\' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment\'s webhook at every event the package reads (storing a new webhook\'s secret), read each sender\'s region and DMARC, and sync the support inbox' },
   args: {
-    'cwd': { type: 'string', description: 'Project directory', default: '.' },
-    'prod': { type: 'boolean', description: 'Sync production\'s email account and write the production deployment', default: false },
-    'dry-run': { type: 'boolean', description: 'Print each step it would take, and change nothing', default: false },
-    'webhook': { type: 'string', description: 'Point the webhook at this URL (default: <site>/email/events of the deployment written; "off" to leave it alone)' },
-    'json': { type: 'boolean', description: 'Print the outcome as one JSON document; progress goes to stderr', default: false },
+    prod: { type: 'boolean', description: 'Sync production\'s email account and write the production deployment', default: false },
+    webhook: { type: 'string', description: 'Point the webhook at this URL (default: <site>/email/events of the deployment written; "off" to leave it alone)' },
   },
-  async run({ args }) {
-    finish(args.json, await runEmailSyncCommand(resolve(process.cwd(), args.cwd), {
-      prod: args.prod,
-      dryRun: args['dry-run'],
-      ...(args.webhook ? { webhook: args.webhook } : {}),
-    }, progress(args.json)))
-  },
-}))
+  run: ({ args, rootDir, dryRun, print }): Promise<Outcome<EmailSyncData>> => runEmailSyncCommand(rootDir, { prod: args.prod, dryRun, ...(args.webhook ? { webhook: args.webhook } : {}) }, print),
+})
 
 export const email = defineCommand({
   meta: { name: 'email', description: 'Email helpers' },

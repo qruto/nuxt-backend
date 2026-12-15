@@ -111,7 +111,7 @@ describe('the docs client', () => {
 describe('nuxt-backend mcp', () => {
   it('refuses --prod with a deploy key for another deployment', () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-cat-123|secret')
-    expect(mcpStartRefusal(dir, true)).toMatch(/--prod refused: CONVEX_DEPLOY_KEY is a dev deployment key/)
+    expect(mcpStartRefusal(dir, true)).toMatch(/^CONVEX_DEPLOY_KEY is a dev deployment key/)
     expect(mcpStartRefusal(dir, false)).toBeNull()
     expect(mcpStartRefusal(join(dir, 'missing'), false)).toMatch(/does not exist/)
   })

@@ -6,6 +6,7 @@ import { inboundSyncLines, runEmailSyncCommand, runInboundSync } from '../../src
 import { runConvex } from '#hub/convex-cli'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
 import type { InboundSyncReport } from '../../src/convex/email/inbound/index'
+import { ended } from '../helpers/cli-outcome'
 
 // `nuxt-backend email sync` runs the deployment's email sync, then its
 // support inbox's (`backend:syncInbound`), and folds that report into its log
@@ -62,7 +63,7 @@ afterEach(() => {
 
 describe('email sync', () => {
   it('runs the support inbox\'s sync after the rest, and folds its report into the log and the JSON', async () => {
-    const { exitCode, output } = await runEmailSyncCommand(rootDir, {}, print)
+    const { exitCode, data: output } = await ended(runEmailSyncCommand(rootDir, {}, print))
     expect(exitCode).toBe(0)
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.find(arg => SYNC.test(arg)))).toEqual(['backend:syncEmail', 'backend:syncInbound'])
     // The sync paces itself to the provider's rate limit: it gets minutes, not the CLI's default 30 seconds.
@@ -87,7 +88,7 @@ describe('email sync', () => {
 
   it('says in one line when the deployment has no backend:syncInbound, and carries on', async () => {
     delete deployment.functions['backend:syncInbound']
-    const { exitCode, output } = await runEmailSyncCommand(rootDir, {}, print)
+    const { exitCode, data: output } = await ended(runEmailSyncCommand(rootDir, {}, print))
     expect(exitCode).toBe(0)
     expect(printed.filter(line => line.includes('syncInbound'))).toHaveLength(1)
     expect(output).toMatchObject({ log: REPORT.log, inbound: null })
@@ -95,7 +96,7 @@ describe('email sync', () => {
 
   it('leaves the support inbox alone on a dry run', async () => {
     deployment.functions['backend:syncEmail'] = { ...REPORT, dryRun: true }
-    const { output } = await runEmailSyncCommand(rootDir, { dryRun: true }, print)
+    const { data: output } = await ended(runEmailSyncCommand(rootDir, { dryRun: true }, print))
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.find(arg => SYNC.test(arg)))).toEqual(['backend:syncEmail'])
     expect(output?.inbound).toBeNull()
   })

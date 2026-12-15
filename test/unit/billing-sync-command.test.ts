@@ -10,6 +10,7 @@ import { syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
 import { polarProvider } from '../../src/cli/billing/provider'
 import type { BillingProvider, ProviderProduct } from '../../src/convex/billing/providers/provider'
 import { COMMAND_CONTRACTS } from '../../src/cli/contract'
+import { ended } from '../helpers/cli-outcome'
 import { signingSecret } from '../helpers/secrets'
 
 // `billing sync` around the provider reconciliation: which deployment it
@@ -80,15 +81,22 @@ function deps(overrides: Partial<BillingSyncDeps> & { deployment?: Partial<SyncD
 
 const output = () => lines.join('\n')
 
+/** The sync as the command ends it, its failures among the lines a person reads. */
+async function sync(...args: Parameters<typeof runBillingSync>) {
+  const run = await ended(runBillingSync(...args))
+  lines.push(...run.errors.map(error => error.message))
+  return run
+}
+
 describe('billing sync — the webhook secret', () => {
   it('provisions the endpoint of the deployment it writes, stores its secret there, and never prints it', async () => {
     const steps = deps()
-    const { exitCode, report } = await runBillingSync(rootDir, {}, steps)
+    const { exitCode, data: report } = await sync(rootDir, {}, steps)
 
     expect(exitCode).toBe(0)
     expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ webhookUrl: DEV_WEBHOOK }))
     expect(steps.setEnv).toHaveBeenCalledWith(rootDir, 'BILLING_WEBHOOK_SECRET', SECRET)
-    expect(report).toMatchObject({ deployment: DEV_URL, webhook: { url: DEV_WEBHOOK, action: 'created', secret: 'stored' } })
+    expect(report).toMatchObject({ webhook: { url: DEV_WEBHOOK, action: 'created', secret: 'stored' } })
     expect(output()).toContain('deployment demo-slug-1')
     expect(output()).not.toContain(SECRET)
     expect(JSON.stringify(report)).not.toContain(SECRET)
@@ -96,7 +104,7 @@ describe('billing sync — the webhook secret', () => {
 
   it('fails when the secret can\'t be stored, and points at a command that asks for it rather than one that carries it', async () => {
     const steps = deps({ setEnv: vi.fn(() => Promise.reject(new Error('convex env set exited with code 1: no deployment'))) })
-    const { exitCode, report } = await runBillingSync(rootDir, {}, steps)
+    const { exitCode, data: report } = await sync(rootDir, {}, steps)
 
     expect(exitCode).toBe(1)
     expect(report?.webhook).toMatchObject({ action: 'created', secret: 'not-stored' })
@@ -109,7 +117,7 @@ describe('billing sync — the webhook secret', () => {
 
   it('stores an existing endpoint\'s secret on a deployment that lacks it', async () => {
     const steps = deps({ sync: providerSync('exists') })
-    const { exitCode, report } = await runBillingSync(rootDir, {}, steps)
+    const { exitCode, data: report } = await sync(rootDir, {}, steps)
 
     expect(exitCode).toBe(0)
     expect(steps.setEnv).toHaveBeenCalledWith(rootDir, 'BILLING_WEBHOOK_SECRET', SECRET)
@@ -119,12 +127,12 @@ describe('billing sync — the webhook secret', () => {
   it('keeps a secret the deployment already holds unless --force', async () => {
     const holding = { envNames: ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN', 'BILLING_WEBHOOK_SECRET'] }
     const kept = deps({ sync: providerSync('exists'), deployment: holding })
-    const { report } = await runBillingSync(rootDir, {}, kept)
+    const { data: report } = await sync(rootDir, {}, kept)
     expect(kept.setEnv).not.toHaveBeenCalled()
     expect(report?.webhook).toMatchObject({ action: 'exists', secret: 'kept', note: expect.stringContaining('--force') })
 
     const forced = deps({ sync: providerSync('exists'), deployment: holding })
-    const { report: replaced } = await runBillingSync(rootDir, { force: true }, forced)
+    const { data: replaced } = await sync(rootDir, { force: true }, forced)
     expect(forced.setEnv).toHaveBeenCalledWith(rootDir, 'BILLING_WEBHOOK_SECRET', SECRET)
     expect(replaced?.webhook).toMatchObject({ action: 'exists', secret: 'stored' })
   })
@@ -132,7 +140,7 @@ describe('billing sync — the webhook secret', () => {
   it('creates no endpoint whose secret would replace the deployment\'s own, unless --force', async () => {
     const holding = { envNames: ['BILLING_ACCESS_TOKEN', 'BILLING_WEBHOOK_SECRET'] }
     const blocked = deps({ deployment: holding })
-    const { exitCode, report } = await runBillingSync(rootDir, {}, blocked)
+    const { exitCode, data: report } = await sync(rootDir, {}, blocked)
     expect(exitCode).toBe(0)
     expect(blocked.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ webhookBlocked: expect.stringContaining('--force') }))
     expect(blocked.setEnv).not.toHaveBeenCalled()
@@ -140,7 +148,7 @@ describe('billing sync — the webhook secret', () => {
     expect(output()).toContain('not created')
 
     const forced = deps({ deployment: holding })
-    const { report: created } = await runBillingSync(rootDir, { force: true }, forced)
+    const { data: created } = await sync(rootDir, { force: true }, forced)
     expect(forced.sync).toHaveBeenCalledWith(expect.anything(), expect.not.objectContaining({ webhookBlocked: expect.anything() }))
     expect(created?.webhook).toMatchObject({ action: 'created', secret: 'stored' })
   })
@@ -150,7 +158,7 @@ describe('billing sync — the webhook secret', () => {
     const steps = deps({ setEnv: vi.fn(async () => {
       order.push(existsSync(join(rootDir, 'backend/billing.generated.ts')) ? 'after the id map' : 'before the id map')
     }) })
-    await runBillingSync(rootDir, {}, steps)
+    await sync(rootDir, {}, steps)
     expect(order).toEqual(['before the id map'])
   })
 })
@@ -160,7 +168,7 @@ describe('billing sync on Stripe, Dodo or Creem', () => {
     vi.stubEnv('BILLING_PROVIDER', 'dodo')
     const syncAdapter = vi.fn(async () => ({ log: [{ action: 'created' as const, kind: 'product' as const, key: 'pro', id: 'pdt_1' }], ids: { products: { pro: 'pdt_1' }, meters: {} } }))
     const steps = deps({ syncAdapter })
-    const result = await runBillingSync(rootDir, {}, steps)
+    const result = await sync(rootDir, {}, steps)
     expect(result.exitCode).toBe(0)
     expect(syncAdapter).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ provider: 'dodo', environment: 'sandbox' }))
     expect(steps.sync).not.toHaveBeenCalled()
@@ -170,13 +178,12 @@ describe('billing sync on Stripe, Dodo or Creem', () => {
 })
 
 describe('billing sync — a run the provider stops', () => {
-  it('prints the sync\'s own refusal as one line, writes nothing, and exits 1', async () => {
+  it('ends with the sync\'s own refusal as its one error, writes nothing, and exits 1', async () => {
     const refusal = '[nuxt-backend] billing sync: the organization\'s default currency is eur, and plans.pro has no price in it: the provider makes no product without one.'
     const steps = deps({ sync: vi.fn(() => Promise.reject(new Error(refusal))) })
-    const result = await runBillingSync(rootDir, {}, steps)
+    const result = await sync(rootDir, {}, steps)
 
-    expect(result).toEqual({ exitCode: 1, report: null, refusal: refusal.slice('[nuxt-backend] '.length) })
-    expect(lines.filter(line => line.startsWith('[nuxt-backend] billing sync: '))).toEqual([refusal])
+    expect(result).toEqual({ exitCode: 1, data: null, errors: [{ code: 'billing-refused', message: refusal.slice('[nuxt-backend] billing sync: '.length) }] })
     expect(output()).not.toContain('    at ')
     expect(steps.setEnv).not.toHaveBeenCalled()
     expect(existsSync(join(rootDir, 'backend/billing.generated.ts'))).toBe(false)
@@ -184,20 +191,20 @@ describe('billing sync — a run the provider stops', () => {
 
   it('prints a request the provider refused as one line, with its reason', async () => {
     const refused = Object.assign(new Error('API error occurred: {"detail":[...]}\n    at somewhere'), { statusCode: 422, detail: [{ msg: 'The organization\'s default presentment currency must be present in the prices.' }] })
-    const result = await runBillingSync(rootDir, {}, deps({ sync: vi.fn(() => Promise.reject(refused)) }))
+    const result = await sync(rootDir, {}, deps({ sync: vi.fn(() => Promise.reject(refused)) }))
 
     expect(result.exitCode).toBe(1)
-    expect(lines).toContain('[nuxt-backend] billing sync: the provider refused a request as invalid: The organization\'s default presentment currency must be present in the prices.')
+    expect(lines).toContain('the provider refused a request as invalid: The organization\'s default presentment currency must be present in the prices.')
   })
 
   it('reads those reasons from the provider client\'s own refusal, as the provider wrote them', async () => {
     const reason = 'The organization\'s default presentment currency must be present in the prices.'
     vi.stubGlobal('fetch', async () => Response.json({ detail: [{ loc: ['body', 'prices'], msg: reason, type: 'value_error' }] }, { status: 422 }))
     const refused = await polarProvider({ provider: 'polar', accessToken: 'polar_oat_test', environment: 'sandbox' }).catalog.upsert({ key: 'pro', name: 'Pro', interval: 'month', prices: [] }).catch((error: unknown) => error)
-    const result = await runBillingSync(rootDir, {}, deps({ sync: vi.fn(() => Promise.reject(refused)) }))
+    const result = await sync(rootDir, {}, deps({ sync: vi.fn(() => Promise.reject(refused)) }))
 
     expect(result.exitCode).toBe(1)
-    expect(lines).toContain(`[nuxt-backend] billing sync: the provider refused a request as invalid: ${reason}`)
+    expect(lines).toContain(`the provider refused a request as invalid: ${reason}`)
   })
 
   it('keeps any other refusal of the provider as it was: its body may echo the token', async () => {
@@ -214,7 +221,7 @@ describe('billing sync — a run the provider stops', () => {
 describe('billing sync — the webhook URL', () => {
   it('says why it leaves the webhook alone with --webhook off', async () => {
     const steps = deps()
-    const { report } = await runBillingSync(rootDir, { webhook: 'off' }, steps)
+    const { data: report } = await sync(rootDir, { webhook: 'off' }, steps)
 
     expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.not.objectContaining({ webhookUrl: expect.anything() }))
     expect(report?.webhook).toMatchObject({ url: null, action: 'skipped', secret: 'none' })
@@ -223,7 +230,7 @@ describe('billing sync — the webhook URL', () => {
 
   it('leaves the webhook of a deployment on this machine alone, and says so', async () => {
     const steps = deps({ deployment: { url: 'http://127.0.0.1:3210' } })
-    const { exitCode, report } = await runBillingSync(rootDir, {}, steps)
+    const { exitCode, data: report } = await sync(rootDir, {}, steps)
 
     expect(exitCode).toBe(0)
     expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.not.objectContaining({ webhookUrl: expect.anything() }))
@@ -233,30 +240,31 @@ describe('billing sync — the webhook URL', () => {
 
   it('leaves it alone when the deployment cannot be read, in a sandbox sync', async () => {
     const steps = deps({ deployment: { url: null, envNames: null, billingEnvironment: null } })
-    const { exitCode, report } = await runBillingSync(rootDir, {}, steps)
+    const { exitCode, data: report } = await sync(rootDir, {}, steps)
 
     expect(exitCode).toBe(0)
-    expect(report).toMatchObject({ deployment: null, webhook: { action: 'skipped' } })
+    expect(report).toMatchObject({ webhook: { action: 'skipped' } })
+    expect(output()).toContain('deployment not readable')
   })
 
   it('refuses an endpoint on another deployment than the one its secret would go to', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'NUXT_PUBLIC_BACKEND_SITE_URL=https://happy-otter-123.convex.site\n')
     const steps = deps()
-    const { exitCode } = await runBillingSync(rootDir, {}, steps)
+    const { exitCode } = await sync(rootDir, {}, steps)
 
-    expect(exitCode).toBe(1)
+    expect(exitCode).toBe(2)
     expect(steps.sync).not.toHaveBeenCalled()
     expect(output()).toMatch(/happy-otter-123's, but its secret would be stored on demo-slug-1/)
   })
 
   it('takes --webhook as given, and still refuses it on another deployment', async () => {
     const custom = deps()
-    await runBillingSync(rootDir, { webhook: 'https://api.example.com/billing/events' }, custom)
+    await sync(rootDir, { webhook: 'https://api.example.com/billing/events' }, custom)
     expect(custom.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ webhookUrl: 'https://api.example.com/billing/events' }))
 
     const elsewhere = deps()
-    const { exitCode } = await runBillingSync(rootDir, { webhook: 'https://other-slug-9.convex.site/billing/events' }, elsewhere)
-    expect(exitCode).toBe(1)
+    const { exitCode } = await sync(rootDir, { webhook: 'https://other-slug-9.convex.site/billing/events' }, elsewhere)
+    expect(exitCode).toBe(2)
     expect(elsewhere.sync).not.toHaveBeenCalled()
   })
 })
@@ -271,29 +279,28 @@ describe('billing sync --env production', () => {
 
   it('reads production, and provisions production\'s endpoint — never the dev site URL .env.local names', async () => {
     const steps = production()
-    const { exitCode, report } = await runBillingSync(rootDir, { environment: 'production' }, steps)
+    const { exitCode } = await sync(rootDir, { environment: 'production' }, steps)
 
     expect(exitCode).toBe(0)
     expect(steps.readDeployment).toHaveBeenCalledWith(rootDir, true)
     expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ environment: 'production', webhookUrl: 'https://prod-slug-42.convex.site/billing/events' }))
-    expect(report?.deployment).toBe('https://prod-slug-42.convex.cloud')
     expect(output()).toContain('production deployment prod-slug-42')
   })
 
   it('takes a custom domain from the process env over the derived site', async () => {
     vi.stubEnv('NUXT_PUBLIC_BACKEND_SITE_URL', 'https://api.example.com/')
     const steps = production()
-    await runBillingSync(rootDir, { environment: 'production' }, steps)
+    await sync(rootDir, { environment: 'production' }, steps)
     expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ webhookUrl: 'https://api.example.com/billing/events' }))
   })
 
   it('refuses when production cannot be read and no --webhook says where its endpoint goes', async () => {
     const steps = production({ url: null, envNames: null, billingEnvironment: null })
-    const { exitCode } = await runBillingSync(rootDir, { environment: 'production' }, steps)
+    const { exitCode } = await sync(rootDir, { environment: 'production' }, steps)
 
-    expect(exitCode).toBe(1)
+    expect(exitCode).toBe(2)
     expect(steps.sync).not.toHaveBeenCalled()
-    expect(output()).toContain('--env production refused')
+    expect(output()).toContain('the deployment could not be read')
     expect(output()).toContain('--webhook')
   })
 
@@ -301,20 +308,20 @@ describe('billing sync --env production', () => {
     for (const key of ['dev:brave-fox-123|secret', 'preview:team:app|secret']) {
       vi.stubEnv('CONVEX_DEPLOY_KEY', key)
       const steps = production()
-      const { exitCode } = await runBillingSync(rootDir, { environment: 'production' }, steps)
-      expect(exitCode).toBe(1)
+      const { exitCode } = await sync(rootDir, { environment: 'production' }, steps)
+      expect(exitCode).toBe(2)
       expect(steps.readDeployment).not.toHaveBeenCalled()
       expect(steps.sync).not.toHaveBeenCalled()
     }
-    expect(output()).toContain('--env production refused')
+    expect(output()).toContain('CONVEX_DEPLOY_KEY is a dev deployment key')
   })
 })
 
 describe('billing sync — the environment', () => {
   it('repeats an unknown --env back', async () => {
     const typed = deps()
-    expect((await runBillingSync(rootDir, { environment: 'staging' }, typed)).exitCode).toBe(1)
-    expect(output()).toContain('Unknown billing environment \'staging\'')
+    expect((await sync(rootDir, { environment: 'staging' }, typed)).exitCode).toBe(2)
+    expect(output()).toContain('unknown billing environment \'staging\'')
     expect(typed.sync).not.toHaveBeenCalled()
   })
 
@@ -326,7 +333,7 @@ describe('billing sync — the environment', () => {
       else vi.unstubAllEnvs()
       vi.stubEnv('BILLING_ACCESS_TOKEN', 'polar_oat_test')
       const steps = deps({ deployment: { url: 'https://prod-slug-42.convex.cloud', billingEnvironment: bills } })
-      const { exitCode } = await runBillingSync(rootDir, {}, steps)
+      const { exitCode } = await sync(rootDir, {}, steps)
       expect(exitCode, String(deployed)).toBe(0)
       expect(steps.sync, String(deployed)).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ environment: bills }))
     }
@@ -335,11 +342,11 @@ describe('billing sync — the environment', () => {
   it('lets --env decide, and asks the deployment nothing for a production sync', async () => {
     deployedEnvironment = 'production'
     const steps = deps()
-    await runBillingSync(rootDir, { environment: 'sandbox' }, steps)
+    await sync(rootDir, { environment: 'sandbox' }, steps)
     expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ environment: 'sandbox' }))
     expect(steps.readEnvironment).not.toHaveBeenCalled()
     const production = deps({ deployment: { url: 'https://prod-slug-42.convex.cloud' } })
-    await runBillingSync(rootDir, { environment: 'production' }, production)
+    await sync(rootDir, { environment: 'production' }, production)
     expect(production.readEnvironment).not.toHaveBeenCalled()
   })
 })
@@ -355,12 +362,12 @@ describe('billing sync — a sandbox sync and the deploy key', () => {
   ])('refuses %s', async (_label, key) => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', key)
     const steps = deps()
-    const { exitCode } = await runBillingSync(rootDir, {}, steps)
+    const { exitCode } = await sync(rootDir, {}, steps)
 
-    expect(exitCode).toBe(1)
+    expect(exitCode).toBe(2)
     expect(steps.readDeployment).not.toHaveBeenCalled()
     expect(steps.sync).not.toHaveBeenCalled()
-    expect(output()).toContain('Sandbox sync refused')
+    expect(output()).toContain('Unset it for a sandbox sync')
   })
 
   it('lets a demo or staging deployment take a sandbox sync with its own production key', async () => {
@@ -368,7 +375,7 @@ describe('billing sync — a sandbox sync and the deploy key', () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:prod-slug-42|secret')
     deployedEnvironment = 'sandbox'
     const steps = deps({ deployment: { url: 'https://prod-slug-42.convex.cloud' } })
-    const { exitCode } = await runBillingSync(rootDir, { environment: 'sandbox' }, steps)
+    const { exitCode } = await sync(rootDir, { environment: 'sandbox' }, steps)
     expect(exitCode).toBe(0)
     expect(steps.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ environment: 'sandbox' }))
     // Any other value on that deployment keeps the refusal, and so does a project key.
@@ -376,21 +383,21 @@ describe('billing sync — a sandbox sync and the deploy key', () => {
       deployedEnvironment = environment
       vi.stubEnv('CONVEX_DEPLOY_KEY', key)
       const refused = deps()
-      expect((await runBillingSync(rootDir, { environment: 'sandbox' }, refused)).exitCode, `${environment} ${key}`).toBe(1)
+      expect((await sync(rootDir, { environment: 'sandbox' }, refused)).exitCode, `${environment} ${key}`).toBe(2)
       expect(refused.sync).not.toHaveBeenCalled()
     }
   })
 
   it('refuses a production key kept in .env.local too', async () => {
     writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOY_KEY=prod:prod-slug-42|secret\n')
-    const { exitCode } = await runBillingSync(rootDir, {}, deps())
-    expect(exitCode).toBe(1)
+    const { exitCode } = await sync(rootDir, {}, deps())
+    expect(exitCode).toBe(2)
   })
 
   it('goes ahead with a dev key, writing the deployment it names', async () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:demo-slug-1|secret')
     const steps = deps()
-    const { exitCode } = await runBillingSync(rootDir, {}, steps)
+    const { exitCode } = await sync(rootDir, {}, steps)
     expect(exitCode).toBe(0)
     expect(steps.setEnv).toHaveBeenCalled()
   })
@@ -399,7 +406,7 @@ describe('billing sync — a sandbox sync and the deploy key', () => {
 describe('billing sync — the id map', () => {
   it('writes the id map the deployment sells from, and runs nothing on the deployment for products', async () => {
     const steps = deps()
-    const { report } = await runBillingSync(rootDir, { webhook: 'off' }, steps)
+    const { data: report } = await sync(rootDir, { webhook: 'off' }, steps)
 
     expect(report).not.toHaveProperty('products')
     expect(existsSync(join(rootDir, 'backend/billing.generated.ts'))).toBe(true)
@@ -408,23 +415,23 @@ describe('billing sync — the id map', () => {
 
   // `deploy` pushes the backend again only when the map changed: a deployment reads the one it was pushed with.
   it('reports the id map as written only when its ids changed', async () => {
-    expect((await runBillingSync(rootDir, { webhook: 'off' }, deps())).report?.generated).toMatch(/billing\.generated\.ts$/)
-    expect((await runBillingSync(rootDir, { webhook: 'off' }, deps())).report?.generated).toBeNull()
+    expect((await sync(rootDir, { webhook: 'off' }, deps())).data?.generated).toMatch(/billing\.generated\.ts$/)
+    expect((await sync(rootDir, { webhook: 'off' }, deps())).data?.generated).toBeNull()
     expect(output()).toContain('holds these ids already')
   })
 
   it('writes nothing on a dry run', async () => {
     const steps = deps({ sync: vi.fn(async () => ({ log: [], ids: { products: {}, meters: {} } })) })
-    const { report } = await runBillingSync(rootDir, { dryRun: true }, steps)
+    const { data: report } = await sync(rootDir, { dryRun: true }, steps)
 
-    expect(report).toMatchObject({ dryRun: true, generated: null })
+    expect(report).toMatchObject({ generated: null })
     expect(steps.setEnv).not.toHaveBeenCalled()
     expect(existsSync(join(rootDir, 'backend/billing.generated.ts'))).toBe(false)
   })
 
   it('keeps the other environment\'s ids when it rewrites the id map', async () => {
     writeFileSync(join(rootDir, 'backend/billing.generated.ts'), 'export const catalog = { production: { products: { pro: \'prod_live\' }, meters: {} } }\n')
-    const { report } = await runBillingSync(rootDir, { webhook: 'off' }, deps())
+    const { data: report } = await sync(rootDir, { webhook: 'off' }, deps())
 
     const written = readFileSync(report!.generated!, 'utf8')
     expect(written).toContain('sandbox')
@@ -435,8 +442,8 @@ describe('billing sync — the id map', () => {
     writeFileSync(join(rootDir, 'backend/billing.generated.ts'), 'export const catalog = { sandbox: { products: { pro: \'polar_sandbox\' }, meters: {} } }\n')
     vi.stubEnv('BILLING_PROVIDER', 'dodo')
     const syncAdapter = vi.fn(async () => ({ log: [], ids: { products: { pro: 'pdt_1' }, meters: {} } }))
-    const result = await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter }))
-    expect(result.refusal).toBeUndefined()
+    const result = await sync(rootDir, { webhook: 'off' }, deps({ syncAdapter }))
+    expect(result.errors).toEqual([])
     const { loadGenerated } = await import('../../src/cli/billing/generated')
     expect(await loadGenerated(rootDir)).toEqual({ sandbox: { polar: { products: { pro: 'polar_sandbox' }, meters: {} }, dodo: { products: { pro: 'pdt_1' }, meters: {} } } })
   })
@@ -446,9 +453,9 @@ describe('billing sync — the id map', () => {
     const broken = 'export const catalog = {\n<<<<<<< HEAD\n  sandbox: { products: {}, meters: {} },\n=======\n  production: { products: { pro: \'prod_live\' }, meters: {} },\n>>>>>>> other\n}\n'
     writeFileSync(join(rootDir, 'backend/billing.generated.ts'), broken)
     const steps = deps()
-    const { exitCode, report } = await runBillingSync(rootDir, { webhook: 'off' }, steps)
+    const { exitCode, data: report } = await sync(rootDir, { webhook: 'off' }, steps)
 
-    expect(exitCode).toBe(1)
+    expect(exitCode).toBe(2)
     expect(report).toBeNull()
     expect(steps.sync).not.toHaveBeenCalled()
     expect(steps.setEnv).not.toHaveBeenCalled()
@@ -461,9 +468,9 @@ describe('billing sync — the id map', () => {
 describe('its contract', () => {
   it('declares what it may change, what --json prints and its exit codes', () => {
     const contract = COMMAND_CONTRACTS.get('billing sync')!
-    expect(contract.sideEffects).toEqual(['writes provider accounts', 'writes project files', 'writes the dev deployment', 'writes production'])
-    expect(Object.keys(contract.exitCodes)).toEqual(['0', '1'])
-    expect((billingSync.meta as { description: string }).description).toMatch(/\[writes provider accounts; writes project files; writes the dev deployment; writes production\]$/)
+    expect(contract.sideEffects).toEqual(['writes provider accounts', 'writes project files', 'writes the dev deployment'])
+    expect(contract.byFlag).toEqual({ '--env production --yes': ['writes provider accounts', 'writes project files', 'writes production'] })
+    expect(Object.keys(contract.exitCodes!)).toEqual(['0', '1', '3', '4'])
     expect(billingSync.args).toHaveProperty('json')
     expect(billingSync.args).toHaveProperty('force')
   })
@@ -472,8 +479,8 @@ describe('its contract', () => {
     const page = readFileSync(new URL('../../website/content/docs/10.reference/09.cli/index.md', import.meta.url), 'utf8')
     const section = page.slice(page.indexOf('## `billing sync`'))
     expect(section).toContain('**Side effects:**')
-    for (const code of Object.keys(COMMAND_CONTRACTS.get('billing sync')!.exitCodes)) expect(section).toContain(`\`${code}\``)
-    for (const flag of Object.keys(billingSync.args as Record<string, unknown>).filter(flag => flag !== 'cwd')) expect(section).toContain(`| \`--${flag}`)
+    for (const code of Object.keys(COMMAND_CONTRACTS.get('billing sync')!.exitCodes!)) expect(section).toContain(`\`${code}\``)
+    for (const flag of Object.keys(billingSync.args as Record<string, unknown>).filter(flag => !['cwd', 'json', 'yes', 'dry-run'].includes(flag))) expect(section).toContain(`| \`--${flag}`)
   })
 })
 
@@ -527,7 +534,7 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
       vi.stubEnv('BILLING_PROVIDER', provider)
       const { client, writes } = dashboard(provider)
       const syncAdapter = vi.fn((catalog: Parameters<typeof syncAdapterCatalog>[0], options: Parameters<typeof syncAdapterCatalog>[1]) => syncAdapterCatalog(catalog, options, client))
-      const result = await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter }))
+      const result = await sync(rootDir, { webhook: 'off' }, deps({ syncAdapter }))
       expect(result.exitCode).toBe(0)
       // The same products, never a second of each: every subscriber on them carries over.
       expect(writes).toEqual([`upsert studio ${SIXTH[provider].studio}`, `upsert credits100 ${SIXTH[provider].credits100}`])
@@ -537,7 +544,7 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
       expect(output()).toContain('Deleted')
       // The next run finds them by the key they now carry, with no file to adopt from.
       writes.length = 0
-      await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter }))
+      await sync(rootDir, { webhook: 'off' }, deps({ syncAdapter }))
       expect(writes).toEqual([])
       expect((await loadGenerated(rootDir)).sandbox?.[provider]?.products).toEqual(SIXTH[provider])
     })
@@ -547,9 +554,9 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
     sixthApp(JSON.stringify({ sandbox: SIXTH.dodo, production: { studio: 'pdt_live06' } }))
     vi.stubEnv('BILLING_PROVIDER', 'dodo')
     const { client } = dashboard('dodo')
-    await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
+    await sync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
     expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
-    expect(output()).toContain('no dodo ids for production yet. Run `npx nuxt-backend billing sync --env production`')
+    expect(output()).toContain('no dodo ids for production yet. Run `npx nuxt-backend billing sync --env production --yes`')
   })
 
   it('on Stripe, adopts a repriced 0.6 price once: the next run, the file still there for production, finds the new price by its key and writes nothing (re-review of A3b1)', async () => {
@@ -579,7 +586,7 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
     } as unknown as BillingProvider
     sixthApp(JSON.stringify({ sandbox: { studio: 'price_studio06' }, production: { studio: 'price_live06' } }))
     vi.stubEnv('BILLING_PROVIDER', 'stripe')
-    const run = () => runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
+    const run = () => sync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
     await run()
     expect(writes.filter(write => write.startsWith('upsert studio'))).toEqual(['upsert studio price_studio06'])
     const { loadGenerated } = await import('../../src/cli/billing/generated')
@@ -596,7 +603,7 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
     sixthApp(JSON.stringify({ sandbox: { ...SIXTH.dodo, legacy: 'pdt_legacy06' } }))
     vi.stubEnv('BILLING_PROVIDER', 'dodo')
     const { client } = dashboard('dodo')
-    await runBillingSync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
+    await sync(rootDir, { webhook: 'off' }, deps({ syncAdapter: (catalog, options) => syncAdapterCatalog(catalog, options, client) }))
     expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
     expect(output()).toContain('sandbox legacy (pdt_legacy06) names nothing billing.catalog.ts sells')
     expect(output()).toContain('remove that key from the file, or delete the file')
@@ -607,9 +614,9 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
     sixthApp('{ sandbox: <<<<<<< HEAD }')
     vi.stubEnv('BILLING_PROVIDER', 'creem')
     const syncAdapter = vi.fn()
-    const result = await runBillingSync(rootDir, {}, deps({ syncAdapter }))
-    expect(result.exitCode).toBe(1)
-    expect(result.refusal).toMatch(/billing\.products\.ts does not load/)
+    const result = await sync(rootDir, {}, deps({ syncAdapter }))
+    expect(result.exitCode).toBe(2)
+    expect(result.errors).toMatchObject([{ message: expect.stringContaining('billing.products.ts does not load') }])
     expect(syncAdapter).not.toHaveBeenCalled()
   })
 
@@ -617,7 +624,7 @@ describe('billing sync on an app upgraded from 0.6 (review of A3b1)', () => {
     sixthApp(JSON.stringify({ sandbox: SIXTH.dodo }))
     vi.stubEnv('BILLING_PROVIDER', 'dodo')
     const options = vi.fn(async (_catalog: unknown, given: Parameters<typeof syncAdapterCatalog>[1]) => ({ log: [], ids: { products: {}, meters: {} }, given }))
-    await runBillingSync(rootDir, { dryRun: true, adopt: 'studio=pdt_other' }, deps({ syncAdapter: options }))
+    await sync(rootDir, { dryRun: true, adopt: 'studio=pdt_other' }, deps({ syncAdapter: options }))
     expect(options.mock.calls[0]![1].adopt).toEqual({ studio: 'pdt_other', credits100: 'pdt_pack06' })
     expect(existsSync(join(rootDir, 'backend/billing.products.ts'))).toBe(true)
   })

@@ -1,9 +1,10 @@
 import { runCommand } from 'citty'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { BillingSyncReport } from '../../src/cli/billing'
+import type { BillingSyncReport, BillingSyncRun } from '../../src/cli/billing'
 import { billing } from '../../src/cli/billing/command'
 import { billingCheck } from '../../src/cli/billing/check'
-import { COMMAND_CONTRACTS, schemaUrl } from '../../src/cli/contract'
+import { COMMAND_CONTRACTS } from '../../src/cli/contract'
+import { refusal } from '../../src/cli/failure'
 import type { Diagnosis } from '../../src/diagnostics/engine'
 import { finding } from '../../src/diagnostics/findings'
 import type { PreflightFinding } from '../../src/diagnostics/preflight'
@@ -14,7 +15,7 @@ import type { PreflightFinding } from '../../src/diagnostics/preflight'
 // what each answers, and asks for billing's checks alone.
 
 const engine = vi.hoisted(() => ({ findings: [] as PreflightFinding[], scopes: [] as unknown[] }))
-const sync = vi.hoisted(() => ({ result: null as null | { exitCode: 0 | 1, report: BillingSyncReport | null, refusal?: string }, options: [] as unknown[] }))
+const sync = vi.hoisted(() => ({ result: null as null | BillingSyncRun | Error, options: [] as unknown[] }))
 
 vi.mock('../../src/diagnostics/engine', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/diagnostics/engine')>(),
@@ -32,13 +33,14 @@ vi.mock('../../src/cli/billing', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/cli/billing')>(),
   runBillingSync: vi.fn(async (_rootDir: string, options: unknown) => {
     sync.options.push(options)
+    if (sync.result instanceof Error) throw sync.result
     return sync.result!
   }),
 }))
 
 /** A dry run's report with these log entries. */
-function planned(log: BillingSyncReport['log']): { exitCode: 0, report: BillingSyncReport } {
-  return { exitCode: 0, report: { environment: 'sandbox', dryRun: true, deployment: null, log, generated: null, webhook: { url: 'https://happy-otter-123.convex.site/billing/events', action: 'exists', secret: 'none' } } }
+function planned(log: BillingSyncReport['log']): BillingSyncRun {
+  return { data: { environment: 'sandbox', log, generated: null, webhook: { url: 'https://happy-otter-123.convex.site/billing/events', action: 'exists', secret: 'none' } }, errors: [] }
 }
 
 afterEach(() => {
@@ -54,7 +56,7 @@ describe('billing check', () => {
     engine.findings = [finding('billing-access', 'pass', 'BILLING_ACCESS_TOKEN is set')]
     sync.result = planned([{ action: 'exists', kind: 'product', key: 'pro', id: 'prod_1' }, { action: 'exists', kind: 'webhook', key: 'billing' }])
     const result = await billingCheck('/app', { prod: false })
-    expect(result).toMatchObject({ schema: schemaUrl('billing check'), command: 'billing check', ok: true, dryRun: false, deployment: { kind: 'cloud-dev' }, errors: [], next: [] })
+    expect(result).toMatchObject({ deployment: { kind: 'cloud-dev' }, errors: [], next: [] })
     expect(result.data).toMatchObject({ environment: 'sandbox', differences: [], findings: [{ id: 'billing-access', status: 'pass' }] })
     expect(engine.scopes).toEqual([{ prod: false, only: ['billing'] }])
     expect(sync.options).toEqual([{ dryRun: true }])
@@ -68,29 +70,28 @@ describe('billing check', () => {
       { action: 'would-create', kind: 'webhook', key: 'billing' },
     ])
     const result = await billingCheck('/app', { prod: true })
-    expect(result.ok).toBe(false)
     expect(result.data.differences.map(entry => entry.key)).toEqual(['studio', 'legacy', 'billing'])
-    expect(result.errors).toEqual([{ code: 'billing-differs', message: 'The provider differs from the catalog: studio (would-create product), legacy (drift product), billing (would-create webhook)', fix: 'npx nuxt-backend billing sync --env production', docs: 'https://nuxt-backend.dev/docs/reference/cli#billing-check' }])
-    expect(result.next).toEqual(['npx nuxt-backend billing sync --env production'])
+    expect(result.errors).toEqual([{ code: 'billing-differs', message: 'The provider differs from the catalog: studio (would-create product), legacy (drift product), billing (would-create webhook)', fix: 'npx nuxt-backend billing sync --env production --yes' }])
+    expect(result.next).toEqual(['npx nuxt-backend billing sync --env production --yes'])
     expect(sync.options).toEqual([{ dryRun: true, environment: 'production' }])
   })
 
   it('names drift alone as a difference that billing sync leaves, with no sync to run', async () => {
     sync.result = planned([{ action: 'drift', kind: 'meter', key: 'old-meter', id: 'm_1' }])
     const result = await billingCheck('/app', { prod: false })
-    expect(result).toMatchObject({ ok: false, errors: [{ code: 'billing-differs' }], next: [] })
+    expect(result).toMatchObject({ errors: [{ code: 'billing-differs' }], next: [] })
   })
 
   it('fails with each failing finding, and says why the plan could not be made only when no finding does', async () => {
     engine.findings = [finding('billing-access', 'fail', 'BILLING_ACCESS_TOKEN is not set')]
-    sync.result = { exitCode: 1, report: null, refusal: 'No BILLING_ACCESS_TOKEN.' }
+    sync.result = refusal('No BILLING_ACCESS_TOKEN.')
     const unset = await billingCheck('/app', { prod: false })
     expect(unset.errors.map(error => error.code)).toEqual(['billing-access'])
     expect(unset.data).toMatchObject({ environment: null, webhook: null, differences: [] })
 
     engine.findings = []
     const refused = await billingCheck('/app', { prod: false })
-    expect(refused.errors).toEqual([{ code: 'billing-unplanned', message: 'No BILLING_ACCESS_TOKEN.', fix: null, docs: 'https://nuxt-backend.dev/docs/reference/cli#billing-check' }])
+    expect(refused.errors).toEqual([{ code: 'billing-unplanned', message: 'No BILLING_ACCESS_TOKEN.', fix: null }])
   })
 })
 

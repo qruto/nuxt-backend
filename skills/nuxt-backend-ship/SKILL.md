@@ -52,7 +52,7 @@ under `--json` or in CI that step is skipped. Never paste a secret into its argu
 
 ```bash
 CONVEX_DEPLOY_KEY=prod:... npx nuxt-backend env push --prod --dry-run   # the plan
-CONVEX_DEPLOY_KEY=prod:... npx nuxt-backend env push --prod             # forward
+CONVEX_DEPLOY_KEY=prod:... npx nuxt-backend env push --prod --yes             # forward
 ```
 
 `--prod` forwards what `.env.local` holds, invents no value but `BACKEND_ENVIRONMENT` (`production`,
@@ -62,7 +62,7 @@ arguments. Never print a secret; rotate one with `npx nuxt-backend env rotate`, 
 new `AUTH_SECRET`, which signs everyone out.
 
 Billing in production is its own object set: with the production token and
-`BACKEND_ENVIRONMENT=production`, `npx nuxt-backend billing sync --env production` creates its
+`BACKEND_ENVIRONMENT=production`, `npx nuxt-backend billing sync --env production --yes` creates its
 products, webhook and secret. Only `production` leaves the test modes; a demo or staging app sets
 `sandbox`.
 

@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nuxt-backend.dev/schemas/init.json",
+  "title": "nuxt-backend init --json",
+  "description": "What `npx nuxt-backend init --json` prints.",
+  "type": "object",
+  "required": [
+    "schema",
+    "ok",
+    "command",
+    "version",
+    "dryRun",
+    "deployment",
+    "data",
+    "errors",
+    "next"
+  ],
+  "properties": {
+    "schema": {
+      "description": "The URL of the document's JSON Schema, `data` included.",
+      "const": "https://nuxt-backend.dev/schemas/init.json"
+    },
+    "ok": {
+      "description": "True exactly when the exit code is `0`: nothing in `errors`.",
+      "type": "boolean"
+    },
+    "command": {
+      "description": "The command that printed it.",
+      "const": "init"
+    },
+    "version": {
+      "description": "The installed package's version.",
+      "type": "string"
+    },
+    "dryRun": {
+      "description": "Whether the command wrote nothing because it was asked not to.",
+      "type": "boolean"
+    },
+    "deployment": {
+      "description": "The deployment the command acted on; `null` when it touches none.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnvelopeDeployment"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "description": "The command's own result; `null` when it did not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/InitReport"
+        },
+        {
+          "$ref": "#/$defs/AgentFilesReport"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "errors": {
+      "description": "What failed, or waits on a person.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/EnvelopeError"
+      }
+    },
+    "next": {
+      "description": "What to run next, in order.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "AgentFilesReport": {
+      "description": "What `init --agents` did: what happened to each agent file.",
+      "type": "object",
+      "required": [
+        "agentsMd",
+        "mcpJson",
+        "skills",
+        "mcpSdkDependency",
+        "pnpmWorkspace"
+      ],
+      "properties": {
+        "agentsMd": {
+          "enum": [
+            "appended",
+            "created",
+            "malformed",
+            "replaced",
+            "unchanged"
+          ]
+        },
+        "mcpJson": {
+          "enum": [
+            "added",
+            "created",
+            "invalid",
+            "replaced",
+            "unchanged"
+          ]
+        },
+        "skills": {
+          "description": "What happened to the agent skills, by name: installed, refreshed, removed, and stale ones left.",
+          "$ref": "#/$defs/SkillsReport"
+        },
+        "mcpSdkDependency": {
+          "description": "The `@modelcontextprotocol/sdk` range added to `devDependencies`, or null when the app lists it already.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pnpmWorkspace": {
+          "description": "What happened to pnpm's own link of the skills in `pnpm-workspace.yaml`; null outside a project on pnpm 12.11 or later.",
+          "anyOf": [
+            {
+              "enum": [
+                "added",
+                "created",
+                "manual",
+                "unchanged"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeDeployment": {
+      "description": "The deployment a command acted on.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "description": "`none` when no deployment is configured.",
+          "enum": [
+            "anonymous",
+            "cloud-dev",
+            "local",
+            "none",
+            "preview",
+            "production",
+            "self-hosted"
+          ]
+        },
+        "id": {
+          "description": "`CONVEX_DEPLOYMENT`'s value, when `.env.local` names it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "EnvelopeError": {
+      "description": "An error of the envelope: a stable `code` (a finding's id when a check raised it), what happened, one command that fixes it, and the page that explains it.",
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "fix",
+        "docs"
+      ],
+      "properties": {
+        "code": {
+          "description": "Stable: a finding's id when a check raised it.",
+          "type": "string"
+        },
+        "message": {
+          "description": "What happened; its wording may change.",
+          "type": "string"
+        },
+        "fix": {
+          "description": "One command to run, or what to set; `null` when nothing the package knows fixes it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "docs": {
+          "description": "The page that explains it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "InitReport": {
+      "description": "What `init` did: the setup (agent fields null with `--no-agents`), plus the module's place in `nuxt.config`.",
+      "type": "object",
+      "required": [
+        "nuxtConfig",
+        "created",
+        "agentsMd",
+        "mcpJson",
+        "skills",
+        "pnpmWorkspace",
+        "appComponent",
+        "devScript",
+        "convexDependency",
+        "mcpSdkDependency"
+      ],
+      "properties": {
+        "nuxtConfig": {
+          "description": "`listed`: `nuxt.config`'s modules hold `'nuxt-backend'`; `manual`: add it by hand.",
+          "enum": [
+            "listed",
+            "manual"
+          ]
+        },
+        "created": {
+          "description": "The files written, relative to the project: scaffold files, `convex.json`, `.env.example`, the default layout and the home page.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "agentsMd": {
+          "description": "What happened to AGENTS.md; null when the agent files were skipped.",
+          "anyOf": [
+            {
+              "enum": [
+                "appended",
+                "created",
+                "malformed",
+                "replaced",
+                "unchanged"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mcpJson": {
+          "description": "What happened to `.mcp.json`; null when the agent files were skipped.",
+          "anyOf": [
+            {
+              "enum": [
+                "added",
+                "created",
+                "invalid",
+                "replaced",
+                "unchanged"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skills": {
+          "description": "What happened to the agent skills, by name; null when the agent files were skipped.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkillsReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pnpmWorkspace": {
+          "description": "What happened to pnpm's own link of the agent skills in `pnpm-workspace.yaml` (pnpm 12.11 and later); null when it does not apply.",
+          "anyOf": [
+            {
+              "enum": [
+                "added",
+                "created",
+                "manual",
+                "unchanged"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "appComponent": {
+          "description": "The root component whose `<NuxtWelcome />` became `<NuxtLayout><NuxtPage /></NuxtLayout>`, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "devScript": {
+          "description": "The `dev` script, when setup pointed it at `nuxt-backend dev`; null when it left the script alone.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "convexDependency": {
+          "description": "The `convex` range added to `dependencies`, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "mcpSdkDependency": {
+          "description": "The `@modelcontextprotocol/sdk` range added to `devDependencies` for the developer MCP server, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "SkillsReport": {
+      "description": "What `installAgentSkills` did, each a list of skill names: `installed`, written where there was none (a copy in `.agents/skills`, or its link in `.claude/skills`); `refreshed`, a copy of another version replaced; `removed`, a copy of a skill the installed version no longer ships, deleted; `stale`, such copies left as they are, without `force` or because the skills CLI manages them. All empty: every copy was current.",
+      "type": "object",
+      "required": [
+        "installed",
+        "refreshed",
+        "removed",
+        "stale"
+      ],
+      "properties": {
+        "installed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "refreshed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stale": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

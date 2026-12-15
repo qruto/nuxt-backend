@@ -7,16 +7,13 @@
  * them, so production is written from a terminal alone.
  */
 import { z } from 'zod'
-import { envelope } from '../cli/contract'
-import { envPushData } from '../cli/env'
+import { deploymentOf, envelope } from '../cli/contract'
+import { envPushOutcome } from '../cli/env'
 import { runUpgrade, upgradeEnvelope, upgradeRefusal } from '../cli/upgrade'
 import { diagnose, doctorEnvelope, repair, repairsFor } from '../diagnostics/engine'
 import { devPushRefusal, runEnvPush } from '../env-push'
-import { capabilityArg, localDeployment, toStderr } from './project'
+import { capabilityArg, toStderr } from './project'
 import { defineTool, messageOf, ToolRefusal, writeArgs, writes, type DevTool } from './tools'
-
-/** Where `env push` is explained, which its errors link. */
-const ENV_PUSH_DOCS = 'https://nuxt-backend.dev/docs/reference/cli#env-push'
 
 /** A dev deploy key's refusal as the agent reads it: nothing changed, and why. */
 function refuseForeignKey(rootDir: string, command: string): void {
@@ -49,7 +46,7 @@ export function writeTools(): DevTool[] {
       readOnly: false,
       run: async (args, { rootDir }) => {
         const dryRun = !writes(args)
-        const refusal = upgradeRefusal(rootDir, { 'prod': false, 'yes': false, 'dry-run': dryRun })
+        const refusal = upgradeRefusal(rootDir, false)
         if (refusal) throw new ToolRefusal(`upgrade refused, and nothing changed: ${refusal}`)
         return upgradeEnvelope(rootDir, await runUpgrade(rootDir, { dryRun, prod: false, print: toStderr }), false)
       },
@@ -67,17 +64,7 @@ export function writeTools(): DevTool[] {
           throw new ToolRefusal(messageOf(error))
         })
         if (!run) throw new ToolRefusal('No Convex deployment answered: run `npx nuxt-backend dev` once, then call again.')
-        const failed = run.results.filter(result => result.outcome === 'failed')
-        return envelope('env push', {
-          dryRun,
-          deployment: localDeployment(rootDir),
-          data: envPushData(run),
-          errors: [
-            ...failed.map(result => ({ code: 'env-set-failed', message: `${result.action.name}: ${result.error ?? 'failed'}`, fix: null, docs: ENV_PUSH_DOCS })),
-            ...run.missingRequired.map(name => ({ code: 'env-missing', message: `${name} is required and has no value to push`, fix: null, docs: ENV_PUSH_DOCS })),
-          ],
-          next: dryRun ? [] : ['npx nuxt-backend doctor'],
-        })
+        return envelope('env push', { dryRun, deployment: deploymentOf(rootDir), ...envPushOutcome(run), next: dryRun ? [] : ['npx nuxt-backend doctor'] })
       },
     }),
   ]

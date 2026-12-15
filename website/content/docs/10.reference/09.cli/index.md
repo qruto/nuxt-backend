@@ -1,17 +1,15 @@
 ---
 title: CLI
-description: "npx nuxt-backend in 0.7.0: the command tree, the global flags, the one --json envelope, the exit codes and the modes, then each command's flags, side effects and data."
+description: "Every command of npx nuxt-backend: the command tree, the global flags, the one --json envelope, the exit codes and the modes, then each command's flags, side effects and data."
 kind: reference
 capability: tools
 source: src/cli/contract.ts
-status: changing
-changedBy: D1
 navigation:
   title: Commands
   icon: i-lucide-terminal
 ---
 
-`npx nuxt-backend <command>` ships with the package and covers an app's life from the terminal. The rules every command keeps come first: flags, the `--json` envelope, exit codes and modes. Then each command's section gives its flags and its contract: what it may change, what its `data` holds, what an exit code means there.
+`npx nuxt-backend <command>` ships with the package and covers an app's life from the terminal. The rules every command keeps come first: flags, the `--json` envelope, exit codes and modes. Then each command's section gives its own flags and its contract: what it may change, what its `data` holds, and what an exit code means there beyond [the table](#exit-codes).
 
 ```text
 nuxt-backend
@@ -41,10 +39,9 @@ It is built on `citty` and `std-env`, and a subcommand loads only when it runs.
 | `--json` | [One JSON document](#the-json-envelope) on stdout, progress on stderr |
 | `--dry-run` | On every command that writes: write nothing, and print the same envelope, the plan as `data` |
 | `--prod` | Act on production, not the dev deployment |
-| `--yes` | Confirm what the command would ask about |
-| `--quiet` | Print the result alone, without progress |
+| `--yes` | Confirm what the command would ask about. Writing production always takes it |
 
-A deployment's env is read by name, and a value is never printed.
+A command takes the ones its section needs, and refuses a flag it does not have. A deployment's env is read by name, and a value is never printed.
 
 ## The JSON envelope
 
@@ -72,8 +69,8 @@ Under `--json` every command prints one document of one shape, when it fails too
 
 - **`schema`** is the JSON Schema of the command's document, `data` included: one per command.
 - **`ok`** is true exactly when the exit code is `0`. **`version`** is the installed package's. **`dryRun`** is true under `--dry-run`.
-- **`deployment`** is the one the command acted on: `kind` is `cloud-dev`, `local`, `anonymous`, `preview`, `production` or `self-hosted`. `null` when it touches none.
-- **`data`** is the command's own result, as its section gives it. Under `--dry-run` it is the plan.
+- **`deployment`** is the one the command acted on: `kind` is `cloud-dev`, `local`, `anonymous`, `preview`, `production`, `self-hosted`, or `none` when no deployment is configured. `null` when it touches none.
+- **`data`** is the command's own result, as its section gives it. Under `--dry-run` it is the plan. `null` when the command did not run.
 - **`errors`** lists what failed or waits on someone. `code` is stable, and is the finding's id when a check raised it. `fix` is one command to run, or `null`; `docs` is the page that explains it.
 - **`next`** lists what to run next, in order.
 
@@ -92,34 +89,64 @@ The shapes are stable ([Stability](/docs/ship/releases/stability)); the wording 
 
 ## Modes
 
-No command needs an answer: every input is a flag. At a terminal a command may ask before a change you did not spell out. Without a TTY, in CI or under a coding agent (`std-env`'s `hasTTY`, `isCI` and `isAgent`) it never prompts, and `--yes` is implied. `--json` implies neither: at a terminal a command under it asks nothing, and without `--yes` it lists the changes it would have asked about and makes none. Production is the exception: writing it needs `--prod --yes` spelled out, in every mode. Reading it (`doctor --prod`, any `--dry-run`) does not. `NO_COLOR` is honoured.
+No command needs an answer: every input is a flag. At a terminal a command may ask before a change you did not spell out. Without a terminal, in CI or under a coding agent (`std-env`'s `detectAgent`) it never prompts, and `--yes` is implied. `--json` implies neither: at a terminal a command under it asks nothing, and without `--yes` it lists the changes it would have asked about and makes none. Production is the exception: writing it takes `--prod --yes`, and only a person at a terminal is asked in place of `--yes`. `deploy` needs neither: production is all it writes. Reading production (`doctor --prod`, any `--dry-run`) needs no `--yes`. `NO_COLOR` is honoured.
 
 ## `init`
 
 First setup. It writes the five files of `backend/`: the managed `convex.config.ts`, `auth.config.ts` and `http.ts`, the generated `config.generated.ts`, and `backend.ts`, written once, which re-exports the packaged functions, called as `api.backend.*`. You write none by hand. A managed file opens with a marker line, and `dev`, `deploy`, `upgrade` and `doctor --fix` refresh it; delete the marker and the file is yours.
 
-Beside them it writes `backend/api.lock.json`, the committed list of your public functions, `.env.example`, the module in `nuxt.config`, and the agent files: `AGENTS.md`, `.mcp.json` and the skills ([Project files](/docs/reference/configuration/project-files)). Run it again to restore what is missing: it touches no file you own without `--force`. `--agents` rewrites only the agent files, and `--no-agents` skips them.
+Beside them it writes `backend/api.lock.json`, the committed list of your public functions, `.env.example`, the module in `nuxt.config`, and the agent files: `AGENTS.md`, `.mcp.json` and the skills ([Project files](/docs/reference/configuration/project-files)). Run it again to restore what is missing: it touches no file you own without `--force`.
 
-**Side effects:** writes project files. **`data`:** `{ created, nuxtConfig, agentsMd, mcpJson, skills }`.
+| Flag | Effect |
+|---|---|
+| `--force` | Overwrite `backend.ts`, the lock, an edited managed file and `.env.example`, and replace the agent files another version wrote |
+| `--agents` | Rewrite only the agent files; `--no-agents` skips them |
+
+<!-- generated:cli-init (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes project files. **`--json`:** `data` is `{ created, nuxtConfig, agentsMd, mcpJson, skills, pnpmWorkspace, appComponent, devScript, convexDependency, mcpSdkDependency }`, or with `--agents` `{ agentsMd, mcpJson, skills, mcpSdkDependency, pnpmWorkspace }`, where `skills` is `{ installed, refreshed, removed, stale }`, each a list of skill names, and `pnpmWorkspace` is `created`, `added`, `unchanged`, `manual` or null. **Exit codes:** `0` done: every file written, or already in place; `1` a file could not be written, or AGENTS.md was left alone: its nuxt-backend markers don't pair up.
+
+<!-- /generated:cli-init -->
 
 ## `add`
 
-Turn one of the twelve [capabilities](/docs/reference/capabilities) on: `add <capability>` writes its config, env names and files, then runs `doctor --only <capability>`. Every input is a flag with a default; one with none, or a value the capability does not know, exits `2`, and `errors[0].message` names the flag. A secret is never a flag: `add` reads it from the environment or `.env.local`, and exits `3` while it is unset.
+Turn one of the twelve [capabilities](/docs/reference/capabilities) on: `add <capability>` writes its config, its env names and the files it cannot do without, then runs `doctor --only <capability>`. Run it again and it changes nothing. A value a flag does not know exits `2`. A secret is never a flag: `add` looks for it in the environment, `.env` and `.env.local`, and while it is unset it exits `3` and names it.
 
 ```bash
 npx nuxt-backend add billing
-npx nuxt-backend add email --from "Acme <hello@acme.com>"
+npx nuxt-backend add email --from "Acme <hello@example.com>"
 ```
 
-- **`add billing`** writes a starter `backend/billing.catalog.ts`, adds the `billing` option to `defineBackend` in `backend.ts`, and adds `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN` and `BILLING_WEBHOOK_SECRET` to `.env.example` and `.env.local`. `--provider` is `polar` (the default), `stripe`, `dodo` or `creem`. Without the token, `errors` holds `billing-access`, with `open billing` as its fix. With it, `next` is `env push`, then `billing sync`.
-- **`add email`** adds only env names, `EMAIL_API_KEY`, `EMAIL_FROM` and `EMAIL_WEBHOOK_SECRET`, with `--from` as `EMAIL_FROM`'s value: the templates are packaged. Without the key the fix is `open email`, and sign-in codes keep printing in the dev console. With it, `next` is `env push`, then `email sync`.
+| Flag | Effect |
+|---|---|
+| `--provider <name>` | With `billing`: `polar` (the default), `stripe`, `dodo` or `creem`, written to `.env.local` as `BILLING_PROVIDER` |
+| `--from <sender>` | With `email`: written to `.env.local` as `EMAIL_FROM` |
+
+- **`add billing`** writes a starter `backend/billing.catalog.ts` and an empty `billing.generated.ts`, adds the `billing` option to `defineBackend` in `backend.ts`, and lists `BILLING_PROVIDER`, `BILLING_ACCESS_TOKEN` and `BILLING_WEBHOOK_SECRET` in `.env.example`. Without the token, `errors` holds `billing-access`, with `open billing` as its fix. With it, `next` is `env push`, then `billing sync`.
+- **`add email`** writes no code, since the templates are packaged: it lists email's env names in `.env.example`. Without `EMAIL_API_KEY` the fix is `open email`, and sign-in codes keep printing in the dev console. With it, `next` is `env push`, then `email sync`.
 - `auth`, `data`, `jobs` and `flags` are on from `init`: `add` only runs their checks. Any other capability gets the env names the Capabilities page lists for it.
 
-**Side effects:** writes project files. **`data`:** `{ capability, state, files, env }`. **Exit codes:** `0` the capability is live or test; `3` it waits on a secret.
+`add` edits only a `defineBackend` whose options are written out in `backend.ts`. In any other shape it leaves the file alone, names the lines to add, and exits `3`.
+
+<!-- generated:cli-add (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes project files. **`--json`:** `data` is `{ capability, state, files, env: [{ name, set }] }`: `state` is `live`, `test`, `missing` or `failing`, `files` those it wrote, and `set` whether a name is set here; values never appear. **Exit codes:** `0` the capability is live or test, or its secret is set here and waits for `env push`; `1` one of the capability's checks failed; `3` it waits on a secret, or a step, only a person can give.
+
+<!-- /generated:cli-add -->
 
 ## `dev`
 
-Run Convex and Nuxt together, on the dev deployment and the providers' sandboxes. Arguments after `dev` go to `nuxt dev`. It refreshes the managed files and runs the preflight. The first run hands the terminal to `convex dev` for the Convex login, then provisions the new deployment's env as `env push` does. Without a TTY that run exits `3`: sign in, or pass `--anonymous` for an account-free local deployment. It runs until stopped, and prints no envelope.
+Run Convex and Nuxt together, on the dev deployment and the providers' sandboxes. Arguments after `dev` go to `nuxt dev`. It refreshes the managed files and runs the preflight. The first run hands the terminal to `convex dev` for the Convex login, then provisions the new deployment's env as `env push` does. Where nobody is at a terminal that run exits `3`: sign in, or pass `--anonymous`. It runs until stopped, and prints no envelope.
+
+| Flag | Effect |
+|---|---|
+| `--anonymous` | Start on a local deployment that needs no account and no login |
+
+<!-- generated:cli-dev (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes project files; writes the dev deployment. **Exit codes:** `0` Convex and Nuxt stopped cleanly; `1` no deployment could be set up, or Convex failed (its own exit code is passed on); `3` the first run needs a Convex login, and nobody is at a terminal: sign in, or pass `--anonymous`.
+
+<!-- /generated:cli-dev -->
 
 ## `doctor`
 
@@ -129,15 +156,39 @@ Check the project, the deployment and the providers, and print each capability's
 |---|---|
 | `--only <capabilities>` | Run only these capabilities' checks, comma-separated |
 | `--prod` | Check production, and fail the degradations it cannot run with ([Under `--prod`](#under---prod)) |
-| `--fix` | Repair what a check's `fix` can: the managed files, env (never with `--force`), the first administrator at a terminal, the provider settings and `email sync` |
+| `--fix` | Repair what a check's `fix` can: the managed files, env (never with `--force`), the first administrator at a terminal, the provider settings and `email sync`. On production it takes `--prod --yes` |
 
 `doctor` fails when the installed package's public functions differ from `backend/api.lock.json`. `--fix` leaves the lock alone: [`upgrade`](#upgrade) rewrites it.
 
-**Side effects:** reads only; `--fix` writes project files, the deployment and provider accounts. **Exit codes:** `0` no capability fails (missing and test allowed); `1` one fails: one of its findings does.
+<!-- generated:cli-doctor (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** reads only; --fix: writes project files, writes the dev deployment, writes provider accounts; --fix --prod --yes: writes project files, writes production, writes provider accounts. **`--json`:** `data` is `{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made. **Exit codes:** `0` no capability fails: missing and test are allowed; `1` one fails, since one of its findings does, or a repair `--fix` made failed.
+
+<!-- /generated:cli-doctor -->
 
 ### Capabilities
 
-Each capability reads `live`, `test`, `missing` or `failing`; one on a provider's test mode, or off production, reads `test`. Each finding that warns or fails links its entry on [Diagnostics](/docs/reference/cli/diagnostics). `doctor --json` prints the `data` of [the envelope above](#the-json-envelope), which its [JSON Schema](https://nuxt-backend.dev/schemas/doctor.json) describes:
+```text
+nuxt-backend doctor · dev:happy-otter-123 (cloud dev deployment)
+nuxt-backend 0.6.0 installed
+
+◐ auth          test       Better Auth: sign-in codes print in the dev console, or reach the email provider's test addresses
+◐ data          test       Convex: runs on the cloud dev deployment
+◐ jobs          test       Convex: runs on the cloud dev deployment
+○ billing       missing    Polar: BILLING_ACCESS_TOKEN is not set
+◐ email         test       Resend: BACKEND_ENVIRONMENT is development: only the provider's test addresses receive mail
+◐ notifications test       Web Push: runs on the cloud dev deployment
+○ ai            missing    AI SDK, Convex AI Gateway, Vercel AI Gateway, Convex persistent text streaming, Polar: its credits need billing: BILLING_ACCESS_TOKEN is not set
+◐ protection    test       Vercel BotID, Cloudflare Turnstile: test mode: the dev server's bot check answers human, as BotID does in development
+◐ monitoring    test       Sentry: no DSN is set, so errors go to the dev server's local error log (DevTools › Monitoring)
+● flags         live       Convex: flags are evaluated in your own functions: their defaults from code, and the overrides stored on the deployment
+○ analytics     missing    Polar: the Revenue view needs billing: BILLING_ACCESS_TOKEN is not set
+○ hosting       missing    Vercel: no production deployment yet
+
+1 live · 7 test · 4 missing
+```
+
+Each capability reads `live`, `test`, `missing` or `failing`, in green, amber, grey and red on a terminal; one on a provider's test mode, or off production, reads `test`. Each finding that warns or fails links its entry on [Diagnostics](/docs/reference/cli/diagnostics). `doctor --json` prints the `data` of [the envelope above](#the-json-envelope), which its [JSON Schema](https://nuxt-backend.dev/schemas/doctor.json) describes:
 
 - **`project`** holds the versions: the range `package.json` asks for, the one installed, and the one the deployment's backend runs.
 - **`status`** is `ok` while every capability is live or test, `degraded` once one is missing, `failing` once one fails.
@@ -155,9 +206,18 @@ Env names say what is set, not to what, so `--prod` also reads `BACKEND_ENVIRONM
 
 ## `deploy`
 
-Take production from nothing to a passing `doctor --prod`, the managed files and the data migrations included. A second run changes nothing already right. `--build` runs as the host's build command, and `--sandbox` deploys a demo on the providers' test modes.
+Take production from nothing to a passing `doctor --prod`, the managed files and the data migrations included. A second run changes nothing already right.
 
-**Side effects:** writes production, provider accounts and project files. **`data`:** `{ environment, host, steps, doctor }`. **Exit codes:** `0` production passes `doctor --prod`; `1` a step or `doctor --prod` fails; `3` it stopped at a step only you can take: a sign-in, a live key.
+| Flag | Effect |
+|---|---|
+| `--build` | Run as the host's build command, and take no other flag: it passes the build's own output and exit code on |
+| `--sandbox` | Deploy a demo on the providers' test modes |
+
+<!-- generated:cli-deploy (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes production; writes provider accounts; writes project files; --build: writes production, writes a preview deployment. **`--json`:** `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear. **Exit codes:** `0` production passes `doctor --prod`, or a dry run; `1` a step or `doctor --prod` fails; `3` it stopped at a step only you can take: a sign-in, the site URL, a live key.
+
+<!-- /generated:cli-deploy -->
 
 ## `upgrade`
 
@@ -169,7 +229,11 @@ npx nuxt-backend upgrade                 # files, dev data
 npx nuxt-backend upgrade --prod --yes    # production's data
 ```
 
-`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `pools`, `erasures`). A real `upgrade` prints the same `data`, with what it did. `--diff [name]` only prints the upstream changes to each ejected file, or to the one named, as `data.ejected`.
+| Flag | Effect |
+|---|---|
+| `--diff [name]` | Only print the upstream changes to each ejected file, or to the one named, as `data.ejected` |
+
+`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `pools`, `erasures`). A real `upgrade` prints the same `data`, with what it did.
 
 ```json
 {
@@ -219,7 +283,11 @@ npx nuxt-backend upgrade --prod --yes    # production's data
 | `needs-push` | The deployment's backend is older than this version, and still carries them out. |
 | `failed` | The deployment refused, or production could not be read (`reason`). |
 
-**Side effects:** writes project files and the dev deployment; `--prod --yes` writes production. **Exit codes:** `0` moved; `1` a migration or a backfill failed, an account deletion could not be scheduled again, or production was left unmigrated.
+<!-- generated:cli-upgrade (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes project files; writes the dev deployment; --diff: reads only; --prod --yes: writes project files, writes production. **`--json`:** `data` is `{ from, to, scaffold: { written, changes, diffs }, layout: { moved, replaced, kept: [{ file, reads }], delete }, api: { added: [{ name, kind, domain }], removed, changed }, ejected: [{ target, file, from, to, changes }], migrations: { deployment, state, reason, migrations }, pools: { state, pools, failed: [{ component, reason }], reason }, erasures: { state, deletions, due, retries, sweeps, reason } }`: `migrations.state` is `done`, `running`, `pending`, `none`, `skipped`, `needs-push` or `failed`; `pools.state` is `started`, `none`, `pending`, `skipped` or `failed`; `erasures.state` is `rescheduled`, `none`, `pending`, `skipped`, `needs-push` or `failed`, and it counts accounts, never names one; `scaffold.diffs` comes with `--dry-run` only; with `--diff`, `{ ejected: [{ target, file, from, to, changes, diff }] }`. **Exit codes:** `0` done: the scaffold repaired; the data migrated, still migrating, waiting for a push, or skipped with no dev deployment; the workpool backfill started on every pool, or none needs it; the account deletions an earlier release left without a call scheduled again; `1` a data migration or a pool's backfill failed, an account deletion could not be scheduled again, or with `--prod`, production could not be migrated.
+
+<!-- /generated:cli-upgrade -->
 
 ## `env push`
 
@@ -227,13 +295,17 @@ Sync the backend's env from `.env` and `.env.local` onto the deployment. On a de
 
 | Flag | Effect |
 |---|---|
-| `--prod` | Production: no value invented but `BACKEND_ENVIRONMENT`, and missing required env fails |
+| `--prod` | Production, with `--yes`: no value invented but `BACKEND_ENVIRONMENT`, and missing required env fails |
 | `--preview [name]` | The preview deployment of that name, or of the branch the CI build names |
 | `--defaults preview\|dev` | The project's env defaults for new deployments of that type |
 | `--site-url <url>` | The `SITE_URL` to write, replacing the one set |
 | `--force [names]` | Replace values already set: the names given, or every one |
 
-**Side effects:** writes the deployment the flags name. **`data`:** `{ results, missingRequired }`, values never in it.
+<!-- generated:cli-env-push (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes the dev deployment; --prod --yes: writes production; --preview: writes a preview deployment; --defaults: writes project env defaults. **`--json`:** `data` is `{ results: [{ name, action, detail, outcome, error? }], missingRequired }`; values never appear. **Exit codes:** `1` a name could not be set, or a required one has no value.
+
+<!-- /generated:cli-env-push -->
 
 ### Preview deployments
 
@@ -241,7 +313,17 @@ Sync the backend's env from `.env` and `.env.local` onto the deployment. On a de
 
 ## `env rotate`
 
-Rotate a secret, `<name>`, with no sign-out and no refused webhook: the new value goes in beside the old, both are accepted for a window, then the old one is retired. A webhook secret is rotated at the provider too, through the adapter's `rotateSecret` for `BILLING_WEBHOOK_SECRET`. Where a provider makes one only in its dashboard (Stripe, Dodo, Creem), the command changes nothing, reports a `manual` step and exits `3`. `--retire` (`AUTH_SECRET` only) retires the old value now.
+Rotate a secret, `<name>`, with no sign-out and no refused webhook: the new value goes in beside the old, both are accepted for a window, then the old one is retired. A webhook secret is rotated at the provider too, through the adapter's `rotateSecret` for `BILLING_WEBHOOK_SECRET`. Where a provider makes one only in its dashboard (Stripe, Dodo, Creem), the command changes nothing, reports a `manual` step and exits `3`.
+
+| Flag | Effect |
+|---|---|
+| `--retire` | `AUTH_SECRET` only: retire the old value now, after a leak |
+
+<!-- generated:cli-env-rotate (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes the dev deployment; writes provider accounts; --prod --yes: writes production, writes provider accounts. **`--json`:** `data` is `{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`: `outcome` is `done`, `planned`, `skipped` or `manual`, and `state` `rotating`, `rotated` or `unchanged`; values never appear. **Exit codes:** `3` the provider makes a new webhook secret in its dashboard only (Stripe, Dodo, Creem): the `manual` step says how.
+
+<!-- /generated:cli-env-rotate -->
 
 ## `billing sync`
 
@@ -249,14 +331,16 @@ Push `billing.catalog.ts` to the provider, archive what the catalog dropped, and
 
 | Flag | Effect |
 |---|---|
-| `--env <environment>` | The billing environment to write ids for |
-| `--dry-run` | Print the plan and write nothing |
-| `--webhook` | Create or fix the webhook endpoint |
-| `--force` | Update a product the provider changed since |
-| `--adopt` | Take over provider products that match the catalog by name |
-| `--json` | The plan or its result, as `data` |
+| `--env <environment>` | `sandbox` or `production`: the billing environment to sync. Without it, the one the deployment bills in. `--env production` takes `--yes` |
+| `--webhook <url>` | Point the webhook endpoint elsewhere than the deployment's `/billing/events`; `off` leaves it alone |
+| `--force` | Store the endpoint's secret over a `BILLING_WEBHOOK_SECRET` the deployment already holds |
+| `--adopt <key>=<id>` | Take over objects the provider already has, each by its catalog key and id, comma-separated |
 
-**Side effects:** writes provider accounts, project files and the deployment. **Exit codes:** `0` synced, or nothing to do; `1` a product was refused; `4` the provider did not answer.
+<!-- generated:cli-billing-sync (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes provider accounts; writes project files; writes the dev deployment; --env production --yes: writes provider accounts, writes project files, writes production. **`--json`:** `data` is `{ environment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action, secret, note? } }`: `webhook.action` is `created`, `exists`, `updated`, `would-create`, `would-update` or `skipped`, and `webhook.secret` `stored`, `kept`, `not-stored` or `none`, never the value. **Exit codes:** `0` synced, or nothing to do; a webhook endpoint it skipped is reported, not fatal; `1` a product was refused, or the webhook's secret could not be stored; `3` no `BILLING_ACCESS_TOKEN` here; `4` the provider did not answer.
+
+<!-- /generated:cli-billing-sync -->
 
 ## `billing check`
 
@@ -265,25 +349,62 @@ Compare the provider's catalog and webhook with `billing.catalog.ts` and `billin
 | Flag | Effect |
 |---|---|
 | `--prod` | Check production's provider environment, deployment and webhook endpoint |
-| `--json` | The envelope: `data` holds `environment`, `findings`, `differences` and `webhook` |
 
 A failing finding is an error under its own id, any difference one `billing-differs` whose `fix` is the `billing sync` to run, and a plan that could not be made one `billing-unplanned`. The developer MCP server's `billing_check` tool answers the same envelope.
+
+<!-- generated:cli-billing-check (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** reads only. **`--json`:** `data` is `{ environment, findings, differences, webhook }`: `findings` are doctor's billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), and `webhook` the endpoint as the sync would leave it. **Exit codes:** `0` the provider matches the catalog, and no billing finding failed; `1` a billing finding failed, the provider differs from the catalog, or the plan could not be made.
+
+<!-- /generated:cli-billing-check -->
 
 ## `billing reset`
 
 Start the dev deployment's billing over after `BILLING_ACCESS_TOKEN` moved to another account: it clears each billing entity's customer, syncs the catalog, and starts the free plan again. Dev only: `--prod` exits `2`.
 
+<!-- generated:cli-billing-reset (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes provider accounts; writes project files; writes the dev deployment. **`--json`:** `data` is `{ sync, cleared: [{ component, table, status, note? }], freePlan: { status, note? } }`: `sync` is the `data` of `billing sync`, a table's `status` is `cleared`, `planned`, `failed` or `skipped`, and the free plan's `queued`, `planned`, `skipped` or `failed`. **Exit codes:** `1` a table could not be cleared, or the free plan could not be queued; `2` `--prod`, a deploy key for any deployment but a dev one, or a deployment that bills in production.
+
+<!-- /generated:cli-billing-reset -->
+
 ## `billing resync`
 
-Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. `--entity <id>[,<id>…]` rebuilds only those. The upgrade to 0.7.0 runs it once.
+Rebuild the billing records from the provider: each billing entity's subscriptions, then the entitlements and credit grants they imply. Run it once after the upgrade to 0.7.0.
+
+| Flag | Effect |
+|---|---|
+| `--entity <ids>` | Only these billing entities, by id, comma-separated, waiting for each |
+
+<!-- generated:cli-billing-resync (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes the dev deployment; --prod --yes: writes production. **`--json`:** `data` is `{ status, queued, more, entities: [{ id, outcome }] }`: `status` is `queued` (every billing entity, the first page counted in `queued`, with `more` after it), `synced` (each one `--entity` names) or `planned`, and an entity's `outcome` `synced`, `gone`, `failed` or `planned`; the deployment logs each entity a sweep gives up on (`billing.resync_failed`) and the tally at the end (`billing.resync_done`). **Exit codes:** `0` the entitlements are read again: queued on the deployment, or done for each entity `--entity` names; `4` the deployment did not answer, or the provider kept refusing an entity `--entity` names.
+
+<!-- /generated:cli-billing-resync -->
 
 ## `email sync`
 
-Create the email topics and the webhook at the email provider, from the code. `--webhook <url>` points the webhook elsewhere.
+Create the email topics and the webhook at the email provider, from the code.
+
+| Flag | Effect |
+|---|---|
+| `--webhook <url>` | Point the webhook elsewhere than the deployment's `/email/events`; `off` leaves it alone |
+
+<!-- generated:cli-email-sync (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes provider accounts; writes the dev deployment; --prod --yes: writes provider accounts, writes production. **`--json`:** `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`: `webhook.secret` is `stored`, `not-stored` or `none`, never the value, and `inbound` the support inbox, or `null`. **Exit codes:** `3` `EMAIL_API_KEY` is not set on the deployment, or may only send.
+
+<!-- /generated:cli-email-sync -->
 
 ## `email inbox`
 
-Print the newest messages the dev deployment sent to `<address>`, such as a sign-in code. It reads only, and refuses production and preview deployments. **`data`:** `{ address, messages, code }`.
+Print the newest messages the dev deployment sent to `<address>`, such as a sign-in code. It refuses production and preview deployments.
+
+<!-- generated:cli-email-inbox (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** reads only. **`--json`:** `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed. **Exit codes:** `0` the inbox was read; it may be empty (`code` null); `2` `--prod`, a deployment that is not a dev one, or an address with no dev inbox.
+
+<!-- /generated:cli-email-inbox -->
 
 ## `inbox`
 
@@ -291,19 +412,60 @@ Print the newest messages the dev deployment sent to `<address>`, such as a sign
 
 ## `access admit`
 
-Let addresses sign up while the app is closed: an invitation for each `<email>`, as the administrator's Access tab gives one, and no email sent. `--label` names them on the tab, and `--days` sets how long they admit (30 by default).
+Let addresses sign up while the app is closed: an invitation for each `<email>`, as the administrator's Access tab gives one, and no email sent.
+
+| Flag | Effect |
+|---|---|
+| `--label <text>` | What the tab lists them under |
+| `--days <n>` | How long they admit: 30 by default, 365 at most |
+
+<!-- generated:cli-access-admit (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes the dev deployment; --prod --yes: writes production. **`--json`:** `data` is `{ admitted, skipped: [{ email, reason }], expiresAt }`: `reason` is `malformed`, `reserved` or `account`, and `expiresAt` epoch ms. **Exit codes:** `0` each address holds an invitation, or was skipped with its reason.
+
+<!-- /generated:cli-access-admit -->
 
 ## `eject`
 
-Copy a part into the app to own it, stamped with its version: a component, `page:<key>` or `email:<name>` ([Eject a part, page or email](/docs/build/ui/customize/eject)). `eject api` rewrites the re-export in `backend.ts` into the explicit function list, so an upgrade adds none to your API until you add its name. `--list` prints every target, and `--force` overwrites a file in the way.
+Copy a part into the app to own it, stamped with its version: a component, `page:<key>` or `email:<name>` ([Eject a part, page or email](/docs/build/ui/customize/eject)). `eject api` rewrites the re-export in `backend.ts` into the explicit function list, so an upgrade adds none to your API until you add its name.
+
+| Flag | Effect |
+|---|---|
+| `--list` | Print every target, and change nothing |
+| `--force` | Overwrite a file in the way |
+
+<!-- generated:cli-eject (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes project files; --list: reads only. **`--json`:** `data` is `{ target, version, written, todo? }`: each file it wrote, with the version stamped in it; with `--list`, `[{ target, kind, ejected }]`. **Exit codes:** `0` the source was copied; `2` no target, an unknown one, a file is in the way and `--force` was not given, or no page file gives the path nuxt.config sets.
+
+<!-- /generated:cli-eject -->
 
 ## `analyze`
 
-Measure the Convex bundle and the Nuxt client and server bundles, with the share the package and your code take in each. `--only <convex|nuxt>` measures one half, and `--max-convex`, `--max-client` and `--max-server` exit `1` above a size. It reads only.
+Measure the Convex bundle and the Nuxt client and server bundles, with the share the package and your code take in each.
+
+| Flag | Effect |
+|---|---|
+| `--only <half>` | Measure one half: `convex`, which takes seconds, or `nuxt` |
+| `--max-convex <size>` | Exit `1` when the Convex bundle is larger (`8MB`, `500kB`) |
+| `--max-client <size>` | The same for the Nuxt client bundle |
+| `--max-server <size>` | The same for the Nuxt server bundle |
+
+<!-- generated:cli-analyze (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** reads only. **`--json`:** `data` is `{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`: `id` is `convex`, `client` or `server`, and `bytes` is the code without source maps. **Exit codes:** `0` measured, and within every budget given; `1` a bundle is over its budget, `backend/_generated/` is missing, or a build failed.
+
+<!-- /generated:cli-analyze -->
 
 ## `open`
 
-Open a dashboard in the browser: `convex` (the default), `vercel`, `billing` or `email`. `billing` and `email` open the app's provider, on its sandbox; `--prod` opens production's side. Where it would not prompt, or with `--json`, it only prints the URL. It is the `fix` of most errors that exit `3`. **`data`:** `{ target, url, opened }`.
+Open a dashboard in the browser: `convex` (the default), `vercel`, `billing` or `email`. `billing` and `email` open the app's provider, on its sandbox; `--prod` opens production's side. Where it would not prompt, or with `--json`, it only prints the URL. It is the `fix` of most errors that exit `3`.
+
+<!-- generated:cli-open (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** reads only. **`--json`:** `data` is `{ target, url, opened }`: `opened` is false wherever nobody is at a terminal, and under `--json`, where the URL is only printed. **Exit codes:** `3` no Vercel project is linked, or the Convex CLI asks for a login.
+
+<!-- /generated:cli-open -->
 
 ## `mcp`
 
@@ -313,6 +475,12 @@ Run the developer MCP server over stdio: a few tools over `doctor`'s engine, eac
 - **Write:** `fix` (`doctor --fix`), `upgrade` and `env_push`. Each takes `dry_run`, true by default, and writes only with `dry_run: false` and `confirm: true`.
 
 Every tool carries the protocol's read-only and destructive annotations. `--prod` reads production, and lists no tool that writes.
+
+<!-- generated:cli-mcp (pnpm docs:lookups, from src/cli/contract.ts) -->
+
+**Side effects:** writes the dev deployment; writes project files; writes provider accounts; --prod: reads only. **Exit codes:** `0` the client closed the connection; `1` @modelcontextprotocol/sdk is not installed; `2` no such project directory, or with `--prod` a deploy key of another deployment.
+
+<!-- /generated:cli-mcp -->
 
 ## Not here
 
