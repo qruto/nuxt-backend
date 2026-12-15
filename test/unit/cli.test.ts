@@ -19,9 +19,8 @@ vi.mock('../../src/cli/billing/provider', async (importOriginal) => {
 let rootDir: string
 
 beforeEach(() => {
-  // A deploy key exported in the shell running the suite would point the
-  // Convex CLI at that real deployment. These tests assume no deployment is
-  // reachable, so none may be selected.
+  // A deploy key exported in the shell running the suite would have `doctor`
+  // refuse or check that deployment. These tests assume none is selected.
   vi.stubEnv('CONVEX_DEPLOY_KEY', undefined)
   vi.stubEnv('CONVEX_DEPLOYMENT_TOKEN', undefined)
   // The pnpm a pnpm project installs with decides whether init writes a
@@ -567,8 +566,9 @@ describe('init', () => {
 })
 
 describe('doctor', () => {
-  // The temp dir has no `convex` installed, so the deployment probes resolve
-  // to "unreachable" at once — nothing is fetched from the registry.
+  // The temp dir has no `convex` installed, and no unit test falls back to this
+  // repository's (test/setup/convex-cli.ts), so the deployment probes resolve
+  // to "unreachable" at once.
   it('reports findings as json and flags missing codegen', async () => {
     await run(['doctor', '--json'])
 

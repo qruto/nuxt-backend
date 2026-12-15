@@ -165,8 +165,7 @@ describe('doctor --prod on an adapter provider', () => {
     posture: Promise.resolve({ environment: 'production', siteOrigin: 'unset', email: 'unset', billingProvider } as never),
   })
 
-  // About 2 s alone; a full run's load has taken it past the default 5 s.
-  it('takes the provider production names, not the local one', { timeout: 20_000 }, async () => {
+  it('takes the provider production names, not the local one', async () => {
     const root = app({ production: { studio: 'price_live' } })
     const ids = (await run(root, 'stripe')).filter(entry => entry.id === 'billing-adapter-ids')
     expect(ids).toEqual([expect.objectContaining({ status: 'fail' })])

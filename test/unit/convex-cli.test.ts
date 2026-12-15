@@ -162,6 +162,7 @@ describe('runConvex', () => {
 
   it('names only the subcommand: env set, never the name or the value after it', async () => {
     const { runConvex } = await import('#hub/convex-cli')
+    installFakeConvex()
     // A working directory that is gone: the spawn itself fails, and Node's
     // spawn error carries every argument (`spawnargs`).
     const failure = runConvex(join(rootDir, 'gone'), ['env', 'set', '--prod', 'EMAIL_API_KEY', 're_value_in_argv'])
@@ -171,8 +172,19 @@ describe('runConvex', () => {
 
   it('names a project default\'s set as env default set, never its type or name', async () => {
     const { runConvex } = await import('#hub/convex-cli')
+    installFakeConvex()
     const failure = runConvex(join(rootDir, 'gone'), ['env', 'default', 'set', '--type', 'preview', 'AUTH_SECRET'])
     await expect(failure).rejects.toMatchObject({ message: 'convex env default set could not start (ENOENT)' })
+  })
+})
+
+// test/setup/convex-cli.ts: without it, `doctor` in a temp dir started this
+// repository's own CLI, on whatever deployment the shell names.
+describe('the unit tests\' guard', () => {
+  it('refuses to run this package\'s real convex for a directory that has none', async () => {
+    const { runConvex, spawnConvex } = await import('#hub/convex-cli')
+    await expect(runConvex(rootDir, ['env', 'list'])).rejects.toThrow('ran the real Convex CLI')
+    await expect(spawnConvex(rootDir, ['dev'])).rejects.toThrow('ran the real Convex CLI')
   })
 })
 

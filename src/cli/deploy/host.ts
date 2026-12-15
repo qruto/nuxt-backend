@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { endWithProcess } from '../../child-processes'
 
 // The app's host, as `nuxt-backend deploy` writes it: on Vercel, the linked
 // project's production env through the Vercel CLI and the developer's own
@@ -68,7 +69,7 @@ function runVercel(rootDir: string, args: string[], input?: string): Promise<str
   const windows = process.platform === 'win32'
   return new Promise((resolve, reject) => {
     // fallow-ignore-next-line security-sink -- the developer's own Vercel CLI, run with fixed subcommands and env names; a value travels on stdin, never as an argument; verified 2026-10-27
-    const child = spawn(windows ? 'vercel.cmd' : 'vercel', args, { cwd: rootDir, stdio: 'pipe', shell: windows, windowsHide: true })
+    const child = endWithProcess(spawn(windows ? 'vercel.cmd' : 'vercel', args, { cwd: rootDir, stdio: 'pipe', shell: windows, windowsHide: true }))
     let output = ''
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       output += chunk
