@@ -136,6 +136,31 @@ export interface MockBackend {
   signIn: (fields?: Partial<BackendMockUser>) => BackendMockUser
   /** Sign out. */
   signOut: () => void
+  /**
+   * Forget every mock: this one, any made after it, and the session the auth
+   * layer cached. The next read answers from a fresh signed-out mock until a
+   * test makes its own. `afterEach(() => mockBackend().reset())` does it
+   * after each test of a file, whichever mock the test made.
+   */
+  reset: () => void
+  /**
+   * The mock's client and auth state under the base module's keys and its
+   * function tree under this package's, for a plain `mount()`:
+   * `mountSuspended` copies them from the Nuxt app, where each new mock is
+   * provided, but `mount()` starts an app of its own. Pass them as
+   * `global.provide`. They read the newest mock. Throws when
+   * `backendVitest()` is not in the Vitest project.
+   *
+   * @example
+   * ```ts
+   * import { mount } from '@vue/test-utils'
+   * import { mockBackend } from 'nuxt-backend/test-utils'
+   *
+   * const backend = mockBackend({ user: { name: 'Ada' } })
+   * const page = mount(Dashboard, { global: { provide: backend.provides() } })
+   * ```
+   */
+  provides: () => Record<symbol, unknown>
 }
 
 /** The account a sign-in falls back to. */
@@ -223,6 +248,8 @@ function buildMock(init: MockBackendOptions): MockBackend {
     signOut: () => {
       state.user = null
     },
+    reset,
+    provides,
   }
   internals.set(mock, own)
   return mock
@@ -274,36 +301,17 @@ export function mockBackend(init: MockBackendOptions = {}): MockBackend {
   return mock
 }
 
-/**
- * Forget every mock: the active one, the signed-out fallback and the
- * session token the auth layer cached. The next read answers from a fresh
- * signed-out mock until a test makes its own.
- */
-export function resetBackendMock(): void {
+/** {@link MockBackend.reset}: the active mock, the signed-out fallback and the session token the auth layer cached. */
+function reset(): void {
   registry.active.value = undefined
   registry.fallback = undefined
   for (const hook of registry.reset) hook()
 }
 
-/**
- * The mock's client and auth state under the base module's keys and its
- * function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the
- * Nuxt app, where each new mock is provided, but `mount()` starts an app of
- * its own. Pass them as `global.provide`. Throws when {@link backendVitest} is not in
- * the Vitest project.
- *
- * @example
- * ```ts
- * import { mount } from '@vue/test-utils'
- * import { backendMockProvides, mockBackend } from 'nuxt-backend/test-utils'
- *
- * mockBackend({ user: { name: 'Ada' } })
- * const page = mount(Dashboard, { global: { provide: backendMockProvides() } })
- * ```
- */
-export function backendMockProvides(): Record<symbol, unknown> {
+/** {@link MockBackend.provides}. */
+function provides(): Record<symbol, unknown> {
   if (!registry.provides) {
-    throw new Error('[nuxt-backend/test-utils] backendMockProvides() needs backendVitest() in the Vitest project, and a test that imports a component or composable of the package or the base module.')
+    throw new Error('[nuxt-backend/test-utils] provides() of the mock needs backendVitest() in the Vitest project, and a test that imports a component or composable of the package or the base module.')
   }
   return registry.provides()
 }

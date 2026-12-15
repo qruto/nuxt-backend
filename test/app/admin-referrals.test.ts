@@ -4,7 +4,7 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { AdminReferrals, ReferralConsoleRow } from '#hub/referrals'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { useAdminReferrals } from '../../src/runtime/billing/composables/use-admin-referrals'
 import { registerComponents } from '../helpers/register-components'
 
@@ -17,7 +17,7 @@ const { default: AdminReferrals } = await import('../../src/runtime/auth/compone
 // referrer's history, read with the console when they are picked.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const AT = Date.parse('2026-10-01T10:00:00.000Z')
 const CONSOLE = 'backend:getAdminReferrals'

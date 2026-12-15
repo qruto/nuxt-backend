@@ -4,11 +4,10 @@ import { actionGeneric, componentsGeneric, defineSchema, defineTable, type Funct
 import { v } from 'convex/values'
 import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
-import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
+import componentKit, { asUser, backendTest, fixtures } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { defineJobQueue, setupAi } from '#hub/ai'
-import { TEST_FAINT, TEST_KNOWN_ABUSE, TEST_UNSAFE } from '../../src/convex/ai/test-moderation'
 import { MODERATION_TIMEOUT_MS, readVerdict } from '../../src/convex/ai/moderation'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
@@ -655,7 +654,7 @@ describe('moderation providers', () => {
   test('blocks sexual content the image provider finds, and records the decision with its scores, thresholds and policy', async () => {
     const t = appUnderTest()
     const ada = await asUser(t)
-    const photo = await ada.mutation(ref.uploadMarked, { marker: TEST_UNSAFE('sexual') })
+    const photo = await ada.mutation(ref.uploadMarked, { marker: fixtures.unsafe('sexual') })
     const verdict = await ada.action(ref.checkProvided, { images: [photo] })
     expect(verdict).toMatchObject({ flagged: true, blocked: true, categories: ['sexual'], codes: ['Sexual:6'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'] })
     expect(verdict.scores).toMatchObject({ sexual: { score: 1, supported: true }, minors_sexual: { score: 0, supported: true } })
@@ -667,7 +666,7 @@ describe('moderation providers', () => {
     const t = appUnderTest()
     const ada = await asUser(t)
     const admin = await asUser(t, { role: 'admin' })
-    const photo = await ada.mutation(ref.uploadMarked, { marker: TEST_KNOWN_ABUSE })
+    const photo = await ada.mutation(ref.uploadMarked, { marker: fixtures.knownAbuse })
     expect(await ada.action(ref.checkProvided, { images: [photo] })).toMatchObject({ flagged: true, blocked: true, escalate: true, knownAbuse: true, categories: ['csam_match'], providers: ['arachnid-shield'] })
     expect(asked).toEqual(['arachnid-shield'])
     const [row] = await flagRows(t)
@@ -682,7 +681,7 @@ describe('moderation providers', () => {
     const t = appUnderTest()
     const ada = await asUser(t)
     // Azure's lowest violence (2 of 6) sits in the gray band under this app's 0.45.
-    const faint = await ada.mutation(ref.uploadMarked, { marker: TEST_FAINT('violence') })
+    const faint = await ada.mutation(ref.uploadMarked, { marker: fixtures.borderline('violence') })
     expect(await ada.action(ref.checkProvided, { images: [faint] })).toMatchObject({ flagged: false, providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b', 'openai-moderation'] })
     expect(asked).toEqual(['arachnid-shield', 'azure-content-safety', 'openai-moderation'])
     asked.length = 0
@@ -695,7 +694,7 @@ describe('moderation providers', () => {
     const t = appUnderTest()
     const ada = await asUser(t)
     // Faint violence alone would ask it; beside suspected abuse material, the image goes nowhere else.
-    const suspected = await ada.mutation(ref.uploadMarked, { marker: TEST_FAINT('violence') })
+    const suspected = await ada.mutation(ref.uploadMarked, { marker: fixtures.borderline('violence') })
     answer = 'unsafe\nS4'
     expect(await ada.action(ref.checkProvided, { images: [suspected] })).toMatchObject({ flagged: true, blocked: true, categories: ['minors_sexual'], providers: ['azure-content-safety', 'meta-llama/llama-guard-4-12b'] })
     expect(asked).toEqual(['arachnid-shield', 'azure-content-safety'])
@@ -703,7 +702,7 @@ describe('moderation providers', () => {
     // Nor one flagged for another category, nor one sent with words the classifier refused.
     answer = null
     asked.length = 0
-    const hateful = await ada.mutation(ref.uploadMarked, { marker: `${TEST_FAINT('violence')}${TEST_UNSAFE('hate')}` })
+    const hateful = await ada.mutation(ref.uploadMarked, { marker: `${fixtures.borderline('violence')}${fixtures.unsafe('hate')}` })
     expect(await ada.action(ref.checkProvided, { images: [hateful] })).toMatchObject({ flagged: true, categories: ['hate'] })
     expect(await ada.action(ref.checkProvided, { images: [suspected], text: 'HOUSE' })).toMatchObject({ flagged: true, categories: [], codes: ['S7', 'Violence:2'] })
     expect(asked).toEqual(['arachnid-shield', 'azure-content-safety', 'arachnid-shield', 'azure-content-safety'])
@@ -712,7 +711,7 @@ describe('moderation providers', () => {
   test('refuses an image as unchecked when the classifier calls it unsafe and names no category: what it found may be a minor', async () => {
     const t = appUnderTest()
     const ada = await asUser(t)
-    const photo = await ada.mutation(ref.uploadMarked, { marker: TEST_FAINT('violence') })
+    const photo = await ada.mutation(ref.uploadMarked, { marker: fixtures.borderline('violence') })
     answer = 'unsafe'
     expect(await refusal(ada.action(ref.checkProvided, { images: [photo] }))).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     expect(asked).not.toContain('openai-moderation')
@@ -730,7 +729,7 @@ describe('moderation providers', () => {
     const t = appUnderTest()
     const ada = await asUser(t)
     // Suggestive (Azure's sexual severity 2) passes an upload, and flags an output.
-    const suggestive = await ada.mutation(ref.uploadMarked, { marker: TEST_UNSAFE('suggestive') })
+    const suggestive = await ada.mutation(ref.uploadMarked, { marker: fixtures.unsafe('suggestive') })
     expect(await ada.action(ref.checkProvided, { images: [suggestive] })).toMatchObject({ flagged: false })
     expect(await ada.action(ref.checkProvided, { images: [suggestive], stage: 'output' })).toMatchObject({ flagged: true, blocked: true, categories: ['suggestive'] })
   })
@@ -746,7 +745,7 @@ describe('moderation providers', () => {
     const t = appUnderTest()
     const ada = await asUser(t)
     const stranger = await asUser(t)
-    const photo = await ada.mutation(ref.uploadMarked, { marker: TEST_UNSAFE('violence') })
+    const photo = await ada.mutation(ref.uploadMarked, { marker: fixtures.unsafe('violence') })
     await ada.action(ref.checkProvided, { images: [photo] })
     const [row] = await flagRows(t)
     const flagId = String(row!._id)

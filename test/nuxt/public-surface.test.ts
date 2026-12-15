@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 import { BACKEND_APP_CONFIG_KEYS } from '../../src/runtime/config'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
-import { aheadOfCode, contentFile, readModuleSources } from '../docs/helpers'
+import { aheadOfCode, contentFile, readModuleSources, withoutOldNames } from '../docs/helpers'
 
 /** A path relative to `from`, `/`-separated on every platform, as the assertions and messages name it. */
 const relative = (from: string, to: string): string => nativeRelative(from, to).split(sep).join('/')
@@ -468,10 +468,9 @@ function typeNames(file: string): string[] {
   return [...new Set(reachableExports(file).map(candidate => candidate.name))].filter(name => !values.has(name)).sort()
 }
 
-/** The surface 0.7.0 was approved with, per import path, and where the code is not there yet. */
+/** The surface 0.7.0 was approved with, per import path. */
 interface Approved { values: string[], types: string[], summary?: string }
 const APPROVED = (JSON.parse(read('test/fixtures/upgrade/0.7.0/surface.next.json')) as { entrypoints: Record<string, Approved> }).entrypoints
-const { $comment: _, ...AHEAD } = JSON.parse(read('test/fixtures/upgrade/0.7.0/ahead.json')) as Record<string, { extra: string[], missing: string[] }>
 
 describe('the approved surface', () => {
   const specifier = (key: string) => (key === '.' ? packageJson.name : `${packageJson.name}/${key.slice(2)}`)
@@ -480,18 +479,16 @@ describe('the approved surface', () => {
 
   it('covers every entry', () => {
     expect(entries.map(([key]) => specifier(key)).filter(path => !APPROVED[path])).toEqual([])
-    expect(Object.keys(AHEAD).filter(path => !APPROVED[path])).toEqual([])
+    expect(Object.keys(APPROVED).filter(path => path !== `${packageJson.name}/api` && !entries.some(([key]) => specifier(key) === path))).toEqual([])
   })
 
-  it.each(entries)('%s exports what was approved, but for the names ahead.json lists', (key, { exports: values = [], types = [] }) => {
+  it.each(entries)('%s exports what was approved, name for name', (key, { exports: values = [], types = [] }) => {
     const path = specifier(key)
     const approved = APPROVED[path]!
-    const { extra, missing } = AHEAD[path] ?? { extra: [], missing: [] }
     const live = [...values, ...types]
     const promised = [...approved.values, ...approved.types]
-    // Both ways: a name in neither list fails, and so does a settled one still listed.
-    expect(live.filter(name => !promised.includes(name)).sort(), 'exported, never approved').toEqual([...extra].sort())
-    expect(promised.filter(name => !live.includes(name)).sort(), 'approved, not exported').toEqual([...missing].sort())
+    expect(live.filter(name => !promised.includes(name)).sort(), 'exported, never approved').toEqual([])
+    expect(promised.filter(name => !live.includes(name)).sort(), 'approved, not exported').toEqual([])
     expect(values.filter(name => approved.types.includes(name)), 'a value where a type was approved').toEqual([])
     expect(types.filter(name => approved.values.includes(name)), 'a type where a value was approved').toEqual([])
   })
@@ -597,7 +594,7 @@ const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
 const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'fixtures', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONSENT', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
 
 /**
  * Experimental modules behind a stable import path, tagged on the module:
@@ -715,7 +712,8 @@ describe('the surface as documented', () => {
   it('names only published subpaths in README.md and the docs', () => {
     const docs = walk(join(root, 'website/content'), '.md')
     // The Upgrade page and the changelog may name removed subpaths on purpose, and
-    // a planned or changing page one its unit has not published yet.
+    // a planned or changing page one its unit has not published yet. Elsewhere
+    // the first column of a "0.6 | 0.7" table may.
     const record = ['/docs/07.operate/9.releases/3.upgrade.md', '/docs/07.operate/9.releases/1.changelog.md']
     const files = [join(root, 'README.md'), ...docs.filter(file => !file.startsWith(GENERATED_REFERENCE) && !record.some(page => file.split(sep).join('/').endsWith(page)) && !aheadOfCode(file))]
     // The generated reference is TypeDoc's output, not prose written by hand —
@@ -726,7 +724,7 @@ describe('the surface as documented', () => {
     const unpublished: string[] = []
     let mentions = 0
     for (const file of files) {
-      for (const [, raw] of readFileSync(file, 'utf8').matchAll(/['"`]nuxt-backend\/([^'"`\s]+)['"`]/g)) {
+      for (const [, raw] of withoutOldNames(readFileSync(file, 'utf8')).matchAll(/['"`]nuxt-backend\/([^'"`\s]+)['"`]/g)) {
         // A placeholder (`nuxt-backend/<subpath>`) names no subpath.
         if (raw!.includes('<')) continue
         for (const subpath of expandSubpath(raw!)) {

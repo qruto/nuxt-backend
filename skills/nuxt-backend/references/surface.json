@@ -555,18 +555,12 @@
     },
     "nuxt-backend/test": {
       "values": [
-        "TEST_FAINT",
-        "TEST_KNOWN_ABUSE",
-        "TEST_PNG",
-        "TEST_STORAGE_URL",
-        "TEST_UNSAFE",
-        "TEST_UNSAFE_CODE",
         "asUser",
         "backendTest",
         "default",
         "drain",
         "fileExists",
-        "register",
+        "fixtures",
         "seedBilling",
         "seedCredits",
         "seedWorkspace",
@@ -588,11 +582,9 @@
     },
     "nuxt-backend/test-utils": {
       "values": [
-        "backendMockProvides",
         "backendVitest",
         "mockBackend",
         "renderEmail",
-        "resetBackendMock",
         "unawaited"
       ],
       "types": [

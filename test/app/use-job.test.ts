@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { useJob } from '../../src/runtime/ai/composables/use-job'
 
 // useJob over the backend mock: a queued job's place in line, a running
@@ -10,7 +10,7 @@ import { useJob } from '../../src/runtime/ai/composables/use-job'
 // `jobs:cancelJob`.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 function inSetup<T>(composable: () => T): T {
   let result!: T

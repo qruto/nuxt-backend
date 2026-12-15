@@ -6,7 +6,7 @@ import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { Plan, Pricing, Subscription } from '#hub/billing-records'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { PLAN_STATES, useWorkspaceBilling, type UseWorkspaceBillingReturn } from '../../src/runtime/billing/components/workspace-billing'
 import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { finishingCheckout } from '../../src/runtime/billing/utils/checkout-return'
@@ -25,7 +25,7 @@ beforeEach(() => {
   useState('backend:pricing:currency').value = null
 })
 afterEach(() => {
-  resetBackendMock()
+  mockBackend().reset()
   finishingCheckout.value = false
 })
 

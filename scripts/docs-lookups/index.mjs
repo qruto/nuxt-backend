@@ -13,19 +13,19 @@ import { cheatSheet } from './cheat-sheet.mjs'
 import { commandPaths, contractLine, contractRegion, diagnostics, findingIdsSource, reportSchema } from './cli.mjs'
 import { contractTable, FAMILY_PAGES, familiesTable, familySections, familyTable, tokensTable } from './components.mjs'
 import { DOCS_MCP_LOOKUPS_FILE, DOCS_MCP_PAGE_FILE, docsMcpLookups, docsMcpToolsTable } from './docs-mcp.mjs'
-import { agentSkillsTable, appConfigTable, catalogIds, catalogTypes, envExample, envTable, labelGroups, projectFilesTable, projectTree } from './configuration.mjs'
+import { agentSkillsTable, appConfigTable, catalogIds, catalogTypes, envExample, envTable, labelGroups, projectFilesTable } from './configuration.mjs'
 import { errorCodes } from './errors.mjs'
 import { FEATURE_MAP_FILE, featureMap } from './feature-map.mjs'
 import { HOME_FACTS_FILE, HOME_PAGE_FILE, homeFacts, homeWiring, WIRING_FILE } from './home.mjs'
 import { hooksSections } from './hooks.mjs'
 import { capabilitiesPage } from './capabilities.mjs'
-import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable, importTree } from './nuxt.mjs'
+import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable } from './nuxt.mjs'
 import { writeRegion } from './regions.mjs'
 import { RENAME_REGIONS, renamesTable, UPGRADE_PAGE_FILE } from './renames.mjs'
 import { sectionsOf } from './sections.mjs'
 import { sensitiveActionsTable } from './sensitive-actions.mjs'
 import { root } from './source.mjs'
-import { invariantsTable, surfaceNextTable } from './spec.mjs'
+import { invariantsTable } from './spec.mjs'
 import { isAheadOfCode } from '../../website/shared/planned.ts'
 import { frontmatter } from '../lib/frontmatter.mjs'
 import { whatYouGet } from './what-you-get.mjs'
@@ -53,8 +53,7 @@ const ALL = [
   { file: `${CONFIGURATION}/3.environment-variables.md`, region: 'env-example', source: 'src/convex/core/capabilities/env-example.ts', render: envExample },
   { file: `${CONFIGURATION}/4.app-config.md`, region: 'app-config', source: 'src/runtime/config.ts', render: appConfigTable },
   { file: `${CONFIGURATION}/5.labels.md`, region: 'labels', source: 'src/convex/labels/index.ts', render: labelGroups },
-  { file: `${CONFIGURATION}/6.project-files.md`, region: 'project-tree', source: 'src/templates.ts', render: projectTree },
-  { file: `${CONFIGURATION}/6.project-files.md`, region: 'project-files', source: 'src/templates.ts and src/contract.ts', render: projectFilesTable },
+  { file: `${CONFIGURATION}/6.project-files.md`, region: 'project-files', source: 'src/templates.ts and src/managed-files.ts', render: projectFilesTable },
   { file: `${CONFIGURATION}/7.catalogs.md`, region: 'catalog-types', source: 'src/convex/billing/catalog.ts', render: catalogTypes },
   { file: `${CONFIGURATION}/7.catalogs.md`, region: 'catalog-ids', source: 'src/convex/billing/types/records.ts', render: catalogIds },
   // Start
@@ -62,9 +61,7 @@ const ALL = [
   // The package and the Nuxt app
   { file: `${REFERENCE}/01.capabilities.md`, region: 'capabilities', source: 'src/convex/core/capabilities/registry.ts', render: capabilitiesPage },
   { file: `${REFERENCE}/02.cheat-sheet.md`, region: 'cheat-sheet', source: 'the registries', render: cheatSheet },
-  { file: `${REFERENCE}/04.entrypoints.md`, region: 'import-tree', source: 'package.json and src/nuxt/registry/', render: importTree },
   { file: `${REFERENCE}/04.entrypoints.md`, region: 'entrypoints', source: 'package.json', render: entrypointsTable },
-  { file: `${REFERENCE}/04.entrypoints.md`, region: 'entrypoints-next', source: 'test/fixtures/upgrade/0.7.0/surface.next.json', render: surfaceNextTable, next: true },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'composables', source: 'src/nuxt/registry/', render: composablesTable },
   { file: `${REFERENCE}/06.nuxt/1.composables.md`, region: 'base-composables', source: 'nuxt-convex-module', render: baseComposablesList },
   { file: `${REFERENCE}/06.nuxt/2.conventions.md`, region: 'conventions', source: 'the composables\' return types', render: conventionsTable },

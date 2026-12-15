@@ -120,6 +120,17 @@ describe('useInstallPrompt', () => {
     expect(event.prompt).not.toHaveBeenCalled()
   })
 
+  it('says whether the browser has an install dialog at all, apart from whether it offers it now', async () => {
+    // happy-dom has the handler property, as Chromium does. Firefox and Safari have none.
+    const real = window
+    vi.stubGlobal('window', new Proxy(real, { has: (target, key) => key !== 'onbeforeinstallprompt' && Reflect.has(target, key) }))
+    expect((await mounted()).isSupported.value).toBe(false)
+    vi.stubGlobal('window', real)
+    const install = await mounted()
+    expect(install.isSupported.value).toBe(true)
+    expect(install.canInstall.value).toBe(false)
+  })
+
   it('offers nothing where the browser hands no dialog over', async () => {
     const install = await mounted()
     expect(install.canInstall.value).toBe(false)

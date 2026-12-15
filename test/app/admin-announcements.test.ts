@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { AnnouncementRow, AdminAnnouncements } from '../../src/convex/email/announcements/index'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminAnnouncements')
@@ -15,7 +15,7 @@ const { default: AdminAnnouncements } = await import('../../src/runtime/auth/com
 // backend/email.ts, one at a time, a destructive one after a confirmation.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR

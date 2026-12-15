@@ -5,7 +5,7 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { clearNuxtData, useState } from '#app'
 import type { Plan, Pricing, Subscription } from '#hub/billing-records'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { useBilling, type UseBillingReturn } from '../../src/runtime/billing/composables/use-billing'
 import { stubNewTab } from '../helpers/new-tab'
 import { registerComponents } from '../helpers/register-components'
@@ -27,7 +27,7 @@ enableAutoUnmount(afterEach)
 // A checkout opens in a new tab: a blank one of the test's own, so nothing loads.
 beforeEach(() => void stubNewTab())
 afterEach(() => void vi.restoreAllMocks())
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const PERIOD_END = '2099-03-15T00:00:00.000Z'
 const DAY = 24 * 60 * 60 * 1000

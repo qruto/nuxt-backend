@@ -189,11 +189,11 @@ Allow it only for plans with a `usage` price. Without one the balance goes below
 
 ```ts [test/app/credits.test.ts]
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import CreditsPage from '~/pages/credits.vue'
 
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 test('the page shows what is left', async () => {
   mockBackend({

@@ -982,6 +982,7 @@ export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/reference/configuration/labels#withdrawal',
   '/docs/reference/entrypoints#exports-map',
   '/docs/reference/nuxt/composables#at-a-glance',
+  '/docs/reference/nuxt/conventions#which-state-fields-each-returns',
   '/docs/ship/compliance/privacy#cookies-and-browser-storage',
   '/docs/ship/compliance/privacy#what-holds-nothing-of-a-person',
   '/docs/ship/compliance/privacy#what-the-backend-keeps-of-a-person',

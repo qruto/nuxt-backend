@@ -3,7 +3,7 @@ import { defineComponent, h, nextTick, type ComputedRef } from 'vue'
 import { enableAutoUnmount } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { ConvexError } from 'convex/values'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import type { BackendError } from '../../src/runtime/core/utils/backend-error'
 import { useAdminAccess } from '../../src/runtime/access/composables/use-access'
 import { useAdminWaitlist } from '../../src/runtime/access/composables/use-admin-waitlist'
@@ -19,7 +19,7 @@ import { useWebhookLog } from '../../src/runtime/auth/composables/use-webhook-lo
 // nothing to show, no error to a visitor who is signed out, and not ready.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 /** Run a composable inside a page of the test's Nuxt app. */
 async function inPage<T>(composable: () => T): Promise<T> {

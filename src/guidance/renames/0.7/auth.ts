@@ -142,7 +142,3 @@ export const AUTH_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'export', from: 'WorkspaceMemberEvent', to: 'BackendHooks', change: 'removed', section: NAMES, note: 'what a workspace hook receives: read it from the hook\'s parameters', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bWorkspaceMemberEvent\\b' },
   { release: '0.7.0', kind: 'export', from: 'OnBackendEvent', to: 'BackendHooks', change: 'removed', section: NAMES, note: 'the callback is a hook, a function rather than a reference to an internal action', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bOnBackendEvent\\b' },
 ]
-
-/** The draft of 0.7.0's auth renames, ahead of the code: see {@link DRAFT_RENAMES}. */
-export const AUTH_DRAFT: readonly Rename[] = [
-]

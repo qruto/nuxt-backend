@@ -5,7 +5,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
 import type { ReferralPreview } from '#hub/referrals'
-import { mockBackend, resetBackendMock, type MockBackend, unawaited } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend, unawaited } from 'nuxt-backend/test-utils'
 import type { UseReferralInviteOptions, UseReferralInviteReturn } from '../../src/runtime/billing/composables/use-referral-invite'
 import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { registerComponents } from '../helpers/register-components'
@@ -42,7 +42,7 @@ enableAutoUnmount(afterEach)
 beforeEach(() => {
   Object.assign(route, { path: '/r/ADA123', fullPath: '/r/ADA123', params: { code: 'ADA123' }, query: {} })
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const PREVIEW: ReferralPreview = { inviter: 'Ada', program: { referred: { kind: 'discount', name: '20% off' }, referrer: { kind: 'months', months: 1 }, holdDays: 30, caps: { perReferrer: null, perMonth: null } } }
 

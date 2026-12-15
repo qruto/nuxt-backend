@@ -7,7 +7,7 @@
 import { baseModuleSurface, bindingsOf, entrypoints, typeMembers } from '../lib/surface.mjs'
 import { COMPOSABLE_AREAS, tagOf } from './areas.mjs'
 import { code, codes, link, table } from './markdown.mjs'
-import { apiPageOf, composableApi, pathSlug, registered, registeredComposables, summaryOf, areaTitle, tierOf } from './registry.mjs'
+import { apiPageOf, composableApi, pathSlug, registeredComposables, summaryOf, areaTitle, tierOf } from './registry.mjs'
 import { valueExports } from './source.mjs'
 
 // --- Entrypoints -------------------------------------------------------------
@@ -21,7 +21,7 @@ export const USE_FOR = {
   './server': '`defineBackend`: the whole backend from one call in `backend/backend.ts`, with the error catalog, `verifyHuman`, the error reports and check-ins, the limits and their time units, and the types of the domain objects `backend` holds',
   './api': 'Every packaged function under its one name: `export * from \'nuxt-backend/api\'` in `backend/backend.ts` deploys each as `backend:<name>`',
   './http': 'The router of an app `defineBackend` wires, as its default export: the auth routes, both webhooks, the one-click unsubscribe, `/ai/stream`, the health route and the signed file URLs, where the `routes` key of `defineBackend` puts them',
-  './auth': 'The names of sign-in, the account and the admin console: the options of the `auth`, `account` and `admin` keys, the sensitive-action table, and `APIError` for hooks that refuse',
+  './auth': 'The names of sign-in, the account and the admin console: the options of the `auth`, `account` and `admin` keys, and the sensitive-action table',
   './app': 'For the managed `convex.config.ts`: `env`, the typed deployment env contract it passes to `defineApp`, `forwardEnv`, which hands the component its own, and `stage`, which environment the deployment is',
   './billing': 'The names of billing: the options of the `billing` and `referrals` keys, `defineCatalog` and the catalog\'s types, and what plans, credits, orders, gifts and referrals read as',
   './email': 'The names of email and notifications: the options of the `email` and `notifications` keys, the event catalog and every template the package sends',
@@ -33,7 +33,7 @@ export const USE_FOR = {
   './convex.config': 'The all-in-one `backend` component, which `convex.config.ts` mounts',
   './_generated/component': 'The `ComponentApi` type of the `backend` component (types only)',
   './auth.config': '`defineAuthConfig`: the default export of `auth.config.ts`, from the generated `config`',
-  './test': '`backendTest`, `asUser`, `seedWorkspace`, `upload`, `drain`, `seedBilling`, `seedCredits`, `stubStorage` and `register` for `convex-test`',
+  './test': '`backendTest`, `asUser`, `seedWorkspace`, `upload`, `drain`, `seedBilling`, `seedCredits`, `stubBilling`, `stubStorage` and `fixtures` for `convex-test`',
   './test-utils': '`mockBackend` and `backendVitest`: a fake backend under the composables in component and page tests',
   './eslint': '`backendEslint`: the platform\'s lint rules for the functions directory',
 }
@@ -62,50 +62,9 @@ export function entrypointsTable() {
     entry.api ? link(code(entry.path), entry.api) : code(entry.path),
     entry.runs,
     tierOf(entry.path),
-    codes(entry.values),
+    entry.subpath === './api' ? `every packaged function, ${entry.values.length} in all` : codes(entry.values),
     entry.useFor,
   ]))
-}
-
-/** `name ....... a · b · c`, wrapped under its first value past `width` characters. */
-function treeLine(prefix, name, values, width = 96) {
-  const head = `${prefix}${name} `.padEnd(40, '.')
-  const lines = []
-  let line = `${head} `
-  for (const [index, value] of values.entries()) {
-    const piece = `${index ? ' · ' : ''}${value}`
-    if (line.length + piece.length > width && index > 0) {
-      lines.push(line.trimEnd())
-      line = `${' '.repeat(head.length + 1)}${value}`
-    }
-    else line += piece
-  }
-  lines.push(line.trimEnd())
-  return lines.join('\n')
-}
-
-/** Lines of a tree, each kind's branch drawn, the last one closed. */
-const branches = rows => rows.map(([name, values], index) => treeLine(index === rows.length - 1 ? '└─ ' : '├─ ', name, values))
-
-/**
- * The import tree: every subpath with its value exports, then what the
- * module and the base module auto-import, the injection, and the aliases.
- */
-export function importTree() {
-  const entries = entrypoints().map(entryOf)
-  const { components, aliases, server, middleware, appAliases } = registered()
-  const base = baseModuleSurface()
-  const imports = branches(entries.map(entry => [entry.path, entry.values.length ? entry.values : ['(types)']]))
-  const auto = branches([
-    ['composables', registeredComposables().map(({ name }) => name)],
-    ['base composables', base.composables],
-    ['components', [...components, ...aliases].map(({ name }) => `<${name}>`)],
-    ['base components', base.components.map(name => `<${name}>`)],
-    ['route middleware', middleware],
-    ['injection', ['useNuxtApp().$convex']],
-    ['Nitro', [...server, ...base.server]],
-  ])
-  return `\`\`\`text\nexplicit imports\n${imports.join('\n')}\n\nauto-imports (no import statement)\n${auto.join('\n')}\n\naliases (Vite and Nitro)\n${branches([['functions directory', appAliases]]).join('\n')}\n\`\`\``
 }
 
 // --- Composables -------------------------------------------------------------

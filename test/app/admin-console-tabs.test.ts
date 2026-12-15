@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { useRuntimeConfig } from '#imports'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { ADMIN_TABS } from '../../src/runtime/auth/components/admin/admin-tabs'
 import { registerComponents } from '../helpers/register-components'
 
@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   config().backend = original
-  resetBackendMock()
+  mockBackend().reset()
 })
 
 async function adminConsole(settings: Record<string, unknown> = {}): Promise<VueWrapper> {

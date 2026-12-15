@@ -1,4 +1,4 @@
-import type { Addition, Rename } from '../index'
+import type { Rename } from '../index'
 import { DOCTOR_ABSORBS_STATUS } from './sections'
 
 /** Where a script or a workflow runs the CLI and reads what it prints or exits with. */
@@ -20,12 +20,4 @@ export const CLI_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'cli', from: 'exit code 1', to: 'exit codes 1, 2, 3 and 4', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: '`1` stays a check or a run that failed; a usage error or a refusal is `2`, a step that needs a person `3` (with `errors[].fix`), and a provider or a deployment that did not answer `4`', scope: SCRIPTS },
   { release: '0.7.0', kind: 'cli', from: 'npx nuxt-backend env push --prod', to: 'npx nuxt-backend env push --prod --yes', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: 'every command that writes production needs `--yes`, or exits `2` (only a person at a terminal is asked instead): `env push`, `env rotate`, `email sync`, `billing resync`, `access admit` and `doctor --fix` with `--prod`, and `billing sync --env production`; reading production (`doctor --prod`, `billing check --prod`, any `--dry-run`) needs none', scope: [...SCRIPTS, '*.md'], match: 'nuxt-backend (?:(?:env (?:push|rotate)|email sync|billing resync|access admit|doctor)[^\\n]*--prod\\b|billing sync[^\\n]*--env production)' },
   { release: '0.7.0', kind: 'cli', from: 'renames[].url', to: 'sections[entry.section].url', change: 'reshaped', section: DOCTOR_ABSORBS_STATUS, note: 'in the skills\' `references/renames.json`: an entry\'s `section` is a key of the file\'s `sections`, which has the title and the link; an item of `scope` is a key of its `scopes` or a glob', scope: SCRIPTS, match: 'references/renames\\.json' },
-]
-
-/** The names the draft adds with nothing before them: see {@link DRAFT_ADDITIONS}. */
-export const CLI_ADDED: readonly Addition[] = [
-  { release: '0.7.0', kind: 'cli', name: 'npx nuxt-backend add <capability>', section: DOCTOR_ABSORBS_STATUS, note: 'turns a capability on: its config, env names and files, then `doctor --only <capability>`; every input is a flag' },
-  { release: '0.7.0', kind: 'cli', name: 'npx nuxt-backend billing check', section: DOCTOR_ABSORBS_STATUS, note: 'reads the provider through the provider interface and writes nothing' },
-  { release: '0.7.0', kind: 'cli', name: 'npx nuxt-backend eject api', section: DOCTOR_ABSORBS_STATUS, note: 'rewrites the re-export in `backend.ts` into the explicit function list, so an upgrade adds no function to the app\'s API' },
-  { release: '0.7.0', kind: 'cli', name: 'npx nuxt-backend open [target]', section: DOCTOR_ABSORBS_STATUS, note: 'opens a dashboard (`convex`, `vercel`, `billing` or `email`), or prints its URL where nothing can open' },
 ]

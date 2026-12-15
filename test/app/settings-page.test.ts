@@ -5,7 +5,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData } from '#app'
 import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { billingRead, pricingRead } from '../helpers/billing-reads'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // The namespaces asked for aloud: in development, each one the app lacks warns
@@ -40,7 +40,7 @@ const { default: SettingsPage } = await import('../../src/runtime/pages/settings
 
 enableAutoUnmount(afterEach)
 beforeEach(() => clearNuxtData())
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const NONE = { page: [], isDone: true, continueCursor: '' }
 /** What the server answers only whoever manages the workspace or its billing. */

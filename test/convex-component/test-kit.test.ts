@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import workflow from '@convex-dev/workflow/test'
-import { asUser, backendTest, drain, fileExists, seedBilling, seedCredits, seedWorkspace, stubBilling, stubStorage, TEST_PNG, TEST_STORAGE_URL, TEST_UNSAFE_CODE, upload } from 'nuxt-backend/test'
+import { asUser, backendTest, drain, fileExists, fixtures, seedBilling, seedCredits, seedWorkspace, stubBilling, stubStorage, upload } from 'nuxt-backend/test'
 import { setupAi } from '#hub/ai'
 import { setupStorage } from '#hub/storage'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
@@ -154,8 +154,8 @@ describe('upload, drain and stubStorage', () => {
   test('upload takes bytes, a Blob or text, as the standalone helper too', async () => {
     const t = testApp()
     const ids = [
-      await upload(t, TEST_PNG),
-      await t.upload(new Blob([TEST_PNG], { type: 'image/png' })),
+      await upload(t, fixtures.png),
+      await t.upload(new Blob([fixtures.png], { type: 'image/png' })),
       await t.upload('not a photo', { type: 'text/plain' }),
     ]
     expect(new Set(ids).size).toBe(3)
@@ -163,11 +163,11 @@ describe('upload, drain and stubStorage', () => {
 
   test('upload sends a Node Buffer\'s own bytes, not the pool it is a window on', async () => {
     const t = testApp()
-    const buffer = Buffer.from(btoa(String.fromCharCode(...TEST_PNG)), 'base64')
+    const buffer = Buffer.from(btoa(String.fromCharCode(...fixtures.png)), 'base64')
     expect(buffer.buffer.byteLength).toBeGreaterThan(buffer.byteLength)
     const fileId = await t.upload(buffer)
     const stored = await t.action(components.backend.storage.bytes as unknown as FunctionReference<'action', 'internal'>, { storageId: fileId }) as ArrayBuffer
-    expect(new Uint8Array(stored)).toEqual(TEST_PNG)
+    expect(new Uint8Array(stored)).toEqual(fixtures.png)
   })
 
   test('stubStorage refuses any other request, unless network answers it, and puts fetch back', async () => {
@@ -185,7 +185,7 @@ describe('upload, drain and stubStorage', () => {
   test('stubStorage serves the latest instance\'s files only: a new instance forgets the earlier ones', async () => {
     const restore = stubStorage()
     try {
-      const urlOf = async (bytes: string) => TEST_STORAGE_URL + encodeURIComponent(btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bytes))))))
+      const urlOf = async (bytes: string) => fixtures.storageUrl + encodeURIComponent(btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bytes))))))
       await testApp().upload('first instance')
       expect((await fetch(await urlOf('first instance'))).status).toBe(200)
       await testApp().upload('second instance')
@@ -296,9 +296,9 @@ describe('the safety classifier under test', () => {
   test('answers the codes a marker chooses, in text and in an upload\'s bytes, and S1 for the bare marker', async () => {
     const t = testApp()
     expect(await t.action(classifyRef, { text: 'A fox who wants to fly' })).toEqual([])
-    expect(await t.action(classifyRef, { text: `My address: ${TEST_UNSAFE_CODE('S7')}` })).toEqual(['S7'])
+    expect(await t.action(classifyRef, { text: `My address: ${fixtures.unsafe('S7')}` })).toEqual(['S7'])
     expect(await t.action(classifyRef, { text: '[[unsafe]]' })).toEqual(['S1'])
-    const marked = await t.upload(new Uint8Array([...TEST_PNG, ...new TextEncoder().encode(TEST_UNSAFE_CODE('S12'))]))
+    const marked = await t.upload(new Uint8Array([...fixtures.png, ...new TextEncoder().encode(fixtures.unsafe('S12'))]))
     expect(await t.action(classifyRef, { images: [marked] })).toEqual(['S12'])
     expect(await t.action(classifyRef, { images: [await t.upload()] })).toEqual([])
   })

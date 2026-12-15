@@ -4,7 +4,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#app'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock, unawaited } from 'nuxt-backend/test-utils'
+import { mockBackend, unawaited } from 'nuxt-backend/test-utils'
 import { useAdminAccess, useAccessPhase, useInvite, useMemberTicket } from '../../src/runtime/access/composables/use-access'
 import { forgetInvite, keepInvite, keptInvite } from '../../src/runtime/access/utils/kept-invite'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
@@ -25,7 +25,7 @@ beforeEach(() => {
   serverRequest.current = null
 })
 afterEach(() => {
-  resetBackendMock()
+  mockBackend().reset()
   diagnostics.enabled = false
 })
 

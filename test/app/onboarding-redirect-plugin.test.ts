@@ -3,7 +3,7 @@ import { shallowRef, type ShallowRef } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 
 // The onboarding-redirect plugin file on the test's own Nuxt app, over the
 // backend mock: when it starts the redirect (on the first page that asks for
@@ -71,7 +71,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   config().backend = original
-  resetBackendMock()
+  mockBackend().reset()
 })
 
 describe('the onboarding-redirect plugin', { timeout: 20_000 }, () => {

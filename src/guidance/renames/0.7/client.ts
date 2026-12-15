@@ -1,4 +1,4 @@
-import type { Addition, Rename } from '../index'
+import type { Rename } from '../index'
 import { COMPONENT_EVENTS, COMPOSABLE_SHAPE } from './sections'
 
 /** 0.7.0's renames of the browser: composables, components, pages and the client entry points. */
@@ -108,13 +108,4 @@ export const CLIENT_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'export', from: 'AdminListView', to: 'AdminListContext', change: 'renamed', section: COMPONENT_EVENTS, note: 'what `<AdminUsers>` and `<AdminWorkspaces>` hand their parts', scope: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bAdminListView\\b', auto: true },
   { release: '0.7.0', kind: 'component', from: '<BillingCheckoutLink :product-ids>', to: '<BillingCheckoutLink plan>', change: 'reshaped', section: COMPONENT_EVENTS, note: 'with `interval`, or `pack` for a credit pack: catalog keys, never provider ids', scope: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '<BillingCheckoutLink\\b[^>]*\\bproduct-?[iI]ds\\b' },
   { release: '0.7.0', kind: 'component', from: '<WorkspaceSettings @plan-changed>', to: '<WorkspaceSettings @plan-changed>', change: 'reshaped', section: COMPONENT_EVENTS, note: 'carries the plan\'s key and its interval, not a product id; the slots\' `switchPlan` takes `{ plan, interval }`', scope: ['app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '<WorkspaceSettings\\b[^>]*@plan-changed' },
-]
-
-/** The names the draft adds with nothing before them: see {@link DRAFT_ADDITIONS}. */
-export const CLIENT_ADDED: readonly Addition[] = [
-  { release: '0.7.0', kind: 'composable', name: 'isReady', section: COMPOSABLE_SHAPE, note: 'on every composable with a read: `true` once the read for the current inputs has landed without an error, so a template tells "nothing yet" from "nothing". A read that will not run is ready at once with its empty value: a query the backend does not export, and one paused for the current inputs (a signed-out visitor), except while the session is still unknown. After the inputs change it is `false` until their read lands' },
-  { release: '0.7.0', kind: 'composable', name: 'await usePricing()', section: COMPOSABLE_SHAPE, note: 'a read rendered on the server is awaitable: `usePricing`, `useAccessPhase` and `useReferralInvite` resolve once the server\'s read settles' },
-  { release: '0.7.0', kind: 'composable', name: 'useRateLimit(name)', section: COMPOSABLE_SHAPE, note: 'reads a limit\'s state ahead of a call and returns `{ status, check }`, so a button waits out the limit instead of being refused' },
-  { release: '0.7.0', kind: 'composable', name: 'usePricingTable(options)', section: COMPOSABLE_SHAPE, note: '`<PricingTable>` without its markup: the cards joined with the live prices, what each button does, the one-step switch and cancellation, and the checkouts with the address\'s campaign' },
-  { release: '0.7.0', kind: 'composable', name: 'useWorkspaceSettings(options)', section: COMPOSABLE_SHAPE, note: '`<WorkspaceSettings>` without its markup: the workspaces, the plan in every state and the credits, one action at a time with one message' },
 ]

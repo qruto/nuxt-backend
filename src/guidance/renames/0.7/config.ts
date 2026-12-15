@@ -119,8 +119,8 @@ export const MODULE_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'option', from: 'paths.authRoute', to: 'paths.auth', change: 'renamed', section: MODULE_DROPS_AUTH, note: 'the generated config\'s paths, which the module rewrites; a `paths` object of your own passed to `defineBackend` or `defineAuthConfig` renames the key', scope: ['backend/**/*.ts', 'convex/**/*.ts'], match: '\\bauthRoute\\s*:' },
 ]
 
-/** The draft of 0.7.0's configuration renames, ahead of the code: see {@link DRAFT_RENAMES}. */
-export const CONFIG_DRAFT: readonly Rename[] = [
+/** 0.7.0's renames of the test helpers, `nuxt-backend/test` and `nuxt-backend/test-utils`: one `fixtures`, and a mock that resets and provides itself. */
+export const TEST_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'export', from: 'TEST_FAINT', to: 'fixtures.borderline', change: 'removed', section: NAMES, note: 'one `fixtures` object holds the test inputs', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'test/**/*.ts', 'tests/**/*.ts'], match: '\\bTEST_FAINT\\b' },
   { release: '0.7.0', kind: 'export', from: 'TEST_KNOWN_ABUSE', to: 'fixtures.knownAbuse', change: 'removed', section: NAMES, note: 'one `fixtures` object holds the test inputs', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'test/**/*.ts', 'tests/**/*.ts'], match: '\\bTEST_KNOWN_ABUSE\\b' },
   { release: '0.7.0', kind: 'export', from: 'TEST_PNG', to: 'fixtures.png', change: 'removed', section: NAMES, note: 'one `fixtures` object holds the test inputs', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'test/**/*.ts', 'tests/**/*.ts'], match: '\\bTEST_PNG\\b' },

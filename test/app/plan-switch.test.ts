@@ -8,7 +8,7 @@ import type { Plan, Pricing, Subscription } from '#hub/billing-records'
 import type { CatalogInterval } from '#hub/catalog'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { usePlanSwitch, type PlanSwitch, type PlanSwitchOptions } from '../../src/runtime/billing/utils/plan-switch'
 import { usePricing, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 
@@ -26,7 +26,7 @@ beforeEach(() => {
   clearNuxtData()
   useState('backend:pricing:currency').value = null
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const PERIOD_END = '2099-03-15T00:00:00.000Z'
 const DAY = 24 * 60 * 60 * 1000

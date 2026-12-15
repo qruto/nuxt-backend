@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { generateText } from 'ai'
-import { asUser, backendTest, drain, seedBilling, stubBilling, TEST_UNSAFE_CODE } from 'nuxt-backend/test'
+import { asUser, backendTest, drain, fixtures, seedBilling, stubBilling } from 'nuxt-backend/test'
 import type { TestBillingProvider } from '../../src/convex/billing/test-billing'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { StepJob } from '../../src/convex/ai/jobs/queue'
@@ -42,7 +42,7 @@ const drawPage = jobs.step({
   args: { comicId: v.string(), page: v.number() },
   handler: async (ctx, { comicId, page }) => {
     await ctx.runMutation(makeFunctionReference<'mutation'>('comics:sawJob'), { job: ctx.job })
-    if (check.page) await ai.moderate(ctx, { text: `Page ${page} ${TEST_UNSAFE_CODE('S7')}` }, { subject: comicId, stage: `output:${page}` })
+    if (check.page) await ai.moderate(ctx, { text: `Page ${page} ${fixtures.unsafe('S7')}` }, { subject: comicId, stage: `output:${page}` })
     const { text } = await generateText({ model: ctx.model(), prompt: `Page ${page}` })
     return text
   },

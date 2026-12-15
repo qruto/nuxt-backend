@@ -29,13 +29,13 @@
  * ({@link PREVIEW_UPGRADE_PAGE}), and 0.3.0 to 0.6.0 at v0.6.0
  * ({@link ARCHIVED_UPGRADE_PAGE}), whose `renames.json` still holds them.
  */
-import { AUTH_DRAFT, AUTH_RENAMES } from './0.7/auth'
-import { BILLING_ADDED, BILLING_DRAFT, BILLING_RENAMES } from './0.7/billing'
-import { CLI_ADDED, CLI_RENAMES } from './0.7/cli'
-import { CLIENT_ADDED, CLIENT_RENAMES } from './0.7/client'
-import { CONFIG_DRAFT, CONFIG_RENAMES, MODULE_RENAMES } from './0.7/config'
-import { DATA_DRAFT, DATA_RENAMES } from './0.7/data'
-import { ENV_DRAFT, ENV_RENAMES } from './0.7/env'
+import { AUTH_RENAMES } from './0.7/auth'
+import { BILLING_RENAMES } from './0.7/billing'
+import { CLI_RENAMES } from './0.7/cli'
+import { CLIENT_RENAMES } from './0.7/client'
+import { CONFIG_RENAMES, MODULE_RENAMES, TEST_RENAMES } from './0.7/config'
+import { DATA_RENAMES } from './0.7/data'
+import { ENV_RENAMES } from './0.7/env'
 import { LABEL_RENAMES } from './0.7/labels'
 import { MCP_RENAMES } from './0.7/mcp'
 import * as SECTIONS from './0.7/sections'
@@ -159,41 +159,5 @@ export const RENAMES: readonly Rename[] = inPageOrder(ORDER_0_7, [
   ...MODULE_RENAMES,
   ...ENV_RENAMES,
   ...LABEL_RENAMES,
+  ...TEST_RENAMES,
 ])
-
-/**
- * A name the 0.7.0 spec adds with nothing before it, so no rename carries
- * it: a table, a command, a helper. The spec pages name it; a lane that
- * builds it deletes the entry.
- */
-export interface Addition {
-  release: string
-  kind: RenameKind
-  /** The name, as the spec pages spell it. */
-  name: string
-  /** The Upgrade page section that introduces it. */
-  section: string
-  note: string
-}
-
-/**
- * The draft of 0.7.0's rename map: every name of the 0.6.0 surface
- * (test/fixtures/upgrade/0.6.0/surface.json) the spec renames, reshapes or
- * removes, ahead of the code. Nothing ships it: `pnpm generate` writes
- * {@link RENAMES} alone into the skills. The lane that lands a change moves
- * its entries up into the fragment's landed list, where
- * test/docs/agent-guidance.test.ts holds each to its section's text. Until
- * then test/unit/upgrade-draft.test.ts holds the draft to the set
- * difference between the 0.6.0 surface and
- * test/fixtures/upgrade/0.7.0/surface.next.json.
- */
-export const DRAFT_RENAMES: readonly Rename[] = [
-  ...CONFIG_DRAFT,
-  ...AUTH_DRAFT,
-  ...BILLING_DRAFT,
-  ...DATA_DRAFT,
-  ...ENV_DRAFT,
-]
-
-/** The names the draft adds with nothing before them, {@link Addition}. */
-export const DRAFT_ADDITIONS: readonly Addition[] = [...BILLING_ADDED, ...CLIENT_ADDED, ...CLI_ADDED]

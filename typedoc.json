@@ -103,6 +103,7 @@
     "src/runtime/billing/utils/plan-change-confirm.ts:PlanChangeConfirm",
     "src/convex/billing/types/surface.ts:BillingDomain",
     "src/convex/test.ts:modules",
+    "src/convex/test.ts:register",
     "src/convex/components/backend/schema.ts:default",
     "src/convex/access/waitlist/index.ts:SetupWaitlistOptions",
     "src/convex/core/policy.ts:PolicyGuards",

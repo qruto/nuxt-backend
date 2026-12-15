@@ -1,15 +1,15 @@
 // Beside the worked example, in the same starter app: the Testing page's
 // accessibility check, the base module's <Authenticated> over the mock, and
-// a plain mount() given the mock through backendMockProvides().
+// a plain mount() given the mock through its provides().
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import axe from 'axe-core'
-import { backendMockProvides, mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import { Authenticated, PricingTable } from '#components'
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 test('the table passes axe-core\'s WCAG A and AA rules', async () => {
   mockBackend({
@@ -29,8 +29,8 @@ test('the table passes axe-core\'s WCAG A and AA rules', async () => {
 })
 
 test('the base module\'s <Authenticated> follows the mock, mounted either way', async () => {
-  mockBackend({ user: {} })
+  const backend = mockBackend({ user: {} })
   const slots = { default: () => 'signed in' }
   expect((await mountSuspended(Authenticated, { slots })).text()).toBe('signed in')
-  expect(mount(Authenticated, { slots, global: { provide: backendMockProvides() } }).text()).toBe('signed in')
+  expect(mount(Authenticated, { slots, global: { provide: backend.provides() } }).text()).toBe('signed in')
 })

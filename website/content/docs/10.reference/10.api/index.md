@@ -17,7 +17,7 @@ One page per import path, and one for the auto-imported [composables](/docs/refe
 | [`nuxt-backend/api`](/docs/reference/api/api) | Every packaged function under its one name: `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys each as `backend:<name>`. |
 | [`nuxt-backend/app`](/docs/reference/api/app) | For the managed `convex.config.ts`: `env`, the typed deployment env contract it passes to `defineApp`, `forwardEnv`, which hands the component its own, and `stage`, which environment the deployment is. |
 | [`nuxt-backend/auth.config`](/docs/reference/api/auth-config) | `defineAuthConfig`: the default export of `auth.config.ts`, from the generated `config`. |
-| [`nuxt-backend/auth`](/docs/reference/api/auth) | The names of sign-in, the account and the admin console: the options of the `auth`, `account` and `admin` keys, the sensitive-action table, and `APIError` for hooks that refuse. |
+| [`nuxt-backend/auth`](/docs/reference/api/auth) | The names of sign-in, the account and the admin console: the options of the `auth`, `account` and `admin` keys, and the sensitive-action table. |
 | [`nuxt-backend/billing`](/docs/reference/api/billing) | The names of billing: the options of the `billing` and `referrals` keys, `defineCatalog` and the catalog's types, and what plans, credits, orders, gifts and referrals read as. |
 | [`nuxt-backend/convex.config`](/docs/reference/api/convex-config) | The all-in-one `backend` component, which `convex.config.ts` mounts. |
 | [`nuxt-backend/data`](/docs/reference/api/data) | The names of files, search, workflows and presence: the options of the `storage` and `presence` keys, `search` for a query of your own, and `stripImageMetadata`. |
@@ -28,7 +28,7 @@ One page per import path, and one for the auto-imported [composables](/docs/refe
 | [`nuxt-backend/http`](/docs/reference/api/http) | The router of an app `defineBackend` wires, as its default export: the auth routes, both webhooks, the one-click unsubscribe, `/ai/stream`, the health route and the signed file URLs, where the `routes` key of `defineBackend` puts them. |
 | [`nuxt-backend/server`](/docs/reference/api/server) | `defineBackend`: the whole backend from one call in `backend/backend.ts`, with the error catalog, `verifyHuman`, the error reports and check-ins, the limits and their time units, and the types of the domain objects `backend` holds. |
 | [`nuxt-backend/test-utils`](/docs/reference/api/test-utils) | `mockBackend` and `backendVitest`: a fake backend under the composables in component and page tests. |
-| [`nuxt-backend/test`](/docs/reference/api/test) | `backendTest`, `asUser`, `seedWorkspace`, `upload`, `drain`, `seedBilling`, `seedCredits`, `stubStorage` and `register` for `convex-test`. |
+| [`nuxt-backend/test`](/docs/reference/api/test) | `backendTest`, `asUser`, `seedWorkspace`, `upload`, `drain`, `seedBilling`, `seedCredits`, `stubBilling`, `stubStorage` and `fixtures` for `convex-test`. |
 | [`nuxt-backend`](/docs/reference/api/module) | The Nuxt module: `modules: ['nuxt-backend']`, configured under the `backend` key. |
 
 ## Good to know

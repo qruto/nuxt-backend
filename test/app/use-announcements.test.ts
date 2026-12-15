@@ -5,7 +5,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
 import type { Announcement } from '../../src/convex/email/announcements/index'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { useAnnouncements, useAdminAnnouncements, type AnnouncementsApiRefs, type UseAnnouncementsReturn } from '../../src/runtime/email/composables/use-announcements'
 
 // useAnnouncements over the backend mock: the notices an administrator
@@ -14,7 +14,7 @@ import { useAnnouncements, useAdminAnnouncements, type AnnouncementsApiRefs, typ
 // refuses; and useAdminAnnouncements without the functions it calls.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const LIST = 'backend:listAnnouncements'
 const DAY = 86_400_000

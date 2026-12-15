@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import { componentsGeneric, defineSchema, type FunctionReference } from 'convex/server'
 import resendComponent from '@convex-dev/resend/test'
-import component, { register } from 'nuxt-backend/test'
+import component from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import schema from '#hub/component-schema'
 import { api, components, internal } from '#hub/component-api'
@@ -304,7 +304,7 @@ describe('maintenance in a mounted component', () => {
   /** An app with nothing but the component, mounted under its name. */
   function app() {
     const t = convexTest(defineSchema({}), { './_generated/api.js': () => Promise.resolve({}) })
-    register(t)
+    component.register(t)
     return t
   }
 

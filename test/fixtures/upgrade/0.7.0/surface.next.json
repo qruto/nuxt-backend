@@ -1,5 +1,5 @@
 {
-  "$comment": "The public surface 0.7.0 promises, per import path: the target of the code lanes and the other side of the rename map's set difference with 0.6.0/surface.json. Written by hand with the spec (website/content/docs/10.reference/04.entrypoints.md); the 0.7.0 release replaces it with the generated surface.json.",
+  "$comment": "The public surface approved for 0.7.0, per import path, and the other side of the rename map's set difference with 0.6.0/surface.json. Written by hand with the spec: test/nuxt/public-surface.test.ts fails while the code exports another name or lacks one. The 0.7.0 release replaces it with the generated surface.json.",
   "release": "0.7.0",
   "aliases": {
     "nuxt-backend/convex.config.js": "nuxt-backend/convex.config",
@@ -141,7 +141,6 @@
         "Checkout",
         "CheckoutOptions",
         "CreditBalance",
-        "DigitalConsent",
         "Discount",
         "DiscountListOptions",
         "Entitlements",
@@ -150,7 +149,9 @@
         "Invoice",
         "OpenCheckout",
         "Order",
+        "OrderReason",
         "OrdersOptions",
+        "OrderStatus",
         "Pack",
         "PauseSubscriptionOptions",
         "Plan",
@@ -159,6 +160,7 @@
         "Price",
         "Pricing",
         "Proration",
+        "ProviderOrder",
         "ProviderSubscription",
         "Quota",
         "Referral",

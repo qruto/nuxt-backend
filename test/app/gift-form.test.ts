@@ -5,7 +5,7 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { clearNuxtData, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { Plan, Pricing } from '#hub/billing-records'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { useGiftForm, type UseGiftFormReturn } from '../../src/runtime/billing/composables/use-gift-form'
 import { registerComponents } from '../helpers/register-components'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
@@ -24,7 +24,7 @@ const { default: GiftForm } = await import('../../src/runtime/billing/components
 // paid checkout (`?sent=1`).
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 beforeEach(() => {
   clearNuxtData()
   useState('backend:pricing:currency').value = null

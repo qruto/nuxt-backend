@@ -185,7 +185,7 @@ describe('the private names the stand-ins import', () => {
 
 // The session state the base module keeps between tests (its cached token
 // and session subscription) is reset through its public testing export, not
-// a file reached by path: resetBackendMock() calls it.
+// a file reached by path: the mock's reset() calls it.
 describe('the reset of the base module\'s session state', () => {
   it('comes from nuxt-convex-module/testing, which the base module exports', () => {
     const manifest = JSON.parse(readFileSync(realpathSync(join(root, 'node_modules/nuxt-convex-module/package.json')), 'utf8')) as { exports: Record<string, unknown> }

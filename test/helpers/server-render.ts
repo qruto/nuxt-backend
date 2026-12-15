@@ -1,7 +1,7 @@
 import { createSSRApp, ssrContextKey, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
 import { useNuxtApp } from '#app'
-import { backendMockProvides } from 'nuxt-backend/test-utils'
+import { activeBackendMock } from '../../src/runtime/test-utils/mock'
 
 /**
  * `component` rendered the way a server renders it, over the backend mock
@@ -14,7 +14,7 @@ export async function serverRender(component: Component): Promise<string> {
   const app = createSSRApp(component)
   const nuxtApp = useNuxtApp()
   Object.assign(app, { $nuxt: nuxtApp })
-  const mock = backendMockProvides()
+  const mock = activeBackendMock().provides()
   for (const key of Object.getOwnPropertySymbols(mock)) app.provide(key, mock[key])
   // What runs in the Nuxt app's own context (its shared queries) reads the render's context there.
   const context = {}

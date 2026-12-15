@@ -282,7 +282,3 @@ export const DATA_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'export', from: 'CreditsBalanceEvent', to: 'BackendHooks', change: 'removed', section: NAMES, note: 'what the low-balance hooks receive: read it from the hook\'s parameters', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bCreditsBalanceEvent\\b' },
   { release: '0.7.0', kind: 'export', from: 'OnJobEnd', to: 'BackendHooks', change: 'removed', section: NAMES, note: 'the callback is a hook, a function rather than a reference to an internal function', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bOnJobEnd\\b' },
 ]
-
-/** The draft of 0.7.0's data renames, ahead of the code: see {@link DRAFT_RENAMES}. */
-export const DATA_DRAFT: readonly Rename[] = [
-]

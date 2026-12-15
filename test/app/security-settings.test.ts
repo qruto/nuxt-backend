@@ -3,7 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { encode } from 'uqr'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // <SecuritySettings> over the backend mock: the passkeys while they load and
@@ -13,7 +13,7 @@ import { registerComponents } from '../helpers/register-components'
 const { SecuritySettings, AccountData } = await registerComponents('SecuritySettings', 'AccountData')
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const LINK = 'otpauth://totp/Panels:ada%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Panels'
 const passkey = { id: 'p1', name: 'Laptop', createdAt: new Date(0), deviceType: 'multiDevice' }

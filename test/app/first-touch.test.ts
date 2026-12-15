@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useNuxtApp } from '#imports'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 
 // The growth funnel's first-touch plugin on the test's own Nuxt app, over
 // the backend mock: on an address with `utm_*` parameters, a signed-in
@@ -75,7 +75,7 @@ beforeEach(() => {
   router.hooks.length = 0
   current.value = { query: {} }
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 describe('the first-touch plugin', { timeout: 20_000 }, () => {
   it('sends a signed-in person\'s campaign once the app mounts on an address that carries one', async () => {

@@ -6,7 +6,6 @@
 
 export const CONVEX_FLOOR = 'The package requires Convex 1.49, and the workflow component moves to 0.5'
 
-// The draft: the sections the 0.7.0 spec adds, in the order of the page.
 export const WIRING = 'One file, `backend.ts`, wires the backend'
 export const IMPORT_PATHS = 'Nineteen import paths, one per domain'
 export const NAMES = 'Exports take plainer names, and a `define` takes the thing itself'
