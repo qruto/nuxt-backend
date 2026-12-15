@@ -77,6 +77,16 @@ describe('the erasure sweep', () => {
       for (const entityId of [personal, solo, gone, shared]) {
         await ctx.db.insert('billingEntitlements', { userId: entityId, customerId: `cus-${entityId}`, activeProductIds: [], benefits: [], meters: [], updatedAt: now })
       }
+      // The records of its own workspace, and of the one that stays.
+      for (const entityId of [personal, shared]) {
+        const of = (id: string) => `${id}-${entityId}`
+        await ctx.db.insert('billingCustomers', { provider: 'polar', customerId: of('cus'), entityId, kind: 'workspace', createdAt: now })
+        await ctx.db.insert('billingSubscriptions', { provider: 'polar', subscriptionId: of('sub'), entityId, customerId: of('cus'), productId: 'p', status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: now, currentPeriodEnd: null, trialEnd: null, endedAt: null, amount: 900, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: true, providerUpdatedAt: now, createdAt: now })
+        await ctx.db.insert('billingOrders', { provider: 'polar', orderId: of('ord'), entityId, customerId: of('cus'), productId: 'p', subscriptionId: of('sub'), checkoutId: null, reason: 'subscription_create', amount: 900, taxAmount: 0, currency: 'usd', periodStart: null, periodEnd: null, paidAt: now, metadata: {}, providerUpdatedAt: now, status: 'paid', refundedAmount: 0, announced: true })
+        await ctx.db.insert('billingReversals', { provider: 'polar', refundId: of('ref'), kind: 'refund', orderId: of('ord'), status: 'succeeded', amount: 100, currency: 'usd', reason: null, createdAt: now, providerUpdatedAt: now, entityId, counted: 100 })
+        await ctx.db.insert('billingCheckouts', { provider: 'polar', entityId, productId: 'p', key: 'k', fingerprint: 'f', status: 'completed', checkoutId: of('co'), createdAt: now, expiresAt: now })
+        await ctx.db.insert('billingEffects', { effectId: of('fx'), kind: 'order.paid', provider: 'polar', entityId, data: {}, status: 'done', attempts: 1, nextAttemptAt: now, createdAt: now, doneAt: now })
+      }
       await ctx.db.insert('billingSubscriptionChanges', { subscriptionId: 'sub_1', userId: personal, pendingChange: null, resumesAt: null, modifiedAt: now })
       await ctx.db.insert('billingDiscountAttempts', { userId: personal, refused: 1, windowStart: now })
       await ctx.db.insert('billingQuotaKeys', { userId: personal, key: 'projects' })
@@ -209,6 +219,9 @@ describe('the erasure sweep', () => {
     expect(tables.inboundMessages).toEqual([expect.objectContaining({ emailId: 'em_3', userId: seeded.stays })])
     expect(tables.replyAddresses).toEqual([expect.objectContaining({ token: 'bbbbbbbbbbbbbbbb', userId: seeded.stays })])
     expect(tables.billingEntitlements!.map(row => (row as { userId: string }).userId)).toEqual([seeded.shared])
+    for (const table of ['billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects']) {
+      expect(tables[table]!.map(row => (row as { entityId: string }).entityId), table).toEqual([seeded.shared])
+    }
     // A welcome grant keeps its digest, so signing up again gets none, and no longer names the workspace it went to.
     expect(tables.billingWelcomes).toEqual([expect.objectContaining({ address: 'digest-of-gone', entityId: '' }), expect.objectContaining({ address: 'digest-of-stays', entityId: seeded.shared })])
     expect(tables.notifications).toEqual([expect.objectContaining({ userId: seeded.stays, type: 'workspace.member_removed', actorId: expect.stringMatching(/^erased:/) })])
@@ -252,6 +265,38 @@ describe('the erasure sweep', () => {
     expect(JSON.stringify([tables.reports, tables.reportSubjects, tables.reportDecisions, tables.reportAppeals])).not.toContain('Gone')
     // Its own row goes last, with the address it held.
     expect(tables.accountErasures).toEqual([])
+  })
+
+  test('becomes the pseudonym in the billing records of a workspace that stays, however many it opened', async () => {
+    const { gone, stays, shared } = await seed()
+    const tables = ['billingCheckouts', 'billingOrders', 'billingReversals', 'billingEffects'] as const
+    const count = 450
+    const before = await everything()
+    await root.run(async (ctx) => {
+      for (let index = 0; index < count; index++) {
+        const of = { provider: 'polar' as const, entityId: shared }
+        const openedBy = index === 0 ? stays : gone
+        await ctx.db.insert('billingCheckouts', { ...of, productId: 'p', key: `k-${index}`, fingerprint: 'f', status: 'completed', createdAt: index, expiresAt: index, openedBy })
+        await ctx.db.insert('billingOrders', { ...of, orderId: `o-${index}`, customerId: 'c', productId: 'p', subscriptionId: null, checkoutId: null, reason: 'purchase', amount: 900, taxAmount: 0, currency: 'usd', periodStart: null, periodEnd: null, paidAt: index, metadata: { openedBy, utm_source: 'launch' }, openedBy, providerUpdatedAt: index, status: 'paid', refundedAmount: 0, announced: true })
+        await ctx.db.insert('billingReversals', { ...of, refundId: `r-${index}`, kind: 'refund', orderId: `o-${index}`, status: 'succeeded', amount: 100, currency: 'usd', reason: null, createdAt: index, providerUpdatedAt: index, counted: 100, requestedBy: openedBy })
+        await ctx.db.insert('billingEffects', { ...of, effectId: `checkout.abandoned:k-${index}`, kind: 'checkout.abandoned', data: { productId: 'p', openedBy }, status: 'done', attempts: 1, nextAttemptAt: index, createdAt: index, doneAt: index })
+      }
+    })
+    const plan = await erase({ userId: gone })
+    expect(plan.left).toEqual([shared])
+
+    const after = await everything()
+    const alias = (after.auditEvents![0] as { actorId: string }).actorId
+    expect(alias).toMatch(/^erased:/)
+    for (const table of tables) {
+      const ids = new Set(before[table]!.map(row => row._id as string))
+      const rows = after[table]!.filter(row => !ids.has(row._id)) as unknown as Array<{ openedBy?: string, requestedBy?: string, metadata?: Record<string, string>, data?: Record<string, unknown> }>
+      const actors = rows.map(row => [...new Set([row.openedBy, row.requestedBy, row.metadata?.openedBy, row.data?.openedBy].filter(id => id !== undefined))])
+      expect(actors, table).toEqual([[stays], ...Array.from({ length: count - 1 }, () => [alias])])
+      // The record stays whole beside it.
+      expect(rows.every(row => row.metadata === undefined || row.metadata.utm_source === 'launch'), table).toBe(true)
+      expect(rows.every(row => row.data === undefined || row.data.productId === 'p'), table).toBe(true)
+    }
   })
 
   test('registers every table of the component as a participant, or as holding nothing of a person', () => {

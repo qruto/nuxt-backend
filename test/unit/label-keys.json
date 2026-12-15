@@ -1592,8 +1592,6 @@
   "legal.data.gifts.kept": [],
   "legal.data.billingCustomer.holds": [],
   "legal.data.billingCustomer.kept": [],
-  "legal.data.billingSync.holds": [],
-  "legal.data.billingSync.kept": [],
   "legal.data.rateLimits.holds": [],
   "legal.data.rateLimits.kept": [],
   "legal.data.aiRequests.holds": [],

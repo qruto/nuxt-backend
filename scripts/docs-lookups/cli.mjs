@@ -588,7 +588,7 @@ export const FINDING_DOCS = {
     prodFails: 'the page talks to another deployment',
     prodOnly: true,
     why: 'An app built against dev serves production\'s visitors dev\'s data, signs them in there, and bills them nowhere.',
-    fix: 'Build the app against production: set `NUXT_PUBLIC_BACKEND_URL` in the app host\'s production env to production\'s deployment, or build with `npx convex deploy --cmd \'npm run build\' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL`; then redeploy the app ([Deployment](/docs/ship/deploy)).',
+    fix: 'Build the app against production: set `NUXT_PUBLIC_BACKEND_URL` in the app host\'s production env to production\'s deployment, or build with `npx nuxt-backend deploy --build`; then redeploy the app ([Deployment](/docs/ship/deploy)).',
   },
   'agent-docs': {
     checks: 'Production\'s `/llms.txt`, where the app serves docs for agents (nuxt-llms configured, as Docus does, or listed as a module): a text document that starts with a heading passes; anything else warns. An app that neither declares nor serves it gets no finding.',

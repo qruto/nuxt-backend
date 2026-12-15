@@ -381,9 +381,6 @@ export function retentionTable() {
 /** What an erasure does, in words. */
 const ERASURE_WORDS = { deleted: 'Deleted', pseudonymized: 'Pseudonymized', anonymized: 'Deleted and anonymized at the provider', expires: 'Expires on its own', kept: 'Kept' }
 
-/** Where a participant lives, in words. */
-const WHERE_WORDS = { component: 'the backend component', app: 'the billing component the app mounts' }
-
 /** What a participant's rows are found by, in words. */
 const KEY_WORDS = { account: 'account id', email: 'address', entity: 'billing entity' }
 
@@ -391,7 +388,7 @@ const KEY_WORDS = { account: 'account id', email: 'address', entity: 'billing en
 export function dataInventoryTable() {
   return table(['Participant', 'Where', 'Holds', 'Found by', 'Erasure', 'Kept', 'Exported'], Object.entries(ACCOUNT_DATA_SOURCES).map(([key, source]) => [
     code(key),
-    source.where === 'provider' ? `the ${source.tables.join(', ')}` : `${WHERE_WORDS[source.where]}: ${codes(source.tables)}`,
+    source.where === 'provider' ? `the ${source.tables.join(', ')}` : `the backend component: ${codes(source.tables)}`,
     source.holds,
     source.keyedBy.map(entry => KEY_WORDS[entry]).join(', ') || 'none',
     `${ERASURE_WORDS[source.erasure]}. ${source.erasureNote}`,
@@ -402,8 +399,7 @@ export function dataInventoryTable() {
 
 /** Where a participant lives, as the data map says it. */
 function whereOf(source) {
-  if (source.where === 'provider') return `the ${source.tables.join(', ')}`
-  return source.where === 'app' ? 'Your deployment: a component the app mounts' : 'Your deployment'
+  return source.where === 'provider' ? `the ${source.tables.join(', ')}` : 'Your deployment'
 }
 
 /** The data map: the participants by capability, each with what it stores, where, and for how long. */

@@ -631,7 +631,8 @@ describe('the host', () => {
     mkdirSync(join(rootDir, '.vercel'))
     writeFileSync(join(rootDir, '.vercel', 'project.json'), '{}')
     expect(deployHost(rootDir).kind).toBe('vercel')
-    expect(buildCommandAdvice(rootDir)).toContain('npx convex deploy')
+    // The package's own command: a plain `convex deploy` runs no data migrations.
+    expect(buildCommandAdvice(rootDir)).toContain('ships the backend first: npx nuxt-backend deploy --build (')
     writeFileSync(join(rootDir, 'vercel.json'), JSON.stringify({ buildCommand: 'npx nuxt-backend deploy --build' }))
     expect(buildCommandAdvice(rootDir)).toBeNull()
   })

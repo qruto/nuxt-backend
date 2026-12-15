@@ -7,7 +7,7 @@ import { attributionOf } from '../../billing/composables/use-campaign'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useApiNamespace } from '../../core/utils/namespace'
 
-/** The function of `audit.api` the first touch is recorded with. */
+/** The function `backend/backend.ts` deploys to record the first touch. */
 interface FirstTouchApi {
   recordSource?: FunctionReference<'mutation', 'public', { touch?: CampaignTouch }, SourceView>
 }

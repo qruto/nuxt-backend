@@ -22,6 +22,7 @@ import { forgetDevices } from './devices.js'
 import { forgetSuppression } from './suppressions.js'
 import { eraseAnnouncements } from './announcements.js'
 import { eraseLifecycle } from './lifecycle.js'
+import { abandonedEffectId } from './pipeline.js'
 import { exportEmailPreferences, forgetEmailContact } from './preferences.js'
 import { eraseFiles, exportFiles } from './storage.js'
 import { writeEvent } from './trail.js'
@@ -126,6 +127,40 @@ async function forgetTrialPasses(ctx: MutationCtx, gone: Set<string>, rewrite: (
     if (budget.spent) return
     const passes = await ctx.db.query('billingGifts').withIndex('claimedEntityId_passEndedAt', q => q.eq('claimedEntityId', entityId)).take(budget.left)
     for (const gift of passes.filter(row => row.reverseTrial || row.status === 'reward')) await rewrite(gift, {})
+  }
+}
+
+/**
+ * The account in the billing records of the entities that stay, a
+ * workspace it leaves: where it opened a checkout or asked for a refund,
+ * its id becomes the pseudonym, in the abandonment it left in the outbox
+ * too. A rewritten row leaves the index, so each batch reads from the start.
+ */
+async function forgetBillingActor(ctx: MutationCtx, userId: string, alias: string, budget: Budget): Promise<void> {
+  const steps = [
+    async (count: number) => {
+      const rows = await ctx.db.query('billingCheckouts').withIndex('openedBy', q => q.eq('openedBy', userId)).take(count)
+      for (const row of rows) {
+        await ctx.db.patch('billingCheckouts', row._id, { openedBy: alias })
+        const effect = await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', abandonedEffectId(row.key))).first()
+        if (effect) await ctx.db.patch('billingEffects', effect._id, { data: { ...effect.data, openedBy: alias } })
+      }
+      return rows.length
+    },
+    async (count: number) => {
+      const rows = await ctx.db.query('billingReversals').withIndex('requestedBy', q => q.eq('requestedBy', userId)).take(count)
+      for (const row of rows) await ctx.db.patch('billingReversals', row._id, { requestedBy: alias })
+      return rows.length
+    },
+    async (count: number) => {
+      const rows = await ctx.db.query('billingOrders').withIndex('openedBy', q => q.eq('openedBy', userId)).take(count)
+      for (const row of rows) await ctx.db.patch('billingOrders', row._id, { openedBy: alias, metadata: { ...row.metadata, openedBy: alias } })
+      return rows.length
+    },
+  ]
+  for (const step of steps) {
+    if (budget.spent) return
+    budget.left -= await step(budget.left)
   }
 }
 
@@ -250,7 +285,8 @@ export const ERASURE_PARTICIPANTS = {
   // The share code and the referrals of the account.
   referrals: async (ctx, { userId }) => (userId ? await forgetReferrals(ctx, userId) : false),
 
-  // The billing cache of every entity that goes with the account, and the trial it used.
+  // The billing records of every entity that goes with the account, and the
+  // trial it used; in those of an entity that stays, the pseudonym is who acted.
   billing: async (ctx, erasure) => {
     const budget = new Budget()
     for (const entityId of entitiesOf(erasure)) {
@@ -273,6 +309,7 @@ export const ERASURE_PARTICIPANTS = {
     }
     const { userId } = erasure
     if (userId) await budget.remove(ctx, 'billingTrials', () => ctx.db.query('billingTrials').withIndex('ownerUserId', q => q.eq('ownerUserId', userId)).take(budget.left))
+    if (userId) await forgetBillingActor(ctx, userId, erasure.alias, budget)
     return budget.spent
   },
 

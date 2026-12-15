@@ -13,7 +13,7 @@ import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../..
 
 export type { ActivationTaskView, ActivationView } from '../../../convex/events/activation.js'
 
-/** The functions of `audit.api` the checklist reads. */
+/** The functions `backend/backend.ts` deploys for the checklist. */
 export interface ActivationApi {
   getActivation?: FunctionReference<'query', 'public', Record<string, never>, ActivationView | null>
   dismissActivation?: FunctionReference<'mutation', 'public', Record<string, never>, null>

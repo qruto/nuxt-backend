@@ -23,6 +23,7 @@ const EXPERIMENTS = 'A/B experiments are cut, and the admin console\'s Experimen
 export const LABEL_RENAMES: readonly Rename[] = [
   ...['settings.files', 'settings.benefitsPortal', 'audit.events.billing.benefit_granted', 'audit.events.billing.benefit_revoked'].map(key => gone(key, BILLING_PIPELINE, BENEFITS)),
   ...['audit.events.job.charge_retried', 'admin.queue.jobs.retryCharge', 'admin.queue.jobs.owed', 'admin.queue.jobs.owedGivenUp'].map(key => gone(key, BILLING_PIPELINE, OWED)),
+  gone('legal.data.billingSync', BILLING_PIPELINE, 'the package mounts no billing component of a provider\'s: its own records are the `billing` row'),
   gone('errors.forbidden_provider_owner_only', BILLING_PIPELINE, 'the portal no longer checks the provider\'s own member list: a billing manager, the workspace\'s owner or an admin, opens it, and anyone else is refused as `not_billing_manager`'),
   ...['admin.views.experiments', 'admin.experiments', 'audit.events.experiment.exposed'].map(key => gone(key, COMPOSABLE_SHAPE, EXPERIMENTS)),
 ]

@@ -1921,7 +1921,7 @@
           "kept": "Aussi longtemps que le compte."
         },
         "billing": {
-          "holds": "Les forfaits, fonctionnalités et soldes de crédits mis en cache des entités de facturation du compte, leurs changements de forfait programmés et leurs clés de quota, les offres de maintien que le parcours de résiliation leur a faites, et l’essai utilisé par le compte.",
+          "holds": "Les forfaits, fonctionnalités et soldes de crédits des entités de facturation du compte, la part de chaque quota du forfait qu’elles occupent et leurs changements de forfait programmés ; leurs identifiants client chez le prestataire, abonnements, paiements ouverts, commandes payées et remboursements (montants, taxes, devise, qui a ouvert ou demandé chacun, jamais une carte), et les fichiers de facture conservés pour elles ; les offres de maintien que le parcours de résiliation leur a faites, et l’essai utilisé par le compte. Avec Stripe, Dodo ou Creem, aussi les crédits accordés par ces commandes et les crédits dépensés. Jusqu’à ce que les migrations de données de 0.7.0 les suppriment, aussi les identifiants client et les commandes conservés par les adaptateurs de 0.6.",
           "kept": "Aussi longtemps que l’entité ; une marque de suppression, 30 jours."
         },
         "welcomeCredits": {
@@ -1939,10 +1939,6 @@
         "billingCustomer": {
           "holds": "Le client chez le prestataire pour chaque entité de facturation : son nom, l’adresse du propriétaire, ses membres, son moyen de paiement, ses commandes et ses factures.",
           "kept": "La durée propre au prestataire, pour ses obligations fiscales et comptables."
-        },
-        "billingSync": {
-          "holds": "Les clients et abonnements du prestataire tels que les synchronise le composant de facturation installé par l’application : l’identifiant de chaque entité de facturation à côté de celui de son client chez le prestataire, et le forfait, le prix, les dates et le statut de chaque abonnement, avec le motif et le commentaire d’une résiliation.",
-          "kept": "Jusqu’à ce que ce composant puisse les supprimer."
         },
         "rateLimits": {
           "holds": "Le limiteur propre à Better Auth, désactivé sauf si une application l’active : un compteur par route et par adresse réseau.",

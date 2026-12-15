@@ -111,6 +111,9 @@ export interface WaitlistConsole {
   wave: { size: number, opensAt: number | null } | null
 }
 
+/** The limiter the Waitlist tab reads the sign-in code budget from, with the rule it counts by. */
+interface CapsLimiter { getValue: (ctx: never, name: 'signUpOtpGlobal') => Promise<{ value: number, config: { rate: number, capacity?: number } }> }
+
 /** The room a wave has, read from the services that bound it. */
 export interface WaitlistCaps {
   /** The sign-in codes new addresses may still ask for this hour; `null` when no rate limiter is mounted. */
@@ -183,7 +186,7 @@ export interface SetupWaitlistOptions {
    * `waitlistJoinGlobal`). Default: the rate limiter component mounted as
    * `rateLimiter`, with the package's limits.
    */
-  rateLimiter?: { limit: (ctx: { runQuery: never, runMutation: never }, name: 'waitlistJoin' | 'waitlistJoinGlobal', options?: { key?: string, throws?: boolean }) => Promise<{ ok: boolean, retryAfter?: number }> }
+  rateLimiter?: { limit: (ctx: { runQuery: never, runMutation: never }, name: 'waitlistJoin' | 'waitlistJoinGlobal', options?: { key?: string, throws?: boolean }) => Promise<{ ok: boolean, retryAfter?: number }> } & CapsLimiter
   /**
    * The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes
    * from nuxt.config: the "You're in" email links an admitted person to
@@ -442,7 +445,7 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     args: {},
     returns: vWaitlistCaps,
     handler: async (ctx): Promise<WaitlistCaps> => {
-      return readCaps(own as never, ctx)
+      return readCaps(limiter, ctx)
     },
   })
 
@@ -471,12 +474,13 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
  * this hour (the rate limiter's `signUpOtpGlobal`), and the email plan's
  * quota for today, as the provider's usage endpoint reports it.
  */
-async function readCaps(limiter: Pick<RateLimiter<typeof DEFAULT_LIMITS>, 'getValue'> | undefined, ctx: Pick<AccessCtx, 'runQuery'>): Promise<WaitlistCaps> {
-  const limit = DEFAULT_LIMITS.signUpOtpGlobal.rate
+async function readCaps(limiter: CapsLimiter | undefined, ctx: Pick<AccessCtx, 'runQuery'>): Promise<WaitlistCaps> {
   let codes: WaitlistCaps['codes'] = null
   if (limiter) {
     try {
-      const { value } = await limiter.getValue(ctx as never, 'signUpOtpGlobal')
+      // The limit as the app set it (`defineBackend({ limits })`): the limiter answers the rule it counts by.
+      const { value, config } = await limiter.getValue(ctx as never, 'signUpOtpGlobal')
+      const limit = config.capacity ?? config.rate
       codes = { left: Math.max(0, Math.min(limit, Math.floor(value))), limit }
     }
     catch (error) {
