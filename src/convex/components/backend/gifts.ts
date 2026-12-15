@@ -604,19 +604,20 @@ export const releasePass = mutation({
 })
 
 /**
- * Claim a plan pass: the recipient's workspace holds the plan until
- * `endsAt`. Only the claim that holds the gift records it: its holder and
+ * Claim a plan pass: the recipient's workspace holds the plan from
+ * `startedAt` until `endsAt`, both from the caller's one reading of the
+ * clock, so the pass lasts exactly its months. Only the claim that holds the gift records it: its holder and
  * its `until`, as `reservePass` recorded them, so a claim whose hold
  * lapsed and that a retry took since records nothing. Returns whether this
  * call claimed it.
  */
 export const startPass = mutation({
-  args: { giftId: v.id('billingGifts'), userId: v.string(), entityId: v.string(), until: v.number(), endsAt: v.number() },
+  args: { giftId: v.id('billingGifts'), userId: v.string(), entityId: v.string(), until: v.number(), startedAt: v.number(), endsAt: v.number() },
   returns: v.boolean(),
-  handler: async (ctx, { giftId, until, ...start }) => {
+  handler: async (ctx, { giftId, until, startedAt, ...start }) => {
     const gift = await ctx.db.get('billingGifts', giftId)
     if (!gift || gift.status !== 'paid' || gift.plan === undefined || gift.claimingUserId !== start.userId || gift.claimingEntityId !== start.entityId || gift.claimingUntil !== until) return false
-    await ctx.db.patch('billingGifts', giftId, { status: 'claimed', claimingUntil: undefined, ...passStart(start, Date.now()) })
+    await ctx.db.patch('billingGifts', giftId, { status: 'claimed', claimingUntil: undefined, ...passStart(start, startedAt) })
     return true
   },
 })

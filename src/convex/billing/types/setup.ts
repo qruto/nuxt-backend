@@ -194,7 +194,7 @@ export interface BillingComponents {
       noteNotice: FunctionReference<'mutation', 'internal', { giftId: string, reminder?: boolean }, null>
       setRecipient: FunctionReference<'mutation', 'internal', { giftId: string, recipientEmail: string }, boolean>
       setDeliverAt: FunctionReference<'mutation', 'internal', { giftId: string, deliverAt: number }, boolean>
-      startPass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number, endsAt: number }, boolean>
+      startPass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number, startedAt: number, endsAt: number }, boolean>
       notePass: FunctionReference<'mutation', 'internal', { giftId: string, step: 'noticed' | 'ended' }, boolean>
       activePass: FunctionReference<'query', 'internal', { entityId: string }, { id: string, plan: string, months?: number, startedAt: number, endsAt: number, trial?: true, rewardId?: string } | null>
       startTrialPass: FunctionReference<'mutation', 'internal', { address: string, userId: string, entityId: string, plan: string, productId: string, endsAt: number }, boolean>
@@ -446,13 +446,14 @@ export interface SetupBillingConfig {
    */
   resolveEntity?: (ctx: BillingEntityCtx, rule?: BillingAccessRule) => Promise<BillingEntity | null>
   /**
-   * Throttle every client-callable function that reaches the live provider —
-   * `syncEntitlements`, checkout, the subscription-lifecycle
-   * actions, order history and invoices. Pass your `setupRateLimiter(...)`
-   * limiter and each authenticated call is checked against the `billingSync`
-   * limit (10/min, keyed by the workspace/user), so a caller can't loop one to
-   * amplify the provider fan-out. `createGiftCheckout` burns the same limit keyed by
-   * the purchaser. Omit to leave them unthrottled.
+   * The backend's one rate limiter, which `defineBackend` passes: every
+   * write of billing's spends the shared `write` limit, keyed by the
+   * caller, and the functions that reach the live provider
+   * (`syncEntitlements`, checkout, the subscription lifecycle, order
+   * history and invoices) spend `billingSync` too, keyed by the billing
+   * entity, so a caller can't loop one to amplify the provider fan-out.
+   * `createGiftCheckout` spends it keyed by the purchaser. Without one,
+   * nothing is throttled.
    */
   rateLimiter?: BillingRateLimiter
   /**
@@ -462,23 +463,10 @@ export interface SetupBillingConfig {
    * way lifecycle actions pick their target.
    */
   multipleSubscriptions?: boolean
-  /**
-   * Gate the admin-tier billing functions (`refundOrder` — moving real
-   * money — and the webhook delivery log). Throw from here to refuse. The
-   * default requires the `admin` role on the account, read fresh from the
-   * user table (the admin plugin's role), so a demoted admin is refused on
-   * their next call; supply your own to check permissions, a workspace
-   * role, or an allowlist. `refundOrder` refuses an impersonated session
-   * before either gate runs.
-   *
-   * @guarantee
-   * - Runs: in the admin-tier function's ctx (`refundOrder`, the webhook log)
-   * - Delivery: on every admin-tier call
-   * - Order: after the impersonation refusal, before the call
-   * - When it throws: the call is refused
-   * - Idempotency: a read only
-   */
-  requireAdmin?: (ctx: { auth?: Auth }) => Promise<void>
+  /** The app-wide roles that run billing's admin functions (the Billing and Revenue views, `refundOrder`, the referrals console), read fresh: `admin.adminRoles`, which `defineBackend` passes. Default `['admin']`. */
+  adminRoles?: readonly string[]
+  /** The accounts that run billing's admin functions by id, whatever their role: `admin.adminUserIds`, which `defineBackend` passes. */
+  adminUserIds?: readonly string[]
   /**
    * Decide who may receive a gift, before `createGiftCheckout` opens the
    * purchaser's checkout — only addresses on your own domain, say, or only

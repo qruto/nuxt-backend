@@ -7,7 +7,11 @@
       "visibility": "public",
       "args": "fc0c5d66ab3e286d",
       "returns": "bcde375ebd4cbacf",
-      "policy": null,
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -86,8 +90,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "30bd241cd1372db9",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "recentSignIn": true
+      },
       "needs": "billing"
     },
     {
@@ -96,8 +103,12 @@
       "kind": "action",
       "visibility": "public",
       "args": "cf4f59da78824b17",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -107,7 +118,11 @@
       "visibility": "public",
       "args": "aec210c8fc2e565a",
       "returns": "4f6b6883d4fca959",
-      "policy": null,
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -116,8 +131,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "d55a6afb07289b63",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -126,8 +144,12 @@
       "kind": "action",
       "visibility": "public",
       "args": "2b3cfa15b8d476be",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -159,8 +181,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "b53e13e238394180",
-      "returns": null,
-      "policy": null,
+      "returns": "1ef1ca902aead000",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -169,8 +194,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "6f1de6fdccdb2666",
-      "returns": null,
-      "policy": null,
+      "returns": "dd5491eda5ef314a",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
       "needs": "referrals"
     },
     {
@@ -203,7 +231,11 @@
       "visibility": "public",
       "args": "f9bf1f6878c35460",
       "returns": "54a27eed635f2569",
-      "policy": null,
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -212,8 +244,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "609b9dcc624b871a",
-      "returns": null,
-      "policy": null,
+      "returns": "54a27eed635f2569",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -235,7 +270,11 @@
       "visibility": "public",
       "args": "b59d01022c4862cc",
       "returns": "54a27eed635f2569",
-      "policy": null,
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -456,9 +495,23 @@
       "kind": "query",
       "visibility": "public",
       "args": "8d49614b92e13c35",
-      "returns": null,
-      "policy": null,
+      "returns": "b9f7a5eead372c3c",
+      "policy": {
+        "access": "admin"
+      },
       "needs": "billing"
+    },
+    {
+      "name": "getAdminReferrals",
+      "domain": "referrals",
+      "kind": "query",
+      "visibility": "public",
+      "args": "be97a5eba404c810",
+      "returns": "9781b3893491e2da",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "referrals"
     },
     {
       "name": "getAdminRevenue",
@@ -466,8 +519,10 @@
       "kind": "action",
       "visibility": "public",
       "args": "e3b79b6fbc1909d2",
-      "returns": null,
-      "policy": null,
+      "returns": "eb5b8a3ce3a04e20",
+      "policy": {
+        "access": "admin"
+      },
       "needs": "billing"
     },
     {
@@ -521,8 +576,11 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
+      "returns": "3dc0f3ca4c5573e6",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
       "needs": "billing"
     },
     {
@@ -532,7 +590,11 @@
       "visibility": "public",
       "args": "cf4f59da78824b17",
       "returns": "e8b31a5bdc1e4fc6",
-      "policy": null,
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -576,8 +638,11 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
+      "returns": "a908d904a90de7da",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
       "needs": "billing"
     },
     {
@@ -620,8 +685,11 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
+      "returns": "9b5c176089ba2de5",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
       "needs": "billing"
     },
     {
@@ -674,8 +742,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "05d90b8c910b2b07",
-      "returns": null,
-      "policy": null,
+      "returns": "30d07e05646b4fb5",
+      "policy": {
+        "access": "user",
+        "entity": "manage"
+      },
       "needs": "billing"
     },
     {
@@ -719,8 +790,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "d79be52005dcce59",
-      "returns": null,
-      "policy": null,
+      "returns": "f211a183800a2280",
+      "policy": {
+        "access": "public"
+      },
       "needs": "billing"
     },
     {
@@ -740,18 +813,23 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
+      "returns": "6830e7b3108a7fc3",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
       "needs": "referrals"
     },
     {
-      "name": "getReferralConsole",
+      "name": "getReferralPreview",
       "domain": "referrals",
       "kind": "query",
       "visibility": "public",
-      "args": "be97a5eba404c810",
-      "returns": null,
-      "policy": null,
+      "args": "7ce6507fc4db4d21",
+      "returns": "517d04abd964a46c",
+      "policy": {
+        "access": "public"
+      },
       "needs": "referrals"
     },
     {
@@ -760,8 +838,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": null,
-      "policy": null,
+      "returns": "23ef16a8e663221b",
+      "policy": {
+        "access": "user"
+      },
       "needs": "referrals"
     },
     {
@@ -894,7 +974,11 @@
       "visibility": "public",
       "args": "5151b7eb8536aa97",
       "returns": "da13fbe023e84568",
-      "policy": null,
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -993,8 +1077,10 @@
       "kind": "query",
       "visibility": "public",
       "args": "065a435131b7951f",
-      "returns": null,
-      "policy": null,
+      "returns": "92e811ccba5ed4fb",
+      "policy": {
+        "access": "user"
+      },
       "needs": "billing"
     },
     {
@@ -1027,8 +1113,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "aec95d7e75640c37",
-      "returns": null,
-      "policy": null,
+      "returns": "ed745f1871f14abb",
+      "policy": {
+        "access": "user",
+        "entity": "manage"
+      },
       "needs": "billing"
     },
     {
@@ -1059,8 +1148,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "ee3f2b62a9910048",
-      "returns": null,
-      "policy": null,
+      "returns": "6a35606e4d7a16df",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
       "needs": "billing"
     },
     {
@@ -1130,8 +1222,12 @@
       "kind": "action",
       "visibility": "public",
       "args": "5c79a2987840e85b",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -1168,16 +1264,6 @@
       "policy": {
         "access": "internal"
       }
-    },
-    {
-      "name": "previewReferral",
-      "domain": "referrals",
-      "kind": "query",
-      "visibility": "public",
-      "args": "7ce6507fc4db4d21",
-      "returns": null,
-      "policy": null,
-      "needs": "referrals"
     },
     {
       "name": "publishAnnouncement",
@@ -1221,8 +1307,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "7007dd424f3121c5",
-      "returns": null,
-      "policy": null,
+      "returns": "dfb8c4df6dcb36fd",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      },
       "needs": "billing"
     },
     {
@@ -1268,8 +1357,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "b14512a01f6a0930",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -1278,8 +1370,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "30bd241cd1372db9",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -1288,8 +1383,11 @@
       "kind": "mutation",
       "visibility": "public",
       "args": "b6daba4adebb2e0a",
-      "returns": null,
-      "policy": null,
+      "returns": "5d89a4f2eef3ef0d",
+      "policy": {
+        "access": "admin",
+        "recentSignIn": true
+      },
       "needs": "referrals"
     },
     {
@@ -1298,8 +1396,12 @@
       "kind": "action",
       "visibility": "public",
       "args": "cf4f59da78824b17",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -1309,7 +1411,9 @@
       "visibility": "internal",
       "args": "72586dc324ba88ef",
       "returns": "655daeae807cc409",
-      "policy": null,
+      "policy": {
+        "access": "internal"
+      },
       "needs": "billing"
     },
     {
@@ -1354,7 +1458,9 @@
       "visibility": "internal",
       "args": "5151b7eb8536aa97",
       "returns": "bcde375ebd4cbacf",
-      "policy": null,
+      "policy": {
+        "access": "internal"
+      },
       "needs": "billing"
     },
     {
@@ -1363,8 +1469,10 @@
       "kind": "action",
       "visibility": "internal",
       "args": "d714928d76ab84be",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
       "needs": "billing"
     },
     {
@@ -1373,8 +1481,10 @@
       "kind": "action",
       "visibility": "internal",
       "args": "b7cff88cc32e8139",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      },
       "needs": "referrals"
     },
     {
@@ -1467,7 +1577,10 @@
       "visibility": "public",
       "args": "edd47dbd4e993724",
       "returns": "bcde375ebd4cbacf",
-      "policy": null,
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
       "needs": "referrals"
     },
     {
@@ -1487,8 +1600,10 @@
       "kind": "action",
       "visibility": "internal",
       "args": "7192d70015401506",
-      "returns": null,
-      "policy": null,
+      "returns": "d3b342290cb0ed7e",
+      "policy": {
+        "access": "internal"
+      },
       "needs": "billing"
     },
     {
@@ -1532,8 +1647,11 @@
       "kind": "action",
       "visibility": "public",
       "args": "eea42dd0ecc89d58",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "read"
+      },
       "needs": "billing"
     },
     {
@@ -1553,8 +1671,12 @@
       "kind": "action",
       "visibility": "public",
       "args": "cf4f59da78824b17",
-      "returns": null,
-      "policy": null,
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {
@@ -1621,7 +1743,11 @@
       "visibility": "public",
       "args": "cf4f59da78824b17",
       "returns": "4ba6aa80b3717c02",
-      "policy": null,
+      "policy": {
+        "access": "user",
+        "entity": "manage",
+        "sensitive": true
+      },
       "needs": "billing"
     },
     {

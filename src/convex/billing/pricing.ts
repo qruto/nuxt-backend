@@ -1,5 +1,5 @@
-import { queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
+import { vPricing } from './validators.js'
 import { type CatalogInterval, featureKeyOf, grantedQuotas, type MeterUnit, planQuotasKey, quotaLimit } from './catalog.js'
 import type { BillingContext } from './context.js'
 import { type CatalogDiscounts, type KeyedDiscount, offerOf, promotionOf } from './discounts.js'
@@ -370,7 +370,7 @@ function catalogCurrencies(rows: ProductRow[], sources: PricingSources): string[
 }
 
 /** The `getPricing` query of one `setupBilling` call, and the read behind it. */
-export function createPricing({ reads, cache, products, retiredProductIds, catalogIds, creditMeters, meterNameById, launch, capabilities }: BillingContext, { promotionNamed }: Pick<CatalogDiscounts, 'promotionNamed'>) {
+export function createPricing({ reads, cache, products, retiredProductIds, catalogIds, creditMeters, meterNameById, launch, capabilities, fn }: BillingContext, { promotionNamed }: Pick<CatalogDiscounts, 'promotionNamed'>) {
   /**
    * The pricing as the products table holds it now: what `getPricing`
    * answers, and where a refusal finds the plans to offer. Each catalog
@@ -415,8 +415,10 @@ export function createPricing({ reads, cache, products, retiredProductIds, catal
    * packs until `billing sync` has loaded the products, and `launched:
    * false` while billing is not launched on this deployment.
    */
-  const getPricing = queryGeneric({
+  const getPricing = fn.query('getPricing', {
+    policy: { access: 'public' },
     args: { currency: v.optional(v.string()), discount: v.optional(v.string()) },
+    returns: vPricing,
     handler: (ctx, { currency, discount }): Promise<Pricing> => readPricing(ctx, currency, discount),
   })
   return { getPricing, readPricing }

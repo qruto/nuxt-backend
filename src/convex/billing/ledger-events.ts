@@ -1,4 +1,4 @@
-import { createFunctionHandle, internalActionGeneric, makeFunctionReference } from 'convex/server'
+import { createFunctionHandle, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
@@ -108,7 +108,7 @@ const CLOCK_SKEW_MS = 5 * 60_000
 
 /** The outbox's runner, the route the provider delivers to, and the credit cycle, for one billing setup whose records the backend keeps. */
 export function createLedgerEvents(context: BillingContext, adapter: BillingAdapter, kit: LedgerEventKit) {
-  const { components, recordEvent, reads, webhookLog, accessToken, freePlan } = context
+  const { components, recordEvent, reads, webhookLog, accessToken, freePlan, fn } = context
   const { pipeline, records, ledger } = components.backend
   const runnerReference = makeFunctionReference<'action', Record<string, never>>(RUN_BILLING_EFFECTS_FUNCTION)
   const catalog = deliveryCatalogOf(adapter, freePlan?.productId)
@@ -264,7 +264,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   }
 
   /** The outbox runner (`billing:runBillingEffects`): one batch, then itself again while effects are due. */
-  const runBillingEffects = internalActionGeneric({
+  const runBillingEffects = fn.action('runBillingEffects', {
+    policy: { access: 'internal' },
     args: {},
     returns: v.null(),
     handler: async (ctx) => {

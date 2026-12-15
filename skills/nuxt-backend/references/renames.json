@@ -1560,7 +1560,7 @@
       "to": "api.backend.getAdminBilling",
       "change": "renamed",
       "section": "Every function is `api.backend.<name>`, named for what it does",
-      "note": "an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`",
+      "note": "an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`; it refuses anyone else with `forbidden` (`admin_only`), and an administrator's visit to an account with `impersonating`, in place of answering `null`",
       "scope": [
         "backend/**/*.ts",
         "convex/**/*.ts",
@@ -1603,6 +1603,115 @@
       "change": "reshaped",
       "section": "Every function is `api.backend.<name>`, named for what it does",
       "note": "a checkout sells one catalog item: `{ plan, interval }` (the monthly price when `interval` is left out) or `{ pack }`; a provider id is refused",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.referrals.previewReferral",
+      "to": "api.backend.getReferralPreview",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.referrals\\.previewReferral\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.referrals.getReferralConsole",
+      "to": "api.backend.getAdminReferrals",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`; it refuses anyone else with `forbidden` (`admin_only`), and an administrator's visit to an account with `impersonating`, in place of answering `null`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.referrals\\.getReferralConsole\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "setupBilling({ requireAdmin })",
+      "to": "admin: { adminRoles, adminUserIds }",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "billing's administrator functions (`getAdminBilling`, `getAdminRevenue`, `refundOrder`, `getAdminReferrals`, `resolveReferral`) are `admin` policies: the one administrators list decides, the role read fresh, in person, and a refund on a sign-in from the last ten minutes. Name a finance team by its role in `adminRoles`, or its accounts in `adminUserIds`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\brequireAdmin\\s*:",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "setupBilling({ rateLimiter })",
+      "to": "defineBackend({ limits })",
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "billing spends the one limiter `defineBackend` builds: `write` per caller on every write, and `billingSync` per billing entity on each call that reaches the provider, always on. Tune either with `limits: { billingSync: { … } }`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bbilling\\s*:\\s*\\{[^}]*\\brateLimiter\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "BillingOrder",
+      "to": "BillingOrder",
+      "change": "reshaped",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "the order as the backend records it, on every provider, with no other provider fields: `refundedAmount`, `productId` and `subscriptionId` join it, and `taxAmount` where the provider reports one",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts"
+      ],
+      "match": "\\bBillingOrder\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "UsageEvent",
+      "to": "UsageEvent",
+      "change": "reshaped",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "a credit ledger entry, with no other provider fields: `id`, `timestamp`, `name`, `units`, `unit` and `metadata`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts"
+      ],
+      "match": "\\bUsageEvent\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
     },
     {
@@ -1721,7 +1830,7 @@
       "to": "admin: { adminRoles, adminUserIds }",
       "change": "renamed",
       "section": "One file, `backend.ts`, wires the backend",
-      "note": "and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue, the health detail, Better Auth's admin plugin and the `admin` builder all read; `email`, `events`, `access`, `ai` and `auth.admin` take neither key. Billing's console keeps the `admin` role, or `billing.requireAdmin`, for now",
+      "note": "and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue, the health detail, billing's administrator functions, Better Auth's admin plugin and the `admin` builder all read; `email`, `events`, `access`, `ai` and `auth.admin` take neither key",
       "scope": [
         "backend/**/*.ts",
         "convex/**/*.ts"

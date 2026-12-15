@@ -357,13 +357,13 @@ describe('claiming a plan pass', { timeout: 30_000 }, () => {
 
     // The late claim starts nothing, and its release lets go of nothing but its own hold.
     const endsAt = addMonths(Date.now(), 3)
-    expect(await t.mutation(components.backend.gifts.startPass, { ...late, endsAt })).toBe(false)
+    expect(await t.mutation(components.backend.gifts.startPass, { ...late, startedAt: Date.now(), endsAt })).toBe(false)
     await t.mutation(components.backend.gifts.releasePass, late)
     expect(await t.query(components.backend.gifts.get, { giftId: gift.id })).toMatchObject({ status: 'paid', claimingEntityId: taker.entityId })
     expect(await reserve(hold(gift.id, recipient.userId, recipient.workspaceId!))).toBe('busy')
     expect(await t.query(components.backend.gifts.activePass, { entityId: recipient.workspaceId! })).toBeNull()
     // The claim that holds it starts the pass.
-    expect(await t.mutation(components.backend.gifts.startPass, { ...taker, endsAt })).toBe(true)
+    expect(await t.mutation(components.backend.gifts.startPass, { ...taker, startedAt: Date.now(), endsAt })).toBe(true)
     expect(await t.query(components.backend.gifts.activePass, { entityId: taker.entityId })).toMatchObject({ id: gift.id, plan: 'pro', months: 3, endsAt })
   })
 

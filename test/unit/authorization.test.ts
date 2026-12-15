@@ -227,10 +227,43 @@ describe('the package\'s builder', () => {
   const define = (fn: ReturnType<typeof packagedBuilders>, kind: 'query' | 'mutation' | 'action', policy: Record<string, unknown>) =>
     (fn[kind] as (name: string, definition: unknown) => unknown)('aFunction', { policy, args: {}, returns: {} as never, handler: async () => 'done' })
 
-  it('refuses a policy that asks for an entity, until the entity check is enforced', () => {
-    const fn = packagedBuilders({ components: component as never })
-    expect(() => define(fn, 'query', { access: 'user', entity: 'read' })).toThrow(/entity is not checked yet/)
-    expect(() => define(fn, 'mutation', { access: 'user' })).not.toThrow()
+  it('refuses an entity policy it cannot check: without billing\'s check, or on any access but user', () => {
+    expect(() => define(packagedBuilders({ components: component as never }), 'query', { access: 'user', entity: 'read' })).toThrow(/entity policy needs billing/)
+    const fn = packagedBuilders({ components: component as never, requireEntity: vi.fn() })
+    expect(() => define(fn, 'query', { access: 'member', entity: 'read' })).toThrow(/on a 'user' policy/)
+    expect(() => define(fn, 'query', { access: 'user', entity: 'own' })).toThrow(/'read' or 'manage'/)
+    expect(() => define(fn, 'mutation', { access: 'user', entity: 'manage' })).not.toThrow()
+  })
+
+  it('checks the billing entity an entity policy names, refusing a visit where the policy is sensitive', async () => {
+    const requireEntity = vi.fn(async () => ({ userId: 'org-1', email: '' }))
+    const fn = packagedBuilders({ components: component as never, requireEntity })
+    const ctx = fakeCtx(signedIn, { user: { role: 'user' } })
+    expect(await handlerOf(define(fn, 'query', { access: 'user', entity: 'read' }))(ctx, {})).toBe('done')
+    expect(requireEntity).toHaveBeenLastCalledWith(ctx, { access: 'member' })
+    expect(await handlerOf(define(fn, 'mutation', { access: 'user', entity: 'manage', sensitive: true }))(ctx, {})).toBe('done')
+    expect(requireEntity).toHaveBeenLastCalledWith(ctx, { access: 'manage', impersonation: 'refused' })
+    // The entity's check stands for the user's: the user table is not read again.
+    expect(ctx.runQuery).not.toHaveBeenCalled()
+  })
+
+  it('answers a read the entity check refuses with null where its validator takes it, and throws from a write', async () => {
+    const { ConvexError } = await import('convex/values')
+    const requireEntity = vi.fn(async () => {
+      throw new ConvexError({ code: 'forbidden', reason: 'not_billing_manager' })
+    })
+    const fn = packagedBuilders({ components: component as never, requireEntity })
+    const ctx = fakeCtx(signedIn)
+    const nullable = (fn.query as (name: string, definition: unknown) => unknown)('aRead', { policy: { access: 'user', entity: 'manage' }, args: {}, returns: { kind: 'union', members: [{ kind: 'null' }] }, handler: async () => 'done' })
+    expect(await handlerOf(nullable)(ctx, {})).toBeNull()
+    await expect(handlerOf(define(fn, 'mutation', { access: 'user', entity: 'manage' }))(ctx, {})).rejects.toMatchObject({ data: { code: 'forbidden' } })
+  })
+
+  it('asks for a recent sign-in after the entity check, from the token\'s claims', async () => {
+    const fn = packagedBuilders({ components: component as never, requireEntity: vi.fn(async () => ({ userId: 'org-1', email: '' })) })
+    const stale = { ...signedIn, sessionId: 'session-1', authTime: Date.now() - 60 * 60 * 1000 }
+    const error = await handlerOf(define(fn, 'mutation', { access: 'user', entity: 'manage', recentSignIn: true }))(fakeCtx(stale), {}).catch((error_: unknown) => error_)
+    expect(getBackendError(error)?.code).toBe('reauthentication_required')
   })
 
   it('spends the write limit on a user\'s or a member\'s write, keyed by the caller, and none on a read', async () => {

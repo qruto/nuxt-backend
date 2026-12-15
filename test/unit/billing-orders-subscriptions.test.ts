@@ -660,7 +660,7 @@ describe('refunds', () => {
     const ctx = makeCtx()
 
     await expect(billing.refundOrder(ctx as never, { orderId: 'order_1', reason: 'other' }))
-      .rejects.toThrow(/admin-only/)
+      .rejects.toThrow(/for administrators/)
     expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:records.orderOf', expect.anything())
   })
 
@@ -676,19 +676,15 @@ describe('refunds', () => {
     const billing = make()
     const demoted = makeCtx({ ...signedIn, role: 'admin' }, { role: 'user' })
 
-    await expect(billing.refundOrder(demoted as never, { orderId: 'order_1', reason: 'other' })).rejects.toThrow(/admin-only/)
+    await expect(billing.refundOrder(demoted as never, { orderId: 'order_1', reason: 'other' })).rejects.toThrow(/for administrators/)
     expect(demoted.runQuery).toHaveBeenCalledWith('ref:findOne', { model: 'user', where: [{ field: '_id', value: 'u1' }] })
     expect(demoted.runQuery).not.toHaveBeenCalledWith('ref:records.orderOf', expect.anything())
   })
 
-  it('refuses an admin\'s impersonated session, whatever the gate', async () => {
-    const requireAdmin = vi.fn(async () => {})
-    for (const billing of [make(), make({ requireAdmin })]) {
-      const refusal = await billing.refundOrder(makeCtx({ ...signedIn, role: 'admin', impersonatedBy: 'admin-2' }) as never, { orderId: 'order_1', reason: 'other' })
-        .catch((error: unknown) => error)
-      expect(getBackendError(refusal)).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
-    }
-    expect(requireAdmin).not.toHaveBeenCalled()
+  it('refuses an admin\'s impersonated session', async () => {
+    const refusal = await make().refundOrder(makeCtx({ ...signedIn, role: 'admin', impersonatedBy: 'admin-2' }) as never, { orderId: 'order_1', reason: 'other' })
+      .catch((error: unknown) => error)
+    expect(getBackendError(refusal)).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
     expect(api.calls).toEqual([])
   })
 
@@ -703,15 +699,12 @@ describe('refunds', () => {
     expect(api.calls).toEqual([])
   })
 
-  it('honours a custom requireAdmin gate', async () => {
-    const requireAdmin = vi.fn(async () => {
-      throw new Error('not on the finance team')
-    })
-    const billing = make({ requireAdmin })
-
-    await expect(billing.refundOrder(adminCtx() as never, { orderId: 'order_1', reason: 'other' }))
-      .rejects.toThrow('not on the finance team')
-    expect(requireAdmin).toHaveBeenCalled()
+  it('takes the one administrators list that `admin` names', async () => {
+    // `finance` refunds here, and `admin` does not.
+    await expect(make({ adminRoles: ['finance'] }).refundOrder(adminCtx() as never, { orderId: 'order_1', reason: 'other' }))
+      .rejects.toThrow(/for administrators/)
+    await make({ adminRoles: ['finance'] }).refundOrder(makeCtx({ ...signedIn, role: 'finance' }, { role: 'finance' }) as never, { orderId: 'order_1', reason: 'other' })
+    expect(refunds()).toHaveLength(1)
   })
 })
 

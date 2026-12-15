@@ -18,9 +18,9 @@ export interface ReferralsApiRefs {
   getReferralCode?: FunctionReference<'mutation', 'public', Record<string, never>, ReferralCodeView>
   getReferrals?: FunctionReference<'query', 'public', Record<string, never>, ReferralsView | null>
   claimReferral?: FunctionReference<'mutation', 'public', { code: string, fromSignIn?: boolean }, { claimed: true } | { claimed: false, reason: ClaimRefusal }>
-  previewReferral?: FunctionReference<'query', 'public', { code: string }, ReferralPreview | null>
+  getReferralPreview?: FunctionReference<'query', 'public', { code: string }, ReferralPreview | null>
   setReferralSharing?: FunctionReference<'mutation', 'public', { share: boolean }, null>
-  getReferralConsole?: FunctionReference<'query', 'public', { referrerId?: string }, ReferralConsole | null>
+  getAdminReferrals?: FunctionReference<'query', 'public', { referrerId?: string }, ReferralConsole>
   resolveReferral?: FunctionReference<'mutation', 'public', { id: string, resolution: 'release' | 'void' }, { resolved: boolean }>
 }
 

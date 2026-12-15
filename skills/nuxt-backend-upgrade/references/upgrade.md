@@ -65,12 +65,14 @@ agent files and skills.
 | `setupAi` | `defineBackend({ ai })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupStorage` | `defineBackend({ storage })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupNotifications` | `defineBackend({ notifications })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
+| `setupBilling({ requireAdmin })` | `admin: { adminRoles, adminUserIds }` | removed | billing's administrator functions (`getAdminBilling`, `getAdminRevenue`, `refundOrder`, `getAdminReferrals`, `resolveReferral`) are `admin` policies: the one administrators list decides, the role read fresh, in person, and a refund on a sign-in from the last ten minutes. Name a finance team by its role in `adminRoles`, or its accounts in `adminUserIds` |
+| `setupBilling({ rateLimiter })` | `defineBackend({ limits })` | removed | billing spends the one limiter `defineBackend` builds: `write` per caller on every write, and `billingSync` per billing entity on each call that reaches the provider, always on. Tune either with `limits: { billingSync: { … } }` |
 | `setupAuth` | `defineBackend({ auth })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupAudit` | `defineBackend({ events })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupAccount` | `defineBackend({ account })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupAdmin` | `defineBackend({ admin })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupWebhooks` | — | removed | the webhook delivery log needs no setup: `listAdminWebhooks` and `replayWebhook` arrive through the star |
-| `adminRoles` | `admin: { adminRoles, adminUserIds }` | renamed | and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue, the health detail, Better Auth's admin plugin and the `admin` builder all read; `email`, `events`, `access`, `ai` and `auth.admin` take neither key. Billing's console keeps the `admin` role, or `billing.requireAdmin`, for now |
+| `adminRoles` | `admin: { adminRoles, adminUserIds }` | renamed | and `adminUserIds` leave each domain's options for one list under `admin`, which the console tabs, the event trail, flags, the webhook log, AI's costs and job queue, the health detail, billing's administrator functions, Better Auth's admin plugin and the `admin` builder all read; `email`, `events`, `access`, `ai` and `auth.admin` take neither key |
 
 ## [Nineteen import paths, one per domain](https://nuxt-backend.dev/docs/ship/releases/upgrade#nineteen-import-paths-one-per-domain)
 
@@ -191,9 +193,13 @@ agent files and skills.
 | `api.billing.getUsageHistory` | `api.backend.listUsageEvents` | renamed | reads the credit ledger on every provider |
 | `api.billing.getReceivedGifts` | `api.backend.listGifts` | renamed | one list for both directions: `listGifts({ direction: 'received' })` |
 | `api.billing.getSentGifts` | `api.backend.listGifts` | renamed | one list for both directions: `listGifts({ direction: 'sent' })` |
-| `api.billing.getBillingConsole` | `api.backend.getAdminBilling` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
+| `api.billing.getBillingConsole` | `api.backend.getAdminBilling` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`; it refuses anyone else with `forbidden` (`admin_only`), and an administrator's visit to an account with `impersonating`, in place of answering `null` |
 | `api.billing.getRevenue` | `api.backend.getAdminRevenue` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>` |
 | `CheckoutOptions.productIds` | `CheckoutOptions.plan` | reshaped | a checkout sells one catalog item: `{ plan, interval }` (the monthly price when `interval` is left out) or `{ pack }`; a provider id is refused |
+| `api.referrals.previewReferral` | `api.backend.getReferralPreview` | renamed |  |
+| `api.referrals.getReferralConsole` | `api.backend.getAdminReferrals` | renamed | an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`; it refuses anyone else with `forbidden` (`admin_only`), and an administrator's visit to an account with `impersonating`, in place of answering `null` |
+| `BillingOrder` | `BillingOrder` | reshaped | the order as the backend records it, on every provider, with no other provider fields: `refundedAmount`, `productId` and `subscriptionId` join it, and `taxAmount` where the provider reports one |
+| `UsageEvent` | `UsageEvent` | reshaped | a credit ledger entry, with no other provider fields: `id`, `timestamp`, `name`, `units`, `unit` and `metadata` |
 | `cancelJob` | `cancelJob` | reshaped | refuses an administrator visiting the account (`forbidden`, reason `impersonating`): cancelling forfeits what a running job was charged |
 | `meteredAction` | `meteredAction` | reshaped | takes `{ args, returns, handler }`: `returns` is required, as on the `user`, `member` and `admin` builders: Convex checks every answer against it |
 | `FunctionDeclaration` | `FunctionDeclaration` | reshaped | drops `impersonation`: while an administrator impersonates, every `admin`, `sensitive` and `recentSignIn` policy refuses, and nothing else can. The builders it declares for take `{ args, returns, handler }`, `returns` required by type (`FunctionBuilder`) |

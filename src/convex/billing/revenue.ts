@@ -4,7 +4,6 @@ import { createLedgerRevenue } from './ledger-revenue.js'
 import type { RunWriteCtx } from './types/base.js'
 import { REVENUE_INTERVALS, REVENUE_MAX_DAYS, type RevenueInterval, type RevenueOptions, type RevenueReport } from './types/revenue.js'
 import { backendError } from '../core/errors.js'
-import type { CallerRule } from '../core/policy.js'
 
 // The Revenue view's read (analytics), summed from the records the billing
 // pipeline keeps each time an administrator opens the view, with nothing
@@ -12,13 +11,6 @@ import type { CallerRule } from '../core/policy.js'
 // each catalog meter, and the save offers of the cancel flow's own records.
 
 const DAY_MS = 24 * 60 * 60 * 1000
-
-/**
- * An administrator in person: a visit to someone's account reads nothing,
- * since the view shows the whole business, not the account visited. No
- * recent sign-in: it moves no money and changes nothing.
- */
-const ADMIN_VIEW: CallerRule = { impersonation: 'refused' }
 
 /** The start of `at`'s UTC day. */
 function dayOf(at: number): number {
@@ -45,12 +37,12 @@ function revenueWindow(options: RevenueOptions, now: number): { first: number, l
 
 /** The Revenue view's read: `getAdminRevenue`, for administrators. */
 export function createRevenue(context: BillingContext) {
-  const { requireAdmin, requireProviderAccess } = context
+  const { requireAdministrator, requireProviderAccess } = context
   const ledgerRevenue = createLedgerRevenue(context, context.adapter)
 
   const getRevenue = async (ctx: RunWriteCtx & { auth?: Auth }, options: RevenueOptions): Promise<RevenueReport> => {
     // Who is asking first: an administrator in person, the role read fresh.
-    await requireAdmin(ctx, 'getAdminRevenue', ADMIN_VIEW)
+    await requireAdministrator(ctx, 'getAdminRevenue')
     requireProviderAccess('revenue read')
     const window = revenueWindow(options, Date.now())
     const until = window.last + DAY_MS

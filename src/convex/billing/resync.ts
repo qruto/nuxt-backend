@@ -1,4 +1,4 @@
-import { type FunctionReference, type GenericActionCtx, type GenericDataModel, internalActionGeneric, makeFunctionReference } from 'convex/server'
+import { type FunctionReference, type GenericActionCtx, type GenericDataModel, makeFunctionReference } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import { RESYNC_ENTITLEMENTS_FUNCTION } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
@@ -86,7 +86,7 @@ function gaveUp(entityId: string, attempt: number, rateLimited: boolean, outlast
 
 /** The entitlement resync of one `setupBilling` call. */
 export function createResync(
-  { components, config, billTo, entityDeleting, requireProviderAccess }: BillingContext,
+  { components, config, billTo, entityDeleting, requireProviderAccess, fn }: BillingContext,
   { refreshEntitlements }: Pick<BillingEntitlements, 'refreshEntitlements'>,
   rebuildSubscriptions?: (ctx: RunWriteCtx, entityId: string) => Promise<void>,
 ) {
@@ -174,7 +174,8 @@ export function createResync(
   // still returns workspaces (every call checks membership in one), so the
   // sweep pages them; with `billTo: 'user'` it may return anything, and the
   // accounts are not the entities.
-  const resyncEntitlements = internalActionGeneric({
+  const resyncEntitlements = fn.action('resyncEntitlements', {
+    policy: { access: 'internal' },
     args: { entityId: v.optional(v.string()), cursor: v.optional(v.string()), pending: v.optional(v.array(v.string())), last: v.optional(v.boolean()), tally: v.optional(tallyValidator), tried: v.optional(v.number()) },
     returns: v.union(v.object({ queued: v.number(), more: v.boolean() }), v.literal('synced'), v.literal('gone'), v.literal('failed'), v.literal('custom_entities')),
     handler: async (ctx, args): Promise<ResyncOutcome> => {

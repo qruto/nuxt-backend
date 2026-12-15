@@ -75,7 +75,7 @@ const credits = useCredits({ meter: 'credits' })   // a catalog meter key (or a 
   :::
 
   :::field{name="refresh()"}
-  Runs `syncEntitlements` to read the provider's state again, throttled by the `billingSync` limit when a `rateLimiter` is configured. Rejects with the package's setup sentence when the backend does not export it.
+  Runs `syncEntitlements` to read the provider's state again, throttled by the `billingSync` limit. Rejects with the package's setup sentence when the backend does not export it.
   :::
 ::
 

@@ -56,12 +56,11 @@ export interface OrdersOptions {
 }
 
 /**
- * A past charge, normalized for a Convex action's return value: the provider's
- * `Order` fields with every date rendered as an ISO string (Convex cannot
- * serialize `Date`). The index signature keeps every other provider field
- * reachable without a cast.
+ * A past charge, as the records the backend keeps hold it, on every
+ * provider: every date an ISO string (Convex cannot serialize `Date`).
+ * `listOrders` answers these fields and no other.
  */
-export type BillingOrder = {
+export interface BillingOrder {
   id: string
   createdAt: string
   status: string
@@ -73,7 +72,15 @@ export type BillingOrder = {
   invoiceNumber: string | null
   /** Whether an invoice PDF exists yet — `billing.getInvoiceUrl` needs one. */
   isInvoiceGenerated: boolean
-} & Record<string, unknown>
+  /** How much of it was refunded, in the same minor unit. */
+  refundedAmount: number
+  /** The tax in it, in the same minor unit, where the provider reported it. */
+  taxAmount?: number
+  /** The provider's product the order bought; `null` for one that names none. */
+  productId: string | null
+  /** The subscription the order paid for; `null` for a one-time purchase. */
+  subscriptionId: string | null
+}
 
 /** A page of provider records, plus the token that reads the next one. */
 export interface BillingPage<Item> {
@@ -108,14 +115,14 @@ export interface UsageHistoryOptions {
  * its name and its `units`. `unit` is what the meter counts, beside `units`
  * when the catalog names it, and `metadata.meterId` the meter it was spent on.
  */
-export type UsageEvent = {
+export interface UsageEvent {
   id: string
   timestamp: string
   name: string
   units?: number
   unit?: MeterUnit
   metadata?: Record<string, string | number | boolean>
-} & Record<string, unknown>
+}
 
 /** Options for `billing.refundOrder`. */
 export interface RefundOrderOptions {

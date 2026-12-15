@@ -20,7 +20,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => resetBackendMock())
 
 const AT = Date.parse('2026-10-01T10:00:00.000Z')
-const CONSOLE = 'referrals:getReferralConsole'
+const CONSOLE = 'referrals:getAdminReferrals'
 
 const row = (id: string, fields: Partial<ReferralConsoleRow> = {}): ReferralConsoleRow => ({ id, referrerId: 'u_ada', state: 'held', claimedAt: AT, paidAt: AT, holdUntil: AT + 30 * 86_400_000, rewardedAt: null, flags: [], released: false, capped: false, voidedFor: null, ...fields })
 
@@ -158,7 +158,7 @@ describe('the Referrals tab', () => {
     await flushPromises()
     expect(wrapper.find('[data-admin="error"]').attributes('role')).toBe('alert')
 
-    backend.stub(CONSOLE, () => null)
+    backend.fail(CONSOLE, backendError('forbidden', { reason: 'admin_only' }))
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').text()).toBe('Only administrators see and change referrals.')
   })

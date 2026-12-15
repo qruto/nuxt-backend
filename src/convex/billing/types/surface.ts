@@ -142,11 +142,10 @@ export interface BillingDomain {
      * The admin console's Billing tab: the save offers the cancel flow
      * made, the EU withdrawals and the confirmed renewal consent proofs,
      * newest first, the latest 50 of each; `{ entityId }` for one billing
-     * entity's. Admin-tier, like `refundOrder` (see `requireAdmin` on
-     * {@link SetupBillingConfig}): `null` for
-     * anyone else.
+     * entity's. For administrators in person, like `refundOrder`: anyone
+     * else is refused.
      */
-    getAdminBilling: RegisteredQuery<'public', { entityId?: string }, Promise<BillingConsole | null>>
+    getAdminBilling: RegisteredQuery<'public', { entityId?: string }, Promise<BillingConsole>>
     /** Switch the caller's subscription to another plan of the catalog, by its key and interval. */
     changePlan: RegisteredAction<'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval, proration?: ClientProrationBehavior }, Promise<null>>
     /**
@@ -177,7 +176,7 @@ export interface BillingDomain {
     getInvoiceUrl: ReturnType<typeof actionGeneric>
     /** The caller's metered consumption history, from the backend's credit ledger. */
     listUsageEvents: ReturnType<typeof actionGeneric>
-    /** Refund an order — admin-tier (see `requireAdmin` on {@link SetupBillingConfig}). */
+    /** Refund an order: for administrators in person, signed in within the last ten minutes. */
     refundOrder: ReturnType<typeof actionGeneric>
     /**
      * The revenue over a window, for the admin console's Revenue view,
@@ -640,9 +639,9 @@ export interface BillingDomain {
    */
   getUsageHistory: (ctx: RunWriteCtx & { auth?: Auth }, options?: UsageHistoryOptions) => Promise<BillingPage<UsageEvent> | null>
   /**
-   * Refund an order — admin-tier, gated by `requireAdmin`
-   * ({@link SetupBillingConfig}). Omit `amount` to refund whatever
-   * is still refundable.
+   * Refund an order: an administrator by the list `admin` names, in
+   * person, signed in within the last ten minutes. Omit `amount` to
+   * refund whatever is still refundable.
    *
    * Credits are **not** reversed here: the refund's delivery, through the
    * billing pipeline, records it and takes the order's credits back.

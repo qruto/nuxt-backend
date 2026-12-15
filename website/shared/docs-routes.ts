@@ -582,7 +582,6 @@ export const GENERATED_SECTIONS: readonly string[] = [
   '/docs/reference/backend/hooks#setupauth-onuserdeleted',
   '/docs/reference/backend/hooks#setupbilling-cangift',
   '/docs/reference/backend/hooks#setupbilling-checkoutdiscount',
-  '/docs/reference/backend/hooks#setupbilling-requireadmin',
   '/docs/reference/backend/hooks#setupbilling-resolveentity',
   '/docs/reference/backend/hooks#setupemail-events',
   '/docs/reference/backend/hooks#setupemail-inboundonreply',
