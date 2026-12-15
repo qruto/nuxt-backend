@@ -7,12 +7,12 @@ import { ERASED_PREFIX } from './parties.js'
 import { vDecisionAction, vDecisionGround, vReportReason } from './schema.js'
 
 /**
- * Content duties: the component's half of `setupAdmin({ reports })`. One
+ * Content duties: the component's half of `defineBackend({ admin: { reports } })`. One
  * row per reported thing of the app's (`reportSubjects`), counting its open
  * reports, with each one-click report and each notice of the public form
  * beside it (`reports`), every decision (`reportDecisions`) and the
  * appeals against them (`reportAppeals`). Every function trusts its caller,
- * the app's `setupAdmin`, which decides who may call it, checks the
+ * the app's admin domain, which decides who may call it, checks the
  * subject with the app's `describe` and sends the emails. An account's
  * erasure and export read them through `eraseReports` and `reportRows`.
  */

@@ -11,13 +11,12 @@ export type { CallerRule } from './policy.js'
 
 /**
  * Authorization over the bundled Better Auth setup: app-wide role checks
- * (admin plugin) and workspace membership checks. Internal: `createFunctions`
- * (`nuxt-backend/server`) builds its tiers on it, and the tiers are the
- * public way in. A role is a name, so there are no permission statements.
+ * (admin plugin) and workspace membership checks. Internal:
+ * `backend.functions` builds its tiers on it, and the tiers are the public way in. A role is a name, so there are no permission statements.
  *
  * The app-wide role and ban are read from the token's claims — `role`,
  * `banned`, the active workspace and `impersonatedBy` ride on the
- * Convex JWT (see `setupAuth`) — unless a check passes `{ fresh: true }`:
+ * Convex JWT (see the auth domain) — unless a check passes `{ fresh: true }`:
  * claims can lag a role change by up to the JWT lifetime (15 min).
  * Workspace membership (`requireMember`, `requireWorkspace`) is always
  * read fresh from the member table. A fresh read is made once per function
@@ -123,8 +122,8 @@ export interface FreshRead {
 }
 
 /**
- * The component handle `createFunctions` reads from your generated
- * `components` object: the package's all-in-one `backend` component, whose
+ * The component handle the builders read:
+ * the package's all-in-one `backend` component, whose
  * auth adapter functions it queries through. Pass the whole `components`
  * object — the key is picked structurally.
  */
@@ -209,7 +208,7 @@ export interface Authorization {
 
 /**
  * Build the authorization helpers over the `backend` component's auth adapter:
- * what every tier `createFunctions` returns checks its caller with.
+ * what every tier of `backend.functions` checks its caller with.
  *
  * @internal
  */
@@ -327,7 +326,7 @@ export function createAuthorization(components: AuthorizationComponents): Author
 /**
  * The internal mutation that sets an app-wide role by email: how the first
  * administrator is made (`npx nuxt-backend doctor --fix` runs it, or
- * `npx convex run functions:setUserRole '{"email":"you@example.com","role":"admin"}'`).
+ * `npx convex run backend:setUserRole '{"email":"you@example.com","role":"admin"}'`).
  * A role it changes is recorded on the activity trail as
  * `admin.role_changed`, by the app; the role already held records nothing.
  *

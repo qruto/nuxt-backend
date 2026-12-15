@@ -9,7 +9,7 @@ import { registerQuotaCounters } from './quotas.js'
 import { vFileOwner } from './schema.js'
 
 /**
- * Files: the component's half of `setupStorage`. The bytes live in the
+ * Files: the component's half of the storage domain. The bytes live in the
  * component's own storage, beside one owner record per file (`files`), so
  * the orphan sweep, an export and an erasure see every file the app keeps,
  * and the app's schema holds only ids.
@@ -24,7 +24,7 @@ import { vFileOwner } from './schema.js'
  * transaction, so two claims at once never overshoot a limit.
  *
  * Share links live here too: one per shared row, the token's SHA-256 only.
- * Every function trusts its caller, the app's `setupStorage`, which decides
+ * Every function trusts its caller, the app's storage domain, which decides
  * who may call it.
  */
 
@@ -497,7 +497,7 @@ export const removeCopies = mutation({
     for (const id of storageIds.slice(0, 20)) {
       const record = await recordById(ctx, id)
       if (!record) {
-        logBackend('warn', 'reports.copies_unmatched', 'A removed intimate image names a file setupStorage does not keep: its identical copies were not looked for.')
+        logBackend('warn', 'reports.copies_unmatched', 'A removed intimate image names a file the storage domain does not keep: its identical copies were not looked for.')
         continue
       }
       removed += await removeNamed(ctx, record, decision)

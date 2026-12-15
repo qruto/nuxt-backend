@@ -68,7 +68,7 @@ export async function readCredentials(privateKey: string | undefined, certificat
 
 /** What the manifest says about the image. */
 export interface ManifestFacts {
-  /** The claim generator: the app's name (`setupAi({ provenance: { name } })`). */
+  /** The claim generator: the app's name (`defineBackend({ ai: { provenance: { name } } })`). */
   generator: string
   /** The model that made the image: the action's software agent. */
   model?: string

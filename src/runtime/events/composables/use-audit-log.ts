@@ -24,7 +24,7 @@ export type AuditPageArgs = {
   paginationOpts: { numItems: number, cursor: string | null }
 }
 
-/** The reads re-exported from your `backend/audit.ts`. */
+/** The reads `backend/backend.ts` deploys. */
 export interface AuditLogApi {
   listActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage | null>
   listWorkspaceActivity?: FunctionReference<'query', 'public', AuditPageArgs, AuditPage | null>
@@ -40,7 +40,7 @@ export interface UseAuditLogOptions {
   scope?: MaybeRefOrGetter<AuditScope | undefined>
   /** Events per page (reactive), at most 100. Default 20. Changing it goes back to the first page. */
   limit?: MaybeRefOrGetter<number | undefined>
-  /** Override the injected `api.audit` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AuditLogApi
 }
 
@@ -93,7 +93,7 @@ const NULL_REFUSALS: Partial<Record<AuditScope, () => BackendError>> = {
  * passkeys, email and session changes, workspaces joined, an administrator's
  * actions on it), the active workspace's for its owners and admins, or every
  * event for administrators. Each page is a live query over
- * `backend/audit.ts`; older pages are read by a cursor, so they hold still
+ * `backend/backend.ts`; older pages are read by a cursor, so they hold still
  * while new events arrive at the top of the first.
  *
  * Entries carry names, never addresses: who acted (`you`, another account,

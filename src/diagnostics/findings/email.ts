@@ -20,7 +20,7 @@ export const EMAIL_FINDINGS = {
   'email-sender-domain': { title: 'Sending domain' },
   'email-reputation': { title: 'Bounces and complaints' },
   'email-quota': { title: 'Sending quota' },
-  // Read by the deployment's own email sync, as a dry run (email:syncEmail).
+  // Read by the deployment's own email sync, as a dry run (backend:syncEmail).
   'email-key-permission': { title: 'Email key permission', fixable: true },
   'email-topics': { title: 'Email topics', fixable: true },
   'email-flows': { title: 'Lifecycle email flows', fixable: true },

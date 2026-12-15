@@ -12,6 +12,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { missingFunction } from '../../core/utils/missing-function'
 
 export type { ReportReason } from '../../../convex/ai/reports/rules.js'
 
@@ -56,7 +57,7 @@ export interface UseReportFormOptions {
   url?: MaybeRefOrGetter<string | undefined>
   /** The reasons to offer, in order. Default: every reason, in the order the report page lists them. */
   reasons?: MaybeRefOrGetter<readonly ReportReason[] | undefined>
-  /** Override the injected `api.admin` namespace. */
+  /** Override the injected `api.backend`. */
   api?: ReportFormApiRefs
   /** Copy for this form, over app config and the translations. */
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'report'> | undefined>
@@ -184,8 +185,8 @@ function pageAddress(): string {
  * `mode: 'quick'` is a signed-in person's one-click report instead, through
  * `reportContent`: a reason and optional details, into the Reports tab,
  * with no receipt. Both keep a honeypot, and the `report` limit of 10 an
- * hour per person or address. Needs `sendNotice` (or `reportContent`)
- * re-exported from `setupAdmin({ reports })` in `backend/admin.ts`.
+ * hour per person or address. Needs
+ * `defineBackend({ admin: { reports } })` in `backend/backend.ts`.
  *
  * @example
  * ```vue
@@ -362,7 +363,7 @@ export function useReportForm(subject?: MaybeRefOrGetter<ReportFormSubject | nul
     if (mode === 'quick' && !thing) return fail(failureOf(backendError('invalid_input', { field: 'subject' }, '[nuxt-backend] A quick report names the thing: pass it as `{ table, id }`.')))
     if (problem() === false) return false
     const run = mode === 'quick' ? flag : notify
-    if (!run) return fail(failureOf(new Error(`[nuxt-backend] useReportForm needs \`${mode === 'quick' ? 'reportContent' : 'sendNotice'}\` re-exported from setupAdmin({ reports }) in backend/admin.ts.`)))
+    if (!run) return fail(failureOf(missingFunction(mode === 'quick' ? 'reportContent' : 'sendNotice', 'useReportForm()', 'admin.reports')))
     phase.value = 'pending'
     try {
       await deliver(thing, reason.value!)

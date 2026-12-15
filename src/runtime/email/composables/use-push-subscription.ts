@@ -6,12 +6,13 @@ import { useActions } from '../../core/utils/actions'
 import { isAppleMobile, isInstalled } from '../utils/display-mode'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { devicePushManager, type PushDevice, pushDevice, PUSH_WORKER_SCOPE, PUSH_WORKER_URL, subscriptionFor, watchDevicePushSignOut } from '../utils/push-device'
 
 export type { PushConfig } from '../../../convex/email/notifications/index'
 
-/** The push functions re-exported from your `backend/notifications.ts` (`notifications.api`). */
+/** The push functions `backend/backend.ts` deploys. */
 export interface PushSubscriptionApiRefs {
   getPushConfig?: FunctionReference<'query', 'public', Record<string, never>, PushConfig>
   subscribePush?: FunctionReference<'mutation', 'public', { endpoint: string, p256dh: string, auth: string }, null>
@@ -19,7 +20,7 @@ export interface PushSubscriptionApiRefs {
 }
 
 export interface UsePushSubscriptionOptions {
-  /** Override the injected `api.notifications` namespace. */
+  /** Override the injected `api.backend`. */
   api?: PushSubscriptionApiRefs
 }
 
@@ -107,7 +108,7 @@ export function usePushSubscription(options: UsePushSubscriptionOptions = {}): U
   })
 
   const needs = (name: string): never => {
-    throw new Error(`[nuxt-backend] usePushSubscription() needs \`${name}\` re-exported from setupNotifications() in backend/notifications.ts (\`export const { ${name} } = notifications.api\`), or pass { api }.`)
+    throw missingFunction(name, 'usePushSubscription()')
   }
 
   const subscribe = () => run(async () => {

@@ -44,25 +44,6 @@ describe('registerBackendRoutes', () => {
     expect(calls).not.toContainEqual(expect.objectContaining({ path: '/mcp/exchange' }))
   })
 
-  it('takes every part: one left out is a type error, and a named one before anything mounts', () => {
-    const http = makeHttp()
-    const { auth } = makeOptions()
-    // @ts-expect-error billing, email and ai are required
-    expect(() => registerBackendRoutes(http, { auth })).toThrow('registerBackendRoutes is missing billing (from setupBilling), email (from setupEmail), ai (from setupAi).')
-    expect(auth.authComponent.registerRoutes).not.toHaveBeenCalled()
-    expect(routeCalls(http)).toEqual([])
-  })
-
-  // An import cycle leaves an export undefined while http.ts loads: the part
-  // is passed, and still missing.
-  it('names a part that arrived undefined, such as an auth.ts without its authComponent', () => {
-    const options = makeOptions()
-    expect(() => registerBackendRoutes(makeHttp(), { ...options, auth: { ...options.auth, authComponent: undefined as never } }))
-      .toThrow(/missing auth \(setupAuth's authComponent and createAuth\)\. /)
-    expect(() => registerBackendRoutes(makeHttp(), { ...options, email: undefined as never }))
-      .toThrow(/missing email \(from setupEmail\)\. .*import cycle/)
-  })
-
   it('the route paths are configurable', () => {
     const http = makeHttp()
     const options = makeOptions()

@@ -1,7 +1,7 @@
 import type { FindingEntries } from './types'
 
 /**
- * The growth funnel's activation: the kind `setupAudit({ activation })`
+ * The growth funnel's activation: the kind `defineBackend({ events: { activation } })`
  * names is one the app records.
  */
 export const ANALYTICS_FINDINGS = {

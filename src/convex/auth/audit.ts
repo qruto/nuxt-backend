@@ -317,7 +317,7 @@ export async function recordRouteEvent<DM extends GenericDataModel>(runtime: Aut
  * The audit trail's database hooks, in a request that can record (an audit
  * instance and a ctx that runs mutations): a session opened or ended, by
  * the route that did it. A deleted account's rows are erased with the rest
- * of it (`setupAccount`, the package's own hook).
+ * of it (the account domain, the package's own hook).
  * `reauthenticating` is the request guard's answer to whether a hook runs
  * for a re-authentication. `undefined` when nothing can be recorded.
  */

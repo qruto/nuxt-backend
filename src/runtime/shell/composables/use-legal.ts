@@ -120,7 +120,7 @@ export function useLegalDetail(field: MaybeRefOrGetter<LegalDetailField>, option
 
 /** What `useLegalVersion` returns. */
 export interface UseLegalVersionReturn {
-  /** The version `setupAccount({ consents })` declares for the kind: `undefined` while it loads and after a failed read, `null` when the app declares none. */
+  /** The version `defineBackend({ account: { consents } })` declares for the kind: `undefined` while it loads and after a failed read, `null` when the app declares none. */
   text: ComputedRef<string | null | undefined>
   /** In development, the note for a kind the app does not declare; `null` otherwise. */
   unsetNote: ComputedRef<string | null>

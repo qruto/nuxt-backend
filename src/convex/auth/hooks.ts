@@ -10,7 +10,7 @@ type BeforeResult = false | undefined | { data: Record<string, unknown> }
 /**
  * Compose the package's database hooks with a consumer's, so a consumer
  * `databaseHooks` extends the packaged behaviour (welcome email,
- * `onUserCreated`, the workspace session hook, the `canSignIn` gate) instead
+ * the user:created hook, the workspace session hook, the `canSignIn` gate) instead
  * of replacing it.
  *
  * For every model and operation:

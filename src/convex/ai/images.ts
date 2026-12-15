@@ -17,8 +17,8 @@ import {
 import { testDoubles } from './doubles.js'
 
 // Where an image model goes (`ctx.image()` in a job step): the same route as
-// a language model's id, through its `setupAi({ routes })` order or
-// `setupAi({ gateway })`'s, then the mock `nuxt-backend/test` installs,
+// a language model's id, through its `defineBackend({ ai: { routes } })` order or
+// `defineBackend({ ai: { gateway } })`'s, then the mock `nuxt-backend/test` installs,
 // else a refusal. A model object of your own is called as it is. Each call
 // is recorded like a language model's: its cost, its tokens, and the model,
 // so the job's price report, the Costs tab, the spend limit and the image's
@@ -71,7 +71,7 @@ const refusedCall = (id: string, error: unknown): ModelCall => {
  */
 function loadEdit(id: string, routing: ModelRouting): Promise<{ model: ImageModelObject, pinned: boolean }> {
   if (!refusalRouting(id, routing).gateways.includes('vercel')) {
-    throw backendError('unavailable', { service: 'ai', reason: 'not_configured' }, `[nuxt-backend] ${id}: an image edit (input images or a mask) goes through the Vercel AI Gateway, since the Convex AI Gateway does not support image editing, and this model's order names no 'vercel'. Add it for the model: setupAi({ routes: { '${id}': 'vercel' } }), with AI_GATEWAY_API_KEY set.`)
+    throw backendError('unavailable', { service: 'ai', reason: 'not_configured' }, `[nuxt-backend] ${id}: an image edit (input images or a mask) goes through the Vercel AI Gateway, since the Convex AI Gateway does not support image editing, and this model's order names no 'vercel'. Add it for the model: defineBackend({ ai: { routes: { '${id}': 'vercel' } } }), with AI_GATEWAY_API_KEY set.`)
   }
   return loadRoute(routeImage(id, { ...routing, routes: { ...routing.routes, [id]: ['vercel'] } }), IMAGE_LOADERS)
 }

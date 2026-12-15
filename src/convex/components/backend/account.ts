@@ -41,7 +41,7 @@ import { zipSync } from 'fflate'
  * `account.erasure_failed`, records the event for administrators, and
  * resumes when `forget` runs for the account again. The provider's part
  * (the billing customer, the email contact) and the app's own tables run
- * in the app (`setupAccount`).
+ * in the app (the account domain).
  *
  * `startExport`, `exportData`, `storeExport` and `exportStatus` are an
  * export's: a file in the component's storage behind a link that expires,

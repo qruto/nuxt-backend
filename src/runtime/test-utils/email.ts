@@ -6,7 +6,7 @@ import {
   type EmailTemplateName,
 } from '../../convex/email/templates.js'
 
-/** What {@link renderEmail} renders with: `setupEmail`'s rendering options, and the deployment's settings it would read. */
+/** What {@link renderEmail} renders with: The email domain's rendering options, and the deployment's settings it would read. */
 export interface RenderEmailOptions extends EmailRenderOptions {
   /** The recipient's language, as `user.locale` holds it. Default: the default locale. */
   locale?: string
@@ -17,11 +17,11 @@ export interface RenderEmailOptions extends EmailRenderOptions {
 }
 
 /**
- * Render one of the emails the package sends, as `setupEmail` with the same
+ * Render one of the emails the package sends, as the email domain with the same
  * options would send it, without a deployment: the template in effect (an
  * override in `templates`, else the packaged one) in the shared layout, in
  * `locale` read through `messages`. Pass the options your
- * `backend/email.ts` gives `setupEmail` (`templates`, `messages`,
+ * `backend/backend.ts` gives the email domain (`templates`, `messages`,
  * `defaultLocale`, `localePaths`, `brand`, `theme`) to test what your users get.
  * Experimental, with the rest of `nuxt-backend/test-utils`.
  *

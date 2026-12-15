@@ -21,15 +21,14 @@ export { vJobEnd } from './queue.js'
  * it fails, and each job's cost reported to the billing provider.
  *
  * @example
- * ```ts
- * // backend/jobs.ts
+ * ```ts [backend/jobs.ts]
  * import { defineJobQueue } from 'nuxt-backend/ai'
  * import { MINUTE } from 'nuxt-backend/server'
  * import { components } from './_generated/api'
- * import { ai } from './ai'
+ * import { backend } from './backend'
  *
  * export const jobs = defineJobQueue(components, {
- *   ai,
+ *   ai: backend.ai,
  *   concurrency: 3,
  *   tiers: { priority: { feature: 'priority_queue', headStart: 10 * MINUTE }, standard: {} },
  * })

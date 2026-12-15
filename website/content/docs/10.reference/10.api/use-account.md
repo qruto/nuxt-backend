@@ -55,7 +55,7 @@ The account's exports: the newest whose link still works, and how many more it m
 
 ### AccountApi
 
-The export functions re-exported from your `backend/account.ts`.
+The export functions `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -74,7 +74,7 @@ The export functions re-exported from your `backend/account.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`AccountApi`](#accountapi) | Override the injected `api.account` namespace. |
+| <a id="api"></a> `api?` | [`AccountApi`](#accountapi) | Override the injected `api.backend`. |
 
 ***
 
@@ -122,7 +122,7 @@ function useAccount(options?): UseAccountReturn;
 The account itself: its profile, its export and its deletion. Save the
 name, the avatar and the language with `updateProfile`; download
 everything the app keeps of the account, and delete it for good. The
-export runs `exportAccountData` from `backend/account.ts`, and the newest
+export runs `exportAccountData` from `backend/backend.ts`, and the newest
 export's link is a live query over `getAccountExport`, so it disappears
 the moment it expires. The deletion is scheduled, once the person typed
 their address (`confirmation`) and signed in recently: `deletion` holds

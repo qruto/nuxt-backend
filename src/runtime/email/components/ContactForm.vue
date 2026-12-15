@@ -14,7 +14,7 @@ import type { ContactFormSlots } from './contact-form'
  * sent to your team. The form never emails the address someone typed: the
  * confirmation is the form itself. The logic is `useContactForm`, so markup
  * of your own can do the same with its bindings. Needs
- * `submitContactMessage` re-exported from `email.api` in `backend/email.ts`.
+ * `defineBackend({ email: { contact } })` in `backend/backend.ts`.
  *
  * @example
  * ```vue

@@ -8,7 +8,7 @@
  * costs and margin when the report has them (the records hold no costs or
  * reasons), money in the report's currency. It reads when it
  * opens, when the window changes and on Refresh; nothing is kept. Shown once
- * `backend/billing.ts` re-exports `getAdminRevenue`.
+ * `defineBackend` has its `billing` key.
  *
  * Internal: the console's view, built on `useRevenue`.
  *

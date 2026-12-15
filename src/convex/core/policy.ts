@@ -13,7 +13,7 @@ import { backendError } from './errors.js'
 // removed member or a demoted admin is refused on their next call, not when
 // their token expires. The runtime rows live beside the functions they gate
 // (`BILLING_ACCESS` in billing, the tiers of
-// `createFunctions`, each auth function's own); the probe suite's registry
+// `backend.functions`, each auth function's own); the probe suite's registry
 // (test/convex-component/authorization-policies/) mirrors them for every
 // public function the scaffold ships, and calls each one as every kind of
 // caller.

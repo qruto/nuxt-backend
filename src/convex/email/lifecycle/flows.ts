@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { DAY_MS } from '../preferences/rules.js'
 
-// The ready-made lifecycle flows (`setupEmail({ lifecycle })`), shared by
+// The ready-made lifecycle flows (`defineBackend({ email: { lifecycle } })`), shared by
 // the app's setup that declares them, `email sync` that makes each one's
 // template and automation at the email provider, and the component that
 // starts, holds and stops each person's run from the package's own events.
@@ -10,7 +10,7 @@ import { DAY_MS } from '../preferences/rules.js'
 /** How a flow's email counts: transactional email is never capped; lifecycle and marketing email go under a topic and the sending rules. */
 export type LifecycleKind = 'transactional' | 'lifecycle' | 'marketing'
 
-/** One ready-made flow, by its key on `setupEmail({ lifecycle })`. */
+/** One ready-made flow, by its key on `defineBackend({ email: { lifecycle } })`. */
 export type LifecycleFlow = 'welcome' | 'activationNudge' | 'firstResult' | 'creditsLow' | 'trialEnding' | 'checkoutAbandoned' | 'winBack' | 'stalled' | 'annualSwitch' | 'reviewAsk'
 
 /** The flows, in the order the docs list them. */

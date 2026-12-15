@@ -8,7 +8,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 
-/** The link functions re-exported from `backend/email.ts`. */
+/** The link functions `backend/backend.ts` deploys. */
 export interface EmailLinkApiRefs {
   getEmailLink?: FunctionReference<'query', 'public', { token?: string, confirm?: string }, EmailLinkView | null>
   unsubscribeByLink?: FunctionReference<'mutation', 'public', { token: string, all?: boolean }, boolean>
@@ -28,7 +28,7 @@ export interface EmailLinkQuery {
 export interface UseEmailLinkOptions {
   /** Words of the `preferences` group for this page alone. */
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'preferences'> | undefined>
-  /** Override the injected `api.email` namespace. */
+  /** Override the injected `api.backend`. */
   api?: EmailLinkApiRefs
 }
 

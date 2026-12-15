@@ -28,24 +28,24 @@ export interface AuthMutationCtx {
 }
 
 /**
- * What the auth flows send their email through: the app's `setupEmail`
- * instance, which holds the templates and sends through the package's own
+ * What the auth flows send their email through: the app's email
+ * domain, which holds the templates and sends through the package's own
  * transport (the `backend` component's email module, on Resend). Restyle
  * the sign-in code, welcome and invitation emails there,
- * with `setupEmail(components, { templates })`.
+ * with `defineBackend({ email: { templates } })`.
  */
 export type AuthEmail = Pick<Email, 'sendTemplate'> & Partial<Pick<Email, 'lifecycle'>>
 
 /**
  * Where the auth layer records its events (sign-ins, passkeys, workspace
  * invitations and roles, impersonations): the app's
- * `setupAudit` instance, from `nuxt-backend/events`.
+ * events domain, from `nuxt-backend/events`.
  */
 export type AuthAudit = Pick<Audit, 'recordBackendEvent'>
 
 /**
  * What erases an account once it is deleted, and says whose deletion would
- * leave a workspace without an owner: the app's `setupAccount` instance,
+ * leave a workspace without an owner: the app's account domain,
  * from `nuxt-backend/auth`.
  */
 export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<Pick<Account, 'gate' | 'scheduleDeletion' | 'keepPath'>>
@@ -69,8 +69,8 @@ export type AuthAccount = Pick<Account, 'forget' | 'soleOwnerships'> & Partial<P
 export type AuthRateLimitName = 'emailOtp' | 'emailOtpGlobal' | 'signUpOtpGlobal' | 'emailOtpAttempt' | 'emailChange' | 'admin' | 'invitation' | 'invitationGlobal' | 'workspaceCreate' | 'accountDelete' | 'passkeySignIn' | 'passkeySignInGlobal'
 
 /**
- * Guards auth-sensitive flows. Satisfied by `setupRateLimiter(...)` from
- * `nuxt-backend/server` (which seeds these named limits).
+ * Guards auth-sensitive flows. Satisfied by `backend.limits`, which seeds
+ * these named limits.
  */
 export interface AuthRateLimiter {
   // A method signature, not a function-typed property: methods are compared
@@ -111,7 +111,7 @@ export interface AuthDeletedUser {
  * Fired once after a user account is deleted (`/delete-user`, immediate
  * after a recent sign-in and the account's address typed to confirm) — a
  * side effect of yours: tell a team channel, stop a workflow. Erasing your
- * own tables belongs in `setupAccount({ sources })`, which retries and
+ * own tables belongs in `defineBackend({ account: { sources } })`, which retries and
  * also runs for a deletion from server code. Runs after a consumer-supplied
  * `user.deleteUser.afterDelete`.
  */
@@ -142,7 +142,7 @@ export interface CanSignInInput {
   purpose: CanSignInPurpose
   /**
    * At `user-create`, the ticket that admits the address while the app is
-   * closed (`setupAuth({ access })`): `invite-code`, `access-link`,
+   * closed (the `access` key): `invite-code`, `access-link`,
    * `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or
    * `administrator`. `null` in an open phase, without `access`, for an
    * existing account and at the other purposes.
@@ -188,7 +188,7 @@ export type CanSignIn<DM extends GenericDataModel = GenericDataModel>
  * `development` `BACKEND_ENVIRONMENT` echoes codes to the console instead).
  */
 export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel> {
-  /** The app's `setupEmail` instance: the sign-in codes and every other auth email go out through it. */
+  /** The app's email domain: the sign-in codes and every other auth email go out through it. */
   email: AuthEmail
   rateLimiter?: AuthRateLimiter
   /**
@@ -225,14 +225,14 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
    */
   onUserDeleted?: OnUserDeleted<DM>
   /**
-   * The app's `setupAudit` instance (`backend/audit.ts`): the auth layer
+   * The app's events domain: the auth layer
    * records its events through it, so they reach its `onEvent` action.
    * Every event is recorded without it too, through the component, and
    * never reaches `onEvent`.
    */
   audit?: AuthAudit
   /**
-   * The app's `setupAccount` instance (`backend/account.ts`): an
+   * The app's account domain: an
    * account's deletion (`/delete-user`,
    * `/admin/remove-user`) erases everything of it through it, the
    * providers' records and the app's own sources included, and is refused
@@ -243,7 +243,7 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
   account?: AuthAccount
 }
 
-/** What `setupAuth` reads of the `setupAccess` instance. */
+/** What the auth domain reads of the access domain. */
 export type AuthAccess = Pick<Access, 'gate'>
 
 /** Options for the bundled admin plugin (roles, permissions, ban, impersonation). */
@@ -307,7 +307,7 @@ export interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel
 }
 
 /**
- * Everything `setupAuth` takes: the auth library's own options, the bundled
+ * Everything the auth domain takes: the auth library's own options, the bundled
  * plugins' options, and the cross-component wiring of {@link AuthIntegrations}.
  */
 export interface SetupAuthOptions<
@@ -318,7 +318,7 @@ export interface SetupAuthOptions<
   /** Override Better Auth options (merged with defaults) */
   authOptions?: BetterAuthOptions
   /**
-   * The app's paths, from the `paths.generated.ts` the Nuxt module writes
+   * The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes
    * from nuxt.config (`backend.pages`): the auth
    * routes' base path, and the pages the auth emails link to (an invitation,
    * a recovered passkey-only account, a waitlist place). A key left out takes
@@ -330,7 +330,7 @@ export interface SetupAuthOptions<
   /** Workspace options: where invitation emails link, how long an invitation lasts, and the workspace hooks. */
   workspaces?: WorkspaceOptions<DM>
   /**
-   * The app's `setupAccess` instance (`backend/access.ts`): the launch
+   * The app's access domain: the launch
    * phase and the tickets that admit a new address. Existing accounts
    * always sign in; `canSignIn` still runs after it, as your own veto.
    */
@@ -338,7 +338,7 @@ export interface SetupAuthOptions<
 }
 
 /**
- * The options `setupAuth` builds the auth instance from, apart from the
+ * The options the auth domain builds the auth instance from, apart from the
  * cross-component wiring it resolves separately.
  *
  * @internal

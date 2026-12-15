@@ -154,7 +154,7 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
         const timer = setTimeout(() => deadline.abort(Object.assign(new Error(`The step timed out after ${timeout / 1000}s.`), { name: 'TimeoutError' })), timeout)
         const pick = (model?: AiModel): MeteredModel => {
           const chosen = model ?? definition.model ?? aiConfig.model
-          if (chosen === undefined) throw new Error('[nuxt-backend] ctx.model(): no model to call — set `model` on the step or on setupAi, or pass one.')
+          if (chosen === undefined) throw new Error('[nuxt-backend] ctx.model(): no model to call — set `model` on the step or under the `ai` key of defineBackend, or pass one.')
           requireModelId(chosen, 'ctx.model()')
           return meteredModel(routeModel(chosen, undefined, routing), calls, routing.region, deadline.signal)
         }
@@ -253,7 +253,7 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
    * workspace: the visitor's jobs the account claimed (in the auth library's
    * user-create hook) move to its billing entity, the workspace or, with
    * `billTo: 'user'`, the account, and the app's own rows follow through
-   * `setupAi({ guest: { claim } })`. Without a workspace yet, it looks again
+   * `defineBackend({ ai: { guest: { claim } } })`. Without a workspace yet, it looks again
    * a little later, for about a minute.
    */
   const claimGuests = async (ctx: Ctx, userId: string, attempt: number): Promise<void> => {
@@ -273,7 +273,7 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
     }
     catch (error) {
       // The app's claim rolls back on its own; the jobs stay the account's.
-      logBackend('error', 'ai.guest_claim_failed', `setupAi({ guest: { claim } }) threw for account ${userId}: its rows that name the jobs stay where they were.`, error)
+      logBackend('error', 'ai.guest_claim_failed', `defineBackend({ ai: { guest: { claim } } }) threw for account ${userId}: its rows that name the jobs stay where they were.`, error)
     }
   }
 

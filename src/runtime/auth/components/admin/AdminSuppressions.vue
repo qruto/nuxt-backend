@@ -4,8 +4,7 @@
  * stopped delivering to (a hard bounce, a complaint, by hand), newest
  * first, as the deployment mirrors them from its webhook. Lift asks the
  * provider to deliver to an address again, after a confirmation and a
- * recent sign-in through the tab's own `<ReauthenticateDialog>`. The console
- * shows it once `backend/email.ts` re-exports `getSuppressions`.
+ * recent sign-in through the tab's own `<ReauthenticateDialog>`.
  *
  * Internal: the console's tab, built on `useAdminSuppressions`.
  *

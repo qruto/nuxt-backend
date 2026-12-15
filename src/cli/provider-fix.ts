@@ -100,7 +100,7 @@ async function fixBilling(rootDir: string, { prod, confirm, print, report, probe
 
 /**
  * The email half: the webhook back on, once its route answers the probe,
- * and nothing else. Its events and what `backend/email.ts` declares are
+ * and nothing else. Its events and what `backend/backend.ts` declares are
  * `email sync`'s, a step of `doctor --fix` confirmed on its own, so a sync
  * declined there is not made here. A deployment still on a backend from
  * before that runs the whole sync with `enableWebhook`, its read logging
@@ -168,7 +168,7 @@ function emailSyncPlans(report: EmailSyncReport): string[] {
   const ids = (report.ids ?? []).map(id => `store the provider's id for the ${id.kind} ${id.key} on the deployment`)
   const webhook = report.webhook.action === 'would-create' ? [`create the webhook ${report.webhook.url} and store its signing secret on the deployment as EMAIL_WEBHOOK_SECRET`] : report.webhook.action === 'would-update' ? [`give the webhook ${report.webhook.missingEvents.join(', ')}`] : []
   const flows = (report.flows?.unsynced ?? []).map(flow => `configure the flow ${flow}`)
-  const retired = (report.flows?.retired ?? []).map(flow => `stop the flow ${flow}, which backend/email.ts no longer declares`)
+  const retired = (report.flows?.retired ?? []).map(flow => `stop the flow ${flow}, which \`email.lifecycle\` no longer declares`)
   return [...entries, ...ids, ...webhook, ...flows, ...retired]
 }
 
@@ -185,7 +185,7 @@ function inboundSyncPlans(inbound: InboundSyncReport, email: EmailSyncReport): s
 }
 
 /**
- * The support inbox's half of the plan, from `email:syncInbound`'s own dry
+ * The support inbox's half of the plan, from `backend:syncInbound`'s own dry
  * run: nothing when the deployment has no inbound sync. A deployment that
  * cannot plan it (a backend pushed before it had a dry run) has the whole
  * inbound sync to confirm, as `email sync` runs it.
@@ -218,7 +218,7 @@ export interface EmailSyncFixDeps {
  * change, the webhook's secret stored on the deployment and the support
  * inbox's among them, and is not asked when neither dry run finds one. A
  * deployment that cannot sync (no `EMAIL_API_KEY`, a send-only key, no
- * `email:syncEmail`) is skipped, as doctor's findings name it; a refusal,
+ * `backend:syncEmail`) is skipped, as doctor's findings name it; a refusal,
  * a provider error or a sync that ends with a nonzero exit code fails.
  */
 export async function syncEmailOnFix(rootDir: string, { prod, confirm, print }: { prod: boolean, confirm: ConfirmChange, print: (line: string) => void }, deps: EmailSyncFixDeps = {}): Promise<EmailSyncFixOutcome> {
@@ -227,7 +227,7 @@ export async function syncEmailOnFix(rootDir: string, { prod, confirm, print }: 
   const inbound = await planInboundSync(rootDir, prod, planned.report, deps.planInbound ?? runInboundSync)
   const plans = [...planned.plans, ...inbound.plans]
   if (plans.length === 0) {
-    print('[nuxt-backend] doctor --fix: email sync: the email provider has what backend/email.ts declares.')
+    print('[nuxt-backend] doctor --fix: email sync: the email provider has what the `email` key of defineBackend declares.')
     return 'unchanged'
   }
   for (const line of [...emailSyncLines(planned.report), ...inbound.lines]) print(line)

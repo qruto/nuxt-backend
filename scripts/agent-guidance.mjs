@@ -10,7 +10,7 @@
  * In the core, skills/nuxt-backend/:
  * - `references/surface.json`: every public name, by kind: the import paths
  *   and what each exports, the auto-imports, the pages, the CLI, the error
- *   codes, the doctor findings, the env and the scaffold's function contract.
+ *   codes, the doctor findings, the env and the packaged functions.
  * - `references/renames.json`: the rename map (src/guidance/renames/),
  *   with a link into the Upgrade page per entry.
  * - `references/api.md`: the manifest with each name's doc comment.
@@ -410,7 +410,7 @@ function partNames() {
 
 /** SKILL.md's wrong-name list: the guesses, one line per kind. */
 function wrongNamesBlock() {
-  // The function names are in api.md, beside the scaffold's function contract.
+  // The function names are in api.md, beside the packaged functions.
   const KINDS = { composable: 'Composables', component: 'Components', env: 'Env', command: 'Commands (`npx nuxt-backend …`)', import: 'Imports' }
   return Object.entries(KINDS).map(([kind, title]) => {
     // Commands drop the shared `npx nuxt-backend`, which the title names once.
@@ -473,7 +473,7 @@ const composablesTable = list => table(['Composable', 'What it does'], list.map(
 const componentsTable = list => table(['Component', 'What it renders'], list.map(item => [code(`<${item.name}>`), summary(item.doc)]))
 const findingsTable = list => table(['Id', 'Capability', 'Checks'], list.map(item => [code(item.id), item.capability, item.title]))
 const envTable = list => table(['Name', 'Capability', 'Read on', 'Tier', 'Without it'], list.map(entry => [code(entry.name), capabilityOfEnv(entry.name) ?? '', entry.side, envTier(entry), entry.without.replaceAll('|', '\\|')]))
-const contractList = modules => modules.map(([module, names]) => `- ${code(`backend/${module}.ts`)}: ${names.map(code).join(', ')}`).join('\n')
+const contractList = modules => modules.map(([module, names]) => `- ${module}: ${names.map(code).join(', ')}`).join('\n')
 
 /**
  * The route middleware lines: the named middleware a page lists in
@@ -554,9 +554,9 @@ ${findingsTable(data.findings)}
 
 ${envTable(data.env)}
 
-## The scaffold's function contract
+## Packaged functions
 
-The composables call these functions by name; keep them exported from the scaffolded files.
+The composables call these functions by name, \`api.backend.<name>\`. \`export * from 'nuxt-backend/api'\` in \`backend/backend.ts\` deploys them: keep that line.
 Names agents guess instead: ${WRONG_NAMES.filter(entry => entry.kind === 'function').map(entry => `${code(entry.right)}, not ${code(entry.wrong)}`).join('; ')}.
 
 ${contractList(Object.entries(data.functions))}
@@ -610,7 +610,7 @@ function skillApiReference(skill, data) {
     owned.commands.length > 0 && `## CLI\n\n${owned.commands.map(commandSection).join('\n\n')}`,
     owned.findings.length > 0 && `## Doctor findings\n\n\`npx nuxt-backend doctor --json\` reports these ids in \`data.findings\`, each with a \`docs\` link that explains it.\n\n${findingsTable(owned.findings)}`,
     owned.env.length > 0 && `## Environment\n\n${envTable(owned.env)}`,
-    owned.functions.length > 0 && `## The scaffold's function contract\n\nThe composables call these functions by name; keep them exported from the scaffolded files.\n\n${contractList(owned.functions)}`,
+    owned.functions.length > 0 && `## Packaged functions\n\nThe composables call these functions by name, \`api.backend.<name>\`. \`export * from 'nuxt-backend/api'\` in \`backend/backend.ts\` deploys them: keep that line.\n\n${contractList(owned.functions)}`,
   ].filter(Boolean)
   return `<!-- ${GENERATED_BY} -->
 

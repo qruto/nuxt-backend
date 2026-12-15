@@ -15,7 +15,7 @@ import {
 import { testDoubles } from './doubles.js'
 
 // Where an embedding model goes (`ai.knowledge`): the same route as a
-// language model's id, through `setupAi({ gateway })`'s order (default: the
+// language model's id, through `defineBackend({ ai: { gateway } })`'s order (default: the
 // Convex AI Gateway, then the Vercel AI Gateway with `AI_GATEWAY_API_KEY`),
 // then the mock `nuxt-backend/test` installs, else a refusal. A model
 // object of your own is called as it is.

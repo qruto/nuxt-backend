@@ -33,7 +33,7 @@ export const SANDBOX_INBOX = 'delivered@resend.dev'
 
 /**
  * Where the contact form's copy for the team goes, from
- * `setupEmail({ contact: { to } })` (a support inbox, when there is one,
+ * `defineBackend({ email: { contact: { to } } })` (a support inbox, when there is one,
  * wins over it): the sandbox inbox on a `development` deployment, where
  * test mode would hold a real address back, so the copy shows in the dev
  * inbox; `to` itself on any other. Never the sandbox inbox on a `sandbox`

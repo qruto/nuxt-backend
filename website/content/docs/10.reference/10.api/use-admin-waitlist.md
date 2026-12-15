@@ -34,7 +34,7 @@ What the Waitlist tab narrows its list by; an empty field narrows nothing.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`WaitlistApiRefs`](/docs/reference/api/use-waitlist#waitlistapirefs) | Override the injected `api.waitlist` namespace. |
+| <a id="api"></a> `api?` | [`WaitlistApiRefs`](/docs/reference/api/use-waitlist#waitlistapirefs) | Override the injected `api.backend`. |
 | <a id="filter"></a> `filter?` | `MaybeRefOrGetter`\<[`WaitlistFilter`](#waitlistfilter)\> | What to narrow the list by, live. |
 
 ***
@@ -66,7 +66,7 @@ function useAdminWaitlist(options?): UseAdminWaitlistReturn;
 
 The admin console's Waitlist tab, as data: the waiting people (the oldest
 first, narrowed by a filter) with a count per status, and the changes an
-administrator makes, through `backend/waitlist.ts`. Every change is an
+administrator makes, through `backend/backend.ts`. Every change is an
 administrator's in person and takes a recent sign-in
 (`useReauthentication().withReauthentication` asks for one). A caller
 who is no administrator reads `null` and `forbidden` in `error`.

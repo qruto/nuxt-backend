@@ -42,7 +42,7 @@ export interface AgentSkill {
    * that names its group.
    */
   findings?: readonly string[]
-  /** The scaffolded function files whose contract it lists (`billing` for `backend/billing.ts`). */
+  /** The scaffolded function files whose contract it lists (`billing` for `backend/backend.ts`). */
   functions?: readonly string[]
 }
 

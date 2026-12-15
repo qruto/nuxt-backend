@@ -204,10 +204,8 @@ describe('the capabilities nuxt-backend doctor opens with', () => {
     // AI on a sandbox runs, in its test mode too.
     const states = async () => Object.fromEntries((await capabilities(['--prod'])).capabilities.map(capability => [capability.name, capability.state]))
     expect(await states()).toMatchObject({ auth: 'test', email: 'test', billing: 'test', ai: 'test' })
-    // Without spendLimit, AI on a sandbox is failing: it refuses every call. Read off setupAi in a 0.6 app's backend/ai.ts.
-    rmSync(join(rootDir, 'backend/backend.ts'))
-    writeFileSync(join(rootDir, 'backend/auth.ts'), 'export {}\n')
-    writeFileSync(join(rootDir, 'backend/ai.ts'), 'export const ai = setupAi(components, { models: { default: \'openai/gpt-5-mini\' } })\n')
+    // Without spendLimit, AI on a sandbox is failing: it refuses every call.
+    writeFileSync(join(rootDir, 'backend/backend.ts'), 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\nexport const backend = defineBackend({ ...config, billing: {}, ai: {} })\n')
     vi.mocked(console.log).mockClear()
     const report = await capabilities(['--prod'])
     expect(report.capabilities.find(capability => capability.name === 'ai')).toMatchObject({ state: 'failing', top: { id: 'ai-spend-limit', status: 'fail' } })

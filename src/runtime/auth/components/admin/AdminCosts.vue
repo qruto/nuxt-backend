@@ -5,7 +5,7 @@
  * person, the costliest first: the job queue, metered actions, streams,
  * chat replies and knowledge embeddings. It reads once, when it opens, when
  * the window changes and on Refresh. The console shows it once
- * `backend/ai.ts` re-exports `getCosts`.
+ * `defineBackend` has its `ai` key.
  *
  * Internal: the console's tab, built on `useAiCosts`.
  *

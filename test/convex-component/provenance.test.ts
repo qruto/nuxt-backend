@@ -300,7 +300,7 @@ describe('ctx.storeImage in a metered action', () => {
   test('is refused while provenance is off: ctx.storage.store is the plain way', async () => {
     const t = appUnderTest()
     const ada = await asUser(t)
-    await expect(ada.action(ref.unprovenanced, {})).rejects.toThrow(/setupAi\(\{ provenance: true \}\)/)
+    await expect(ada.action(ref.unprovenanced, {})).rejects.toThrow(/defineBackend\(\{ ai: \{ provenance: true \} \}\)/)
   })
 
   test('a file nothing recorded has no provenance', async () => {

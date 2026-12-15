@@ -1,5 +1,5 @@
 // The launch phases and the tickets that admit a new address while the app
-// is closed: the shared vocabulary of `setupAccess` (the app's side), the
+// is closed: the shared vocabulary of the access domain (the app's side), the
 // `backend` component's access module (the rows) and the sign-in hooks.
 // Pure: no Convex or Better Auth code, only types, so every side reads the
 // same names.
@@ -22,7 +22,7 @@ export const ACCESS_PHASES = ['early-access', 'invite-only', 'public'] as const 
  * - `waitlist`: an administrator admitted the address's waitlist entry.
  * - `workspace-invitation`: a pending, unexpired invitation to a workspace.
  * - `gift`: a paid, unclaimed gift addressed to it.
- * - `domain`: its domain is one of `setupAccess`'s `domains`.
+ * - `domain`: its domain is one of the `access.domains` key.
  * - `administrator`: an administrator created the account.
  */
 export type AccessTicket = 'invite-code' | 'access-link' | 'member-ticket' | 'invitation' | 'waitlist' | 'workspace-invitation' | 'gift' | 'domain' | 'administrator'
@@ -203,9 +203,9 @@ export interface WaitlistRecord {
 }
 
 /**
- * What `setupAuth` asks while a new address signs up: whether the phase
- * lets it in, and the ticket it takes. Pass the whole `setupAccess`
- * instance as `setupAuth({ access })`; nothing else calls it.
+ * What the auth domain asks while a new address signs up: whether the phase
+ * lets it in, and the ticket it takes. Nothing else calls
+ * it.
  */
 export interface AccessGate {
   /** The phase now, and the ticket the address holds (or the valid code given); never a write. */

@@ -218,7 +218,7 @@ export interface BackendAppConfig {
     /**
      * The sender's postal address, in the footer of every email under a
      * topic and every announcement. The module carries the brand to the
-     * backend (`brand.generated.ts`), so the emails read it too.
+     * backend (`config.generated.ts`), so the emails read it too.
      */
     address?: string
   }
@@ -230,7 +230,7 @@ export interface BackendAppConfig {
    * ({@link AppLabels}): the words of an app's own notification kinds, by
    * their type without `app.` (`notifications.<kind>.title` and `.body`),
    * its refusals (`errors.<code>_<reason>`) and its checklist tasks. The
-   * module carries them to the backend as `labels.generated.ts`, so the
+   * module carries them to the backend in `config.generated.ts`, so the
    * emails, notification emails and push say the same, the `email` group's
    * included.
    */

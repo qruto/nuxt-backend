@@ -5,6 +5,7 @@ import type { Suppression, SuppressionsPage } from '../../../convex/email/suppre
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -22,7 +23,7 @@ export interface SuppressionsApiRefs {
 }
 
 export interface UseAdminSuppressionsOptions {
-  /** Override the injected `api.email` namespace. */
+  /** Override the injected `api.backend`. */
   api?: SuppressionsApiRefs
 }
 
@@ -44,7 +45,7 @@ export interface UseAdminSuppressionsReturn {
 /**
  * The admin console's Suppressions tab, as data: the addresses the email
  * provider stopped delivering to, mirrored from its webhook through
- * `backend/email.ts`, and a lift through the provider's suppressions API.
+ * `backend/backend.ts`, and a lift through the provider's suppressions API.
  * A lift is an administrator's in person and takes a recent sign-in.
  *
  * @internal
@@ -72,7 +73,7 @@ export function useAdminSuppressions(options: UseAdminSuppressionsOptions = {}):
     isPending,
     error: state.error,
     lift: email => run(async () => {
-      if (!send) throw new Error('[nuxt-backend] Lifting a suppression needs `liftSuppression` re-exported from setupEmail() in backend/email.ts (`export const { getSuppressions, liftSuppression } = email.api`), or pass `{ api }` to useAdminSuppressions().')
+      if (!send) throw missingFunction('liftSuppression', 'useAdminSuppressions()')
       return await send({ email })
     }),
   }

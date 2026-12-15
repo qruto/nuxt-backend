@@ -20,7 +20,7 @@ export interface AiCostsApiRefs {
 }
 
 export interface UseAiCostsOptions {
-  /** Override the injected `api.ai` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AiCostsApiRefs
   /** The window to open on, in days. Default 30. */
   days?: CostWindow
@@ -53,7 +53,7 @@ export function costWindowStart(days: number, now = Date.now()): number {
 
 /**
  * The admin console's Costs tab, as data: what each person's AI calls cost
- * over the last 7, 30 or 90 days, through `backend/ai.ts`'s `getCosts`,
+ * over the last 7, 30 or 90 days, through `backend/backend.ts`'s `getCosts`,
  * which only answers administrators. A read, not a subscription: it runs
  * when the tab opens, when the window changes and on `refresh()`, since
  * every AI call that ends would rerun a live one.

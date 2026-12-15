@@ -25,7 +25,7 @@ export interface DeletionNoticeSlotContext {
 
 /** What the deletion notice's markup binds to. */
 export interface UseDeletionNoticeReturn {
-  /** The scheduled deletion, live: `null` for none, when signed out and without `backend/account.ts`'s `getAccountDeletion`. */
+  /** The scheduled deletion, live: `null` for none, when signed out and while the app's api is not generated. */
   deletion: ComputedRef<AccountDeletion | null>
   /** `true` from the moment the account was kept until the page changes: the notice then says so, as a polite status, instead of vanishing. */
   kept: ComputedRef<boolean>
@@ -58,7 +58,7 @@ export interface UseDeletionNoticeReturn {
  * waits out its grace period, the sentence with its date, and the action
  * that keeps the account. State, actions and bindings; the notice of
  * `<BackendNotices>` is this with the package's markup. Silent and `null`
- * without `getAccountDeletion` re-exported from `backend/account.ts`, so
+ * while the app's api is not generated, so
  * every page's frame may ask.
  *
  * @internal

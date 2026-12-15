@@ -18,7 +18,7 @@ import { type Administrators, claimedSignInMethod, isAdministrator, passkeyOnlyA
 // callers get the coarse form, states and nothing else; an admin, or anyone
 // on a deployment named `development`, the detail. The Nuxt app's
 // `/api/backend/health` asks it on every request, adding what only the app
-// knows. Internal: `registerBackendRoutes` mounts it, and the types here stay
+// knows. Internal: `nuxt-backend/http` mounts it, and the types here stay
 // out of the published declarations.
 
 /** Who reads the detail by default: the `admin` role, nobody by id. */
@@ -131,7 +131,7 @@ export function readHealthHints(url: string): HealthHints {
 }
 
 /**
- * The account behind a request's bearer, as `setupAuth`'s auth component reads it.
+ * The account behind a request's bearer, as the auth domain's auth component reads it.
  *
  * @internal
  */

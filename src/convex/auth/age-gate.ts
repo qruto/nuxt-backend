@@ -6,7 +6,7 @@ import type { AuthHookCtx } from './request-session.js'
 import { authRefusal } from './refusals.js'
 import { type AuthRuntime, asMutationCtx } from './runtime.js'
 
-// The minimum age on Better Auth's own routes (`setupAccount({ minimumAge })`).
+// The minimum age on Better Auth's own routes (`defineBackend({ account: { minimumAge } })`).
 // A new address gets its sign-in code like anyone; once that code checks, and
 // only then, it learns it must say how old it is: the request's guard answers
 // `forbidden` (`age_required`) before the route uses the code up, and the

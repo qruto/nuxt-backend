@@ -12,7 +12,7 @@ import { recordFor } from './consents.js'
 import { armStalled } from './lifecycleActivity.js'
 
 /**
- * Email preferences: the component's half of `setupEmail({ topics, caps })`.
+ * Email preferences: the component's half of `defineBackend({ email: { topics, caps } })`.
  * Each person's topic choices live here, beside the sends that read them,
  * so a send under a topic checks the choice and the sending rules (the
  * weekly cap, quiet hours, the sunset) in its own transaction. A choice made
@@ -21,7 +21,7 @@ import { armStalled } from './lifecycleActivity.js'
  * `contact.topics.updated` webhook (`providerTopics`), and an unsubscribe
  * from everything there by its `contact.updated` (`providerContact`).
  *
- * The app's `setupEmail` holds the topics' words and defaults and passes
+ * The app's email domain holds the topics' words and defaults and passes
  * what a call needs; nothing here knows a topic it was not told about. Every
  * function trusts its caller, the app, which decides who may call it.
  */

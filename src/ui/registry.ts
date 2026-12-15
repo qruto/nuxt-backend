@@ -29,7 +29,7 @@ export type UiFolder
     | 'events/components'
     | 'shell/components'
 
-/** What keeps a file's stylesheet: `auth` is every app's, `billing` an app with a billing catalog, `notifications` an app with an inbox (`backend/notifications.ts`). */
+/** What keeps a file's stylesheet: `auth` is every app's, `billing` an app with a billing catalog, `notifications` an app with an inbox (`backend/backend.ts`). */
 export type UiCapability = 'auth' | 'billing' | 'notifications'
 
 /** One packaged `.vue` file. */

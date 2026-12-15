@@ -7,13 +7,13 @@
  *
  * Models are named as `provider/model` ids and called through the AI SDK (an
  * optional peer: install `ai` to call one), each call charged at the cost
- * the gateway reports. An id goes through the gateways `setupAi({ gateway })`
+ * the gateway reports. An id goes through the gateways `defineBackend({ ai: { gateway } })`
  * names, in order: by default the Convex AI Gateway first, on Convex Cloud
  * with a paid plan (install `@convex-dev/ai-sdk-provider`), then the Vercel
  * AI Gateway with `AI_GATEWAY_API_KEY`. When none answers, a call is refused,
  * saying why.
  *
- * Composes the billing spend reservation (`setupBilling`), the rate limiter,
+ * Composes the billing spend reservation (the billing domain), the rate limiter,
  * and the upstream persistent-text-streaming component — usage recording IS
  * the provider event, so per-customer usage shows up in the provider's own
  * portal and dashboard with no extra tables here.
@@ -25,8 +25,8 @@
  * @module
  */
 // The entry only re-exports: the public types live in ai/config.ts and
-// ai/pricing.ts, `setupAi` in ai/setup.ts. TypeDoc lists a page's symbols by
-// declaring file, then position, and `ai.ts` sorts before every file under
+// ai/pricing.ts, the AI domain in ai/setup.ts. TypeDoc lists a page's symbols by
+// declaring file, then position, and the entry sorts before every file under
 // `ai/` — so the entry declares nothing itself, and those files are named to
 // sort in the order the API reference has always listed them in.
 export type {

@@ -55,13 +55,13 @@ export interface AuthRuntime<DM extends GenericDataModel = GenericDataModel> {
   paused?: PauseCheck
   /** What erases a deleted account and refuses deleting a workspace's only owner: the app's account instance, else one of its own over the component. */
   account: AuthAccount
-  /** The launch gate: the phase and the ticket a new address signs up with (`setupAuth({ access })`). */
+  /** The launch gate: the phase and the ticket a new address signs up with (the `access` key). */
   access?: AccessGate
-  /** Who hears of each workspace or account made: billing, once `registerBackendRoutes` connects it. */
+  /** Who hears of each workspace or account made: billing, once `nuxt-backend/http` connects it. */
   entityCreated?: () => readonly EntityCreatedListener[]
-  /** What may refuse the deletion of a workspace: billing, while it holds a paid subscription, once `registerBackendRoutes` connects it. */
+  /** What may refuse the deletion of a workspace: billing, while it holds a paid subscription, once `nuxt-backend/http` connects it. */
   entityDeleting?: () => readonly EntityDeletionGuard[]
-  /** The app's paths the auth emails link to (`setupAuth({ paths })`, resolved). */
+  /** The app's paths the auth emails link to, resolved. */
   paths?: BackendPaths
   /** What claims a visitor's guest jobs for the account created in their browser: the component's job queue. */
   guests?: AuthGuests

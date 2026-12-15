@@ -706,9 +706,9 @@ describe('choosing the gateway (setupAi({ gateway }))', () => {
   })
 
   it('says, refusing a call, what the order allowed', () => {
-    expect(modelRefusal({ id: ID, gateways: ['convex'] }).message).toMatch(/cannot use .*setupAi\(\{ gateway: 'convex' \}\) names no other gateway.*add 'vercel'/)
-    expect(modelRefusal({ id: ID, gateways: ['convex'] }, 'AiGatewayDisabled: paid plans only').message).toMatch(/did not answer openai\/gpt-5-mini \(AiGatewayDisabled: paid plans only\), and setupAi\(\{ gateway: 'convex' \}\)/)
-    expect(modelRefusal({ id: ID, gateways: ['vercel'] }).message).toMatch(/through the Vercel AI Gateway \(setupAi\(\{ gateway: 'vercel' \}\)\), and AI_GATEWAY_API_KEY is not set/)
+    expect(modelRefusal({ id: ID, gateways: ['convex'] }).message).toMatch(/cannot use .*defineBackend\(\{ ai: \{ gateway: 'convex' \} \}\) names no other gateway.*add 'vercel'/)
+    expect(modelRefusal({ id: ID, gateways: ['convex'] }, 'AiGatewayDisabled: paid plans only').message).toMatch(/did not answer openai\/gpt-5-mini \(AiGatewayDisabled: paid plans only\), and defineBackend\(\{ ai: \{ gateway: 'convex' \} \}\)/)
+    expect(modelRefusal({ id: ID, gateways: ['vercel'] }).message).toMatch(/through the Vercel AI Gateway \(defineBackend\(\{ ai: \{ gateway: 'vercel' \} \}\)\), and AI_GATEWAY_API_KEY is not set/)
     // The default order keeps its words.
     expect(modelRefusal({ id: ID }).message).toBe(modelRefusal({ id: ID, gateways: ['convex', 'vercel'] }).message)
     expect(modelRefusal({ id: ID }).message).toMatch(/needs AI_GATEWAY_API_KEY on this deployment, which cannot use the Convex AI Gateway/)
@@ -1233,7 +1233,7 @@ describe('a gateway order for some models (setupAi({ routes }))', () => {
     expect(modelStatusOf(image, keyed(CLOUD), routing)).toEqual({ model: image, state: 'live', route: 'vercel-gateway' })
     expect(modelStatusOf('google/gemini-3-flash', keyed(SELF_HOSTED), routing)).toEqual({ model: 'google/gemini-3-flash', state: 'missing', route: null })
     // The refusal names the order the id went through.
-    expect(String(modelRefusal(refusalRouting('google/gemini-3-flash', routing)).message)).toMatch(/setupAi\(\{ routes: \{ 'google\/gemini-3-flash': 'convex' \} \}\) names no other gateway: .* add 'vercel' to its route in `routes`/)
+    expect(String(modelRefusal(refusalRouting('google/gemini-3-flash', routing)).message)).toMatch(/defineBackend\(\{ ai: \{ routes: \{ 'google\/gemini-3-flash': 'convex' \} \} \}\) names no other gateway: .* add 'vercel' to its route in `routes`/)
   })
 
   it('routes an image model through the same resolver, the test\'s mock last', () => {
@@ -1254,8 +1254,8 @@ describe('a gateway order for some models (setupAi({ routes }))', () => {
     const refused = (routes: unknown) => () => setupAi(components, { billing: makeBilling(), routes: routes as never })
     expect(refused({ gemini: 'vercel' })).toThrow(TypeError)
     expect(refused({ gemini: 'vercel' })).toThrow(/'gemini' is no provider\/model id or pattern ending in \*/)
-    expect(refused({ 'google/*': 'openrouter' })).toThrow(/setupAi\(\{ routes: \{ 'google\/\*' \} \}\): 'openrouter' is no gateway; use 'convex' or 'vercel'/)
-    expect(refused({ 'google/*': [] })).toThrow(/setupAi\(\{ routes: \{ 'google\/\*' \} \}\): name at least one gateway/)
+    expect(refused({ 'google/*': 'openrouter' })).toThrow(/defineBackend\(\{ ai: \{ routes: \{ 'google\/\*' \} \} \}\): 'openrouter' is no gateway; use 'convex' or 'vercel'/)
+    expect(refused({ 'google/*': [] })).toThrow(/defineBackend\(\{ ai: \{ routes: \{ 'google\/\*' \} \} \}\): name at least one gateway/)
     expect(refused({ 'google/*': 'vercel-gateway' })).toThrow(TypeError)
     expect(refused(['google/*'])).toThrow(/map model ids or `provider\/\*` patterns/)
   })
@@ -1337,7 +1337,7 @@ describe('an image edit (ctx.image() with input images or a mask)', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
     const calls: ModelCall[] = []
-    await expect(meteredImageModel(ID, calls, { routing: routingOf({ gateway: 'convex' }) }).doGenerate(edit as never)).rejects.toThrow(`setupAi({ routes: { '${ID}': 'vercel' } })`)
+    await expect(meteredImageModel(ID, calls, { routing: routingOf({ gateway: 'convex' }) }).doGenerate(edit as never)).rejects.toThrow(`defineBackend({ ai: { routes: { '${ID}': 'vercel' } } })`)
     expect(fetch).not.toHaveBeenCalled()
     expect(calls).toEqual([expect.objectContaining({ model: ID, state: 'refused' })])
   })

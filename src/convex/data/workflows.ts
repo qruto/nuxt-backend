@@ -14,7 +14,7 @@ export type { WorkflowId, WorkflowStatus } from '@convex-dev/workflow'
 type WorkflowComponent = ConstructorParameters<typeof WorkflowManager>[0]
 
 /**
- * The component handle `setupWorkflows` reads from your generated `components`
+ * The component handle the workflow manager reads from your generated `components`
  * object (the key is picked structurally — pass the whole object).
  */
 export interface WorkflowComponents {
@@ -39,13 +39,11 @@ const DEFAULT_WORKPOOL_OPTIONS = {
  * parallelism, exponential-backoff retries).
  *
  * @example
- * ```ts
- * import { setupWorkflows } from 'nuxt-backend/data'
+ * ```ts [backend/exports.ts]
  * import { components } from './_generated/api'
+ * import { backend } from './backend'
  *
- * export const workflow = setupWorkflows(components)
- *
- * export const exportReady = workflow.define({
+ * export const exportReady = backend.workflows.define({
  *   args: { email: v.string(), url: v.string() },
  *   handler: async (step, { email, url }) => {
  *     // Email is sent through the `backend` component's email module.
@@ -153,7 +151,7 @@ async function currentRecipient<Data extends Record<string, unknown>>(
  * Every step's email goes into the layout the package's own emails use, in
  * the recipient's language: the account's (`user.locale`), else a
  * `locale` the sequence was started with. Pass the app's `email` (from
- * `backend/email.ts`) for its brand and its `messages`; without it, the
+ * `backend/backend.ts`) for its brand and its `messages`; without it, the
  * brand comes from `EMAIL_FROM` and `SITE_URL`, and `t` reads English.
  *
  * A run replays its steps each time it wakes. A step's email may render
@@ -163,21 +161,18 @@ async function currentRecipient<Data extends Record<string, unknown>>(
  * passed it.
  *
  * @example
- * ```ts
- * // backend/workflows.ts
+ * ```ts [backend/backend.ts]
  * import { html } from 'nuxt-backend/email'
- * import { email } from './email'
  *
- * export const onboardingSequence = defineEmailSequence(workflow, components, {
- *   email,
+ * export const onboardingSequence = backend.email.defineSequence({
  *   args: { userId: v.string(), email: v.string(), name: v.string() },
  *   steps: [
  *     { after: 24 * 60 * 60 * 1000, email: ({ email, name }, { t }) => ({ to: email, subject: t('onboarding.day1', { name }), html: html`<p>${t('onboarding.day1Body')}</p>` }) },
  *     { after: 3 * 24 * 60 * 60 * 1000, email: ({ email }) => ({ to: email, subject: 'Getting the most out of it', text: '…' }) },
  *   ],
  * })
- * // started from auth's onUserCreated:
- * //   await workflow.start(ctx, internal.workflows.onboardingSequence, { userId, email, name })
+ * // started from the user:created hook:
+ * //   await backend.workflows.start(ctx, internal.backend.onboardingSequence, { userId, email, name })
  * ```
  */
 export function defineEmailSequence<Args extends PropertyValidators>(
@@ -186,7 +181,7 @@ export function defineEmailSequence<Args extends PropertyValidators>(
   options: {
     args: Args
     steps: EmailSequenceStep<ObjectType<Args>>[]
-    /** The app's `setupEmail` instance: its brand and `messages` reach every step. */
+    /** The app's email domain: its brand and `messages` reach every step. */
     email?: Pick<Email, 'compose'>
   },
 ) {

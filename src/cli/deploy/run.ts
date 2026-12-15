@@ -70,7 +70,7 @@ export interface DeployDeps {
   env: Readonly<Record<string, string | undefined>>
   billingSync: (options: BillingSyncCommandOptions) => Promise<{ exitCode: 0 | 1, report: BillingSyncReport | null, refusal?: string }>
   emailWebhook: (apiKey: string, url: string, options: { dryRun: boolean }) => Promise<EmailWebhookResult>
-  /** Production's own `email sync` (`email:syncEmail`, with its key): the topics, segments, contact properties and flows. `null` when production has no `email:syncEmail`. Absent: the step is skipped. */
+  /** Production's own `email sync` (`backend:syncEmail`, with its key): the topics, segments, contact properties and flows. `null` when production has no `backend:syncEmail`. Absent: the step is skipped. */
   emailSync?: (options: { dryRun: boolean }) => Promise<EmailSyncReport | null>
   /** Production's data migrations and workpool backfill, as `upgrade --prod --yes` runs them (a dry run reads where they stand). Absent: the step is skipped. */
   migrate?: (options: { dryRun: boolean }) => Promise<DeploymentMigrations>
@@ -487,7 +487,7 @@ async function emailWebhookStep(state: DeployState): Promise<void> {
 /** The app's production env on the host: the backend URL, the deploy key its build pushes with, and the bot check's half. */
 /**
  * 11. Production's `email sync`: the topics, the accounts' segment, the
- * contact properties and the lifecycle flows `backend/email.ts` declares,
+ * contact properties and the lifecycle flows `backend/backend.ts` declares,
  * made at the email provider with production's own key, once the backend
  * that declares them is pushed. The webhook is the step before's.
  */

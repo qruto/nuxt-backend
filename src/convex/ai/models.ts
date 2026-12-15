@@ -9,7 +9,7 @@ import { MODEL_ID, routeKeyFor } from './model-id.js'
 import type { TokenUsage } from './pricing.js'
 
 // Where a model id goes, and what each call through it cost. A `provider/model`
-// id goes through the gateways `setupAi({ gateway })` names, in order, by
+// id goes through the gateways `defineBackend({ ai: { gateway } })` names, in order, by
 // default the Convex AI Gateway, then the Vercel AI Gateway:
 //
 // - the Convex AI Gateway, on a deployment that can have it (Convex Cloud, or
@@ -61,9 +61,9 @@ export type FallbackRoute<M = ModelObject>
       id: string
       /** Pinned to a region, which only the Vercel AI Gateway serves. */
       region?: InferenceRegion
-      /** The order `setupAi({ gateway })` named, when it is not the default one: what the refusal says was allowed. */
+      /** The order `defineBackend({ ai: { gateway } })` named, when it is not the default one: what the refusal says was allowed. */
       gateways?: readonly AiGateway[]
-      /** The `setupAi({ routes })` key the order came from, when one did. */
+      /** The `defineBackend({ ai: { routes } })` key the order came from, when one did. */
       routedBy?: string
     }
 
@@ -78,22 +78,22 @@ export type ModelRoute<M = ModelObject>
 
 /**
  * The gateways a `provider/model` id may go through, in order, and the
- * region every call is pinned to: `setupAi`'s `gateway`, `routes` and
- * `inferenceRegion`, as {@link routingOf} settles them.
+ * region every call is pinned to: the `ai.gateway`, `ai.routes` and
+ * `ai.inferenceRegion` keys, as {@link routingOf} settles them.
  */
 export interface ModelRouting {
   gateways: readonly AiGateway[]
-  /** The orders `setupAi({ routes })` gives some ids, by id or `provider/*` pattern, over `gateways`. */
+  /** The orders `defineBackend({ ai: { routes } })` gives some ids, by id or `provider/*` pattern, over `gateways`. */
   routes?: Readonly<Record<string, readonly AiGateway[]>>
   region?: InferenceRegion
 }
 
-/** The order an id goes through when `setupAi` names none: the Convex AI Gateway, then the Vercel AI Gateway. */
+/** The order an id goes through when the AI domain names none: the Convex AI Gateway, then the Vercel AI Gateway. */
 export const DEFAULT_GATEWAYS: readonly AiGateway[] = ['convex', 'vercel']
 
 const DEFAULT_ROUTING: ModelRouting = { gateways: DEFAULT_GATEWAYS }
 
-/** Every gateway `setupAi({ gateway })` may name. */
+/** Every gateway `defineBackend({ ai: { gateway } })` may name. */
 const GATEWAY_NAMES: ReadonlySet<string> = new Set<AiGateway>(['convex', 'vercel'])
 
 /** Whether an order is the default one. */
@@ -107,9 +107,9 @@ const isDefaultOrder = (gateways: readonly AiGateway[]): boolean =>
  */
 function orderOf(value: unknown, where: string): AiGateway[] {
   const named: readonly unknown[] = Array.isArray(value) ? value : [value]
-  if (named.length === 0) throw new TypeError(`[nuxt-backend] setupAi(${where}): name at least one gateway, 'convex' or 'vercel'.`)
+  if (named.length === 0) throw new TypeError(`[nuxt-backend] defineBackend({ ai: ${where} }): name at least one gateway, 'convex' or 'vercel'.`)
   for (const name of named) {
-    if (typeof name !== 'string' || !GATEWAY_NAMES.has(name)) throw new TypeError(`[nuxt-backend] setupAi(${where}): '${String(name)}' is no gateway; use 'convex' or 'vercel'.`)
+    if (typeof name !== 'string' || !GATEWAY_NAMES.has(name)) throw new TypeError(`[nuxt-backend] defineBackend({ ai: ${where} }): '${String(name)}' is no gateway; use 'convex' or 'vercel'.`)
   }
   return [...new Set(named as AiGateway[])]
 }
@@ -117,22 +117,22 @@ function orderOf(value: unknown, where: string): AiGateway[] {
 /** A `routes` key: a `provider/model` id, or a pattern ending in `*`: every model of a provider (`google/*`), or of a family (`google/gemini-3-*`). */
 const ROUTE_KEY = /^[a-z0-9][\w.-]*\/(?:[\w.:@-]*\*|[\w.:@-]+)$/i
 
-/** `setupAi({ routes })`, each order settled; `undefined` when it names none. */
+/** `defineBackend({ ai: { routes } })`, each order settled; `undefined` when it names none. */
 function routesOf(routes: unknown): Record<string, AiGateway[]> | undefined {
   if (routes === undefined) return undefined
   if (typeof routes !== 'object' || routes === null || Array.isArray(routes)) {
-    throw new TypeError('[nuxt-backend] setupAi({ routes }): map model ids or `provider/*` patterns to a gateway, \'convex\' or \'vercel\', or to a list of them for an order.')
+    throw new TypeError('[nuxt-backend] defineBackend({ ai: { routes } }): map model ids or `provider/*` patterns to a gateway, \'convex\' or \'vercel\', or to a list of them for an order.')
   }
   const settled: Record<string, AiGateway[]> = {}
   for (const [key, order] of Object.entries(routes)) {
-    if (!ROUTE_KEY.test(key)) throw new TypeError(`[nuxt-backend] setupAi({ routes }): '${key}' is no provider/model id or pattern ending in *, such as 'google/*'.`)
+    if (!ROUTE_KEY.test(key)) throw new TypeError(`[nuxt-backend] defineBackend({ ai: { routes } }): '${key}' is no provider/model id or pattern ending in *, such as 'google/*'.`)
     settled[key] = orderOf(order, `{ routes: { '${key}' } }`)
   }
   return Object.keys(settled).length === 0 ? undefined : settled
 }
 
 /**
- * `setupAi`'s `gateway`, `routes` and `inferenceRegion`, settled once:
+ * the `ai.gateway`, `ai.routes` and `ai.inferenceRegion` keys, settled once:
  * each order with each gateway once, narrowed to the Vercel AI Gateway by a
  * region pin, which the Convex AI Gateway documents none of. Refuses a
  * gateway it does not know, an empty order, a `routes` key that is no id or
@@ -145,11 +145,11 @@ export function routingOf(config: Pick<SetupAiConfig, 'gateway' | 'inferenceRegi
   const routes = routesOf(config.routes)
   if (region === undefined) return { gateways, ...(routes ? { routes } : {}) }
   if (!gateways.includes('vercel')) {
-    throw new Error(`[nuxt-backend] setupAi({ gateway, inferenceRegion }): only the Vercel AI Gateway pins inference to a region, and the Convex AI Gateway documents none. Add 'vercel' to \`gateway\`, or drop \`inferenceRegion\`.`)
+    throw new Error(`[nuxt-backend] defineBackend({ ai: { gateway, inferenceRegion } }): only the Vercel AI Gateway pins inference to a region, and the Convex AI Gateway documents none. Add 'vercel' to \`gateway\`, or drop \`inferenceRegion\`.`)
   }
   const unpinned = Object.entries(routes ?? {}).find(([, order]) => !order.includes('vercel'))
   if (unpinned) {
-    throw new Error(`[nuxt-backend] setupAi({ routes, inferenceRegion }): only the Vercel AI Gateway pins inference to a region, and the route for '${unpinned[0]}' does not name 'vercel'. Add 'vercel' to that route, or drop \`inferenceRegion\`.`)
+    throw new Error(`[nuxt-backend] defineBackend({ ai: { routes, inferenceRegion } }): only the Vercel AI Gateway pins inference to a region, and the route for '${unpinned[0]}' does not name 'vercel'. Add 'vercel' to that route, or drop \`inferenceRegion\`.`)
   }
   // Every order names 'vercel', and the pin narrows each to it: no route is left to choose.
   return { gateways: ['vercel'], region }
@@ -158,7 +158,7 @@ export function routingOf(config: Pick<SetupAiConfig, 'gateway' | 'inferenceRegi
 /**
  * The order an id goes through, and the `routes` key it came from: its own
  * key, else the longest pattern ending in `*` it matches, else
- * `setupAi({ gateway })`'s order.
+ * `defineBackend({ ai: { gateway } })`'s order.
  */
 function orderFor(id: string, routing: ModelRouting): { gateways: readonly AiGateway[], routedBy?: string } {
   const key = routing.routes ? routeKeyFor(id, routing.routes) : undefined
@@ -266,7 +266,7 @@ function resolveGateways<M>(id: string, gateways: readonly AiGateway[], env: Env
 /**
  * Where a `provider/model` id goes on this deployment, for a model of any
  * kind: through its order (its `routes` key, else
- * `setupAi({ gateway })`'s), with `double`, the model a test installed for
+ * `defineBackend({ ai: { gateway } })`'s), with `double`, the model a test installed for
  * it, last. A pinned region (`routing.region`) is named on a refusal; the
  * order on one when it is not the default.
  */
@@ -283,8 +283,8 @@ export function routeId<M>(id: string, env: Env, routing: ModelRouting, double: 
 
 /**
  * Where a model goes on this deployment: a model object of your own as it
- * is; an id through its route in `setupAi({ routes })`, else
- * `setupAi({ gateway })`'s order (default: the Convex AI Gateway where
+ * is; an id through its route in `defineBackend({ ai: { routes } })`, else
+ * `defineBackend({ ai: { gateway } })`'s order (default: the Convex AI Gateway where
  * {@link convexGatewayPossible}, then the Vercel AI Gateway with the key),
  * and nowhere past it. A pinned inference region narrows the
  * order to the Vercel AI Gateway, which pins it ({@link routingOf}).
@@ -327,7 +327,7 @@ type RefusedRoute = { id: string, region?: InferenceRegion, gateways?: readonly 
 function refusalReason(route: RefusedRoute, convexReason?: string): string {
   const { id, region, gateways = DEFAULT_GATEWAYS, routedBy } = route
   // The setting that named the order, and the one a fix adds 'vercel' to.
-  const named = (gateway: AiGateway) => routedBy === undefined ? `setupAi({ gateway: '${gateway}' })` : `setupAi({ routes: { '${routedBy}': '${gateway}' } })`
+  const named = (gateway: AiGateway) => routedBy === undefined ? `defineBackend({ ai: { gateway: '${gateway}' } })` : `defineBackend({ ai: { routes: { '${routedBy}': '${gateway}' } } })`
   const setting = routedBy === undefined ? '`gateway`' : `its route in \`routes\``
   if (region) return `${id} is pinned to the '${region}' inference region, which only the Vercel AI Gateway serves, and ${GATEWAY_KEY_ENV} is not set on this deployment: ${KEY_FIX}`
   if (!gateways.includes('vercel')) {
@@ -344,7 +344,7 @@ function refusalReason(route: RefusedRoute, convexReason?: string): string {
 /**
  * The refusal of a call to a model this deployment cannot reach, saying why
  * the Convex AI Gateway did not answer it when it was tried, and what the
- * order (`setupAi({ gateway })`) allowed instead.
+ * order (`defineBackend({ ai: { gateway } })`) allowed instead.
  */
 export function modelRefusal(route: RefusedRoute, convexReason?: string): Error {
   return backendError('unavailable', { service: 'ai', reason: 'not_configured' }, `[nuxt-backend] ${refusalReason(route, convexReason)}`)

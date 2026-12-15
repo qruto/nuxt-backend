@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 
 /**
- * Web push devices: the component's half of `setupNotifications`' push
+ * Web push devices: the component's half of the notifications domain's push
  * channel. A row is one device a person allowed notifications on, as its
  * browser subscribed it: the push service's address for it and the keys a
  * message to it is encrypted with. A device belongs to the account that

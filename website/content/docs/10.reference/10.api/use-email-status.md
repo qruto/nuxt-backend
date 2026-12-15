@@ -33,7 +33,7 @@ Email delivery status (mirrors the component `status` query).
 
 ### EmailApi
 
-The `email` function group re-exported from your `backend/email.ts`.
+The `email` function group `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -49,7 +49,7 @@ The `email` function group re-exported from your `backend/email.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`EmailApi`](#emailapi) | Override the injected `api.email` namespace (or the `getEmailStatus` ref). |
+| <a id="api"></a> `api?` | [`EmailApi`](#emailapi) | Override the injected `api.backend` (or the `getEmailStatus` ref). |
 
 ***
 
@@ -79,7 +79,7 @@ Reactive delivery status for a sent email, by the id `send` returned (a
 value, ref or getter; tracking pauses while it is `null`, `undefined` or
 blank). Updates live as delivery webhooks
 advance the status (queued → sent → delivered/bounced). Reads through the
-auto-provided `api.email` namespace; pass `{ api }` to override. It never
+app's `api.backend`; pass `{ api }` to override. It never
 throws: a failed read shows in `error`.
 
 #### Parameters

@@ -5,7 +5,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 import type { UploadFieldSlots } from './upload-field'
 
 /**
- * A labelled file field that uploads through the upload URL `setupStorage`
+ * A labelled file field that uploads through the upload URL the storage domain
  * mints, then calls `claim`, where the deployment checks the file. v-model
  * is set only once the claim went through. The keyboard path is a button
  * that opens the native picker; dropping a file onto the field is a second

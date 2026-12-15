@@ -243,7 +243,7 @@ const UNDELIVERABLE_KINDS = {
  * for the reason, and no code, invitation or deletion token is created.
  */
 function assertDeliverable(runtime: Pick<AuthRuntime, 'email'>, address: string, kind: keyof typeof UNDELIVERABLE_KINDS): void {
-  // setupAuth requires the email instance; without one there is no send to refuse.
+  // the auth domain requires the email instance; without one there is no send to refuse.
   if (!runtime.email) return
   // Only a sign-in code is ever echoed to the logs.
   const reason = undeliverableReason(address, { echo: kind === 'code' && logsOtp() })
@@ -490,7 +490,7 @@ const ROUTE_CHECKS: Readonly<Record<string, {
 /**
  * An account's own deletion (`/delete-user` with the address typed, which the
  * route's row has checked by now) is scheduled instead of run, when the app's
- * `setupAccount` instance can: the route answers as if it went through and
+ * account domain can: the route answers as if it went through and
  * Better Auth never deletes anything. The erasure runs at the end of the
  * grace period. `null` leaves the route to Better Auth: another route, a
  * confirmation link of an earlier release, or no instance to schedule with.

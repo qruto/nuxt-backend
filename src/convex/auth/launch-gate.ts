@@ -76,7 +76,7 @@ function ticketRequired(phase: AccessPhase, invite: string | null, waitlist?: Wa
  */
 async function tellSharer<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, ctx: AuthMutationCtx, sharer: NonNullable<WaitlistRecord['sharer']>, site: string | undefined): Promise<void> {
   try {
-    if (!runtime?.email || !site) throw new Error(site ? 'no email instance is wired into setupAuth' : 'SITE_URL is not set')
+    if (!runtime?.email || !site) throw new Error(site ? 'the auth domain has no email domain to send through' : 'SITE_URL is not set')
     const day = Math.floor(Date.now() / DAY_MS)
     const entry = sharer.token.slice(0, sharer.token.indexOf('.'))
     await runtime.email.sendTemplate(ctx, 'waitlistFriendJoined', {
@@ -112,7 +112,7 @@ async function recordWaitlistEntry<DM extends GenericDataModel>(runtime: AuthRun
   const site = readEnv('SITE_URL')?.replace(/\/+$/, '')
   if (entry.sharer?.notify) await tellSharer(runtime, ctx, entry.sharer, site)
   try {
-    if (!runtime?.email || !site) throw new Error(site ? 'no email instance is wired into setupAuth' : 'SITE_URL is not set')
+    if (!runtime?.email || !site) throw new Error(site ? 'the auth domain has no email domain to send through' : 'SITE_URL is not set')
     await runtime.email.sendTemplate(ctx, 'waitlistConfirmation', {
       email,
       statusUrl: `${site}${runtime?.paths?.waitlist ?? DEFAULT_WAITLIST_PATH}#${entry.token}`,

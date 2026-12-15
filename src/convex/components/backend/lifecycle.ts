@@ -11,7 +11,7 @@ import { env, internalAction, internalMutation, mutation, type MutationCtx, quer
 import { contactFor, decideSend, inTopic, queueProviderSync } from './preferences.js'
 
 /**
- * Lifecycle email: the component's half of `setupEmail({ lifecycle })` and
+ * Lifecycle email: the component's half of `defineBackend({ email: { lifecycle } })` and
  * `email.automations.track`. Each flow's email is a template and an
  * automation at the email provider, started by an event the package sends
  * it; here each person's run of a flow waits for its step, is checked

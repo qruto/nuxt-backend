@@ -51,16 +51,16 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
 | `useAdminDirectory()` | The admin console's data and actions: a paged, searchable list of every account or every workspace, one account or workspace in full, and the administrator's actions on an account. |
-| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/flags.ts` declares the flag and the admin console overrides it. |
-| `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/flags.ts`. |
+| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it. |
+| `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/backend.ts`. |
 | `useAccessPhase()` | The app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public. |
 | `useInvite()` | Redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code. |
 | `useMemberTicket()` | A member's ticket (`access.memberTickets`), on markup of your own: the access link a member shares while the app is closed, admitting a few friends past the waitlist. |
-| `useAdminAccess()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`. |
+| `useAdminAccess()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/backend.ts`. |
 | `useWaitlist()` | Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs. |
-| `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/waitlist.ts`. |
-| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/storage.ts`. |
-| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL `setupStorage` mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
+| `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/backend.ts`. |
+| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/backend.ts`. |
+| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL the storage domain mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
 | `preparePhoto()` | Make one photo ready to send, in the browser: decoded (a HEIC through `heic-to` when this browser can't open it, loaded only then), turned upright by its EXIF orientation, scaled down to `longEdge`, and re-encoded as `type` (JPEG by default) on a canvas, which keeps the pixels and drops every metadata tag, GPS included. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
@@ -71,7 +71,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `usePushSubscription()` | Web push on this device, for the signed-in person: whether the browser can take it, whether this device is subscribed, the permission, and the actions that subscribe and unsubscribe it. |
 | `useInstallPrompt()` | Offer the install of the app from a button of its own: whether the browser handed over its install dialog, whether the app is installed, and the action that opens the dialog. |
 | `useAnnouncements()` | The announcements an administrator published that the signed-in person has not dismissed, live: what `<BackendNotices>`' `announcement` notice shows. |
-| `useAdminAnnouncements()` | The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/email.ts`. |
+| `useAdminAnnouncements()` | The admin console's Announcements tab, as data: every announcement with its notice and its broadcast, and the changes an administrator makes, through `backend/backend.ts`. |
 | `useContactForm()` | The contact form without its markup: a name and an address for a visitor, the message alone for a signed-in account (so the same form on a page behind sign-in is a feedback form), the bot check, a honeypot, and the deployment's refusals. |
 | `useReportForm()` | A report about content of the app's, without its markup. |
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
@@ -88,7 +88,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 | `useLegalVersion()` | `<LegalVersion>` without its markup: the version of one consent kind, the one the consent ledger records when someone agrees. |
 | `useLegalContactPoints()` | `<LegalContactPoints>` without its markup: the single points of contact the Digital Services Act asks every host to name (Art. 11 for authorities, Art. 12 for the people who use the app), from `appConfig.backend.legal.contactPoints`. |
 | `useLegalModeration()` | `<LegalModeration>` without its markup: the automated tools that check content, from `appConfig.backend.legal.moderation`, each with whether its verdict takes effect on its own or waits for a person (DSA Art. 14). |
-| `useAdminInbox()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/email.ts`. |
+| `useAdminInbox()` | The admin console's Inbox tab, as data: what people sent through the contact form and by email (reply addresses, workspace addresses, the support inbox), newest first, and the replies an administrator sends to the support inbox's threads, through `backend/backend.ts`. |
 | `getBackendError()` | Read a refusal out of anything a call threw or resolved with: a `backendError()` from a Convex function, the rate limiter's own `RateLimited` error, an auth client's `{ data, error }` result or its `error`, a Better Auth `APIError`, and any of these as an `Error`'s `cause`. |
 | `formatMoney()` | Money the way the provider states it — a minor-unit integer plus an ISO currency code — rendered in `locale`, else the app's active `@nuxtjs/i18n` locale, else English: never the visitor's own, so a server render and the browser write it alike. |
 | `useBackendConfig()` | `appConfig.backend` with the package defaults merged in — the shipped components read content (plan catalog, labels, brand) through this, so a partial user config is always safe to read. |
@@ -127,7 +127,7 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<ReauthenticateDialog>` | "Confirm it's you": the dialog a sensitive action opens when the server refuses it as `reauthentication_required`. |
 | `<ProfileSettings>` | Account profile: identity chrome (avatar initials, verification / role / workspace badges), display-name editing, the email change, by a code from each address, and, with `@nuxtjs/i18n` and two locales or more, the person's language, which their emails are written in. |
 | `<SecuritySettings>` | Everything that guards the account: passkey management (add / inline rename / remove), active device sessions (revoke one / revoke others), the latest sign-ins from a new device (each signs its session out while it lasts), and signing this browser out. |
-| `<ConsentPrompt>` | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `setupAccount({ consents })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
+| `<ConsentPrompt>` | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `defineBackend({ account: { consents } })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
 | `<OnboardingFlow>` | The first run a new account sees once, at `/welcome`: a few short steps. |
 | `<ActivationChecklist>` | The first tasks that lead to value, with progress, for a page of your app: the tasks `defineActivation` declares, each ticked off when its event is recorded, "2 of 4 done", a link per open task and a Dismiss button. |
 | `<HowDidYouHear>` | One optional question after sign-up: "How did you hear about us?". |
@@ -152,7 +152,7 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<BackendNotices>` | One region for every notice that holds for the whole session, on every page: an administrator acting as the account, maintenance, a failed payment, a scheduled deletion, low credits, a gift to claim and announcements. |
 | `<AccessDenied>` | What a signed-in person sees when a page is not open to them: the page guard's 403 (`definePageMeta({ auth: { role, workspace, feature } })`) on the module's error page or your app's `error.vue`, or a refusal of your own. |
 | `<ConnectionStatus>` | The live connection's state, in words, for a person: nothing while it is up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as soon as the browser is; and how many changes wait to be sent meanwhile. |
-| `<UploadField>` | A labelled file field that uploads through the upload URL `setupStorage` mints, then calls `claim`, where the deployment checks the file. |
+| `<UploadField>` | A labelled file field that uploads through the upload URL the storage domain mints, then calls `claim`, where the deployment checks the file. |
 | `<NotificationInbox>` | What the app told a person, in the app: a button whose accessible name carries the unread count, and the list it opens on the browser's own popover, newest first. |
 | `<ContactForm>` | A contact form for visitors, and a feedback form for signed-in people: the same component. |
 | `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it, and the "Confirm it's you" dialog of a sensitive action once one needs it. |
@@ -160,7 +160,7 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<LegalProcessors>` | The processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement. |
 | `<LegalStorage>` | Every cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission. |
 | `<LegalDetail>` | One of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator. |
-| `<LegalVersion>` | The version of one of your documents, as `setupAccount({ consents })` declares it in `backend/account.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
+| `<LegalVersion>` | The version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
 | `<LegalContactPoints>` | The single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`. |
 | `<LegalModeration>` | How content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person. |
 
@@ -398,7 +398,7 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `APIError` | Re-exported from `better-auth/api`. |
 | `storesLastSignInCookie()` | Whether the browser that signs in allowed the `preferences` purpose of optional storage: its choice rides in a first-party cookie of the consent manager (`backend.storage`), which the request carries. |
 | `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
-| `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by scaffold function (`module:export`, as the client calls it). |
+| `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
 Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDataSourceKey`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportPart`, `AccountExportStatus`, `AccountReadCtx`, `AccountWriteCtx`, `ConsentDeclaration`, `ConsentDeclarations`, `ConsentsView`, `ConsentTerms`, `ConsentView`, `ErasureAction`, `ErasureKey`, `OnboardingState`, `StorageChoice`, `StoragePurpose`, `AdminInvitation`, `AdminMembership`, `AdminSession`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspaceMember`, `AdminWorkspacePage`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookReplay`, `WebhookService`, `AdminPluginOptions`, `AuthCreatedUser`, `AuthDeletedUser`, `AuthMutationCtx`, `AuthRateLimitName`, `BackendPaths`, `CanSignIn`, `CanSignInInput`, `CanSignInPurpose`, `CanSignInVerdict`, `DeviceSession`, `OnUserCreated`, `OnUserDeleted`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceInviteInput`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `SensitiveLimit`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
@@ -460,8 +460,8 @@ Types: `AdminJobView`, `Ai`, `AiApi`, `AiBudget`, `AiCosts`, `AiCreditsConfig`, 
 | `setupPresence()` | Who is here, for a page, a document or a workspace: Convex's presence component (`@convex-dev/presence`, mounted as `presence` in `convex.config.ts`) behind the backend's sign-in. |
 | `defineSearch()` | Define a ready-to-call Convex search query from a search-index config. |
 | `search()` | A fluent, type-safe builder over Convex's native full-text search. |
-| `DEFAULT_ACCEPTED_TYPES` | The types `setupStorage` keeps by default: raster images whose metadata it strips. |
-| `DEFAULT_MAX_FILE_SIZE` | The largest file `setupStorage` keeps by default: 10 MB. |
+| `DEFAULT_ACCEPTED_TYPES` | The types the storage domain keeps by default: raster images whose metadata it strips. |
+| `DEFAULT_MAX_FILE_SIZE` | The largest file the storage domain keeps by default: 10 MB. |
 | `SIGNED_URL_TTL_MAX_MS` | The longest a signed URL works: seven days. |
 | `SIGNED_URL_TTL_MS` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
@@ -527,11 +527,10 @@ Types only: the generated API of the `backend` component.
 
 | Export | What it is |
 |---|---|
-| `defineBackendAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.pages.auth`). |
-| `defineAuthConfig()` | The Convex auth config of an app `defineBackend` wires: the managed `backend/auth.config.ts` hands it the generated config, whose paths name the auth route. |
+| `defineAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.pages.auth`). |
 | `default` | The default export. |
 
-Types: `BackendPaths`, `DefineBackendAuthConfigOptions`.
+Types: `BackendPaths`, `AuthConfigOptions`.
 
 ### `nuxt-backend/test`
 
@@ -563,7 +562,7 @@ Types: `ComponentTestKit`, `BackendTestAppOptions`, `TestFile`, `TestUploadOptio
 | Export | What it is |
 |---|---|
 | `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `createBackendMock`. |
-| `renderEmail()` | Render one of the emails the package sends, as `setupEmail` with the same options would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
+| `renderEmail()` | Render one of the emails the package sends, as the email domain with the same options would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
 | `backendMockProvides()` | The mock's client and auth state under the base module's keys and its function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the Nuxt app, where each new mock is provided, but `mount()` starts an app of its own. |
 | `createBackendMock()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
 | `resetBackendMock()` | Forget every mock: the active one, the signed-out fallback and the session token the auth layer cached. |
@@ -704,7 +703,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 
 ### `npx nuxt-backend email sync`
 
-Create the email topics, the accounts' segment and the contact properties backend/email.ts declares at the email provider, point the deployment's webhook at every event the package reads (storing a new webhook's secret), read each sender's region and DMARC, and sync the support inbox.
+Create the email topics, the accounts' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment's webhook at every event the package reads (storing a new webhook's secret), read each sender's region and DMARC, and sync the support inbox.
 
 - `--cwd`: Project directory
 - `--prod`: Sync production's email account and write the production deployment
@@ -800,7 +799,7 @@ A refusal is a `ConvexError` with one of these codes; `getBackendError(error)` r
 | `feature_required` | 402 | The billing entity's plan does not include the feature the call needs; `plans` names the catalog plans on sale that do, in pricing order (none when no plan on sale includes it). |
 | `quota_exceeded` | 402 | The billing entity's plan allows `limit` of the `quota`, `used` are held, and `amount` more do not fit; `plans` names the catalog plans on sale that allow enough, in pricing order. |
 | `invalid_input` | 400 | An argument the call refuses; `field` names it, and `reason` says why when the field alone does not (`otp_expired`, `passkey_cancelled`, `no_password`, `retired`, `has_account`). A job bigger than any budget of the queue is `over_budget` on `cost`, with its `need` and the owner's `units`; a step's model refusing the content is `content_blocked` on `prompt`. |
-| `not_ready` | 409 | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a sandbox deployment whose `setupAi` sets no `spendLimit`). |
+| `not_ready` | 409 | There is nothing to act on yet, and retrying will not change that: `reason` says what has to happen first (`no_customer`, `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a sandbox deployment whose AI domain sets no `spendLimit`). |
 | `unavailable` | 503 | A service can't serve the call; `service` and `reason` say which and why. Only `provider_refused` may pass on a retry; the others need the deployment fixed, but a kill switch's (`signups_paused`, `checkout_paused`, `ai_paused`, service `signups`, `checkout` or `ai`), which an administrator turns off, billing's `not_launched` (a production deployment with no provider token or production catalog yet), which launching it ends, and its `refund_refused` (the provider declined this refund request, which refunded nothing more: a balance short of it, which passes once it is topped up, or a payment refunded already, still being refunded, past its window, disputed, or one whose refund failed before (Stripe takes no other); the server error names which, by the provider's code, and what to settle there: a gift refund that failed at once has no code, and its error points to the refund on the payment in the provider's dashboard). Nothing throws service `backend` with reason `unexpected`: it is how a composable's `error` reads a failure without a code (a crash, an app's own error), and says nothing about whether a service is down. |
 
 ## Capabilities
@@ -960,10 +959,10 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `EMAIL_REGION` | email | deployment | optional | the provider's default region |
 | `EMAIL_WEBHOOK_SECRET` | email | deployment | optional | delivery events are rejected — useEmailStatus stays at "sent" |
 | `EMAIL_DEV_INBOX` | email | deployment | dev-only | the dev inbox's page reader (getSandboxInbox, behind useSandboxInbox) answers nothing; the CLI's inbox still reads |
-| `BILLING_PROVIDER` | billing | deployment | optional | billing sells through Polar, on the Convex component setupBilling is built on |
+| `BILLING_PROVIDER` | billing | deployment | optional | billing sells through Polar, on the Convex component the package builds billing on |
 | `BILLING_ACCESS_TOKEN` | billing | deployment | optional | billing reads answer empty; on production billing is not launched (the pricing reads "Plans open soon" and every sale is refused as not_launched), elsewhere a checkout is refused as not_configured |
 | `BILLING_WEBHOOK_SECRET` | billing | deployment | optional | billing events are rejected — entitlements refresh only on demand (syncEntitlements) |
-| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under setupAi({ gateway: 'vercel' }) it is refused everywhere |
+| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under defineBackend({ ai: { gateway: 'vercel' } }) it is refused everywhere |
 | `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | azureContentSafety() refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
 | `SECOND_OPINION_KEY` | ai | deployment | optional | openaiModeration() refuses every check it is asked for, so a score in the gray band is refused as unchecked |
@@ -979,17 +978,17 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `NUXT_PUBLIC_BACKEND_SITE_URL` | data | app | optional | the HTTP routes' origin is the .convex.site twin of the deployment's URL |
 | `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` | protection | app | optional | no challenge widget renders, so the deployment's PROTECTION_CHALLENGE_SECRET_KEY refuses every code request that carries no proof |
 
-## The scaffold's function contract
+## Packaged functions
 
-The composables call these functions by name; keep them exported from the scaffolded files.
-Names agents guess instead: `api.auth.getAuthUser`, not `api.auth.getCurrentUser`; `api.billing.getBilling`, not `api.billing.getSubscription`; `api.billing.getCredits`, not `api.billing.getBalance`.
+The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
+Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentUser`; `api.backend.getBilling`, not `api.billing.getSubscription`; `api.backend.getCredits`, not `api.billing.getBalance`.
 
-- `backend/auth.ts`: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
-- `backend/billing.ts`: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
-- `backend/email.ts`: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `getAnnouncements`, `dismissAnnouncement`, `getAnnouncementsConsole`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `getSuppressions`, `liftSuppression`
-- `backend/audit.ts`: `listActivity`, `listWorkspaceActivity`, `listAllActivity`, `getActivation`, `dismissActivation`
-- `backend/notifications.ts`: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `deliverNotification`
-- `backend/account.ts`: `exportAccountData`, `getAccountExport`, `eraseAccountData`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
-- `backend/admin.ts`: `listUsers`, `getUser`, `listWorkspaces`, `getWorkspace`
-- `backend/flags.ts`: `getFlags`, `listFlags`, `setFlag`
-- `backend/webhooks.ts`: `getWebhookDeliveries`, `replayWebhookDelivery`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
+- billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
+- email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `getAnnouncements`, `dismissAnnouncement`, `getAnnouncementsConsole`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `getSuppressions`, `liftSuppression`
+- audit: `listActivity`, `listWorkspaceActivity`, `listAllActivity`, `getActivation`, `dismissActivation`
+- notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `deliverNotification`
+- account: `exportAccountData`, `getAccountExport`, `eraseAccountData`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
+- admin: `listUsers`, `getUser`, `listWorkspaces`, `getWorkspace`
+- flags: `getFlags`, `listFlags`, `setFlag`
+- webhooks: `getWebhookDeliveries`, `replayWebhookDelivery`

@@ -34,7 +34,7 @@ import { logBackend } from '../../core/log.js'
  *
  * The rewards themselves are the billing provider's (a discount at
  * checkout, a pack claimed at no cost, a moved renewal date, a plan pass),
- * granted by the app (`setupReferrals`), which calls these functions. They
+ * granted by the app (the referrals domain), which calls these functions. They
  * are `public` component functions, reachable only through the parent app.
  */
 

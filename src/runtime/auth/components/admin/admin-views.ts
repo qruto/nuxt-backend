@@ -1,8 +1,8 @@
 import { type Component, defineComponent, h } from 'vue'
 import { useApiNamespace } from '../../../core/utils/namespace'
 
-// What the console's tabs read off the app: whether it has the backend
-// file and the function a tab or a view needs, and the views of a tab that
+// What the console's tabs read off the app: whether it has the domain
+// and the function a tab or a view needs, and the views of a tab that
 // holds several (the Analytics tab). Apart from `admin-tabs.ts`, so a tab's
 // panel can read its views without importing the list that loads it.
 
@@ -10,9 +10,9 @@ import { useApiNamespace } from '../../../core/utils/namespace'
 export interface AdminTabView {
   /** Its key: its `data-admin-view` hook and its label, `admin.views.<key>`. */
   key: string
-  /** The backend file it reads (`backend/<needs>.ts`). */
+  /** The domain it reads: `billing`, `admin`. */
   needs: string
-  /** A function of that file it calls, re-exported from its setup. */
+  /** A function of that domain it calls. */
   has: string
   /** Its panel, loaded the first time it shows. */
   panel: () => Promise<Component | { default: Component }>
@@ -20,17 +20,17 @@ export interface AdminTabView {
 
 /**
  * The Analytics tab's views, in the order it lists them: each shows once
- * the app re-exports what it reads, and the tab with the first of them.
+ * the domain it reads is on, and the tab with the first of them.
  */
 export const ANALYTICS_VIEWS: readonly AdminTabView[] = [
-  // The billing provider's live metrics, once backend/billing.ts re-exports `getAdminRevenue`.
+  // The billing provider's live metrics.
   { key: 'revenue', needs: 'billing', has: 'getAdminRevenue', panel: () => import('./AdminRevenue.vue') },
-  // The growth funnel, counted inside the deployment, once backend/admin.ts re-exports `getFunnel`.
+  // The growth funnel, counted inside the deployment.
   { key: 'growth', needs: 'admin', has: 'getFunnel', panel: () => import('./AdminGrowth.vue') },
 ]
 
 /**
- * Whether the app has what a tab or a view reads: the backend file it
+ * Whether the app has what a tab or a view reads: the domain it
  * `needs` and the function of it it calls (`has`), or any of its views
  * (`anyOf`). Call it in a component's setup: it reads the provided `api`.
  */

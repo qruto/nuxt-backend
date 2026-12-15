@@ -63,10 +63,10 @@ const LEGAL_LABELS = {
     decidesAlone: 'On its own; a person reviews it if you appeal',
     flagsOnly: 'It flags content for a person to decide',
   },
-  // Under the title of the privacy policy and the terms, once `setupAccount({ consents })` declares their kind.
+  // Under the title of the privacy policy and the terms, once `defineBackend({ account: { consents } })` declares their kind.
   version: 'Version {version}',
-  // In development only, where <LegalVersion> names a consent kind backend/account.ts does not declare.
-  versionUnset: 'No version: declare the {kind} consent in backend/account.ts.',
+  // In development only, where <LegalVersion> names a consent kind backend/backend.ts does not declare.
+  versionUnset: 'No version: declare the {kind} consent under `account.consents` in backend/backend.ts.',
   privacy: {
     intro: 'This policy says what {app} keeps about you, for how long, who processes it for us, and how you get a copy of it or have it deleted.',
     controller: 'We decide what happens to your personal data: we are its controller.',

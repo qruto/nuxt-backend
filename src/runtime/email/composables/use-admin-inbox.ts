@@ -5,6 +5,7 @@ import type { InboxConsole, InboxRow } from '../../../convex/email/inbound/index
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -17,7 +18,7 @@ export interface InboxApiRefs {
 }
 
 export interface UseAdminInboxOptions {
-  /** Override the injected `api.email` namespace. */
+  /** Override the injected `api.backend`. */
   api?: InboxApiRefs
 }
 
@@ -40,7 +41,7 @@ export interface UseAdminInboxReturn {
  * The admin console's Inbox tab, as data: what people sent through the
  * contact form and by email (reply addresses, workspace addresses, the support
  * inbox), newest first, and the replies an administrator sends to the
- * support inbox's threads, through `backend/email.ts`. A reply is an
+ * support inbox's threads, through `backend/backend.ts`. A reply is an
  * administrator's in person and takes a recent sign-in
  * (`useReauthentication().withReauthentication` asks for one).
  *
@@ -69,7 +70,7 @@ export function useAdminInbox(options: UseAdminInboxOptions = {}): UseAdminInbox
     error: state.error,
     reply: async (row, text) => {
       await run(async () => {
-        if (!send) throw new Error('[nuxt-backend] The Inbox tab needs `replyToInbox` re-exported from setupEmail() in backend/email.ts (`export const { getInboxConsole, replyToInbox } = email.api`), or pass `{ api }` to useAdminInbox().')
+        if (!send) throw missingFunction('replyToInbox', 'useAdminInbox()')
         await send({ kind: row.kind === 'contact' ? 'contact' : 'inbound', id: row.id, text })
       })
     },

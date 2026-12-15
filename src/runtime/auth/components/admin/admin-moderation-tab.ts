@@ -9,7 +9,7 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Moderation tab's state, headless: `AdminModeration.vue` renders it.
 // What the safety classifier flagged, newest first or only the escalated
-// flags, a page at a time, through `backend/ai.ts`'s
+// flags, a page at a time, through `backend/backend.ts`'s
 // `listModerationFlags`, which answers administrators only.
 
 /** The function of `ai.api` the Moderation tab reads. */

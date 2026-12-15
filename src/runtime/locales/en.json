@@ -797,7 +797,7 @@
         "refused": "Only administrators read the inbox.",
         "empty": "Nothing has arrived yet.",
         "support": "Replies go out from {address}.",
-        "noSupport": "There is no support inbox: set `inbound.support` on setupEmail to answer from here.",
+        "noSupport": "There is no support inbox: set `email.inbound.support` in defineBackend to answer from here.",
         "filter": "Show",
         "all": "Everything",
         "kinds": {
@@ -1166,7 +1166,7 @@
         "cancelling": "Cancelling…",
         "cancelled": "The email is cancelled.",
         "testMode": "Emails go out only from production. Here, send yourself a preview.",
-        "noAddress": "Add your postal address (brand.address on setupEmail) before sending: every marketing email carries it.",
+        "noAddress": "Add your postal address (`backend.brand.address` in app.config) before sending: every marketing email carries it.",
         "notSynced": "Run npx nuxt-backend email sync first: the audience is not at the email provider yet."
       },
       "billing": {
@@ -1376,8 +1376,8 @@
         "switchesTitle": "Kill switches",
         "switchesHint": "Each one holds for everyone, from the next request on. Turning one on or off asks you to confirm it's you.",
         "flagsTitle": "Feature flags",
-        "flagsHint": "Declared in backend/flags.ts. While a flag is off for everyone, it can be on for some.",
-        "empty": "This app declares no flags yet: add them to backend/flags.ts with defineFlags.",
+        "flagsHint": "Declared under `flags` in backend/backend.ts. While a flag is off for everyone, it can be on for some.",
+        "empty": "This app declares no flags yet: add them under `flags` in backend/backend.ts.",
         "refused": "Only administrators see and change flags.",
         "names": {
           "pause_signups": "Pause sign-ups",
@@ -1830,7 +1830,7 @@
         "flagsOnly": "It flags content for a person to decide"
       },
       "version": "Version {version}",
-      "versionUnset": "No version: declare the {kind} consent in backend/account.ts.",
+      "versionUnset": "No version: declare the {kind} consent under `account.consents` in backend/backend.ts.",
       "privacy": {
         "intro": "This policy says what {app} keeps about you, for how long, who processes it for us, and how you get a copy of it or have it deleted.",
         "controller": "We decide what happens to your personal data: we are its controller.",
@@ -2051,7 +2051,7 @@
           "kept": "While the provider suppresses the address; a week after it lifts the suppression."
         },
         "files": {
-          "holds": "The files an account uploaded through setupStorage and the images its jobs generated, with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).",
+          "holds": "The files an account uploaded and the images its jobs generated, with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).",
           "kept": "Until released by the app or erased; an upload nobody claimed a day."
         },
         "exports": {

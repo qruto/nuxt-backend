@@ -10,7 +10,7 @@ import { type SessionInfo, type SessionsApi, useSessions } from './use-sessions'
 export type { SignInAlert } from '../components/account/security-alerts'
 
 export interface UseSignInAlertsOptions {
-  /** Override the injected `api.auth` namespace: `listSignInAlerts`, and the session functions a sign-out uses. */
+  /** Override the injected `api.backend`: `listSignInAlerts`, and the session functions a sign-out uses. */
   api?: SignInAlertsApi & SessionsApi
   /** Copy for the alerts, over app config and the translations: the `security` group's alert keys. */
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'security'> | undefined>
@@ -73,7 +73,7 @@ const keyOf = (alert: SignInAlert) => `${alert.at}:${alert.sessionId ?? ''}`
  * device and time, and a button that signs that session out while it is
  * still signed in and is not this browser's. `<SecuritySettings>`' Alerts
  * section is this with the package's markup. Needs `listSignInAlerts` and
- * the session functions re-exported from `backend/auth.ts`, as the
+ * the session functions of `backend/backend.ts`, as the
  * scaffold does.
  *
  * @example

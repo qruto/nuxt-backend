@@ -3,7 +3,7 @@ import { RECENT_SIGN_IN_TTL } from './constants.js'
 
 // The sensitive-action table: every write an account can make through the
 // package — each Better Auth route the auth instance mounts, and each public
-// mutation and action the scaffold exports — with the three things it takes:
+// mutation and action `backend.ts` deploys — with the three things it takes:
 // how recent a sign-in, whether an administrator impersonating the account
 // may make it, and the limits it spends.
 //
@@ -112,7 +112,7 @@ const ROWS = {
   // ── The session ────────────────────────────────────────────────────────
   '/get-session': VISIT,
   // Better Auth's own list holds every session to its `freshAge`, the
-  // package's window: `auth:listSessions` lists them at any age.
+  // package's window: `backend:listSessions` lists them at any age.
   '/list-sessions': STEP_UP,
   '/list-accounts': VISIT,
   '/update-session': OWN,
@@ -211,91 +211,90 @@ const ROWS = {
   // Codes back on for a person who lost every passkey and the recovery code.
   '/admin/disable-passkey-only': ADMIN_STEP_UP,
 
-  // ── The scaffold's public writes ───────────────────────────────────────
-  'auth:updateProfile': { ...VISIT, limit: WRITE },
+  // ── The package's public writes ─────────────────────────────────────────
+  'backend:updateProfile': { ...VISIT, limit: WRITE },
   // An export is the account's own, never an administrator's visit: at most
   // three a day, counted by the component (ACCOUNT_EXPORTS_PER_DAY), and no `write`.
-  'account:exportAccountData': OWN,
+  'backend:exportAccountData': OWN,
   // A person's agreements and choices are theirs: an administrator acting as
   // the account can't agree for it.
-  'account:grantConsent': { ...OWN, limit: WRITE },
+  'backend:grantConsent': { ...OWN, limit: WRITE },
   // Withdrawing, and the storage choice that narrows purposes, spend no `write`: a drained bucket never blocks a way out.
-  'account:withdrawConsent': OWN,
-  'account:chooseStorage': OWN,
+  'backend:withdrawConsent': OWN,
+  'backend:chooseStorage': OWN,
   // Finishing the first run, and dismissing the checklist, are the account's own.
-  'account:completeOnboarding': { ...OWN, limit: WRITE },
-  'audit:dismissActivation': { ...OWN, limit: WRITE },
+  'backend:completeOnboarding': { ...OWN, limit: WRITE },
+  'backend:dismissActivation': { ...OWN, limit: WRITE },
   // How a person found the app is theirs to say: an administrator acting as the account can't answer for it.
-  'audit:recordSource': { ...OWN, limit: WRITE },
+  'backend:recordSource': { ...OWN, limit: WRITE },
   // The link's token needs no sign-in, and a visit may use it; the call without a token is the account's own, which the function refuses to a visit.
-  'account:cancelAccountDeletion': VISIT,
+  'backend:cancelAccountDeletion': VISIT,
   // Signing a device out is the account's defence: it spends no `write` (core/packaged.ts, `limit: false`).
-  'auth:revokeSession': OWN,
+  'backend:revokeSession': OWN,
   // Reading what the app told a person is theirs: an administrator acting as the account marks nothing read.
-  'notifications:markNotificationsRead': { ...OWN, limit: WRITE },
+  'backend:markNotificationsRead': { ...OWN, limit: WRITE },
   // A person's channels and the devices they allowed web push on are their own: an administrator acting as the account changes none.
   // Spends `write` turning a channel on; turning one off is a way out and spends nothing.
-  'notifications:setNotificationChannel': { ...OWN, limit: WRITE },
-  'notifications:subscribePush': { ...OWN, limit: WRITE },
-  'notifications:unsubscribePush': OWN,
-  'ai:transform': { ...OWN, limit: { entity: 'ai' } },
+  'backend:setNotificationChannel': { ...OWN, limit: WRITE },
+  'backend:subscribePush': { ...OWN, limit: WRITE },
+  'backend:unsubscribePush': OWN,
   // Billing's reads spend `write` per caller. A sync, which any member may run, spends `billingSync` per caller too,
   // and an invoice read at the provider per billing entity; the orders and the usage are the backend's own records.
-  'billing:syncEntitlements': { ...VISIT, limit: CALLER_SYNC },
-  'billing:listOrders': { ...VISIT, limit: WRITE },
-  'billing:getInvoiceUrl': { ...VISIT, limit: BILLING_SYNC },
-  'billing:listUsageEvents': { ...VISIT, limit: WRITE },
+  'backend:syncEntitlements': { ...VISIT, limit: CALLER_SYNC },
+  'backend:listOrders': { ...VISIT, limit: WRITE },
+  'backend:getInvoiceUrl': { ...VISIT, limit: BILLING_SYNC },
+  'backend:listUsageEvents': { ...VISIT, limit: WRITE },
   // The whole business's numbers, for an administrator in person: a visit to someone's account reads none.
-  'billing:getAdminRevenue': OWN,
-  'billing:createCheckout': { ...OWN, limit: BILLING_SYNC },
-  'billing:createGiftCheckout': { ...OWN, limit: CALLER_SYNC },
-  'billing:createPortal': { ...OWN, limit: BILLING_SYNC },
-  'billing:claimGift': { ...OWN, limit: CALLER_SYNC },
+  'backend:getAdminRevenue': OWN,
+  'backend:createCheckout': { ...OWN, limit: BILLING_SYNC },
+  'backend:createGiftCheckout': { ...OWN, limit: CALLER_SYNC },
+  'backend:createPortal': { ...OWN, limit: BILLING_SYNC },
+  'backend:claimGift': { ...OWN, limit: CALLER_SYNC },
   // The purchaser's side of a gift: its notice, its address and its date are their own to change, and a cancel moves money back.
-  'billing:resendGift': { ...OWN, limit: WRITE },
-  'billing:changeGiftRecipient': { ...OWN, limit: CALLER_SYNC },
-  'billing:rescheduleGift': { ...OWN, limit: CALLER_SYNC },
-  'billing:cancelGift': { ...STEP_UP, limit: CALLER_SYNC },
-  'billing:changePlan': { ...OWN, limit: BILLING_SYNC },
+  'backend:resendGift': { ...OWN, limit: WRITE },
+  'backend:changeGiftRecipient': { ...OWN, limit: CALLER_SYNC },
+  'backend:rescheduleGift': { ...OWN, limit: CALLER_SYNC },
+  'backend:cancelGift': { ...STEP_UP, limit: CALLER_SYNC },
+  'backend:changePlan': { ...OWN, limit: BILLING_SYNC },
   // Cancelling, and the EU withdrawal, are ways out: no `write`, and `billingSync` per caller, so no one else in the
   // entity can drain the bucket that would keep a plan running.
-  'billing:cancelSubscription': { ...OWN, limit: { caller: 'billingSync' } },
+  'backend:cancelSubscription': { ...OWN, limit: { caller: 'billingSync' } },
   // The cancel flow's offer, taken by the entity it was made to, and the EU withdrawal: never behind a recent sign-in, which would stand in a legal right's way.
-  'billing:acceptSaveOffer': { ...OWN, limit: BILLING_SYNC },
-  'billing:withdraw': { ...OWN, limit: { caller: 'billingSync' } },
-  'billing:uncancelSubscription': { ...OWN, limit: BILLING_SYNC },
-  'billing:cancelPlanChange': { ...OWN, limit: BILLING_SYNC },
-  'billing:pauseSubscription': { ...OWN, limit: BILLING_SYNC },
-  'billing:resumeSubscription': { ...OWN, limit: BILLING_SYNC },
+  'backend:acceptSaveOffer': { ...OWN, limit: BILLING_SYNC },
+  'backend:withdraw': { ...OWN, limit: { caller: 'billingSync' } },
+  'backend:uncancelSubscription': { ...OWN, limit: BILLING_SYNC },
+  'backend:cancelPlanChange': { ...OWN, limit: BILLING_SYNC },
+  'backend:pauseSubscription': { ...OWN, limit: BILLING_SYNC },
+  'backend:resumeSubscription': { ...OWN, limit: BILLING_SYNC },
   // An administrator's writes: money back to a customer, and a flag or a kill
   // switch, which changes the app for everyone.
-  'billing:refundOrder': STEP_UP,
-  'flags:setFlag': STEP_UP,
+  'backend:refundOrder': STEP_UP,
+  'backend:setFlag': STEP_UP,
   // The preference center's choices are the account's own; the links in an
   // email carry a signed token instead of a sign-in, and a visit may follow them.
   // Spends `write` joining a topic; leaving one is a way out and spends nothing.
-  'email:setEmailTopic': { ...OWN, limit: WRITE },
-  'email:unsubscribeAllTopics': OWN,
-  'email:recordTimeZone': { ...OWN, limit: WRITE },
-  'email:unsubscribeByLink': VISIT,
-  'email:confirmEmailTopic': VISIT,
+  'backend:setEmailTopic': { ...OWN, limit: WRITE },
+  'backend:unsubscribeAllTopics': OWN,
+  'backend:recordTimeZone': { ...OWN, limit: WRITE },
+  'backend:unsubscribeByLink': VISIT,
+  'backend:confirmEmailTopic': VISIT,
   // A person hides a notice for themself; an administrator publishes, sends
   // and takes one down in person, since it reaches everyone.
-  'email:dismissAnnouncement': { ...OWN, limit: WRITE },
-  'email:publishAnnouncement': STEP_UP,
-  'email:endAnnouncement': STEP_UP,
-  'email:previewAnnouncement': STEP_UP,
-  'email:sendAnnouncement': STEP_UP,
-  'email:cancelAnnouncement': STEP_UP,
+  'backend:dismissAnnouncement': { ...OWN, limit: WRITE },
+  'backend:publishAnnouncement': STEP_UP,
+  'backend:endAnnouncement': STEP_UP,
+  'backend:previewAnnouncement': STEP_UP,
+  'backend:sendAnnouncement': STEP_UP,
+  'backend:cancelAnnouncement': STEP_UP,
   // An administrator lifts the email provider's suppression of an address, in person: mail reaches it again.
-  'email:liftSuppression': STEP_UP,
+  'backend:liftSuppression': STEP_UP,
   // An administrator asks a provider to send a webhook delivery again, in person: it changes state as the first did.
-  'webhooks:replayWebhookDelivery': STEP_UP,
+  'backend:replayWebhookDelivery': STEP_UP,
 } as const satisfies Record<string, SensitiveAction>
 
 /**
  * The table, by Better Auth route (its path under the auth base path) or by
- * scaffold function (`module:export`, as the client calls it). Reads appear
+ * packaged function (`backend:<name>`, as `backend.ts` deploys it). Reads appear
  * where their impersonation rule or limit says something: an impersonated
  * session may use only the routes whose row allows it.
  */

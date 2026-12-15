@@ -8,6 +8,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { formatDate } from '../../core/utils/format'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { missingFunction } from '../../core/utils/missing-function'
 
 export type { AppealView } from '../../../convex/ai/reports/index.js'
 
@@ -26,7 +27,7 @@ export interface ReportAppealApiRefs {
 }
 
 export interface UseReportAppealOptions {
-  /** Override the injected `api.admin` namespace. */
+  /** Override the injected `api.backend`. */
   api?: ReportAppealApiRefs
   /** Copy for this appeal, over app config and the translations. */
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'report'> | undefined>
@@ -69,8 +70,8 @@ export interface UseReportAppealReturn {
  *
  * With no token passed, it reads the page's fragment once mounted (no
  * request carries a fragment, so the token never reaches a server log).
- * Needs `getAppeal` and `appealDecision` re-exported from
- * `setupAdmin({ reports })` in `backend/admin.ts`. `useReportForm` is the
+ * Needs `defineBackend({ admin: { reports } })` in
+ * `backend/backend.ts`. `useReportForm` is the
  * notice half of the same page.
  *
  * @example
@@ -121,7 +122,7 @@ export function useReportAppeal(token?: MaybeRefOrGetter<string | null | undefin
     error.value = null
     pending.value = true
     try {
-      if (!appeal) throw new Error('[nuxt-backend] useReportAppeal() needs `appealDecision` re-exported from setupAdmin({ reports }) in backend/admin.ts, or pass { api }.')
+      if (!appeal) throw missingFunction('appealDecision', 'useReportAppeal()', 'admin.reports')
       await appeal({ token: current.value!, text: text.value })
       options.onSent?.()
       return true

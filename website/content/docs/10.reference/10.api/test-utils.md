@@ -21,7 +21,7 @@ page test; [resetBackendMock](#resetbackendmock), which forgets it;
 test needs no `vi.mock`, and lets `nuxt-backend/test` run where the
 package is installed; [unawaited](#unawaited), a composable's return without
 the wait for its server read; and [renderEmail](#renderemail), which renders an email
-the package sends as your `setupEmail` options would. Your Convex functions
+the package sends as your the email domain options would. Your Convex functions
 are tested with `nuxt-backend/test` instead.
 
 Experimental: the mock answers the way the auth and billing flows answer
@@ -33,7 +33,7 @@ today, and follows them as they move.
 
 **`Experimental`**
 
-What [renderEmail](#renderemail) renders with: `setupEmail`'s rendering options, and the deployment's settings it would read.
+What [renderEmail](#renderemail) renders with: The email domain's rendering options, and the deployment's settings it would read.
 
 #### Extends
 
@@ -52,7 +52,7 @@ What [renderEmail](#renderemail) renders with: `setupEmail`'s rendering options,
 | `brand.name?` | `string` | - | - |
 | `brand.logo?` | `string` | - | - |
 | <a id="theme"></a> `theme?` | [`EmailTheme`](/docs/reference/api/email#emailtheme) | **`Experimental`** The layout's colors in each scheme and its fonts; see [EmailTheme](/docs/reference/api/email#emailtheme). Every key is optional. | `EmailRenderOptions.theme` |
-| <a id="labels"></a> `labels?` | [`AppLabels`](/docs/reference/api/email#applabels) | **`Experimental`** The labels app config sets (`appConfig.backend.labels`), as the module writes them to `labels.generated.ts`: read before `messages`, as the app's pages read them before its i18n messages, so an email or a notification says what the pages say. See [AppLabels](/docs/reference/api/email#applabels). | `EmailRenderOptions.labels` |
+| <a id="labels"></a> `labels?` | [`AppLabels`](/docs/reference/api/email#applabels) | **`Experimental`** The labels app config sets (`appConfig.backend.labels`), as the module writes them to `config.generated.ts`: read before `messages`, as the app's pages read them before its i18n messages, so an email or a notification says what the pages say. See [AppLabels](/docs/reference/api/email#applabels). | `EmailRenderOptions.labels` |
 | <a id="locale"></a> `locale?` | `string` | **`Experimental`** The recipient's language, as `user.locale` holds it. Default: the default locale. | - |
 | <a id="siteurl"></a> `siteUrl?` | `string` | **`Experimental`** The site the brand links to and the links point at, as `SITE_URL`. Default `https://app.example.com`. | - |
 | <a id="from"></a> `from?` | `string` | **`Experimental`** The sender, as `EMAIL_FROM`: its display name names the brand when `brand.name` does not. | - |
@@ -231,7 +231,7 @@ type BackendMockName =
 **`Experimental`**
 
 A backend function by name (`'backend:getCredits'`) or reference
-(`api.billing.getCredits`), or an auth client method by its path
+(`api.backend.getCredits`), or an auth client method by its path
 (`'organization.setActive'`, `'signIn.emailOtp'`).
 
 ## Functions
@@ -248,11 +248,11 @@ function renderEmail<Name>(
 
 **`Experimental`**
 
-Render one of the emails the package sends, as `setupEmail` with the same
+Render one of the emails the package sends, as the email domain with the same
 options would send it, without a deployment: the template in effect (an
 override in `templates`, else the packaged one) in the shared layout, in
 `locale` read through `messages`. Pass the options your
-`backend/email.ts` gives `setupEmail` (`templates`, `messages`,
+`backend/backend.ts` gives the email domain (`templates`, `messages`,
 `defaultLocale`, `localePaths`, `brand`, `theme`) to test what your users get.
 Experimental, with the rest of `nuxt-backend/test-utils`.
 

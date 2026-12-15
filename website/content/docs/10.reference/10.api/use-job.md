@@ -47,7 +47,7 @@ A job as `getJob` reads it, for `useJob`.
 | <a id="startedat"></a> `startedAt?` | `number` | - |
 | <a id="endedat"></a> `endedAt?` | `number` | - |
 | <a id="cancancel"></a> `canCancel` | `boolean` | Whether the caller may cancel it. |
-| <a id="provenance"></a> `provenance?` | [`JobProvenance`](#jobprovenance) | What made its result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. |
+| <a id="provenance"></a> `provenance?` | [`JobProvenance`](#jobprovenance) | What made its result, once it is `done` and `defineBackend({ ai: { provenance } })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. |
 | <a id="charged"></a> `charged` | `number` | The credits it was charged so far: its `cost` once charged at start, what `job.charge` charged for a kind charged by output, `0` before a charge. A failed or canceled job's refund may still be on its way. |
 | <a id="free"></a> `free` | `boolean` | Put in line `{ free: true }`: it holds, charges and counts nothing. |
 
@@ -102,7 +102,7 @@ The job functions re-exported from your `backend/jobs.ts`.
 | <a id="estimatedwait-1"></a> `estimatedWait` | `ComputedRef`\<`number` \| `undefined`\> | About how long until it starts, in ms; `undefined` while paused, once it runs, and before any job has finished. |
 | <a id="progress-1"></a> `progress` | `ComputedRef`\<[`JobProgress`](#jobprogress) \| `undefined`\> | What the job last reported with `job.progress`. |
 | <a id="result-1"></a> `result` | `ComputedRef`\<`unknown`\> | What its handler returned, once it is `done`. |
-| <a id="provenance-1"></a> `provenance` | `ComputedRef`\<[`JobProvenance`](#jobprovenance) \| `undefined`\> | What made the result, once it is `done` and `setupAi({ provenance })` is on: the models its steps called, when it finished, and the ids of its inputs. `<AiLabel :provenance>` shows it. |
+| <a id="provenance-1"></a> `provenance` | `ComputedRef`\<[`JobProvenance`](#jobprovenance) \| `undefined`\> | What made the result, once it is `done` and `defineBackend({ ai: { provenance } })` is on: the models its steps called, when it finished, and the ids of its inputs. `<AiLabel :provenance>` shows it. |
 | <a id="error-1"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why it failed, as a catalog error whose message is safe to show; `null` otherwise. |
 | <a id="cancancel-1"></a> `canCancel` | `ComputedRef`\<`boolean`\> | Whether the caller may cancel it now. |
 | <a id="cancel"></a> `cancel` | () => `Promise`\<`void`\> | Take it out of line and release its hold; a running job stops after its current step, and stays charged. |

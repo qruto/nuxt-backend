@@ -48,7 +48,7 @@ export interface AccountDataRecord {
 
 /**
  * The package's participants, by key, in the order an erasure runs them.
- * An app's own tables join through `setupAccount({ sources })`.
+ * An app's own tables join through `defineBackend({ account: { sources } })`.
  */
 export const ACCOUNT_DATA_SOURCES = {
   workspaces: {
@@ -253,7 +253,7 @@ export const ACCOUNT_DATA_SOURCES = {
     capability: 'ai',
     where: 'component',
     tables: ['aiFlags'],
-    holds: 'What the safety classifier flagged in content an account sent (`setupAi({ moderation })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app\'s id and stage of what was checked, never the content.',
+    holds: 'What the safety classifier flagged in content an account sent (`defineBackend({ ai: { moderation } })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app\'s id and stage of what was checked, never the content.',
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',
     erasureNote: 'Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire.',
@@ -389,7 +389,7 @@ export const ACCOUNT_DATA_SOURCES = {
     keyedBy: ['email'],
     erasure: 'expires',
     erasureNote: 'Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention.',
-    retention: '7 days after a final status, 30 days without one (`setupEmail({ retention })`).',
+    retention: '7 days after a final status, 30 days without one (`defineBackend({ email: { retention } })`).',
     exported: false,
   },
   emailPreferences: {
@@ -429,7 +429,7 @@ export const ACCOUNT_DATA_SOURCES = {
     capability: 'data',
     where: 'component',
     tables: ['files', 'fileUsage', 'shareLinks'],
-    holds: 'The files an account uploaded through setupStorage and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).',
+    holds: 'The files an account uploaded and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).',
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',
     erasureNote: 'Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym.',

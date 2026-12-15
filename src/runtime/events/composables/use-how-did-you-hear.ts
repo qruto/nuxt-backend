@@ -19,7 +19,7 @@ export interface HowDidYouHearApi {
 export interface UseHowDidYouHearOptions {
   /** The answers offered, in order. Default: friend, search, AI assistant, social, podcast, other. */
   options?: MaybeRefOrGetter<readonly string[] | undefined>
-  /** Override the injected `api.audit` namespace. */
+  /** Override the injected `api.backend`. */
   api?: HowDidYouHearApi
 }
 
@@ -56,7 +56,7 @@ export interface UseHowDidYouHearReturn {
  * "How did you hear about us?" without its markup: the answers offered, the
  * one picked, an "Other" answer's own words, and keeping the answer (or the
  * skip) once, with the first-touch campaign the address carries. Needs
- * `getSource` and `recordSource` re-exported from `audit.api`.
+ * `getSource` and `recordSource` of `backend/backend.ts`.
  *
  * @internal
  */

@@ -5,13 +5,14 @@ import type { AccountDeletion, AccountExport, AccountExportStatus } from '../../
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useAuthSession } from '../utils/auth-session'
 
 export type { AccountDeletion, AccountExport, AccountExportStatus } from '../../../convex/auth/account/index'
 
-/** The export functions re-exported from your `backend/account.ts`. */
+/** The export functions `backend/backend.ts` deploys. */
 export interface AccountApi {
   exportAccountData?: FunctionReference<'action', 'public', Record<string, never>, AccountExport>
   getAccountExport?: FunctionReference<'query', 'public', Record<string, never>, AccountExportStatus | null>
@@ -20,7 +21,7 @@ export interface AccountApi {
 }
 
 export interface UseAccountOptions {
-  /** Override the injected `api.account` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AccountApi
 }
 
@@ -104,7 +105,7 @@ export interface UseAccountReturn {
  * The account itself: its profile, its export and its deletion. Save the
  * name, the avatar and the language with `updateProfile`; download
  * everything the app keeps of the account, and delete it for good. The
- * export runs `exportAccountData` from `backend/account.ts`, and the newest
+ * export runs `exportAccountData` from `backend/backend.ts`, and the newest
  * export's link is a live query over `getAccountExport`, so it disappears
  * the moment it expires. The deletion is scheduled, once the person typed
  * their address (`confirmation`) and signed in recently: `deletion` holds
@@ -174,7 +175,7 @@ export function useAccount(options: UseAccountOptions = {}): UseAccountReturn {
     updateProfile: fields => run(() => auth.updateUser(fields), { silent: true }),
     exportData: () => run(async () => {
       if (!runExport) {
-        throw new Error('[nuxt-backend] Exporting needs `exportAccountData` re-exported from setupAccount() in backend/account.ts, or pass `{ api }` to useAccount().')
+        throw missingFunction('exportAccountData', 'useAccount()')
       }
       return await runExport({})
     }),
@@ -182,7 +183,7 @@ export function useAccount(options: UseAccountOptions = {}): UseAccountReturn {
     deleteAccount: confirmation => run(() => auth.deleteAccount(confirmation), { silent: true }),
     cancelDeletion: () => run(async () => {
       if (!runCancel) {
-        throw new Error('[nuxt-backend] Keeping an account needs `cancelAccountDeletion` re-exported from setupAccount() in backend/account.ts, or pass `{ api }` to useAccount().')
+        throw missingFunction('cancelAccountDeletion', 'useAccount()')
       }
       return await runCancel({})
     }),

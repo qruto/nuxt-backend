@@ -25,9 +25,9 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useAccessPhase()` | The app's launch phase, so a page offers what a visitor can do now: join the waitlist in early access, bring an invite code while invite only, sign up once public. |
 | `useInvite()` | Redeem an invite code or an access link on a page of your own: check it before anyone signs in, and keep it for the tab so the sign-in hands it over with the code. |
 | `useMemberTicket()` | A member's ticket (`access.memberTickets`), on markup of your own: the access link a member shares while the app is closed, admitting a few friends past the waitlist. |
-| `useAdminAccess()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/access.ts`. |
+| `useAdminAccess()` | The admin console's Access tab, as data: the launch phase and its change, the invite codes and access links, the member tickets, and the invitations by address, through `backend/backend.ts`. |
 | `useWaitlist()` | Join the waitlist, and read a place in it, on markup of your own: the steps `<WaitlistForm>` runs. |
-| `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/waitlist.ts`. |
+| `useAdminWaitlist()` | The admin console's Waitlist tab, as data: the waiting people (the oldest first, narrowed by a filter) with a count per status, and the changes an administrator makes, through `backend/backend.ts`. |
 | `useAuditLog()` | The activity trail, a page at a time: the signed-in account's own (sign-ins, passkeys, email and session changes, workspaces joined, an administrator's actions on it), the active workspace's for its owners and admins, or every event for administrators. |
 | `useAccount()` | The account itself: its profile, its export and its deletion. |
 | `useConsents()` | What a signed-in person agreed to, and the consent manager for optional storage. |
@@ -50,7 +50,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 |---|---|
 | `<AuthForm>` | The complete passwordless sign-in flow (passkeys + email OTP) in one component: semantic markup where every element carries a `data-auth` attribute, built from parts (`AuthFormChoose`, `AuthFormCode`, …) that a same-named component of the app's replaces, and a slot per step. |
 | `<WaitlistForm>` | Join the waitlist: the address, your questions, the launch-news box (unticked), then the sign-in code that proves the address, then the person's place, a link to share and a way to leave. |
-| `<ConsentPrompt>` | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `setupAccount({ consents })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
+| `<ConsentPrompt>` | Asks for the consents a person has not given at their current version, and nothing else: the required kinds `defineBackend({ account: { consents } })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight. |
 | `<AccessDenied>` | What a signed-in person sees when a page is not open to them: the page guard's 403 (`definePageMeta({ auth: { role, workspace, feature } })`) on the module's error page or your app's `error.vue`, or a refusal of your own. |
 | `<AcceptInvitation>` | Accept/decline UI for a workspace-invitation link (`/accept-invitation?id=<invitationId>` — the URL invitation emails point at). |
 | `<WorkspaceSettings>` | Workspace, plan, and credits management — the billing entity is the active workspace, so switching workspaces switches the subscription. |
@@ -77,7 +77,7 @@ Nitro auto-imports, in server code: `backendAuth`.
 | `APIError` | Re-exported from `better-auth/api`. |
 | `storesLastSignInCookie()` | Whether the browser that signs in allowed the `preferences` purpose of optional storage: its choice rides in a first-party cookie of the consent manager (`backend.storage`), which the request carries. |
 | `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
-| `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by scaffold function (`module:export`, as the client calls it). |
+| `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
 Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDataSourceKey`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportPart`, `AccountExportStatus`, `AccountReadCtx`, `AccountWriteCtx`, `ConsentDeclaration`, `ConsentDeclarations`, `ConsentsView`, `ConsentTerms`, `ConsentView`, `ErasureAction`, `ErasureKey`, `OnboardingState`, `StorageChoice`, `StoragePurpose`, `AdminInvitation`, `AdminMembership`, `AdminSession`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspaceMember`, `AdminWorkspacePage`, `WebhookDeliveryRow`, `WebhookOutcome`, `WebhookReplay`, `WebhookService`, `AdminPluginOptions`, `AuthCreatedUser`, `AuthDeletedUser`, `AuthMutationCtx`, `AuthRateLimitName`, `BackendPaths`, `CanSignIn`, `CanSignInInput`, `CanSignInPurpose`, `CanSignInVerdict`, `DeviceSession`, `OnUserCreated`, `OnUserDeleted`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceInviteInput`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `SensitiveLimit`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
@@ -85,11 +85,10 @@ Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDa
 
 | Export | What it is |
 |---|---|
-| `defineBackendAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.pages.auth`). |
-| `defineAuthConfig()` | The Convex auth config of an app `defineBackend` wires: the managed `backend/auth.config.ts` hands it the generated config, whose paths name the auth route. |
+| `defineAuthConfig()` | The Convex auth config that trusts the backend's tokens: the session JWTs the `backend` component signs, verified against its JWKS on the deployment's site URL, under the auth route nuxt.config names (`backend.pages.auth`). |
 | `default` | The default export. |
 
-Types: `BackendPaths`, `DefineBackendAuthConfigOptions`.
+Types: `BackendPaths`, `AuthConfigOptions`.
 
 ### `nuxt-backend/access`
 
@@ -160,11 +159,11 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 | `NUXT_PUBLIC_BACKEND_SITE_URL` | data | app | optional | the HTTP routes' origin is the .convex.site twin of the deployment's URL |
 | `NUXT_PUBLIC_BACKEND_CHALLENGE_SITE_KEY` | protection | app | optional | no challenge widget renders, so the deployment's PROTECTION_CHALLENGE_SECRET_KEY refuses every code request that carries no proof |
 
-## The scaffold's function contract
+## Packaged functions
 
-The composables call these functions by name; keep them exported from the scaffolded files.
+The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
-- `backend/auth.ts`: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
-- `backend/audit.ts`: `listActivity`, `listWorkspaceActivity`, `listAllActivity`, `getActivation`, `dismissActivation`
-- `backend/account.ts`: `exportAccountData`, `getAccountExport`, `eraseAccountData`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
-- `backend/admin.ts`: `listUsers`, `getUser`, `listWorkspaces`, `getWorkspace`
+- auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
+- audit: `listActivity`, `listWorkspaceActivity`, `listAllActivity`, `getActivation`, `dismissActivation`
+- account: `exportAccountData`, `getAccountExport`, `eraseAccountData`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
+- admin: `listUsers`, `getUser`, `listWorkspaces`, `getWorkspace`

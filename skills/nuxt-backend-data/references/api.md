@@ -17,8 +17,8 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `useSearch()` | Reactive, debounced full-text search. |
 | `useWorkflowStatus()` | Reactively track a durable Workflow's status. |
 | `useRoomPresence()` | Who is here: keep the signed-in person in a room (a page, a document, `workspace:<id>`) while the page is open and visible, and list who else is there, live. |
-| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/storage.ts`. |
-| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL `setupStorage` mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
+| `useShareLink()` | One row's share link: whether it has a live one and since when, read live, and the actions that turn it on (or mint a new one) and off, through `getShareLink`, `enableShareLink` and `revokeShareLink` of `backend/backend.ts`. |
+| `useUploadField()` | The upload field without its markup: pick a file (by the button or by dropping it), run your `prepare` on it, upload it with the base module's `useUploadQueue` through the upload URL the storage domain mints, then hand the storage id to your `claim`, the first argument, where the deployment checks it. |
 | `preparePhoto()` | Make one photo ready to send, in the browser: decoded (a HEIC through `heic-to` when this browser can't open it, loaded only then), turned upright by its EXIF orientation, scaled down to `longEdge`, and re-encoded as `type` (JPEG by default) on a canvas, which keeps the pixels and drops every metadata tag, GPS included. |
 | `isPhotoFile()` | Whether a file picked, dropped or pasted is worth preparing as a photo: an image type other than SVG and GIF, or a HEIC the device left untyped. |
 | `PhotoPrepError()` | A photo `preparePhoto` could not make ready, as the refusal it is: `invalid_input` on `file`, with `reason`. |
@@ -29,7 +29,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | Component | What it renders |
 |---|---|
 | `<ConnectionStatus>` | The live connection's state, in words, for a person: nothing while it is up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as soon as the browser is; and how many changes wait to be sent meanwhile. |
-| `<UploadField>` | A labelled file field that uploads through the upload URL `setupStorage` mints, then calls `claim`, where the deployment checks the file. |
+| `<UploadField>` | A labelled file field that uploads through the upload URL the storage domain mints, then calls `claim`, where the deployment checks the file. |
 
 ## Import paths
 
@@ -40,8 +40,8 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `setupPresence()` | Who is here, for a page, a document or a workspace: Convex's presence component (`@convex-dev/presence`, mounted as `presence` in `convex.config.ts`) behind the backend's sign-in. |
 | `defineSearch()` | Define a ready-to-call Convex search query from a search-index config. |
 | `search()` | A fluent, type-safe builder over Convex's native full-text search. |
-| `DEFAULT_ACCEPTED_TYPES` | The types `setupStorage` keeps by default: raster images whose metadata it strips. |
-| `DEFAULT_MAX_FILE_SIZE` | The largest file `setupStorage` keeps by default: 10 MB. |
+| `DEFAULT_ACCEPTED_TYPES` | The types the storage domain keeps by default: raster images whose metadata it strips. |
+| `DEFAULT_MAX_FILE_SIZE` | The largest file the storage domain keeps by default: 10 MB. |
 | `SIGNED_URL_TTL_MAX_MS` | The longest a signed URL works: seven days. |
 | `SIGNED_URL_TTL_MS` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |

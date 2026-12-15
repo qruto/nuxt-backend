@@ -4,7 +4,7 @@
  * terms, the top referrers, and the flagged queue, where an administrator
  * releases a reward or voids the referral. A decision asks for a recent
  * sign-in through the tab's own `<ReauthenticateDialog>`. The console shows
- * the tab once the app has `backend/referrals.ts`.
+ * the tab once the app has `backend/backend.ts`.
  *
  * Internal: the console's tab, built on `useAdminReferrals`.
  *

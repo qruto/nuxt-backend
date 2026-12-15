@@ -18,6 +18,6 @@ export const AUTH_FINDINGS = {
   'consent-urls': { title: 'Consent documents' },
   // An account with the admin role, read off the deployment; --fix asks for its address.
   'admin-bootstrap': { title: 'First administrator', fixable: true },
-  // The deployment's paths (auth:authConfig) against nuxt.config's: the auth route and the pages its emails link to.
+  // The deployment's paths (backend:authConfig) against nuxt.config's: the auth route and the pages its emails link to.
   'page-paths': { title: 'Page paths' },
 } as const satisfies FindingEntries

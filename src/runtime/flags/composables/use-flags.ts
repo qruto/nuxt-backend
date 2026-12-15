@@ -7,13 +7,14 @@ import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
 export type { AdminFlag, FlagValues } from '../../../convex/flags/index'
 export type { FlagOverride } from '../../../convex/flags/rules'
 
-/** The functions re-exported from your `backend/flags.ts`. */
+/** The functions `backend/backend.ts` deploys. */
 export interface FlagsApiRefs {
   getFlags?: FunctionReference<'query', 'public', Record<string, never>, FlagValues>
   listFlags?: FunctionReference<'query', 'public', Record<string, never>, AdminFlag[]>
@@ -27,13 +28,13 @@ export interface UseFlagOptions {
    * the browser only: the flag reads off until then.
    */
   server?: boolean
-  /** Override the injected `api.flags` namespace. */
+  /** Override the injected `api.backend`. */
   api?: FlagsApiRefs
 }
 
 /**
  * Whether a feature flag is on for whoever is looking: their account,
- * their active workspace and their plan, as `backend/flags.ts` declares
+ * their active workspace and their plan, as `backend/backend.ts` declares
  * the flag and the admin console overrides it. One of the package's own
  * reads too: `useFlag('pause_checkout')` is on while checkout is paused.
  *
@@ -68,7 +69,7 @@ export function useFlag(key: MaybeRefOrGetter<string>, options: UseFlagOptions =
 /**
  * The maintenance banner's state, live, in the browser only: its message
  * while the switch is on (`''` for the default sentence), else `null`.
- * Silent and `null` without a `backend/flags.ts`, so every page's frame may
+ * Silent and `null` while the app's api is not generated, so every page's frame may
  * ask.
  *
  * @internal
@@ -81,7 +82,7 @@ export function useMaintenanceNotice(): ComputedRef<{ message: string } | null> 
 }
 
 export interface UseAdminFlagsOptions {
-  /** Override the injected `api.flags` namespace. */
+  /** Override the injected `api.backend`. */
   api?: FlagsApiRefs
 }
 
@@ -108,7 +109,7 @@ export interface UseAdminFlagsReturn {
 /**
  * The admin console's Flags tab, as data: every flag with its default and
  * its override, and the change an administrator makes, through
- * `listFlags` and `setFlag` of `backend/flags.ts`. Every change is an
+ * `listFlags` and `setFlag` of `backend/backend.ts`. Every change is an
  * administrator's in person, takes a recent sign-in, and is recorded on the
  * activity trail. A caller who is no administrator reads an empty list and
  * `forbidden` in `error`.
@@ -131,7 +132,7 @@ export function useAdminFlags(options: UseAdminFlagsOptions = {}): UseAdminFlags
   const runSet = api.setFlag ? useMutation(api.setFlag) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
-  if (!api.setFlag && diagnostics.enabled) console.warn('[nuxt-backend] useAdminFlags(): the backend exports no `setFlag`: re-export it from backend/flags.ts with the rest of `flags.api`.')
+  if (!api.setFlag && diagnostics.enabled) console.warn(missingFunction('setFlag', 'useAdminFlags()').message)
 
   const combined = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {
@@ -145,7 +146,7 @@ export function useAdminFlags(options: UseAdminFlagsOptions = {}): UseAdminFlags
     isPending,
     error: combined.error,
     setFlag: (key, override) => run(async () => {
-      if (!runSet) throw new Error('[nuxt-backend] Changing a flag needs `setFlag` re-exported from setupFlags() in backend/flags.ts, or pass `{ api }` to useAdminFlags().')
+      if (!runSet) throw missingFunction('setFlag', 'useAdminFlags()')
       await runSet({ key, override })
     }),
   }

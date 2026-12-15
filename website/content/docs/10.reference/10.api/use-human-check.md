@@ -62,7 +62,7 @@ check on its own.
 <script setup lang="ts">
 import { api } from '#backend/api'
 
-const join = useAction(api.waitlist.join)
+const join = useAction(api.backend.joinWaitlist)
 const { token, error } = useHumanCheck()
 
 async function submit(email: string) {

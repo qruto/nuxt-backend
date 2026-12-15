@@ -8,13 +8,14 @@ import type { TopicState } from '../../../convex/email/preferences/rules'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
 export type { EmailTopicPreference } from '../../../convex/email/preferences/index'
 export type { NotificationKindChoice } from '../../../convex/email/notifications/index'
 
-/** The channels functions re-exported from your `backend/notifications.ts` (`notifications.api`). */
+/** The channels functions `backend/backend.ts` deploys. */
 export interface NotificationChannelsApiRefs {
   getNotificationChannels?: FunctionReference<'query', 'public', Record<string, never>, NotificationKindChoice[] | null>
   setNotificationChannel?: FunctionReference<'mutation', 'public', { type: string, channel: NotificationChannel, enabled: boolean }, null>
@@ -27,7 +28,7 @@ export interface NotificationChannelTarget {
   channel: NotificationChannel
 }
 
-/** The preference functions re-exported from your `backend/email.ts` (`email.api`). */
+/** The preference functions `backend/backend.ts` deploys. */
 export interface EmailPreferencesApiRefs {
   getEmailPreferences?: FunctionReference<'query', 'public', Record<string, never>, EmailTopicPreference[] | null>
   setEmailTopic?: FunctionReference<'mutation', 'public', { topic: string, subscribed: boolean }, { state: TopicState }>
@@ -35,9 +36,9 @@ export interface EmailPreferencesApiRefs {
 }
 
 export interface UseEmailPreferencesOptions {
-  /** Override the injected `api.email` namespace. */
+  /** Override the injected `api.backend`. */
   api?: EmailPreferencesApiRefs
-  /** Override the injected `api.notifications` namespace, for the channels. */
+  /** Override the injected `api.backend`, for the channels. */
   channelsApi?: NotificationChannelsApiRefs
 }
 
@@ -48,7 +49,7 @@ export interface UseEmailPreferencesReturn {
    * The person's notification channels, kind by kind, live: every kind that
    * notifies them, with each channel it allows (in the app, by email, as
    * push) on or off. `[]` signed out, while they load, and without
-   * `getNotificationChannels` re-exported.
+   * `getNotificationChannels`.
    */
   channels: ComputedRef<NotificationKindChoice[]>
   /** `true` while the topics are read. */
@@ -106,7 +107,7 @@ export function useEmailPreferences(options: UseEmailPreferencesOptions = {}): U
   const { isPending, run } = actions
 
   const needs = (name: string): never => {
-    throw new Error(`[nuxt-backend] useEmailPreferences() needs \`${name}\` re-exported from setupEmail() in backend/email.ts (\`export const { ${name} } = email.api\`), or pass { api }.`)
+    throw missingFunction(name, 'useEmailPreferences()')
   }
 
   const state = combineState({ reads: [read, channelRead], session: { isLoading: computed(() => auth != null && auth.isLoading.value) }, actions })
@@ -123,7 +124,7 @@ export function useEmailPreferences(options: UseEmailPreferencesOptions = {}): U
         await runSet!({ topic: target, subscribed: on })
         return
       }
-      if (!runChannel) throw new Error('[nuxt-backend] useEmailPreferences() needs `setNotificationChannel` re-exported from setupNotifications() in backend/notifications.ts (`export const { setNotificationChannel } = notifications.api`), or pass { channelsApi }.')
+      if (!runChannel) throw missingFunction('setNotificationChannel', 'useEmailPreferences()')
       await runChannel({ type: target.kind, channel: target.channel, enabled: on })
     }),
     unsubscribeAll: () => run(async () => {

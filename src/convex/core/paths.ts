@@ -14,10 +14,7 @@ import {
 /**
  * The app paths the backend links to or serves on, as nuxt.config declares
  * them (`backend.pages`). The Nuxt module writes them
- * to `paths.generated.ts` in the functions directory on every `nuxt prepare`,
- * `dev` and `build`, and the scaffold passes that file's `paths` to
- * `defineBackendAuthConfig`, `setupAuth`, `setupAccount` and `setupWaitlist`:
- * nuxt.config stays the one place an app writes a path.
+ * to `config.generated.ts` in the functions directory on every `nuxt prepare`, `dev` and `build`, and `defineBackend` and `defineAuthConfig` read that file's `config`: nuxt.config stays the one place an app writes a path.
  */
 export interface BackendPaths {
   /** The auth routes' base path: the same-origin proxy (`backend.pages.auth`), Better Auth's `basePath` and the Convex auth config's JWKS route. */
@@ -69,7 +66,7 @@ export const BACKEND_PATH_KEYS = Object.keys(DEFAULT_BACKEND_PATHS) as ReadonlyA
  *
  * @internal
  */
-export function resolveBackendPaths(paths: Partial<BackendPaths> | undefined, helper: string): BackendPaths {
+export function resolveBackendPaths(paths: Partial<BackendPaths> | undefined, helper = 'defineBackend'): BackendPaths {
   const given: Partial<Record<keyof BackendPaths, unknown>> = paths ?? {}
   if ('authRoute' in given) {
     throw new TypeError(`[nuxt-backend] ${helper}: paths.authRoute is 0.6's key, and 0.7.0 renamed it paths.auth. Set \`backend.pages.auth\` in nuxt.config, which the module writes to config.generated.ts, and rename the key in a \`paths\` object of your own.`)

@@ -8,10 +8,11 @@ import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { useLabels } from '../../core/composables/use-labels'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { getBackendError } from '../../core/utils/backend-error'
+import { missingFunction } from '../../core/utils/missing-function'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 // The `report` page's notice form, headless (`ReportNotice.vue`), through the
-// `sendNotice` `backend/admin.ts` re-exports from `setupAdmin({ reports })`.
+// `sendNotice` of `defineBackend({ admin: { reports } })`.
 // The author's appeal (`ReportAppeal.vue`) is the public `useReportAppeal`.
 
 /** The report function the notice form calls. */
@@ -19,7 +20,7 @@ interface ReportPageRefs {
   sendNotice?: FunctionReference<'action', 'public', NoticeInput, null>
 }
 
-const missing = (name: string) => new Error(`[nuxt-backend] The report page needs \`${name}\` re-exported from setupAdmin({ reports }) in backend/admin.ts.`)
+const missing = (name: string) => missingFunction(name, 'The report page', 'admin.reports')
 
 /** A short query value of the page's address, or `undefined`. */
 function queryValue(value: unknown): string | undefined {

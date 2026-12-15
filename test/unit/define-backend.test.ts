@@ -234,7 +234,6 @@ describe('defineBackend()', () => {
     loaded.nameFunctionsUnderBackend()
     expect(loaded.names.START_FREE_PLAN_FUNCTION).toBe('backend:startFreePlan')
     expect(loaded.whereExported(loaded.names.ERASE_ACCOUNT_FUNCTION)).toBe('backend/backend.ts must keep `export * from \'nuxt-backend/api\'`, which exports eraseAccountData (`backend:eraseAccountData`)')
-    expect(loaded.whereExported('account:eraseAccountData')).toBe('backend/account.ts must export eraseAccountData (`account:eraseAccountData`)')
   })
 
   it('the packaged router mounts the instance\'s routes at its first read, once', () => {
@@ -469,10 +468,10 @@ describe('the managed files\' helpers', () => {
   })
 
   it('defineAuthConfig takes the generated config whole and reads its paths', async () => {
-    const { defineAuthConfig, defineBackendAuthConfig } = await import('nuxt-backend/auth.config')
+    const { defineAuthConfig } = await import('nuxt-backend/auth.config')
     const config = { paths: { auth: '/api/session' }, brand: { name: 'Notes' }, labels: {} }
-    expect(defineAuthConfig(config)).toEqual(defineBackendAuthConfig({ paths: config.paths }))
-    expect(defineAuthConfig()).toEqual(defineBackendAuthConfig())
+    expect(defineAuthConfig(config).providers).toMatchObject([{ jwks: expect.stringMatching(/\/api\/session\/convex\/jwks$/) }])
+    expect(defineAuthConfig().providers).toMatchObject([{ jwks: expect.stringMatching(/\/api\/auth\/convex\/jwks$/) }])
   })
 
   it('mounts the webhooks and the AI stream where the `routes` key says, and nothing at their defaults', async () => {

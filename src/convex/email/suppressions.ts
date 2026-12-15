@@ -36,7 +36,7 @@ export interface SuppressionsPage {
 
 type PaginationArgs = typeof paginationOptsValidator.type
 
-/** The functions `setupEmail` adds to `email.api` for the Suppressions tab. */
+/** The functions the email domain adds to `email.api` for the Suppressions tab. */
 export interface SuppressionsApi {
   /**
    * The addresses the provider suppressed, newest first, a page at a time: a
@@ -118,7 +118,7 @@ async function followDropped(ctx: MutationRunner, refs: SuppressionRefs, data: R
   }
 }
 
-/** What the suppression functions need of `setupEmail`. */
+/** What the suppression functions need of the email domain. */
 export interface SuppressionsDeps {
   refs: SuppressionRefs | undefined
   /** The auth adapter's `findOne`: the account an address belongs to. */
@@ -131,7 +131,7 @@ export interface SuppressionsDeps {
 }
 
 /**
- * The Suppressions tab's functions, for `setupEmail` to return on
+ * The Suppressions tab's functions, for the email domain to return on
  * `email.api`.
  *
  * @internal

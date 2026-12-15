@@ -24,11 +24,11 @@ import { type CategoryScore, classifierReading, combineReadings, flaggedCategori
 // and its cost is recorded like any run's, so the Costs tab and the
 // `spendLimit` count it.
 
-/** The classifier `setupAi` checks with through the Convex AI Gateway, unless `moderation.model` names another: Llama Guard 4, which reads images too. */
+/** The classifier the AI domain checks with through the Convex AI Gateway, unless `moderation.model` names another: Llama Guard 4, which reads images too. */
 export { DEFAULT_MODERATION_MODEL }
 
 /**
- * The classifier `setupAi` checks with through the Vercel AI Gateway, unless
+ * The classifier the AI domain checks with through the Vercel AI Gateway, unless
  * `moderation.model` names another: that gateway serves no Llama Guard. It
  * reads text only, so a check with images is refused as unchecked.
  */
@@ -97,7 +97,7 @@ export interface ModerationFlag extends ModerationSubject {
   /** A known-abuse match's evidence: the image's SHA-256. */
   hash?: string
   playbook?: 'csam'
-  /** The policy it was judged under, as `setupAi({ moderation })` set it then: `block all; escalate S4`. */
+  /** The policy it was judged under, as `defineBackend({ ai: { moderation } })` set it then: `block all; escalate S4`. */
   policy?: string
   /**
    * Kept through the account's erasure until it expires, under a pseudonym:
@@ -135,7 +135,7 @@ export interface ModerationLog {
   days: number
 }
 
-/** `setupAi({ moderation })`: the classifier content is checked with, and the policy over its verdicts. */
+/** `defineBackend({ ai: { moderation } })`: the classifier content is checked with, and the policy over its verdicts. */
 export interface ModerationConfig {
   /**
    * The classifier, a `provider/model` id or a model object, always used
@@ -259,11 +259,11 @@ const covers = (block: readonly string[], entry: string): boolean => block.inclu
 function policyLists(config: ModerationConfig | undefined): { blockEntries: string[] | null, escalate: string[] } {
   const block = config?.block ?? 'all'
   const blockEntries = block === 'all' ? null : entriesOf(block)
-  if (block !== 'all' && !blockEntries) throw new TypeError('[nuxt-backend] setupAi({ moderation }): `block` is \'all\' or a list of categories or Llama Guard\'s codes `S1` to `S14`, such as [\'sexual\', \'S4\'].')
+  if (block !== 'all' && !blockEntries) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `block` is \'all\' or a list of categories or Llama Guard\'s codes `S1` to `S14`, such as [\'sexual\', \'S4\'].')
   const escalate = entriesOf(config?.escalate ?? [])
-  if (!escalate) throw new TypeError('[nuxt-backend] setupAi({ moderation }): `escalate` is a list of categories or Llama Guard\'s codes `S1` to `S14`, such as [\'minors_sexual\', \'S4\'].')
+  if (!escalate) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `escalate` is a list of categories or Llama Guard\'s codes `S1` to `S14`, such as [\'minors_sexual\', \'S4\'].')
   const unblocked = blockEntries ? escalate.filter(entry => !covers(blockEntries, entry)) : []
-  if (unblocked.length > 0) throw new TypeError(`[nuxt-backend] setupAi({ moderation }): \`escalate\` names ${unblocked.join(', ')}, which \`block\` does not: escalated content is held back until an administrator looks at it, so add ${unblocked.join(', ')} to \`block\`.`)
+  if (unblocked.length > 0) throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation } }): \`escalate\` names ${unblocked.join(', ')}, which \`block\` does not: escalated content is held back until an administrator looks at it, so add ${unblocked.join(', ')} to \`block\`.`)
   return { blockEntries, escalate }
 }
 
@@ -279,31 +279,31 @@ function requireMinorsCovered(config: ModerationConfig | undefined, blockEntries
   if (images.length === 0 || blockEntries === null) return
   if (images.some(provider => provider.imageCategories?.includes('minors_sexual'))) return
   if (covers(blockEntries, 'sexual')) return
-  throw new TypeError('[nuxt-backend] setupAi({ moderation }): no image provider judges `minors_sexual` in an image, so new child sexual abuse material is caught as `sexual`: add `sexual` (or `S12`) to `block`, or make it \'all\'.')
+  throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): no image provider judges `minors_sexual` in an image, so new child sexual abuse material is caught as `sexual`: add `sexual` (or `S12`) to `block`, or make it \'all\'.')
 }
 
-/** Refuse a moderation config `setupAi` cannot keep, where it is set: its thresholds, classifier and policy version. */
+/** Refuse a moderation config the AI domain cannot keep, where it is set: its thresholds, classifier and policy version. */
 function requireModerationConfig(config: ModerationConfig | undefined): void {
   requireThresholds(config?.thresholds)
-  if (config?.model !== undefined && config.text !== undefined) throw new TypeError('[nuxt-backend] setupAi({ moderation }): name the text classifier once, as `text` or as `model`.')
-  if (config?.policy !== undefined && (typeof config.policy?.version !== 'string' || !config.policy.version.trim())) throw new TypeError('[nuxt-backend] setupAi({ moderation }): `policy.version` names your moderation policy\'s version, such as \'2026-11-08\'.')
+  if (config?.model !== undefined && config.text !== undefined) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): name the text classifier once, as `text` or as `model`.')
+  if (config?.policy !== undefined && (typeof config.policy?.version !== 'string' || !config.policy.version.trim())) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `policy.version` names your moderation policy\'s version, such as \'2026-11-08\'.')
 }
 
 /** How many days flags are kept: `moderation.log`'s, the default, or `false` for none, which takes no escalation. */
 function flagDays(log: ModerationConfig['log'], escalating: boolean): number | false {
   const days = log === false ? false : (log?.days ?? DEFAULT_FLAG_DAYS)
-  if (days !== false && !(Number.isInteger(days) && days >= 1 && days <= MAX_FLAG_DAYS)) throw new TypeError(`[nuxt-backend] setupAi({ moderation }): \`log.days\` is a whole number of days from 1 to ${MAX_FLAG_DAYS}, or \`log: false\` to keep no flags.`)
-  if (days === false && escalating) throw new TypeError('[nuxt-backend] setupAi({ moderation }): `escalate` needs the flags `log` keeps, so an escalation leaves a record: drop `log: false`, or `escalate`.')
+  if (days !== false && !(Number.isInteger(days) && days >= 1 && days <= MAX_FLAG_DAYS)) throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation } }): \`log.days\` is a whole number of days from 1 to ${MAX_FLAG_DAYS}, or \`log: false\` to keep no flags.`)
+  if (days === false && escalating) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `escalate` needs the flags `log` keeps, so an escalation leaves a record: drop `log: false`, or `escalate`.')
   return days
 }
 
-/** The policy `setupAi({ moderation })` sets, checked where it is set. */
+/** The policy `defineBackend({ ai: { moderation } })` sets, checked where it is set. */
 export function moderationPolicy(config: ModerationConfig | undefined): { judge: (verdict: { flagged: boolean, categories: readonly string[], codes?: readonly string[] }) => { blocked: boolean, escalate: boolean, legalHold: boolean }, days: number | false, snapshot: string } {
   requireModerationConfig(config)
   const { blockEntries, escalate } = policyLists(config)
   const days = flagDays(config?.log, escalate.length > 0)
   requireMinorsCovered(config, blockEntries)
-  if (days === false && config?.knownAbuse) throw new TypeError('[nuxt-backend] setupAi({ moderation }): `knownAbuse` needs the flags `log` keeps, so a match leaves its hash on record: drop `log: false`, or `knownAbuse`.')
+  if (days === false && config?.knownAbuse) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `knownAbuse` needs the flags `log` keeps, so a match leaves its hash on record: drop `log: false`, or `knownAbuse`.')
   const blocking = blockEntries ? new Set(blockEntries) : null
   const escalating = new Set(escalate)
   // A Llama Guard code beyond S14 is refused, whatever the policy names: it was never weighed.
@@ -426,7 +426,7 @@ function checkFailure(id: string, error: unknown): Error {
 function refuseUnreadImages(id: string, defaulted: boolean): never {
   // The default reads text only where the Vercel AI Gateway answers, which serves no Llama Guard.
   const fix = defaulted
-    ? `the Vercel AI Gateway answers here, and serves no classifier that reads images: route moderation through the Convex AI Gateway, or name a model that reads images in setupAi({ moderation: { model } })`
+    ? `the Vercel AI Gateway answers here, and serves no classifier that reads images: route moderation through the Convex AI Gateway, or name a model that reads images in defineBackend({ ai: { moderation: { model } } })`
     : `name a classifier that reads images, such as ${DEFAULT_MODERATION_MODEL} through the Convex AI Gateway`
   if (!imagesUncheckedNoticed) {
     imagesUncheckedNoticed = true
@@ -531,7 +531,7 @@ async function matchKnownAbuse(provider: KnownAbuseProvider, images: readonly Mo
 }
 
 /**
- * The check `setupAi` builds: `moderate` answers the verdict, `requireSafe`
+ * The check the AI domain builds: `moderate` answers the verdict, `requireSafe`
  * throws the refusal a flagged prompt gets.
  */
 export function createModeration(config: { moderation?: ModerationConfig, routing: ModelRouting }, storage: StorageBytesRef | undefined, recordCost?: RecordCost, flags?: FlagRefs) {
@@ -539,7 +539,7 @@ export function createModeration(config: { moderation?: ModerationConfig, routin
   const imageProviders = config.moderation?.images ?? []
   const { secondOpinion, knownAbuse } = config.moderation ?? {}
   const policyVersion = config.moderation?.policy?.version
-  requireModelId(named, 'setupAi({ moderation })')
+  requireModelId(named, 'defineBackend({ ai: { moderation } })')
   /** The classifier a check calls: the app's own when it names one, else the answering gateway's. */
   const classifier = async (): Promise<Classifier> => named === undefined
     ? defaultClassifier(config.routing)

@@ -206,7 +206,7 @@ const ADMIN_LABELS = {
     refused: 'Only administrators read the inbox.',
     empty: 'Nothing has arrived yet.',
     support: 'Replies go out from {address}.',
-    noSupport: 'There is no support inbox: set `inbound.support` on setupEmail to answer from here.',
+    noSupport: 'There is no support inbox: set `email.inbound.support` in defineBackend to answer from here.',
     filter: 'Show',
     all: 'Everything',
     kinds: {
@@ -587,7 +587,7 @@ const ADMIN_LABELS = {
     cancelling: 'Cancelling…',
     cancelled: 'The email is cancelled.',
     testMode: 'Emails go out only from production. Here, send yourself a preview.',
-    noAddress: 'Add your postal address (brand.address on setupEmail) before sending: every marketing email carries it.',
+    noAddress: 'Add your postal address (`backend.brand.address` in app.config) before sending: every marketing email carries it.',
     notSynced: 'Run npx nuxt-backend email sync first: the audience is not at the email provider yet.',
   },
   // The Billing tab: the billing lifecycle's records an administrator answers for.
@@ -802,8 +802,8 @@ const ADMIN_LABELS = {
     switchesTitle: 'Kill switches',
     switchesHint: 'Each one holds for everyone, from the next request on. Turning one on or off asks you to confirm it\'s you.',
     flagsTitle: 'Feature flags',
-    flagsHint: 'Declared in backend/flags.ts. While a flag is off for everyone, it can be on for some.',
-    empty: 'This app declares no flags yet: add them to backend/flags.ts with defineFlags.',
+    flagsHint: 'Declared under `flags` in backend/backend.ts. While a flag is off for everyone, it can be on for some.',
+    empty: 'This app declares no flags yet: add them under `flags` in backend/backend.ts.',
     refused: 'Only administrators see and change flags.',
     // The package's own flags, by key.
     names: {
@@ -832,7 +832,7 @@ const ADMIN_LABELS = {
       on: 'On for everyone',
       off: 'Off for everyone',
       targeted: 'On for some',
-      // A stored override for a flag backend/flags.ts no longer declares.
+      // A stored override for a flag backend/backend.ts no longer declares.
       undeclared: 'Not in code: it turns nothing on',
     },
     // After the state of a flag that is on for everyone but names targets.

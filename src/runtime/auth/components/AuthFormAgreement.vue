@@ -10,7 +10,7 @@ import { injectAuthFormContext } from './auth-form'
 /**
  * `<AuthForm>`'s agreement line, under the steps that can create an
  * account: "By continuing, you agree to the Terms and the Privacy policy",
- * every required consent `setupAccount({ consents })` declares, each a link
+ * every required consent `defineBackend({ account: { consents } })` declares, each a link
  * to its document. Nothing when the app requires none.
  */
 defineOptions({ name: 'AuthFormAgreement' })

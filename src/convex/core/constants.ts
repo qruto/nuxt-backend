@@ -134,7 +134,7 @@ export const DEFAULT_ADMIN_PATH = '/admin'
 /**
  * The app-wide roles the package treats as administrators unless an app
  * names its own: the admin plugin's default `adminRoles`. An account holding
- * one is never impersonated, and the admin console and `setupAdmin`'s reads
+ * one is never impersonated, and the admin console and the admin domain's reads
  * are theirs.
  */
 export const DEFAULT_ADMIN_ROLES: readonly string[] = ['admin']
@@ -166,7 +166,7 @@ export const LAST_SIGN_IN_COOKIE = 'better-auth.last_used_login_method'
  * its own success page keeps it.
  */
 export const CHECKOUT_RETURN_PARAM = 'checkout_return'
-/** Where the backend serves its own health, which `registerBackendRoutes` mounts: a fixed path, which the app's health route asks. */
+/** Where the backend serves its own health, which `nuxt-backend/http` mounts: a fixed path, which the app's health route asks. */
 export const DEFAULT_HEALTH_PATH = '/backend/health'
 /** Where the Nuxt app serves its health, under the package's own route prefix. */
 export const HEALTH_ROUTE = '/api/backend/health'

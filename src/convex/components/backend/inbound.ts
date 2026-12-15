@@ -15,7 +15,7 @@ import { resendClient } from './email.js'
 
 /**
  * The contact form and inbound mail: the component's half. The app layer
- * (`setupEmail`, `email/inbound/index.ts`) checks the caller, the bot check
+ * (the email domain, `email/inbound/index.ts`) checks the caller, the bot check
  * and the limits, then writes here: a contact message is stored first and
  * its copy for the team queued in the same transaction (the email
  * component's queue retries it, so a provider outage never loses one); an
