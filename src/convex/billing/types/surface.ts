@@ -335,8 +335,8 @@ export interface BillingDomain {
    */
   launch: BillingLaunch
   /**
-   * Queue the catalog's free plan for one billing entity: a real
-   * subscription at the provider, started through the scaffold's workpool
+   * Queue the catalog's free plan for one billing entity: the app's own
+   * plan, with nothing at the provider, started through the scaffold's workpool
    * (else the scheduler) by `billing:startFreePlan`. Nothing happens for
    * an entity that holds a plan already, or when the catalog has no free
    * plan. Every workspace (or user, with `billTo: 'user'`) the auth layer
@@ -344,12 +344,15 @@ export interface BillingDomain {
    * are mounted, by the function's name anywhere else — and a subscription
    * that ends queues it again; call it yourself for a billing entity the
    * auth layer did not make (one your own code writes, or a migration's),
-   * or run the backfill, `npx convex run billing:startFreePlan '{}'`.
+   * or run the backfill, `npx convex run billing:startFreePlan '{}'`. The
+   * first start of an entity brings the catalog's reverse trial and welcome
+   * credits, once per person: call it before your code grants the entity
+   * credits, since one that has billing state already is no longer new.
    *
    * @guarantee
    * - Runs: in the mutation or action that calls it; the start runs later, as an internal action
-   * - Delivery: through the scaffold's workpool, retried up to five attempts until the provider takes it; without one, once through the scheduler (re-run the backfill for any it missed)
-   * - Order: after the entity exists; whether it holds a plan is read from the provider, never from the synced table a late webhook leaves behind
+   * - Delivery: through the scaffold's workpool, retried up to five attempts; without one, once through the scheduler (re-run the backfill for any it missed)
+   * - Order: after the entity exists; whether it holds a plan is read from the backend's own records when the start runs
    * - When it throws: only when the queue can't be written to; the caller's work is not undone by a failed start
    * - Idempotency: safe to repeat; an entity on a plan, free or paid, is left as it is
    */

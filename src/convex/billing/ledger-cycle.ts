@@ -192,10 +192,13 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
    * between them still has a successor; a run that grants nothing new (a
    * second chain for the same entity meets the same keys) takes its
    * successor back. Answers what the free plan's start answers: `started` the first
-   * time (`first` runs then: the welcome credits), else `subscribed`.
+   * time (`first` runs then: the reverse trial and the welcome credits),
+   * else `subscribed`. The first time is the start of an entity just
+   * `created`, whose row a grant or a balance read may have made already,
+   * or that of one with no row at all.
    */
-  const cycle = async (ctx: RunWriteCtx, entityId: string, first: () => Promise<void>): Promise<FreePlanStart> => {
-    const isNew = (await ctx.runQuery(cache.getByUser, { userId: entityId })) === null
+  const cycle = async (ctx: RunWriteCtx, entityId: string, first: () => Promise<void>, created = false): Promise<FreePlanStart> => {
+    const isNew = created || (await ctx.runQuery(cache.getByUser, { userId: entityId })) === null
     // First, so a reverse trial it starts is the plan the cache is written with.
     if (isNew) await first()
     await refreshEntitlements(ctx, entityId)

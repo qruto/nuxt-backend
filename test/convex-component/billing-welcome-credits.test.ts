@@ -1,12 +1,15 @@
 /// <reference types="vite/client" />
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
+import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, type FunctionReference } from 'convex/server'
+import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { BillingCatalog } from '#hub/catalog'
 import type { Pricing, Billing, Subscription } from '#hub/billing-records'
+import type { BillingDomain } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp, seedBilling, seedWorkspace } from 'nuxt-backend/test'
+import { registrationBackend } from '../helpers/registration-backend'
 import { signingSecret } from '../helpers/secrets'
 
 // Welcome credits (`credits: { meter, units, once: true }` on the free
@@ -69,10 +72,21 @@ const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**
 const testApp = defineBackendTestApp(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
+  // A workspace as the auth layer makes it: the app's `onCreate` first, crediting it here, then billing hears of it.
+  [`${SCAFFOLD}workspaces.ts`]: async () => {
+    const { billing } = await registrationBackend<{ billing: BillingDomain }>()
+    return {
+      created: mutationGeneric({ args: { entityId: v.string(), credit: v.optional(v.number()) }, handler: async (ctx, { entityId, credit }) => {
+        if (credit) await billing.refundCredits(ctx as never, { userId: entityId, meter: 'credits', value: credit, externalId: `hello:${entityId}` })
+        await billing.entityCreated(ctx, { kind: 'workspace', id: entityId })
+        return null
+      } }),
+    }
+  },
 })
 
 const fn = <Kind extends 'query' | 'mutation' | 'action'>(path: string) => makeFunctionReference<Kind>(path) as FunctionReference<Kind, 'public'>
-const backend = (componentsGeneric() as unknown as { backend: { adapter: Record<'create' | 'deleteOne', FunctionReference<'mutation', 'internal'>>, ledger: { grantedTo: FunctionReference<'query', 'internal', { externalId: string }, string | null> } } }).backend
+const backend = (componentsGeneric() as unknown as { backend: { adapter: Record<'create' | 'deleteOne', FunctionReference<'mutation', 'internal'>>, gifts: { activePass: FunctionReference<'query', 'internal', { entityId: string }> }, testKit: { putRecord: FunctionReference<'mutation', 'internal', { table: string, row: object }, string> }, ledger: { grantedTo: FunctionReference<'query', 'internal', { externalId: string }, string | null>, grantCredits: FunctionReference<'mutation', 'internal'> } } }).backend
 const adapter = backend.adapter
 const internalFn = (path: string) => makeFunctionReference<'action'>(path) as unknown as FunctionReference<'action', 'internal'>
 
@@ -262,6 +276,87 @@ describe('welcome credits', () => {
   test('an entity that no longer exists is not granted', async () => {
     expect(await grantWelcome('j57f8h3a5mv0rq0ktbq7tv4n7d7sgk3e')).toBe('gone')
     expect(await welcomed('j57f8h3a5mv0rq0ktbq7tv4n7d7sgk3e')).toBe(false)
+  })
+})
+
+// The start is queued as the entity is made, and runs a moment later, or much later behind a wave of sign-ups or a retry.
+describe('what a new entity gets before its start runs', () => {
+  const created = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId, kind: 'workspace' })
+  const put = (table: string, row: object) => t.mutation(backend.testKit.putRecord, { table, row })
+  const gift = (recipientEmail: string, item: object) => put('billingGifts', { recipientEmail, purchaserUserId: 'grace', purchaserEmail: 'grace@example.com', status: 'paid', createdAt: Date.now(), paidAt: Date.now(), deliveredAt: Date.now(), ...item })
+
+  test('the app\'s own credits, given as the workspace is made, cost it neither the trial nor the welcome credits', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await t.mutation(fn<'mutation'>('workspaces:created'), { entityId: ada.workspaceId!, credit: 3 })
+    await runQueue()
+    expect(await current(ada)).toMatchObject({ plan: 'pro', pass: { trial: true } })
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL + 3)
+  })
+
+  test.each<[string, (ada: Caller) => Promise<unknown>, number]>([
+    ['a read of its balance', ada => ada.action(fn<'action'>('backend:syncEntitlements'), {}), 0],
+    ['a referral\'s pack', ada => t.mutation(backend.ledger.grantCredits, { userId: ada.workspaceId!, meterId: 'credits', amount: 50, externalId: 'referral:r1', source: 'pack', rollover: true }), 50],
+    ['a claimed gift of a pack', async ada => ada.action(fn<'action'>('backend:claimGift'), { giftId: await gift('ada@example.com', { pack: 'credits50', productIds: ['prod_credits50'], packCredits: { meter: 'credits', units: 50, rollover: true } }) }), 50],
+  ])('%s costs it neither either', async (_, before, credited) => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await before(ada)
+    expect(await balance(ada) ?? 0).toBe(credited)
+    expect(await created(ada.workspaceId!)).toBe('started')
+    await runQueue()
+    expect(await current(ada)).toMatchObject({ plan: 'pro', pass: { trial: true } })
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL + credited)
+  })
+
+  test('a claimed plan pass stands, with the welcome credits beside it and no trial over it', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const giftId = await gift('ada@example.com', { plan: 'pro', months: 1, productIds: [ids.products.pro!] })
+    await ada.action(fn<'action'>('backend:claimGift'), { giftId })
+    expect(await created(ada.workspaceId!)).toBe('started')
+    await runQueue()
+    const held = await current(ada)
+    expect(held).toMatchObject({ plan: 'pro', pass: { plan: 'pro' } })
+    expect(held!.pass).not.toMatchObject({ trial: true })
+    expect(await balance(ada)).toBe(8 + 500)
+  })
+
+  test('a plan it bought stands: no reverse trial over it, and the welcome credits as promised', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const now = Date.now()
+    await put('billingSubscriptions', {
+      provider: 'polar', subscriptionId: 'sub_1', entityId: ada.workspaceId!, customerId: 'cus_1', productId: ids.products.pro!, status: 'active', cancelAtPeriodEnd: false,
+      currentPeriodStart: now, currentPeriodEnd: now + 30 * 86_400_000, trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null,
+      free: false, activated: true, providerUpdatedAt: now, createdAt: now,
+    })
+    await ada.action(fn<'action'>('backend:syncEntitlements'), {})
+    expect(await created(ada.workspaceId!)).toBe('started')
+    await runQueue()
+    const held = await current(ada)
+    expect(held).toMatchObject({ plan: 'pro', status: 'active' })
+    // No trial recorded behind the plan either, to surface once it ends.
+    expect(await t.query(backend.gifts.activePass, { entityId: ada.workspaceId! })).toBeNull()
+    expect(await welcomed(ada.workspaceId!)).toBe(true)
+    expect(await balance(ada)).toBe(8)
+  })
+
+  test('a start the queue runs again gives nothing twice', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await ada.action(fn<'action'>('backend:syncEntitlements'), {})
+    await created(ada.workspaceId!)
+    await created(ada.workspaceId!)
+    await runQueue()
+    await created(ada.workspaceId!)
+    await runQueue()
+    expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)
+  })
+
+  test('the backfill gives an entity that has billing already neither', async () => {
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    await seedBilling(t, ada.workspaceId!, { credits: { credits: 5 } })
+    await t.action(internalFn('backend:startFreePlan'), {})
+    await runQueue()
+    expect(await current(ada)).toBeNull()
+    expect(await welcomed(ada.workspaceId!)).toBe(false)
+    expect(await balance(ada)).toBe(5)
   })
 })
 
