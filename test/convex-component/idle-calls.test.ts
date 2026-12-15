@@ -294,7 +294,8 @@ describe('what runs by itself', () => {
   test('is listed: a cron or a chain added to the package says here what it costs an idle app', () => {
     expect(Object.keys(crons.crons).sort()).toEqual(Object.keys(CRONS).sort())
     expect(chains()).toEqual(Object.keys(CHAINS).sort())
-  })
+    // It parses every source of the backend, which takes a loaded CI machine over five seconds.
+  }, 30_000)
 
   test('is all the package brings: no component a new app mounts has a cron of its own', () => {
     const components = [...new Set([...mounted(MANAGED_FILE_TEMPLATES['convex.config.ts'], root), ...mounted(readFileSync(join(COMPONENT, 'convex.config.ts'), 'utf8'), root)])]
