@@ -19,7 +19,10 @@ import type { RunWriteCtx } from './types/base.js'
 // halves until the spends it refuses are found, each alone: those are set
 // aside (`refused`), which `doctor` reports as drift, and the rest are
 // sent, so one bad spend never holds back every spend after it. Nothing
-// ever writes the ledger from the provider's meter.
+// ever writes the ledger from the provider's meter, and nothing of the
+// provider is asked while a spend settles: the ledger works with none
+// connected, and what is owed to a meter waits in the ledger until the
+// deployment has a key.
 
 /** How many spends one ingest sends. */
 export const MIRROR_BATCH = 100
@@ -39,7 +42,7 @@ interface Unmirrored { externalId: string, customerId: string, meterId: string, 
 /** One spend as the ledger settled it, before the mirror: `overage`, what of it credits did not cover. */
 export interface SettledSpend { userId: string, meterId: string, name: string, amount: number, overage?: number, externalId: string }
 
-export function createLedgerMirror({ adapter, components, creditMeters }: BillingContext) {
+export function createLedgerMirror({ adapter, accessToken, components, creditMeters }: BillingContext) {
   const records = components.backend.records
   // A meter counts the events its filter names, by the property it sums: the meter's own, never the spend's name.
   const meters = new Map(Object.entries(creditMeters).map(([key, meter]) => [meter.meterId, { name: meter.eventName ?? key, property: meter.property }]))
@@ -54,17 +57,16 @@ export function createLedgerMirror({ adapter, components, creditMeters }: Billin
     return undefined
   })
 
-  /** The provider's ingest, where its meters mirror the ledger. */
-  const ingest = () => adapter?.capabilities.meters ? adapter.client().usage?.ingest : undefined
-
   /**
    * Record a settled spend in the ledger's usage, and queue the mirror of
    * its overage where the provider has meters and the entity a customer
    * there: a spend credits covered, or of an entity the provider does not
-   * know (the free plan's), stays here.
+   * know (the free plan's), stays here. Whether it has meters is the
+   * adapter's own table to say, so no client is built and no key needed:
+   * the action that spent has run, and must not fail over the mirror.
    */
   const recordSpend = async (ctx: RunWriteCtx, spend: SettledSpend): Promise<void> => {
-    const customerId = adapter && ingest() && (spend.overage ?? 0) > 0 ? await ctx.runQuery(records.customerOf, { entityId: spend.userId, provider: adapter.name }) : null
+    const customerId = (spend.overage ?? 0) > 0 && adapter.capabilities.meters ? await ctx.runQuery(records.customerOf, { entityId: spend.userId, provider: adapter.name }) : null
     const runner = customerId ? await runnerHandle() : undefined
     await ctx.runMutation(records.recordUsage, { ...spend, ...(customerId && runner ? { mirror: { customerId, runner } } : {}) })
   }
@@ -98,14 +100,21 @@ export function createLedgerMirror({ adapter, components, creditMeters }: Billin
   /**
    * Send one batch of pending spends to the provider's meter. Answers when
    * the runner is to run again for the mirror: at once after a full batch,
-   * later after a refusal the provider may lift, `null` when nothing waits.
+   * later after a refusal the provider may lift, `null` when nothing
+   * waits, or nothing can be sent before the deployment has the provider's
+   * key (the spends stay pending, for the first run that has it).
    */
   const mirrorBatch = async (ctx: RunWriteCtx): Promise<number | null> => {
-    const ingestion = ingest()
-    if (!ingestion) return null
+    if (!adapter.capabilities.meters) return null
     const rows = await ctx.runQuery(records.unmirroredUsage, { limit: MIRROR_BATCH })
     if (rows.length === 0) return null
+    if (!accessToken) {
+      logBackend('warn', 'billing.meter_mirror_failed', 'Spends of the credit ledger wait for the provider\'s meter: the deployment has no BILLING_ACCESS_TOKEN. They are sent once it has one. The ledger is the record, so every balance stands.')
+      return null
+    }
     try {
+      const ingestion = adapter.client().usage?.ingest
+      if (!ingestion) return null
       const refused = await send(ctx, ingestion, rows)
       if (refused > 0) logBackend('error', 'billing.meter_mirror_failed', `The provider's meter refused ${refused} spends of the credit ledger for good: they are set aside, and \`nuxt-backend doctor\` reports the drift. The rest were sent. The ledger is the record, so every balance stands.`)
     }

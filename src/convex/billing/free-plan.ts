@@ -35,15 +35,14 @@ type StartArgs = { entityId?: string, kind?: CreatedEntityKind, cursor?: string,
 export type WelcomeRun = true | 'check'
 
 /**
- * What one welcome grant did: `granted`, `granted_before` (the provider
- * held the event already: a retry, or a second start), `none` (the catalog
- * grants no welcome credits), `gone` (the entity or its customer no longer
- * exists) or `not_configured` (no provider token).
+ * What one welcome grant did: `granted`, `granted_before` (the ledger
+ * held the grant already: a retry, or a second start), `none` (the catalog
+ * grants no welcome credits) or `gone` (the entity no longer exists).
  */
-export type WelcomeGrant = 'granted' | 'granted_before' | 'none' | 'gone' | 'not_configured'
+export type WelcomeGrant = 'granted' | 'granted_before' | 'none' | 'gone'
 
 /** What one start did, as the internal action answers it. */
-export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | 'no_plan' | 'not_configured'
+export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | 'no_plan'
 
 /** The kind of billing entity the auth layer made: one billing does not bill is no entity of it. */
 export type CreatedEntityKind = 'workspace' | 'user'
@@ -55,7 +54,7 @@ interface AdapterPage { page: Array<{ _id?: string, id?: string }>, isDone: bool
 export interface EntityPage { ids: string[], isDone: boolean, continueCursor: string }
 
 /** A function of the scaffold's `billing.ts`, run by name for one billing entity or one page of them. */
-export type EntityFunction = FunctionReference<'action', 'internal', { entityId?: string, cursor?: string }>
+export type EntityFunction = FunctionReference<'action', 'internal', { entityId?: string, kind?: CreatedEntityKind, cursor?: string }>
 
 /**
  * One page of every existing billing entity, workspaces or users as
@@ -82,7 +81,7 @@ export function createFreePlan(
 ) {
   // The scaffold's `startFreePlan` (`billing.api.startFreePlan`), by the
   // module name every billing function goes by: what the queue runs.
-  const reference = makeFunctionReference<'action', { entityId?: string, cursor?: string }>(START_FREE_PLAN_FUNCTION) as unknown as EntityFunction
+  const reference = makeFunctionReference<'action', StartArgs>(START_FREE_PLAN_FUNCTION) as unknown as EntityFunction
   // The same function, for an entity's welcome credits (`{ entityId, welcome }`).
   const welcomeReference = makeFunctionReference<'action', StartArgs>(START_FREE_PLAN_FUNCTION) as unknown as FunctionReference<'action', 'internal', StartArgs>
   // No `maxParallelism`: the queue is the app's, and keeps the app's own.
@@ -93,11 +92,12 @@ export function createFreePlan(
    * Run `fn` for one billing entity: on the workpool, which retries a
    * request the provider refused, else on the scheduler. The pool writes
    * through `runMutation`, which a mutation's and an action's context both
-   * have.
+   * have. `created`: the entity was just made, as this kind.
    */
-  const enqueue = async (ctx: QueueCtx, fn: EntityFunction, entityId: string): Promise<void> => {
-    if (pool) await pool.enqueueAction(ctx as never, fn, { entityId })
-    else await ctx.scheduler.runAfter(0, fn, { entityId })
+  const enqueue = async (ctx: QueueCtx, fn: EntityFunction, entityId: string, created?: CreatedEntityKind): Promise<void> => {
+    const args = { entityId, ...(created ? { kind: created } : {}) }
+    if (pool) await pool.enqueueAction(ctx as never, fn, args)
+    else await ctx.scheduler.runAfter(0, fn, args)
   }
   const billedKind: CreatedEntityKind = billTo === 'user' ? 'user' : 'workspace'
   /** What the free plan's start runs: the credit cycle, the welcome credits. */
@@ -110,9 +110,10 @@ export function createFreePlan(
     reverseTrial?: (ctx: RunWriteCtx, entityId: string, owner: { userId: string, email: string }) => Promise<void>
     /**
      * The start, which no provider holds: the app's own credit cycle,
-     * `first` run for an entity that never had billing.
+     * `first` run for an entity that was just `created`, or that never
+     * had billing.
      */
-    localStart?: (ctx: RunWriteCtx, entityId: string, first: () => Promise<void>) => Promise<FreePlanStart>
+    localStart?: (ctx: RunWriteCtx, entityId: string, first: () => Promise<void>, created: boolean) => Promise<FreePlanStart>
   } = {}
 
   /**
@@ -137,6 +138,14 @@ export function createFreePlan(
       if (await isFreeProduct(ctx, subscription.productId)) return subscription
     }
     return null
+  }
+
+  /** Whether the entity holds a paid plan now, its trial included. */
+  const paysForPlan = async (ctx: RunQueryCtx, userId: string): Promise<boolean> => {
+    for (const subscription of await liveSubscriptions(ctx, userId)) {
+      if (!await isFreeProduct(ctx, subscription.productId)) return true
+    }
+    return false
   }
 
   /**
@@ -199,6 +208,15 @@ export function createFreePlan(
    * subscription at the provider: its credits are a cycle of grants. The
    * first time, a reverse trial starts where the catalog runs one, and the
    * welcome credits are queued.
+   *
+   * `kind` is the creation's own word: the auth layer queues the start with
+   * it as it makes the entity, and nothing else does. That start is the
+   * first one, whatever was credited or bought before it ran (an `onCreate`
+   * hook's credits, a gift claimed at once). Run again by the workpool, it
+   * gives nothing twice: the trial and the welcome credits are each claimed
+   * once per person. A start without it (the backfill, a plan that ended,
+   * the app's own call) is the first one only for an entity with no billing
+   * state at all.
    */
   const start = async (ctx: RunWriteCtx, entityId: string, kind?: CreatedEntityKind): Promise<FreePlanStart> => {
     // A workspace with `billTo: 'user'`, an account without: queued by name, never billed.
@@ -209,9 +227,10 @@ export function createFreePlan(
     const owner = found.profile?.owner ?? found.account
     return await hooks.localStart(ctx, entityId, async () => {
       if (!owner) return
-      if (hooks.reverseTrial) await hooks.reverseTrial(ctx, entityId, { userId: owner.userId, email: owner.email })
+      // Bought before its start ran: no trial over a plan it pays for, and the person's one trial stays theirs.
+      if (hooks.reverseTrial && !await paysForPlan(ctx, entityId)) await hooks.reverseTrial(ctx, entityId, { userId: owner.userId, email: owner.email })
       if (hooks.queueWelcome) await hooks.queueWelcome(ctx, entityId, { userId: owner.userId, email: owner.email })
-    })
+    }, kind !== undefined)
   }
 
   /**
@@ -244,9 +263,9 @@ export function createFreePlan(
     await queue(ctx, entityId)
   }
 
-  /** A new entity the auth layer made: queued when it is the kind billing bills. */
+  /** A new entity the auth layer made: queued as its creation's start when it is the kind billing bills. */
   const entityCreated = async (ctx: QueueCtx, entity: { kind: CreatedEntityKind, id: string }): Promise<void> => {
-    if (entity.kind === billedKind) await queue(ctx, entity.id)
+    if (freePlan && entity.kind === billedKind) await enqueue(ctx, reference, entity.id, entity.kind)
   }
 
   /**

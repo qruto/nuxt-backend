@@ -63,7 +63,7 @@ export function createRewards(
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'rewardMonths'>,
 ): BillingRewards {
-  const { components, config, billTo, adapter, reads, account, fn, requireProviderAccess } = context
+  const { components, config, billTo, adapter, reads, account, fn } = context
   const findOne = components.backend.adapter.findOne as FunctionReference<'query', 'internal'>
 
   const ownerOf: BillingRewards['ownerOf'] = async (ctx, entityId) => {
@@ -88,8 +88,7 @@ export function createRewards(
   }
 
   const grantPack: BillingRewards['grantPack'] = async (ctx, { referralId, to, pack }) => {
-    requireProviderAccess('referral reward')
-    // A pack is the ledger's to grant, once under the referral's key.
+    // A pack is the ledger's to grant, once under the referral's key: nothing is asked of the provider.
     const credits = adapter.catalog.packs?.[pack]?.credits
     if (!credits) throw backendError('not_ready', { reason: 'no_catalog' }, `[nuxt-backend] referral reward: the catalog has no credit pack ${pack}.`)
     await ctx.runMutation(components.backend.ledger.grantCredits, { userId: to.entityId, meterId: credits.meter, amount: credits.units, externalId: `referral:${referralId}`, source: 'pack', rollover: credits.rollover ?? true })
