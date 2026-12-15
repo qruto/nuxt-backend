@@ -7,7 +7,7 @@ import migrationsComponent from '@convex-dev/migrations/test'
 import resendComponent from '@convex-dev/resend/test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
-import { internal } from '#hub/component-api'
+import { api, internal } from '#hub/component-api'
 import * as definitions from '../../src/convex/components/backend/migrations'
 import { PACKAGE_MIGRATIONS } from '../../src/convex/core/package-migrations'
 
@@ -230,6 +230,29 @@ describe('the package migrations', () => {
     expect(row!.pendingSpends!.map((spend: { externalId: string }) => spend.externalId)).toEqual(['running'])
     const jobs = await t.run(ctx => ctx.db.query('jobs').collect())
     expect(jobs.map(({ chargeOwed, chargeAt, chargeMetadata }) => ({ chargeOwed, chargeAt, chargeMetadata }))).toEqual(jobs.map(() => ({ chargeOwed: undefined, chargeAt: undefined, chargeMetadata: undefined })))
+  })
+
+  test('move the quota keys 0.6 registered for storage into the plan quotas\' table, keeping a newer registration of the same key', async () => {
+    await t.run(async (ctx) => {
+      await ctx.db.insert('quotaCounters', { key: 'files', source: 'files' })
+      await ctx.db.insert('quotaCounters', { key: 'storage', source: 'bytes' })
+      // Registered again by a 0.7 store before the migration ran.
+      await ctx.db.insert('billingQuotaKeys', { key: 'storage', source: 'bytes' })
+      // An entity's 0.6 claims marker: counts nothing, as 0.6's counts are not carried.
+      await ctx.db.insert('billingQuotaKeys', { userId: 'w1', key: 'projects' })
+      await ctx.db.insert('fileUsage', { holder: 'w1', files: 3, bytes: 900 })
+    })
+
+    await runAll()
+
+    const left = await t.run(async ctx => ({
+      registry: await ctx.db.query('quotaCounters').collect(),
+      keys: (await ctx.db.query('billingQuotaKeys').collect()).map(({ _id, _creationTime, ...row }) => row),
+    }))
+    expect(left.registry).toEqual([])
+    expect(left.keys).toEqual(expect.arrayContaining([{ key: 'files', source: 'files' }, { key: 'storage', source: 'bytes' }, { userId: 'w1', key: 'projects' }]))
+    expect(left.keys).toHaveLength(3)
+    expect(await t.query(api.quotas.usage, { userId: 'w1' })).toEqual({ claimed: { projects: 0 }, stored: { files: 3, storage: 900 } })
   })
 
   test('change nothing when run again', async () => {

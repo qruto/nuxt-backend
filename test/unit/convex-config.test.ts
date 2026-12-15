@@ -70,11 +70,11 @@ describe('convex-config on the 0.7 layout', () => {
   })
 
   it('measures an app\'s own convex.config.ts against the managed file, and mounts what it lacks', async () => {
-    write('convex.config.ts', withoutMount(MANAGED_CONFIG, 'shardedCounter'))
+    write('convex.config.ts', withoutMount(MANAGED_CONFIG, 'persistentTextStreaming'))
     write('http.ts', MANAGED_HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: ['@convex-dev/sharded-counter/convex.config'] })
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not mount shardedCounter') })
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted shardedCounter'])
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: ['@convex-dev/persistent-text-streaming/convex.config'] })
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not mount persistentTextStreaming') })
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted persistentTextStreaming'])
     expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [] })
   })
 })
@@ -88,12 +88,12 @@ describe('convex-config of an app\'s own', () => {
   })
 
   it('warns about a mount the scaffold has and the app lacks, and the fix restores the scaffold\'s file', async () => {
-    write('convex.config.ts', withoutMount(withoutMount(CONFIG, 'shardedCounter'), 'workflow'))
+    write('convex.config.ts', withoutMount(withoutMount(CONFIG, 'persistentTextStreaming'), 'workflow'))
     write('http.ts', HTTP)
     const reported = await convexConfigFinding(root)
     expect(reported).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('doctor --fix') })
-    expect(reported.message).toContain('does not mount workflow, shardedCounter')
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workflow, shardedCounter'])
+    expect(reported.message).toContain('does not mount workflow, persistentTextStreaming')
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workflow, persistentTextStreaming'])
     expect(await missingMountsAfterFix()).toEqual([])
     // Written through a temporary file, which is gone.
     expect(readdirSync(join(root, 'backend')).filter(file => file.endsWith('.tmp'))).toEqual([])
@@ -139,7 +139,7 @@ describe('convex-config of an app\'s own', () => {
   })
 
   it('keeps a BOM and CRLF line ends', async () => {
-    write('convex.config.ts', `\uFEFF${withoutMount(CONFIG, 'shardedCounter').replace(/\n/g, '\r\n')}`)
+    write('convex.config.ts', `\uFEFF${withoutMount(CONFIG, 'persistentTextStreaming').replace(/\n/g, '\r\n')}`)
     write('http.ts', HTTP)
     await fixConvexConfig(root)
     const fixed = read('convex.config.ts')
@@ -149,43 +149,43 @@ describe('convex-config of an app\'s own', () => {
   })
 
   it('keeps a comment on the line it annotates', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'shardedCounter')
-      .replace('app.use(persistentTextStreaming)', 'app.use(persistentTextStreaming) // counts')
+    write('convex.config.ts', withoutMount(CONFIG, 'persistentTextStreaming')
+      .replace('app.use(workpool)', 'app.use(workpool) // counts')
       .replace('import workpool from \'@convex-dev/workpool/convex.config\'', 'import workpool from \'@convex-dev/workpool/convex.config\' // counts'))
     write('http.ts', HTTP)
     await fixConvexConfig(root)
     const fixed = read('convex.config.ts')
-    expect(fixed).toContain('app.use(persistentTextStreaming) // counts\napp.use(shardedCounter)\n')
-    expect(fixed).toContain('import workpool from \'@convex-dev/workpool/convex.config\' // counts\nimport shardedCounter from \'@convex-dev/sharded-counter/convex.config\'\n')
+    expect(fixed).toContain('app.use(workpool) // counts\napp.use(persistentTextStreaming)\n')
+    expect(fixed).toContain('import workpool from \'@convex-dev/workpool/convex.config\' // counts\nimport persistentTextStreaming from \'@convex-dev/persistent-text-streaming/convex.config\'\n')
   })
 
   it('counts a mount inside a branch as mounted', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'shardedCounter')
-      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\nif (process.env.MIGRATE) {\n  app.use(shardedCounter)\n}')
-      .replace('import rateLimiter', 'import shardedCounter from \'@convex-dev/sharded-counter/convex.config\'\nimport rateLimiter'))
+    write('convex.config.ts', withoutMount(CONFIG, 'persistentTextStreaming')
+      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\nif (process.env.MIGRATE) {\n  app.use(persistentTextStreaming)\n}')
+      .replace('import rateLimiter', 'import persistentTextStreaming from \'@convex-dev/persistent-text-streaming/convex.config\'\nimport rateLimiter'))
     write('http.ts', HTTP)
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
     expect(await fixConvexConfig(root)).toEqual([])
   })
 
   it('leaves alone a component mounted under the scaffold\'s name from another file, and says why', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'shardedCounter')
-      .replace('import rateLimiter', 'import shardedCounter from \'./sharded-counter.config\'\nimport rateLimiter')
-      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\napp.use(shardedCounter)'))
+    write('convex.config.ts', withoutMount(CONFIG, 'persistentTextStreaming')
+      .replace('import rateLimiter', 'import persistentTextStreaming from \'./persistent-text-streaming.config\'\nimport rateLimiter')
+      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\napp.use(persistentTextStreaming)'))
     write('http.ts', HTTP)
     const before = read('convex.config.ts')
     const reported = await convexConfigFinding(root)
     expect(reported.status).toBe('warn')
-    expect(reported.message).toContain('shardedCounter is left alone')
-    expect(reported.message).toContain('./sharded-counter.config')
+    expect(reported.message).toContain('persistentTextStreaming is left alone')
+    expect(reported.message).toContain('./persistent-text-streaming.config')
     expect(await fixConvexConfig(root)).toEqual([])
     expect(read('convex.config.ts')).toBe(before)
   })
 
   it('leaves alone an import that is never mounted, and says why', async () => {
-    write('convex.config.ts', CONFIG.replace('app.use(shardedCounter)\n', ''))
+    write('convex.config.ts', CONFIG.replace('app.use(persistentTextStreaming)\n', ''))
     write('http.ts', HTTP)
-    expect((await convexConfigFinding(root)).message).toContain('imports it as shardedCounter but no `use(shardedCounter)` was found')
+    expect((await convexConfigFinding(root)).message).toContain('imports it as persistentTextStreaming but no `use(persistentTextStreaming)` was found')
     expect(await fixConvexConfig(root)).toEqual([])
   })
 
@@ -211,20 +211,20 @@ describe('convex-config of an app\'s own', () => {
     await fixConvexConfig(root)
     const fixed = read('convex.config.ts')
     expect(fixed).toContain('import rateLimiter from "@convex-dev/rate-limiter/convex.config";')
-    expect(fixed).toContain('project.use(shardedCounter);\n\nexport default project;')
+    expect(fixed).toContain('project.use(persistentTextStreaming);\n\nexport default project;')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 
   it('picks another name when the scaffold\'s is taken', async () => {
-    write('convex.config.ts', `${withoutMount(CONFIG, 'shardedCounter')}\nconst shardedCounter = 1\n`)
+    write('convex.config.ts', `${withoutMount(CONFIG, 'persistentTextStreaming')}\nconst persistentTextStreaming = 1\n`)
     write('http.ts', HTTP)
     await fixConvexConfig(root)
-    expect(read('convex.config.ts')).toContain('import shardedCounter2 from \'@convex-dev/sharded-counter/convex.config\'')
-    expect(read('convex.config.ts')).toContain('app.use(shardedCounter2)')
+    expect(read('convex.config.ts')).toContain('import persistentTextStreaming2 from \'@convex-dev/persistent-text-streaming/convex.config\'')
+    expect(read('convex.config.ts')).toContain('app.use(persistentTextStreaming2)')
   })
 
   it('reports a file that does not parse, never crashes, and never writes it', async () => {
-    const broken = `${withoutMount(CONFIG, 'shardedCounter')}\nconst = ;\n`
+    const broken = `${withoutMount(CONFIG, 'persistentTextStreaming')}\nconst = ;\n`
     write('convex.config.ts', broken)
     write('http.ts', HTTP)
     const reported = await convexConfigFinding(root)
@@ -357,20 +357,20 @@ describe('convex-config of an app\'s own', () => {
   })
 
   it('keeps every line end of a file that mixes CRLF and LF', async () => {
-    const lines = withoutMount(CONFIG, 'shardedCounter').split('\n')
+    const lines = withoutMount(CONFIG, 'persistentTextStreaming').split('\n')
     const mixed = lines.map((line, index) => index % 3 === 0 ? `${line}\r` : line).join('\n')
     write('convex.config.ts', mixed)
     write('http.ts', HTTP)
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted shardedCounter'])
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted persistentTextStreaming'])
     const fixed = read('convex.config.ts')
     // Removing the two added lines gives back the original, byte for byte.
-    const added = ['import shardedCounter from \'@convex-dev/sharded-counter/convex.config\'', 'app.use(shardedCounter)']
+    const added = ['import persistentTextStreaming from \'@convex-dev/persistent-text-streaming/convex.config\'', 'app.use(persistentTextStreaming)']
     expect(fixed.split('\n').filter(line => !added.includes(line.replace(/\r$/, ''))).join('\n')).toBe(mixed)
   })
 
   it('writes through a symlink to the real file, and keeps its mode', async () => {
     mkdirSync(join(root, 'shared'))
-    writeFileSync(join(root, 'shared/convex.config.ts'), withoutMount(CONFIG, 'shardedCounter'))
+    writeFileSync(join(root, 'shared/convex.config.ts'), withoutMount(CONFIG, 'persistentTextStreaming'))
     chmodSync(join(root, 'shared/convex.config.ts'), 0o640)
     // What the file system kept of it: Windows keeps only the read-only bit.
     const mode = statSync(join(root, 'shared/convex.config.ts')).mode & 0o777
@@ -378,7 +378,7 @@ describe('convex-config of an app\'s own', () => {
     write('http.ts', HTTP)
     await fixConvexConfig(root)
     expect(lstatSync(join(root, 'backend/convex.config.ts')).isSymbolicLink()).toBe(true)
-    expect(readFileSync(join(root, 'shared/convex.config.ts'), 'utf-8')).toContain('app.use(shardedCounter)')
+    expect(readFileSync(join(root, 'shared/convex.config.ts'), 'utf-8')).toContain('app.use(persistentTextStreaming)')
     expect(statSync(join(root, 'shared/convex.config.ts')).mode & 0o777).toBe(mode)
     expect(readdirSync(join(root, 'shared')).filter(file => file.endsWith('.tmp'))).toEqual([])
   })

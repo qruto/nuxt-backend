@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { BASE, BASE_LINE, drift, expected, mountRoutes, OWNED, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
+import { BASE, BASE_LINE, drift, expected, mountRoutes, mountSiteComponents, OWNED, SITE_MOUNT, SOURCE, TARGET, targetOf } from '../../scripts/sync-panels.mjs'
 import { routes as templateRoutes } from '../../templates/panels/backend/routes'
 import { routes as siteRoutes } from '../../website/backend/routes'
 import { MODULE_PAGES } from '../../website/shared/module-pages'
@@ -72,6 +72,17 @@ describe('the mount', () => {
     expect(siteRoutes.strips).toBe(`${BASE}${templateRoutes.strips}`)
     expect(siteRoutes.strip('x')).toBe(`${BASE}${templateRoutes.strip('x')}`)
     expect(() => mountRoutes('export const base = \'/x\'\n')).toThrow(BASE_LINE)
+  })
+
+  it('mounts the docs demos\' sharded counter beside Panels\' components, which mount none', () => {
+    const template = read('templates/panels/backend/convex.config.ts')
+    expect(template).not.toContain(SITE_MOUNT.from)
+    const site = read('website/backend/convex.config.ts')
+    expect(site).toBe(mountSiteComponents(template))
+    expect(site).toContain(`import ${SITE_MOUNT.local} from '${SITE_MOUNT.from}'\n`)
+    expect(site.split('\n').filter(line => line.startsWith('app.use(')).at(-1)).toBe(`app.use(${SITE_MOUNT.local})`)
+    expect(read('website/backend/counter.ts')).toContain(`components.${SITE_MOUNT.local}`)
+    expect(() => mountSiteComponents('export default 1\n')).toThrow(/app\.use/)
   })
 
   it('moves Panels\' pages and leaves the site\'s own where they are', () => {

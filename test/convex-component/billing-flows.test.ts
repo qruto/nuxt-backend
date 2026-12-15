@@ -528,13 +528,24 @@ describe('plan quotas, on the fake provider', () => {
     expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), {}))).toMatchObject({ code: 'quota_exceeded', data: { limit: 10, used: 510, plans: ['team'] } })
   })
 
-  test('reads the entitlement cache and the counter, never the provider, on a claim and on a refusal', async () => {
+  test('reads the entitlement cache and its own counts, never the provider, on a claim and on a refusal', async () => {
     const ada = await subscribed()
     const calls = vi.fn(globalThis.fetch)
     vi.stubGlobal('fetch', calls)
     await ada.mutation(fn<'mutation'>('projects:create'), { amount: 10 })
     expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), {}))).toMatchObject({ code: 'quota_exceeded' })
     expect(calls).not.toHaveBeenCalled()
+  })
+
+  test('keeps each count in the backend component, one per entity and quota, and a release never takes it below zero', async () => {
+    const ada = await subscribed()
+    await ada.mutation(fn<'mutation'>('projects:create'), { amount: 3 })
+    await ada.mutation(fn<'mutation'>('projects:create'), { quota: 'exports', amount: 2 })
+    expect(await ada.mutation(fn<'mutation'>('projects:remove'), { amount: 5 })).toEqual(projects(10, 0))
+    expect(await t.query(components.backend.quotas.usage, { userId: ada.workspaceId! })).toEqual({ claimed: { projects: 0, exports: 2 }, stored: {} })
+    // The room a repeated release would open is not there: the plan's ten, no more.
+    expect(await ada.mutation(fn<'mutation'>('projects:create'), { amount: 10 })).toEqual(projects(10, 10))
+    expect(await refusal(ada.mutation(fn<'mutation'>('projects:create'), {}))).toMatchObject({ code: 'quota_exceeded', data: { used: 10 } })
   })
 
   test('refuses an action, a quota that counts people and an amount that is no whole number, and a caller who may not act, as they are', async () => {

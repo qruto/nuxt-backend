@@ -506,7 +506,7 @@ what was decided:
   `quotas`, `<Gate quota>`; experimental, 2026-10-19). The count that holds is the one the
   creating mutation makes: `requireQuota` reads the limit from the entitlement cache the signed
   webhooks fill (the most any grant's `quota_<key>` metadata allows, `0` when none names it), reads
-  the count from the sharded counter and claims in the same transaction, so a refused or failed
+  the count from the backend component and claims in the same transaction, so a refused or failed
   mutation counts nothing and two calls at once conflict and retry rather than overshoot. It refuses
   an action's context, where the read and the write could not be one transaction. It checks the
   caller first, as the feature checks do, so a stranger learns nothing of a workspace's limits; a

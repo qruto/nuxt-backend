@@ -4,7 +4,6 @@ import type { BillingCatalog, CatalogInterval } from '../catalog.js'
 import type { Order, Refund, ProviderSubscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 import type { CallerRule } from '../../core/policy.js'
-import type { ShardedCounter } from '@convex-dev/sharded-counter'
 import type { Workpool } from '@convex-dev/workpool'
 import type { Email } from '../../email/index.js'
 import type { BillingAudit } from '../activity.js'
@@ -42,8 +41,6 @@ export interface SaveOfferTerms {
  *   entitlement cache, `gifts` the gift-purchase records, `email` (optional)
  *   delivers gift notifications, and `adapter` reads the workspace members
  *   and the roles every call is checked against, fresh.
- * - `shardedCounter` — the counter component the scaffold mounts: it counts
- *   what each billing entity holds of a quota (`billing.requireQuota`).
  * - `workpool` — the queue the scaffold mounts: the free plan starts for
  *   each new billing entity through it, a few provider requests at a time.
  */
@@ -54,15 +51,6 @@ export interface BillingComponents {
    * retries a refused one; without it, through the scheduler.
    */
   workpool?: ConstructorParameters<typeof Workpool>[0]
-  /**
-   * The sharded counter component the scaffold mounts: it keeps how many of
-   * each plan quota a billing entity holds (`billing.requireQuota` and
-   * `releaseQuota`). Without it, `getQuota` and `getFeatures` read every
-   * quota as nothing used, and counting one throws, naming the mount.
-   *
-   * @experimental
-   */
-  shardedCounter?: ConstructorParameters<typeof ShardedCounter>[0]
   backend: {
     /**
      * The auth tables' adapter: a member's role and an account's role are
@@ -121,10 +109,6 @@ export interface BillingComponents {
       clearPendingSpends: FunctionReference<'mutation', 'internal', { userId: string }, null>
       /** Delete one entity's entitlement cache row (account erasure). */
       deleteByUser: FunctionReference<'mutation', 'internal', { userId: string }, null>
-      /** Note that an entity counts a plan quota, once per entity and key. */
-      recordQuotaKey: FunctionReference<'mutation', 'internal', { userId: string, key: string }, null>
-      /** Every plan quota an entity has counted, by key. */
-      quotaKeys: FunctionReference<'query', 'internal', { userId: string }, string[]>
       getBenefitMetadata: FunctionReference<'query', 'internal', { benefitIds: string[] }, Array<{
         benefitId: string
         metadata: Record<string, string | number | boolean>
@@ -244,13 +228,11 @@ export interface BillingComponents {
     /** The credit ledger of those providers: grants, their lapse and their reversal. */
     ledger: ComponentApi['ledger']
     /**
-     * What the storage module counts by billing quota key (a holder's files
-     * and bytes): a quota read adds it to the count the app claims itself,
-     * so a quota shows one number.
+     * The plan quotas' counts: what each billing entity claimed of a quota,
+     * beside what the storage module keeps under a quota key, so a quota
+     * shows one number (`billing.getQuota`, `requireQuota`, `releaseQuota`).
      */
-    storage: {
-      quotaUsage: FunctionReference<'query', 'internal', { holder: string }, Record<string, number>>
-    }
+    quotas: ComponentApi['quotas']
     /**
      * Export and erasure: a billing entity an account's erasure is
      * deleting starts no free plan again.

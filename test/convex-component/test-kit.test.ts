@@ -91,15 +91,13 @@ describe('defineBackendTestApp', () => {
     await expect(t.mutation(limiter.lib.rateLimit, { name: 'probe', config: { kind: 'token bucket', rate: 1, period: 1000 } } as never))
       .resolves.toMatchObject({ ok: true })
     await expect(rows(t, 'user')).resolves.toEqual([])
-    // The workpool, the sharded counter and the action cache, as the
-    // scaffold has mounted them since F14.
+    // The workpool and the action cache, as the scaffold has mounted them
+    // since F14.
     const mounted = componentsGeneric() as unknown as {
       workpool: { lib: { statusBatch: FunctionReference<'query', 'internal'> } }
-      shardedCounter: { public: { count: FunctionReference<'query', 'internal'> } }
       actionCache: { lib: { get: FunctionReference<'query', 'internal'> } }
     }
     await expect(t.query(mounted.workpool.lib.statusBatch, { ids: [] } as never)).resolves.toEqual([])
-    await expect(t.query(mounted.shardedCounter.public.count, { name: 'probe' } as never)).resolves.toBe(0)
     await expect(t.query(mounted.actionCache.lib.get, { name: 'probe', args: {}, ttl: null } as never)).resolves.toEqual({ kind: 'miss' })
   })
 

@@ -3875,20 +3875,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         null,
         Name
       >;
-      quotaKeys: FunctionReference<
-        "query",
-        "internal",
-        { userId: string },
-        Array<string>,
-        Name
-      >;
-      recordQuotaKey: FunctionReference<
-        "mutation",
-        "internal",
-        { key: string; userId: string },
-        null,
-        Name
-      >;
       recordSubscriptionChange: FunctionReference<
         "mutation",
         "internal",
@@ -6600,6 +6586,29 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
     };
+    quotas: {
+      claim: FunctionReference<
+        "mutation",
+        "internal",
+        { amount: number; key: string; limit: number; userId: string },
+        { claimed: boolean; used: number },
+        Name
+      >;
+      release: FunctionReference<
+        "mutation",
+        "internal",
+        { amount: number; key: string; userId: string },
+        number,
+        Name
+      >;
+      usage: FunctionReference<
+        "query",
+        "internal",
+        { userId: string },
+        { claimed: Record<string, number>; stored: Record<string, number> },
+        Name
+      >;
+    };
     records: {
       carriedCustomer: FunctionReference<
         "query",
@@ -7529,13 +7538,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { storageId: string },
         boolean,
-        Name
-      >;
-      quotaUsage: FunctionReference<
-        "query",
-        "internal",
-        { holder: string },
-        Record<string, number>,
         Name
       >;
       release: FunctionReference<

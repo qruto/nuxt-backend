@@ -544,14 +544,17 @@ export const billingTables = {
   })
     .index('subscriptionId', ['subscriptionId'])
     .index('userId', ['userId']),
-  // The plan quotas a billing entity has ever counted, one row per entity
-  // and quota key: the counts themselves live in the app's sharded counter,
-  // which cannot list them, so forgetting the entity finds every count here,
-  // a quota the catalog dropped or a revoked grant named included.
-  billingQuotaKeys: defineTable({
-    userId: v.string(),
-    key: v.string(),
-  })
+  // The plan quotas' counts (components/backend/quotas.ts), one row per
+  // quota key and counter. A row with a `userId` holds what a billing entity
+  // claimed of the quota, kept at zero after a release, so erasing the
+  // entity finds every key it counted. A row without one registers a key
+  // the storage module counts a holder's files or bytes under, which a quota
+  // read adds to the claims. `count` is absent on a row 0.6 wrote: its count
+  // was the app's sharded counter's, not carried over, so it reads 0.
+  billingQuotaKeys: defineTable(v.union(
+    v.object({ userId: v.string(), key: v.string(), count: v.optional(v.number()) }),
+    v.object({ key: v.string(), source: v.union(v.literal('files'), v.literal('bytes')) }),
+  ))
     .index('userId_key', ['userId', 'key']),
   // A billing entity an account's erasure is deleting (`account.forget`):
   // marked before its provider customer is deleted, so a subscription that
