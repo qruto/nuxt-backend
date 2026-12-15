@@ -403,10 +403,10 @@ describe('useBilling — subscription lifecycle', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       // The server read before the trial ended: `active`, with the end still ahead.
-      seedHeld(subscriptionRead('pro', { id: 'sub_1', trialEnd: Date.now() + 3_600_000 }))
+      seedHeld(subscriptionRead('pro', { id: 'sub_1', trialEnd: Date.now() + 60_000 }))
       const { result } = await mountWithConvex(client, () => useBilling({ api: lifecycleApi }), { provide: authedProvide })
       expect(result.isTrialing.value).toBe(true)
-      await vi.advanceTimersByTimeAsync(2 * 3_600_000)
+      await vi.advanceTimersByTimeAsync(2 * 60_000)
       expect(result.isTrialing.value).toBe(false)
     }
     finally {

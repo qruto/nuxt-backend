@@ -692,11 +692,15 @@ export const billingTables = {
     refundsRefused: v.optional(v.number()),
     /** The order's invoice PDF as the app's file storage keeps it (Dodo, `invoices: 'pdf'`): read from the provider once, deleted with the account. */
     invoiceFile: v.optional(v.string()),
+    /** The member who opened its checkout, as `metadata.openedBy` names them: Convex indexes no key of a record. */
+    openedBy: v.optional(v.string()),
   })
     .index('provider_orderId', ['provider', 'orderId'])
     .index('entityId_paidAt', ['entityId', 'paidAt'])
     .index('subscriptionId_paidAt', ['subscriptionId', 'paidAt'])
-    .index('paidAt', ['paidAt']),
+    .index('paidAt', ['paidAt'])
+    // An account's erasure: the orders it opened, whichever entity they are of.
+    .index('openedBy', ['openedBy']),
   // Each refund and dispute. One that arrives before its order is kept with
   // no entity and nothing counted, and applied when the order lands. `counted` is how much of it the
   // order's `refundedAmount` and the credit ledger hold: a failed refund
@@ -710,7 +714,9 @@ export const billingTables = {
   })
     .index('provider_refundId', ['provider', 'refundId'])
     .index('provider_orderId', ['provider', 'orderId'])
-    .index('entityId_createdAt', ['entityId', 'createdAt']),
+    .index('entityId_createdAt', ['entityId', 'createdAt'])
+    // An account's erasure: the refunds it asked for.
+    .index('requestedBy', ['requestedBy']),
   // The open checkout of an entity and a product: written (`opening`)
   // before the provider is asked, so a second click finds it instead of
   // opening another, and `open` with its URL once the provider answered.
@@ -745,7 +751,9 @@ export const billingTables = {
     // The outbox runner's sweep: the open checkouts past their expiry that no provider said expired.
     .index('status_expiresAt', ['status', 'expiresAt'])
     // The revenue view's read: the checkouts opened in a window.
-    .index('createdAt', ['createdAt']),
+    .index('createdAt', ['createdAt'])
+    // An account's erasure: the checkouts it opened.
+    .index('openedBy', ['openedBy']),
   // A delivery's id is claimed in the mutation that applies it, in
   // `webhookDeliveries` (core.tables.ts): the one claim table of every
   // signed webhook, keyed `(service, deliveryId)`.

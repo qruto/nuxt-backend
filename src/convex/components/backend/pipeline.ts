@@ -142,7 +142,7 @@ function tableStore(ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, 
   return {
     claimed: async deliveryId => await claimOf(ctx, 'billing', deliveryId) !== null,
     subscription: async id => rowOf<SubscriptionRow>(await subscription(id), ['createdAt', 'wakeAt']),
-    order: async id => rowOf<OrderRow>(await order(id), ['refundsRefused', 'invoiceFile']),
+    order: async id => rowOf<OrderRow>(await order(id), ['refundsRefused', 'invoiceFile', 'openedBy']),
     refund: async id => rowOf<RefundRow>(await refund(id), ['requestedBy']),
     heldRefunds: async (orderId) => {
       const held = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
@@ -161,6 +161,18 @@ function tableStore(ctx: { db: QueryCtx['db'] }, provider: BillingProviderName, 
   }
 }
 
+/**
+ * Who opened an order's checkout, as the order is first stored. A renewal's
+ * metadata repeats the checkout's, so it names who opened that one years
+ * before: no longer, once that account was erased.
+ */
+async function openerOf(ctx: MutationCtx, metadata: OrderRow['metadata']): Promise<{ metadata: OrderRow['metadata'], openedBy?: string }> {
+  const { openedBy, ...rest } = metadata
+  if (openedBy === undefined) return { metadata }
+  const opener = ctx.db.normalizeId('user', openedBy)
+  return opener && !await ctx.db.get('user', opener) ? { metadata: rest } : { metadata, openedBy }
+}
+
 /** Write the rows in place of the stored ones, keeping the tables' own fields (`createdAt`, `requestedBy`; rule 21). */
 async function writeRows(ctx: MutationCtx, provider: BillingProviderName, writes: DeliveryWrites, now: number): Promise<number | null> {
   let wake: number | null = null
@@ -170,7 +182,7 @@ async function writeRows(ctx: MutationCtx, provider: BillingProviderName, writes
   }
   for (const row of writes.orders) {
     const stored = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', row.orderId)).unique()
-    await (stored ? ctx.db.patch('billingOrders', stored._id, row) : ctx.db.insert('billingOrders', row))
+    await (stored ? ctx.db.patch('billingOrders', stored._id, row) : ctx.db.insert('billingOrders', { ...row, ...await openerOf(ctx, row.metadata) }))
     if (row.checkoutId !== null && stored?.checkoutId !== row.checkoutId) await completeCheckout(ctx, provider, row.checkoutId, row.orderId, now)
   }
   for (const row of writes.refunds) {
@@ -330,6 +342,9 @@ async function expireCheckoutById(ctx: MutationCtx, provider: BillingProviderNam
 /** How long past its expiry a checkout no provider said expired is held open: its paid order's delivery may still be on the way. */
 export const CHECKOUT_EXPIRY_GRACE_MS = 15 * 60_000
 
+/** The outbox id of a checkout's abandonment, by the checkout's key. */
+export const abandonedEffectId = (key: string): string => `checkout.abandoned:${key}`
+
 /**
  * Mark an open checkout expired, and put its abandonment into the outbox
  * (`checkout.abandoned`, once by its key, with what it would have charged
@@ -342,7 +357,7 @@ async function expireCheckout(ctx: MutationCtx, checkout: Doc<'billingCheckouts'
   if (checkout.status !== 'open') return false
   await ctx.db.patch('billingCheckouts', checkout._id, { status: 'expired' })
   const paid = await ctx.db.query('billingCheckouts').withIndex('entityId_productId_status', q => q.eq('entityId', checkout.entityId).eq('productId', checkout.productId).eq('status', 'completed')).order('desc').first()
-  const effectId = `checkout.abandoned:${checkout.key}`
+  const effectId = abandonedEffectId(checkout.key)
   if (quiet || amount === 0 || (paid && paid._creationTime > checkout._creationTime) || await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()) return false
   await ctx.db.insert('billingEffects', { effectId, kind: 'checkout.abandoned', provider: checkout.provider, entityId: checkout.entityId, data: { checkoutId: checkout.checkoutId ?? null, productId: checkout.productId, openedBy: checkout.openedBy ?? null, amount }, status: 'pending', attempts: 0, nextAttemptAt: now, createdAt: now })
   return true

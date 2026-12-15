@@ -33,7 +33,7 @@ function subscriptionRecord({ _id, _creationTime, wakeAt: _wake, ...row }: Doc<'
   return row
 }
 
-function orderRecord({ _id, _creationTime, announced: _announced, ...row }: Doc<'billingOrders'>): typeof vOrderRecord.type {
+function orderRecord({ _id, _creationTime, announced: _announced, openedBy: _openedBy, ...row }: Doc<'billingOrders'>): typeof vOrderRecord.type {
   return row
 }
 

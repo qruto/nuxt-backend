@@ -267,6 +267,38 @@ describe('the erasure sweep', () => {
     expect(tables.accountErasures).toEqual([])
   })
 
+  test('becomes the pseudonym in the billing records of a workspace that stays, however many it opened', async () => {
+    const { gone, stays, shared } = await seed()
+    const tables = ['billingCheckouts', 'billingOrders', 'billingReversals', 'billingEffects'] as const
+    const count = 450
+    const before = await everything()
+    await root.run(async (ctx) => {
+      for (let index = 0; index < count; index++) {
+        const of = { provider: 'polar' as const, entityId: shared }
+        const openedBy = index === 0 ? stays : gone
+        await ctx.db.insert('billingCheckouts', { ...of, productId: 'p', key: `k-${index}`, fingerprint: 'f', status: 'completed', createdAt: index, expiresAt: index, openedBy })
+        await ctx.db.insert('billingOrders', { ...of, orderId: `o-${index}`, customerId: 'c', productId: 'p', subscriptionId: null, checkoutId: null, reason: 'purchase', amount: 900, taxAmount: 0, currency: 'usd', periodStart: null, periodEnd: null, paidAt: index, metadata: { openedBy, utm_source: 'launch' }, openedBy, providerUpdatedAt: index, status: 'paid', refundedAmount: 0, announced: true })
+        await ctx.db.insert('billingReversals', { ...of, refundId: `r-${index}`, kind: 'refund', orderId: `o-${index}`, status: 'succeeded', amount: 100, currency: 'usd', reason: null, createdAt: index, providerUpdatedAt: index, counted: 100, requestedBy: openedBy })
+        await ctx.db.insert('billingEffects', { ...of, effectId: `checkout.abandoned:k-${index}`, kind: 'checkout.abandoned', data: { productId: 'p', openedBy }, status: 'done', attempts: 1, nextAttemptAt: index, createdAt: index, doneAt: index })
+      }
+    })
+    const plan = await erase({ userId: gone })
+    expect(plan.left).toEqual([shared])
+
+    const after = await everything()
+    const alias = (after.auditEvents![0] as { actorId: string }).actorId
+    expect(alias).toMatch(/^erased:/)
+    for (const table of tables) {
+      const ids = new Set(before[table]!.map(row => row._id as string))
+      const rows = after[table]!.filter(row => !ids.has(row._id)) as unknown as Array<{ openedBy?: string, requestedBy?: string, metadata?: Record<string, string>, data?: Record<string, unknown> }>
+      const actors = rows.map(row => [...new Set([row.openedBy, row.requestedBy, row.metadata?.openedBy, row.data?.openedBy].filter(id => id !== undefined))])
+      expect(actors, table).toEqual([[stays], ...Array.from({ length: count - 1 }, () => [alias])])
+      // The record stays whole beside it.
+      expect(rows.every(row => row.metadata === undefined || row.metadata.utm_source === 'launch'), table).toBe(true)
+      expect(rows.every(row => row.data === undefined || row.data.productId === 'p'), table).toBe(true)
+    }
+  })
+
   test('registers every table of the component as a participant, or as holding nothing of a person', () => {
     const covered = new Set<string>(Object.values(ACCOUNT_DATA_SOURCES).flatMap(source => source.where === 'component' ? [...source.tables] : []))
     for (const table of Object.keys(schema.tables)) {

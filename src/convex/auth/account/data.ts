@@ -124,7 +124,7 @@ export const ACCOUNT_DATA_SOURCES = {
     holds: 'The plans, features and credit balances of the account\'s billing entities, how much of each plan quota they hold, and their scheduled plan changes; their customer ids at the provider, subscriptions, checkouts, paid orders and refunds (amounts, tax, currency, who opened or asked for each, never a card), and the invoice files kept for them; the save offers the cancel flow made them, and the trial the account used. On Stripe, Dodo or Creem also the credit grants those orders made and the credits they spent. Until the 0.7.0 data migrations delete them, also the customer ids and orders 0.6\'s adapters kept.',
     keyedBy: ['account', 'entity'],
     erasure: 'deleted',
-    erasureNote: 'Every row and invoice file of each billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again. In a workspace the account leaves, the billing records stay the workspace\'s: a checkout it opened there keeps its id, never its address or name.',
+    erasureNote: 'Every row and invoice file of each billing entity deleted with the account is removed, and so is the record of its trial. Each entity is marked as deleting first, so no free plan starts for it again. In a workspace the account leaves, the billing records stay the workspace\'s, with a random id in place of the account\'s where it opened a checkout or asked for a refund; the provider\'s own records keep the id, never with an address or a name.',
     retention: 'As long as the entity; a deletion mark 30 days.',
     exported: true,
   },

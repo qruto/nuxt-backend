@@ -383,6 +383,21 @@ describe('applyDelivery: the ledger, in the same transaction', () => {
   })
 })
 
+describe('applyDelivery: who opened the checkout', () => {
+  const openers = () => t.run(async ctx => Object.fromEntries((await ctx.db.query('billingOrders').collect()).map(row => [row.orderId, { openedBy: row.openedBy, metadata: row.metadata }])))
+
+  test('a renewal names its opener while the account exists, and nobody once it was erased', async () => {
+    const opener = await t.run(async ctx => ctx.db.insert('user', { name: 'Grace Example', email: 'grace@resend.dev', emailVerified: true, createdAt: T0, updatedAt: T0 }))
+    const metadata = { openedBy: opener, utm_source: 'launch' }
+    await known('wh_1', subscription(), T0, [paid(order({ metadata }), T0)])
+    expect(await openers()).toEqual({ ord_1: { openedBy: opener, metadata } })
+
+    await t.run(async ctx => ctx.db.delete(opener))
+    await apply('wh_2', [paid(order({ id: 'ord_2', reason: 'subscription_cycle', paidAt: T0 + DAY, updatedAt: T0 + DAY, metadata }), T0 + DAY)])
+    expect((await openers()).ord_2).toEqual({ openedBy: undefined, metadata: { utm_source: 'launch' } })
+  })
+})
+
 describe('applyDelivery: what the delivery says of customers and checkouts', () => {
   test('a customer deleted at the provider is marked, and its delivery claimed', async () => {
     await t.run(async ctx => ctx.db.insert('billingCustomers', { provider: 'polar', customerId: 'cus_1', entityId: entity, kind: 'user', createdAt: T0 }))
