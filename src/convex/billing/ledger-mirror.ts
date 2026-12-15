@@ -2,7 +2,7 @@ import { createFunctionHandle, makeFunctionReference } from 'convex/server'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
 import type { BillingContext } from './context.js'
-import { BillingHttpError } from './providers/types.js'
+import { BillingHttpError, type BillingProviderName } from './providers/types.js'
 import type { RunWriteCtx } from './types/base.js'
 
 // The meter mirror: one way, from the credit ledger to the provider's
@@ -39,9 +39,6 @@ const refusesTheSpends = (error: unknown): boolean => error instanceof BillingHt
 /** A pending spend, as the mirror sends it. */
 interface Unmirrored { externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }
 
-/** One spend as the ledger settled it, before the mirror: `overage`, what of it credits did not cover. */
-export interface SettledSpend { userId: string, meterId: string, name: string, amount: number, overage?: number, externalId: string }
-
 export function createLedgerMirror({ adapter, accessToken, components, creditMeters }: BillingContext) {
   const records = components.backend.records
   // A meter counts the events its filter names, by the property it sums: the meter's own, never the spend's name.
@@ -58,17 +55,14 @@ export function createLedgerMirror({ adapter, accessToken, components, creditMet
   })
 
   /**
-   * Record a settled spend in the ledger's usage, and queue the mirror of
-   * its overage where the provider has meters and the entity a customer
-   * there: a spend credits covered, or of an entity the provider does not
-   * know (the free plan's), stays here. Whether it has meters is the
-   * adapter's own table to say, so no client is built and no key needed:
-   * the action that spent has run, and must not fail over the mirror.
+   * Where a spend's overage is mirrored: the provider and the runner that
+   * sends it, or nothing where the provider has no meters. Whether it has
+   * them is the adapter's own table to say, so no client is built and no key
+   * needed: the action that spent has run, and must not fail over the mirror.
    */
-  const recordSpend = async (ctx: RunWriteCtx, spend: SettledSpend): Promise<void> => {
-    const customerId = (spend.overage ?? 0) > 0 && adapter.capabilities.meters ? await ctx.runQuery(records.customerOf, { entityId: spend.userId, provider: adapter.name }) : null
-    const runner = customerId ? await runnerHandle() : undefined
-    await ctx.runMutation(records.recordUsage, { ...spend, ...(customerId && runner ? { mirror: { customerId, runner } } : {}) })
+  const target = async (): Promise<{ provider: BillingProviderName, runner: string } | undefined> => {
+    const runner = adapter.capabilities.meters ? await runnerHandle() : undefined
+    return runner ? { provider: adapter.name, runner } : undefined
   }
 
   /**
@@ -125,5 +119,5 @@ export function createLedgerMirror({ adapter, accessToken, components, creditMet
     return rows.length === MIRROR_BATCH ? Date.now() : null
   }
 
-  return { recordSpend, mirrorBatch }
+  return { target, mirrorBatch }
 }

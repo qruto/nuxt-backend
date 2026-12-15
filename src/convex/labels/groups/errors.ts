@@ -109,6 +109,8 @@ const ERROR_LABELS = {
   // A demo or staging app (BACKEND_ENVIRONMENT=sandbox) refuses what would reach a provider for real.
   not_ready_sandbox: 'This app is a demo, so this is turned off here.',
   // A preview, or a deployment whose BACKEND_ENVIRONMENT is unset or mistyped, refuses the same.
+  not_ready_refund_pending: 'A refund of this order is on its way, so this request refunded nothing. Try again later.',
+  not_ready_refund_pending_until: 'A refund of this order is on its way, so this request refunded nothing. Try again after {date}.',
   not_ready_environment: 'This is turned off on this deployment.',
   // A provider's refusal may pass on a retry; the other reasons need the deployment fixed.
   unavailable: 'This isn\'t available right now. Try again shortly.',

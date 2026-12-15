@@ -64,8 +64,9 @@ describe('getRevenue', () => {
       await seedOrder(t, 'org_1', { orderId, customerId: 'cus_1', productId: PRODUCT, subscriptionId: 'sub_1', amount: 1200, paidAt, reason })
     }
     // Two spends on the credits meter today, as the ledger settles them.
+    await t.mutation(components.backend.ledger.setPlanState, { userId: 'org_1', activeProductIds: [], benefits: [] })
     for (const [index, amount] of [[1, 30], [2, 12]] as const) {
-      await t.mutation(components.backend.records.recordUsage, { userId: 'org_1', meterId: METER, name: 'credits', amount, externalId: `spend_${index}` })
+      await t.mutation(components.backend.billing.finalize, { userId: 'org_1', externalId: `spend_${index}`, spend: { meterId: METER, name: 'credits', amount } })
     }
   })
 

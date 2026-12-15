@@ -22,7 +22,7 @@ describe('the credit grant ledger', () => {
   const balance = async (userId: string) => (await t.query(api.billing.getByUser, { userId }))?.meters.find(meter => meter.meterId === 'credits')?.balance
   const spend = async (userId: string, amount: number, externalId: string) => {
     expect((await t.mutation(api.billing.debit, { userId, meterId: 'credits', amount, externalId })).ok).toBe(true)
-    await t.mutation(api.billing.settle, { userId, externalId })
+    await t.mutation(api.billing.finalize, { userId, externalId })
   }
   const grant = (userId: string, externalId: string, amount: number, source: 'plan' | 'pack', rollover = source === 'pack') =>
     t.mutation(ledger.grantCredits, { userId, meterId: 'credits', amount, externalId, source, rollover })
@@ -176,31 +176,35 @@ describe('the meter mirror\'s records', () => {
   // convex-test runs a scheduled function on a real timer, so a run due now
   // could start between a spend and the count. With the timers held still, it
   // waits: the runs are counted, and none runs. Any function's handle serves.
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.useFakeTimers()
+    // Each entity's row, and w1's customer at the provider.
+    for (const userId of ['w1', 'w2']) await t.mutation(api.ledger.setPlanState, { userId, activeProductIds: [], benefits: [] })
+    await t.run(ctx => ctx.db.insert('billingCustomers', { provider: 'polar', customerId: 'cus_1', entityId: 'w1', kind: 'workspace', createdAt: Date.now() }))
   })
   afterEach(() => {
     vi.useRealTimers()
   })
   const runner = 'function://;pipeline:nextEffectAt'
   // A spend mirrored is one past its credits: the overage is the part the mirror sends.
-  const spend = (externalId: string, mirror?: { customerId: string, runner: string }) =>
-    t.mutation(records.recordUsage, { userId: 'w1', meterId: 'credits', name: 'credits', amount: 2, externalId, ...(mirror ? { mirror, overage: 2 } : {}) })
+  const spend = (externalId: string, userId = 'w1', amount = 2) =>
+    t.mutation(api.billing.finalize, { userId, externalId, finalAmount: amount, spend: { meterId: 'credits', name: 'credits', amount, mirror: { provider: 'polar', runner } } })
   const waiting = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending').length)
 
   test('queues a spend for the mirror under the entity\'s customer, one run waiting however many spends, and marks what the provider took', async () => {
-    await spend('s1', { customerId: 'cus_1', runner })
-    await spend('s2', { customerId: 'cus_1', runner })
+    await spend('s1')
+    await spend('s2')
     // A spend of an entity the provider does not know stays here alone.
-    await spend('s3')
+    await spend('s3', 'w2')
     // A settle recorded twice queues it once.
-    await spend('s1', { customerId: 'cus_1', runner })
+    await spend('s1')
     expect(await waiting()).toBe(1)
     expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => [row.externalId, row.customerId, row.amount])).toEqual([['s1', 'cus_1', 2], ['s2', 'cus_1', 2]])
     await t.mutation(records.markMirrored, { externalIds: ['s1'] })
     expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => row.externalId)).toEqual(['s2'])
     // The usage history reads every spend, mirrored or not.
-    expect((await t.query(records.usageOf, { userId: 'w1', paginationOpts: { numItems: 10, cursor: null } })).page).toHaveLength(3)
+    expect((await t.query(records.usageOf, { userId: 'w1', paginationOpts: { numItems: 10, cursor: null } })).page).toHaveLength(2)
+    expect((await t.query(records.usageOf, { userId: 'w2', paginationOpts: { numItems: 10, cursor: null } })).page).toHaveLength(1)
   })
 
   test('counts the spends left pending or refused past a moment as the drift, with the oldest one\'s time', async () => {
@@ -208,11 +212,11 @@ describe('the meter mirror\'s records', () => {
     const later = Date.now() + 60_000
     // Nothing spent through the mirror yet: it has nothing to report on.
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 0, oldestAt: null, mirrored: false })
-    await spend('s3')
+    await spend('s3', 'w2')
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 0, oldestAt: null, mirrored: false })
-    await spend('s1', { customerId: 'cus_1', runner })
+    await spend('s1')
     const at = (await t.query(records.unmirroredUsage, { limit: 1 }))[0]!.at
-    await spend('s2', { customerId: 'cus_1', runner })
+    await spend('s2')
     expect(await t.query(records.mirrorDrift, { before: later })).toEqual({ pending: 2, oldestAt: at, mirrored: true })
     expect(await t.query(records.mirrorDrift, { before: at })).toEqual({ pending: 0, oldestAt: null, mirrored: true })
     // A3c: one the provider refused for good is out of the mirror's way, and still drift.
@@ -224,9 +228,9 @@ describe('the meter mirror\'s records', () => {
   })
 
   test('mirrors only the overage of a spend: none of one its credits covered, and the units past them of one that went over', async () => {
-    const mirror = { customerId: 'cus_1', runner }
-    await t.mutation(records.recordUsage, { userId: 'w1', meterId: 'credits', name: 'credits', amount: 500, externalId: 'covered', mirror })
-    await t.mutation(records.recordUsage, { userId: 'w1', meterId: 'credits', name: 'credits', amount: 520, overage: 20, externalId: 'over', mirror })
+    await t.mutation(api.ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 1000, externalId: 'studio:m1', source: 'plan', rollover: false })
+    await spend('covered', 'w1', 500)
+    await spend('over', 'w1', 520)
     expect((await t.query(records.unmirroredUsage, { limit: 10 })).map(row => [row.externalId, row.amount])).toEqual([['over', 20]])
     // The usage history keeps the whole spend of each.
     expect((await t.query(records.usageOf, { userId: 'w1', paginationOpts: { numItems: 10, cursor: null } })).page.map(row => row.amount).sort()).toEqual([500, 520])
@@ -237,21 +241,23 @@ describe('a spend\'s overage, as the reservation counts it', () => {
   const cache = api.billing
   const ledger = api.ledger
   const reserve = (externalId: string, amount: number) => t.mutation(cache.debit, { userId: 'w1', meterId: 'credits', amount, externalId, allowOverage: true })
+  const settle = (externalId: string, amount: number) => t.mutation(cache.finalize, { userId: 'w1', externalId, finalAmount: amount, spend: { meterId: 'credits', name: 'credits', amount } })
+  const overages = () => t.run(async ctx => Object.fromEntries((await ctx.db.query('billingUsage').collect()).map(row => [row.externalId, row.overage ?? 0])))
 
   test('is what the balance lacked as it reserved, so two spends side by side count it once', async () => {
     await t.mutation(ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 500, externalId: 'studio:m1', source: 'plan', rollover: false })
     await reserve('a', 400)
     await reserve('b', 120)
-    expect(await t.query(cache.spendOverage, { userId: 'w1', meterId: 'credits', externalId: 'b', amount: 120 })).toBe(20)
-    expect(await t.mutation(cache.finalize, { userId: 'w1', externalId: 'a', finalAmount: 400 })).not.toHaveProperty('overage')
-    expect(await t.mutation(cache.finalize, { userId: 'w1', externalId: 'b', finalAmount: 120 })).toMatchObject({ overage: 20 })
+    await settle('a', 400)
+    await settle('b', 120)
+    expect(await overages()).toEqual({ a: 0, b: 20 })
   })
 
   test('takes what a settle under the reservation hands back off the overage first', async () => {
     await t.mutation(ledger.grantCredits, { userId: 'w1', meterId: 'credits', amount: 500, externalId: 'studio:m1', source: 'plan', rollover: false })
     await reserve('a', 530)
-    expect(await t.query(cache.spendOverage, { userId: 'w1', meterId: 'credits', externalId: 'a', amount: 520 })).toBe(20)
-    expect(await t.mutation(cache.finalize, { userId: 'w1', externalId: 'a', finalAmount: 505 })).toMatchObject({ overage: 5 })
+    await settle('a', 505)
+    expect(await overages()).toEqual({ a: 5 })
   })
 })
 

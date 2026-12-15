@@ -70,7 +70,13 @@ commerceSuite({
       // A plan's product as `billing sync` leaves it: no trial of its own, which the checkout carries.
       if (call.path === 'products') return json({ id: call.query.get('product_id'), object: 'product', name: 'Pro', price: 1200, currency: 'USD', billing_type: 'recurring', billing_period: 'every-month', status: 'active', trial_period_days: null })
       if (call.path === 'customers/billing') return json({ customer_portal_link: 'https://creem.io/test/portal/cust_1' })
-      if (call.path === 'refunds') return json({ id: 'ref_1', object: 'refund', status: 'pending', refund_amount: 1440, refund_currency: 'USD', transaction: { id: call.body.transaction_id }, created_at: Date.now() })
+      // A test holds `objects.refundAnswer`: `{ code }` for a refusal, `{ status: 'failed' }` for a refund that fails at once, `{ lost }` for a 503.
+      if (call.path === 'refunds') {
+        const answer = state.objects.refundAnswer as { code?: string, status?: string, lost?: string } | undefined
+        if (answer?.code) return new Response(JSON.stringify({ status: 400, error: 'Bad Request', message: ['refused'] }), { status: 400, headers: { 'content-type': 'application/json' } })
+        if (answer?.lost) return new Response('{}', { status: 503 })
+        return json({ id: 'ref_1', object: 'refund', status: answer?.status ?? 'pending', refund_amount: 1440, refund_currency: 'USD', transaction: { id: call.body.transaction_id }, created_at: Date.now() })
+      }
       if (call.path === 'subscriptions') return state.subscriptions[call.query.get('subscription_id') ?? ''] ? json(state.subscriptions[call.query.get('subscription_id')!]) : undefined
       // `billing resync`'s reads: the customer found by its address, then its subscriptions.
       const customer = Object.values(state.subscriptions).map(subscription => subscription.customer as { id: string }).find(Boolean)

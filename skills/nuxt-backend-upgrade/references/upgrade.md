@@ -791,6 +791,8 @@ agent files and skills.
 | `JobEnd.owed` | `JobEnd.charged` | removed | a charge either landed or the job failed before it |
 | `Job.owed` | — | removed | what `useJob().job.owed` and `getJob().owed` read: nothing is owed, so read the job's `charged` |
 | `settleSpend({ keepReservation })` | — | removed | a settle that throws leaves its reservation to `releaseSpend` |
+| `a second `refundOrder` before the first is delivered` | ``not_ready`, reason `refund_pending`` | reshaped | one refund of an order goes out at a time, so two presses never refund twice; `until` says when to ask again |
+| `a spend repeated under an `externalId` that settled` | `a key of its own` | reshaped | it takes nothing and answers as settled, where 0.6 took the credits again: give each new spend a key of its own |
 | `npx nuxt-backend billing sync --json (kind: benefit)` | `npx nuxt-backend billing sync --json (kind: feature)` | renamed | an entry of the report's `log` names what the catalog calls it, whatever the provider does: a plan's feature, or the feature carrying its quotas |
 | `npx nuxt-backend billing sync --json (kind: custom-field)` | `npx nuxt-backend billing sync --json (kind: checkout-field)` | renamed | an entry of the report's `log` for a field the checkout asks the buyer |
 | `billing-benefit-grace` | `billing-feature-grace` | renamed | the `doctor` finding, by this id in `--json` too |

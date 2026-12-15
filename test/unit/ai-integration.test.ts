@@ -3,6 +3,8 @@ import { v } from 'convex/values'
 import { priceTokens, type CreditsBalanceEvent } from 'nuxt-backend/ai'
 import { setupAi, type AiComponents } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { BILLING_SETTLE } from '../../src/convex/billing/context'
+import type { SettleOutcome } from '#hub/billing-records'
 import type { Reservation } from 'nuxt-backend/billing'
 import { backendError } from '#hub/errors'
 
@@ -18,8 +20,6 @@ const components = {
       finalize: 'ref:billing.finalize',
       release: 'ref:billing.release',
       attachReleaseJob: 'ref:billing.attachReleaseJob',
-      debit: 'ref:billing.debit',
-      settle: 'ref:billing.settle',
     },
     costs: { record: 'ref:costs.record', summary: 'ref:costs.summary' },
     adapter: { findOne: 'ref:adapter.findOne' },
@@ -30,7 +30,7 @@ const components = {
 
 function makeBilling(overrides: Partial<Billing> = {}): Billing {
   const reservation: Reservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value: 1 }
-  return {
+  const billing = {
     // The caller, checked as billing checks it: a member of org_1.
     requireEntity: vi.fn(async () => ({ kind: 'workspace', id: 'org_1', email: 'a@b.co' })),
     reserveCredits: vi.fn(async () => reservation),
@@ -39,6 +39,12 @@ function makeBilling(overrides: Partial<Billing> = {}): Billing {
     recordEvent: vi.fn(async () => {}),
     ...overrides,
   } as unknown as Billing
+  // What the component's settle answers, as the package's own billing hands it to the AI kit.
+  BILLING_SETTLE.set(billing, async (ctx, reservation, options) => {
+    await billing.settleSpend(ctx, reservation, options)
+    return await (ctx as unknown as { runMutation: (ref: unknown, args: unknown) => Promise<SettleOutcome> }).runMutation('ref:billing.finalize', { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: options?.finalAmount })
+  })
+  return billing
 }
 
 /** What the component's `finalize` mutation hands back — the balance after a settle. */
@@ -264,7 +270,7 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
     // …ingested what was actually spent, against the reservation as reserved…
     expect(billing.settleSpend).toHaveBeenCalledWith(
       expect.objectContaining({}),
-      expect.objectContaining({ value: 500, reserved: false }),
+      expect.objectContaining({ value: 500, reserved: true }),
       expect.objectContaining({ finalAmount: 120 }),
     )
     // …and the component settles at 120, handing the other 380 back.
@@ -364,20 +370,6 @@ describe('setupAi() finalized cost — reserve an estimate, settle the actual', 
     expect(billing.releaseSpend).toHaveBeenCalledWith(expect.anything(), reservation)
     expect(finalizeCall(ctx)).toBeUndefined()
   })
-
-  it('takes the spend from the balance again when its reservation was released before the event landed', async () => {
-    const { ai } = finalizedAi()
-    const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 500, finalize: () => 120 }, args: {}, returns: v.object({}), handler: async () => ({}) })
-    // A long stream: the abandon timer released the reservation, and the provider took the event after.
-    const ctx = identityCtx({ settled: false })
-    const finalize = ctx.runMutation.getMockImplementation()!
-    ctx.runMutation.mockImplementation(async (ref, args) => ref === 'ref:billing.debit' ? { ok: true, balance: 380 } as never : finalize(ref, args))
-
-    await invoke(action, ctx, {})
-
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:billing.debit', { userId: 'org_1', externalId: 'ext_1', meterId: 'm1', amount: 120, allowOverage: true })
-    expect(ctx.runMutation).toHaveBeenCalledWith('ref:billing.settle', { userId: 'org_1', externalId: 'ext_1', finalAmount: 120 })
-  })
 })
 
 // A metered call's cost is counted against the budget window and reserved
@@ -430,7 +422,7 @@ describe('setupAi() finalized cost — the reservation is checked again at settl
 
     expect(billing.settleSpend).toHaveBeenCalledWith(
       expect.anything(),
-      { ...reservation, reserved: false },
+      reservation,
       { finalAmount: 25, metadata: { userId: 'user_1' } },
     )
   })

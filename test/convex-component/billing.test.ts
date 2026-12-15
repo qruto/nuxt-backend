@@ -184,7 +184,7 @@ describe('spend reservations (reserve → settle / release)', () => {
     await t.mutation(api.billing.debit, { userId: 'u1', meterId: 'm1', amount: 1, externalId: 'r1' })
     await t.mutation(api.billing.debit, { userId: 'u1', meterId: 'm1', amount: 1, externalId: 's1' })
     await t.mutation(api.billing.release, { userId: 'u1', externalId: 'r1' })
-    await t.mutation(api.billing.settle, { userId: 'u1', externalId: 's1' })
+    await t.mutation(api.billing.finalize, { userId: 'u1', externalId: 's1' })
     const row = await t.query(api.billing.getByUser, { userId: 'u1' })
     expect(row?.meters[0]).toMatchObject({ balance: 1, consumedUnits: 1 })
   })
@@ -227,7 +227,7 @@ describe('spend reservations (reserve → settle / release)', () => {
     const row = await t.query(api.billing.getByUser, { userId: 'u1' })
     expect(row?.meters[0]).toMatchObject({ balance: 3, consumedUnits: 2 })
     // After settling, provider truth stands as-is on the next refresh.
-    await t.mutation(api.billing.settle, { userId: 'u1', externalId: 'inflight' })
+    await t.mutation(api.billing.finalize, { userId: 'u1', externalId: 'inflight' })
     await t.mutation(api.billing.upsert, {
       userId: 'u1',
       activeProductIds: [],
@@ -291,12 +291,10 @@ describe('amounts the cache refuses', () => {
     ['negative', -1],
     ['NaN', Number.NaN],
     ['infinite', Number.POSITIVE_INFINITY],
-  ])('settle and finalize refuse a %s finalAmount and keep the reservation', async (_label, finalAmount) => {
+  ])('finalize refuses a %s finalAmount and keeps the reservation', async (_label, finalAmount) => {
     await seed()
     await t.mutation(api.billing.debit, { userId: 'u1', meterId: 'm1', amount: 4, externalId: 'held' })
 
-    await expect(t.mutation(api.billing.settle, { userId: 'u1', externalId: 'held', finalAmount }))
-      .rejects.toThrow(/billing\.settle: `finalAmount` must be a finite number of zero or more/)
     await expect(t.mutation(api.billing.finalize, { userId: 'u1', externalId: 'held', finalAmount }))
       .rejects.toThrow(/billing\.finalize: `finalAmount` must be a finite number of zero or more/)
     expect(await meter()).toMatchObject({ balance: 6, consumedUnits: 4 })

@@ -5,6 +5,7 @@ import { mutation, query } from './_generated/server.js'
 import { isOwnerRole } from './billing.js'
 import { CHECKOUT_EXPIRY_GRACE_MS, CHECKOUT_OPENING_MS, NOT_DELIVERED, scheduleRunner } from './pipeline.js'
 import { billingOrderFields, billingReversalFields, billingSubscriptionFields, vBillingProvider, vOrderStatus } from './schema.js'
+import { customerIdOf } from './usage.js'
 
 // The billing records the app reads where the backend keeps them (Stripe,
 // Dodo, Creem; Polar's stay the provider component's until it moves onto
@@ -55,10 +56,7 @@ export const subscriptionsOf = query({
 export const customerOf = query({
   args: { entityId: v.string(), provider: vBillingProvider },
   returns: vNullableString,
-  handler: async (ctx, { entityId, provider }) => {
-    const rows = await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId).eq('provider', provider)).take(10)
-    return rows.find(row => row.deletedAt === undefined)?.customerId ?? null
-  },
+  handler: (ctx, { entityId, provider }) => customerIdOf(ctx, entityId, provider),
 })
 
 /** The entity's customer at `provider` as the 0.7.0 data migration linked it from 0.6's cache, while the provider has not been asked about it: `billing resync` asks. */
@@ -106,40 +104,63 @@ export const orderOf = query({
 })
 
 /**
- * Keep who asks for a refund, before the provider is asked: a pending
- * refund under its idempotency key, with nothing counted. The delivery that
- * brings the refund takes the row over (pipeline.ts `refundAsked`). A retry
- * of the same request finds its own row.
+ * How long a refund that was asked for and not delivered yet keeps the next
+ * one out. After it the outcome is unknown, and the provider is read first.
+ */
+export const REFUND_WAIT_MS = 15 * 60_000
+
+/**
+ * Ask for a refund, before the provider is: a pending refund under the
+ * request's idempotency key, with nothing counted, that says who asked. The
+ * delivery that brings the refund takes the row over (pipeline.ts
+ * `refundAsked`). An order takes one ask at a time, checked here in the one
+ * transaction that keeps it, so two quick presses never both pass:
+ *
+ * - `waiting`: another ask waits for its delivery, `until` then; or a refund
+ *   the provider holds as pending leaves less than `amount`, with no `until`,
+ *   as only the provider knows when that one ends;
+ * - `unknown`: an older ask, of `amount` under `key`, got neither an answer
+ *   nor a delivery. Read the provider's refunds, forget the ask
+ *   ({@link refundNotMade}) and ask again;
+ * - `nothing_left`: the order holds no money to give back.
  */
 export const askRefund = mutation({
   args: { provider: vBillingProvider, orderId: v.string(), key: v.string(), amount: v.number(), reason: vNullableString, requestedBy: v.string() },
-  returns: v.null(),
+  returns: v.union(
+    v.object({ state: v.union(v.literal('asked'), v.literal('nothing_left')) }),
+    v.object({ state: v.literal('waiting'), until: v.optional(v.number()) }),
+    v.object({ state: v.literal('unknown'), key: v.string(), amount: v.number() }),
+  ),
   handler: async (ctx, { provider, orderId, key, requestedBy, amount, reason }) => {
+    const now = Date.now()
     const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
-    if (!order) return null
-    const asked = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', key)).unique()
-    if (asked) await ctx.db.patch('billingReversals', asked._id, { requestedBy, reason })
-    else await ctx.db.insert('billingReversals', { provider, refundId: key, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: Date.now(), providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, requestedBy })
-    return null
+    if (!order || !(amount > 0)) return { state: 'nothing_left' as const }
+    const reversals = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
+    const asked = reversals.find(row => row.providerUpdatedAt === NOT_DELIVERED)
+    if (asked && asked.createdAt + REFUND_WAIT_MS > now) return { state: 'waiting' as const, until: asked.createdAt + REFUND_WAIT_MS }
+    const pending = reversals.filter(row => row.kind === 'refund' && row.status === 'pending' && row.providerUpdatedAt !== NOT_DELIVERED).reduce((sum, row) => sum + row.amount, 0)
+    if (pending > 0 && order.refundedAmount + pending + amount > order.amount) return { state: 'waiting' as const }
+    if (asked) return { state: 'unknown' as const, key: asked.refundId, amount: asked.amount }
+    await ctx.db.insert('billingReversals', { provider, refundId: key, kind: 'refund', orderId, status: 'pending', amount, currency: order.currency, reason, createdAt: now, providerUpdatedAt: NOT_DELIVERED, entityId: order.entityId, counted: 0, requestedBy })
+    return { state: 'asked' as const }
   },
 })
 
 /**
- * Count a refund the provider refused for good, and forget that it was
- * asked (`key`): the next one asked of the order goes under a new
- * idempotency key. Answers the count.
+ * Forget an ask that made no refund, so the next one goes out at once.
+ * `newKey` gives that one a new idempotency key, where the provider would
+ * answer the old one again (Stripe, for 24 hours: a refusal and a 500).
  */
-export const refundRefused = mutation({
-  args: { provider: vBillingProvider, orderId: v.string(), key: v.string() },
-  returns: v.number(),
-  handler: async (ctx, { provider, orderId, key }) => {
+export const refundNotMade = mutation({
+  args: { provider: vBillingProvider, orderId: v.string(), key: v.string(), newKey: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { provider, orderId, key, newKey }) => {
     const asked = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', key)).unique()
     if (asked) await ctx.db.delete('billingReversals', asked._id)
-    const row = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
-    if (!row) return 0
-    const refundsRefused = (row.refundsRefused ?? 0) + 1
-    await ctx.db.patch('billingOrders', row._id, { refundsRefused })
-    return refundsRefused
+    if (!newKey) return null
+    const order = await ctx.db.query('billingOrders').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).unique()
+    if (order) await ctx.db.patch('billingOrders', order._id, { refundsRefused: (order.refundsRefused ?? 0) + 1 })
+    return null
   },
 })
 
@@ -286,31 +307,6 @@ export const recordCheckout = mutation({
     if (held?.status === 'opening') await ctx.db.patch('billingCheckouts', held._id, opened)
     else if (!held) await ctx.db.insert('billingCheckouts', { ...checkout, fingerprint: checkout.productId, createdAt: now, ...opened })
     if (runEffects && (!held || held.status === 'opening')) await scheduleRunner(ctx, runEffects, opened.expiresAt + CHECKOUT_EXPIRY_GRACE_MS)
-    return null
-  },
-})
-
-/** Record a settled spend once, by its reservation's key: the usage history's row. */
-export const recordUsage = mutation({
-  args: {
-    userId: v.string(),
-    meterId: v.string(),
-    name: v.string(),
-    amount: v.number(),
-    /** What of `amount` credits did not cover: the only part the mirror sends. */
-    overage: v.optional(v.number()),
-    externalId: v.string(),
-    /** Mirror the spend's overage to the provider's meter, under its customer: the outbox runner (`runner`, its handle) sends it. Ignored for a spend with no overage. */
-    mirror: v.optional(v.object({ customerId: v.string(), runner: v.string() })),
-  },
-  returns: v.null(),
-  handler: async (ctx, { mirror, overage, ...args }) => {
-    if (await ctx.db.query('billingUsage').withIndex('externalId', q => q.eq('externalId', args.externalId)).first()) return null
-    const now = Date.now()
-    // Credits covered the spend: the provider's usage price has nothing to bill, so nothing is mirrored.
-    const mirrored = mirror && overage !== undefined && overage > 0 ? mirror : undefined
-    await ctx.db.insert('billingUsage', { ...args, at: now, ...(overage !== undefined && overage > 0 ? { overage } : {}), ...(mirrored ? { mirror: 'pending' as const, customerId: mirrored.customerId } : {}) })
-    if (mirrored) await scheduleRunner(ctx, mirrored.runner, now)
     return null
   },
 })

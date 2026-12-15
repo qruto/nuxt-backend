@@ -5,6 +5,7 @@ import { convexTest, type TestConvex } from 'convex-test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
+import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
 
 // The reserve → settle / release protocol of the entitlement cache, driven as
 // the root app (see billing.test.ts). Invariant under test: cache = last
@@ -104,9 +105,9 @@ describe('settle / release are idempotent per externalId', () => {
     await seed(2)
     await debit('s1')
 
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 's1' })
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 's1' })
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 'never-reserved' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 's1' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 's1' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'never-reserved' })
 
     expect(await meter()).toMatchObject({ balance: 1, consumedUnits: 1 })
     expect(await pendingIds()).toStrictEqual([])
@@ -134,7 +135,7 @@ describe('settle / release are idempotent per externalId', () => {
     await debit('settle-me')
     await debit('release-me')
 
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 'settle-me' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'settle-me' })
     await t.mutation(api.billing.release, { userId: USER, externalId: 'release-me' })
 
     expect(await meter()).toMatchObject({ balance: 2, consumedUnits: 2 })
@@ -142,7 +143,7 @@ describe('settle / release are idempotent per externalId', () => {
   })
 
   test('both are safe for a user that has never synced', async () => {
-    expect(await t.mutation(api.billing.settle, { userId: 'nobody', externalId: 'x' })).toBeNull()
+    expect(await t.mutation(api.billing.finalize, { userId: 'nobody', externalId: 'x' })).toMatchObject({ settled: false })
     expect(await t.mutation(api.billing.release, { userId: 'nobody', externalId: 'x' })).toBeNull()
   })
 })
@@ -151,7 +152,7 @@ describe('credit restores balance', () => {
   test('re-credits a settled spend (refund) and clamps consumedUnits at zero', async () => {
     await seed(3)
     await debit('c1', 2)
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 'c1' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'c1' })
     expect(await meter()).toMatchObject({ balance: 1, consumedUnits: 2 })
 
     await t.mutation(api.billing.credit, { userId: USER, meterId: METER, amount: 2 })
@@ -191,7 +192,7 @@ describe('upsert re-subtracts active reservations (cache = provider − reservat
     await debit('a', 2)
     await debit('b', 1)
 
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 'a' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'a' })
     // Provider ingested spend `a` (consumed 2, balance 3) but not yet `b`.
     await refresh(providerMeter(3, 2))
     expect(await meter()).toMatchObject({ balance: 2, consumedUnits: 3 })
@@ -210,29 +211,6 @@ describe('upsert re-subtracts active reservations (cache = provider − reservat
 
     expect(await meter()).toMatchObject({ balance: 2, consumedUnits: 3 })
     expect(await meter('m2')).toMatchObject({ balance: 7, consumedUnits: 0 })
-  })
-})
-
-describe('clearing reservations after a refund', () => {
-  test('drops every in-flight reservation without re-crediting, so the next refresh is provider truth', async () => {
-    await seed(5)
-    await debit('a', 2)
-    await debit('b', 1)
-    expect(await meter()).toMatchObject({ balance: 2, consumedUnits: 3 })
-
-    // A refund revoked the grant at the provider: its balance is already the
-    // truth, and re-subtracting local reservations would push the cache below
-    // it. Clearing does not hand the credits back — only drops the holds.
-    await t.mutation(api.billing.clearPendingSpends, { userId: USER })
-    expect(await pendingIds()).toStrictEqual([])
-    expect(await meter()).toMatchObject({ balance: 2, consumedUnits: 3 })
-
-    await refresh(providerMeter(0, 0, 0))
-    expect(await meter()).toMatchObject({ balance: 0, consumedUnits: 0 })
-  })
-
-  test('is a no-op for an entity with no cached row', async () => {
-    await expect(t.mutation(api.billing.clearPendingSpends, { userId: 'nobody' })).resolves.toBeNull()
   })
 })
 
@@ -260,23 +238,23 @@ describe('pending-spend TTL', () => {
     advanceClock(PENDING_SPEND_TTL_MS - 1000)
     await debit('fresh', 1)
     // Within the TTL both still count.
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 'unrelated' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'unrelated' })
     expect(await pendingIds()).toStrictEqual(['old', 'fresh'])
 
     // `old` is now past the TTL; `fresh` is two seconds old.
     advanceClock(2000)
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 'unrelated' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'unrelated' })
     expect(await pendingIds()).toStrictEqual(['fresh'])
   })
 
-  test('an expired reservation id can be reserved again (it is no longer treated as pending)', async () => {
+  test('an expired reservation id can be reserved again: its first hold went back, so it takes the credits once', async () => {
     await seed(3)
     expect(await debit('same', 1)).toStrictEqual({ ok: true, balance: 2 })
     // Within the TTL the same id is idempotent — no second decrement.
     expect(await debit('same', 1)).toStrictEqual({ ok: true, balance: 2 })
 
     advanceClock(PENDING_SPEND_TTL_MS + 1000)
-    expect(await debit('same', 1)).toStrictEqual({ ok: true, balance: 1 })
+    expect(await debit('same', 1)).toStrictEqual({ ok: true, balance: 2 })
     expect(await pendingIds()).toStrictEqual(['same'])
   })
 })
@@ -287,7 +265,7 @@ describe('settling at the actual amount (an estimate reserves, the run finalizes
     await debit('estimate', 5)
     expect(await meter()).toMatchObject({ balance: 5, consumedUnits: 5 })
 
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 'estimate', finalAmount: 2 })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'estimate', finalAmount: 2 })
 
     // 5 reserved, 2 spent, 3 back.
     expect(await meter()).toMatchObject({ balance: 8, consumedUnits: 2 })
@@ -345,7 +323,7 @@ describe('settling at the actual amount (an estimate reserves, the run finalizes
   test('nothing to settle is not an error — it reports that it did nothing', async () => {
     await seed(10)
     await debit('gone', 4)
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 'gone' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'gone' })
 
     expect(await t.mutation(api.billing.finalize, { userId: USER, externalId: 'gone', finalAmount: 1 }))
       .toStrictEqual({ settled: false, released: 0, balance: 0, balanceBefore: 0 })
@@ -353,16 +331,6 @@ describe('settling at the actual amount (an estimate reserves, the run finalizes
       .toStrictEqual({ settled: false, released: 0, balance: 0, balanceBefore: 0 })
     // The settled spend stands.
     expect(await meter()).toMatchObject({ balance: 6, consumedUnits: 4 })
-  })
-
-  test('an expired reservation cannot be finalized — the TTL already dropped it', async () => {
-    await seed(10)
-    await debit('stale', 4)
-
-    advanceClock(PENDING_SPEND_TTL_MS + 1000)
-
-    expect(await t.mutation(api.billing.finalize, { userId: USER, externalId: 'stale', finalAmount: 1 }))
-      .toMatchObject({ settled: false, released: 0 })
   })
 })
 
@@ -380,7 +348,7 @@ describe('the scheduled auto-release of an abandoned reservation', () => {
   test('attaching to a reservation that is already gone changes nothing', async () => {
     await seed(5)
     await debit('done', 2)
-    await t.mutation(api.billing.settle, { userId: USER, externalId: 'done' })
+    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'done' })
 
     expect(await t.mutation(api.billing.attachReleaseJob, { userId: USER, externalId: 'done', jobId: 'job_2' })).toBeNull()
     expect(await t.mutation(api.billing.attachReleaseJob, { userId: 'nobody', externalId: 'x', jobId: 'job_3' })).toBeNull()
@@ -396,7 +364,7 @@ describe('the scheduled auto-release of an abandoned reservation', () => {
     await t.mutation(api.billing.release, { userId: USER, externalId: 'abandoned' })
 
     expect(await meter()).toMatchObject({ balance: 5, consumedUnits: 0 })
-    // And a late settle for the same spend finds nothing left to unwind.
+    // And a late settle that names no spend finds nothing left to unwind.
     expect(await t.mutation(api.billing.finalize, { userId: USER, externalId: 'abandoned', finalAmount: 2 }))
       .toMatchObject({ settled: false, released: 0 })
     expect(await meter()).toMatchObject({ balance: 5, consumedUnits: 0 })
@@ -421,11 +389,12 @@ describe('deliberate overage (a meter with nothing prepaid behind it)', () => {
       userId: USER, meterId: METER, amount: 4, externalId: 'pay-as-you-go', allowOverage: true,
     })
     const outcome = await t.mutation(api.billing.finalize, {
-      userId: USER, externalId: 'pay-as-you-go', finalAmount: 3,
+      userId: USER, externalId: 'pay-as-you-go', finalAmount: 3, spend: { meterId: METER, name: 'credits', amount: 3 },
     })
 
+    expect(outcome).toStrictEqual({ settled: true, released: 1, balance: -3, balanceBefore: 0 })
     // All of it past the balance: the overage the meter mirror sends.
-    expect(outcome).toStrictEqual({ settled: true, released: 1, balance: -3, balanceBefore: 0, overage: 3 })
+    expect(await t.run(ctx => ctx.db.query('billingUsage').collect())).toMatchObject([{ amount: 3, overage: 3 }])
     // consumed − credited is the overage the provider invoices.
     expect(await meter()).toMatchObject({ balance: -3, consumedUnits: 3, creditedUnits: 0 })
   })
@@ -488,5 +457,104 @@ describe('a long hold settled at what a job made (a queued job charged by output
     expect(await t.mutation(api.billing.finalize, { userId: USER, externalId: 'job-1', finalAmount: 10 }))
       .toMatchObject({ settled: false })
     expect(await meter()).toMatchObject({ balance: 90, consumedUnits: 10 })
+  })
+})
+
+// A run that died between its reserve and its settle kept the person's
+// credits for good: the hold was dropped on the next touch, its debit not.
+describe('a hold whose run crashed', () => {
+  const spendOf = (amount: number) => ({ meterId: METER, name: 'credits', amount })
+  const settle = (externalId: string, amount: number) => t.mutation(api.billing.finalize, { userId: USER, externalId, finalAmount: amount, spend: spendOf(amount) })
+  const usage = () => t.run(async ctx => (await ctx.db.query('billingUsage').collect()).map(({ externalId, amount, overage }) => ({ externalId, amount, ...(overage ? { overage } : {}) })))
+  // The hourly maintenance's task.
+  const sweep = () => t.run(ctx => MAINTENANCE_TASKS.creditHolds(ctx as never, Date.now()))
+
+  test('gives its credits back with the next spend, or at the sweep when nothing touches the balance', async () => {
+    await seed(5)
+    await debit('crashed', 3)
+    expect(await sweep()).toStrictEqual({ pruned: 0, done: true })
+    advanceClock(PENDING_SPEND_TTL_MS + 1000)
+
+    // All five are there again for a spend of four.
+    expect(await debit('next', 4)).toStrictEqual({ ok: true, balance: 1 })
+    expect(await pendingIds()).toStrictEqual(['next'])
+
+    advanceClock(PENDING_SPEND_TTL_MS + 1000)
+    expect(await sweep()).toStrictEqual({ pruned: 1, done: true })
+    expect(await meter()).toMatchObject({ balance: 5, consumedUnits: 0 })
+    // Given back once: another pass finds nothing.
+    expect(await sweep()).toStrictEqual({ pruned: 0, done: true })
+    expect(await meter()).toMatchObject({ balance: 5 })
+  })
+
+  test('charges a run that settles after all once, however often it settles', async () => {
+    await seed(5)
+    await debit('late', 3)
+    advanceClock(PENDING_SPEND_TTL_MS + 1000)
+    await sweep()
+    expect(await meter()).toMatchObject({ balance: 5 })
+
+    expect(await settle('late', 2)).toStrictEqual({ settled: true, released: 0, balance: 3, balanceBefore: 5 })
+    expect(await settle('late', 2)).toMatchObject({ settled: false })
+    expect(await meter()).toMatchObject({ balance: 3, consumedUnits: 2 })
+    expect(await usage()).toStrictEqual([{ externalId: 'late', amount: 2 }])
+    await sweep()
+    expect(await meter()).toMatchObject({ balance: 3 })
+  })
+
+  test('charges a late settle past a balance spent meanwhile, the shortfall as its overage', async () => {
+    await seed(5)
+    await debit('late', 3)
+    advanceClock(PENDING_SPEND_TTL_MS + 1000)
+    await debit('other', 4)
+
+    expect(await settle('late', 3)).toMatchObject({ settled: true, balance: -2, balanceBefore: 1 })
+    expect(await usage()).toStrictEqual([{ externalId: 'late', amount: 3, overage: 2 }])
+  })
+
+  test('comes to the same balance when its settle and the sweep land at the same moment', async () => {
+    for (const first of ['settle', 'sweep']) {
+      const id = `race-${first}`
+      await seed(5)
+      await debit(id, 3)
+      advanceClock(PENDING_SPEND_TTL_MS + 1000)
+      const both = [() => settle(id, 2), sweep]
+      if (first === 'sweep') both.reverse()
+      await Promise.all(both.map(run => run()))
+      expect(await meter(), first).toMatchObject({ balance: 3, consumedUnits: 2 })
+      expect(await pendingIds(), first).toStrictEqual([])
+    }
+  })
+
+  test('takes nothing twice when a run that died after its settle is tried again', async () => {
+    await seed(5)
+    await debit('job', 3)
+    await settle('job', 3)
+    // The step runs again from its start: reserve, then settle.
+    expect(await debit('job', 3)).toStrictEqual({ ok: true, balance: 2 })
+    expect(await settle('job', 3)).toMatchObject({ settled: false })
+    expect(await meter()).toMatchObject({ balance: 2, consumedUnits: 3 })
+    expect(await pendingIds()).toStrictEqual([])
+  })
+
+  test('stays held while its run goes on: a job that starts renews a hold near its end', async () => {
+    const DAY = 24 * 60 * 60 * 1000
+    const hold = (externalId: string) => t.mutation(api.billing.debit, { userId: USER, meterId: METER, amount: 3, externalId, hold: 7 * DAY })
+    await seed(5)
+    await hold('job')
+    advanceClock(7 * DAY - 60_000)
+    expect(await hold('job')).toStrictEqual({ ok: true, balance: 2 })
+    advanceClock(DAY)
+    await sweep()
+    expect(await pendingIds()).toStrictEqual(['job'])
+    expect(await meter()).toMatchObject({ balance: 2 })
+  })
+
+  test('brings nothing back for an entity whose data was erased', async () => {
+    await seed(5)
+    await debit('gone', 3)
+    await t.mutation(api.billing.deleteByUser, { userId: USER })
+    expect(await settle('gone', 3)).toMatchObject({ settled: false })
+    expect(await usage()).toStrictEqual([])
   })
 })

@@ -101,6 +101,12 @@ export const PACKAGE_MIGRATIONS = [
     since: '0.7.0',
     does: 'hands back the credits a 0.6 job held while its owed charge was tried again, uncharged, and removes the owed charge, which 0.7 no longer tries',
   },
+  {
+    name: 'creditHolds',
+    table: 'billingEntitlements',
+    since: '0.7.0',
+    does: 'hands back the credits an AI run held when it died before it settled, and dates the holds still running so the hourly maintenance hands back any other',
+  },
   // 0.7.0: the plan quotas count in the backend component; storage's quota
   // keys move into the same table.
   {

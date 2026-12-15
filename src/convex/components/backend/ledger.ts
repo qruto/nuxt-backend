@@ -1,7 +1,6 @@
 import { type ObjectType, v } from 'convex/values'
 import type { Doc } from './_generated/dataModel.js'
 import { type MutationCtx, mutation, query, type QueryCtx } from './_generated/server.js'
-import { activePendings } from './billing.js'
 import { retierOwner } from './jobs.js'
 import { vBillingProvider, vEntitlementBenefit } from './schema.js'
 
@@ -310,7 +309,7 @@ export async function revoke(ctx: MutationCtx, grant: Doc<'billingCreditGrants'>
   const row = await ctx.db.query('billingEntitlements').withIndex('userId', q => q.eq('userId', grant.userId)).unique()
   const index = row ? row.meters.findIndex(meter => meter.meterId === grant.meterId) : -1
   const meter = index === -1 ? undefined : row!.meters[index]!
-  const held = activePendings(row?.pendingSpends, Date.now()).filter(entry => entry.meterId === grant.meterId).reduce((sum, entry) => sum + entry.amount, 0)
+  const held = (row?.pendingSpends ?? []).filter(entry => entry.meterId === grant.meterId).reduce((sum, entry) => sum + entry.amount, 0)
   // Of what open reservations hold, only as much as this grant still has unspent: settled spends since it landed came out of it first.
   const settledSince = Math.max(0, (meter?.consumedUnits ?? 0) - held - grant.consumedAtGrant)
   const heldOfIt = Math.min(held, Math.max(0, grant.amount - settledSince))

@@ -1,8 +1,8 @@
 import type { Auth, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { GenericId } from 'convex/values'
 import { validate } from 'convex-helpers/validators'
-import type { Reservation } from '../billing/types/records.js'
-import { BILLING_ACCESS } from '../billing/context.js'
+import type { Reservation, SettleOutcome } from '../billing/types/records.js'
+import { BILLING_ACCESS, BILLING_SETTLE } from '../billing/context.js'
 import { requireCreditAmount } from '../billing/credits.js'
 import type { Ai, AiModel, CreditsBalanceEvent, MeteredModel, MeteredUsage, RunCtx } from './config.js'
 import type { AiContext } from './context.js'
@@ -64,6 +64,11 @@ function limitRefusal(limit: string, retryAfter: number | undefined, detail: str
  * hooks once a settle lands.
  */
 export function createMetering({ config, billing, rateLimiter, cache, refuseAi, streamTimeout, requests, moderation, recordCost, routing, fn }: AiContext) {
+  /** The billing instance's settle, with what it did to the balance: nothing to tell from one the package did not make. */
+  const settle = BILLING_SETTLE.get(billing) ?? (async (...args: Parameters<typeof billing.settleSpend>): Promise<SettleOutcome | undefined> => {
+    await billing.settleSpend(...args)
+    return undefined
+  })
   /**
    * Check a metered definition where it is made, so a bad model id or rate
    * fails the push rather than a call.
@@ -289,15 +294,10 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
   }
 
   /**
-   * Ingest the provider event and close the reservation at the amount actually
-   * spent, handing back whatever the estimate over-reserved.
-   *
-   * The ingest runs with `reserved: false` so the billing layer does not close
-   * the reservation itself: the cache side is one atomic `finalize` — drop the
-   * entry, re-credit the remainder, report the balance and the auto-release
-   * job to cancel. An ingest that fails releases the whole reservation, as
-   * before: a provider event that never landed must not consume credits. A
-   * final amount of zero ingests nothing and hands the whole reservation back.
+   * Close a run's spend at the amount it used: the rest of the estimate goes
+   * back, and the usage is recorded, in one transaction. A settle that fails
+   * charges nothing and releases the whole reservation. One that comes after
+   * the hold lapsed (a stream past its abandon timer) is charged then.
    */
   const closeSpend = async (
     ctx: ActionRunCtx,
@@ -306,64 +306,28 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     options: { finalAmount?: number, metadata?: Record<string, string | number | boolean> } = {},
   ): Promise<void> => {
     const final = settledAmount(reservation.value, options.finalAmount)
+    let outcome: SettleOutcome | undefined
     try {
-      // The reservation travels as reserved; the amount spent goes as
-      // `finalAmount`, which the billing layer checks against it.
-      await billing.settleSpend(ctx, { ...reservation, reserved: false }, {
-        finalAmount: final,
-        // Member attribution: the acting user rides on every event, so
-        // provider-side usage can be grouped per member of a workspace.
-        metadata: { ...options.metadata, userId: usage.userId },
-      })
+      // Member attribution: the acting user rides on every event, so
+      // provider-side usage can be grouped per member of a workspace.
+      outcome = await settle(ctx, reservation, { finalAmount: final, metadata: { ...options.metadata, userId: usage.userId } })
     }
     catch (error) {
       await releaseMetered(ctx, reservation)
       throw error
     }
-    // Before the `reserved` check: an overage spend reserves nothing, but the budget counted it.
     await giveBackBudget(ctx, reservation.entityId, reservation.value - final)
-    if (!reservation.reserved) return
-    // Past this line the provider has the event and will invoice it: the spend
-    // is charged whatever happens next. So the cache bookkeeping below must
-    // never throw past the ingest — a caller that caught it would "release" a
-    // spend the provider has already taken, handing back credits for free.
-    // Failing here instead leaves the reservation to expire on its TTL, which
-    // costs the entity nothing it did not spend and self-heals on the next
-    // sync — the safe direction to be wrong in.
+    if (!outcome?.settled) return
+    // The spend is charged whatever happens next, so nothing below may throw:
+    // a caller that caught it would release what was spent.
     try {
-      const outcome = await ctx.runMutation(cache.finalize, {
-        userId: reservation.entityId,
-        externalId: reservation.externalId,
-        finalAmount: final,
-      })
       // The stream's abandon timer has nothing left to release.
-      if (outcome.releaseJobId) {
-        await ctx.scheduler.cancel(outcome.releaseJobId as GenericId<'_scheduled_functions'>)
-      }
-      if (outcome.settled) await fireBalanceHooks(ctx, usage, reservation, outcome)
-      else await debitLapsed(ctx, reservation, final)
+      if (outcome.releaseJobId) await ctx.scheduler.cancel(outcome.releaseJobId as GenericId<'_scheduled_functions'>)
+      await fireBalanceHooks(ctx, usage, reservation, outcome)
     }
     catch (error) {
-      logBackend(
-        'error',
-        'ai.reservation_close_failed',
-        'The spend was recorded but its reservation could not be closed: everything held for it stays spent, what the run did not use included.',
-        error,
-      )
+      logBackend('error', 'ai.balance_hook_failed', 'A spend settled, but its low-balance events could not be recorded.', error)
     }
-  }
-
-  /**
-   * Take a spend the provider has from the cached balance again, when its
-   * reservation was gone by the time the event landed: a stream that ran
-   * past its abandon timer had it released and re-credited, and the cache
-   * is the only spend guard. Overage is allowed: the credits are spent.
-   */
-  const debitLapsed = async (ctx: ActionRunCtx, reservation: Reservation, amount: number): Promise<void> => {
-    if (!reservation.meterId || amount === 0) return
-    const keys = { userId: reservation.entityId, externalId: reservation.externalId }
-    const taken = await ctx.runMutation(cache.debit, { ...keys, meterId: reservation.meterId, amount, allowOverage: true })
-    if (taken.ok) await ctx.runMutation(cache.settle, { ...keys, finalAmount: amount })
   }
 
   /**
@@ -381,7 +345,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     catch (error) {
       // The timer is a safety net, never a precondition: the work must not
       // fail because it could not be armed.
-      logBackend('warn', 'ai.stream_release_unscheduled', 'Could not schedule the reservation release: a stream that never finishes keeps the credits held for it.', error)
+      logBackend('warn', 'ai.stream_release_unscheduled', 'Could not schedule the reservation release: the credits of a stream that never finishes come back once its hold lapses.', error)
     }
   }
 

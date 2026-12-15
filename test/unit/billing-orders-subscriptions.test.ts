@@ -28,7 +28,7 @@ const components = {
     referrals: { offerFor: 'ref:referrals.offerFor', orderPaid: 'ref:referrals.orderPaid', orderRefunded: 'ref:referrals.orderRefunded' },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'getBenefitMetadata', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, `ref:${name}`])),
     gifts: Object.fromEntries(['create', 'activePass', 'get'].map(name => [name, `ref:gifts.${name}`])),
-    records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundRefused', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
+    records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'askRefund', 'refundNotMade', 'effectRecords', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
     subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),
     ledger: { setPlanState: 'ref:ledger.setPlanState' },
     consents: { latest: 'ref:consents.latest' },
@@ -638,6 +638,7 @@ describe('refunds', () => {
 
   beforeEach(() => {
     records.answers['records.orderOf'] = order
+    records.answers['records.askRefund'] = { state: 'asked' }
   })
 
   it('refunds the whole refundable amount by default', async () => {
@@ -670,6 +671,7 @@ describe('refunds', () => {
   it('refuses an order with nothing left to refund', async () => {
     const billing = make()
     records.answers['records.orderOf'] = { ...order, refundedAmount: 2400 }
+    records.answers['records.askRefund'] = { state: 'nothing_left' }
 
     await expect(billing.refundOrder(adminCtx() as never, { orderId: 'order_1', reason: 'other' }))
       .rejects.toThrow(/nothing left to refund/)

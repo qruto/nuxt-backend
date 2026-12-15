@@ -79,9 +79,8 @@ export const vEntitlementMeter = v.object({
  * final amount came in under the estimate), `release` re-credits on failure.
  * `upsert` subtracts still-active reservations from freshly synced provider
  * state so a webhook refresh can't resurrect balance that is being spent.
- * Entries outlive their usefulness after `PENDING_SPEND_TTL_MS`
- * (crashed flows) and are pruned on every touch — the cache stays a cache,
- * never a ledger.
+ * One nobody closes (a run that crashed) lapses, its credits back on the
+ * balance: when the balance is next touched, or at the hourly sweep.
  */
 export const vPendingSpend = v.object({
   meterId: v.string(),
@@ -102,10 +101,9 @@ export const vPendingSpend = v.object({
   until: v.optional(v.number()),
   /**
    * The scheduled auto-release that hands this reservation back if its flow
-   * never settles (an abandoned stream). Recorded by `attachReleaseJob` so
-   * `settle` can hand the id back to the app and cancel the job — the TTL
-   * prune above only stops a stale entry from holding provider truth down; it
-   * never re-credits, so a reservation nobody settles needs its own release.
+   * never settles (an abandoned stream), sooner than it would lapse.
+   * Recorded by `attachReleaseJob`, so `finalize` can hand the id back to
+   * the app and cancel the job.
    */
   releaseJobId: v.optional(v.string()),
 })
@@ -364,12 +362,15 @@ export const billingTables = {
     // In-flight spend reservations; see vPendingSpend. Optional so existing
     // rows validate.
     pendingSpends: v.optional(v.array(vPendingSpend)),
+    /** When the first of `pendingSpends` lapses, epoch ms: what the hourly sweep reads. Absent without one. */
+    holdsLapseAt: v.optional(v.number()),
     // Credits added ahead of the provider; see vPendingCredit.
     pendingCredits: v.optional(v.array(vPendingCredit)),
     updatedAt: v.number(),
   })
     .index('userId', ['userId'])
-    .index('customerId', ['customerId']),
+    .index('customerId', ['customerId'])
+    .index('holdsLapseAt', ['holdsLapseAt']),
   // Welcome credits given, one row per person: the hash of the owner's
   // address (tags and dots taken out, as the reverse trial keys it, never the
   // address) and the billing entity that got them. A second workspace of the
@@ -523,6 +524,7 @@ export const billingTables = {
     .index('userId_meterId_at', ['userId', 'meterId', 'at'])
     .index('meterId_at', ['meterId', 'at'])
     .index('externalId', ['externalId'])
+    .index('userId_externalId', ['userId', 'externalId'])
     .index('mirror_at', ['mirror', 'at']),
   // What the provider's subscription carries and the synced subscriptions
   // table does not: the plan change scheduled for the next period and when a
@@ -696,7 +698,7 @@ export const billingTables = {
     // Whether `order.paid` and the grant went out for it: `false` for an
     // order recorded as history (a resync, a provider's "order updated").
     announced: v.boolean(),
-    /** How many refunds asked through the app the provider refused: the next asks under a new idempotency key, as a refused key answers its refusal again. */
+    /** How many refunds asked through the app made none, refused or never heard of: the next asks under a new idempotency key, as Stripe answers the old one the same again. */
     refundsRefused: v.optional(v.number()),
     /** The order's invoice PDF as the app's file storage keeps it (Dodo, `invoices: 'pdf'`): read from the provider once, deleted with the account. */
     invoiceFile: v.optional(v.string()),

@@ -7,6 +7,8 @@ import { v } from 'convex/values'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setupAi, type AiComponents } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { BILLING_SETTLE } from '../../src/convex/billing/context'
+import type { SettleOutcome } from '#hub/billing-records'
 import type { Reservation } from 'nuxt-backend/billing'
 import { convexGatewayPossible, failedRun, modelRefusal, modelStatusOf, refusalRouting, reportedUsd, routeModel, routingOf, type ModelCall } from '../../src/convex/ai/models'
 import { embeddingReachable } from '../../src/convex/ai/embeddings'
@@ -105,12 +107,18 @@ const components = {
 
 function makeBilling(value = 50): Billing {
   const reservation: Reservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value }
-  return {
+  const billing = {
     requireEntity: vi.fn(async () => ({ kind: 'workspace', id: 'org_1', email: 'a@b.co' })),
     reserveCredits: vi.fn(async () => reservation),
     settleSpend: vi.fn(async () => {}),
     releaseSpend: vi.fn(async () => {}),
   } as unknown as Billing
+  // What the component's settle answers, as the package's own billing hands it to the AI kit.
+  BILLING_SETTLE.set(billing, async (ctx, reservation, options) => {
+    await billing.settleSpend(ctx, reservation, options)
+    return await (ctx as unknown as { runMutation: (ref: unknown, args: unknown) => Promise<SettleOutcome> }).runMutation('ref:billing.finalize', { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: options?.finalAmount })
+  })
+  return billing
 }
 
 const signedIn = () => ({

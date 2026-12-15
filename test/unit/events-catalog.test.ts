@@ -38,6 +38,7 @@ const WRITE_POINTS = [
   'src/convex/ai/reports/index.ts',
   'src/convex/billing/events.ts',
   'src/convex/billing/pipeline/effects.ts',
+  'src/convex/billing/refunds.ts',
   'src/convex/billing/ledger-events.ts',
   'src/convex/billing/ledger-gifts.ts',
   'src/convex/billing/ledger-history.ts',

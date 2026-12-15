@@ -298,6 +298,11 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       })
       return readAs<Refund>('refund', readDodoRefund(refund))
     },
+    // A payment carries its refunds.
+    listRefunds: async (orderId) => {
+      const { refunds } = await getPayment('refund list', orderId)
+      return (Array.isArray(refunds) ? refunds : []).map(refund => readAs<Refund>('refund list', readDodoRefund(refund)))
+    },
     // One id, two lists: a refund's, and when Dodo has no such refund, a dispute's.
     getRefund: async (refundId) => {
       try {

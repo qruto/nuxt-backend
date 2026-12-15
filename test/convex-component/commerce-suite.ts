@@ -1840,11 +1840,11 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
         expect(await refusal(refundOrder())).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'refund_refused' } })
         expect((await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId: 'refund:pi_pack_1:500:0:0' })).refund).toBeNull()
-        // Once the balance is topped up, the retry is a new request; a second click before its delivery is that request again.
+        // Once the balance is topped up, the retry is a new request; a second click before its delivery is refused.
         delete api.objects.refundAnswer
         await refundOrder()
-        await refundOrder()
-        expect(api.calls.filter(call => call.path === 'refunds').map(call => call.key)).toEqual(['refund:pi_pack_1:500:0:0', 'refund:pi_pack_1:500:0:1', 'refund:pi_pack_1:500:0:1'])
+        expect(await refusal(refundOrder())).toMatchObject({ code: 'not_ready', data: { reason: 'refund_pending' } })
+        expect(api.calls.filter(call => call.path === 'refunds').map(call => call.key)).toEqual(['refund:pi_pack_1:500:0:0', 'refund:pi_pack_1:500:0:1'])
         const refund = events.refund('pi_pack_1', 'refund_bank')
         await deliver(refund)
         expect(await credits(ada)).toBe(30)
@@ -1977,6 +1977,123 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(refund?.requestedBy).toBe(requestedBy)
       }
       expect((await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId: 'refund:pi_pack_1:500:0:0' })).refund).toBeNull()
+    })
+
+    describe('one refund of an order at a time', () => {
+      const asks = () => api.calls.filter(call => call.path === 'refunds' && call.method === 'POST').length
+      const waits = { code: 'not_ready', data: { reason: 'refund_pending', until: expect.any(Number) } }
+      /** A paid pack, and what asks for its refund: an administrator signed in now, as the step-up wants one. */
+      const paidPack = async () => {
+        const ada = await freeAda()
+        await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
+        let admins = 0
+        const refund = async (amount?: number) => {
+          const admin = await asUser(t, { email: `admin${++admins}@example.com`, role: 'admin' })
+          return { admin, answer: admin.action(fn<'action'>('backend:refundOrder'), { orderId: 'pi_pack_1', reason: 'customer_request', ...(amount === undefined ? {} : { amount }) }) as Promise<{ id: string, amount: number }> }
+        }
+        const order = async () => ((await ada.action(fn<'action'>('backend:listOrders'), {}) as { items: Array<{ status: string, refundedAmount: number }> }).items)[0]
+        return { ada, refund, order }
+      }
+
+      test('lets one of two asks at once through, until its delivery', async () => {
+        const { refund, order } = await paidPack()
+        const before = Date.now()
+        const [first, second] = [await refund(), await refund()]
+        const outcomes = await Promise.all([refusal(first.answer), refusal(second.answer)])
+        expect(outcomes.filter(outcome => outcome === null)).toHaveLength(1)
+        const refused = outcomes.find(outcome => outcome !== null)!
+        expect(refused).toMatchObject(waits)
+        expect((refused.data as { until: number }).until).toBeGreaterThanOrEqual(before + 15 * 60_000)
+        expect(refused.message).toMatch(/on its way.+Try again after \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/)
+        expect(asks()).toBe(1)
+        await deliver(events.refund('pi_pack_1', 'refund_1'))
+        expect(await order()).toMatchObject({ status: 'refunded', refundedAmount: 500 })
+        // Delivered: nothing waits, and nothing is left.
+        expect(await refusal((await refund()).answer)).toMatchObject({ code: 'invalid_input', data: { field: 'amount' } })
+        expect(asks()).toBe(1)
+      })
+
+      test('asks again at once after the provider refused, or took the refund and failed it', async () => {
+        const { refund } = await paidPack()
+        api.objects.refundAnswer = { code: 'INSUFFICIENT_WALLET_FUNDS' }
+        expect(await refusal((await refund()).answer)).toMatchObject({ code: 'unavailable' })
+        api.objects.refundAnswer = { status: 'failed' }
+        await (await refund()).answer
+        delete api.objects.refundAnswer
+        expect(await refusal((await refund()).answer)).toBeNull()
+        expect(asks()).toBe(3)
+      })
+
+      test('waits 15 minutes for an ask whose outcome nobody knows, then asks again', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+        try {
+          const { refund } = await paidPack()
+          api.objects.refundAnswer = { lost: 'never' }
+          expect(await refusal((await refund()).answer)).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
+          delete api.objects.refundAnswer
+          vi.setSystemTime(Date.now() + 14 * 60_000)
+          expect(await refusal((await refund()).answer)).toMatchObject(waits)
+          expect(asks()).toBe(1)
+          vi.setSystemTime(Date.now() + 61_000)
+          expect(await refusal((await refund()).answer)).toBeNull()
+          expect(asks()).toBe(2)
+          // A request of its own: Stripe would answer the first one's key with its 503 again for a day.
+          const [first, second] = api.calls.filter(call => call.path === 'refunds' && call.method === 'POST').map(call => call.key)
+          if (first) expect(second).not.toBe(first)
+          // The new ask waits in its turn.
+          expect(await refusal((await refund()).answer)).toMatchObject(waits)
+        }
+        finally {
+          vi.useRealTimers()
+        }
+      })
+
+      if (fixture.name !== 'creem') {
+        test('records a refund that went through unanswered in place of asking again', async () => {
+          vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
+          try {
+            const { refund, order } = await paidPack()
+            api.objects.refundAnswer = { lost: 'made' }
+            const first = await refund()
+            expect(await refusal(first.answer)).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
+            delete api.objects.refundAnswer
+            vi.setSystemTime(Date.now() + 16 * 60_000)
+            const made = await (await refund()).answer
+            expect(made).toMatchObject({ amount: 500, status: 'pending' })
+            expect(asks()).toBe(1)
+            const { refund: kept } = await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId: made.id })
+            expect(kept).toMatchObject({ orderId: 'pi_pack_1', requestedBy: first.admin.userId })
+            // Pending at the provider, it leaves nothing to refund, for as long as it is.
+            vi.setSystemTime(Date.now() + 60 * 60_000)
+            const again = await refusal((await refund()).answer)
+            expect(again).toMatchObject({ code: 'not_ready', data: { reason: 'refund_pending' } })
+            expect(again!.data).not.toHaveProperty('until')
+            expect(asks()).toBe(1)
+            // Its delivery, however late, counts it once.
+            await deliver(events.refund('pi_pack_1', made.id))
+            expect(await order()).toMatchObject({ status: 'refunded', refundedAmount: 500 })
+          }
+          finally {
+            vi.useRealTimers()
+          }
+        })
+
+        test('refunds an order in two parts, the second once the first is delivered', async () => {
+          const { refund, order } = await paidPack()
+          const part = (refundId: string, amount: number) => {
+            const event = events.refund('pi_pack_1', refundId)
+            return { ...event, object: { ...event.object, amount } }
+          }
+          await (await refund(200)).answer
+          expect(await refusal((await refund(300)).answer)).toMatchObject(waits)
+          await deliver(part('refund_1', 200))
+          expect(await order()).toMatchObject({ status: 'partially_refunded', refundedAmount: 200 })
+          expect(await refusal((await refund(300)).answer)).toBeNull()
+          await deliver(part('refund_2', 300))
+          expect(await order()).toMatchObject({ status: 'refunded', refundedAmount: 500 })
+          expect(asks()).toBe(2)
+        })
+      }
     })
 
     test('refuses a delivery the provider did not sign, and leaves one for no known entity alone', async () => {

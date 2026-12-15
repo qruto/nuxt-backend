@@ -4,7 +4,6 @@ import type { PersistentTextStreaming } from '@convex-dev/persistent-text-stream
 import type { RateLimitConfig } from '@convex-dev/rate-limiter'
 import type { LanguageModel } from 'ai'
 import type { BillingDomain } from '../billing/types/surface.js'
-import type { BillingComponents } from '../billing/types/setup.js'
 import type { EventTrail } from '../events/index.js'
 import type { Chat, ChatOptions } from './chat.js'
 import type { Knowledge, KnowledgeOptions } from './knowledge.js'
@@ -79,17 +78,8 @@ export interface AiComponents {
       markSettled: FunctionReference<'mutation', 'internal', { streamId: string }, null>
       markReleased: FunctionReference<'mutation', 'internal', { streamId: string }, null>
     }
-    /**
-     * The entitlement cache's reservation protocol. The AI domain closes its own
-     * spends here rather than through `settleSpend`: only `finalize` can drop
-     * a reservation *and* hand back the unspent remainder atomically, and it
-     * reports the balance the low-balance hooks read.
-     */
+    /** The release of a stream nobody finishes: a timer the settle cancels. */
     billing: {
-      finalize: BillingComponents['backend']['billing']['finalize']
-      /** Take a spend the provider has from the balance again, once its reservation lapsed. */
-      debit: BillingComponents['backend']['billing']['debit']
-      settle: BillingComponents['backend']['billing']['settle']
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string }, null>
       attachReleaseJob: FunctionReference<'mutation', 'internal', {
         userId: string

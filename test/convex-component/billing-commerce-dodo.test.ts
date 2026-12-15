@@ -115,18 +115,23 @@ commerceSuite({
       // The session as a return reads it: paid once a test holds `objects.checkout`.
       if (call.path === 'checkouts/cks_1') return json(state.objects.checkout ?? { session_id: 'cks_1', payment_status: null, payment_id: null })
       if (/^customers\/[^/]+\/customer-portal\/session$/.test(call.path)) return json({ link: 'https://test.customer.dodopayments.com/portal/1' })
-      // A test holds `objects.refundAnswer`: `{ code }` for a refusal Dodo answers with, `{ status: 'failed' }` for a refund that fails at once.
+      // A test holds `objects.refundAnswer`: `{ code }` for a refusal Dodo answers with, `{ status: 'failed' }` for a refund that fails at once, `{ lost: 'made' | 'never' }` for a 503, the refund made or not.
       if (call.path === 'refunds') {
-        const answer = state.objects.refundAnswer as { code?: string, status?: string } | undefined
+        const answer = state.objects.refundAnswer as { code?: string, status?: string, lost?: 'made' | 'never' } | undefined
         if (answer?.code) return new Response(JSON.stringify({ code: answer.code, message: 'refused' }), { status: 400, headers: { 'content-type': 'application/json' } })
-        return json({ refund_id: `rfd_${state.calls.filter(each => each.path === 'refunds').length}`, payment_id: call.body.payment_id, amount: 1200, currency: 'USD', status: answer?.status ?? 'pending', created_at: iso(Date.now()) })
+        if (answer?.lost === 'never') return new Response('{}', { status: 503 })
+        const payment = state.objects[String(call.body.payment_id)]
+        const refund = { refund_id: `rfd_${state.calls.filter(each => each.path === 'refunds').length}`, payment_id: call.body.payment_id, amount: Number(payment?.total_amount ?? 1200), currency: 'USD', status: answer?.status ?? 'pending', created_at: iso(Date.now()) }
+        if (!answer?.lost) return json(refund)
+        payment!.refunds = [refund]
+        return new Response('{}', { status: 503 })
       }
       const [, kind, objectId, lines] = /^(payments|refunds|disputes)\/([^/]+)(\/line-items)?$/.exec(call.path) ?? []
       if (kind && call.method === 'GET') {
         const held = state.objects[objectId!]
         const idKey = { payments: 'payment_id', refunds: 'refund_id', disputes: 'dispute_id' }[kind]!
         if (!held || !(idKey in held)) return undefined
-        return lines ? json({ currency: 'USD', items: [{ items_id: LINES.get(objectId!) ?? null, amount: held.total_amount }] }) : json(held)
+        return lines ? json({ currency: 'USD', items: [{ items_id: LINES.get(objectId!) ?? (held.product_cart as Array<{ product_id: string }> | null | undefined)?.[0]?.product_id ?? null, amount: held.total_amount }] }) : json(held)
       }
       // `billing resync`'s reads: the customer found by its address and the entity in its metadata, then its subscriptions.
       const holding = Object.values(state.subscriptions)

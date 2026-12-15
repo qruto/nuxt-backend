@@ -2680,6 +2680,8 @@
       "not_ready_not_synced": "Rien à afficher pour l’instant : aucun crédit n’a encore atteint ce compte. Ouvrez la facturation pour actualiser, ou achetez un pack de crédits.",
       "not_ready_no_budget": "L’IA est désactivée sur cette démo pour le moment.",
       "not_ready_sandbox": "Cette application est une démo : cette fonctionnalité est donc désactivée ici.",
+      "not_ready_refund_pending": "Un remboursement de cette commande est déjà en cours, donc cette demande n’a rien remboursé. Réessayez plus tard.",
+      "not_ready_refund_pending_until": "Un remboursement de cette commande est déjà en cours, donc cette demande n’a rien remboursé. Réessayez après le {date}.",
       "not_ready_environment": "Cette fonctionnalité est désactivée sur ce déploiement.",
       "unavailable": "Cette fonctionnalité n’est pas disponible pour le moment. Réessayez dans un instant.",
       "unavailable_not_configured": "Cette fonctionnalité n’est pas encore configurée sur cette application.",

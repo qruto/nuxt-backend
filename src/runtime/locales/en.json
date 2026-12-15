@@ -2682,6 +2682,8 @@
       "not_ready_not_synced": "Nothing to show yet — no credits have reached this account. Open billing to refresh, or get a credit pack.",
       "not_ready_no_budget": "AI is turned off in this demo for now.",
       "not_ready_sandbox": "This app is a demo, so this is turned off here.",
+      "not_ready_refund_pending": "A refund of this order is on its way, so this request refunded nothing. Try again later.",
+      "not_ready_refund_pending_until": "A refund of this order is on its way, so this request refunded nothing. Try again after {date}.",
       "not_ready_environment": "This is turned off on this deployment.",
       "unavailable": "This isn't available right now. Try again shortly.",
       "unavailable_not_configured": "This isn't set up on this app yet.",

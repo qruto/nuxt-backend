@@ -212,22 +212,18 @@ describe('spendCredits', () => {
     ).rejects.toThrow(/Insufficient credits — balance 1, need 5/)
     // Nothing was reserved, so nothing to release, and no spend recorded.
     expect(called(ctx.runMutation, 'billing.release')).toEqual([])
-    expect(called(ctx.runMutation, 'records.recordUsage')).toEqual([])
+    expect(called(ctx.runMutation, 'billing.finalize')).toEqual([])
     expect(polar).toEqual([])
   })
 
-  it('reserves, settles, then records the spend in the ledger\'s usage, with no provider request on the way', async () => {
+  it('reserves, then settles and records the spend in one call, with no provider request on the way', async () => {
     const ctx = makeCtx({ debit: { ok: true, balance: 7 }, customer: 'cus_1' })
 
     await billing.spendCredits(ctx as never, { userId: 'u1', name: 'credits', meterId: 'm1', value: 1, externalId: 'spend-1' })
 
     expect(called(ctx.runMutation, 'billing.debit')).toEqual([{ userId: 'u1', meterId: 'm1', amount: 1, externalId: 'spend-1' }])
-    // Settling carries the final amount so the component can hand back an
-    // over-reserved remainder in the same transaction.
-    expect(called(ctx.runMutation, 'billing.finalize')).toEqual([{ userId: 'u1', externalId: 'spend-1', finalAmount: 1 }])
-    expect(called(ctx.runMutation, 'records.recordUsage')).toEqual([expect.objectContaining({ userId: 'u1', meterId: 'm1', name: 'credits', amount: 1, externalId: 'spend-1' })])
-    const order = calls(ctx.runMutation).map(([ref]) => ref)
-    expect(order.indexOf('billing.finalize')).toBeLessThan(order.indexOf('records.recordUsage'))
+    // One transaction closes the hold and writes the usage row, so a crash never leaves one without the other.
+    expect(called(ctx.runMutation, 'billing.finalize')).toEqual([{ userId: 'u1', externalId: 'spend-1', finalAmount: 1, spend: expect.objectContaining({ meterId: 'm1', name: 'credits', amount: 1 }) }])
     expect(called(ctx.runMutation, 'billing.release')).toEqual([])
     // The mirror reports it to Polar's meter later, from the outbox.
     expect(polar).toEqual([])
@@ -262,24 +258,22 @@ describe('spendCredits', () => {
 
     // The spend records the actual amount, and the reservation closes at it —
     // the estimate stays the ceiling.
-    expect(called(ctx.runMutation, 'billing.finalize')).toEqual([{ userId: 'u1', externalId: 'est-1', finalAmount: 4 }])
-    expect(called(ctx.runMutation, 'records.recordUsage')).toEqual([expect.objectContaining({ meterId: 'm_sum', amount: 4, externalId: 'est-1' })])
+    expect(called(ctx.runMutation, 'billing.finalize')).toEqual([{ userId: 'u1', externalId: 'est-1', finalAmount: 4, spend: expect.objectContaining({ meterId: 'm_sum', amount: 4 }) }])
   })
 
   it('settles above the estimate at the estimate: a second, unguarded debit never happens', async () => {
     const ctx = makeCtx()
     const reservation: Reservation = { entityId: 'u1', externalId: 'cap-1', reserved: true, meterId: 'm1', value: 3 }
     await billing.settleSpend(ctx as never, reservation, { name: 'credits', finalAmount: 9 })
-    expect(called(ctx.runMutation, 'billing.finalize')).toEqual([{ userId: 'u1', externalId: 'cap-1', finalAmount: 3 }])
+    expect(called(ctx.runMutation, 'billing.finalize')).toEqual([expect.objectContaining({ userId: 'u1', externalId: 'cap-1', finalAmount: 3 })])
     expect(called(ctx.runMutation, 'billing.debit')).toEqual([])
   })
 
   it('takes nothing again when the reservation was gone by the time it settled', async () => {
-    // Settled before, released, or lapsed: its debit already stands.
+    // Settled before: the component answers that nothing was left to charge.
     const ctx = makeCtx({ finalized: false })
     await billing.settleSpend(ctx as never, { entityId: 'u1', externalId: 'job-1', reserved: true, meterId: 'm1', value: 3 }, { name: 'credits' })
     expect(called(ctx.runMutation, 'billing.debit')).toEqual([])
-    expect(called(ctx.runMutation, 'billing.settle')).toEqual([])
   })
 
   it('releases a reservation, and nothing for a spend that reserved none', async () => {
@@ -310,7 +304,7 @@ describe('spendCredits', () => {
     await named.spendCredits(ctx as never, { userId: 'u1', meter: 'credits', value: 5 })
 
     expect(called(ctx.runMutation, 'billing.debit')).toEqual([expect.objectContaining({ meterId: 'm_sum', amount: 5 })])
-    expect(called(ctx.runMutation, 'records.recordUsage')).toEqual([expect.objectContaining({ name: 'credits', meterId: 'm_sum', amount: 5 })])
+    expect(called(ctx.runMutation, 'billing.finalize')).toEqual([expect.objectContaining({ spend: expect.objectContaining({ name: 'credits', meterId: 'm_sum', amount: 5 }) })])
   })
 
   it('rejects multi-credit spends on configured count meters and unknown meter names', async () => {
@@ -406,8 +400,7 @@ describe('credit amounts are finite and above zero', () => {
 
     await billing.settleSpend(ctx as never, reservation, { name: 'credits', finalAmount: 0 })
 
-    expect(called(ctx.runMutation, 'records.recordUsage')).toEqual([])
-    expect(calls(ctx.runMutation)).toEqual([['billing.settle', { userId: 'u1', externalId: 'free', finalAmount: 0 }]])
+    expect(calls(ctx.runMutation)).toEqual([['billing.finalize', { userId: 'u1', externalId: 'free', finalAmount: 0 }]])
   })
 
   it.each(invalid)('refundCredits refuses a %s value — a negative refund would be a charge', async (_label, value) => {

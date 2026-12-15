@@ -232,6 +232,26 @@ describe('the package migrations', () => {
     expect(jobs.map(({ chargeOwed, chargeAt, chargeMetadata }) => ({ chargeOwed, chargeAt, chargeMetadata }))).toEqual(jobs.map(() => ({ chargeOwed: undefined, chargeAt: undefined, chargeMetadata: undefined })))
   })
 
+  test('hand back the credits of a 0.6 run that died, and date the holds still running', async () => {
+    const now = Date.now()
+    const holding = (userId: string, pendingSpends: Array<{ externalId: string, at: number, until?: number }>) => ({
+      userId, activeProductIds: [], benefits: [], updatedAt: 0,
+      meters: [{ meterId: 'mtr_credits', consumedUnits: 10, creditedUnits: 100, balance: 90 }],
+      pendingSpends: pendingSpends.map(hold => ({ meterId: 'mtr_credits', amount: 5, ...hold })),
+    })
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingEntitlements', holding('w1', [{ externalId: 'crashed', at: now - DAY }, { externalId: 'running', at: now, until: now + DAY }]))
+      await ctx.db.insert('billingEntitlements', holding('w2', []))
+    })
+
+    await runAll()
+
+    const [first, second] = await t.run(ctx => ctx.db.query('billingEntitlements').collect())
+    expect(first).toMatchObject({ meters: [{ balance: 95, consumedUnits: 5 }], pendingSpends: [{ externalId: 'running' }], holdsLapseAt: now + DAY })
+    expect(second).toMatchObject({ meters: [{ balance: 90, consumedUnits: 10 }] })
+    expect(second!.holdsLapseAt).toBeUndefined()
+  })
+
   test('move the quota keys 0.6 registered for storage into the plan quotas\' table, keeping a newer registration of the same key', async () => {
     await t.run(async (ctx) => {
       await ctx.db.insert('quotaCounters', { key: 'files', source: 'files' })

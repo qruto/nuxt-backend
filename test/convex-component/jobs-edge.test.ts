@@ -54,7 +54,7 @@ const billing = {
     if (misbehave.settle === 'plain') throw new Error('The billing provider answered 503.')
     if (misbehave.settle === 'catalog') throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' })
     provider.charges.push(reservation.externalId)
-    await ctx.runMutation(backend.billing.settle, { userId: reservation.entityId, externalId: reservation.externalId })
+    await ctx.runMutation(backend.billing.finalize, { userId: reservation.entityId, externalId: reservation.externalId })
   },
   releaseSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string }) => {
     await ctx.runMutation(backend.billing.release, { userId: reservation.entityId, externalId: reservation.externalId })

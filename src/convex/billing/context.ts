@@ -9,7 +9,8 @@ import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilitie
 import type { BillingCapabilities } from './providers/provider.js'
 import { type BillingReads, createBillingReads } from './reads.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
-import type { CatalogIds, CreditMeterConfig, SpendCreditsOptions } from './types/records.js'
+import type { CatalogIds, CreditMeterConfig, SettleOutcome, SpendCreditsOptions } from './types/records.js'
+import type { BillingDomain } from './types/surface.js'
 import type { BillingAccessRule, BillingComponents, BillingEntity, BillingEntityCtx, SetupBillingConfig } from './types/setup.js'
 import { backendEnvironment, readEnv } from '../core/delivery.js'
 import { billingEnvironment } from '../core/environment.js'
@@ -23,6 +24,9 @@ const NOT_BILLING_MANAGER = 'Only the workspace\'s owner and admins manage its b
 
 /** Each billing instance's meter lookup: `jobs.define` refuses a count meter with it. */
 export const BILLING_METERS = new WeakMap<object, BillingContext['resolveMeter']>()
+
+/** Each billing instance's settle, with what it did to the balance: the AI kit's low-balance hooks read it. */
+export const BILLING_SETTLE = new WeakMap<object, (...args: Parameters<BillingDomain['settleSpend']>) => Promise<SettleOutcome | undefined>>()
 
 /** Each billing instance's `billTo`: a guest job claimed at sign-up moves to the account's billing entity with it. */
 export const BILLING_TO = new WeakMap<object, BillingContext['billTo']>()

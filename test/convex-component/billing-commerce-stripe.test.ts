@@ -165,11 +165,13 @@ commerceSuite({
         return list(invoice ? [{ object: 'invoice_payment', status: 'paid', invoice, payment: { type: 'payment_intent', payment_intent: intentOf(String(invoice.id)) } }] : [])
       }
       if (call.path === 'refunds' && call.method === 'POST') {
-        // A test holds `objects.refundAnswer`: `{ code }` for a refusal Stripe answers with, `{ status: 'failed' }` for a refund that fails at once.
-        const answer = state.objects.refundAnswer as { code?: string, status?: string } | undefined
+        // A test holds `objects.refundAnswer`: `{ code }` for a refusal Stripe answers with, `{ status: 'failed' }` for a refund that fails at once, `{ lost: 'made' | 'never' }` for a 503, the refund made or not.
+        const answer = state.objects.refundAnswer as { code?: string, status?: string, lost?: 'made' | 'never' } | undefined
         if (answer?.code) return new Response(JSON.stringify({ error: { type: 'invalid_request_error', code: STRIPE_CODES[answer.code] ?? answer.code, message: 'refused' } }), { status: 400, headers: { 'content-type': 'application/json' } })
-        const refund = { id: `re_${state.calls.filter(each => each.path === 'refunds' && each.method === 'POST').length}`, object: 'refund', payment_intent: call.body.payment_intent, amount: Number(call.body.amount ?? 1200), currency: 'usd', status: answer?.status ?? 'pending', reason: 'requested_by_customer', created: seconds(Date.now()) }
+        if (answer?.lost === 'never') return new Response('{}', { status: 503 })
+        const refund = { id: `re_${state.calls.filter(each => each.path === 'refunds' && each.method === 'POST').length}`, object: 'refund', payment_intent: call.body.payment_intent, amount: Number(call.body.amount ?? (String(call.body.payment_intent).startsWith('pi_of_') ? 1200 : 500)), currency: 'usd', status: answer?.status ?? 'pending', reason: 'requested_by_customer', created: seconds(Date.now()) }
         state.objects[refund.id] = refund
+        if (answer?.lost) return new Response('{}', { status: 503 })
         return json(refund)
       }
       if (call.path === 'refunds') return list(Object.values(state.objects).filter(object => object.object === 'refund' && object.payment_intent === query('payment_intent')))
