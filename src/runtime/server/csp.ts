@@ -1,6 +1,14 @@
+/** The rules nuxt-security resolved for one request: a copy of its own, which it writes the headers from. */
+interface RequestRules { headers?: { contentSecurityPolicy?: unknown } | false, ssg?: { hashScripts?: boolean } | false }
+
 /** The part of the Nitro app a policy plugin uses: nuxt-security's hook, which Nitro's own types do not name. */
 export interface SecurityNitroApp {
   hooks: { hook: (name: 'nuxt-security:routeRules', run: (rules: Record<string, unknown>) => void) => unknown }
+}
+
+/** The same app while it renders a page: Nuxt's hook, with the rules nuxt-security keeps on the request. */
+export interface RenderNitroApp {
+  hooks: { hook: (name: 'render:html', run: (html: unknown, context: { event: { context: { security?: { rules?: RequestRules } } } }) => void) => unknown }
 }
 
 /** The app-wide policy nuxt-security holds in its `/**` rule; `null` when the app turned it off or wrote none. */
@@ -73,11 +81,11 @@ export const BLOB_WORKER_SOURCE = 'blob:'
 /** Where the challenge's script and frame come from. */
 export const CHALLENGE_ORIGIN = 'https://challenges.cloudflare.com'
 
-/** The origin a DSN reports to, its public key left out; `null` for a value that is no URL. */
-export function dsnOrigin(dsn: string | undefined): string | null {
-  if (!dsn) return null
+/** A URL's origin, and nothing else of it (a DSN holds a public key); `null` for a value that is no URL. */
+export function urlOrigin(url: string | undefined): string | null {
+  if (!url) return null
   try {
-    return new URL(dsn).origin
+    return new URL(url).origin
   }
   catch {
     return null
@@ -116,6 +124,42 @@ export function allowPackageSources(policy: Record<string, unknown>, exceptions:
     allowOrigin(policy, SCRIPT, CHALLENGE_ORIGIN)
     allowOrigin(policy, FRAME, CHALLENGE_ORIGIN)
   }
-  const reports = exceptions.directReports ? dsnOrigin(input.dsn) : null
+  const reports = exceptions.directReports ? urlOrigin(input.dsn) : null
   if (reports) allowOrigin(policy, CONNECT, reports)
+}
+
+/** The directives that say which scripts a page may load. */
+const SCRIPT_DIRECTIVES = ['script-src', 'script-src-elem'] as const
+
+/** The source that trusts what a trusted script loads, and makes the browser ignore `'self'`, hosts and schemes. */
+const STRICT_DYNAMIC = '\'strict-dynamic\''
+
+/**
+ * A source that names no site: a bare scheme (`https:`), `*` and
+ * `'unsafe-inline'`. Beside `'strict-dynamic'` they are for browsers that
+ * don't know it; without it, they would let any site's script in.
+ */
+const OPEN_SOURCE = /^(?:[a-z][a-z\d+.-]*:|\*|'unsafe-inline')$/i
+
+/**
+ * The policy of a page rendered at build time. Such a page has no nonce: its
+ * policy lists the hashes of its scripts. Under `'strict-dynamic'`, Chrome
+ * trusts those scripts and refuses what they import, so the app never starts,
+ * or ends as Nuxt's error page. (A page that also preloads its entry file
+ * does start, but whether a page does is up to how the build splits the
+ * code.) Here its scripts come from the app's own files (`'self'`, and
+ * `assets`, the origin of `app.cdnURL`), the hashes and the hosts the policy
+ * names instead.
+ *
+ * Only a directive with `'strict-dynamic'` changes.
+ */
+export function prerenderedPolicy(policy: Record<string, unknown>, assets: string | null = null): Record<string, unknown> {
+  const next = { ...policy }
+  for (const directive of SCRIPT_DIRECTIVES) {
+    const sources = sourcesOf(policy[directive])
+    if (!sources?.includes(STRICT_DYNAMIC)) continue
+    next[directive] = sources.filter(source => source !== STRICT_DYNAMIC && !OPEN_SOURCE.test(source))
+    if (assets) allowOrigin(next, [directive], assets)
+  }
+  return next
 }

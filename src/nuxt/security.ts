@@ -13,7 +13,8 @@ import { setForDevelopment } from './development'
  * - a nonce on every script and style the server renders (`nonce: true`,
  *   nuxt-security's own default, said here so the policy below never runs
  *   without it), which the default `script-src` trusts with
- *   `'strict-dynamic'`;
+ *   `'strict-dynamic'`. A page rendered at build time has hashes in place of
+ *   a nonce, and no `'strict-dynamic'` (src/runtime/server/security-policy.ts);
  * - `worker-src 'self'` and `manifest-src 'self'`: the web push worker and
  *   the web app manifest the module serves are the app's own, so
  *   registering them never depends on how a browser reads the policy's
