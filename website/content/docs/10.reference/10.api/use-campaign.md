@@ -55,6 +55,6 @@ const { checkoutOptions } = useCampaign()
 const { checkout } = useBilling()
 </script>
 <template>
-  <button @click="checkout(productId, checkoutOptions)">Subscribe</button>
+  <button @click="checkout({ plan: 'pro' }, checkoutOptions)">Subscribe</button>
 </template>
 ```

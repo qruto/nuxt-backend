@@ -7,13 +7,13 @@ import { backendError } from '#hub/errors'
 import type { PricedPlan, Pricing, Subscription } from '#hub/billing-records'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
-import { PLAN_STATES, useBillingSection, type UseBillingSectionReturn } from '../../src/runtime/billing/composables/use-billing-section'
+import { PLAN_STATES, useWorkspaceBilling, type UseWorkspaceBillingReturn } from '../../src/runtime/billing/components/workspace-billing'
 import { finishingCheckout } from '../../src/runtime/billing/utils/checkout-return'
 
 // Where the provider's page opens: nowhere, here.
 vi.mock('../../src/runtime/core/utils/open-url', () => ({ openUrl: vi.fn() }))
 
-// useBillingSection over the backend mock, the way a billing settings page
+// useWorkspaceBilling over the backend mock, the way a billing settings page
 // of an app's own reads it: the state the plan is in, a failed read as a
 // failure rather than a plan, a finishing checkout as busy, what each state
 // offers in order, and the pause's months counted as the provider counts them.
@@ -49,11 +49,11 @@ function backendWith(current: Subscription | null = subscription(), canManage = 
   })
 }
 
-async function section(): Promise<UseBillingSectionReturn> {
-  let read!: UseBillingSectionReturn
+async function section(): Promise<UseWorkspaceBillingReturn> {
+  let read!: UseWorkspaceBillingReturn
   await mountSuspended(defineComponent({
     setup() {
-      read = useBillingSection()
+      read = useWorkspaceBilling()
       return () => h('div')
     },
   }))
@@ -61,7 +61,7 @@ async function section(): Promise<UseBillingSectionReturn> {
   return read
 }
 
-describe('useBillingSection: the plan\'s state', () => {
+describe('useWorkspaceBilling: the plan\'s state', () => {
   it('reads every state a running plan can be in, in the order they are tried, and what each offers', async () => {
     const cases: Array<[Partial<Subscription>, string, string[]]> = [
       [gifted(), 'gifted', ['keep-gifted']],
@@ -123,7 +123,7 @@ describe('useBillingSection: the plan\'s state', () => {
   })
 })
 
-describe('useBillingSection: what each offer waits for', () => {
+describe('useWorkspaceBilling: what each offer waits for', () => {
   it('offers no pause with one scheduled already, on a plan set to end, past due or in its trial', async () => {
     for (const fields of [{ resumesAt: Date.parse('2099-06-01T00:00:00.000Z') }, { cancelAtPeriodEnd: true }, { status: 'past_due' }, { status: 'trialing', trialEnd: Date.parse(PERIOD_END) }] satisfies Array<Partial<Subscription>>) {
       backendWith(subscription(fields))
@@ -166,7 +166,7 @@ describe('useBillingSection: what each offer waits for', () => {
   })
 })
 
-describe('useBillingSection: the pause and a gifted plan', () => {
+describe('useWorkspaceBilling: the pause and a gifted plan', () => {
   it('resumes a pause on the same day of the month, or its last when the month is shorter', async () => {
     backendWith(subscription({ currentPeriodEnd: Date.parse('2099-01-31T00:00:00.000Z') }))
     const read = await section()
@@ -191,19 +191,19 @@ describe('useBillingSection: the pause and a gifted plan', () => {
     expect(read.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'resumesAt' } })
   })
 
-  it('keeps a gifted plan by checking its plan out', async () => {
+  it('keeps a gifted plan by checking its plan out, at the price the server picks for it', async () => {
     const backend = backendWith(gifted())
     backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/pro' }))
     await (await section()).keepGifted({ redirect: false })
-    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month' })])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro' })])
   })
 
   it('switches through its plan change, priced as the section prices it', async () => {
     const backend = backendWith()
     backend.stub('billing:changePlan', () => null)
     const read = await section()
-    expect(read.change.targets.value?.map(target => `${target.plan} · ${target.price}`)).toEqual(['Team · $29/mo'])
-    await read.change.switchTo('prod_team')
+    expect(read.change.targets.value?.map(target => `${target.name} · ${target.price}`)).toEqual(['Team · $29/mo'])
+    await read.change.switchTo('team', 'month')
     expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
   })
 })

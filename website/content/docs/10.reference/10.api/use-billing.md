@@ -12,6 +12,31 @@ navigation:
 
 ## Interfaces
 
+### BillingCapabilities
+
+What a provider's API can do, as values: how, not only whether. One
+column of `BILLING_CAPABILITIES` (capabilities.ts), the only place the
+runtime, the CLI's doctor and the docs read it from.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="pause"></a> `pause` | `"none"` \| `"until-resumed"` \| `"until-date"` | `until-date`: a pause always carries the date it ends (Polar: a paused collection resumes at a date). `until-resumed`: paused until a call resumes it (Dodo, Creem). `none`: no pause under Stripe Managed Payments. |
+| <a id="refunds"></a> `refunds` | `"none"` \| `"partial"` \| `"full"` | `partial`: any amount up to the order's (Polar, Stripe, Dodo). `full`: the whole transaction only (Creem, `POST /v1/refunds { transaction_id }`). |
+| <a id="invoices"></a> `invoices` | `"none"` \| `"link"` \| `"pdf"` | `link`: a hosted page (Polar, Stripe). `pdf`: the bytes, which the package proxies (Dodo). `none`: Creem emails each receipt and has no endpoint. |
+| <a id="redirect"></a> `redirect` | `"plain"` \| `"signed"` | `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. |
+| <a id="trials"></a> `trials` | `boolean` | Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. |
+| <a id="discounts"></a> `discounts` | `"none"` \| `"catalog"` \| `"codes"` | `'codes'` where a buyer's code can be passed to, or typed at, the checkout; `'catalog'` where, beside that, `billing sync` makes the catalog's discounts at the provider, so a checkout and a subscription can apply one by its key; `'none'` for neither. |
+| <a id="meters"></a> `meters` | `boolean` | Whether the provider keeps usage meters the credit ledger can mirror its spends to (`usage.ingest`). |
+| <a id="catalog"></a> `catalog` | `boolean` | Whether `catalog.upsert` and `catalog.archive` are implemented, so `billing sync` writes the catalog instead of checking it. |
+| <a id="currencies"></a> `currencies` | `boolean` | Whether one product can be priced in several currencies and the checkout can pick one. |
+| <a id="prefillname"></a> `prefillName` | `boolean` | Whether the checkout takes the buyer's name to prefill beside the email (`CheckoutInput.name`): Polar `customer_name`, Dodo `customer.name`. Stripe's and Creem's checkouts take an email only. |
+| <a id="erasure"></a> `erasure` | `boolean` | Whether `customers.delete` exists: Polar (with `anonymize`) and Stripe. Dodo and Creem have no delete endpoint; an erasure records why the provider's copy stays. |
+| <a id="checkedat"></a> `checkedAt` | `string` | The day the column was last checked against the provider's docs or sandbox, `YYYY-MM-DD`. |
+
+***
+
 ### CancelFlowState
 
 What `getCancelFlow` reads before the cancel flow asks its question: the
@@ -42,6 +67,73 @@ A purchase and its withdrawal period, as `getWithdrawal` reads it: what `<Withdr
 | <a id="plan"></a> `plan` | `string` \| `null` | The plan's catalog key, `null` for a product the catalog does not name. |
 | <a id="startedat"></a> `startedAt` | `number` | When the plan was bought, epoch ms: its checkout's confirmed renewal consent, else the subscription's start. |
 | <a id="endsat"></a> `endsAt` | `number` | When the withdrawal period ends, epoch ms: 14 days after the purchase. The period is open until then. |
+
+***
+
+### Subscription
+
+A subscription as `getBilling` reads it, the same on every provider:
+its plan by catalog key, times in epoch ms. Built from the
+`billingSubscriptions` records, never from a provider's own shape.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id"></a> `id` | `string` | The provider's subscription id: what a lifecycle call's `subscriptionId` names. A plan pass reads as `pass:<giftId>`. |
+| <a id="plan-1"></a> `plan` | `string` | The plan's catalog key. A product the catalog no longer names reads as its provider product id. |
+| <a id="interval"></a> `interval` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) \| `null` | The interval its price bills at; `null` for a product the catalog does not name. |
+| <a id="status"></a> `status` | [`SubscriptionStatus`](#subscriptionstatus) | `ended` is final. |
+| <a id="cancelatperiodend"></a> `cancelAtPeriodEnd` | `boolean` | It ends at the period's end instead of renewing. |
+| <a id="startedat-1"></a> `startedAt` | `number` | When it started, epoch ms. |
+| <a id="currentperiodstart"></a> `currentPeriodStart` | `number` | - |
+| <a id="currentperiodend"></a> `currentPeriodEnd` | `number` \| `null` | When the period ends and the next charge falls; `null` once ended. |
+| <a id="trialend"></a> `trialEnd` | `number` \| `null` | When the trial ends, while one runs or after it did; `null` for none. |
+| <a id="endedat"></a> `endedAt` | `number` \| `null` | When it ended; `null` while it runs. |
+| <a id="resumesat"></a> `resumesAt` | `number` \| `null` | When a paused subscription resumes; `null` for none. |
+| <a id="amount"></a> `amount` | `number` \| `null` | What each renewal charges before tax, in the currency's smallest unit; `null` where the provider does not say. |
+| <a id="currency"></a> `currency` | `string` \| `null` | - |
+| <a id="pendingchange"></a> `pendingChange` | [`PlanChange`](/docs/reference/api/billing#planchange) \| `null` | The plan change scheduled for a later date; `null` for none. |
+| <a id="free"></a> `free?` | `true` | The catalog's free plan, or a retired plan at nothing. |
+| <a id="pass"></a> `pass?` | [`PlanPass`](/docs/reference/api/billing#planpass) | A plan pass, read as the plan it holds. |
+
+***
+
+### Billing
+
+What `getBilling` reads: the billing entity's plan, its subscriptions,
+credits and open checkout, what the caller may do, and what the provider
+can. `null` from `getBilling` for a caller who may not read it.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="provider"></a> `provider` | [`BillingProviderName`](/docs/reference/api/billing#billingprovidername-3) | - |
+| <a id="capabilities"></a> `capabilities` | [`BillingCapabilities`](#billingcapabilities) | What the provider can do: a pause or a refund shows only where it can. |
+| <a id="canmanage"></a> `canManage` | `boolean` | The caller may buy and manage the billing: check out, change, cancel, pause or resume the plan, open the portal. |
+| <a id="saveoffers"></a> `saveOffers` | `boolean` | The cancel flow has a save offer for some reason. |
+| <a id="softoptin"></a> `softOptIn` | `boolean` | A paid checkout joins email topics with `softOptIn`, so a checkout shows the notice and its box. |
+| <a id="plan-2"></a> `plan` | `string` \| `null` | The current plan's catalog key: the free plan's key on the free plan; `null` with no plan at all. |
+| <a id="subscription-1"></a> `subscription` | [`Subscription`](#subscription) \| `null` | The current subscription, a plan pass read as one; `null` on the free plan with no record of it. |
+| <a id="subscriptions"></a> `subscriptions` | [`Subscription`](#subscription)[] | Every live subscription: more than one only with `multipleSubscriptions`. |
+| <a id="pass-1"></a> `pass` | [`PlanPass`](/docs/reference/api/billing#planpass) \| `null` | The plan pass the entity holds, `null` for none. |
+| <a id="credits"></a> `credits` | [`CreditBalance`](/docs/reference/api/billing#creditbalance)[] | - |
+| <a id="checkout"></a> `checkout` | [`OpenCheckout`](/docs/reference/api/billing#opencheckout) \| `null` | The newest checkout the caller opened and can still pay through, as a second `createCheckout` would return it. `null` for none, and always for a member who does not manage the billing, another manager, or an administrator visiting the account: its link is a way to pay. |
+
+***
+
+### PlanPrice
+
+A plan's price, by its keys: what a plan change moves to. Its monthly
+price, or its only one, when `interval` is left out.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="plan-3"></a> `plan` | `string` | The plan's catalog key. |
+| <a id="interval-1"></a> `interval?` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) | - |
 
 ***
 
@@ -76,7 +168,8 @@ deliberately absent: this package does not do per-seat billing.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="productid"></a> `productId` | `string` | The product the subscription switches to. |
+| <a id="plan-4"></a> `plan` | `string` | The plan the subscription switches to, by its catalog key. |
+| <a id="interval-2"></a> `interval` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) \| `null` | The interval of the price it moves to; `null` for a product the catalog no longer names. |
 | <a id="appliesat"></a> `appliesAt` | `Date` | When the change takes effect. |
 
 ***
@@ -87,7 +180,7 @@ What a plan change would do, before it is made ([UseBillingReturn.changeOf](#cha
 when it takes effect, how the current period's difference is settled,
 and the rule that decided it. The same rule the server applies
 (`billing.updateSubscription`), for a switch made with
-`changePlan(productId, { proration: 'invoice' })`, the one the packaged
+`changePlan(price, { proration: 'invoice' })`, the one the packaged
 confirmations make, so a confirmation of your own that switches the same
 way says what the switch will do. A `changePlan` without `proration`
 settles by the organization's default instead, which may defer the
@@ -97,10 +190,9 @@ charge to the next invoice or schedule the switch for the period's end.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="productid-1"></a> `productId` | `string` | The product the subscription would switch to. |
-| <a id="plan-1"></a> `plan?` | `string` | Its plan's catalog key (`'team'`; a yearly price reads as its plan's key), when the catalog names it. |
-| <a id="interval"></a> `interval?` | [`PlanChangeInterval`](#planchangeinterval) | The interval it bills at, when known. |
-| <a id="frominterval"></a> `fromInterval?` | [`PlanChangeInterval`](#planchangeinterval) | The interval the subscription bills at now, when known. |
+| <a id="plan-5"></a> `plan` | `string` | The plan the subscription would switch to, by its catalog key. |
+| <a id="interval-3"></a> `interval?` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) | The interval it bills at, when known. |
+| <a id="frominterval"></a> `fromInterval?` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) | The interval the subscription bills at now, when known. |
 | <a id="applies"></a> `applies` | `"now"` \| `"period_end"` | `'now'`: the subscription moves at once. `'period_end'`: the change is scheduled for the end of the current period and reads back as `pendingChange` until then. |
 | <a id="appliesat-1"></a> `appliesAt` | `Date` \| `null` | When a scheduled change takes effect (the current period's end); `null` for one made at once, or while the period's end is not known. |
 | <a id="proration"></a> `proration` | `"now"` \| `"none"` | How the switch is settled. `'now'`: money changes hands at once — the current period's difference, prorated, is charged or credited; during a trial, the new plan's first period is charged, as a switch to a plan with no trial (or a shorter one, already over) ends the trial. `'none'`: nothing is settled now — the change waits for the period's end and the new price is charged from the renewal on, or, during a trial, the trial carries over to the new plan and nothing is charged until it ends. |
@@ -131,7 +223,7 @@ Prepaid credit balances for the current user, as returned by `getCredits`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="meters"></a> `meters` | ([`EntitlementMeter`](/docs/reference/api/billing#entitlementmeter) & \{ `name?`: `string`; \})[] | Each meter's balance, with the friendly name the catalog gives it (`meters.<key>`) when it has one. |
+| <a id="meters-1"></a> `meters` | ([`EntitlementMeter`](/docs/reference/api/billing#entitlementmeter) & \{ `name?`: `string`; \})[] | Each meter's balance, with the friendly name the catalog gives it (`meters.<key>`) when it has one. |
 
 ***
 
@@ -178,7 +270,7 @@ pass `options.api` to override.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="getbilling"></a> `getBilling?` | `Query`\<[`Billing`](/docs/reference/api/billing#billing-1) \| `null`\> |
+| <a id="getbilling"></a> `getBilling?` | `Query`\<[`Billing`](#billing) \| `null`\> |
 | <a id="getpricing"></a> `getPricing?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](/docs/reference/api/use-pricing#pricing)\> |
 | <a id="createcheckout-3"></a> `createCheckout?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`CheckoutArgs`](#checkoutargs), \{ `url`: `string`; \}\> |
 | <a id="createportal"></a> `createPortal?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `returnUrl?`: `string`; \}, \{ `url`: `string`; \}\> |
@@ -196,7 +288,7 @@ pass `options.api` to override.
 | <a id="getinvoiceurl"></a> `getInvoiceUrl?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `orderId`: `string`; \}, \| \{ `url`: `string`; \} \| `null`\> |
 | <a id="listusageevents"></a> `listUsageEvents?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`UsageArgs`](#usageargs), \| [`BillingPage`](#billingpage)\<[`UsageEvent`](#usageevent)\> \| [`UsageEvent`](#usageevent)[] \| `null`\> |
 | <a id="getfeatures"></a> `getFeatures?` | `Query`\<[`Features`](#features) \| `null`\> |
-| <a id="getcredits"></a> `getCredits?` | `Query`\<[`Credits`](#credits) \| `null`\> |
+| <a id="getcredits"></a> `getCredits?` | `Query`\<[`Credits`](#credits-1) \| `null`\> |
 | <a id="syncentitlements"></a> `syncEntitlements?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `checkoutId?`: `string`; \}, `null`\> |
 | <a id="creategiftcheckout"></a> `createGiftCheckout?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`GiftCheckoutArgs`](#giftcheckoutargs), \{ `url`: `string`; \}\> |
 | <a id="listgifts"></a> `listGifts?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `direction`: `"received"` \| `"sent"`; \}, [`ReceivedGift`](#receivedgift)[] \| [`SentGift`](#sentgift)[] \| `null`\> |
@@ -218,14 +310,14 @@ billing id.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - |
+| <a id="id-1"></a> `id` | `string` | - |
 | <a id="purchasername"></a> `purchaserName?` | `string` | The sender's name, at most 40 characters with no links. |
 | <a id="pack-2"></a> `pack?` | `string` | The credit pack's catalog key. |
-| <a id="plan-4"></a> `plan?` | `string` | For a plan pass, the plan's catalog key and how many months it lasts. |
+| <a id="plan-8"></a> `plan?` | `string` | For a plan pass, the plan's catalog key and how many months it lasts. |
 | <a id="months-1"></a> `months?` | `number` | - |
 | <a id="productids"></a> `productIds` | `string`[] | - |
 | <a id="message-1"></a> `message?` | `string` | The sender's plain-text message, shown only inside the app. |
-| <a id="status"></a> `status` | `string` | `'paid'` (claimable) → `'claimed'`. |
+| <a id="status-1"></a> `status` | `string` | `'paid'` (claimable) → `'claimed'`. |
 | <a id="createdat"></a> `createdAt` | `number` | - |
 | <a id="paidat"></a> `paidAt?` | `number` | - |
 | <a id="deliveredat"></a> `deliveredAt?` | `number` | When the gift was delivered: from then it is listed and claimable. |
@@ -241,9 +333,9 @@ A plan pass a workspace holds: gifted until `endsAt`, with no card and no renewa
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plan-5"></a> `plan` | `string` | The plan's catalog key. |
+| <a id="plan-9"></a> `plan` | `string` | The plan's catalog key. |
 | <a id="months-2"></a> `months?` | `number` | How many months it was given for. |
-| <a id="startedat-1"></a> `startedAt` | `Date` | - |
+| <a id="startedat-2"></a> `startedAt` | `Date` | - |
 | <a id="endsat-1"></a> `endsAt` | `Date` | - |
 | <a id="trial-1"></a> `trial?` | `true` | A reverse trial's pass: the workspace started on it, nobody gave it. |
 
@@ -258,13 +350,13 @@ goes to, and where it stands. Never a billing id.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | - |
+| <a id="id-2"></a> `id` | `string` | - |
 | <a id="item"></a> `item` | `string` | The gift's catalog key: the pack's, or the plan's for a pass. |
-| <a id="plan-6"></a> `plan?` | `string` | For a plan pass, the plan and its length in months. |
+| <a id="plan-10"></a> `plan?` | `string` | For a plan pass, the plan and its length in months. |
 | <a id="months-3"></a> `months?` | `number` | - |
 | <a id="recipientemail-1"></a> `recipientEmail` | `string` | - |
 | <a id="message-2"></a> `message?` | `string` | - |
-| <a id="status-1"></a> `status` | [`SentGiftStatus`](#sentgiftstatus) | - |
+| <a id="status-2"></a> `status` | [`SentGiftStatus`](#sentgiftstatus) | - |
 | <a id="createdat-1"></a> `createdAt` | `number` | - |
 | <a id="deliverat-1"></a> `deliverAt?` | `number` | The date the notice goes out (the payment's own moment when no date was chosen). |
 | <a id="paidat-1"></a> `paidAt?` | `number` | - |
@@ -275,7 +367,7 @@ goes to, and where it stands. Never a billing id.
 
 ### CheckoutOptions
 
-Per-call checkout overrides for [UseBillingReturn.checkout](#checkout). The
+Per-call checkout overrides for [UseBillingReturn.checkout](#checkout-1). The
 trial is the plan's own (the catalog's `trial`): a different one, a
 promotion without a code, or a discount by id, is the server's choice —
 see `billing.checkout`.
@@ -284,12 +376,12 @@ see `billing.checkout`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="subscriptionid-2"></a> `subscriptionId?` | `string` | - |
+| <a id="subscriptionid-3"></a> `subscriptionId?` | `string` | - |
 | <a id="metadata-2"></a> `metadata?` | `Record`\<`string`, `string`\> | Your own keys: the server refuses the ones the package reads back. |
 | <a id="locale-1"></a> `locale?` | `string` | - |
-| <a id="currency-2"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the product in (`usePricing().currencies`); the server refuses any other as `invalid_input` (`currency`). Omit for the catalog's own. |
+| <a id="currency-3"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the product in (`usePricing().currencies`); the server refuses any other as `invalid_input` (`currency`). Omit for the catalog's own. |
 | <a id="successurl-2"></a> `successUrl?` | `string` | Where checkout returns the customer afterwards, on the site's own origin. Defaults to the current URL. |
-| <a id="redirect"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). |
+| <a id="redirect-1"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). |
 | <a id="prefill-1"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | Pre-filled customer details — defaults the customer can still change. |
 | <a id="allowdiscountcodes-1"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). |
 | <a id="discountcode-1"></a> `discountCode?` | `string` | A discount code to apply up front — a campaign link's, say. The provider checks it like one the customer typed; one it refuses rejects the checkout as `invalid_input` (`discountCode`). |
@@ -314,7 +406,7 @@ see `billing.checkout`.
 Which subscription a lifecycle call acts on. Omit for the account's single
 live subscription; required once the backend runs with
 `multipleSubscriptions` and one account can hold several at a time (the ids
-are on [UseBillingReturn.subscriptions](#subscriptions)).
+are on [UseBillingReturn.subscriptions](#subscriptions-1)).
 
 #### Extended by
 
@@ -326,7 +418,7 @@ are on [UseBillingReturn.subscriptions](#subscriptions)).
 
 | Property | Type |
 | ------ | ------ |
-| <a id="subscriptionid-3"></a> `subscriptionId?` | `string` |
+| <a id="subscriptionid-4"></a> `subscriptionId?` | `string` |
 
 ***
 
@@ -342,7 +434,7 @@ Per-call options for [UseBillingReturn.changePlan](#changeplan-1).
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-4"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-3) |
+| <a id="subscriptionid-5"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-4) |
 | <a id="proration-1"></a> `proration?` | [`ClientProrationBehavior`](#clientprorationbehavior) | How to settle the mid-period difference. Defaults to the provider setting. Client-selectable behaviours only — see [ClientProrationBehavior](#clientprorationbehavior). | - |
 
 ***
@@ -359,7 +451,7 @@ Per-call options for [UseBillingReturn.cancel](#cancel).
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-5"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-3) |
+| <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-4) |
 | <a id="atperiodend"></a> `atPeriodEnd?` | `boolean` | Keep access until the period the customer paid for ends (default `true`). `false` revokes immediately — no refund is implied either way. | - |
 | <a id="reason"></a> `reason?` | [`CancellationReason`](#cancellationreason) | Churn reason, recorded on the subscription for the provider's analytics. | - |
 | <a id="comment"></a> `comment?` | `string` | The customer's own words. Visible to them in the provider's portal. | - |
@@ -369,7 +461,7 @@ Per-call options for [UseBillingReturn.cancel](#cancel).
 
 ### PauseOptions
 
-Per-call options for [UseBillingReturn.pause](#pause).
+Per-call options for [UseBillingReturn.pause](#pause-1).
 
 #### Extends
 
@@ -379,8 +471,8 @@ Per-call options for [UseBillingReturn.pause](#pause).
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-3) |
-| <a id="resumesat"></a> `resumesAt?` | `number` \| `Date` | When the subscription should resume by itself (epoch ms or `Date`). Must be after the current period end; omit to keep it paused until `resume()`. | - |
+| <a id="subscriptionid-7"></a> `subscriptionId?` | `string` | - | [`SubscriptionTargetOptions`](#subscriptiontargetoptions).[`subscriptionId`](#subscriptionid-4) |
+| <a id="resumesat-1"></a> `resumesAt?` | `number` \| `Date` | When the subscription should resume by itself (epoch ms or `Date`). Must be after the current period end; omit to keep it paused until `resume()`. | - |
 
 ***
 
@@ -390,40 +482,39 @@ Per-call options for [UseBillingReturn.pause](#pause).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="products"></a> `products` | `ComputedRef`\< \| `Record`\<`string`, [`BillingProduct`](#billingproduct) \| `undefined`\> \| `undefined`\> | Configured products keyed by your product map: `undefined` while they load and after a failed read (`productsError` says why), `{}` on a backend that exports no `getPricing`. |
-| <a id="productserror"></a> `productsError` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the products could not be read, or `null`: the products read's own part of `error`. |
-| <a id="subscription"></a> `subscription` | `ComputedRef`\<[`BillingSubscription`](#billingsubscription) \| `null` \| `undefined`\> | The current active subscription, `undefined` while loading. With a free plan in the catalog, the free plan is a subscription too, marked `free: true`; `null` when there is none at all (no free plan, or not started yet). |
-| <a id="subscriptions"></a> `subscriptions` | `ComputedRef`\<[`BillingSubscription`](#billingsubscription)[] \| `undefined`\> | Every subscription for the user (incl. ended/expired trials), or `undefined` while loading. |
-| <a id="plan-7"></a> `plan` | `ComputedRef`\<`string` \| `null` \| `undefined`\> | The catalog key of the current plan (`'free'`, `'pro'` — a yearly price reads as its plan's key), `null` without one, `undefined` while loading or for a product the catalog does not name. |
+| <a id="subscription-2"></a> `subscription` | `ComputedRef`\<[`Subscription`](#subscription) \| `null` \| `undefined`\> | The current subscription, as the server holds it (`getBilling`): its plan and interval by catalog key, its status, and its times as epoch ms. `undefined` while loading. With a free plan in the catalog, the free plan is a subscription too, marked `free: true`; a gifted plan pass is one marked `pass`. `null` when there is none at all (no free plan, or signed out). |
+| <a id="subscriptions-1"></a> `subscriptions` | `ComputedRef`\<[`Subscription`](#subscription)[] \| `undefined`\> | Every subscription for the billing entity (incl. ended ones and expired trials), or `undefined` while loading. |
+| <a id="plan-11"></a> `plan` | `ComputedRef`\<`string` \| `null` \| `undefined`\> | The catalog key of the current plan (`'free'`, `'pro'`), the free plan's when free, `null` without one, `undefined` while loading. |
 | <a id="issubscribed"></a> `isSubscribed` | `ComputedRef`\<`boolean`\> | `true` once a paid subscription is known: one that is not the free plan. |
 | <a id="isfree"></a> `isFree` | `ComputedRef`\<`boolean`\> | `true` once it's known the user is on the free plan, or on no subscription at all. |
-| <a id="pass"></a> `pass` | `ComputedRef`\<[`GiftedPass`](#giftedpass) \| `null`\> | The plan pass the workspace holds, gifted for a time: the plan's catalog key, how many months it was given for, and when it started and ends. `null` when there is none. A pass reads as a plan held, not as the free plan: `isSubscribed` is `true` and `isFree` `false` while it runs. |
+| <a id="pass-2"></a> `pass` | `ComputedRef`\<[`GiftedPass`](#giftedpass) \| `null`\> | The plan pass the workspace holds, gifted for a time: the plan's catalog key, how many months it was given for, and when it started and ends. `null` when there is none. A pass reads as a plan held, not as the free plan: `isSubscribed` is `true` and `isFree` `false` while it runs. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the subscription state has loaded (always `false` when signed out, and once a read failed). |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action (checkout, portal, a lifecycle change, …) runs. |
-| <a id="canmanage"></a> `canManage` | `ComputedRef`\<`boolean`\> | Whether the caller may buy and manage the billing — check out, change, cancel, pause or resume the plan, open the portal — as the server decides it (`getBilling`), with the same fresh reads: a workspace's owner and admins may, its other members read the plan and spend the credits, an administrator impersonating someone may not, and with `billTo: 'user'` every account manages its own. `true` while that is not known (signed out, loading), so a pricing page still shows its plans to a visitor; the server refuses whoever it must either way (`forbidden`, reason `not_billing_manager`). |
-| <a id="saveoffers"></a> `saveOffers` | `ComputedRef`\<`boolean`\> | Whether the cancel flow has a save offer for some reason (`setupBilling({ lifecycle: { saveOffers } })`): the billing section of `/settings` then opens `<CancelFlow>` for "Cancel plan". `false` until known. |
-| <a id="softoptin"></a> `softOptIn` | `ComputedRef`\<`boolean`\> | Whether a paid checkout joins the topics with `softOptIn` (the EU soft opt-in, `setupEmail({ topics })`): `<PricingTable>` and `<BillingCheckoutLink>` then show the notice and its "Don't email me" box, and a checkout of yours should too (`checkout(id, { emailOptOut })`). `false` until known. |
+| <a id="capabilities-1"></a> `capabilities` | `ComputedRef`\<[`BillingCapabilities`](#billingcapabilities) \| `null`\> | What the provider supports (`pausesUntil`, `prefillName`, …), as the server reports it; `null` until known. |
+| <a id="canmanage-1"></a> `canManage` | `ComputedRef`\<`boolean`\> | Whether the caller may buy and manage the billing — check out, change, cancel, pause or resume the plan, open the portal — as the server decides it (`getBilling`), with the same fresh reads: a workspace's owner and admins may, its other members read the plan and spend the credits, an administrator impersonating someone may not, and with `billTo: 'user'` every account manages its own. `true` while that is not known (signed out, loading), so a pricing page still shows its plans to a visitor; the server refuses whoever it must either way (`forbidden`, reason `not_billing_manager`). |
+| <a id="saveoffers-1"></a> `saveOffers` | `ComputedRef`\<`boolean`\> | Whether the cancel flow has a save offer for some reason (`setupBilling({ lifecycle: { saveOffers } })`): the billing section of `/settings` then opens `<CancelFlow>` for "Cancel plan". `false` until known. |
+| <a id="softoptin-1"></a> `softOptIn` | `ComputedRef`\<`boolean`\> | Whether a paid checkout joins the topics with `softOptIn` (the EU soft opt-in, `setupEmail({ topics })`): `<PricingTable>` and `<BillingCheckoutLink>` then show the notice and its "Don't email me" box, and a checkout of yours should too (`checkout(item, { emailOptOut })`). `false` until known. |
 | <a id="canpause"></a> `canPause` | `ComputedRef`\<`boolean`\> | Whether the provider pauses a plan until a date (`pause({ resumesAt })`), so the billing section of `/settings` offers its pause: Polar does. Stripe Managed Payments pauses nothing, and Dodo and Creem pause only until `resume()`, so it is `false` there. `true` until known. |
-| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last action failed, else why the subscription, the subscription list or the products could not be read, else `null`. An action clears its own failure when the next one starts. |
-| <a id="status-2"></a> `status` | `ComputedRef`\<`string` \| `null` \| `undefined`\> | Provider subscription status (`active`, `trialing`, `past_due`, `paused`, `canceled`, …): the free plan's (`active`) when it is a subscription, `null` without any subscription, `undefined` while loading. |
-| <a id="cancelatperiodend"></a> `cancelAtPeriodEnd` | `ComputedRef`\<`boolean`\> | `true` when the subscription is set to end when the paid period does. |
-| <a id="resumesat-1"></a> `resumesAt` | `ComputedRef`\<`Date` \| `null`\> | When a paused subscription resumes by itself, `null` when nothing is scheduled. Kept from the subscription's webhooks and from the response of `pause`, so it reads back as soon as the pause call returns: since `pause` takes effect at the end of the period, it is set while `isPaused` is still `false`. |
-| <a id="trialend"></a> `trialEnd` | `ComputedRef`\<`Date` \| `null`\> | End of the trial period, `null` when the plan has no trial. |
-| <a id="istrialing"></a> `isTrialing` | `ComputedRef`\<`boolean`\> | `true` while the subscription is in its trial period. |
+| <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last action failed, else why the billing state could not be read, else `null`. An action clears its own failure when the next one starts. |
+| <a id="status-3"></a> `status` | `ComputedRef`\<[`SubscriptionStatus`](#subscriptionstatus) \| `null` \| `undefined`\> | The subscription's status (`active`, `trialing`, `past_due`, `paused`, `ended`, …): the free plan's (`active`) when it is a subscription, `null` without any subscription, `undefined` while loading. |
+| <a id="cancelatperiodend-1"></a> `cancelAtPeriodEnd` | `ComputedRef`\<`boolean`\> | `true` when the subscription is set to end when the paid period does. |
+| <a id="resumesat-2"></a> `resumesAt` | `ComputedRef`\<`Date` \| `null`\> | When a paused subscription resumes by itself, `null` when nothing is scheduled. Kept from the subscription's webhooks and from the response of `pause`, so it reads back as soon as the pause call returns: since `pause` takes effect at the end of the period, it is set while `isPaused` is still `false`. |
+| <a id="trialend-1"></a> `trialEnd` | `ComputedRef`\<`Date` \| `null`\> | End of the trial period, `null` when the plan has no trial. |
+| <a id="istrialing"></a> `isTrialing` | `ComputedRef`\<`boolean`\> | `true` while the subscription is in its trial period; it turns `false` when `trialEnd` comes. |
 | <a id="ispaused"></a> `isPaused` | `ComputedRef`\<`boolean`\> | `true` while the subscription is paused (its `status` is `paused`). |
 | <a id="ispastdue"></a> `isPastDue` | `ComputedRef`\<`boolean`\> | `true` while a payment failed and the provider retries it (the `status` is `past_due`): the plan still runs, and the customer updates the payment method in the portal (`portal()`). |
 | <a id="isfinishingcheckout"></a> `isFinishingCheckout` | `ComputedRef`\<`boolean`\> | `true` while the page refreshes the entitlements after the customer came back from checkout: the checkout-return plugin found the checkout's id on the address, took it off and is syncing once. The new plan reads back as soon as it is `false` again. |
-| <a id="pendingchange"></a> `pendingChange` | `ComputedRef`\<[`PendingPlanChange`](#pendingplanchange) \| `null`\> | The plan change scheduled for the start of the next period, `null` when none. Kept from the subscription's webhooks and from the response of a plan change, so it reads back as soon as `changePlan` returns. |
-| <a id="changeof"></a> `changeOf` | (`productId`) => [`PlanChangePreview`](#planchangepreview) \| `null` | What switching the subscription to `productId` would do — when it takes effect, how the period's difference is settled, and why — before `changePlan(productId, { proration: 'invoice' })` makes it: what a confirmation step says. A yearly price left for a monthly one waits for the paid year's end; any other change applies at once, settling the period's difference then, or during a trial carrying the trial over when the new plan has one. `null` without a paid subscription to change (none, the free plan, a gifted pass, still loading), and for the product it is already on. Reactive: call it inside a `computed` or the template. |
-| <a id="checkout"></a> `checkout` | (`productIds`, `options?`) => `Promise`\<`string`\> | Generate a checkout for the given product(s) and open it (returns the URL). |
+| <a id="pendingchange-1"></a> `pendingChange` | `ComputedRef`\<[`PendingPlanChange`](#pendingplanchange) \| `null`\> | The plan change scheduled for the start of the next period, `null` when none. Kept from the subscription's webhooks and from the response of a plan change, so it reads back as soon as `changePlan` returns. |
+| <a id="changeof"></a> `changeOf` | (`price`) => [`PlanChangePreview`](#planchangepreview) \| `null` | What switching the subscription to `price` would do — when it takes effect, how the period's difference is settled, and why — before `changePlan(price, { proration: 'invoice' })` makes it: what a confirmation step says. Name the `interval`: this reads no catalog, so it cannot tell a plan's only price. Pass the price's `trial` as `usePricing()` lists it, so a trial carried over is told from one that ends; without it a running trial reads as carried over. A yearly price left for a monthly one waits for the paid year's end; any other change applies at once, settling the period's difference then, or during a trial carrying the trial over when the new plan has one. `null` without a paid subscription to change (none, the free plan, a gifted pass, still loading), and for the price it is already on. Reactive: call it inside a `computed` or the template. |
+| <a id="checkout-1"></a> `checkout` | (`item`, `options?`) => `Promise`\<`string`\> | Open a checkout for one item of the catalog — a plan at an interval (`{ plan: 'pro', interval: 'year' }`) or a credit pack (`{ pack: 'credits500' }`) — and return its URL. |
 | <a id="portal"></a> `portal` | (`options?`) => `Promise`\<`string`\> | Open the billing customer portal (returns the URL). |
-| <a id="changeplan-1"></a> `changePlan` | (`productId`, `options?`) => `Promise`\<`void`\> | Switch the active subscription to another product (upgrade/downgrade). From a yearly price to a monthly one the switch waits for the paid year's end, whatever `proration` says: it reads back as `pendingChange`. Without `proration` the organization's default settles it; `changeOf` describes the switch made with `proration: 'invoice'`, as the packaged confirmations make it. |
+| <a id="changeplan-1"></a> `changePlan` | (`price`, `options?`) => `Promise`\<`void`\> | Switch the active subscription to another plan or interval (`{ plan: 'team', interval: 'year' }`). From a yearly price to a monthly one the switch waits for the paid year's end, whatever `proration` says: it reads back as `pendingChange`. Without `proration` the organization's default settles it; `changeOf` describes the switch made with `proration: 'invoice'`, as the packaged confirmations make it. |
 | <a id="cancel"></a> `cancel` | (`options?`) => `Promise`\<[`CancelOutcome`](#canceloutcome)\> | Cancel the active subscription — at period end by default, with the customer's optional reason and comment, which go with the cancellation itself. Where the reason has a save offer (`setupBilling({ lifecycle: { saveOffers } })`) and nothing bars one, it answers `{ offer }` instead, and cancels nothing: the next call, or one with `offer: false`, cancels. Otherwise `{ canceled: true, endsAt }` (epoch ms, when the plan ends). Rejects as `invalid_input` (reason `cancel_scheduled`) when it is already set to cancel: the provider takes one cancellation per period. |
 | <a id="acceptoffer"></a> `acceptOffer` | (`offer`) => `Promise`\<`void`\> | Accept the save offer `cancel` answered with: the server applies what it made (a pause, a downgrade at the period's end, a discount), once. Rejects as `invalid_input` (`offer`) for an offer it did not make, one already taken, or one no longer open. |
 | <a id="uncancel"></a> `uncancel` | (`options?`) => `Promise`\<`void`\> | Undo a pending cancellation, putting the subscription back on renewal. Rejects as `invalid_input` (reason `no_cancel_scheduled`) when none is set. |
-| <a id="cancelpendingchange"></a> `cancelPendingChange` | (`options?`) => `Promise`\<`void`\> | Undo the plan change scheduled for the next period (`pendingChange`), so the subscription renews on the plan it has. Rejects as `invalid_input` (reason `no_change_scheduled`) when none is scheduled. |
-| <a id="pause"></a> `pause` | (`options?`) => `Promise`\<`void`\> | Pause the subscription at the end of the current period. |
+| <a id="cancelplanchange-1"></a> `cancelPlanChange` | (`options?`) => `Promise`\<`void`\> | Undo the plan change scheduled for the next period (`pendingChange`), so the subscription renews on the plan it has. Rejects as `invalid_input` (reason `no_change_scheduled`) when none is scheduled. |
+| <a id="pause-1"></a> `pause` | (`options?`) => `Promise`\<`void`\> | Pause the subscription at the end of the current period. |
 | <a id="resume"></a> `resume` | (`options?`) => `Promise`\<`void`\> | Resume a paused subscription immediately (starts a new billing period). |
 
 ***
@@ -489,10 +580,44 @@ Per-call options for `useGifts().send`.
 | <a id="message-3"></a> `message?` | `string` | A plain-text note of at most 500 characters, no links, shown to the recipient inside the app. |
 | <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
 | <a id="successurl-3"></a> `successUrl?` | `string` | Where the purchaser returns after paying. Defaults to the current URL. |
-| <a id="redirect-1"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). |
-| <a id="currency-3"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the pack in (`usePricing().currencies`); one it does not is refused as `invalid_input` (`currency`). Omit for the catalog's own. |
+| <a id="redirect-2"></a> `redirect?` | `boolean` | Open in the same tab instead of a new one (redirect checkout). |
+| <a id="currency-4"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices the pack in (`usePricing().currencies`); one it does not is refused as `invalid_input` (`currency`). Omit for the catalog's own. |
 
 ## Type Aliases
+
+### SubscriptionStatus
+
+```ts
+type SubscriptionStatus = "incomplete" | "trialing" | "active" | "past_due" | "paused" | "ended";
+```
+
+Where a subscription stands, in six words every provider maps onto:
+
+- `incomplete`: created, first payment not settled. Polar and Stripe
+  `incomplete`, Dodo `pending`. Grants nothing.
+- `trialing`: Polar, Stripe and Creem say so. Dodo has no trial status:
+  its adapter derives it from an uncharged first period
+  (`previous_billing_date == created_at`) and the trial's own end.
+- `active`: paid up. One set to end at the period's end stays `active`
+  with `cancelAtPeriodEnd` (Creem's `scheduled_cancel`, Dodo's
+  `cancel_at_next_billing_date`, Polar's and Stripe's `cancel_at_period_end`).
+- `past_due`: a renewal failed and the provider is retrying. Polar and
+  Stripe `past_due`, Dodo `on_hold`, Creem `unpaid` (never observed live:
+  Creem's test store cannot fail a renewal).
+- `paused`: Polar, Stripe and Creem `paused`, and Stripe `unpaid`, read
+  with no period end: Stripe stopped charging and the features go, and
+  paying the latest invoice brings it back to `active`, so it is never
+  `ended`. Polar pauses at the
+  period's end: until then the subscription stays `active`. Dodo pauses
+  by keeping the subscription `active` with a collection pause, which
+  its adapter reads as `paused`.
+- `ended`: over for good. Polar and Stripe `canceled`, Stripe
+  `incomplete_expired`, Dodo `cancelled`, `failed` and `expired`, Creem
+  `canceled` only: Creem's docs keep `expired` open to payment retries
+  (its adapter reads it as `past_due`). A row that reached it never
+  leaves it.
+
+***
 
 ### SaveOffer
 
@@ -624,64 +749,26 @@ What `cancelSubscription` answers: the save offer for the reason, or the cancell
 
 ***
 
-### BillingProduct
+### CheckoutItem
 
 ```ts
-type BillingProduct = {
-  id: string;
-  name: string;
-} & Record<string, unknown>;
+type CheckoutItem = 
+  | {
+  plan: string;
+  interval?: CatalogInterval;
+  pack?: never;
+}
+  | {
+  pack: string;
+  plan?: never;
+  interval?: never;
+};
 ```
 
-A billing-provider product (loose — the provider owns the full shape; cast as needed).
-
-#### Type Declaration
-
-| Name | Type |
-| ------ | ------ |
-| `id` | `string` |
-| `name` | `string` |
-
-***
-
-### BillingSubscription
-
-```ts
-type BillingSubscription = {
-  id: string;
-  status: string;
-  productId: string;
-  free?: true;
-  productKey?: string;
-  pass?: {
-     plan: string;
-     months?: number;
-     startedAt: number;
-     endsAt: number;
-     trial?: true;
-  };
-} & Record<string, unknown>;
-```
-
-A billing-provider subscription (loose — the provider owns the full shape;
-cast as needed). `free` marks the catalog's free plan, a subscription
-too; `productKey` is its product's catalog key (`pro`, `pro:year`).
-
-#### Type Declaration
-
-| Name | Type |
-| ------ | ------ |
-| `id` | `string` |
-| `status` | `string` |
-| `productId` | `string` |
-| `free?` | `true` |
-| `productKey?` | `string` |
-| `pass?` | \{ `plan`: `string`; `months?`: `number`; `startedAt`: `number`; `endsAt`: `number`; `trial?`: `true`; \} |
-| `pass.plan` | `string` |
-| `pass.months?` | `number` |
-| `pass.startedAt` | `number` |
-| `pass.endsAt` | `number` |
-| `pass.trial?` | `true` |
+What a checkout sells: one item of the catalog, by its keys. A plan at an
+interval (`{ plan: 'pro', interval: 'year' }`; its monthly price, or its
+only one, when `interval` is left out), or a credit pack
+(`{ pack: 'credits500' }`).
 
 ***
 
@@ -797,7 +884,7 @@ The provider's churn-reason enum, recorded with a cancellation.
 ### PlanChangeInterval
 
 ```ts
-type PlanChangeInterval = "month" | "year";
+type PlanChangeInterval = CatalogInterval;
 ```
 
 A billing interval a plan is priced at, as a plan change reads it.
@@ -835,15 +922,15 @@ own, and a discount by id is the server's to apply.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plan-2"></a> `plan?` | `string` | - |
-| <a id="interval-1"></a> `interval?` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) | - |
+| <a id="plan-6"></a> `plan?` | `string` | - |
+| <a id="interval-4"></a> `interval?` | [`CatalogInterval`](/docs/reference/api/billing#cataloginterval) | - |
 | <a id="pack"></a> `pack?` | `string` | - |
 | <a id="origin"></a> `origin` | `string` | - |
 | <a id="successurl"></a> `successUrl` | `string` | - |
-| <a id="subscriptionid-1"></a> `subscriptionId?` | `string` | - |
+| <a id="subscriptionid-2"></a> `subscriptionId?` | `string` | - |
 | <a id="metadata"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
 | <a id="locale"></a> `locale?` | `string` | - |
-| <a id="currency"></a> `currency?` | `string` | The currency to pay in, one the catalog prices (`usePricing().currencies`). |
+| <a id="currency-1"></a> `currency?` | `string` | The currency to pay in, one the catalog prices (`usePricing().currencies`). |
 | <a id="prefill"></a> `prefill?` | [`CheckoutPrefill`](#checkoutprefill) | - |
 | <a id="allowdiscountcodes"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code (default `true`). |
 | <a id="discountcode"></a> `discountCode?` | `string` | A discount code to apply up front (a campaign link's), checked by the provider. |
@@ -925,7 +1012,7 @@ its key and a length in months.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="pack-1"></a> `pack?` | `string` | The credit pack's catalog key (`credits500`). |
-| <a id="plan-3"></a> `plan?` | `string` | A plan's catalog key, with its `months`: a plan pass. |
+| <a id="plan-7"></a> `plan?` | `string` | A plan's catalog key, with its `months`: a plan pass. |
 | <a id="months"></a> `months?` | `number` | - |
 | <a id="recipientemail"></a> `recipientEmail` | `string` | - |
 | <a id="message"></a> `message?` | `string` | - |
@@ -933,7 +1020,7 @@ its key and a length in months.
 | <a id="origin-1"></a> `origin` | `string` | - |
 | <a id="successurl-1"></a> `successUrl` | `string` | - |
 | <a id="metadata-1"></a> `metadata?` | `Record`\<`string`, `string`\> | - |
-| <a id="currency-1"></a> `currency?` | `string` | The currency to pay in, one the pack's gift is priced in. |
+| <a id="currency-2"></a> `currency?` | `string` | The currency to pay in, one the pack's gift is priced in. |
 
 ***
 
@@ -978,13 +1065,13 @@ Fetches one page from a provider-history action.
 ### createCheckout()
 
 ```ts
-function createCheckout(billing, pricing?): (productIds, opts) => Promise<string>;
+function createCheckout(billing): (item, opts) => Promise<string>;
 ```
 
-Build a `checkout(productIds, options)` action over a billing namespace —
+Build a `checkout(item, options)` action over a billing namespace —
 shared by [useBilling](#usebilling) (subscriptions) and
 ["runtime/billing/composables/use-credits"!useCredits](/docs/reference/api/use-credits#usecredits) (top-ups),
-since a credit-pack top-up is just a checkout for a one-time product. Must be
+since a credit-pack top-up is just a checkout for a pack of the catalog. Must be
 called during component setup (it sets up the underlying action).
 
 #### Parameters
@@ -992,11 +1079,10 @@ called during component setup (it sets up the underlying action).
 | Parameter | Type |
 | ------ | ------ |
 | `billing` | [`BillingApi`](#billingapi) |
-| `pricing?` | () => [`Pricing`](/docs/reference/api/use-pricing#pricing) \| `null` \| `undefined` |
 
 #### Returns
 
-(`productIds`, `opts`) => `Promise`\<`string`\>
+(`item`, `opts`) => `Promise`\<`string`\>
 
 ***
 
@@ -1072,7 +1158,7 @@ const { isSubscribed, checkout, isPending, error } = useBilling()
 <template>
   <p v-if="isSubscribed">Pro</p>
   <p v-if="error">{{ error.message }}</p>
-  <button :aria-disabled="isPending || undefined" @click="isPending || checkout(productId, { utm: { source: 'newsletter' } })">
+  <button :aria-disabled="isPending || undefined" @click="isPending || checkout({ plan: 'pro' }, { utm: { source: 'newsletter' } })">
     Upgrade
   </button>
 </template>

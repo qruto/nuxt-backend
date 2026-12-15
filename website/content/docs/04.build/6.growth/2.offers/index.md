@@ -103,13 +103,11 @@ From the browser, name a public promotion by its key:
 
 ```vue [app/pages/launch.vue]
 <script setup lang="ts">
-const { plans } = usePricing()
 const { checkout } = useBilling()
-const pro = computed(() => plans.value?.find(plan => plan.key === 'pro')?.prices.month)
 </script>
 
 <template>
-  <button v-if="pro" @click="checkout(pro.productId, { discount: 'launch' })">
+  <button @click="checkout({ plan: 'pro' }, { discount: 'launch' })">
     Start Pro at 20% off
   </button>
 </template>

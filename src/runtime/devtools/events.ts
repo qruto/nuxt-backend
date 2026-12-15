@@ -50,8 +50,9 @@ function subscriptionActivity(prev: BackendDevtoolsSnapshot['billing'], next: Ba
     const level: DevtoolsActivityLevel = next.status && TROUBLED_STATUSES.has(next.status) ? 'warn' : 'info'
     drafts.push({ kind: 'billing', level, title: next.status ? `Subscription ${next.status.replaceAll('_', ' ')}` : 'Subscription ended', detail: arrow(prev.status, next.status) })
   }
-  if (prev.productId && next.productId && prev.productId !== next.productId) {
-    drafts.push({ kind: 'billing', level: 'info', title: 'Plan changed', detail: arrow(prev.productName ?? prev.productId, next.productName ?? next.productId) })
+  const price = (state: BackendDevtoolsSnapshot['billing']) => (state.plan && state.interval ? `${state.plan}:${state.interval}` : state.plan)
+  if (prev.plan && next.plan && price(prev) !== price(next)) {
+    drafts.push({ kind: 'billing', level: 'info', title: 'Plan changed', detail: arrow(price(prev), price(next)) })
   }
   return drafts
 }
@@ -62,7 +63,7 @@ function billingActivity(prev: BackendDevtoolsSnapshot['billing'], next: Backend
   for (const { key, on, off } of BILLING_SWITCHES) {
     if (prev[key] !== next[key]) drafts.push({ kind: 'billing', ...(next[key] ? on : off) })
   }
-  if (!prev.pendingProductId && next.pendingProductId) drafts.push({ kind: 'billing', level: 'info', title: 'Plan change scheduled', detail: next.pendingProductId })
+  if (!prev.pendingPlan && next.pendingPlan) drafts.push({ kind: 'billing', level: 'info', title: 'Plan change scheduled', detail: next.pendingPlan })
   return drafts
 }
 

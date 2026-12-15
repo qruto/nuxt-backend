@@ -912,8 +912,8 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
 
       expect(await recipient.action(fn<'action'>('backend:claimGift'), { giftId, workspaceId: recipient.workspaceId })).toEqual({ url: null })
 
-      // Pro, held by the pass: its features and its month of credits, and no call to the provider.
-      expect(await current(recipient)).toMatchObject({ id: `pass:${giftId}`, plan: 'pro', interval: 'month', status: 'active' })
+      // Pro, held by the pass, which no price bills: its features and its month of credits, and no call to the provider.
+      expect(await current(recipient)).toMatchObject({ id: `pass:${giftId}`, plan: 'pro', interval: null, status: 'active' })
       expect((await features(recipient))?.plans).toEqual([fixture.ids.pro])
       expect(await credits(recipient)).toBe(400)
       expect(api.calls.filter(call => call.method !== 'GET')).toHaveLength(writes)

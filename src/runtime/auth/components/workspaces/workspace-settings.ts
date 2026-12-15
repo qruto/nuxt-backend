@@ -43,8 +43,8 @@ export interface WorkspaceSettingsSlotContext {
   openPortal: () => Promise<void>
   /** Keep a gifted plan: an ordinary checkout of it, which moves the pass to the paid plan in place. */
   keepGifted: () => Promise<void>
-  /** Switch the plan to another product at once, past the confirmation, settling the period's difference then (`billing.changeOf` says when it applies and how it settles). */
-  switchPlan: (productId: string) => Promise<void>
+  /** Switch the plan to another plan's price at once, past the confirmation, settling the period's difference then (`billing.changeOf` says when it applies and how it settles). */
+  switchPlan: (price: { plan: string, interval: 'month' | 'year' }) => Promise<void>
   /** Pause the plan from the period's end for 1 to 3 months, resuming by itself after them. */
   pausePlan: (months: number) => Promise<void>
   buyPack: (key: string) => Promise<void>
@@ -79,10 +79,10 @@ export interface WorkspaceSettingsContext {
   partId: (key: string, part: string) => string
   /** The plan section's state and actions. */
   section: BillingSection
-  /** The catalog's products by key, for the top-up buttons. */
-  products: ComputedRef<Record<string, { name?: string } | undefined>>
-  /** A plan's product name, by its id. */
-  productName: (productId: string) => string | undefined
+  /** A pack's name, by its catalog key, for the top-up buttons; `undefined` for one not on sale. */
+  packName: (pack: string) => string | undefined
+  /** A plan's name, by its catalog key. */
+  planName: (plan: string) => string | undefined
 }
 
 const WORKSPACE_SETTINGS_CONTEXT: InjectionKey<WorkspaceSettingsContext> = Symbol('nuxt-backend:workspace-settings')
@@ -95,6 +95,6 @@ export function provideWorkspaceSettingsContext(view: WorkspaceSettingsContext):
 /** @internal */
 export function injectWorkspaceSettingsContext(part: string): WorkspaceSettingsContext {
   const view = inject(WORKSPACE_SETTINGS_CONTEXT, null)
-  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <WorkspaceSettings>. To build one of your own, use useWorkspace(), useBilling() and useCredits().`)
+  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <WorkspaceSettings>. To build one of your own, use useWorkspaceSettings().`)
   return view
 }

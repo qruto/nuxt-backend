@@ -33,7 +33,7 @@ export interface UpgradeOffer {
  * prompt that shows only after a refusal.
  */
 export function useUpgradeOffer(offers: (plan: PricedPlan) => boolean, component: string): UpgradeOffer {
-  const pricing = usePricing({ server: false, actions: false })
+  const pricing = usePricing({ server: false })
   const canManage = useCanManage(useBackendNamespace<BillingApi>('billing', component).getBilling)
   const pricingPath = usePagePath('pricing')
   const plans = computed(() => (pricing.plans.value ?? []).filter(plan => !plan.retired && offers(plan)))

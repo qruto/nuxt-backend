@@ -39,11 +39,10 @@ const day = (time: number | undefined) => time ? new Date(time).toLocaleDateStri
     <SignalBadge :signal="subscriptionSignal(billing)">
       {{ subscriptionText }}
     </SignalBadge>
-    <span v-if="billing?.productName">{{ billing.productName }}</span>
     <span
-      v-if="billing?.productId"
+      v-if="billing?.plan"
       class="font-mono text-xs op50"
-    >{{ billing.productId }}</span>
+    >{{ billing.interval ? `${billing.plan} · ${billing.interval}` : billing.plan }}</span>
     <span class="ml-auto flex gap-1">
       <NButton
         n="xs"
@@ -79,10 +78,10 @@ const day = (time: number | undefined) => time ? new Date(time).toLocaleDateStri
       trial ends {{ day(billing.trialEnd) }}
     </SignalBadge>
     <SignalBadge
-      v-if="billing.pendingProductId"
+      v-if="billing.pendingPlan"
       signal="off"
     >
-      switches to {{ billing.pendingProductId }} next period
+      switches to {{ billing.pendingPlan }} next period
     </SignalBadge>
     <span
       v-if="billing.subscriptions"

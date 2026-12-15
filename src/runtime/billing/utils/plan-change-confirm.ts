@@ -1,6 +1,7 @@
 import { computed, nextTick, ref, type ComputedRef, type Ref } from 'vue'
 import type { ClientProrationBehavior, PlanChangePreview } from '../composables/use-billing'
-import type { PlanChangeApplies, PlanChangeTarget, UsePlanChangeReturn } from '../composables/use-plan-change'
+import type { PricingInterval } from '../composables/use-pricing'
+import type { PlanSwitch } from './plan-switch'
 import { returnFocus } from '../../core/utils/focus-return'
 
 // Switching a subscriber's plan takes one confirmation wherever a packaged
@@ -8,16 +9,41 @@ import { returnFocus } from '../../core/utils/focus-return'
 // how the period's difference is settled (`useBilling().changeOf`), then the
 // one button that switches and one that leaves it. Escape, or "Not now",
 // closes it and gives focus back, except while the switch is on its way.
-// What the group is about and what it would do are `usePlanChange`'s, and
+// What the group is about and what it would do are `usePlanSwitch`'s, and
 // so are the words' rules; this adds the component's own words and the
 // focus a packaged group moves. The group's markup is `PlanChangeConfirmGroup.vue`.
 
-export type { PlanChangeTarget } from '../composables/use-plan-change'
+/** A price a subscription's switch moves to, as its confirmation names it. */
+export interface PlanChangeTarget {
+  /** The plan to switch to, by its catalog key (`'team'`). */
+  plan: string
+  /** The interval of the plan's price to switch to. */
+  interval: PricingInterval
+  /** The plan as the confirmation names it: `Team`, `Pro, billed yearly`. */
+  name: string
+  /** Its price with its period, formatted: `$29/mo`. */
+  price: string
+}
+
+/**
+ * How a switch goes: `'now'` at once, `'period_end'` when the paid year
+ * runs out (`useBilling().changeOf` says which), `'checkout'` for a gifted
+ * plan's holder, whose switch is a checkout of the plan that ends the gift.
+ */
+export type PlanChangeApplies = PlanChangePreview['applies'] | 'checkout'
+
+/** Whether two prices are the same: one plan at one interval. */
+export function samePrice(a: PriceKey | null | undefined, b: PriceKey | null | undefined): boolean {
+  return a != null && b != null && a.plan === b.plan && a.interval === b.interval
+}
+
+/** A price by its plan's key and its interval; a subscription's interval is `null` where its price has none (a pass). */
+interface PriceKey { plan: string, interval: PricingInterval | null }
 
 /**
  * How a confirmed switch settles: the period's difference charged or
  * credited at once, as the confirmation says it is. Sent with every switch
- * `usePlanChange` and the packaged components make, so the organization's
+ * the packaged components make, so the organization's
  * own default, which may defer the charge to the next invoice or schedule
  * the switch for the period's end, never makes the words untrue.
  */
@@ -31,7 +57,7 @@ export type ChangeTranslate = (key: ChangeKey, params?: Record<string, string | 
 
 /** What a switch's confirmation says about it. */
 interface ChangeWords {
-  /** How it goes: `usePlanChange().applies`. */
+  /** How it goes: `usePlanSwitch().applies`. */
   applies: PlanChangeApplies | null
   /** What the switch would do: `useBilling().changeOf`. */
   preview: PlanChangePreview | null
@@ -74,9 +100,9 @@ export interface PlanChangeConfirmOptions {
   /** `true` while the switch is on its way. */
   isBusy: () => boolean
   /** The plan change the group confirms: what it is about, and what it would do. */
-  change: UsePlanChangeReturn
+  change: PlanSwitch
   /** Make the switch. */
-  confirm: (target: Required<PlanChangeTarget>) => unknown
+  confirm: (target: PlanChangeTarget) => unknown
   /** The component's labels. */
   t: ChangeTranslate
   /** A date in the reader's words, or `null`. */
@@ -95,7 +121,7 @@ export interface PlanChangeConfirm {
   /** What it was built with. */
   options: PlanChangeConfirmOptions
   /** The price the group is open for, `null` while it is closed. */
-  target: Ref<Required<PlanChangeTarget> | null>
+  target: Ref<PlanChangeTarget | null>
   /** What switching to it would do; `null` while closed, or for a change there is none to make. */
   preview: ComputedRef<PlanChangePreview | null>
   /** `true` while the group is open for a switch it can describe: one the preview knows, or a gifted plan's checkout. */
@@ -140,7 +166,7 @@ export function createPlanChangeConfirm(options: PlanChangeConfirmOptions): Plan
   }
 
   const toggleProps = (next: PlanChangeTarget) => {
-    const isOpen = change.target.value?.key === (next.key ?? next.productId)
+    const isOpen = samePrice(change.target.value, next)
     return {
       'aria-expanded': isOpen ? 'true' : 'false',
       'data-state': isOpen ? 'open' : 'closed',

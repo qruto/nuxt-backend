@@ -5,9 +5,9 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
 import { useBillingAccess } from '../utils/billing-access'
 import { createCheckout, notConfigured } from './billing-provider'
-import type { BillingApi, CheckoutOptions } from './use-billing'
+import type { BillingApi, CheckoutItem, CheckoutOptions } from './use-billing'
 
-/** What a checkout link sends beside the products: everything `CheckoutOptions` takes but the opt-out, which the link's own box sets. */
+/** What a checkout link sends beside the item: everything `CheckoutOptions` takes but the opt-out, which the link's own box sets. */
 export type BillingCheckoutLinkOptions = Omit<CheckoutOptions, 'emailOptOut'>
 
 /**
@@ -67,20 +67,20 @@ export interface UseBillingCheckoutLinkReturn {
 
 /**
  * `<BillingCheckoutLink>` without its markup: create a checkout session for
- * the products when the person asks, and open it. The session is created
+ * one item of the catalog when the person asks, and open it. The session is created
  * on the click, never ahead, so a link on every page costs nothing.
  *
  * @example
  * ```ts
- * const { open, isPending } = useBillingCheckoutLink('prod_pro')
+ * const { open, isPending } = useBillingCheckoutLink({ plan: 'pro', interval: 'year' })
  * ```
  */
-export function useBillingCheckoutLink(productIds: MaybeRefOrGetter<string | string[]>, options: UseBillingCheckoutLinkOptions = {}): UseBillingCheckoutLinkReturn {
+export function useBillingCheckoutLink(item: MaybeRefOrGetter<CheckoutItem>, options: UseBillingCheckoutLinkOptions = {}): UseBillingCheckoutLinkReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useBillingCheckoutLink', options.api)
   const checkout = createCheckout(billing)
   const { canManage, softOptIn, isLoading, isReady } = useBillingAccess(billing.getBilling)
   const emailOptOut = ref(false)
-  const session = useSessionOpener(() => checkout(toValue(productIds), {
+  const session = useSessionOpener(() => checkout(toValue(item), {
     ...toValue(options.checkout),
     ...(softOptIn.value ? { emailOptOut: emailOptOut.value } : {}),
   }), options.onError)

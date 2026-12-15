@@ -40,11 +40,11 @@ const pending = (key: string) => view.context.value.pending === key
           :key="pack.key"
           data-settings="topup-pack"
           type="button"
-          :disabled="!view.products.value[pack.key]"
+          :disabled="!view.packName(pack.key)"
           v-bind="busyAttributes(pending(`pack:${pack.key}`))"
           @click="view.context.value.buyPack(pack.key)"
         >
-          {{ pending(`pack:${pack.key}`) ? t('toppingUp') : t('buyPack', { pack: view.products.value[pack.key]?.name ?? pack.key }) }}
+          {{ pending(`pack:${pack.key}`) ? t('toppingUp') : t('buyPack', { pack: view.packName(pack.key) ?? pack.key }) }}
         </button>
       </template>
     </div>

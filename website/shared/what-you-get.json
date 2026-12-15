@@ -379,6 +379,10 @@
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
+          "name": "useWorkspaceSettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
           "name": "useAdminUsers",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
@@ -621,12 +625,12 @@
           "to": "/docs/reference/api/use-pricing"
         },
         {
-          "name": "usePlanChange",
-          "to": "/docs/reference/api/use-plan-change"
+          "name": "usePricingTable",
+          "to": "/docs/reference/api/use-pricing-table"
         },
         {
-          "name": "useBillingSection",
-          "to": "/docs/reference/api/use-billing-section"
+          "name": "useWorkspaceBilling",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
           "name": "useCampaign",
@@ -1715,9 +1719,9 @@
       "kind": "Composables",
       "items": [
         {
-          "name": "101 in all",
+          "name": "102 in all",
           "to": "/docs/reference/nuxt/composables",
-          "label": "101 composables in all"
+          "label": "102 composables in all"
         }
       ]
     },
@@ -1969,12 +1973,12 @@
           "to": "/docs/reference/api/use-pricing"
         },
         {
-          "name": "usePlanChange",
-          "to": "/docs/reference/api/use-plan-change"
+          "name": "usePricingTable",
+          "to": "/docs/reference/api/use-pricing-table"
         },
         {
-          "name": "useBillingSection",
-          "to": "/docs/reference/api/use-billing-section"
+          "name": "useWorkspaceBilling",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {
           "name": "useCampaign",
@@ -2282,6 +2286,10 @@
         },
         {
           "name": "useSecuritySettings",
+          "to": "/docs/reference/nuxt/composables#at-a-glance"
+        },
+        {
+          "name": "useWorkspaceSettings",
           "to": "/docs/reference/nuxt/composables#at-a-glance"
         },
         {

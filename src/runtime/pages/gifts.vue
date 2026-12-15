@@ -21,7 +21,7 @@ import { usePricing } from '../billing/composables/use-pricing'
 defineOptions({ name: 'BackendGiftsPage' })
 
 const { t } = useLabels('gift')
-const { launched } = usePricing({ actions: false })
+const { launched } = usePricing()
 </script>
 
 <template>

@@ -57,7 +57,7 @@ The inbox needs test mode (the default) and `EMAIL_API_KEY` on the deployment wi
 
 ## Card-free checkout
 
-SaaS pages use redirect checkout (`billing.checkout(id, { redirect: true })`) — automation-friendly, unlike the embed iframe. On the Polar page: "Add discount code" → `E2E100` → Enter → "Get for free". Redirects back to the app; webhooks land within seconds (watch the Billing activity feed on `/playground/saas/pricing`).
+SaaS pages use redirect checkout (`billing.checkout({ plan: 'pro' }, { redirect: true })`) — automation-friendly, unlike the embed iframe. On the Polar page: "Add discount code" → `E2E100` → Enter → "Get for free". Redirects back to the app; webhooks land within seconds (watch the Billing activity feed on `/playground/saas/pricing`).
 
 ## The full pass (what to verify)
 
@@ -71,7 +71,7 @@ SaaS pages use redirect checkout (`billing.checkout(id, { redirect: true })`) �
 8. **Email outcomes** (platform/email) → bounced flips status; **complained is a flag on top of `delivered`** (shown as a warn pill), events may arrive out of order.
 9. **Cancel** (settings) → "Cancel plan" opens one group: the end date and one "Confirm cancellation" button, nothing else (no field, no offer). Confirm → the plan reads "Cancels at period end · ends …", focus on it, and no "Cancel plan" is left to press twice. "Keep plan" undoes it. The same on `/pricing`: the current plan's "Cancel plan" opens the same group. `/playground/platform/plan` shows each state's line and action (trial, past due, paused, set to cancel, change scheduled); on a local deployment the billing simulator's home page renews, ends trials and fails a payment to walk through them. **Delete account** → confirmation link → user row gone (`npx convex data user --component backend`).
 10. **Workspaces** (settings) → create auto-activates → billing shows Free with its 10 credits for the new workspace (the free plan, queued on the workpool as the workspace was made: give it a few seconds); switch back → plan/credits return. Billing entity = active workspace (`billTo: 'organization'`).
-11. **Off-catalog checkout refused** → from the browser console on a signed-in page, call `billing:generateCheckoutLink` with a product id outside `billing.generated.ts`, then a catalog id with `successUrl: 'https://example.com'`, then with `trialInterval: 'day'`, then with `metadata: { userId: 'x' }`: each rejects with `invalid_input` naming the field (`productIds`, `successUrl`, `trialInterval`, `metadata`), and no checkout appears in the Polar sandbox. A gift by a plan's key (`giftCheckout` with `pack: 'pro'`) rejects with field `pack`. A campaign link's `utm` lands on the order as `utm_*` metadata (Polar dashboard → the order).
+11. **Off-catalog checkout refused** → from the browser console on a signed-in page, call `backend:createCheckout` with a `plan` the catalog does not have, then a catalog plan with `successUrl: 'https://example.com'`, then with `trialInterval: 'day'`, then with `metadata: { userId: 'x' }`: each rejects with `invalid_input` naming the field (`plan`, `successUrl`, `trialInterval`, `metadata`), and no checkout appears in the Polar sandbox. A gift by a plan's key (`createGiftCheckout` with `pack: 'pro'`) rejects with field `pack`. A campaign link's `utm` lands on the order as `utm_*` metadata (Polar dashboard → the order).
 
 ### Yearly prices, campaigns and the pricing page
 

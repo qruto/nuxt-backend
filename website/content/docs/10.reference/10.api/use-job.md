@@ -37,7 +37,7 @@ A job as `getJob` reads it, for `useJob`.
 | <a id="id"></a> `id` | `string` | - |
 | <a id="kind"></a> `kind` | `string` | - |
 | <a id="status"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | - |
-| <a id="waitingon"></a> `waitingOn?` | `"owner"` \| `"paused"` \| `"line"` | - |
+| <a id="waitingon"></a> `waitingOn?` | `"paused"` \| `"owner"` \| `"line"` | - |
 | <a id="position"></a> `position?` | `number` \| `null` | - |
 | <a id="estimatedwait"></a> `estimatedWait?` | `number` | - |
 | <a id="progress"></a> `progress?` | [`JobProgress`](#jobprogress) | - |
@@ -97,7 +97,7 @@ The job functions re-exported from your `backend/jobs.ts`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="status-1"></a> `status` | `ComputedRef`\<`"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` \| `undefined`\> | Where the job is; `undefined` while it loads, and for a job the caller may not read. |
-| <a id="waitingon-1"></a> `waitingOn` | `ComputedRef`\<`"owner"` \| `"paused"` \| `"line"` \| `undefined`\> | What holds a waiting job: a slot (`'line'`), its owner's other jobs (`'owner'`) or a paused queue (`'paused'`); `undefined` once it runs. |
+| <a id="waitingon-1"></a> `waitingOn` | `ComputedRef`\<`"paused"` \| `"owner"` \| `"line"` \| `undefined`\> | What holds a waiting job: a slot (`'line'`), its owner's other jobs (`'owner'`) or a paused queue (`'paused'`); `undefined` once it runs. |
 | <a id="position-1"></a> `position` | `ComputedRef`\<`number` \| `null` \| `undefined`\> | About its place in line while it waits, `1` starts next; `null` past 100 jobs ahead, while `'owner'` or `'paused'`, and once it runs. |
 | <a id="estimatedwait-1"></a> `estimatedWait` | `ComputedRef`\<`number` \| `undefined`\> | About how long until it starts, in ms; `undefined` while paused, once it runs, and before any job has finished. |
 | <a id="progress-1"></a> `progress` | `ComputedRef`\<[`JobProgress`](#jobprogress) \| `undefined`\> | What the job last reported with `job.progress`. |

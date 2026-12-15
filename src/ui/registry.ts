@@ -51,8 +51,6 @@ export interface UiEntry {
    * runs `useWaitlist`).
    */
   headless?: string
-  /** Why a component has no registered headless composable yet, such as the shapes it waits for. */
-  pending?: string
 }
 
 // A component and a part are written as one object, its `name` first: the
@@ -110,7 +108,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   part({ name: 'AccountExport', parent: 'AccountData', folder: 'auth/components/account', capability: 'auth' }),
   part({ name: 'AccountDeletion', parent: 'AccountData', folder: 'auth/components/account', capability: 'auth' }),
 
-  component({ name: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth', pending: 'billing shapes' }),
+  component({ name: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'WorkspaceList', parent: 'WorkspaceSettings', folder: 'auth/components/workspaces', capability: 'auth' }),
   part({ name: 'WorkspaceBilling', parent: 'WorkspaceSettings', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'WorkspaceCredits', parent: 'WorkspaceSettings', folder: 'billing/components', capability: 'billing' }),
@@ -119,7 +117,7 @@ export const UI_ENTRIES: readonly UiEntry[] = [
   component({ name: 'AuditLog', folder: 'events/components', capability: 'auth' }),
   part({ name: 'AuditLogEvent', parent: 'AuditLog', folder: 'events/components', capability: 'auth' }),
 
-  component({ name: 'PricingTable', folder: 'billing/components', capability: 'billing', pending: 'billing shapes' }),
+  component({ name: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingPeriodSwitch', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingCurrencySelect', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),
   part({ name: 'PricingPlanCard', parent: 'PricingTable', folder: 'billing/components', capability: 'billing' }),

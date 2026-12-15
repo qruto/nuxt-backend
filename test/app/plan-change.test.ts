@@ -100,11 +100,13 @@ async function billingState(): Promise<UseBillingReturn> {
 }
 
 describe('useBilling().changeOf', () => {
+  /** A price as a switch to it names it, its own trial with it, as `pricing` lists it. */
+  const to = (key: string, interval: 'month' | 'year' = 'month', pricing: Pricing = PRICING) => ({ plan: key, interval, trial: pricing.plans.find(entry => entry.key === key)?.prices[interval]?.trial ?? null })
+
   it('waits for the paid year\'s end when a yearly price is left for a monthly one, settling nothing mid-period', async () => {
     subscribedTo('prod_pro_year')
     const billing = await billingState()
-    expect(billing.changeOf('prod_team')).toEqual({
-      productId: 'prod_team',
+    expect(billing.changeOf(to('team'))).toEqual({
       plan: 'team',
       interval: 'month',
       fromInterval: 'year',
@@ -114,49 +116,51 @@ describe('useBilling().changeOf', () => {
       trial: false,
       rule: 'paid_year',
     })
-    expect(billing.changeOf('prod_pro')).toMatchObject({ plan: 'pro', applies: 'period_end', rule: 'paid_year' })
+    expect(billing.changeOf(to('pro'))).toMatchObject({ plan: 'pro', applies: 'period_end', rule: 'paid_year' })
   })
 
   it('applies any other change at once, settling the period now', async () => {
     subscribedTo('prod_pro')
     const billing = await billingState()
-    expect(billing.changeOf('prod_pro_year')).toEqual({ productId: 'prod_pro_year', plan: 'pro', interval: 'year', fromInterval: 'month', applies: 'now', appliesAt: null, proration: 'now', trial: false, rule: null })
-    expect(billing.changeOf('prod_team')).toMatchObject({ applies: 'now', proration: 'now', trial: false, rule: null })
+    expect(billing.changeOf(to('pro', 'year'))).toEqual({ plan: 'pro', interval: 'year', fromInterval: 'month', applies: 'now', appliesAt: null, proration: 'now', trial: false, rule: null })
+    expect(billing.changeOf(to('team'))).toMatchObject({ applies: 'now', proration: 'now', trial: false, rule: null })
   })
 
   it('carries a trial over to a plan with a trial of its own, settling nothing', async () => {
     subscribedTo('prod_pro', trialing(3), withTrial('team', 14))
     const billing = await billingState()
-    expect(billing.changeOf('prod_team')).toMatchObject({ applies: 'now', appliesAt: null, proration: 'none', trial: true, rule: null })
+    expect(billing.changeOf(to('team', 'month', withTrial('team', 14)))).toMatchObject({ applies: 'now', appliesAt: null, proration: 'none', trial: true, rule: null })
+    // Without the price's trial, a running one reads as carried over.
+    expect(billing.changeOf({ plan: 'team', interval: 'month' })).toMatchObject({ proration: 'none', trial: true })
   })
 
   it('ends a trial with a first payment on a plan with no trial, or one counted from the trial\'s start that is over', async () => {
     subscribedTo('prod_pro', trialing(3))
-    expect((await billingState()).changeOf('prod_team')).toMatchObject({ applies: 'now', proration: 'now', trial: true })
+    expect((await billingState()).changeOf(to('team'))).toMatchObject({ applies: 'now', proration: 'now', trial: true })
     // A 7-day trial counted from a start 10 days ago ran out already.
     subscribedTo('prod_pro', trialing(10), withTrial('team', 7))
-    expect((await billingState()).changeOf('prod_team')).toMatchObject({ applies: 'now', proration: 'now', trial: true })
+    expect((await billingState()).changeOf(to('team', 'month', withTrial('team', 7)))).toMatchObject({ applies: 'now', proration: 'now', trial: true })
   })
 
   it('waits for a trial\'s end from a yearly price to a monthly one', async () => {
     const trial = trialing(3)
     subscribedTo('prod_pro_year', trial, withTrial('team', 14))
-    expect((await billingState()).changeOf('prod_team')).toMatchObject({ applies: 'period_end', appliesAt: new Date(trial.currentPeriodEnd), proration: 'none', trial: true, rule: 'paid_year' })
+    expect((await billingState()).changeOf(to('team', 'month', withTrial('team', 14)))).toMatchObject({ applies: 'period_end', appliesAt: new Date(trial.currentPeriodEnd), proration: 'none', trial: true, rule: 'paid_year' })
   })
 
-  it('has nothing to preview for the product it is on, the free plan, a gifted pass, or no subscription', async () => {
+  it('has nothing to preview for the price it is on, the free plan, a gifted pass, or no subscription', async () => {
     const backend = subscribedTo('prod_pro')
     const billing = await billingState()
-    expect(billing.changeOf('prod_pro')).toBeNull()
+    expect(billing.changeOf(to('pro'))).toBeNull()
     backend.state.queries['billing:getBilling'] = holding(subscriptionRead('free', { id: 'sub_free', interval: null, free: true }))
     await flushPromises()
-    expect(billing.changeOf('prod_team')).toBeNull()
+    expect(billing.changeOf(to('team'))).toBeNull()
     backend.state.queries['billing:getBilling'] = holding(subscriptionRead('pro', { id: 'pass:sub_pass', interval: null, pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: 1 } }))
     await flushPromises()
-    expect(billing.changeOf('prod_team')).toBeNull()
+    expect(billing.changeOf(to('team'))).toBeNull()
     backend.state.queries['billing:getBilling'] = holding(null)
     await flushPromises()
-    expect(billing.changeOf('prod_team')).toBeNull()
+    expect(billing.changeOf(to('team'))).toBeNull()
   })
 })
 
@@ -295,13 +299,13 @@ describe('the plan section\'s switch and pause', () => {
     await toggle.trigger('click')
     const select = part(wrapper, 'settings', 'switch-select')
     expect(select.findAll('option').map(option => option.text())).toEqual(['Choose a plan', 'Pro, billed yearly · $90/yr', 'Team, billed monthly · $29/mo'])
-    await select.setValue('prod_pro_year')
+    await select.setValue('pro:year')
     expect(part(wrapper, 'settings', 'change-title').text()).toBe('Switch to Pro, billed yearly?')
     expect(part(wrapper, 'settings', 'change-when').text()).toContain('The switch happens at once')
     await part(wrapper, 'settings', 'confirm-change').trigger('click')
     await flushPromises()
     expect(backend.callsTo('billing:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'pro', interval: 'year', proration: 'invoice' }])
-    expect(wrapper.emitted('plan-changed')).toEqual([['prod_pro_year']])
+    expect(wrapper.emitted('plan-changed')).toEqual([['pro', 'year']])
     expect(part(wrapper, 'settings', 'message').text()).toBe('The plan is now Pro, billed yearly.')
     expect(part(wrapper, 'settings', 'switch-picker').exists()).toBe(false)
   })
@@ -334,7 +338,7 @@ describe('the plan section\'s switch and pause', () => {
     subscribedTo('prod_pro_year')
     const wrapper = await section()
     await part(wrapper, 'settings', 'change-plan').trigger('click')
-    await part(wrapper, 'settings', 'switch-select').setValue('prod_team')
+    await part(wrapper, 'settings', 'switch-select').setValue('team:month')
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(PERIOD_END))
     expect(part(wrapper, 'settings', 'change-when').text()).toContain(`from ${date}. The year you paid for runs out first`)
     await part(wrapper, 'settings', 'confirm-change').trigger('click')
@@ -346,7 +350,7 @@ describe('the plan section\'s switch and pause', () => {
     subscribedTo('prod_pro_year', trialing(3))
     const wrapper = await section()
     await part(wrapper, 'settings', 'change-plan').trigger('click')
-    await part(wrapper, 'settings', 'switch-select').setValue('prod_team')
+    await part(wrapper, 'settings', 'switch-select').setValue('team:month')
     expect(part(wrapper, 'settings', 'change-when').text()).toBe('$29/mo once your trial ends: the switch happens then.')
   })
 

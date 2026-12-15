@@ -242,19 +242,15 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
 
   watchEffect(() => {
     const subscription = billing.subscription.value
-    const productId = subscription?.productId
-    const product = productId
-      ? Object.values(billing.products.value ?? {}).find(entry => entry?.id === productId)
-      : undefined
     patch('billing', {
       isLoading: billing.isLoading.value,
       status: subscription?.status,
-      productId,
-      productName: product?.name,
+      plan: subscription?.plan,
+      interval: subscription?.interval,
       cancelAtPeriodEnd: billing.cancelAtPeriodEnd.value,
       isPaused: billing.isPaused.value,
       trialEnd: billing.trialEnd.value?.getTime(),
-      pendingProductId: billing.pendingChange.value?.productId,
+      pendingPlan: billing.pendingChange.value?.plan,
       subscriptions: billing.subscriptions.value?.length,
     })
   })

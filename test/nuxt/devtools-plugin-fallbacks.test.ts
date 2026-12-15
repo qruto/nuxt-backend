@@ -17,12 +17,11 @@ const subscription = ref<Record<string, unknown> | null>(null)
 const billing = {
   subscription,
   subscriptions: ref<unknown[] | undefined>(undefined),
-  products: ref(undefined),
   isLoading: computed(() => false),
   cancelAtPeriodEnd: ref(false),
   isPaused: ref(false),
   trialEnd: ref<Date | null>(new Date(Date.UTC(2026, 11, 1))),
-  pendingChange: ref<{ productId: string, appliesAt: Date } | null>({ productId: 'prod_team', appliesAt: new Date(0) }),
+  pendingChange: ref<{ plan: string, interval: 'month' | 'year', appliesAt: Date } | null>({ plan: 'team', interval: 'month', appliesAt: new Date(0) }),
 }
 const features = {
   isLoading: ref(false),
@@ -173,7 +172,7 @@ describe('the DevTools panel on an app without what a section reads', () => {
     expect(snapshot.credits).toEqual([])
     expect(snapshot.workspace).toEqual({ available: false })
     expect(snapshot.entitlements).toEqual({ isLoading: false, features: [], plans: [], quotas: [{ key: 'seats', limit: 5, used: 2, description: 'Team members' }] })
-    expect(snapshot.billing).toMatchObject({ status: undefined, productName: undefined, trialEnd: Date.UTC(2026, 11, 1), pendingProductId: 'prod_team', subscriptions: undefined })
+    expect(snapshot.billing).toMatchObject({ status: undefined, plan: undefined, interval: undefined, trialEnd: Date.UTC(2026, 11, 1), pendingPlan: 'team', subscriptions: undefined })
   })
 
   it('refuses a replay the app cannot run, saying why, for an unknown service too', () => {

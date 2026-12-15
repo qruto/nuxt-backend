@@ -2,7 +2,8 @@ import { inject, provide, type ComputedRef, type InjectionKey } from 'vue'
 import type { UseBillingReturn } from '../composables/use-billing'
 import type { UseCreditsReturn } from '../composables/use-credits'
 import type { UseLabelsReturn } from '../../core/composables/use-labels'
-import type { PricedCredits, PricedOffer, PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, PricingInterval, UsePricingReturn } from '../composables/use-pricing'
+import type { PricedCredits, PricedOffer, PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, PricingInterval } from '../composables/use-pricing'
+import type { UsePricingTableReturn } from '../composables/use-pricing-table'
 import type { CancelConfirm } from '../utils/cancel-confirm'
 import type { PlanChangeConfirm, PlanChangeTarget } from '../utils/plan-change-confirm'
 import type { CreditPack, PricingContact, PricingPlan } from '../../config'
@@ -70,8 +71,8 @@ export interface ResolvedPack extends CreditPack {
 export interface PricingSlotContext {
   billing: UseBillingReturn
   credits: UseCreditsReturn
-  /** The live pricing the cards are built from. */
-  pricing: UsePricingReturn
+  /** The table's state: the live pricing the cards are built from, the interval shown and the action running. */
+  pricing: UsePricingTableReturn
   plans: ResolvedPlan[]
   packs: ResolvedPack[]
   currentPlan: ResolvedPlan | null
@@ -198,6 +199,6 @@ export function providePricingTableContext(view: PricingTableContext): void {
 /** @internal */
 export function injectPricingTableContext(part: string): PricingTableContext {
   const view = inject(PRICING_TABLE_CONTEXT, null)
-  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <PricingTable>. To build pricing of your own, use usePricing() and its bindings.`)
+  if (!view) throw new Error(`[nuxt-backend] <${part}> renders inside <PricingTable>. To build pricing of your own, use usePricingTable() and its bindings.`)
   return view
 }

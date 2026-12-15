@@ -16,7 +16,7 @@ const view = injectPricingTableContext('PricingChangeConfirm')
 
 <template>
   <PlanChangeConfirmGroup
-    v-if="view.change.target.value?.key === props.plan.key"
+    v-if="view.change.target.value?.plan === props.plan.key"
     :confirm="view.change"
   />
 </template>

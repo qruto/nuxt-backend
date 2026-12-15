@@ -150,10 +150,11 @@ describe('subscriptionOf', () => {
     expect(free).toMatchObject({ plan: 'free', interval: null, free: true })
   })
 
-  it('reads a plan pass as its plan, the pass joined on', () => {
-    const pass = { plan: 'pro', months: 3, startedAt: 1, endsAt: 2 }
+  it('reads a plan pass as its plan, the pass joined on, billed at no interval and started when gifted', () => {
+    const pass = { plan: 'pro', months: 3, startedAt: Date.parse('2026-05-01T00:00:00.000Z'), endsAt: Date.parse('2026-08-01T00:00:00.000Z') }
+    // The pass rides on the plan's monthly product, created long before the gift.
     const held = subscriptionOf(ids, { ...row, id: 'pass:gift_1', productId: 'prod_pro', pendingChange: null, pass })
-    expect(held).toMatchObject({ id: 'pass:gift_1', plan: 'pro', interval: 'month', pass })
+    expect(held).toMatchObject({ id: 'pass:gift_1', plan: 'pro', interval: null, startedAt: pass.startedAt, pass })
     expect(held).not.toHaveProperty('free')
   })
 

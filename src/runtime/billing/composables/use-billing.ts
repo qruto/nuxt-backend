@@ -8,15 +8,19 @@ import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { addMonths, type CatalogInterval, type MeterUnit } from '../../../convex/billing/catalog.js'
-import type { Billing, EntitlementBenefit, EntitlementMeter, Pricing, QuotaUsage, Subscription } from '../../../convex/billing/types/records.js'
+import type { Billing, EntitlementBenefit, EntitlementMeter, PricedTrial, Pricing, QuotaUsage, Subscription } from '../../../convex/billing/types/records.js'
+import type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
+import type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
 import type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod } from '../../../convex/billing/types/lifecycle.js'
 import { openUrl } from '../../core/utils/open-url'
 import { toDate } from '../../core/utils/format'
-import { createCheckout, notConfigured, createCatalogItems } from './billing-provider'
-import { productOfPlan, productsOf, type CatalogProduct } from '../utils/catalog-keys'
-import { diagnostics } from '../../core/utils/diagnostics'
+import { usePassed } from '../../core/utils/tick'
+import { createCheckout, notConfigured } from './billing-provider'
 
 export type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod }
+export type { Billing, Subscription } from '../../../convex/billing/types/records.js'
+export type { SubscriptionStatus } from '../../../convex/billing/providers/records.js'
+export type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
 
 // The helpers the billing composables and components share live in
 // core/utils/format.ts and billing-provider.ts; the auto-imported one and the
@@ -25,14 +29,25 @@ export type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod }
 export { formatMoney } from '../../core/utils/format'
 export { createCheckout, createProviderPager } from './billing-provider'
 
-/** A billing-provider product (loose — the provider owns the full shape; cast as needed). */
-export type BillingProduct = { id: string, name: string } & Record<string, unknown>
 /**
- * A billing-provider subscription (loose — the provider owns the full shape;
- * cast as needed). `free` marks the catalog's free plan, a subscription
- * too; `productKey` is its product's catalog key (`pro`, `pro:year`).
+ * What a checkout sells: one item of the catalog, by its keys. A plan at an
+ * interval (`{ plan: 'pro', interval: 'year' }`; its monthly price, or its
+ * only one, when `interval` is left out), or a credit pack
+ * (`{ pack: 'credits500' }`).
  */
-export type BillingSubscription = { id: string, status: string, productId: string, free?: true, productKey?: string, pass?: { plan: string, months?: number, startedAt: number, endsAt: number, trial?: true } } & Record<string, unknown>
+export type CheckoutItem
+  = | { plan: string, interval?: CatalogInterval, pack?: never }
+    | { pack: string, plan?: never, interval?: never }
+
+/**
+ * A plan's price, by its keys: what a plan change moves to. Its monthly
+ * price, or its only one, when `interval` is left out.
+ */
+export interface PlanPrice {
+  /** The plan's catalog key. */
+  plan: string
+  interval?: CatalogInterval
+}
 
 /**
  * A past charge, as the provider's orders API returns it. Field names mirror
@@ -110,31 +125,31 @@ export type CancellationReason
  * deliberately absent: this package does not do per-seat billing.
  */
 export interface PendingPlanChange {
-  /** The product the subscription switches to. */
-  productId: string
+  /** The plan the subscription switches to, by its catalog key. */
+  plan: string
+  /** The interval of the price it moves to; `null` for a product the catalog no longer names. */
+  interval: CatalogInterval | null
   /** When the change takes effect. */
   appliesAt: Date
 }
 
 /** A billing interval a plan is priced at, as a plan change reads it. */
-export type PlanChangeInterval = 'month' | 'year'
+export type PlanChangeInterval = CatalogInterval
 
 /**
  * What a plan change would do, before it is made ({@link UseBillingReturn.changeOf}):
  * when it takes effect, how the current period's difference is settled,
  * and the rule that decided it. The same rule the server applies
  * (`billing.updateSubscription`), for a switch made with
- * `changePlan(productId, { proration: 'invoice' })`, the one the packaged
+ * `changePlan(price, { proration: 'invoice' })`, the one the packaged
  * confirmations make, so a confirmation of your own that switches the same
  * way says what the switch will do. A `changePlan` without `proration`
  * settles by the organization's default instead, which may defer the
  * charge to the next invoice or schedule the switch for the period's end.
  */
 export interface PlanChangePreview {
-  /** The product the subscription would switch to. */
-  productId: string
-  /** Its plan's catalog key (`'team'`; a yearly price reads as its plan's key), when the catalog names it. */
-  plan?: string
+  /** The plan the subscription would switch to, by its catalog key. */
+  plan: string
   /** The interval it bills at, when known. */
   interval?: PlanChangeInterval
   /** The interval the subscription bills at now, when known. */
@@ -173,62 +188,18 @@ export interface PlanChangePreview {
   rule: 'paid_year' | null
 }
 
-/** A product's own trial, as the provider lists it. */
-interface ProductTrial { interval: 'day' | 'week' | 'month' | 'year', count: number }
+/** A price's own trial, as the pricing lists it. */
+interface PriceTrial { interval: 'day' | 'week' | 'month' | 'year', count: number }
 
-/** The trial `product` grants, or `null` for none. */
-function productTrial(product: BillingProduct): ProductTrial | null {
-  const interval = product.trialInterval
+/** The trial a price grants, or `null` for none. */
+function priceTrial(trial: PricedTrial | null | undefined): PriceTrial | null {
+  const interval = trial?.interval
   if (interval !== 'day' && interval !== 'week' && interval !== 'month' && interval !== 'year') return null
-  const count = typeof product.trialIntervalCount === 'number' && product.trialIntervalCount > 0 ? product.trialIntervalCount : 1
-  return { interval, count }
-}
-
-// A mock's answer may leave a date out: it reads as none.
-const iso = (at: number | null | undefined): string | null => (at == null ? null : new Date(at).toISOString())
-
-/**
- * STOPGAP until PR 7: a `getBilling` subscription in the 0.6 shape
- * `useBilling()` still returns, its catalog keys read back as the catalog's
- * product ids. PR 7 returns the server's `Subscription` as it is.
- */
-function legacySubscription(subscription: Subscription, pricing: Pricing | null | undefined, products: Record<string, CatalogProduct> | undefined): BillingSubscription {
-  const productKey = subscription.interval === 'year' ? `${subscription.plan}:year` : subscription.plan
-  // A gifted pass is sold as a product of its own, none of the plan's
-  // prices: its id stands apart from them, so every price, its plan's
-  // included, stays a checkout away.
-  const productId = subscription.pass
-    ? subscription.id
-    : productOfPlan(pricing, subscription.plan, subscription.interval) ?? subscription.plan
-  const change = subscription.pendingChange
-  const ending = subscription.endedAt == null && subscription.cancelAtPeriodEnd
-  return {
-    id: subscription.id,
-    status: subscription.status === 'ended' ? 'canceled' : subscription.status,
-    productId,
-    ...(subscription.pass ? {} : { productKey }),
-    product: subscription.pass ? null : products?.[productKey] ?? null,
-    recurringInterval: subscription.interval,
-    amount: subscription.amount,
-    currency: subscription.currency,
-    cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
-    createdAt: iso(subscription.startedAt),
-    startedAt: iso(subscription.startedAt),
-    currentPeriodStart: iso(subscription.currentPeriodStart),
-    currentPeriodEnd: iso(subscription.currentPeriodEnd),
-    trialStart: subscription.trialEnd == null ? null : iso(subscription.startedAt),
-    trialEnd: iso(subscription.trialEnd),
-    endedAt: iso(subscription.endedAt),
-    endsAt: subscription.endedAt != null ? iso(subscription.endedAt) : ending ? iso(subscription.currentPeriodEnd) : null,
-    resumesAt: iso(subscription.resumesAt),
-    pendingChange: change ? { productId: productOfPlan(pricing, change.plan, change.interval) ?? change.plan, appliesAt: iso(change.appliesAt) } : null,
-    ...(subscription.free ? { free: true as const } : {}),
-    ...(subscription.pass ? { pass: subscription.pass } : {}),
-  }
+  return { interval, count: trial!.count > 0 ? trial!.count : 1 }
 }
 
 /** Whether `trial`, started at `start`, still runs at `now`: a trial whose start is not known does. */
-function trialRunsAt(trial: ProductTrial | null, start: Date | null, now: number): boolean {
+function trialRunsAt(trial: PriceTrial | null, start: Date | null, now: number): boolean {
   if (!trial) return false
   if (!start) return true
   const from = start.getTime()
@@ -558,26 +529,19 @@ export interface PauseOptions extends SubscriptionTargetOptions {
 
 export interface UseBillingReturn {
   /**
-   * Configured products keyed by your product map: `undefined` while they
-   * load and after a failed read (`productsError` says why), `{}` on a
-   * backend that exports no `getPricing`.
+   * The current subscription, as the server holds it (`getBilling`):
+   * its plan and interval by catalog key, its status, and its times as
+   * epoch ms. `undefined` while loading. With a free plan in the catalog,
+   * the free plan is a subscription too, marked `free: true`; a gifted
+   * plan pass is one marked `pass`. `null` when there is none at all (no
+   * free plan, or signed out).
    */
-  products: ComputedRef<Record<string, BillingProduct | undefined> | undefined>
-  /** Why the products could not be read, or `null`: the products read's own part of `error`. */
-  productsError: ComputedRef<BackendError | null>
+  subscription: ComputedRef<Subscription | null | undefined>
+  /** Every subscription for the billing entity (incl. ended ones and expired trials), or `undefined` while loading. */
+  subscriptions: ComputedRef<Subscription[] | undefined>
   /**
-   * The current active subscription, `undefined` while loading. With a
-   * free plan in the catalog, the free plan is a subscription too, marked
-   * `free: true`; `null` when there is none at all (no free plan, or
-   * not started yet).
-   */
-  subscription: ComputedRef<BillingSubscription | null | undefined>
-  /** Every subscription for the user (incl. ended/expired trials), or `undefined` while loading. */
-  subscriptions: ComputedRef<BillingSubscription[] | undefined>
-  /**
-   * The catalog key of the current plan (`'free'`, `'pro'` — a yearly
-   * price reads as its plan's key), `null` without one, `undefined`
-   * while loading or for a product the catalog does not name.
+   * The catalog key of the current plan (`'free'`, `'pro'`), the free
+   * plan's when free, `null` without one, `undefined` while loading.
    */
   plan: ComputedRef<string | null | undefined>
   /** `true` once a paid subscription is known: one that is not the free plan. */
@@ -597,6 +561,11 @@ export interface UseBillingReturn {
   isReady: ComputedRef<boolean>
   /** `true` while an action (checkout, portal, a lifecycle change, …) runs. */
   isPending: ComputedRef<boolean>
+  /**
+   * What the provider supports (`pausesUntil`, `prefillName`, …), as the
+   * server reports it; `null` until known.
+   */
+  capabilities: ComputedRef<BillingCapabilities | null>
   /**
    * Whether the caller may buy and manage the billing — check out, change,
    * cancel, pause or resume the plan, open the portal — as the server
@@ -620,7 +589,7 @@ export interface UseBillingReturn {
    * Whether a paid checkout joins the topics with `softOptIn` (the EU soft
    * opt-in, `setupEmail({ topics })`): `<PricingTable>` and
    * `<BillingCheckoutLink>` then show the notice and its "Don't email me"
-   * box, and a checkout of yours should too (`checkout(id, { emailOptOut })`).
+   * box, and a checkout of yours should too (`checkout(item, { emailOptOut })`).
    * `false` until known.
    */
   softOptIn: ComputedRef<boolean>
@@ -632,17 +601,17 @@ export interface UseBillingReturn {
    */
   canPause: ComputedRef<boolean>
   /**
-   * Why the last action failed, else why the subscription, the subscription
-   * list or the products could not be read, else `null`. An action clears
-   * its own failure when the next one starts.
+   * Why the last action failed, else why the billing state could not be
+   * read, else `null`. An action clears its own failure when the next one
+   * starts.
    */
   error: ComputedRef<BackendError | null>
   /**
-   * Provider subscription status (`active`, `trialing`, `past_due`, `paused`,
-   * `canceled`, …): the free plan's (`active`) when it is a subscription,
+   * The subscription's status (`active`, `trialing`, `past_due`, `paused`,
+   * `ended`, …): the free plan's (`active`) when it is a subscription,
    * `null` without any subscription, `undefined` while loading.
    */
-  status: ComputedRef<string | null | undefined>
+  status: ComputedRef<SubscriptionStatus | null | undefined>
   /** `true` when the subscription is set to end when the paid period does. */
   cancelAtPeriodEnd: ComputedRef<boolean>
   /**
@@ -655,7 +624,7 @@ export interface UseBillingReturn {
   resumesAt: ComputedRef<Date | null>
   /** End of the trial period, `null` when the plan has no trial. */
   trialEnd: ComputedRef<Date | null>
-  /** `true` while the subscription is in its trial period. */
+  /** `true` while the subscription is in its trial period; it turns `false` when `trialEnd` comes. */
   isTrialing: ComputedRef<boolean>
   /** `true` while the subscription is paused (its `status` is `paused`). */
   isPaused: ComputedRef<boolean>
@@ -679,30 +648,39 @@ export interface UseBillingReturn {
    */
   pendingChange: ComputedRef<PendingPlanChange | null>
   /**
-   * What switching the subscription to `productId` would do — when it takes
+   * What switching the subscription to `price` would do — when it takes
    * effect, how the period's difference is settled, and why — before
-   * `changePlan(productId, { proration: 'invoice' })` makes it: what a
-   * confirmation step says. A yearly price left for a monthly one waits for
-   * the paid year's end; any other change applies at once, settling the
-   * period's difference then, or during a trial carrying the trial over
-   * when the new plan has one. `null` without a paid subscription to change (none,
-   * the free plan, a gifted pass, still loading), and for the product it is
-   * already on. Reactive: call it inside a `computed` or the template.
+   * `changePlan(price, { proration: 'invoice' })` makes it: what a
+   * confirmation step says. Name the `interval`: this reads no catalog, so
+   * it cannot tell a plan's only price. Pass the price's `trial` as `usePricing()`
+   * lists it, so a trial carried over is told from one that ends; without
+   * it a running trial reads as carried over. A yearly price left for a
+   * monthly one waits for the paid year's end; any other change applies at
+   * once, settling the period's difference then, or during a trial
+   * carrying the trial over when the new plan has one. `null` without a
+   * paid subscription to change (none, the free plan, a gifted pass, still
+   * loading), and for the price it is already on. Reactive: call it inside
+   * a `computed` or the template.
    */
-  changeOf: (productId: string) => PlanChangePreview | null
-  /** Generate a checkout for the given product(s) and open it (returns the URL). */
-  checkout: (productIds: string | string[], options?: CheckoutOptions) => Promise<string>
+  changeOf: (price: Required<PlanPrice> & { trial?: PricedTrial | null }) => PlanChangePreview | null
+  /**
+   * Open a checkout for one item of the catalog — a plan at an interval
+   * (`{ plan: 'pro', interval: 'year' }`) or a credit pack
+   * (`{ pack: 'credits500' }`) — and return its URL.
+   */
+  checkout: (item: CheckoutItem, options?: CheckoutOptions) => Promise<string>
   /** Open the billing customer portal (returns the URL). */
   portal: (options?: { returnUrl?: string, redirect?: boolean }) => Promise<string>
   /**
-   * Switch the active subscription to another product (upgrade/downgrade).
-   * From a yearly price to a monthly one the switch waits for the paid
-   * year's end, whatever `proration` says: it reads back as `pendingChange`.
-   * Without `proration` the organization's default settles it; `changeOf`
+   * Switch the active subscription to another plan or interval
+   * (`{ plan: 'team', interval: 'year' }`). From a yearly price to a
+   * monthly one the switch waits for the paid year's end, whatever
+   * `proration` says: it reads back as `pendingChange`. Without
+   * `proration` the organization's default settles it; `changeOf`
    * describes the switch made with `proration: 'invoice'`, as the packaged
    * confirmations make it.
    */
-  changePlan: (productId: string, options?: ChangePlanOptions) => Promise<void>
+  changePlan: (price: PlanPrice, options?: ChangePlanOptions) => Promise<void>
   /**
    * Cancel the active subscription — at period end by default, with the
    * customer's optional reason and comment, which go with the cancellation
@@ -732,7 +710,7 @@ export interface UseBillingReturn {
    * so the subscription renews on the plan it has. Rejects as
    * `invalid_input` (reason `no_change_scheduled`) when none is scheduled.
    */
-  cancelPendingChange: (options?: SubscriptionTargetOptions) => Promise<void>
+  cancelPlanChange: (options?: SubscriptionTargetOptions) => Promise<void>
   /** Pause the subscription at the end of the current period. */
   pause: (options?: PauseOptions) => Promise<void>
   /** Resume a paused subscription immediately (starts a new billing period). */
@@ -828,7 +806,7 @@ export interface GiftOptions {
  * <template>
  *   <p v-if="isSubscribed">Pro</p>
  *   <p v-if="error">{{ error.message }}</p>
- *   <button :aria-disabled="isPending || undefined" @click="isPending || checkout(productId, { utm: { source: 'newsletter' } })">
+ *   <button :aria-disabled="isPending || undefined" @click="isPending || checkout({ plan: 'pro' }, { utm: { source: 'newsletter' } })">
  *     Upgrade
  *   </button>
  * </template>
@@ -837,100 +815,47 @@ export interface GiftOptions {
 export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useBilling', options.api)
 
-  // The billing entity's reads resolve the caller server-side and answer
+  // The billing entity's read resolves the caller server-side and answers
   // `null` for claimless callers (signed out, or the auth-handshake /
-  // reconnect window). They are also gated on auth state, read via `inject`
+  // reconnect window). It is also gated on auth state, read via `inject`
   // (not `useConvexAuth`, which throws) so `useBilling` still works without
   // the auth integration. When signed out, the user is simply on the free plan.
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
-  const userScopedArgs = () => (signedOut.value ? 'skip' as const : {})
+  const billingRead = useLiveQuery(billing.getBilling, () => (signedOut.value ? 'skip' as const : {}))
 
-  // STOPGAP until PR 7: one read, `getBilling`, in catalog keys; the
-  // catalog read (`getPricing`) turns its keys back into the product ids and
-  // the 0.6 subscription shape this composable still returns.
-  const billingRead = useLiveQuery(billing.getBilling, userScopedArgs)
-  const pricing = useLiveQuery(billing.getPricing, {})
-  if (!billing.getPricing && diagnostics.enabled) {
-    console.warn('[nuxt-backend] useBilling(): the backend exports no `getPricing`, so there are no products to show. Export it from backend/billing.ts (npx nuxt-backend doctor checks the billing exports).')
-  }
-  const products = computed(() => (pricing.data.value ? productsOf(pricing.data.value) : undefined))
-  // A subscription waits for the catalog, which names its product, only
-  // while the catalog is on its way: without one (no `getPricing`, or a
-  // failed read) it reads with its plan's key standing in for the product.
-  const catalogPending = computed(() => Boolean(billing.getPricing) && pricing.data.value === undefined && pricing.error.value == null)
-  const legacy = (subscription: Subscription): BillingSubscription => legacySubscription(subscription, pricing.data.value, products.value)
-  const subscriptions = computed<BillingSubscription[] | undefined>(() => {
-    if (signedOut.value) return []
-    const read = billingRead.data.value
-    if (read === undefined || (read !== null && (read.subscriptions?.length || read.subscription) && catalogPending.value)) return undefined
-    return read === null ? [] : (read.subscriptions ?? (read.subscription ? [read.subscription] : [])).map(legacy)
-  })
-  const currentSubscription = computed<BillingSubscription | null | undefined>(() => {
-    if (signedOut.value) return null
-    const read = billingRead.data.value
-    if (read === undefined) return undefined
-    if (read?.subscription == null) return null
-    return catalogPending.value ? undefined : legacy(read.subscription)
-  })
-  // What the subscription state waits on: the billing read, then the catalog.
-  const waitsOnCatalog = computed(() => billingRead.data.value?.subscription != null && catalogPending.value)
-  const stateRead = {
-    isLoading: computed(() => billingRead.isLoading.value || waitsOnCatalog.value),
-    isReady: computed(() => billingRead.isReady.value && !waitsOnCatalog.value),
-  }
-
-  // The subscription as the server holds it: its state needs no catalog,
-  // so the plan, the status and the dates are known as soon as it is read.
   // `undefined` while loading (or after a failed read), `null` for none.
-  const held = computed<Subscription | null | undefined>(() => {
-    if (signedOut.value) return null
-    const read = billingRead.data.value
-    return read === undefined ? undefined : read?.subscription ?? null
+  const read = computed<Billing | null | undefined>(() => (signedOut.value ? null : billingRead.data.value))
+  const held = computed<Subscription | null | undefined>(() => (read.value === undefined ? undefined : read.value?.subscription ?? null))
+  const subscriptions = computed<Subscription[] | undefined>(() => {
+    const value = read.value
+    if (value === undefined) return undefined
+    return value === null ? [] : value.subscriptions ?? (value.subscription ? [value.subscription] : [])
   })
-  const status = computed<string | null | undefined>(() => {
-    const subscription = held.value
-    return subscription == null ? subscription : subscription.status === 'ended' ? 'canceled' : subscription.status
-  })
+  const status = computed<SubscriptionStatus | null | undefined>(() => (held.value == null ? held.value : held.value.status))
   const trialEnd = computed(() => toDate(held.value?.trialEnd))
-  const resumesAt = computed(() => toDate(held.value?.resumesAt))
+  // The trial ends when its time comes, not only when the next read lands.
+  const trialOver = usePassed(() => held.value?.trialEnd)
 
   // Who may buy and manage, as the server decides it on every billing call.
-  const { canManage, saveOffers, softOptIn, pause: canPause } = useBillingAccess(billing.getBilling)
+  const { canManage, saveOffers, softOptIn, capabilities, pause: canPause } = useBillingAccess(billing.getBilling)
 
-  // The interval a product bills at (the catalog key's `:year`, else the
-  // product's own), and the trial it grants, as the provider lists it.
-  const productTerms = computed(() => {
-    const terms = new Map<string, { plan: string, interval?: PlanChangeInterval, trial: ProductTrial | null }>()
-    for (const [key, product] of Object.entries(products.value ?? {})) {
-      if (!product) continue
-      const recurring = product.recurringInterval
-      const interval = key.endsWith(':year') ? 'year' : recurring === 'year' || recurring === 'month' ? recurring : undefined
-      terms.set(product.id, { plan: key.replace(/:year$/, ''), ...(interval ? { interval } : {}), trial: productTrial(product) })
-    }
-    return terms
-  })
-  const changeOf = (productId: string): PlanChangePreview | null => {
-    const subscription = currentSubscription.value
-    if (!subscription || subscription.free === true || subscription.pass || subscription.productId === productId) return null
-    const target = productTerms.value.get(productId)
-    const recurring = subscription.recurringInterval
-    const fromInterval = recurring === 'year' || recurring === 'month'
-      ? recurring
-      : typeof subscription.productKey === 'string'
-        ? (subscription.productKey.endsWith(':year') ? 'year' : 'month')
-        : productTerms.value.get(subscription.productId)?.interval
-    const waits = fromInterval === 'year' && target?.interval === 'month'
+  const changeOf: UseBillingReturn['changeOf'] = (price) => {
+    const subscription = held.value
+    if (!subscription || subscription.free === true || subscription.pass) return null
+    const { interval } = price
+    if (subscription.plan === price.plan && (subscription.interval ?? 'month') === interval) return null
+    const fromInterval = subscription.interval ?? undefined
+    const waits = fromInterval === 'year' && interval === 'month'
     const now = Date.now()
-    const trial = subscription.status === 'trialing' || (toDate(subscription.trialEnd)?.getTime() ?? 0) > now
+    const trial = subscription.status === 'trialing' || (subscription.trialEnd ?? 0) > now
     // During a trial the provider carries it over to a plan with a trial of
     // its own, counted from the trial's start; else the trial ends and the
-    // new plan's first period is charged. A product not known yet keeps it.
-    const trialCarries = !target || trialRunsAt(target.trial, toDate(subscription.trialStart), now)
+    // new plan's first period is charged. A price whose trial is not given keeps it.
+    const trialCarries = price.trial === undefined || trialRunsAt(priceTrial(price.trial), toDate(subscription.startedAt), now)
     return {
-      productId,
-      ...(target ? { plan: target.plan } : {}),
-      ...(target?.interval ? { interval: target.interval } : {}),
+      plan: price.plan,
+      interval,
       ...(fromInterval ? { fromInterval } : {}),
       applies: waits ? 'period_end' : 'now',
       appliesAt: waits ? toDate(subscription.currentPeriodEnd) : null,
@@ -943,8 +868,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const failure = actions.error
-  const checkout = createCheckout(billing, () => pricing.data.value)
-  const itemOf = createCatalogItems(billing, () => pricing.data.value)
+  const checkout = createCheckout(billing)
   const runPortal = billing.createPortal ? useAction(billing.createPortal) : null
   const runChangePlan = billing.changePlan ? useAction(billing.changePlan) : null
   const runCancelSubscription = billing.cancelSubscription ? useAction(billing.cancelSubscription) : null
@@ -955,11 +879,7 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   const runAcceptOffer = billing.acceptSaveOffer ? useAction(billing.acceptSaveOffer) : null
 
   return {
-    // A backend without the catalog read has none to offer: `{}`, not
-    // `undefined`, which reads as still loading.
-    products: billing.getPricing ? products : computed(() => ({})),
-    productsError: pricing.error,
-    subscription: computed(() => currentSubscription.value),
+    subscription: held,
     subscriptions,
     plan: computed(() => (held.value === undefined ? undefined : held.value?.plan ?? null)),
     // The free plan is a subscription too, and still free.
@@ -969,46 +889,42 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
       const pass = held.value?.pass
       return pass ? { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: new Date(pass.startedAt), endsAt: new Date(pass.endsAt), ...(pass.trial ? { trial: true as const } : {}) } : null
     }),
-    isLoading: computed(() => !signedOut.value && stateRead.isLoading.value),
-    isReady: stateRead.isReady,
+    isLoading: computed(() => !signedOut.value && billingRead.isLoading.value),
+    isReady: billingRead.isReady,
     isPending,
+    capabilities,
     canManage,
     saveOffers,
     softOptIn,
     canPause,
-    // The last action's failure, else the first read that failed. A skipped
-    // read (signed out) never fails.
-    error: computed(() => failure.value ?? billingRead.error.value ?? pricing.error.value),
+    // The last action's failure, else the read's. A skipped read (signed out) never fails.
+    error: computed(() => failure.value ?? billingRead.error.value),
     status,
     cancelAtPeriodEnd: computed(() => held.value?.cancelAtPeriodEnd === true),
-    resumesAt: computed(() => resumesAt.value ?? null),
+    resumesAt: computed(() => toDate(held.value?.resumesAt) ?? null),
     trialEnd: computed(() => trialEnd.value ?? null),
     // The cache can lag a status transition, so an unexpired `trialEnd` counts
     // as trialing too — the affordance a trial banner needs either way.
     isTrialing: computed(() => status.value === 'trialing'
-      || (status.value === 'active' && (trialEnd.value?.getTime() ?? 0) > Date.now())),
+      || (status.value === 'active' && trialEnd.value != null && !trialOver.value)),
     isPaused: computed(() => status.value === 'paused'),
     isPastDue: computed(() => status.value === 'past_due'),
     isFinishingCheckout: computed(() => finishingCheckout.value),
     pendingChange: computed(() => {
-      const change = currentSubscription.value?.pendingChange as Record<string, unknown> | null | undefined
-      const appliesAt = toDate(change?.appliesAt)
-      if (!change || typeof change.productId !== 'string' || !appliesAt) return null
-      return { productId: change.productId, appliesAt }
+      const change = held.value?.pendingChange
+      return change ? { plan: change.plan, interval: change.interval, appliesAt: new Date(change.appliesAt) } : null
     }),
     changeOf,
-    checkout: (productIds, opts) => run(() => checkout(productIds, opts)),
+    checkout: (item, opts) => run(() => checkout(item, opts)),
     portal: (opts = {}) => run(async () => {
       if (!runPortal) notConfigured('portal')
       const { url } = await runPortal({ returnUrl: opts.returnUrl })
       openUrl(url, { redirect: opts.redirect })
       return url
     }),
-    changePlan: (productId, opts = {}) => run(async () => {
+    changePlan: (price, opts = {}) => run(async () => {
       if (!runChangePlan) notConfigured('changePlan')
-      const { plan, interval } = await itemOf(productId)
-      if (!plan) throw new Error(`[nuxt-backend] Billing: \`${productId.slice(0, 100)}\` is no plan of the catalog.`)
-      await runChangePlan({ subscriptionId: opts.subscriptionId, plan, ...(interval ? { interval } : {}), proration: opts.proration })
+      await runChangePlan({ subscriptionId: opts.subscriptionId, plan: price.plan, ...(price.interval ? { interval: price.interval } : {}), proration: opts.proration })
     }),
     cancel: opts => run(async () => {
       if (!runCancelSubscription) notConfigured('cancel')
@@ -1030,8 +946,8 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
       if (!runUncancel) notConfigured('uncancel')
       await runUncancel({ subscriptionId: opts.subscriptionId })
     }),
-    cancelPendingChange: (opts = {}) => run(async () => {
-      if (!runCancelChange) notConfigured('cancelPendingChange')
+    cancelPlanChange: (opts = {}) => run(async () => {
+      if (!runCancelChange) notConfigured('cancelPlanChange')
       await runCancelChange({ subscriptionId: opts.subscriptionId })
     }),
     pause: (opts = {}) => run(async () => {

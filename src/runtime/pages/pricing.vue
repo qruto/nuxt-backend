@@ -18,7 +18,7 @@ import { usePricing } from '../billing/composables/use-pricing'
 defineOptions({ name: 'BackendPricingPage' })
 
 const { t } = useLabels('pricing')
-const pricing = usePricing({ actions: false })
+const pricing = usePricing()
 const seo = useRuntimeConfig().public.backend?.seo === true
 useSeoMeta({
   description: () => t('description'),

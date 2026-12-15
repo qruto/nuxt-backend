@@ -16,7 +16,9 @@ const view = injectWorkspaceSettingsContext('WorkspaceBillingSwitch')
 const { section } = view
 const { t } = view.labels
 const escape = closesOnEscape(() => section.closeSwitch())
-const pick = (event: Event) => section.pick((event.target as HTMLSelectElement).value)
+/** An option's value: its plan and interval, which the select reads back. */
+const valueOf = (option: { plan: string, interval: string } | null) => (option ? `${option.plan}:${option.interval}` : '')
+const pick = (event: Event) => section.pick(section.switchOptions.value.find(option => valueOf(option) === (event.target as HTMLSelectElement).value) ?? null)
 </script>
 
 <template>
@@ -38,7 +40,7 @@ const pick = (event: Event) => section.pick((event.target as HTMLSelectElement).
       {{ t('switchTo') }}
       <select
         data-settings="switch-select"
-        :value="section.change.target.value?.productId ?? ''"
+        :value="valueOf(section.change.target.value)"
         @change="pick"
       >
         <option
@@ -50,11 +52,11 @@ const pick = (event: Event) => section.pick((event.target as HTMLSelectElement).
         </option>
         <option
           v-for="option in section.switchOptions.value"
-          :key="option.productId"
+          :key="valueOf(option)"
           data-settings="switch-option"
-          :value="option.productId"
+          :value="valueOf(option)"
         >
-          {{ option.plan }} · {{ option.price }}
+          {{ option.name }} · {{ option.price }}
         </option>
       </select>
     </label>

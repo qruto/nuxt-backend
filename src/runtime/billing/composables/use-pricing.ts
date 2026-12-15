@@ -1,45 +1,22 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
-import { navigateTo, useRequestHeaders, useRoute, useState } from '#imports'
+import { useRequestHeaders, useRoute, useState } from '#imports'
 import { CATALOG_INTERVALS, type CatalogInterval } from '../../../convex/billing/catalog.js'
-import { backendError } from '../../../convex/core/errors.js'
 import type { PricedPack, PricedPlan, PricedPromotion, Pricing } from '../../../convex/billing/types/records.js'
+import type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
 import type { BackendError } from '../../core/utils/backend-error'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { currencyCode, visitorCurrency } from '../utils/currency'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { askedInterval, onSite, pricingBindings, promotionRuns, shownInterval, usePageClock, type PricingBindings } from '../utils/pricing-bindings'
-import { useAuthSession } from '../../auth/utils/auth-session'
-import { CONFIRMED_PRORATION } from '../utils/plan-change-confirm'
-import { type CampaignCheckoutOptions, pricingCheckout } from '../utils/pricing-checkout'
+import { askedInterval, promotionRuns, usePageClock } from '../utils/pricing-bindings'
 import { pricingStructuredData } from '../utils/pricing-seo'
-import { useBilling, type CheckoutOptions } from './use-billing'
-import { useCampaign } from './use-campaign'
-import { usePagePath } from '../../core/composables/use-page-path'
-
-export type { PricingBindings } from '../utils/pricing-bindings'
 
 export type { PricedCredits, PricedOffer, PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, Pricing } from '../../../convex/billing/types/records.js'
 
 /** A billing interval a plan is priced at. */
 export type PricingInterval = CatalogInterval
-
-/**
- * Where a checkout returns once paid: a path on the site (`/settings`) or a
- * full URL on its own origin, or a function of what was bought that answers
- * one (`plan => '/welcome?plan=' + plan.key`).
- */
-export type PricingSuccessUrl<Item> = string | ((item: Item) => string)
-
-/** Where each kind of checkout returns to ({@link UsePricingOptions.successUrl}). */
-export interface PricingSuccessUrls {
-  /** A plan's checkout. Default: back to the page it started on. */
-  plan?: PricingSuccessUrl<PricedPlan>
-  /** A credit pack's checkout. Default: back to the page it started on. */
-  pack?: PricingSuccessUrl<PricedPack>
-}
 
 /** Options for {@link usePricing}. */
 export interface UsePricingOptions {
@@ -73,20 +50,6 @@ export interface UsePricingOptions {
    * banner that shows only while the balance is low.
    */
   enabled?: MaybeRefOrGetter<boolean>
-  /**
-   * Where a checkout returns once paid, per kind: a plan's to a welcome
-   * page, a pack's to the credits, say. A path is on the site. Read by
-   * `bind.planAction`'s checkout and answered by `successUrlFor` for a
-   * checkout of your own. Default: back to the page it started on.
-   */
-  successUrl?: PricingSuccessUrls
-  /**
-   * Build the actions `bind.planAction` runs (default `true`): a view
-   * that runs its own, as `<PricingTable>` does, turns them off.
-   *
-   * @internal
-   */
-  actions?: boolean
 }
 
 /** What {@link usePricing} returns. */
@@ -135,12 +98,6 @@ export interface UsePricingReturn {
    */
   requested: ComputedRef<string | undefined>
   /**
-   * Where a checkout of this kind returns, as an absolute URL on the site:
-   * the `successUrl` option's for it, else `undefined` (the checkout's
-   * own default, the current page). Pass it as `checkout`'s `successUrl`.
-   */
-  successUrlFor: (kind: 'plan' | 'pack', key: string) => string | undefined
-  /**
    * Whether billing sells on this deployment yet: `false` on a production
    * deployment whose billing is not launched (no provider token, or no
    * production catalog), where `<PricingTable>` reads "Plans open soon"
@@ -155,6 +112,12 @@ export interface UsePricingReturn {
    * `undefined` while the pricing loads, or when the catalog grants none.
    */
   welcome: ComputedRef<PricedPlan['welcome']>
+  /**
+   * What the provider can do, for anyone, signed in or not: a pricing page
+   * hides what it cannot (`pause`, `trials`). `undefined` until the
+   * pricing loads.
+   */
+  capabilities: ComputedRef<BillingCapabilities | undefined>
   /** Show the prices in another currency, for this visit; a checkout from the pricing table pays in it. */
   setCurrency: (currency: string) => void
   /** `true` until the pricing has loaded (`false` once the read failed, and while it is not enabled). */
@@ -174,24 +137,6 @@ export interface UsePricingReturn {
   /** Read the pricing again. It is live already; this is for a retry after a failure. */
   refresh: () => Promise<void>
   /**
-   * Check a plan out, at the price its card shows (the `interval` shown,
-   * else the one it sells at), or a credit pack, the way `<PricingTable>`
-   * does: with the address's campaign (`useCampaign`), the promotion this
-   * pricing shows (`discount`) in the place of the campaign link's code on
-   * a price it is offered on, one discount per checkout, and, when the
-   * server refuses that discount, once more without it, so a dead code never
-   * blocks the purchase; in the currency the price shows in where the
-   * catalog prices more than one; back where `successUrl` says. A plan's
-   * promotion is not offered to a paying subscriber, whose plan changes
-   * rather than checks out (`usePlanChange`). `options` go with it, over
-   * what it picks; a discount of their own goes in the campaign's place.
-   * Resolves the checkout's URL, opened in this tab unless `options` say
-   * `redirect: false`. Rejects with what the call threw, and as
-   * `invalid_input` (`field` `plan` or `pack`) for a key nothing on
-   * sale has. A visitor signs in first: `bind.planAction` takes them there.
-   */
-  checkout: (kind: 'plan' | 'pack', key: string, options?: CheckoutOptions) => Promise<string>
-  /**
    * The plans and packs on sale as schema.org `Product`s with an `Offer`
    * per price, for a `<script type="application/ld+json">` of a pricing
    * page of your own: each price in the currency's main unit with its own
@@ -209,19 +154,6 @@ export interface UsePricingReturn {
   interval: Ref<PricingInterval>
   /** Show the plans at another interval. */
   setInterval: (interval: PricingInterval) => void
-  /** The key of the plan whose action runs (checkout or a plan change), else `null`. */
-  pending: Ref<string | null>
-  /**
-   * Attribute and handler bags for markup of your own: `periodSwitch`,
-   * `planCard(plan)`, `planAction(plan)` and `packCard(pack)`. Spread
-   * each with `v-bind`; they carry the accessibility attributes and the
-   * actions the packaged table has. `planAction` asks nothing first: a
-   * subscriber's press switches at once with `proration: 'invoice'`,
-   * the switch `useBilling().changeOf` describes and the packaged
-   * confirmations make, so a step of your own before it can say what it
-   * does; a gifted plan's holder checks the plan out, which ends the gift.
-   */
-  bind: PricingBindings
 }
 
 /** The smallest pack whose credits cover `units`, else the largest; packs without credits never. */
@@ -257,6 +189,8 @@ function useDetectedCurrency() {
  * which is the best value — read through the scaffolded `getPricing`, in
  * the visitor's currency where the catalog prices it. The figures are the
  * live products' (`billing sync` loads them), never a copy in the page.
+ * It reads and sells nothing: `useBilling().checkout` sells, and
+ * `usePricingTable` is the table that does both.
  *
  * Rendered on the server: the first read rides in the page's payload, so
  * `/pricing` arrives with its prices for a visitor and a crawler alike, and
@@ -292,19 +226,17 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
       promotion: computed(() => undefined),
       activePromotion: computed(() => undefined),
       requested: computed(() => undefined),
-      successUrlFor: () => undefined,
       launched: computed(() => undefined),
       welcome: computed(() => undefined),
+      capabilities: computed(() => undefined),
       setCurrency: () => {},
       isLoading: computed(() => false),
       isReady: computed(() => true),
       error: computed(() => null),
       packFor: () => undefined,
       refresh: async () => {},
-      checkout: async (kind, key) => offSale(kind, key),
       structuredData: computed(() => undefined),
       ...intervalState(computed(() => []), () => undefined),
-      bind: pricingBindings({ interval: ref('month'), setInterval: () => {}, pending: ref(null), manages: () => false, act: () => {} }),
     }, Promise.resolve())
   }
   const enabled = () => toValue(options.enabled) !== false
@@ -329,23 +261,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
   const now = usePageClock()
   const promotion = computed(() => read.data.value?.promotion)
   const activePromotion = computed(() => (promotion.value && promotionRuns(promotion.value, now.value) ? promotion.value : undefined))
-  const successUrlFor = (kind: 'plan' | 'pack', key: string): string | undefined => {
-    const wanted = options.successUrl?.[kind]
-    if (wanted === undefined) return undefined
-    const item = kind === 'plan' ? plans.value?.find(entry => entry.key === key) : read.data.value?.packs.find(entry => entry.key === key)
-    if (!item) return undefined
-    const url = typeof wanted === 'string' ? wanted : (wanted as (item: PricedPlan | PricedPack) => string)(item)
-    return onSite(url)
-  }
   const packs = computed(() => read.data.value?.packs)
-  const actions = options.actions === false
-    ? null
-    : planActions(state, plans, packs, {
-        asked: () => toValue(options.discount)?.trim() || undefined,
-        active: () => activePromotion.value,
-        currencies: () => read.data.value?.currencies ?? [],
-        successUrl: successUrlFor,
-      })
   return awaitable({
     plans,
     packs,
@@ -357,9 +273,9 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
       const key = route.query.plan
       return typeof key === 'string' && (plans.value ?? []).some(plan => plan.key === key) ? key : undefined
     }),
-    successUrlFor,
     launched: computed(() => (read.data.value ? read.data.value.launched !== false : undefined)),
     welcome: computed(() => plans.value?.find(plan => plan.free)?.welcome),
+    capabilities: computed(() => read.data.value?.capabilities),
     setCurrency: (currency) => {
       const code = currencyCode(currency)
       if (code) picked.value = code
@@ -370,22 +286,13 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
     error: read.error,
     packFor: (units, meter) => smallestCovering(read.data.value?.packs ?? [], units, meter),
     refresh: () => read.refresh(),
-    checkout: actions?.checkout ?? (async () => {
-      throw new Error('[nuxt-backend] usePricing({ actions: false }): this pricing builds no checkout.')
-    }),
     structuredData: computed(() => (read.data.value ? pricingStructuredData(read.data.value) : undefined)),
     ...state,
-    bind: actions?.bind ?? pricingBindings({ ...state, manages: () => false, act: () => {} }),
   }, read)
 }
 
-/** The refusal of a checkout of something not on sale. */
-function offSale(kind: 'plan' | 'pack', key: string): never {
-  throw backendError('invalid_input', { field: kind }, `[nuxt-backend] usePricing().checkout: the pricing has no ${kind} '${key}' on sale.`)
-}
-
 /** The interval a pricing view shows, and how to change it: the one picked, else the address's when a plan sells at it, else monthly. */
-function intervalState(intervals: ComputedRef<PricingInterval[]>, query: () => unknown): Pick<UsePricingReturn, 'interval' | 'setInterval' | 'pending'> {
+function intervalState(intervals: ComputedRef<PricingInterval[]>, query: () => unknown): Pick<UsePricingReturn, 'interval' | 'setInterval'> {
   const picked = ref<PricingInterval | null>(null)
   const asked = () => {
     const wanted = askedInterval(query())
@@ -400,102 +307,5 @@ function intervalState(intervals: ComputedRef<PricingInterval[]>, query: () => u
   const setInterval = (next: PricingInterval) => {
     picked.value = next
   }
-  return { interval, setInterval, pending: ref(null) }
-}
-
-/** What a pricing's checkouts read: its promotion, its currencies and where each returns. */
-interface PlanSale {
-  /** The promotion asked for, now. */
-  asked: () => string | undefined
-  /** The promotion that runs now. */
-  active: () => PricedPromotion | undefined
-  currencies: () => string[]
-  successUrl: (kind: 'plan' | 'pack', key: string) => string | undefined
-}
-
-/**
- * The bindings with the actions behind `planAction`: a visitor goes to the
- * sign-in page and back, a subscriber changes plan as the packaged
- * confirmations do (`proration: 'invoice'`), anyone else checks out, with
- * the address's campaign: a gifted plan's holder too, since the provider
- * switches no pass, and its checkout replaces the pass in place. One
- * action at a time.
- */
-function planActions(
-  state: Pick<UsePricingReturn, 'interval' | 'setInterval' | 'pending'>,
-  plans: ComputedRef<PricedPlan[] | undefined>,
-  packs: ComputedRef<PricedPack[] | undefined>,
-  sale: PlanSale,
-): Pick<UsePricingReturn, 'bind' | 'checkout'> {
-  const billing = useBilling()
-  const campaign = useCampaign()
-  const auth = useAuthSession()
-  const login = usePagePath('login')
-  const route = useRoute()
-  // The price the plan's card shows, as `<PricingTable>` picks it: an archived one is sold to nobody new.
-  const priceOf = (key: string) => {
-    const plan = plans.value?.find(entry => entry.key === key)
-    if (!plan) return undefined
-    const at = shownInterval(plan, state.interval.value, billing.subscription.value?.productId)
-    return at && plan.prices[at]
-  }
-  const { payIn, withCampaign } = pricingCheckout({ campaign, asked: sale.asked, active: sale.active, currencies: sale.currencies })
-  /**
-   * One checkout of `productId`, shown in `currency`: the campaign's
-   * discount, unless `options` name one of their own. That one goes with
-   * the campaign's attribution alone, and a refusal of it is the caller's:
-   * the campaign's retry without a discount would send it again.
-   */
-  const start = (kind: 'plan' | 'pack', key: string, price: { productId: string, currency: string, promotion?: unknown }, offered: boolean, options: CheckoutOptions) => {
-    const back = sale.successUrl(kind, key)
-    const open = (campaignOptions: CampaignCheckoutOptions) => billing.checkout(price.productId, { redirect: true, ...payIn(price.currency), ...(back ? { successUrl: back } : {}), ...campaignOptions, ...options })
-    if (options.discount === undefined && options.discountCode === undefined) return withCampaign(offered, open)
-    const { discountCode: _code, ...attribution } = campaign.checkoutOptions.value
-    return open(attribution)
-  }
-  /**
-   * Whether a price's promotion is offered: the promotion runs and the
-   * price carries it, and, for a plan, nobody already holds one, a gifted
-   * plan's holder included, as `<PricingTable>` shows a subscriber none.
-   */
-  const offered = (kind: 'plan' | 'pack', price: { promotion?: unknown }) =>
-    price.promotion !== undefined && sale.active() !== undefined && (kind === 'pack' || !billing.isSubscribed.value)
-  const act = async ({ key }: { key: string }) => {
-    if (!auth.isAuthenticated.value) {
-      if (login.value) await navigateTo(`${login.value}?redirect=${encodeURIComponent(route.fullPath)}`)
-      return
-    }
-    const price = priceOf(key)
-    if (!price || state.pending.value !== null) return
-    state.pending.value = key
-    try {
-      if (billing.isSubscribed.value && billing.pass.value === null) await billing.changePlan(price.productId, { proration: CONFIRMED_PRORATION })
-      // A gifted plan's holder checks out with the address's campaign too, by the same rules as `checkout`.
-      else await checkout('plan', key)
-    }
-    catch {
-      // The failure is in `useBilling().error`; the button is free again.
-    }
-    finally {
-      state.pending.value = null
-    }
-  }
-  const checkout = async (kind: 'plan' | 'pack', key: string, options: CheckoutOptions = {}): Promise<string> => {
-    if (kind === 'pack') {
-      const pack = packs.value?.find(entry => entry.key === key)
-      if (!pack) offSale(kind, key)
-      return start(kind, key, pack, offered(kind, pack), options)
-    }
-    const price = priceOf(key)
-    if (!price) offSale(kind, key)
-    return start(kind, key, price, offered(kind, price), options)
-  }
-  return {
-    checkout,
-    bind: pricingBindings({
-      ...state,
-      manages: () => !auth.isAuthenticated.value || billing.canManage.value,
-      act,
-    }),
-  }
+  return { interval, setInterval }
 }

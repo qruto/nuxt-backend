@@ -72,8 +72,8 @@ export interface UseCreditsReturn {
   isPending: ComputedRef<boolean>
   /** Why the last action failed, else why the balances could not be read, else `null`. */
   error: ComputedRef<BackendError | null>
-  /** Buy a credit pack (a one-time product) via checkout — returns the URL. Rejects on failure, which `error` also holds. */
-  topUp: (productIds: string | string[], options?: CheckoutOptions) => Promise<string>
+  /** Buy a credit pack, by its catalog key (`'credits500'`), via checkout — returns the URL. Rejects on failure, which `error` also holds. */
+  topUp: (pack: string, options?: CheckoutOptions) => Promise<string>
   /** Refresh the cached balance from the provider (e.g. right after a top-up completes). Rejects on failure, and when the backend does not export `syncEntitlements`. */
   refresh: () => Promise<void>
 }
@@ -100,7 +100,7 @@ export interface UseCreditsReturn {
  * <template>
  *   <p>{{ balance ?? '—' }} credits</p>
  *   <p v-if="error">{{ error.message }}</p>
- *   <button :aria-disabled="isPending || undefined" @click="isPending || topUp(creditPackId)">Buy 100 credits</button>
+ *   <button :aria-disabled="isPending || undefined" @click="isPending || topUp('credits100')">Buy 100 credits</button>
  * </template>
  * ```
  */
@@ -177,7 +177,7 @@ export function useCredits(options: UseCreditsOptions = {}): UseCreditsReturn {
     isReady: state.isReady,
     isPending,
     error: state.error,
-    topUp: (productIds, opts) => run(() => topUp(productIds, opts)),
+    topUp: (pack, opts) => run(() => topUp({ pack }, opts)),
     refresh: () => run(async () => {
       if (!runSync) notConfigured('refresh')
       await runSync({})

@@ -182,7 +182,7 @@ export function createCheckoutFunctions(
     throw backendError(
       'forbidden',
       { reason: 'already_subscribed', message: ALREADY_SUBSCRIBED },
-      '[nuxt-backend] checkout: this billing account already holds a subscription — switch it with updateSubscription (useBilling().changePlan), or turn on multipleSubscriptions.',
+      '[nuxt-backend] checkout: this billing account already holds a subscription — switch it with changePlan, or turn on multipleSubscriptions.',
     )
   }
 

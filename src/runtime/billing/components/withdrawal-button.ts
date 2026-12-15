@@ -1,7 +1,8 @@
 import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, shallowRef, toValue, useId } from 'vue'
 import { busyAttributes } from '../../core/a11y'
 import { formatDate } from '../../core/utils/format'
-import { useBilling, type WithdrawalPeriod } from '../composables/use-billing'
+import type { WithdrawalPeriod } from '../composables/use-billing'
+import { usePricing } from '../composables/use-pricing'
 import { useLabels, type BackendLabels, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useWithdrawal } from '../composables/use-withdrawal'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
@@ -59,7 +60,6 @@ export interface UseWithdrawalButtonReturn {
  */
 export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): UseWithdrawalButtonReturn {
   const withdrawal = useWithdrawal()
-  const { products } = useBilling()
   const labels = useLabels('withdrawal', () => toValue(options.labels))
   const { t, locale } = labels
   const base = useId()
@@ -67,6 +67,8 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
   // The thrown value, kept so its words come from the labels with the button's fallback.
   const failure = shallowRef<unknown>(null)
   const period = withdrawal.period
+  // The plan's name, as the catalog has it: read in the browser, only while a withdrawal is open.
+  const pricing = usePricing({ server: false, enabled: () => period.value?.plan != null })
 
   // In the app's language, else English, as the labels around it: never the visitor's runtime default.
   const format = (value: number | undefined, time = false) => value === undefined ? '' : formatDate(value, time ? { dateStyle: 'long', timeStyle: 'short' } : { dateStyle: 'long' }, locale.value)
@@ -81,7 +83,7 @@ export function useWithdrawalButton(options: UseWithdrawalButtonOptions = {}): U
     error: computed(() => (failure.value !== null ? failureOf(failure.value) : withdrawal.error.value)),
     errorText: computed(() => (failure.value === null ? null : labels.errorMessage(failure.value, t('failed')))),
     text: computed(() => ({
-      plan: (period.value?.plan ? products.value?.[period.value.plan]?.name : undefined) ?? period.value?.plan ?? '',
+      plan: (period.value?.plan ? pricing.plans.value?.find(plan => plan.key === period.value!.plan)?.name : undefined) ?? period.value?.plan ?? '',
       until: format(period.value?.endsAt),
       at: withdrawal.withdrawnAt.value === null ? '' : format(withdrawal.withdrawnAt.value, true),
     })),
