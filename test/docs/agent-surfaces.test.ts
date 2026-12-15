@@ -223,8 +223,9 @@ describe('the twins', () => {
   // what they stand for, written out.
   it('write the homepage out: every block of content/index.md stands for text', () => {
     const blocks = [...read('website/content/index.md').matchAll(/^::([a-z-]+)$/gm)].map(([, name]) => name!)
-    expect(blocks).toEqual(['home-hero', 'home-modules', 'home-console', 'home-all-in-one', 'home-closing-cta'])
-    const page = body(...blocks.map((name): Node => [name, {}]))
+    expect(blocks).toEqual(['home-hero', 'home-capabilities', 'home-wiring', 'home-providers', 'home-console', 'home-agents', 'home-closing-cta'])
+    // The wiring holds the starter's backend file, which its text introduces.
+    const page = body(...blocks.map((name): Node => name === 'home-wiring' ? [name, {}, ['pre', {}, 'defineBackend(config)']] : [name, {}]))
     openTwin(page, { path: '/' })
     const nodes = page.value as Node[]
     expect(nodes.some(node => Array.isArray(node) && node[0].startsWith('home-'))).toBe(false)
@@ -232,7 +233,8 @@ describe('the twins', () => {
     expect(words).toContain('npx nuxt module add nuxt-backend')
     expect(words).toContain('npx nuxt-backend doctor --only billing')
     expect(words).toContain('Everything behind a client app')
-    expect(words).toContain('One package, not twelve integrations')
+    expect(words).toMatch(/One file wires it all[\s\S]*as the starter has it:[\s\S]*defineBackend\(config\)[\s\S]*Choose who sells for you/)
+    expect(words).toContain('Your agent knows the way')
     expect(words).toContain(skillsAddCommand(SITE_COPY.url))
     expect(words).toContain(SITE_COPY.closing.join(' ').replaceAll('⁠', ''))
     for (const { name } of TASK_SKILLS) expect(words, name).toContain(name)

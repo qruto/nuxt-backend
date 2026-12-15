@@ -54,7 +54,7 @@ export default defineNuxtConfig({
     // setup: unlisted, it never reads the site's fonts and sets every social
     // card in its bundled Inter.
     '@nuxt/fonts',
-    // Error reports come through its monitoring layer, as in any app: it
+    // Error reports come through its monitoring capability, as in any app: it
     // wires @sentry/nuxt (a dependency here) once a build sees a DSN, the
     // `NEXT_PUBLIC_SENTRY_DSN` Sentry's Vercel integration sets, or MONITORING_DSN.
     'nuxt-backend',
@@ -350,7 +350,7 @@ export default defineNuxtConfig({
     // After sign-in, people land on their strips, as in the template.
     redirects: { afterSignIn: routes.strips },
   },
-  // The error-reporting SDK's module, which the monitoring layer installs
+  // The error-reporting SDK's module, which the monitoring capability installs
   // once a build sees a DSN (above), with the options sdkBuildOptions says.
   // Nothing here names a DSN. Spread, as the key is typed only in a build
   // that installs the SDK.

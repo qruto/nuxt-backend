@@ -12,7 +12,7 @@ import { isSandboxIdentity, SANDBOX_IDENTITY_HELP } from '../utils/testEmail'
 definePageMeta({ layout: false, header: false, footer: false })
 
 function validateEmail(value: string): boolean | string {
-  // The server's canSignIn admits the same addresses (backend/auth.ts).
+  // The server's canSignIn admits the same addresses (backend/backend.ts).
   return isSandboxIdentity(value) || SANDBOX_IDENTITY_HELP
 }
 

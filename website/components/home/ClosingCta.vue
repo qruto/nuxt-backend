@@ -27,9 +27,9 @@ const TITLE = SITE.closing
       </h2>
       <p class="max-w-xl text-(--ink-dim) text-pretty">
         Add <code>nuxt-backend</code> to your modules. The first
-        <code>nuxt-backend dev</code> scaffolds the Convex files and fills in
-        the environment for you, nothing to set by hand: real-time data and
-        Better Auth, working.
+        <code>nuxt-backend dev</code> writes the backend's files and fills in
+        the environment for you. Open the app and sign in with the code in
+        your terminal.
       </p>
       <HomeCommandSlot />
       <div class="flex flex-wrap justify-center gap-3">

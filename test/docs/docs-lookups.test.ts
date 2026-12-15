@@ -151,7 +151,7 @@ describe('what you get', () => {
 
 describe('search', () => {
   it('ranks exactly the sections the lookups generate below the hand-written ones', () => {
-    const generated = [...new Set(LOOKUPS.filter(lookup => lookup.file.startsWith('website/content/')).map(lookup => lookup.file))]
+    const generated = [...new Set(LOOKUPS.filter(lookup => lookup.file.startsWith('website/content/docs/')).map(lookup => lookup.file))]
       .flatMap(file => sectionsOf(contentRoute(file), read(file)).filter(section => section.generated).map(section => section.id))
     expect([...GENERATED_SECTIONS].sort()).toEqual(generated.sort())
   })

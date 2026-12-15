@@ -6,7 +6,7 @@
 //   their scripts are served from the site's own origin;
 // - the docs assistant's model, through the AI Gateway (shared/assistant.ts);
 // - rate limits from the Vercel Firewall (shared/firewall.ts);
-// - error reports through the package's monitoring layer, from the
+// - error reports through the package's monitoring capability, from the
 //   `NEXT_PUBLIC_SENTRY_DSN` Sentry's Vercel integration sets;
 // - the build's routes, which serve each page's Markdown twin as Markdown
 //   at every shape of its URL (untypePageHeaderRoutes).
