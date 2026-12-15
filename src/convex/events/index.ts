@@ -1,11 +1,12 @@
-import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericQueryCtx, paginationOptsValidator, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import { createFunctionHandle, type FunctionReference, type GenericActionCtx, type GenericDataModel, type GenericQueryCtx, makeFunctionReference, paginationOptsValidator, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { vCampaignTouch, vRecordedEvent, vSourceView } from '../components/backend/schema.js'
 import type { Activation, ActivationLookup, ActivationTask } from './activation.js'
-import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM } from '../core/constants.js'
+import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM, RUN_HOOKS_FUNCTION } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
 import { type AppEventType, type BackendEventData, type BackendEventType, type EventDeliveries, eventProblem, type EventRow, type LateRecord } from './catalog.js'
 import { type Campaign, isEventKind, SOURCE_DETAIL_MAX } from './funnel.js'
+import { whereExported } from '../core/function-names.js'
 import { logBackend } from '../core/log.js'
 import type { NotificationPlan, NotifyEvent } from '../email/notifications/rules.js'
 import { type AdapterFindOne, createAccessReads } from '../core/policy.js'
@@ -31,21 +32,14 @@ export type {
 } from './catalog.js'
 
 /**
- * The event `onEvent` receives: the row as recorded, with its id and when it
- * happened (epoch ms). Use it as your action's `args`:
- * `internalAction({ args: { event: vBackendEvent }, handler })`.
+ * The event the `'event:recorded'` hook receives: the row as recorded, with
+ * its id and when it happened (epoch ms). Use it as the `args` of a function
+ * the hook hands it to: `internalMutation({ args: { event: vBackendEvent }, handler })`.
  */
 export const vBackendEvent = vRecordedEvent
 
-/** An event as `onEvent` receives it ({@link vBackendEvent}). */
+/** An event as the `'event:recorded'` hook receives it ({@link vBackendEvent}). */
 export type BackendEvent = typeof vBackendEvent.type
-
-/**
- * Your internal action that hears of every event once it is recorded: an
- * `internalAction` taking `{ event: vBackendEvent }`, passed by its
- * reference (`internal.growth.onEvent`, from a `backend/growth.ts` of yours).
- */
-export type OnBackendEvent = FunctionReference<'action', 'internal', { event: BackendEvent }>
 
 /** Who acted, when the event says it rather than the caller's identity. */
 export interface BackendEventActor {
@@ -129,6 +123,8 @@ export interface AuditPage {
 
 /** The reads behind `useAuditLog`, re-exported by `backend/backend.ts`. */
 export interface AuditApi {
+  /** Run the app's `'event:recorded'` hook for one event: the trail schedules it, for an app that declares the hook. */
+  runHooks: RegisteredAction<'internal', { event: BackendEvent }, Promise<null>>
   /** The caller's own activity: what happened to their account, and in it. `null` for a caller who has none to read (signed out). */
   listActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
   /** The active workspace's activity, for its owners and admins (`workspaceRoles`), read fresh. `null` for anyone else. */
@@ -182,7 +178,7 @@ export interface Audit {
   /**
    * Record one event on the audit trail, in the caller's transaction when
    * the caller is a mutation: its row, one log line naming only its type
-   * and id, and `onEvent`, scheduled once it commits. Refuses an event the
+   * and id, and the `'event:recorded'` hook, scheduled once it commits. Refuses an event the
    * catalog does not allow (`invalid_input`, the field named).
    */
   recordBackendEvent: <T extends BackendEventType | AppEventType>(ctx: AuditCtx, event: BackendEventInput<T>) => Promise<RecordedEventResult>
@@ -194,34 +190,21 @@ export interface Audit {
    * deletion removes. The auth layer runs it when an account is deleted.
    */
   forgetSubject: (ctx: Pick<AuditCtx, 'runMutation'>, userId: string) => Promise<void>
-  /** The public reads `backend/backend.ts` deploys. */
+  /** The functions `backend/backend.ts` deploys. */
   api: AuditApi
 }
 
 /**
  * The trail a domain of the package records on: {@link Audit.recordBackendEvent},
- * and `forward`, the handle of the app's `onEvent`, for a component function
- * that records an event by itself (the AI spend limit, an erasure that
- * stopped). `undefined` with no `onEvent`: nothing is scheduled then.
+ * and `forward`, the handle of what runs the app's `'event:recorded'` hook,
+ * for a component function that records an event by itself (the AI spend
+ * limit, an erasure that stopped). `undefined` with no hook: nothing is scheduled then.
  */
 export type EventTrail = Pick<Audit, 'recordBackendEvent'> & { forward?: () => Promise<string | undefined> }
 
 export interface SetupAuditOptions {
-  /**
-   * Hear of every event once it is recorded, the package's own and yours:
-   * an internal action of yours, by its reference, taking
-   * `{ event: vBackendEvent }`. Forward an event to a chat channel, an
-   * analytics pipeline, a SIEM. The auth layer's events reach it when
-   * the auth domain gets this instance as `audit`.
-   *
-   * @guarantee
-   * - Runs: in an action of its own, scheduled by the transaction that recorded the event, once it commits
-   * - Delivery: once per event, fire and forget: nothing retries a run that fails, and the event stays recorded
-   * - Order: scheduled in the order events are recorded; runs may overlap, so order across events is not kept
-   * - When it throws: the failure is the action's own, in the deployment's logs; the event and what recorded it stand
-   * - Idempotency: key what it writes on `event.id`
-   */
-  onEvent?: OnBackendEvent
+  /** The app's `'event:recorded'` hook. Without one, recording an event schedules nothing. @internal */
+  onEvent?: (ctx: GenericActionCtx<GenericDataModel>, event: BackendEvent) => unknown
   /**
    * The inbox (the notifications domain), so an event of your own that its `notify`
    * names reaches the people it is about as it is recorded, and email and
@@ -323,7 +306,7 @@ function rowOf(event: BackendEventInput<BackendEventType | AppEventType>, actor:
  *
  * export const backend = defineBackend({
  *   ...config,
- *   events: { activation: 'app.strip_published', onEvent: internal.growth.onEvent },
+ *   events: { activation: 'app.strip_published' },
  * })
  * ```
  */
@@ -340,18 +323,18 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
   let handle: Promise<string> | undefined
 
   /**
-   * The handle the trail schedules `onEvent` by; none without one. A
+   * The handle of `runHooks`, which the trail schedules; none without the hook. A
    * handle that cannot be made is logged and tried again on the next event,
    * which is recorded all the same.
    */
   async function forward(type = 'An event'): Promise<string | undefined> {
     if (!options.onEvent) return undefined
     try {
-      return await (handle ??= createFunctionHandle(options.onEvent))
+      return await (handle ??= createFunctionHandle(makeFunctionReference<'action'>(RUN_HOOKS_FUNCTION)))
     }
     catch (error) {
       handle = undefined
-      logBackend('warn', 'audit.forward_failed', `No handle for the app's onEvent action: ${type} is recorded without it.`, error)
+      logBackend('warn', 'audit.forward_failed', `${type} is recorded, and the app's event:recorded hook does not hear of it: ${whereExported(RUN_HOOKS_FUNCTION)}.`, error)
       return undefined
     }
   }
@@ -403,6 +386,18 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
     args: { paginationOpts: paginationOptsValidator },
     returns: vAuditPage,
     handler: async (ctx, { paginationOpts }) => page(ctx, { kind: 'all', viewerId: await callerId(ctx) }, paginationOpts),
+  })
+
+  // What the trail schedules for an app that declares the hook: one action
+  // per event, in a run of its own, so a hook that throws fails nothing else.
+  const runHooks = fn.action('runHooks', {
+    policy: { access: 'internal' },
+    args: { event: vBackendEvent },
+    returns: v.null(),
+    handler: async (ctx, { event }): Promise<null> => {
+      await options.onEvent?.(ctx, event)
+      return null
+    },
   })
 
   const checklist = options.checklist
@@ -495,6 +490,6 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
     forgetSubject: async (ctx, userId) => {
       await ctx.runMutation(refs.audit.forgetSubject, { userId })
     },
-    api: { listActivity, listWorkspaceActivity, listAdminActivity, getActivation, dismissActivation, getSource, recordSource } as unknown as AuditApi,
+    api: { listActivity, listWorkspaceActivity, listAdminActivity, getActivation, dismissActivation, getSource, recordSource, runHooks } as unknown as AuditApi,
   }
 }

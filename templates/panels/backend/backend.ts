@@ -48,10 +48,6 @@ export const backend = defineBackend({
     canSignIn: async (_ctx, { email }) => admitsAddress(email) || { allowed: false, message: SANDBOX_IDENTITY_HELP },
     workspaces: {
       canInvite: async (_ctx, { email }) => admitsAddress(email) || { allowed: false, message: SANDBOX_IDENTITY_HELP },
-      // A removed member stops showing up on the workspace's strips (presence.ts).
-      onMemberRemoved: async (ctx, { workspace, userId }) => {
-        await ctx.runMutation(internal.presence.leaveWorkspace, { workspaceId: workspace.id, userId })
-      },
     },
     authOptions: {
       databaseHooks: {
@@ -69,6 +65,8 @@ export const backend = defineBackend({
     // The onboarding sequence below, once an account exists. The packaged
     // welcome email has already gone out.
     'user:created': (ctx, user) => backend.workflows.start(ctx, internal.backend.onSignup, { userId: user.id, email: user.email, name: user.name }),
+    // A member who was removed, or left, stops showing up on the workspace's strips (presence.ts).
+    'member:removed': (ctx, { workspace, userId }) => ctx.runMutation(internal.presence.leaveWorkspace, { workspaceId: workspace.id, userId }),
   },
   // An erasure deletes the strips the account started, and an export lists
   // them (strips.ts says why not anonymise).

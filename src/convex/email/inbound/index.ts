@@ -616,7 +616,7 @@ export function createInbound(deps: InboundDeps) {
 
   /**
    * Handle a verified `email.received` or `inbox.email.received` event: the
-   * webhook route calls it before the app's own `events` handlers. Mail the
+   * webhook route calls it before the app's own `'email:event'` hook. Mail the
    * options do not claim is acknowledged and ignored.
    */
   async function receive(ctx: HookCtx, event: { type: string, data: unknown }): Promise<void> {

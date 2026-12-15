@@ -188,10 +188,10 @@ describe('the app\'s cost record', () => {
   test('carries the limit to the component, and nothing without one', async () => {
     const runMutation = vi.fn(async () => null)
     const calls = [{ state: 'finished', model: 'openai/gpt-5-mini', usd: 0.5, usage: { input: 10, output: 5 } }] as never
-    await costRecorder({ record: 'ref:record' } as never, async () => ({ spendLimitUsd: 20, forward: 'function://onEvent' }))({ runMutation } as never, { userId: 'u1', owner: 'w1' }, calls)
+    await costRecorder({ record: 'ref:record' } as never, async () => ({ spendLimitUsd: 20, forward: 'function://runHooks' }))({ runMutation } as never, { userId: 'u1', owner: 'w1' }, calls)
     await costRecorder({ record: 'ref:record' } as never)({ runMutation } as never, { userId: 'u1', owner: 'w1' }, calls)
     expect(runMutation.mock.calls).toEqual([
-      ['ref:record', { userId: 'u1', owner: 'w1', usage: { usd: 0.5, input: 10, output: 5, cached: 0 }, spendLimitUsd: 20, forward: 'function://onEvent' }],
+      ['ref:record', { userId: 'u1', owner: 'w1', usage: { usd: 0.5, input: 10, output: 5, cached: 0 }, spendLimitUsd: 20, forward: 'function://runHooks' }],
       ['ref:record', { userId: 'u1', owner: 'w1', usage: { usd: 0.5, input: 10, output: 5, cached: 0 } }],
     ])
   })

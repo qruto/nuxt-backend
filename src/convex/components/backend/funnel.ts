@@ -75,7 +75,7 @@ interface CountedEvent {
 export interface FunnelOptions {
   /** The kind that counts as activation; without one, the account's first `app.*` event. */
   activation?: string
-  /** The app's `onEvent` handle, which hears of `account.activated` too. */
+  /** The handle of the app's `'event:recorded'` hook, which hears of `account.activated` too. */
   forward?: string
 }
 
@@ -197,7 +197,7 @@ function activates(event: CountedEvent, options: FunnelOptions): boolean {
 
 /**
  * Record a person's activation: its step, its `account.activated` row, its
- * `reviewAsk` start and the app's `onEvent`. `activatedAt` is written last,
+ * `reviewAsk` start and the app's `'event:recorded'` hook. `activatedAt` is written last,
  * once the count and the row are: the event path swallows a failure here
  * without rolling back what was written, so a failed count leaves the
  * account unmarked and a later event activates it (the count is idempotent).

@@ -330,20 +330,20 @@ type EventDataFor<T extends EmailWebhookEventType>
             : T extends `topic.${string}` ? TopicEventData
               : DomainEventData
 
-/** A verified provider webhook event, as delivered to the typed handlers. */
-export interface EmailEvent<T extends EmailWebhookEventType = EmailWebhookEventType> {
+/** The fields of a verified email event, by its type. */
+interface EmailEventFields<T extends EmailWebhookEventType> {
+  /** The delivery's id, as the provider signed it: the same each time one event is delivered. */
+  id: string
   type: T
   created_at?: string
   data: EventDataFor<T>
 }
 
 /**
- * Per-event email webhook handlers, keyed by the provider's event names —
- * the complete catalog, uniform with `defineBackend({ billing: { events } })`.
+ * A verified event of the email provider, as the `'email:event'` hook
+ * receives it: `type` tells which, and narrows `data`.
  */
-export type EmailWebhookEventHandlers = {
-  [K in EmailWebhookEventType]?: (ctx: AnyActionCtx, event: EmailEvent<K>) => Promise<void>
-}
+export type EmailEvent<T extends EmailWebhookEventType = EmailWebhookEventType> = { [K in T]: EmailEventFields<K> }[T]
 
 /**
  * How long the backend component keeps the email records, in milliseconds.
@@ -492,38 +492,12 @@ export interface SetupEmailOptions {
    * Default `no_prefix`: links stay as they are.
    */
   localePaths?: EmailLocalePaths
-  /**
-   * React to any verified provider event, keyed by its event name
-   * (`'email.bounced'`, `'contact.created'`, …). Handlers run **after** the
-   * component has verified the signature and updated delivery status —
-   * `useEmailStatus` already reflects the event. A handler throw answers 500,
-   * so the provider redelivers (deliveries are deduped once fully processed).
-   *
-   * @guarantee
-   * - Runs: in the webhook's HTTP action, after the email's delivery status is updated
-   * - Delivery: at least once: a delivery already processed answers 200 without running it again, but one that threw is redelivered
-   * - Order: as the provider delivers: no order across events
-   * - When it throws: logged as `handler_error`, answered 500, and the provider retries
-   * - Idempotency: key what it writes on the event's id
-   */
-  events?: EmailWebhookEventHandlers
-  /**
-   * Called for a **verified** event whose type is outside the known catalog
-   * (a provider newer than this package). Acknowledged 202 when it returns; a
-   * throw answers 500, and the provider redelivers.
-   *
-   * @guarantee
-   * - Runs: in the webhook's HTTP action, for a verified event of a type this package does not know
-   * - Delivery: at least once: answered 202 when it returns, and redelivered when it throws
-   * - Order: as the provider delivers: no order across events
-   * - When it throws: logged as `handler_error`, answered 500, and the provider retries
-   * - Idempotency: key what it writes on the event's id
-   */
-  onUnknownEvent?: (ctx: AnyActionCtx, event: { type?: string, payload: unknown }) => Promise<void>
+  /** The app's `'email:event'` hook. @internal */
+  onEvent?: (ctx: AnyActionCtx, event: EmailEvent) => unknown
   /**
    * Mail sent to your app: the receiving domain, the support inbox and the
    * hooks that handle replies and workspace mail. Unset, an `email.received`
-   * event goes to `events` alone.
+   * event goes to the `'email:event'` hook alone.
    */
   inbound?: InboundOptions
   /** The contact form (`<ContactForm>`, `submitContactMessage`): where a message is copied when there is no support inbox. */
@@ -886,7 +860,6 @@ function verdictOf(result: ComponentWebhookAnswer, body: string): WebhookVerdict
  */
 export function setupEmail(components: EmailComponents, options: SetupEmailOptions = {}): Email {
   const refs = components.backend.email
-  const events = options.events
   const renderer = createEmailRenderer(options, () => ({ siteUrl: readProcessEnv('SITE_URL'), from: readProcessEnv('EMAIL_FROM') }))
   const unsubscribePath = resolveBackendPaths(options.paths).unsubscribe
   const findUser = components.backend.adapter?.findOne as FunctionReference<'query', 'internal', { model: string, where: Array<{ field: string, value: string }> }, unknown> | undefined
@@ -1076,7 +1049,6 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
       claimedId: deliveryIdOf(headers),
       request,
       secretsConfigured: parseSecretList(readProcessEnv('EMAIL_WEBHOOK_SECRET')).length > 0,
-      onUnknownEvent: options.onUnknownEvent,
       // The component verifies the raw body and claims the delivery under
       // its signed id, before anything of the body is read here.
       verify: async (body) => {
@@ -1091,16 +1063,16 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
         }
         return verdictOf(result, body)
       },
-      // A claimed delivery: the built-ins, then the typed handler. A throw
-      // propagates to a 500, and the provider redelivers against the
-      // idempotent built-ins.
-      run: async ({ type, payload }) => {
-        if (type === undefined || !(EMAIL_EVENTS as readonly string[]).includes(type)) return 'unknown_type'
-        // A bounce is recorded for its account, the preferences follow the provider's, and mail sent to the app is routed, checked and stored, before any handler of the app's sees the event.
-        await builtIns(ctx, type, payload)
-        const handler = events?.[type as EmailWebhookEventType]
-        if (handler) await (handler as (ctx: AnyActionCtx, event: EmailEvent) => Promise<void>)(ctx, payload as EmailEvent)
-        return 'ok'
+      // A claimed delivery: the built-ins, then the app's hook, which hears
+      // of a type this package does not know too. A throw propagates to a
+      // 500, and the provider redelivers against the idempotent built-ins.
+      run: async ({ deliveryId, type, payload }) => {
+        if (type === undefined) return 'unknown_type'
+        const known = (EMAIL_EVENTS as readonly string[]).includes(type)
+        // A bounce is recorded for its account, the preferences follow the provider's, and mail sent to the app is routed, checked and stored, before the app's hook sees the event.
+        if (known) await builtIns(ctx, type, payload)
+        await options.onEvent?.(ctx, { ...(payload as EmailEvent), id: deliveryId })
+        return known ? 'ok' : 'unknown_type'
       },
     })
   }

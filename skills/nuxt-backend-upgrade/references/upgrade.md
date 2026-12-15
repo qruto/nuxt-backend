@@ -210,6 +210,15 @@ agent files and skills.
 | `backend/labels.generated.ts` | `backend/config.generated.ts` | removed | one generated config: `config.labels` |
 | `app.use(persistentTextStreaming)` | — | removed | the component runs a cron every minute, so the managed `convex.config.ts` mounts it only in an app that calls `ai.stream`; in a file of your own, delete the import and the mount unless you stream |
 | `@convex-dev/sharded-counter` | — | removed | quotas keep their counts in the backend component: the managed `convex.config.ts` mounts no `shardedCounter`, so drop the dependency |
+| `workspaces.onCreate` | `hooks['workspace:created']` | renamed | a function `(ctx, { workspace, userId }) => …`; it hears of a person's own workspace too, which 0.6 never told |
+| `workspaces.onMemberAdded` | `hooks['member:added']` | renamed | a function `(ctx, { workspace, userId, role }) => …` |
+| `workspaces.onMemberRemoved` | `hooks['member:removed']` | renamed | a function `(ctx, { workspace, userId, role }) => …`; it hears of a member who leaves too, where 0.6 told of a removal alone |
+| `setupAudit({ onEvent })` | `hooks['event:recorded']` | renamed | a function `(ctx, event) => …` in an action of its own, where 0.6 took a reference to an internal action |
+| `defineJobQueue({ onJobEnd })` | `hooks['job:ended']` | renamed | a function `(ctx, job) => …` in a mutation of its own, for every queue, where 0.6 took a reference: for work outside the database, schedule an action from it |
+| `credits.onCreditsLow` | `hooks['credits:low']` | renamed | a function `(ctx, event) => …`; it needs `ai.credits.lowBalanceThreshold` |
+| `credits.onCreditsExhausted` | `hooks['credits:exhausted']` | renamed | a function `(ctx, event) => …` |
+| `setupEmail({ events })` | `hooks['email:event']` | renamed | one function `(ctx, event) => …` for every verified event: `event.type` narrows `event.data`, and `event.id` is the delivery's signed id |
+| `setupEmail({ onUnknownEvent })` | `hooks['email:event']` | renamed | an event newer than the package reaches the same hook |
 | `setupEmail` | `defineBackend({ email })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupAccess` | `defineBackend({ access })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
 | `setupWaitlist` | `defineBackend({ access: { waitlist } })` | removed | the domain is a key of the options `defineBackend` takes, and its functions arrive through `export * from 'nuxt-backend/api'` |
@@ -578,6 +587,9 @@ agent files and skills.
 | `KnownAbuseProvider` | `ModerationOptions['knownAbuse']` | removed |  |
 | `ProviderEnv` | `ModerationProvider` | removed | what a provider of your own is handed: read it from its parameters |
 | `moderation.images` | `moderation.contentSafety` | renamed | `{ provider: 'azure', region }` where it took `azureContentSafety({ region })`, or a `ModerationProvider` of your own |
+| `EmailWebhookEventHandlers` | `BackendHooks` | removed | the per-event handlers give way to one hook, which receives an `EmailEvent` |
+| `CreditsBalanceEvent` | `BackendHooks` | removed | what the low-balance hooks receive: read it from the hook's parameters |
+| `OnJobEnd` | `BackendHooks` | removed | the callback is a hook, a function rather than a reference to an internal function |
 | `defineBillingCatalog` | `defineCatalog` | renamed |  |
 | `Billing` | `Billing` | reshaped | names what `getBilling` reads; the domain object, 0.6's `Billing`, is `Backend['billing']` |
 | `CurrentSubscriptions` | `Billing` | removed | folded into what `getBilling` reads |
@@ -757,6 +769,10 @@ agent files and skills.
 | `Activation` | `Activation` | reshaped | names what `getActivation` reads, 0.6's `ActivationView`; `defineActivation(tasks)` returns its tasks, an `ActivationTask[]` |
 | `ActivationView` | `Activation` | renamed | a read's result is the bare noun |
 | `IMPERSONATION_SESSION_SECONDS` | `IMPERSONATION_TTL` | renamed | milliseconds, where it was seconds |
+| `WorkspaceCreatedEvent` | `BackendHooks` | removed | what a workspace hook receives: read it from the hook's parameters |
+| `WorkspaceHook` | `BackendHooks` | removed | the workspace callbacks are hooks |
+| `WorkspaceMemberEvent` | `BackendHooks` | removed | what a workspace hook receives: read it from the hook's parameters |
+| `OnBackendEvent` | `BackendHooks` | removed | the callback is a hook, a function rather than a reference to an internal action |
 
 ## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
 
@@ -783,7 +799,7 @@ agent files and skills.
 | `a workspace's team customer` | — | removed | a workspace is one customer at the provider, with no members: each of its billing managers opens the same portal, and nothing adopts an earlier customer by email |
 | `checkout({ customFields, requireBillingAddress })` | `checkout({ prefill: { name, email } })` | removed | the provider's checkout asks for the billing address and its own fields; `prefill` keeps `email` everywhere and `name` where the checkout takes one (`capabilities.prefillName`), and drops `billingName`, `billingAddress`, `taxId` and `business` |
 | `npx nuxt-backend billing sync --json (products)` | — | removed | the report has no `products` step: there is no products table to load |
-| `OnOwedCharge` | — | removed | the ledger settles a job's charge itself, so no charge is ever owed: `onJobEnd`'s `charged` is final |
+| `OnOwedCharge` | — | removed | the ledger settles a job's charge itself, so no charge is ever owed: the `job:ended` hook's `charged` is final |
 | `OwedCharge` | — | removed | went with `defineJobQueue({ onOwedCharge })` |
 | `vOwedCharge` | — | removed | went with `defineJobQueue({ onOwedCharge })` |
 | `defineJobQueue({ onOwedCharge })` | — | removed | the ledger settles a job's charge itself, so no charge is ever owed, retried or given up; the Queue tab's charge retry and the `job.charge_retried` activity kind are gone with it |

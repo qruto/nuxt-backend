@@ -19,7 +19,7 @@ import { type ApiLock, deployedFunctions, lockDifference, lockLocation, lockOf, 
 import { BACKEND_MODULE, type BackendFile, backendFileName, PACKAGED_API, readBackendFile, setsOption } from './backend-file'
 import { leftoverFiles } from './layout'
 import { runConvex } from './convex-cli'
-import { ACCESS_INVITATION_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, START_FREE_PLAN_FUNCTION } from './convex/core/function-names'
+import { ACCESS_INVITATION_FUNCTION, ERASE_ACCOUNT_FUNCTION, NOTIFICATION_DELIVERY_FUNCTION, RESYNC_ENTITLEMENTS_FUNCTION, RUN_GIFT_SWEEP_FUNCTION, RUN_HOOKS_FUNCTION, RUN_REFERRAL_SWEEP_FUNCTION, START_FREE_PLAN_FUNCTION } from './convex/core/function-names'
 import { deploymentFlags } from './env-push'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import type { MeterIngested } from './cli/billing/doctor'
@@ -32,6 +32,7 @@ const CALLED_BY_NAME: ReadonlyMap<string, string> = new Map([
   [START_FREE_PLAN_FUNCTION, 'the queue that starts the free plan for each billing entity runs it'],
   [RESYNC_ENTITLEMENTS_FUNCTION, '`billing resync` runs it, and it queues itself page by page'],
   [RUN_GIFT_SWEEP_FUNCTION, 'the component\'s hourly sweep wakes it to deliver gifts'],
+  [RUN_HOOKS_FUNCTION, 'the trail schedules it to run the app\'s `event:recorded` hook'],
   [RUN_REFERRAL_SWEEP_FUNCTION, 'the component\'s hourly sweep wakes it to pay referral rewards'],
   [ERASE_ACCOUNT_FUNCTION, 'an account erasure starts it'],
   [ACCESS_INVITATION_FUNCTION, 'an admission schedules it to email the invitations'],

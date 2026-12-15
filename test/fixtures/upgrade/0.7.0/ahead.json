@@ -1,29 +1,9 @@
 {
   "$comment": "Where the code is not at surface.next.json yet, per import path: `extra` names it still exports, `missing` names it does not export yet, each group with what settles it. test/nuxt/public-surface.test.ts compares the two and fails on a name in neither, and on an entry here that is settled: the list only shrinks, and 0.7.0 ships with none.",
-  "nuxt-backend/server": {
-    "extra": ["OnBackendEvent"],
-    "missing": [],
-    "until": "the hooks"
-  },
-  "nuxt-backend/auth": {
-    "extra": ["WorkspaceCreatedEvent", "WorkspaceHook", "WorkspaceMemberEvent"],
-    "missing": [],
-    "until": "the hooks"
-  },
   "nuxt-backend/billing": {
     "extra": ["OrderReason", "OrderStatus", "ProviderOrder"],
     "missing": ["DigitalConsent"],
     "until": "the spec takes `ProviderOrder` and its two unions, and drops the proof the server now writes itself"
-  },
-  "nuxt-backend/email": {
-    "extra": ["EmailWebhookEventHandlers"],
-    "missing": [],
-    "until": "the hooks"
-  },
-  "nuxt-backend/ai": {
-    "extra": ["CreditsBalanceEvent", "OnJobEnd"],
-    "missing": [],
-    "until": "the hooks"
   },
   "nuxt-backend/test": {
     "extra": ["TEST_FAINT", "TEST_KNOWN_ABUSE", "TEST_PNG", "TEST_STORAGE_URL", "TEST_UNSAFE", "TEST_UNSAFE_CODE", "register"],

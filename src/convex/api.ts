@@ -258,6 +258,8 @@ export const runDelivery: PackagedApi['runDelivery'] = /* @__PURE__ */ forward('
 export const runErasure: PackagedApi['runErasure'] = /* @__PURE__ */ forward('account', 'runErasure', 'action', 'internal')
 /** `backend:runGiftSweep`: an internal action of billing, with the `billing` key. */
 export const runGiftSweep: PackagedApi['runGiftSweep'] = /* @__PURE__ */ forward('billing', 'runGiftSweep', 'action', 'internal', 'billing')
+/** `backend:runHooks`: an internal action of events. */
+export const runHooks: PackagedApi['runHooks'] = /* @__PURE__ */ forward('events', 'runHooks', 'action', 'internal')
 /** `backend:runReferralSweep`: an internal action of referrals, with the `referrals` key. */
 export const runReferralSweep: PackagedApi['runReferralSweep'] = /* @__PURE__ */ forward('referrals', 'runReferralSweep', 'action', 'internal', 'referrals')
 /** `backend:sendAnnouncement`: a public action of email. */

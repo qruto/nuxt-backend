@@ -65,7 +65,7 @@ export const billing = setupBilling(components, {
 
 ## On the activity trail
 
-Billing also records its own events on the app's activity trail: who opened a checkout, who changed the plan, what the provider reported. Each one is a row for the billing entity, read by its workspace's owners and admins (or by the account billed on its own) and by administrators. Each row is handed to your `setupAudit({ onEvent })` action:
+Billing also records its own events on the app's activity trail: who opened a checkout, who changed the plan, what the provider reported. Each one is a row for the billing entity, read by its workspace's owners and admins (or by the account billed on its own) and by administrators. Each row reaches your `event:recorded` hook:
 
 | Recorded when | Kinds |
 |---|---|
@@ -76,8 +76,6 @@ Billing also records its own events on the app's activity trail: who opened a ch
 | An administrator refunds an order | `billing.refund_issued` |
 | A metered spend takes a balance to its low mark, or to zero | `billing.credits_low`, `billing.credits_exhausted` |
 | A gift is paid for, claimed, or refunded before its claim | `gift.purchased`, `gift.claimed`, `gift.refunded` |
-
-The scaffold passes `audit` to `setupBilling`, which is how these reach `onEvent`. Without it they are still recorded, on the component's own trail.
 
 Some things record nothing:
 
@@ -121,5 +119,5 @@ Polar's webhooks need a URL they can reach. A cloud dev deployment has one. A lo
 - [Polar](/docs/services/polar): the webhook endpoint, its secret and the sandbox.
 - [Register webhooks](/docs/ship/security/webhooks): every route the backend mounts, its secret and the delivery log.
 - [Customer emails and notifications](/docs/build/billing/events/customer-emails): who tells the customer about each change.
-- [Record and review activity](/docs/build/auth/admin/audit-log): the trail these events are recorded on, and `onEvent`.
+- [Record and review activity](/docs/build/auth/admin/audit-log): the trail these events are recorded on, and the hook that hears of each.
 - [Events reference](/docs/reference/backend/events#billing-events): what the package does with each provider event.

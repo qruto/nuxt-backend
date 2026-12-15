@@ -1272,6 +1272,16 @@ const runGiftSweep: PackagedApi["runGiftSweep"];
 
 ***
 
+### runHooks
+
+```ts
+const runHooks: PackagedApi["runHooks"];
+```
+
+`backend:runHooks`: an internal action of events.
+
+***
+
 ### runReferralSweep
 
 ```ts

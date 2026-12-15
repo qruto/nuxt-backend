@@ -75,10 +75,6 @@ The queue schedules `runQueue` (the pick, the stall sweep, progress and each job
   :::field{name="workflow" type="WorkflowComponent"}
   The Workflow component the jobs run on. Default `components.workflow`, which the scaffold mounts. Mount a second copy and pass it to keep jobs from sharing a pool with email sequences.
   :::
-
-  :::field{name="onJobEnd" type="OnJobEnd"}
-  Your internal mutation or action that hears of every job's end, by its reference. See [Hear when a job ends](#hear-when-a-job-ends).
-  :::
 ::
 
 ## Define a job
@@ -180,35 +176,33 @@ Such a job is a `meter: false` kind; `enqueue` refuses one that charges credits 
 
 ## Hear when a job ends
 
-A job's handler never runs again once the queue ends the job on its own: a stall, or a cancel. Your rows about the job, such as a strip still marked `drawing`, would wait forever. `onJobEnd` tells you of every end, however it came:
+A job's handler never runs again once the queue ends the job on its own: a stall, or a cancel. Your rows about the job, such as a strip still marked `drawing`, would wait forever. The `job:ended` hook tells you of every end, however it came:
 
-```ts [backend/strips.ts]
-import { vJobEnd } from 'nuxt-backend/ai'
+```ts [backend/backend.ts]
 import type { Id } from './_generated/dataModel'
-import { internalMutation } from './_generated/server'
 
-export const ended = internalMutation({
-  args: vJobEnd,
-  handler: async (ctx, { status, error, args, retries }) => {
-    const { stripId } = args as { stripId: Id<'strips'> }
-    const strip = await ctx.db.get('strips', stripId)
-    // An administrator's retry is a later run: its end wins over the one before.
-    if (!strip || (strip.run ?? -1) > retries) return
-    await ctx.db.patch('strips', stripId, status === 'done' ? { status: 'ready', run: retries } : { status, failure: error?.code, run: retries })
+export const backend = defineBackend({
+  ...config,
+  billing: { catalog },
+  ai: {},
+  hooks: {
+    'job:ended': async (ctx, { kind, status, error, args, retries }) => {
+      if (kind !== 'strips:render') return
+      const { stripId } = args as { stripId: Id<'strips'> }
+      const strip = await ctx.db.get('strips', stripId)
+      // An administrator's retry is a later run: its end wins over the one before.
+      if (!strip || (strip.run ?? -1) > retries) return
+      await ctx.db.patch('strips', stripId, status === 'done' ? { status: 'ready', run: retries } : { status, failure: error?.code, run: retries })
+    },
   },
-})
-```
-
-```ts [backend/jobs.ts]
-export const jobs = backend.ai.defineQueue({
-  onJobEnd: internal.strips.ended,
 })
 ```
 
 It gets the job's `jobId`, its `kind`, how it ended in `status` (`done`, `failed` or `canceled`; a stall is `failed` with reason `stalled`), the `error` a failed job carries, the `args` it was put in line with, which run ended in `retries` (`0` for the first, one more per administrator's retry), `endedAt`, the credits the run was `charged` (`0` for one charged nothing), and whether it ran `free`.
 
-- **Once per run.** A mutation runs exactly once; an action at most once. A failing hook is logged and changes nothing about the job.
-- **A retry ends again.** An administrator's retry runs a failed job again, and that run ends and is heard too. Let a later run win, as `ended` does by keeping the run it last recorded, so a retried strip that ends `done` is `ready`, not left `failed`.
+- **Once per run.** It runs in a mutation of its own, so it writes your tables and runs exactly once. For work outside the database, such as a message to another service, schedule an action from it. A failing hook is logged and changes nothing about the job.
+- **One hook for every queue.** It hears of each kind your app defines: tell them apart by `kind`.
+- **A retry ends again.** An administrator's retry runs a failed job again, and that run ends and is heard too. Let a later run win, as the hook above does by keeping the run it last recorded, so a retried strip that ends `done` is `ready`, not left `failed`.
 - **Credits are the queue's.** It lets the hold go and schedules the refund as the job ends, or, while a charge is still on its way, once that charge lands. Never settle credits in the hook.
 - **An erased account's jobs end unheard.** Erasing an account deletes its waiting and running jobs with the rest of its data.
 

@@ -112,7 +112,7 @@ function componentUserExists(components: AuthSetupComponents): UserExists | unde
 
 /**
  * The audit trail the auth layer records on when the app passes no
- * `audit`: the component's own, with no `onEvent`.
+ * `audit`: the component's own, with no `'event:recorded'` hook.
  */
 function componentAudit(components: AuthSetupComponents): AuthAudit {
   return setupAudit(components)

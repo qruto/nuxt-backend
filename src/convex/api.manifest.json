@@ -1512,6 +1512,17 @@
       "needs": "billing"
     },
     {
+      "name": "runHooks",
+      "domain": "events",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "947c8d5f895cfbc2",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
       "name": "runReferralSweep",
       "domain": "referrals",
       "kind": "action",

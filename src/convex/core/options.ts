@@ -17,7 +17,7 @@ import type { SetupAuditOptions } from '../events/index.js'
 import type { RegisteredDataModel } from './register.js'
 
 /** Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces. */
-export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted' | 'admin'> {
+export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted' | 'onWorkspaceCreated' | 'onMemberAdded' | 'onMemberRemoved' | 'admin'> {
   /** Better Auth's admin plugin: ban, impersonation, access control. Its administrators are the `admin` key's `adminRoles` and `adminUserIds`. */
   admin?: Omit<NonNullable<AdminPluginOptions>, 'adminRoles' | 'adminUserIds'>
 }
@@ -32,13 +32,13 @@ export type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'audit' 
  * Email, the `email` key of `defineBackend`: templates, topics, the theme.
  * Its administrators, like every domain's, are the `admin` key's `adminRoles` and `adminUserIds`.
  */
-export type EmailOptions = Omit<SetupEmailOptions, 'paths' | 'brand' | 'labels' | 'adminRoles' | 'adminUserIds'>
+export type EmailOptions = Omit<SetupEmailOptions, 'paths' | 'brand' | 'labels' | 'onEvent' | 'adminRoles' | 'adminUserIds'>
 
 /** Notifications, the `notifications` key of `defineBackend`: which events notify, and on which channels. */
 export type NotificationsOptions = Omit<SetupNotificationsOptions, 'email' | 'paths' | 'rateLimiter'>
 
 /** The event trail, the `events` key of `defineBackend`. */
-export type AuditOptions = Omit<SetupAuditOptions, 'notifications' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
+export type AuditOptions = Omit<SetupAuditOptions, 'notifications' | 'onEvent' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 
 /** Files, the `storage` key of `defineBackend`: accepted types, sizes, quotas. */
 export type StorageOptions = Omit<SetupStorageOptions, 'billing' | 'rateLimiter'>
@@ -50,7 +50,7 @@ export type BillingOptions = Omit<SetupBillingConfig, 'email' | 'audit' | 'paths
 export type ReferralsOptions = Omit<SetupReferralsOptions, 'billing'>
 
 /** AI, the `ai` key of `defineBackend`. Needs `billing` beside it. */
-export type AiOptions = Omit<SetupAiConfig, 'audit' | 'billing' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
+export type AiOptions = Omit<SetupAiConfig, 'audit' | 'billing' | 'hooks' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 
 /** Launch phases, invites and the waitlist, the `access` key of `defineBackend`. */
 export interface AccessOptions extends Omit<SetupAccessOptions, 'audit' | 'email' | 'paths' | 'rateLimiter' | 'referrals' | 'waitlist' | 'adminRoles' | 'adminUserIds'> {

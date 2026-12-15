@@ -129,7 +129,12 @@ Where a person stands with "How did you hear about us?".
 ### AuditOptions
 
 ```ts
-type AuditOptions = Omit<SetupAuditOptions, "notifications" | "rateLimiter" | "adminRoles" | "adminUserIds">;
+type AuditOptions = Omit<SetupAuditOptions, 
+  | "notifications"
+  | "onEvent"
+  | "rateLimiter"
+  | "adminRoles"
+| "adminUserIds">;
 ```
 
 The event trail, the `events` key of `defineBackend`.
@@ -188,7 +193,7 @@ One step of the funnel.
 type BackendEvent = typeof vBackendEvent.type;
 ```
 
-An event as `onEvent` receives it ([vBackendEvent](#vbackendevent)).
+An event as the `'event:recorded'` hook receives it ([vBackendEvent](#vbackendevent)).
 
 ## Variables
 
@@ -1556,10 +1561,10 @@ derives and what records it.
 const vBackendEvent: VObject<{
   data?: Record<string, string | number | boolean | string[]>;
   actorId?: string;
-  entityId?: string;
-  targetId?: string;
   impersonatorId?: string;
   subjectId?: string;
+  entityId?: string;
+  targetId?: string;
   type: string;
   id: string;
   at: number;
@@ -1581,16 +1586,16 @@ const vBackendEvent: VObject<{
   | "type"
   | "at"
   | "actorId"
+  | "impersonatorId"
+  | "subjectId"
   | "entityId"
   | "targetId"
-  | `data.${string}`
-  | "impersonatorId"
-  | "subjectId"> = vRecordedEvent;
+  | `data.${string}`> = vRecordedEvent;
 ```
 
-The event `onEvent` receives: the row as recorded, with its id and when it
-happened (epoch ms). Use it as your action's `args`:
-`internalAction({ args: { event: vBackendEvent }, handler })`.
+The event the `'event:recorded'` hook receives: the row as recorded, with
+its id and when it happened (epoch ms). Use it as the `args` of a function
+the hook hands it to: `internalMutation({ args: { event: vBackendEvent }, handler })`.
 
 ## Functions
 

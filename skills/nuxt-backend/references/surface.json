@@ -42,7 +42,6 @@
         "CronSchedule",
         "FunctionDeclaration",
         "LimitsOptions",
-        "OnBackendEvent",
         "Policy",
         "Register",
         "ReportErrorOptions",
@@ -179,6 +178,7 @@
         "runDelivery",
         "runErasure",
         "runGiftSweep",
+        "runHooks",
         "runReferralSweep",
         "sendAnnouncement",
         "sendEmailPreview",
@@ -244,9 +244,6 @@
         "SignInAlert",
         "WebhookDelivery",
         "WebhookReplay",
-        "WorkspaceCreatedEvent",
-        "WorkspaceHook",
-        "WorkspaceMemberEvent",
         "WorkspaceOptions"
       ]
     },
@@ -364,7 +361,6 @@
         "EmailTheme",
         "EmailTopic",
         "EmailTopicPreference",
-        "EmailWebhookEventHandlers",
         "InboundMessage",
         "NotificationChannel",
         "NotificationEntry",
@@ -406,7 +402,6 @@
         "ChatMessage",
         "ChatOptions",
         "ChatThread",
-        "CreditsBalanceEvent",
         "EnqueueOptions",
         "Job",
         "JobChargeOptions",
@@ -433,7 +428,6 @@
         "ModerationOptions",
         "ModerationProvider",
         "ModerationStatement",
-        "OnJobEnd",
         "ReportReason",
         "ReportsOptions",
         "StepResult",
@@ -1339,7 +1333,8 @@
       "listWorkspaceActivity",
       "listAdminActivity",
       "getActivation",
-      "dismissActivation"
+      "dismissActivation",
+      "runHooks"
     ],
     "notifications": [
       "listNotifications",

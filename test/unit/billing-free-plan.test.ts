@@ -253,9 +253,10 @@ describe('the billing entities the auth routes make', () => {
     const listener = vi.fn(async () => {
       order.push('billing')
     })
-    const flow = await authFlow({ runtime: { entityCreated: () => [listener] }, build: { workspaces: { onCreate: appHook } } })
+    const flow = await authFlow({ runtime: { entityCreated: () => [listener], onWorkspaceCreated: appHook } })
     const grace = await flow.signedIn('grace@example.com')
-    // Her session's personal workspace was told of already.
+    // Her account was told of already: a person is no workspace, so the app's hook stayed silent.
+    expect(order).toEqual(['billing'])
     order.length = 0
     const api = (flow.auth as unknown as { api: { createOrganization: (input: { body: Record<string, unknown> }) => Promise<{ id: string }> } }).api
     const created = await api.createOrganization({ body: { name: 'Acme', slug: 'acme', userId: grace.userId } })

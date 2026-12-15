@@ -580,7 +580,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   const sources = Object.entries(options.sources ?? {})
   const backend = components.backend as { audit?: unknown, adapter?: unknown }
   const trail = options.audit ?? (backend.audit && backend.adapter ? setupAudit(components) : undefined)
-  /** `onEvent`'s handle, for the event the component records when an erasure stops. */
+  /** The handle of the app's `'event:recorded'` hook, for the event the component records when an erasure stops. */
   const forwarding = async (): Promise<{ forward?: string }> => {
     const forward = await options.audit?.forward?.()
     return forward ? { forward } : {}

@@ -16,7 +16,8 @@ import { type Access, type AccessComponents, setupAccess } from './access/index.
 import { setupWaitlist, type Waitlist } from './access/waitlist/index.js'
 import * as packaged from './api.js'
 import type { Ai, AiComponents, SetupAiConfig } from './ai/config.js'
-import { defineJobQueue, type JobQueue, type JobQueueOptions } from './ai/jobs/api.js'
+import { defineJobQueue, type JobEnd, type JobQueue, type JobQueueOptions } from './ai/jobs/api.js'
+import type { QueueOptions } from './ai/jobs/queue.js'
 import { setupAi } from './ai/setup.js'
 import { type Account, type AccountComponents, setupAccount } from './auth/account/index.js'
 import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index.js'
@@ -29,7 +30,7 @@ import { setupBilling } from './billing/index.js'
 import { type ReferralComponents, type ReferralsDomain, setupReferrals } from './billing/referrals/index.js'
 import type { BillingComponents, BillingEvent, SetupBillingConfig } from './billing/types/setup.js'
 import type { BillingDomain } from './billing/types/surface.js'
-import { createAuthorization, type User } from './core/authorization.js'
+import { createAuthorization, type User, type Workspace } from './core/authorization.js'
 import { DEFAULT_ADMIN_ROLES } from './core/constants.js'
 import { dormant, DORMANT_ROUTES } from './core/dormant.js'
 import { nameFunctionsUnderBackend } from './core/function-names.js'
@@ -42,9 +43,9 @@ import { type BackendPresence, type PresenceComponents, type PresenceOptions, se
 import { type BackendSearch, createSearch } from './data/search.js'
 import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
 import { defineEmailSequence, type EmailSequenceStep, setupWorkflows, type WorkflowComponents } from './data/workflows.js'
-import { type Email, type EmailComponents, setupEmail, type SetupEmailOptions } from './email/index.js'
+import { type Email, type EmailComponents, type EmailEvent, setupEmail, type SetupEmailOptions } from './email/index.js'
 import { type Notifications, type NotificationsComponents, setupNotifications } from './email/notifications/index.js'
-import { type Audit, type AuditComponents, setupAudit } from './events/index.js'
+import { type Audit, type AuditComponents, type BackendEvent, setupAudit, type SetupAuditOptions } from './events/index.js'
 import { type Flags, type FlagsComponents, setupFlags } from './flags/index.js'
 import { defineFlags, type FlagDefinitions } from './flags/rules.js'
 import { type BackendRetention, createRetention } from './core/retention.js'
@@ -114,6 +115,108 @@ export interface BackendHooks {
    * - Idempotency: make the erasure safe to run again, by `user.id`
    */
   'user:deleted'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
+  /**
+   * After a workspace is created: by the person (`userId`, its first owner),
+   * or for them at their first sign-in, their personal one. Its owner's
+   * `'member:added'` runs first.
+   *
+   * @guarantee
+   * - Runs: in the auth request that created the workspace (a mutation or action ctx)
+   * - Delivery: once per workspace; nothing runs it again when it throws
+   * - Order: after the workspace and its owner's membership are written, and before billing starts its free plan
+   * - When it throws: the request fails, the sign-in that made a personal workspace included; the workspace stays, and the next sign-in opens it
+   * - Idempotency: key what it starts on `workspace.id`; schedule a function for work that must survive a failure
+   */
+  'workspace:created'?: (ctx: BackendHookCtx, event: { workspace: Omit<Workspace, 'role'>, userId: string }) => unknown
+  /**
+   * After an account joins a workspace: as its creator, through an accepted
+   * invitation, or added by an owner or an administrator.
+   *
+   * @guarantee
+   * - Runs: in the auth request that added the member (a mutation or action ctx)
+   * - Delivery: once per membership; nothing runs it again when it throws
+   * - Order: after the membership is written; a creator's runs before `'workspace:created'`
+   * - When it throws: the request fails; the membership stays
+   * - Idempotency: key what it starts on `workspace.id` and `userId`; schedule a function for work that must survive a failure
+   */
+  'member:added'?: (ctx: BackendHookCtx, event: { workspace: Omit<Workspace, 'role'>, userId: string, role: string }) => unknown
+  /**
+   * After a member is removed from a workspace, or leaves it. It does not
+   * run for the members of a deleted workspace, nor for a deleted account:
+   * `'user:deleted'` tells you of that one.
+   *
+   * @guarantee
+   * - Runs: in the auth request that removed the member (a mutation or action ctx)
+   * - Delivery: once per removal; nothing runs it again when it throws
+   * - Order: after the membership is gone
+   * - When it throws: the request fails; the member stays removed
+   * - Idempotency: make it safe to run again, by `workspace.id` and `userId`; schedule a function for work that must survive a failure
+   */
+  'member:removed'?: (ctx: BackendHookCtx, event: { workspace: Omit<Workspace, 'role'>, userId: string, role: string }) => unknown
+  /**
+   * After an event is recorded on the audit trail, the package's own and
+   * yours: hand it to a chat channel, an analytics pipeline, a SIEM.
+   * Every event costs an action call once this hook is declared.
+   *
+   * @guarantee
+   * - Runs: in an action of its own, scheduled by the transaction that recorded the event, once it commits
+   * - Delivery: at most once per event: nothing retries a run that fails, and the event stays recorded
+   * - Order: scheduled in the order events are recorded; runs may overlap, so order across events is not kept
+   * - When it throws: the failure is in the deployment's logs; the event and what recorded it stand
+   * - Idempotency: key what it writes on `event.id`
+   */
+  'event:recorded'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: BackendEvent) => unknown
+  /**
+   * After a job of the queue ended: done, failed, stalled or canceled.
+   * Settle what your own rows say about it. Its credits are the queue's:
+   * never settle them here. Needs the `ai` key.
+   *
+   * @guarantee
+   * - Runs: in a mutation of its own, scheduled by the transaction that ended the job, once it commits
+   * - Delivery: exactly once per run of a job, whichever way it ended, except a job erased with its owner's account, which ends unheard
+   * - Order: after the job's row reads its end; a retried job's runs are heard in turn, `retries` counting up; ends of different jobs run in no set order
+   * - When it throws: what it wrote is rolled back and the failure is in the deployment's logs; the job's end and the queue's handling of its credits stand
+   * - Idempotency: an administrator's retry runs a failed job again, and it ends again: compare `retries` with the run you last recorded, and let a later run's end win
+   */
+  'job:ended'?: (ctx: GenericMutationCtx<RegisteredDataModel>, job: JobEnd) => unknown
+  /**
+   * After a metered AI call took the balance from above
+   * `ai.credits.lowBalanceThreshold` to it or below. A later spend that
+   * stays below is silent. Needs the `ai` key, and the threshold.
+   *
+   * @guarantee
+   * - Runs: in the action that settled the spend
+   * - Delivery: once per crossing of the threshold downwards; two spends that settle across it at the same moment can both report it
+   * - Order: after the spend settles
+   * - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled
+   * - Idempotency: a notification needs none; key anything else on `entityId` and the day
+   */
+  'credits:low'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: { entityId: string, userId: string, meter?: string, meterId?: string, balance: number, previousBalance: number, spent: number, threshold?: number }) => unknown
+  /**
+   * After a metered AI call took the balance from above zero to zero or
+   * below. Needs the `ai` key.
+   *
+   * @guarantee
+   * - Runs: in the action that settled the spend
+   * - Delivery: once per crossing from a positive balance to zero or below; two spends that settle across it at the same moment can both report it
+   * - Order: after the spend settles, and after `'credits:low'` when one spend crosses both
+   * - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled
+   * - Idempotency: a notification needs none; key anything else on `entityId` and the day
+   */
+  'credits:exhausted'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: { entityId: string, userId: string, meter?: string, meterId?: string, balance: number, previousBalance: number, spent: number, threshold?: number }) => unknown
+  /**
+   * After a verified event of the email provider: a delivery, a bounce, a
+   * contact, mail received. `event.type` narrows `event.data`. A type
+   * newer than this package arrives too, outside `EMAIL_EVENTS`.
+   *
+   * @guarantee
+   * - Runs: in the webhook's HTTP action, after the package updated the email's status, its preferences and its suppressions
+   * - Delivery: at least once: a delivery that was processed is never run again, one that threw is delivered again
+   * - Order: as the provider delivers: no order across events
+   * - When it throws: logged as `handler_error`, answered 500, and the provider tries again
+   * - Idempotency: key what it writes on `event.id`, the same on every delivery of one event
+   */
+  'email:event'?: (ctx: GenericActionCtx<RegisteredDataModel>, event: EmailEvent) => unknown
   /**
    * After a change of the billing records, on every provider, once
    * the package acted on it: a subscription's change, an order paid,
@@ -344,14 +447,34 @@ function configuredDomains(options: BackendOptions): Set<OptionalDomain> {
   return configured
 }
 
-/** The two hooks as auth takes them: what a hook returns is dropped, and a hook left out leaves auth its default. */
-function authHooks(hooks: BackendHooks): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onUserDeleted'> {
-  const created = hooks['user:created']
-  const deleted = hooks['user:deleted']
-  return {
-    ...(created ? { onUserCreated: async (ctx, user) => void await created(ctx, user) } : {}),
-    ...(deleted ? { onUserDeleted: async (ctx, user) => void await deleted(ctx, user) } : {}),
+/** A hook as a domain takes it: what it returns is awaited and dropped. */
+function heard<Ctx, Event>(hook: ((ctx: Ctx, event: Event) => unknown) | undefined): ((ctx: Ctx, event: Event) => Promise<void>) | undefined {
+  return hook && (async (ctx, event) => void await hook(ctx, event))
+}
+
+/** The hooks auth calls in its own requests; one left out leaves auth its default. */
+function authHooks(hooks: BackendHooks): Pick<SetupAuthOptions<RegisteredDataModel>, 'onUserCreated' | 'onUserDeleted' | 'onWorkspaceCreated' | 'onMemberAdded' | 'onMemberRemoved'> {
+  const named: Record<string, unknown> = {
+    onUserCreated: heard(hooks['user:created']),
+    onUserDeleted: heard(hooks['user:deleted']),
+    onWorkspaceCreated: heard(hooks['workspace:created']),
+    onMemberAdded: heard(hooks['member:added']),
+    onMemberRemoved: heard(hooks['member:removed']),
   }
+  return Object.fromEntries(Object.entries(named).filter(([, hook]) => hook))
+}
+
+/** What each hook of an optional domain needs, so a hook that could never run fails the push instead of staying silent. */
+const HOOK_DOMAINS = { 'billing:event': 'billing', 'job:ended': 'ai', 'credits:low': 'ai', 'credits:exhausted': 'ai' } as const
+
+/** Refuse a hook that could never run: one whose domain is off, or `'credits:low'` with no threshold to cross. */
+function checkedHooks(options: BackendOptions): BackendHooks {
+  const hooks = options.hooks ?? {}
+  for (const [hook, domain] of Object.entries(HOOK_DOMAINS) as Array<[keyof typeof HOOK_DOMAINS, OptionalDomain]>) {
+    if (hooks[hook] && options[domain] === undefined) throw new TypeError(`[nuxt-backend] defineBackend: the \`'${hook}'\` hook needs the \`${domain}\` key: without it, it never runs.`)
+  }
+  if (hooks['credits:low'] && options.ai?.credits?.lowBalanceThreshold === undefined) throw new TypeError('[nuxt-backend] defineBackend: the `\'credits:low\'` hook needs `ai.credits.lowBalanceThreshold`: the balance it runs at.')
+  return hooks
 }
 
 /**
@@ -374,7 +497,7 @@ function routePaths(routes: BackendRoutes = {}): { billingPath?: string, emailPa
 }
 
 /** The hook billing calls, as billing takes it: what it returns is dropped. */
-function billingHooks(hooks: BackendHooks = {}): SetupBillingConfig['hooks'] {
+function billingHooks(hooks: BackendHooks): SetupBillingConfig['hooks'] {
   const event = hooks['billing:event']
   return event ? { 'billing:event': async (ctx, billingEvent) => void await event(ctx as GenericActionCtx<RegisteredDataModel>, billingEvent) } : {}
 }
@@ -436,6 +559,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const builders: BackendBuilders = options.builders ?? { query: queryGeneric, mutation: mutationGeneric, action: actionGeneric }
   const { paths, brand, labels } = options
   const configured = configuredDomains(options)
+  const hooks = checkedHooks(options)
   const administrators = administratorsOf(options.admin)
 
   const limits = setupRateLimiter(components, checkedLimits(options.limits))
@@ -443,13 +567,13 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const workflows = setupWorkflows(components)
   // Bound late: the events domain needs the inbox, which needs this one. Read when an event is recorded, long after this call.
   const audit: NonNullable<SetupEmailOptions['audit']> = { recordBackendEvent: (ctx, event) => events.recordBackendEvent(ctx, event) }
-  const email = setupEmail(components, { ...options.email, ...administrators, paths, brand, labels, rateLimiter: limiter, audit })
+  const email = setupEmail(components, { ...options.email, ...administrators, paths, brand, labels, rateLimiter: limiter, audit, onEvent: heard(hooks['email:event']) } as SetupEmailOptions)
   const notifications = setupNotifications(components, { ...options.notifications, email, paths, rateLimiter: limiter })
-  const events = setupAudit(components, { ...options.events, ...administrators, notifications, rateLimiter: limiter })
+  const events = setupAudit(components, { ...options.events, ...administrators, notifications, rateLimiter: limiter, onEvent: heard(hooks['event:recorded']) } as SetupAuditOptions)
   // An optional domain is built only once its key is here. Building billing
   // reads the deployment's env (`BILLING_PROVIDER`, the provider's keys), and
   // an app without billing must not fail its push over a variable it never uses.
-  const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, ...administrators, email, audit: events, paths, rateLimiter: limits, hooks: billingHooks(options.hooks) } as SetupBillingConfig) : undefined
+  const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, ...administrators, email, audit: events, paths, rateLimiter: limits, hooks: billingHooks(hooks) } as SetupBillingConfig) : undefined
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter })
@@ -467,7 +591,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     audit: events,
     account,
     access,
-    ...authHooks(options.hooks ?? {}),
+    ...authHooks(hooks),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
   const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }), forward: events.forward })
@@ -478,7 +602,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
   // What `backend.search` checks a signed-in caller with.
   const authorization = createAuthorization(components)
-  const ai = billing && configured.has('ai') ? setupAi(components, { ...options.ai, ...administrators, billing, audit: events, rateLimiter: limits } as SetupAiConfig) : undefined
+  const ai = billing && configured.has('ai') ? setupAi(components, { ...options.ai, ...administrators, billing, audit: events, rateLimiter: limits, hooks: { 'credits:low': heard(hooks['credits:low']), 'credits:exhausted': heard(hooks['credits:exhausted']) } } as SetupAiConfig) : undefined
   const referrals = billing && configured.has('referrals') ? setupReferrals(components, { ...options.referrals, billing }) : undefined
   const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
   // With no billing nothing starts a free plan: an entity made outside the auth routes queues no function by name.
@@ -525,7 +649,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     storage,
     webhooks,
     billing: billing ?? dormant<BillingDomain>('billing'),
-    ai: ai ? Object.assign(ai, { defineQueue: (queue: JobQueueOptions = {}) => defineJobQueue(components, { ...queue, ai }) }) : dormant<BackendAi>('ai'),
+    ai: ai ? Object.assign(ai, { defineQueue: (queue: JobQueueOptions = {}) => defineJobQueue(components, { ...queue, ai, onJobEnd: hooks['job:ended'] as QueueOptions['onJobEnd'] }) }) : dormant<BackendAi>('ai'),
     referrals: referrals ?? dormant<ReferralsDomain>('referrals'),
     presence: presence ?? dormant<BackendPresence>('presence'),
   }
@@ -544,4 +668,3 @@ export type { Policy } from './core/policy.js'
 export type { BackendError, BackendErrorCode, BackendErrorData, FunctionDeclaration, User, Workspace, RetentionOptions } from './core/functions.js'
 export { withCheckIn, withReporting } from './core/monitoring/index.js'
 export type { CheckInOptions, CronSchedule, ReportErrorOptions } from './core/monitoring/index.js'
-export type { OnBackendEvent } from './events/index.js'

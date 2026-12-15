@@ -30,7 +30,6 @@
     "EmailTheme",
     "EmailTopic",
     "EmailTopicPreference",
-    "EmailWebhookEventHandlers",
     "InboundMessage",
     "NotificationChannel",
     "NotificationEntry",

@@ -95,27 +95,6 @@ The functions `ai.chat` returns: export each from the chat's module, by these na
 
 ***
 
-### CreditsBalanceEvent
-
-**`Experimental`**
-
-What crossed a balance threshold, handed to the low-balance hooks.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="entityid"></a> `entityId` | `string` | **`Experimental`** The billing entity (workspace/user) charged. |
-| <a id="userid"></a> `userId` | `string` | **`Experimental`** The member whose call spent the credits. |
-| <a id="meter-1"></a> `meter?` | `string` | **`Experimental`** The configured meter name, when the spend named one. |
-| <a id="meterid"></a> `meterId?` | `string` | **`Experimental`** The provider meter id. |
-| <a id="balance"></a> `balance` | `number` | **`Experimental`** Balance after the spend settled (negative when overage is allowed). |
-| <a id="previousbalance"></a> `previousBalance` | `number` | **`Experimental`** Balance as of before the spend reserved. |
-| <a id="spent"></a> `spent` | `number` | **`Experimental`** Credits this spend actually consumed. |
-| <a id="threshold"></a> `threshold?` | `number` | **`Experimental`** The configured threshold, for `onCreditsLow`. |
-
-***
-
 ### ModelStatus
 
 **`Experimental`**
@@ -168,7 +147,7 @@ What a metered handler gets beside the action context.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="meter-2"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge (`defineBackend({ billing: { credits } })` / catalog key) — or `false` for a rate-limit-only action. |
+| <a id="meter-1"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge (`defineBackend({ billing: { credits } })` / catalog key) — or `false` for a rate-limit-only action. |
 | <a id="cost-1"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per call. Default `1`. See [MeteredCost](#meteredcost). |
 | <a id="limit-1"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit (checked per billing entity via the configured `rateLimiter`). Default `'ai'`; `false` disables the check. |
 | <a id="allowoverage-1"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative instead of refusing it — for a pay-as-you-go meter with no credit benefit behind it, where every unit is overage the provider invoices at the end of the cycle. |
@@ -197,7 +176,7 @@ What a metered handler gets beside the action context.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="name-1"></a> `name` | `string` | **`Experimental`** Registry key — unique per app; the HTTP dispatcher routes by it. |
-| <a id="meter-3"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge, or `false` for limit-only. |
+| <a id="meter-2"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge, or `false` for limit-only. |
 | <a id="cost-2"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per stream. Default `1`. A `FinalizedCost` prices what the handler *returns* — return the model's token usage from it; a `ReportedCost` settles from what the model calls through `ctx.model()` reported once the stream ends. |
 | <a id="limit-2"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit. Default `'ai'`; `false` disables. |
 | <a id="allowoverage-2"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative (pay-as-you-go meters). |
@@ -244,7 +223,6 @@ What `backend.ai.defineQueue` takes. Jobs share the `ai` key's billing, model ro
 | <a id="stallafter"></a> `stallAfter?` | `number` | **`Experimental`** How long a running job may go without a sign of life before it fails and is refunded, in ms. Default 5 minutes. |
 | <a id="workflow"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on. Default `components.workflow`. |
 | <a id="guest"></a> `guest?` | `GuestJobs` | **`Experimental`** Let a signed-out visitor start jobs of the kinds defined with `guest: true`, after `verifyHuman` in the same mutation: free, under the `aiGlobal` limit, at the guest rank, and claimed by the account that signs up in their browser. |
-| <a id="onjobend-1"></a> `onJobEnd?` | [`OnJobEnd`](#onjobend) | **`Experimental`** Hear of every job's end: done, failed, stalled, or canceled while it waited or ran, with its id, kind, args, error, run (`retries`) and `endedAt`. Your internal mutation or action, by its reference, taking `vJobEnd`: settle what your own rows say about the job (fail its document, tell its owner) without a sweep of your own. Credits are the queue's: it lets the hold go and schedules the refund as the job ends, or, while a charge is still on its way, once that charge lands. Never settle credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that ended the job, once it commits - Delivery: once per run of a job, whichever way it ended, except a job erased with its owner's account, which ends unheard; a mutation runs exactly once, an action at most once - Order: after the job's row reads its end; a retried job's runs are heard in turn, `retries` counting up; ends of different jobs run in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the job's end and the queue's handling of its credits stand - Idempotency: an administrator's retry runs a failed job again, and it ends again: compare `retries` with the run you last recorded, and let a later run's end win |
 
 ***
 
@@ -296,7 +274,7 @@ A kind of job: `jobs.define`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="meter-4"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter its price is held from and charged to, or `false` for a free job. |
+| <a id="meter-3"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter its price is held from and charged to, or `false` for a free job. |
 | <a id="cost-3"></a> `cost?` | `number` \| ((`args`) => `number`) | **`Experimental`** Its price in credits: a number, or read from the args once when it joins. Default `1`. With `charge: 'output'`, the most it may cost: what is held while it waits and runs. |
 | <a id="charge-2"></a> `charge?` | `"output"` \| `"start"` | **`Experimental`** When its credits are charged: `'start'` (the default), the whole `cost` as its first step; or `'output'`, what the handler passes to `job.charge(n)` once it knows what it made, the hold taken again as its first step. An `'output'` job that ends without `job.charge`, or fails, or is canceled before it, costs nothing. |
 | <a id="guest-1"></a> `guest?` | `boolean` | **`Experimental`** A signed-out visitor may start it too (`backend.ai.defineQueue({ guest })`): free for them, the app pays. A member who starts it pays as for any other kind. |
@@ -382,7 +360,7 @@ A job as the admin console lists it.
 | <a id="id-3"></a> `id` | `string` | **`Experimental`** |
 | <a id="kind-1"></a> `kind` | `string` | **`Experimental`** |
 | <a id="owner"></a> `owner` | `string` | **`Experimental`** |
-| <a id="userid-1"></a> `userId?` | `string` | **`Experimental`** |
+| <a id="userid"></a> `userId?` | `string` | **`Experimental`** |
 | <a id="tier"></a> `tier?` | `string` | **`Experimental`** |
 | <a id="status-2"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** |
 | <a id="guest-2"></a> `guest` | `boolean` | **`Experimental`** A job a signed-out visitor started: `owner` is `guest:<visitor>` until a sign-up claims it. |
@@ -428,7 +406,7 @@ The queue `backend.ai.defineQueue` returns: what your code calls, and the functi
 | <a id="step"></a> `step` | \<`Args`, `Result`\>(`definition`) => `RegisteredAction`\<`"internal"`, `ObjectType`\<`Args`\> & \{ `queuedJob?`: \{ `id`: `string`; `attempt`: `number`; \}; \}, `Promise`\< \| `Record`\<`string`, `unknown`\> \| \{ `value`: `Result`; \}\>\> | **`Experimental`** Declare a step a job runs: an internal action whose `ctx.model()` calls its model. Export it. |
 | <a id="enqueue"></a> `enqueue` | \<`Kind`\>(`ctx`, `job`, `args`, `options?`) => `Promise`\<\{ `jobId`: `string`; \}\> | **`Experimental`** Put a job in line from a mutation of yours: checks the caller, the `pause_ai` switch, the model route, the `ai` limit, the tier's budget and the credits, in that order; a refusal throws and rolls the mutation back. Resolves with the job's id. `{ billTo: 'app' }` puts in line a job the app runs for itself, such as content it seeds for everyone: a `meter: false` kind, owned by the app rather than the caller's billing entity, with nobody signed in needed. It checks `pause_ai`, the model route and the `aiGlobal` limit, counts in no budget, and the images its steps store are the app's: in no account's quota, export or erasure, read with `storage.fileUrl` and deleted with `storage.release`. Decide in your mutation who may start it. |
 | <a id="get"></a> `get` | (`ctx`, `jobId`) => `Promise`\<`JobRecord` \| `null`\> | **`Experimental`** Read a job from a query or mutation of yours, whoever owns it: `getJob`'s view, with its owner and args, and its place in line while it waits. `null` for an id that is no job. Decide in your function who may see it. |
-| <a id="cancel"></a> `cancel` | (`ctx`, `jobId`, `options?`) => `Promise`\<`"running"` \| `"queued"` \| `null`\> | **`Experimental`** Cancel a job from a mutation of yours, whoever started it: a waiting job leaves the line and its hold goes back; a running one stops after its current step, charged unless `refund`. Resolves with how it was, or `null` for a job that had already ended or is none. `onJobEnd` hears of the end. Decide in your mutation who may cancel it. |
+| <a id="cancel"></a> `cancel` | (`ctx`, `jobId`, `options?`) => `Promise`\<`"running"` \| `"queued"` \| `null`\> | **`Experimental`** Cancel a job from a mutation of yours, whoever started it: a waiting job leaves the line and its hold goes back; a running one stops after its current step, charged unless `refund`. Resolves with how it was, or `null` for a job that had already ended or is none. The `'job:ended'` hook hears of the end. Decide in your mutation who may cancel it. |
 | <a id="getjob"></a> `getJob` | `RegisteredQuery`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<[`Job`](/docs/reference/api/use-job#job) \| `null`\>\> | **`Experimental`** |
 | <a id="canceljob"></a> `cancelJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; `refund?`: `boolean`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
 | <a id="getqueue"></a> `getQueue` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`unknown`\>\> | **`Experimental`** |
@@ -489,7 +467,7 @@ What `ai.knowledge` takes.
 | ------ | ------ | ------ |
 | <a id="model-7"></a> `model` | [`AiEmbeddingModel`](#aiembeddingmodel) | **`Experimental`** The embedding model: a `provider/model` id from the gateway's model list, or an AI SDK embedding model of your own. |
 | <a id="dimension"></a> `dimension` | `number` | **`Experimental`** The length of the model's vectors: `1536` for `openai/text-embedding-3-small`. |
-| <a id="meter-5"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter adding and searching are charged to; `false` makes both free. |
+| <a id="meter-4"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter adding and searching are charged to; `false` makes both free. |
 | <a id="cost-5"></a> `cost?` | \{ `add?`: `KnowledgeAddCost`; `search?`: `number`; \} | **`Experimental`** What adding and searching cost, in credits. Default `{ add: 1, search: 1 }`. |
 | `cost.add?` | `KnowledgeAddCost` | - |
 | `cost.search?` | `number` | - |
@@ -588,7 +566,7 @@ A flagged check as the Moderation tab lists it (`listAdminModerationFlags`).
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="userid-2"></a> `userId?` | `string` | **`Experimental`** The account the content came from. Default: who is signed in, or in a job's step (`jobs.step`), who started the job. | `ModerationSubject.userId` |
+| <a id="userid-1"></a> `userId?` | `string` | **`Experimental`** The account the content came from. Default: who is signed in, or in a job's step (`jobs.step`), who started the job. | `ModerationSubject.userId` |
 | <a id="owner-1"></a> `owner?` | `string` | **`Experimental`** The billing entity it was checked for: a workspace, or the account under `billTo: 'user'`. Default in a job's step: the job's owner. | `ModerationSubject.owner` |
 | <a id="subject"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. | `ModerationSubject.subject` |
 | <a id="stage"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. | `ModerationSubject.stage` |
@@ -840,7 +818,7 @@ type JobEnd = {
 
 **`Experimental`**
 
-A job's end as `onJobEnd` receives it ([vJobEnd](#vjobend)).
+A job's end as the `'job:ended'` hook receives it ([vJobEnd](#vjobend)).
 
 #### Properties
 
@@ -855,19 +833,6 @@ A job's end as `onJobEnd` receives it ([vJobEnd](#vjobend)).
 | <a id="endedat"></a> `endedAt` | `number` |
 | <a id="charged"></a> `charged` | `number` |
 | <a id="free"></a> `free` | `boolean` |
-
-***
-
-### OnJobEnd
-
-```ts
-type OnJobEnd = FunctionReference<"mutation" | "action", "internal", JobEnd>;
-```
-
-**`Experimental`**
-
-Your internal mutation, or action, that hears of every job's end: taking
-`vJobEnd` as its args, passed by its reference (`internal.prints.ended`).
 
 ***
 
@@ -949,7 +914,13 @@ Why someone reports content: the one-click reasons, and the notice form's legal 
 ### AiOptions
 
 ```ts
-type AiOptions = Omit<SetupAiConfig, "audit" | "billing" | "rateLimiter" | "adminRoles" | "adminUserIds">;
+type AiOptions = Omit<SetupAiConfig, 
+  | "audit"
+  | "billing"
+  | "hooks"
+  | "rateLimiter"
+  | "adminRoles"
+| "adminUserIds">;
 ```
 
 **`Experimental`**
@@ -976,8 +947,8 @@ const vJobEnd: {
 
 **`Experimental`**
 
-How a job ended, as `onJobEnd` receives it: use these as your function's
-`args` (`internalMutation({ args: vJobEnd, handler })`).
+How a job ended, as the `'job:ended'` hook receives it. Use these as the
+`args` of a function the hook hands it to (`internalAction({ args: vJobEnd, handler })`).
 
 #### Type Declaration
 

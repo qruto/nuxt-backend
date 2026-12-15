@@ -1,6 +1,6 @@
 import type { GenericCtx } from '@convex-dev/better-auth'
 import type { GenericActionCtx, GenericDataModel, GenericMutationCtx } from 'convex/server'
-import type { AuthAccount, AuthAudit, AuthEmail, AuthMutationCtx, AuthRateLimiter, CanSignIn, OnUserCreated, OnUserDeleted } from './types.js'
+import type { AuthAccount, AuthAudit, AuthEmail, AuthMutationCtx, AuthRateLimiter, CanSignIn, OnUserCreated, OnUserDeleted, WorkspaceCreatedEvent, WorkspaceHook, WorkspaceMemberEvent } from './types.js'
 import type { PauseCheck } from '../flags/pauses.js'
 import type { EntityCreatedListener, EntityDeletionGuard } from './entities.js'
 import type { AccessGate } from '../access/tickets.js'
@@ -48,6 +48,9 @@ export interface AuthRuntime<DM extends GenericDataModel = GenericDataModel> {
   onUserCreated?: OnUserCreated<DM>
   canSignIn?: CanSignIn<DM>
   onUserDeleted?: OnUserDeleted<DM>
+  onWorkspaceCreated?: WorkspaceHook<WorkspaceCreatedEvent, DM>
+  onMemberAdded?: WorkspaceHook<WorkspaceMemberEvent, DM>
+  onMemberRemoved?: WorkspaceHook<WorkspaceMemberEvent, DM>
   userExists?: UserExists
   /** Where the auth layer records its events: the app's audit instance, else one of its own over the component. */
   audit?: AuthAudit

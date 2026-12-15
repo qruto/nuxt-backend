@@ -90,8 +90,8 @@ export interface GuestJobs {
 }
 
 /**
- * How a job ended, as `onJobEnd` receives it: use these as your function's
- * `args` (`internalMutation({ args: vJobEnd, handler })`).
+ * How a job ended, as the `'job:ended'` hook receives it. Use these as the
+ * `args` of a function the hook hands it to (`internalAction({ args: vJobEnd, handler })`).
  */
 export const vJobEnd = {
   /** The job's id, as `jobs.enqueue` returned it. */
@@ -122,7 +122,7 @@ export const vJobEnd = {
   free: v.boolean(),
 }
 
-/** A job's end as `onJobEnd` receives it ({@link vJobEnd}). */
+/** A job's end as the `'job:ended'` hook receives it ({@link vJobEnd}). */
 export type JobEnd = {
   jobId: string
   kind: string
@@ -135,11 +135,11 @@ export type JobEnd = {
   free: boolean
 }
 
-/**
- * Your internal mutation, or action, that hears of every job's end: taking
- * `vJobEnd` as its args, passed by its reference (`internal.prints.ended`).
- */
-export type OnJobEnd = FunctionReference<'mutation' | 'action', 'internal', JobEnd>
+/** The app's `'job:ended'` hook, as `defineBackend` hands it to the queue. @internal */
+export type OnJobEnd = (ctx: GenericMutationCtx<GenericDataModel>, end: JobEnd) => unknown
+
+/** What the queue is built with: the app's options, and what `defineBackend` adds. @internal */
+export type QueueOptions = JobQueueOptions & { ai: Ai, onJobEnd?: OnJobEnd }
 
 /** Where a model's limit starts, and the range it adapts within, in calls a minute. */
 export interface JobModelLimit {
@@ -171,24 +171,6 @@ export interface JobQueueOptions {
    * that signs up in their browser.
    */
   guest?: GuestJobs
-  /**
-   * Hear of every job's end: done, failed, stalled, or canceled while it
-   * waited or ran, with its id, kind, args, error, run (`retries`) and
-   * `endedAt`. Your internal mutation or action, by its reference, taking
-   * `vJobEnd`: settle what your own rows say about the job (fail its
-   * document, tell its owner) without a sweep of your own. Credits are the
-   * queue's: it lets the hold go and schedules the refund as the job ends,
-   * or, while a charge is still on its way, once that charge lands. Never
-   * settle credits here.
-   *
-   * @guarantee
-   * - Runs: as its own function, scheduled by the transaction that ended the job, once it commits
-   * - Delivery: once per run of a job, whichever way it ended, except a job erased with its owner's account, which ends unheard; a mutation runs exactly once, an action at most once
-   * - Order: after the job's row reads its end; a retried job's runs are heard in turn, `retries` counting up; ends of different jobs run in no set order
-   * - When it throws: the failure is the hook's own, in the deployment's logs; the job's end and the queue's handling of its credits stand
-   * - Idempotency: an administrator's retry runs a failed job again, and it ends again: compare `retries` with the run you last recorded, and let a later run's end win
-   */
-  onJobEnd?: OnJobEnd
 }
 
 /** How far a job got, as `job.progress` reports it. */
@@ -472,7 +454,7 @@ export interface JobQueue {
    * Cancel a job from a mutation of yours, whoever started it: a waiting job
    * leaves the line and its hold goes back; a running one stops after its
    * current step, charged unless `refund`. Resolves with how it was, or
-   * `null` for a job that had already ended or is none. `onJobEnd` hears of
+   * `null` for a job that had already ended or is none. The `'job:ended'` hook hears of
    * the end. Decide in your mutation who may cancel it.
    */
   cancel: (ctx: GenericMutationCtx<GenericDataModel>, jobId: string, options?: CancelOptions) => Promise<'queued' | 'running' | null>
@@ -581,7 +563,7 @@ const trailOf = (config: SetupAiConfig, components: JobQueueComponents): EventTr
   config.audit ?? ((components.backend as JobBackend).audit ? setupAudit(components as never) : undefined)
 
 /** What the queue's parts share: the app's options, its AI and billing setup, the component's handles and the queue's policy. */
-export function createQueueCore(components: JobQueueComponents, options: JobQueueOptions & { ai: Ai }) {
+export function createQueueCore(components: JobQueueComponents, options: QueueOptions) {
   const context = AI_CONTEXTS.get(options.ai)
   if (!context) throw new TypeError('[nuxt-backend] backend.ai.defineQueue: no AI domain to run jobs on. Set the `ai` key in defineBackend.')
   const { billing, rateLimiter, paused, refuseAi, config: aiConfig, routing } = context

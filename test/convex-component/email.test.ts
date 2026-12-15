@@ -440,12 +440,12 @@ describe('/email/events route: guard → component → delivery log (end to end)
     expect(await outcomes()).toStrictEqual([['invalid_signature', undefined]])
   })
 
-  test('verified delivery → status updated, typed handler dispatched, logged ok; redelivery → 200 duplicate', async () => {
+  test('verified delivery → status updated, the hook told under the signed id, logged ok; redelivery → 200 duplicate', async () => {
     process.env.EMAIL_WEBHOOK_SECRET = SECRET
     const emailId = await sendOne()
     await markSent(emailId, 're_1')
-    const delivered = vi.fn(async (_ctx: unknown, _event: EmailEvent<'email.delivered'>) => {})
-    const post = route({ events: { 'email.delivered': delivered } })
+    const delivered = vi.fn(async (_ctx: unknown, _event: EmailEvent) => {})
+    const post = route({ onEvent: delivered })
     const body = providerEvent('email.delivered', 're_1')
     const headers = sign(SECRET, body, { id: 'msg_once' })
 
@@ -453,7 +453,7 @@ describe('/email/events route: guard → component → delivery log (end to end)
     expect(first.status).toBe(200)
     expect(await t.query(api.email.status, { emailId })).toMatchObject({ status: 'delivered' })
     expect(delivered).toHaveBeenCalledTimes(1)
-    expect(delivered.mock.calls[0]![1]).toMatchObject({ type: 'email.delivered', data: { email_id: 're_1' } })
+    expect(delivered.mock.calls[0]![1]).toMatchObject({ id: 'msg_once', type: 'email.delivered', data: { email_id: 're_1' } })
 
     // The provider redelivers the same `svix-id`: answered without re-running anything.
     const second = await post(body, headers)
@@ -463,16 +463,16 @@ describe('/email/events route: guard → component → delivery log (end to end)
     expect(await outcomes()).toStrictEqual([['duplicate', undefined], ['ok', 'email.delivered']])
   })
 
-  test('authentic but unknown type → 202, onUnknownEvent hook, logged as unknown_type', async () => {
+  test('authentic but unknown type → 202, the hook told all the same, logged as unknown_type', async () => {
     process.env.EMAIL_WEBHOOK_SECRET = SECRET
-    const onUnknownEvent = vi.fn(async () => {})
+    const onEvent = vi.fn(async () => {})
     const body = JSON.stringify({ type: 'mystery.event', data: { id: 'x_1' } })
 
-    const response = await route({ onUnknownEvent })(body, sign(SECRET, body))
+    const response = await route({ onEvent })(body, sign(SECRET, body, { id: 'msg_new' }))
 
     expect(response.status).toBe(202)
     expect(response.text).toBe('Accepted (unknown event type)')
-    expect(onUnknownEvent).toHaveBeenCalledWith(expect.anything(), { type: 'mystery.event', payload: { type: 'mystery.event', data: { id: 'x_1' } } })
+    expect(onEvent).toHaveBeenCalledExactlyOnceWith(expect.anything(), { id: 'msg_new', type: 'mystery.event', data: { id: 'x_1' } })
     expect(await outcomes()).toStrictEqual([['unknown_type', 'mystery.event']])
   })
 
@@ -515,11 +515,9 @@ describe('/email/events route: guard → component → delivery log (end to end)
     await markSent(emailId, 're_1')
     let attempts = 0
     const post = route({
-      events: {
-        'email.delivered': async () => {
-          attempts += 1
-          if (attempts === 1) throw new Error('boom')
-        },
+      onEvent: async () => {
+        attempts += 1
+        if (attempts === 1) throw new Error('boom')
       },
     })
     const body = providerEvent('email.delivered', 're_1')

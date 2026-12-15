@@ -103,41 +103,28 @@ async function emailMe() {
 
 ## Reacting to events
 
-Per-event handlers go on `setupEmail`, keyed by the provider's event names: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.opened`, `email.clicked`, `email.failed`, `email.scheduled`, `email.received`, `inbox.email.received`, `email.suppressed`, `contact.created` / `updated` / `deleted`, and `domain.created` / `updated` / `deleted`. Handlers run after the component has verified the signature and recorded the status, so `useEmailStatus` already shows the event. The two received events run after the package routed and stored the mail ([Receive email](/docs/build/email/inbound)):
+The `email:event` hook hears of every verified event from the provider, named in `event.type`: `email.sent`, `email.delivered`, `email.delivery_delayed`, `email.bounced`, `email.complained`, `email.opened`, `email.clicked`, `email.failed`, `email.scheduled`, `email.received`, `inbox.email.received`, `email.suppressed`, `contact.created` / `updated` / `deleted`, and `domain.created` / `updated` / `deleted`. It runs after the component has verified the signature and recorded the status, so `useEmailStatus` already shows the event. The two received events run after the package routed and stored the mail ([Receive email](/docs/build/email/inbound)):
 
-```ts [backend/email.ts]
-export const email = setupEmail(components, {
-  // …your other options
-  events: {
-    'email.bounced': async (ctx, event) => {
-      // event.data: { email_id, to, subject, bounce: { type, subType, message }, … }
-      console.warn('bounced', event.data.email_id, event.data.bounce?.type)
+```ts [backend/backend.ts]
+export const backend = defineBackend({
+  ...config,
+  hooks: {
+    'email:event': async (ctx, event) => {
+      // `event.type` narrows `event.data`: { email_id, to, subject, bounce: { type, subType, message }, … }
+      if (event.type === 'email.bounced') console.warn('bounced', event.data.email_id, event.data.bounce?.type)
+      if (event.type === 'email.complained') { /* alert an admin */ }
     },
-    'email.complained': async (ctx, event) => { /* alert an admin */ },
   },
-  // A verified event the catalog doesn't know yet: acknowledged with 202 either way.
-  onUnknownEvent: async (ctx, { type, payload }) => { /* … */ },
 })
 ```
 
-A handler that throws answers `500`, so the provider redelivers. Each delivery is claimed by its signed `svix-id` before any handler runs: a redelivery of one already fully processed answers `200` without running anything again, and one that arrives while the first still runs answers `409`, so the provider tries again later. When a handler runs, how often and in what order are on [Hooks](/docs/reference/backend/hooks#definebackend-email-events).
+An event newer than the package reaches the hook too, and is answered `202`. A hook that throws answers `500`, so the provider redelivers: key what it writes on `event.id`, the delivery's signed id, the same each time. Each delivery is claimed by that id before the hook runs: a redelivery of one already fully processed answers `200` without running anything again, and one that arrives while the first still runs answers `409`, so the provider tries again later. When the hook runs, how often and in what order are on [Hooks](/docs/reference/backend/hooks#definebackend-hooks-emailevent).
 
-A broadcast's emails arrive as `email.*` events too, with a `broadcast_id` in their data. The component keeps no record of them, so `useEmailStatus` does not follow them; your handlers do.
+A broadcast's emails arrive as `email.*` events too, with a `broadcast_id` in their data. The component keeps no record of them, so `useEmailStatus` does not follow them; your hook does.
 
 ## Bounces on the activity trail
 
-A bounce to an address an account holds is recorded on the [activity trail](/docs/build/auth/admin/audit-log) as `email.bounced`, about that account. The row names the account, never the address or the email. An address no account holds records nothing. Pass your `audit` instance so the event reaches its `onEvent` too:
-
-```ts [backend/email.ts]
-import { audit } from './audit'
-
-export const email = setupEmail(components, {
-  // …your other options
-  audit,
-})
-```
-
-Without it, the event is recorded on the component's own trail. The event also puts a notice in the person's [in-app inbox](/docs/build/email/notifications), never an email, since mail to that address is what bounced. Addresses the provider stops delivering to altogether are [suppressions](/docs/build/email/delivery/suppressions).
+A bounce to an address an account holds is recorded on the [activity trail](/docs/build/auth/admin/audit-log) as `email.bounced`, about that account. The row names the account, never the address or the email. An address no account holds records nothing. The event reaches your `event:recorded` hook, and puts a notice in the person's [in-app inbox](/docs/build/email/notifications), never an email, since mail to that address is what bounced. Addresses the provider stops delivering to altogether are [suppressions](/docs/build/email/delivery/suppressions).
 
 ## The delivery log
 

@@ -1,17 +1,16 @@
 import { type Auth, paginationOptsValidator } from 'convex/server'
 import { type Infer, v } from 'convex/values'
 import { backendError } from '../../core/errors.js'
-import type { Ai } from '../config.js'
 import { chargeInFlight, MAX_CONCURRENCY, type QueuePolicy, refundInFlight } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
 import { callerId } from '../../core/packaged.js'
 import { isAdministratorNow, requireAdministratorInPerson } from '../../core/policy.js'
 import { vAdminJobPage, vJobView, vQueueOverview } from '../validators.js'
-import { APP_OWNER, type JobQueueComponents, type JobQueueOptions, type Job, type AdminJob, type QueueChange, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine } from './queue.js'
+import { APP_OWNER, type JobQueueComponents, type Job, type AdminJob, type QueueChange, type JobQueue, type Ctx, type ReadCtx, type JobRow, defined, chargedOf, createQueueCore, joinLine, type QueueCore, type QueueLine, type QueueOptions } from './queue.js'
 import { createBilling } from './billing.js'
 import { createRun, type QueueRun } from './run.js'
 
-export type { JobQueueComponents, JobEnd, OnJobEnd, JobQueueOptions, JobProgress, JobChargeOptions, JobContext, StepResult, JobDefinition, JobStepContext, JobStepDefinition, Job, CancelOptions, AdminJob, QueueChange, EnqueueOptions, JobQueue } from './queue.js'
+export type { JobQueueComponents, JobEnd, JobQueueOptions, JobProgress, JobChargeOptions, JobContext, StepResult, JobDefinition, JobStepContext, JobStepDefinition, Job, CancelOptions, AdminJob, QueueChange, EnqueueOptions, JobQueue } from './queue.js'
 export { vJobEnd } from './queue.js'
 
 /**
@@ -34,7 +33,7 @@ export { vJobEnd } from './queue.js'
  * export const { getJob, cancelJob, getQueue, listJobs, setQueue, retryJob, discardJob, runQueue, billJob } = jobs
  * ```
  */
-export function defineJobQueue(components: JobQueueComponents, options: JobQueueOptions & { ai: Ai }): JobQueue {
+export function defineJobQueue(components: JobQueueComponents, options: QueueOptions): JobQueue {
   const core = createQueueCore(components, options)
   const { enqueue, countBudget, holdCredits } = joinLine(core)
   const { billStep, requireRefundableMeter, billJob } = createBilling(core)
@@ -114,7 +113,7 @@ function createApi(core: QueueCore, { countBudget, holdCredits, afterEnd, cancel
 
   /**
    * Cancel a live job, once the caller was checked: a waiting one ends at
-   * once, as any end does (its hold back, `onJobEnd` told); a running one
+   * once, as any end does (its hold back, the `'job:ended'` hook told); a running one
    * is marked, and ends as its workflow's cancel completes it.
    */
   const cancelLive = async (ctx: Ctx, job: JobRow, by: string, refund: boolean): Promise<'queued' | 'running' | null> => {

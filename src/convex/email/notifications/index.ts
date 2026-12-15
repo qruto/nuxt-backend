@@ -209,7 +209,7 @@ export interface SetupNotificationsOptions {
    * @guarantee
    * - Runs: `link`, in the mutation or action that records the event (`audit.recordBackendEvent`), before its row is written
    * - Delivery: once per event recorded; a notification is delivered in the transaction that records the event, and rolls back with it
-   * - Order: before the event is written, and before `onEvent` is scheduled
+   * - Order: before the event is written, and before the `'event:recorded'` hook is scheduled
    * - When it throws: the throw is logged as `notifications.deliver_failed` and the notification goes out without a link; the event is recorded either way
    * - Idempotency: a read only: it can run again for a retried mutation
    */

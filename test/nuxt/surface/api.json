@@ -129,6 +129,7 @@
     "runDelivery",
     "runErasure",
     "runGiftSweep",
+    "runHooks",
     "runReferralSweep",
     "sendAnnouncement",
     "sendEmailPreview",

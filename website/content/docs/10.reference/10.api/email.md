@@ -139,26 +139,6 @@ A sent email's delivery state, as the component `status` query returns it.
 
 ***
 
-### EmailEvent
-
-A verified provider webhook event, as delivered to the typed handlers.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-t"></a> `T` *extends* `EmailWebhookEventType` | `EmailWebhookEventType` |
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="type"></a> `type` | `T` |
-| <a id="created_at"></a> `created_at?` | `string` |
-| <a id="data"></a> `data` | `EventDataFor`\<`T`\> |
-
-***
-
 ### NotificationEntry
 
 One notification as the inbox reads it: ids and values, never the words (they are labels).
@@ -168,7 +148,7 @@ One notification as the inbox reads it: ids and values, never the words (they ar
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="id-2"></a> `id` | `string` | - |
-| <a id="type-1"></a> `type` | `string` | The event's type: a kind of the package's catalog, or one of your own under `app.`. |
+| <a id="type"></a> `type` | `string` | The event's type: a kind of the package's catalog, or one of your own under `app.`. |
 | <a id="at"></a> `at` | `number` | When it was recorded, epoch ms. |
 | <a id="readat"></a> `readAt` | `number` \| `null` | When it was read; `null` while unread. |
 | <a id="channels"></a> `channels` | `string`[] | The channels it went out on. |
@@ -177,7 +157,7 @@ One notification as the inbox reads it: ids and values, never the words (they ar
 | <a id="entity"></a> `entity` | `NotificationEntity` \| `null` | Whose plan, credits or gift a billing, gift or referral kind is about: `account` the reader's own (`billTo: 'user'`), `workspace` the one `workspace` names. `null` for every other kind. The inbox words an `account` one with the kind's `titleYours` and `bodyYours`. |
 | <a id="targetid"></a> `targetId` | `string` \| `null` | The thing acted on. |
 | <a id="link-1"></a> `link` | `string` \| `null` | Where it links, for a kind of your own (`notify`'s `link`); `null` for a package kind, which links to a ready-made page by its type. |
-| <a id="data-1"></a> `data` | `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\> | The kind's own fields. |
+| <a id="data"></a> `data` | `Record`\<`string`, `string` \| `number` \| `boolean` \| `string`[]\> | The kind's own fields. |
 
 ***
 
@@ -218,7 +198,7 @@ One kind of notification on the profile: each channel it allows, on or off for t
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="type-2"></a> `type` | `string` | The kind: an event type of the package's catalog, or one of your own under `app.`. |
+| <a id="type-1"></a> `type` | `string` | The kind: an event type of the package's catalog, or one of your own under `app.`. |
 | <a id="channels-1"></a> `channels` | \{ `channel`: [`NotificationChannel`](#notificationchannel); `enabled`: `boolean`; \}[] | The channels the kind allows, in order, each with the person's choice (on until they turn it off). |
 
 ***
@@ -472,7 +452,7 @@ keeps the package's default.
 ### EmailOptions
 
 ```ts
-type EmailOptions = Omit<SetupEmailOptions, "paths" | "brand" | "labels" | "adminRoles" | "adminUserIds">;
+type EmailOptions = Omit<SetupEmailOptions, "paths" | "brand" | "labels" | "onEvent" | "adminRoles" | "adminUserIds">;
 ```
 
 Email, the `email` key of `defineBackend`: templates, topics, the theme.
@@ -575,14 +555,20 @@ Options for a transactional send (mirrors the component `send` mutation).
 
 ***
 
-### EmailWebhookEventHandlers
+### EmailEvent
 
 ```ts
-type EmailWebhookEventHandlers = { [K in EmailWebhookEventType]?: (ctx: AnyActionCtx, event: EmailEvent<K>) => Promise<void> };
+type EmailEvent<T> = { [K in T]: EmailEventFields<K> }[T];
 ```
 
-Per-event email webhook handlers, keyed by the provider's event names —
-the complete catalog, uniform with `defineBackend({ billing: { events } })`.
+A verified event of the email provider, as the `'email:event'` hook
+receives it: `type` tells which, and narrows `data`.
+
+#### Type Parameters
+
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-t"></a> `T` *extends* `EmailWebhookEventType` | `EmailWebhookEventType` |
 
 ***
 

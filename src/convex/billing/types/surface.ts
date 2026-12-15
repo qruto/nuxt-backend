@@ -517,7 +517,7 @@ export interface BillingDomain {
    * Forget a billing entity: drop its cached entitlements (plans, benefits,
    * credit balances, in-flight reservations) and its quota counts. The
    * provider's customer record is untouched — this is the app-side erasure
-   * step, e.g. from the `onUserDeleted` auth hook with the deleted user's id
+   * step, e.g. from the `'user:deleted'` hook with the deleted user's id
    * (`billTo: 'user'`) or a dissolved workspace's id. A no-op for an
    * unknown entity.
    */

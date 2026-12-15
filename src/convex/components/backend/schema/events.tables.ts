@@ -19,7 +19,7 @@ export const vEventRow = v.object({
   data: v.optional(vEventData),
 })
 
-/** An event as the app's `onEvent` action receives it: the row, its id and when it happened. */
+/** An event as the app's `'event:recorded'` hook receives it: the row, its id and when it happened. */
 export const vRecordedEvent = vEventRow.extend({ id: v.string(), at: v.number() })
 
 /**

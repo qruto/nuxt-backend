@@ -32,7 +32,6 @@
 export type {
   AiRateLimiter,
   AiComponents,
-  CreditsBalanceEvent,
   AiModel,
   ModelStatus,
   MeteredCost,
@@ -64,7 +63,6 @@ export type {
   JobStepContext,
   JobStepDefinition,
   Job,
-  OnJobEnd,
   StepResult,
 } from './jobs/api.js'
 export { defineJobQueue, vJobEnd } from './jobs/api.js'

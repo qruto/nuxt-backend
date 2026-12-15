@@ -1,10 +1,8 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { componentsGeneric, defineSchema, defineTable, internalActionGeneric, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
+import { componentsGeneric, defineSchema, defineTable, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { asUser, backendTest } from 'nuxt-backend/test'
-import { vBackendEvent } from 'nuxt-backend/events'
-import type { OnBackendEvent } from 'nuxt-backend/server'
 import { setupAccount } from '#hub/account'
 import { setupAudit } from '#hub/audit'
 import { createAiContext } from '../../src/convex/ai/context'
@@ -13,28 +11,24 @@ import { packagedBuilders } from '../../src/convex/core/packaged'
 import { ERASURE_PARTICIPANTS } from '../../src/convex/components/backend/account'
 import { writeEvent } from '../../src/convex/components/backend/trail'
 
-// `events.onEvent` hears of every event on the trail, the ones the component
+// The `'event:recorded'` hook hears of every event on the trail, the ones the component
 // records by itself included: a reached AI spend limit, an account's
 // activation, an erasure that stopped, and the role `setUserRole` changes.
 // None of them passes the app's `recordBackendEvent`, so each is handed the
-// action's handle. The other writers share the app's one trail:
+// handle of `runHooks`. The other writers share the app's one trail:
 // test/unit/define-backend.test.ts holds `defineBackend` to that.
 
 const components = componentsGeneric() as never
 
-/** An app with `onEvent`, and what makes the component record, over the mounted component. */
+/** An app with the hook, and what makes the component record, over the mounted component. */
 function trailApp() {
-  const trail = setupAudit(components, { activation: 'app.note_saved', onEvent: makeFunctionReference<'action'>('trail:onEvent') as unknown as OnBackendEvent })
+  const trail = setupAudit(components, { activation: 'app.note_saved', onEvent: (ctx, event) => ctx.runMutation(makeFunctionReference<'mutation'>('trail:hear'), { type: event.data?.source ? `${event.type} ${String(event.data.source)}` : event.type }) })
   const email = { forgetContact: () => Promise.reject(new Error('provider down')), sendTemplate: async () => null }
   const account = setupAccount(components, { audit: trail, email })
   const ai = createAiContext(components, { billing: {} as never, audit: trail, spendLimit: { usdPerDay: 1 } })
   return backendTest(defineSchema({ heard: defineTable({ type: v.string() }) }), {
     './_generated/api.js': () => Promise.resolve({}),
     './trail.js': () => Promise.resolve({
-      onEvent: internalActionGeneric({
-        args: { event: vBackendEvent },
-        handler: async (ctx, { event }) => { await ctx.runMutation(makeFunctionReference<'mutation'>('trail:hear'), { type: event.data?.source ? `${event.type} ${String(event.data.source)}` : event.type }) },
-      }),
       hear: internalMutationGeneric({ args: { type: v.string() }, handler: async (ctx, row) => { await ctx.db.insert('heard', row) } }),
       heard: queryGeneric({ args: {}, handler: async ctx => (await ctx.db.query('heard').collect()).map(row => row.type as string).sort() }),
       saveNote: mutationGeneric({ args: {}, handler: async (ctx) => { await trail.recordBackendEvent(ctx, { type: 'app.note_saved' }) } }),
@@ -44,6 +38,7 @@ function trailApp() {
       }),
       forget: mutationGeneric({ args: { userId: v.string() }, handler: async (ctx, target) => { await account.forget(ctx, target) } }),
     }),
+    './events.js': () => Promise.resolve({ runHooks: trail.api.runHooks }),
     './account.js': () => Promise.resolve(account.api),
     './backend.js': () => Promise.resolve({ ...account.api, setUserRole: defineSetUserRole(components, packagedBuilders({ components }), trail.forward) }),
   })()
@@ -51,7 +46,7 @@ function trailApp() {
 
 const call = (name: string) => makeFunctionReference<'mutation'>(`trail:${name}`)
 
-/** Every source once. Answers the kinds of event `onEvent` heard of. */
+/** Every source once. Answers the kinds of event the hook heard of. */
 async function everySource() {
   const t = trailApp()
   const ada = await asUser(t, { email: 'ada@example.com' })
@@ -80,7 +75,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('events.onEvent', () => {
+describe('the event:recorded hook', () => {
   test('hears of the events the component records by itself, and of a role `setUserRole` changes', async () => {
     const heard = await everySource()
     expect(heard).toEqual([

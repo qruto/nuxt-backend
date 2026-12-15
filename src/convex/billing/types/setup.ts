@@ -357,7 +357,7 @@ export interface SetupBillingConfig {
    * The backend's activity trail: billing records
    * its events through it — a checkout opened, the plan changed, a webhook's
    * subscription, order, refund and benefit, a gift, a credit balance at its
-   * mark — so they reach its `onEvent` too. Without it they are recorded on
+   * mark — so they reach the `'event:recorded'` hook too. Without it they are recorded on
    * the component's own trail. A free plan's own events record nothing.
    */
   audit?: BillingAudit

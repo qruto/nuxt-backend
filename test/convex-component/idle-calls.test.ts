@@ -73,7 +73,7 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'preferences.writeContact': { idle: 'never', ends: 'after its attempts' },
   'auth/account/index.ts eraseByName': { idle: 'never', ends: 'when the account is erased, or after its attempts' },
   'email/notifications/index.ts self': { idle: 'never', ends: 'when a push is delivered, or after its attempts' },
-  'ai/jobs/run.ts RUN_QUEUE': { idle: 'never', ends: 'a claim at sign-up: after its attempts' },
+  'ai/jobs/run.ts RUN_QUEUE': { idle: 'never', ends: 'a claim at sign-up: after its attempts; a job\'s end: once, with a hook that hears of it' },
   'ai/jobs/queue.ts BILL_JOB': { idle: 'never', ends: 'when the refund is made, or after its attempts' },
 
   // Runs when something is due: a subscription's own change, an open checkout's expiry, an effect's retry.
@@ -85,7 +85,6 @@ const CHAINS: Record<string, { idle: 'never' | 'monthly', ends: string }> = {
   'access/index.ts emailInvitationsRef': { idle: 'never', ends: 'once, for invitations made' },
   'ai/chat.ts replyRef': { idle: 'never', ends: 'once, for a message' },
   'ai/jobs/queue.ts RUN_QUEUE': { idle: 'never', ends: 'once, for a job that joined, ended or was canceled' },
-  'ai/jobs/run.ts onJobEnd': { idle: 'never', ends: 'once, for a job that ended' },
   'ai/knowledge.ts embedRef': { idle: 'never', ends: 'once, for a document' },
   'ai/metering.ts cache.release': { idle: 'never', ends: 'once, for a stream' },
   'auth/entities.ts makeFunctionReference<\'action\'>(START_FREE_PLAN_FUNCTION)': { idle: 'never', ends: 'once, for a billing entity created' },
