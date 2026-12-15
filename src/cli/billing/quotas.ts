@@ -7,13 +7,13 @@ import { type ProviderIds, FLAG_REFUSED, isManaged, type SyncLogEntry } from './
 
 // A plan's quotas in `billing sync`: refused before anything is written when
 // they are malformed or count people, carried by one feature-flag benefit
-// per plan (`<plan>-quotas`, each quota as `quota_<key>` metadata), pushed
-// when they change, and attached to each of the plan's products, the ones
-// that exist already included. Unlike a price, a quota is a promise about
-// what the app counts, not money a customer holds, so a change is pushed:
-// the provider tells the deployment with `benefit.updated`, and every
-// subscriber's limit moves at once. A plan that drops every quota keeps
-// the benefit, its limits cleared, the way a dropped key's limit is.
+// per plan (`<plan>-quotas`, each quota as `quota_<key>` metadata), copied
+// there when they change, and attached to each of the plan's products, the
+// ones that exist already included. The benefit is a copy for the provider's
+// own pages: the app reads a plan's limits from the catalog in its deployed
+// code, so a changed limit counts from its next deploy, whether or not the
+// sync has run. A plan that drops every quota keeps the benefit, its limits
+// cleared, the way a dropped key's limit is.
 
 type Features = Pick<PolarProvider, 'features'>
 
@@ -117,7 +117,7 @@ interface QuotaSyncOptions {
   log: SyncLogEntry[]
 }
 
-/** Push the catalog's quotas to the benefit carrying them, unless they are already its own. */
+/** Copy the catalog's quotas to the benefit carrying them, unless they are already its own. */
 async function pushPlanQuotas(provider: Features, existing: ProviderFeature, key: string, wanted: ProviderMetadata, { dryRun, log }: QuotaSyncOptions): Promise<string> {
   const { quotas, rest } = splitEntries(existing.metadata)
   const change = describeQuotaChange(quotas, wanted)
@@ -127,7 +127,7 @@ async function pushPlanQuotas(provider: Features, existing: ProviderFeature, key
   }
   const metadata = { ...rest, ...wanted }
   await provider.features.upsert({ id: existing.id, key, kind: existing.kind === 'note' ? 'note' : 'flag', metadata })
-  log.push({ action: 'updated', kind: 'feature', key, id: existing.id, note: `${change}: every subscriber's limit follows` })
+  log.push({ action: 'updated', kind: 'feature', key, id: existing.id, note: `${change}: counts for every subscriber from your next deploy` })
   return existing.id
 }
 
@@ -153,8 +153,8 @@ async function createPlanQuotas(provider: Features, key: string, plan: CatalogPl
  * when the catalog's changed. Resolves with its id, `null` on a dry run
  * that would create it, and `undefined` for a plan that sets no quota.
  * The benefit of a plan that dropped every quota stays (nothing remote is
- * deleted), its quotas cleared, so its subscribers' limits fall to none as
- * a dropped key's do; it is drift from then on.
+ * deleted), its quotas cleared as a dropped key's are; it is drift from
+ * then on.
  */
 export async function ensurePlanQuotas(
   provider: Features,
@@ -181,16 +181,15 @@ export async function ensurePlanQuotas(
 export function planQuotasFeatures(planKey: string, productKey: string, quotasId: string | null | undefined, { adopt, log }: { adopt: Record<string, string>, log: SyncLogEntry[] }): Array<string | null> {
   if (quotasId === undefined) return []
   const adopted = adopt[productKey]
-  if (adopted) log.push({ action: 'warn', kind: 'product', key: productKey, id: adopted, note: `adopted: its features are left as they are, so attach ${planQuotasKey(planKey)} in the provider dashboard for its quotas to count` })
+  if (adopted) log.push({ action: 'warn', kind: 'product', key: productKey, id: adopted, note: `adopted: its features are left as they are, so attach ${planQuotasKey(planKey)} in the provider dashboard if the provider's pages should list its quotas: they count without it` })
   return [quotasId]
 }
 
 /**
  * Attach a plan's quotas feature to one of its products that exists already
- * and lacks it, keeping every benefit it carries. The provider grants a
- * benefit attached to a product to the product's current subscribers as
- * well, which is how the quotas reach them without a new checkout. `quotasId` is `null` on a dry run that would
- * create the benefit, and `undefined` for a plan that sets no quota.
+ * and lacks it, keeping every benefit it carries. The provider then lists
+ * it to the product's current subscribers as well; their limits come from
+ * the catalog. `quotasId` is `null` on a dry run that would create the benefit, and `undefined` for a plan that sets no quota.
  */
 export async function attachPlanQuotas(
   provider: Features,
@@ -201,7 +200,7 @@ export async function attachPlanQuotas(
 ): Promise<void> {
   const carried = (product.features ?? []).map(feature => feature.id)
   if (quotasId === undefined || (quotasId !== null && carried.includes(quotasId))) return
-  const note = 'attached its plan\'s quotas, which the provider grants its current subscribers too: check one in DevTools (Billing → Quotas)'
+  const note = 'attached its plan\'s quotas, which the provider lists to its current subscribers too: they count from your next deploy'
   if (dryRun || quotasId === null) {
     log.push({ action: 'would-update', kind: 'product', key: productKey, id: product.id, note })
     return
@@ -212,8 +211,8 @@ export async function attachPlanQuotas(
 
 /**
  * Keep a retired plan's quotas on its products, at every interval it was
- * sold at: its subscribers keep the plan, and the limits they count on with
- * it. An adopted product is left as it is.
+ * sold at, for the provider to list them to the plan's subscribers. An
+ * adopted product is left as it is.
  */
 export async function attachRetiredPlanQuotas(
   provider: Features,

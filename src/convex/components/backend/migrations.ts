@@ -210,6 +210,17 @@ export const creditHolds = migrations.define({
 })
 
 /**
+ * 0.7.0: what a plan gives is read from the catalog in code, so 0.6's copy
+ * of each benefit's metadata at the provider is deleted.
+ */
+export const benefitMetadata = migrations.define({
+  table: 'billingBenefitMetadata',
+  migrateOne: async (ctx, row) => {
+    await ctx.db.delete('billingBenefitMetadata', row._id)
+  },
+})
+
+/**
  * 0.7.0: storage registered its quota keys in `quotaCounters`; the plan
  * quotas count in `billingQuotaKeys` now, beside them. Each registration
  * moves there, unless the key registered again since, and its row goes.
@@ -239,6 +250,7 @@ const DEFINED = {
   polarCustomers: internal.migrations.polarCustomers,
   jobHolds: internal.migrations.jobHolds,
   creditHolds: internal.migrations.creditHolds,
+  benefitMetadata: internal.migrations.benefitMetadata,
   quotaCounters: internal.migrations.quotaCounters,
 } satisfies Record<PackageMigrationName, unknown>
 

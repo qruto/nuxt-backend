@@ -2,14 +2,14 @@ import type { Auth } from 'convex/server'
 import { grantedQuotas, isSeatLikeQuota, quotaLimit } from './catalog.js'
 import { backendError } from '../core/errors.js'
 import type { BillingContext } from './context.js'
-import { liveGrants } from './features.js'
+import { grantsOf } from './features.js'
 import type { BillingPricing } from './pricing.js'
 import type { RunQueryCtx } from './types/base.js'
 import type { FeatureCheckOptions } from './types/options.js'
 import type { Quota } from './types/records.js'
 import type { BillingDomain } from './types/surface.js'
 
-/** A granted benefit as a quota read takes it: its metadata, live where the cache has a snapshot. */
+/** A granted benefit as a quota read takes it: its metadata. */
 type QuotaBenefit = { metadata?: Readonly<Record<string, unknown>> | null }
 
 /** A record's own entry, never one its prototype lends (`constructor`, `toString`): a key a caller may have sent. */
@@ -56,7 +56,7 @@ function checkedAmount(amount: unknown, what: string): number {
  * whoever counts it.
  */
 export function createQuotas(
-  { components, cache, catalogIds, billTo, requireEntity, allowedEntity }: BillingContext,
+  { components, cache, sold, catalogIds, billTo, requireEntity, allowedEntity }: BillingContext,
   { readPricing }: Pick<BillingPricing, 'readPricing'>,
 ) {
   const counts = components.backend.quotas
@@ -70,9 +70,9 @@ export function createQuotas(
   const usedIn = (holdings: { claimed: Record<string, number>, stored: Record<string, number> }, key: string): number =>
     (ownEntry(holdings.claimed, key) ?? 0) + (ownEntry(holdings.stored, key) ?? 0)
 
-  /** The limits the entity's cached grants allow, each benefit's metadata read live. */
+  /** The limits the entity's plan allows now. */
   const limitsOf = async (ctx: RunQueryCtx, entityId: string): Promise<Map<string, number>> =>
-    grantedQuotas(await liveGrants(ctx, cache, entityId))
+    grantedQuotas(await grantsOf(ctx, { cache, sold }, entityId))
 
   /** The quotas a read reports: every one the catalog declares, every one a grant names, and every one storage counts. */
   const reportedKeys = (limits: Map<string, number>, stored: Record<string, number>): string[] =>
@@ -85,8 +85,8 @@ export function createQuotas(
   }
 
   /**
-   * Every quota of an entity whose granted benefits (with their live
-   * metadata) are already read: what `getFeatures` answers beside them.
+   * Every quota of an entity whose granted benefits are already read: what
+   * `getFeatures` answers beside them.
    */
   const readQuotas = async (ctx: RunQueryCtx, entityId: string, benefits: QuotaBenefit[]): Promise<Record<string, Quota>> => {
     const limits = grantedQuotas(benefits)

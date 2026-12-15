@@ -1,5 +1,6 @@
 import { type Catalog, type CatalogInterval, type CatalogPlan, freePlanOf, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planCreditUnits, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals, providerTrialOf, QUOTA_METADATA_PREFIX } from './catalog.js'
 import { backendError } from '../core/errors.js'
+import { LOCAL_ID_PREFIX } from './grants.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import { billingProviderName, createBillingProvider } from './providers/index.js'
 import type { BillingCapabilities, BillingProvider } from './providers/provider.js'
@@ -16,9 +17,6 @@ import type { CatalogIds, CreditMeterConfig } from './types/records.js'
 // read of the plan, the history and the revenue view reads. The catalog in
 // code says what each plan and pack grants: its products are served from
 // the code (`catalogProductRows`), never written to a table.
-
-/** The prefix of an id the app made rather than the provider: the free plan's product, a catalog benefit. */
-export const LOCAL_ID_PREFIX = 'local:'
 
 /**
  * A product of the catalog, as the code serves it: what pricing, the
@@ -177,6 +175,9 @@ export interface ProductBenefit {
   metadata: Record<string, string | number> & { key: string }
 }
 
+/** A catalog benefit as a grant: the benefit is its own grant, so both ids are one. */
+export type SoldBenefit = ProductBenefit & { benefitId: string }
+
 /** What a catalog product grants, as the entitlement cache keeps it: its features, the plan's quotas, its credits. */
 export function benefitsOf({ key, name, features, quotas, credits }: ProductView): ProductBenefit[] {
   const plan = key.split(':')[0]!
@@ -186,6 +187,11 @@ export function benefitsOf({ key, name, features, quotas, credits }: ProductView
     ...(limits.length > 0 ? [{ id: `${LOCAL_ID_PREFIX}quotas:${plan}`, type: 'feature_flag' as const, name: `${name} limits`, metadata: { key: planQuotasKey(plan), ...Object.fromEntries(limits) } }] : []),
     ...(credits ? [{ id: `${LOCAL_ID_PREFIX}credits:${key}`, type: 'meter_credit' as const, name: `${credits.units} credits`, metadata: { key: `${key}-credits` } }] : []),
   ]
+}
+
+/** What each of the catalog's products grants now, by product id, each benefit as the entitlement cache keeps it. */
+export function soldGrants(products: ProductView[]): ReadonlyMap<string, SoldBenefit[]> {
+  return new Map(products.map(product => [product.id, benefitsOf(product).map(({ id, ...benefit }) => ({ id, benefitId: id, ...benefit }))]))
 }
 
 /** The credits a plan's product at `interval` grants each cycle: none for welcome credits (`once`), which the runtime grants. */

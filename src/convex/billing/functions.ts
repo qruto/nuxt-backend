@@ -4,6 +4,7 @@ import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
 import { benefitKindOf, type BillingEntitlements } from './entitlements.js'
+import { currentGrants } from './grants.js'
 import type { BillingHistory } from './history.js'
 import type { BillingLifecycleOps } from './lifecycle.js'
 import { heldPass } from './passes.js'
@@ -43,7 +44,7 @@ const MANAGE = { access: 'user', entity: 'manage', sensitive: true } as const
 
 /** The registered queries and actions of billing, which deploy from `backend/backend.ts`. */
 export function createBillingFunctions(
-  { components, config, adapter, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttleCaller, fn }: BillingContext,
+  { components, config, adapter, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, sold, allowedEntity, requireEntity, throttleCaller, fn }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
   { withChanges, changePlan: switchPlan, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
   { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }: BillingHistory,
@@ -200,31 +201,14 @@ export function createBillingFunctions(
     handler: async (ctx) => {
       const resolved = await resolveUserRow(ctx)
       if (!resolved) return null
-      const benefits = resolved.row?.benefits ?? []
-      // Join live benefit metadata at read time: a `benefit.updated` webhook
-      // patches one snapshot row and every subscriber updates reactively.
-      const benefitIds = [...new Set(benefits.map(benefit => benefit.benefitId))]
-      const snapshots = benefitIds.length > 0
-        ? await ctx.runQuery(cache.getBenefitMetadata, { benefitIds })
-        : []
-      const snapshotById = new Map(snapshots.map(s => [s.benefitId, s]))
-      // Each benefit in neutral words (`kind`) and by its name at the
-      // provider, joined live like its metadata.
-      const live = benefits.map((benefit) => {
-        const snapshot = snapshotById.get(benefit.benefitId)
-        return {
-          ...benefit,
-          kind: benefitKindOf(benefit.type),
-          ...(snapshot?.description === undefined ? {} : { name: snapshot.description }),
-          metadata: snapshot?.metadata ?? benefit.metadata,
-        }
-      })
+      // What the plan gives is the catalog's, so a deploy that changes it shows at once; each in neutral words (`kind`).
+      const benefits = currentGrants(resolved.row, sold).map(benefit => ({ ...benefit, kind: benefitKindOf(benefit.type) }))
       return {
         plans: resolved.row?.activeProductIds ?? [],
-        benefits: live,
+        benefits,
         // What the plan allows of each quota and how many are held: every
         // quota the catalog declares, and every one a grant names.
-        quotas: await readQuotas(ctx, resolved.userId, live),
+        quotas: await readQuotas(ctx, resolved.userId, benefits),
       }
     },
   })

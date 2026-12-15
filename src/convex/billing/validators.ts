@@ -123,7 +123,7 @@ export const vQuotaUsage = v.object({
 /** The plans, the benefits with their live names, and the quotas held. */
 export const vFeatures = v.object({
   plans: v.array(v.string()),
-  benefits: v.array(vEntitlementBenefit.extend({ kind: vBenefitKind, name: v.optional(v.string()) })),
+  benefits: v.array(vEntitlementBenefit.extend({ kind: vBenefitKind })),
   quotas: v.record(v.string(), vQuotaUsage),
 })
 

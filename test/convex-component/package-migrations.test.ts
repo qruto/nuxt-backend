@@ -266,6 +266,12 @@ describe('the package migrations', () => {
     expect(after[0]).toMatchObject({ meters: [{ balance: 8, creditedUnits: 0 }] })
   })
 
+  test('delete 0.6\'s copy of each benefit\'s metadata, which the catalog in code replaced', async () => {
+    await t.run(ctx => ctx.db.insert('billingBenefitMetadata', { benefitId: 'ben_1', metadata: { key: 'pro-quotas', quota_projects: 25 }, description: 'Pro limits', updatedAt: 0 }))
+    await runAll()
+    expect(await t.run(ctx => ctx.db.query('billingBenefitMetadata').collect())).toEqual([])
+  })
+
   test('move the quota keys 0.6 registered for storage into the plan quotas\' table, keeping a newer registration of the same key', async () => {
     await t.run(async (ctx) => {
       await ctx.db.insert('quotaCounters', { key: 'files', source: 'files' })

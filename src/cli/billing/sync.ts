@@ -278,7 +278,7 @@ export async function syncBillingCatalog(
    * Attach to a subscription product that exists (a plan's, a pass) the
    * catalog's features it lacks: one added since it was made, or one that
    * another app's catalog on the same organization left off. Attaching adds
-   * a feature and rewrites none, so it is pushed, and the provider grants it
+   * a feature and rewrites none, so it is pushed, and the provider lists it
    * to the product's current subscribers too. A plan's quotas feature
    * attaches on its own (`attachPlanQuotas`), and an adopted product is
    * never reached here.

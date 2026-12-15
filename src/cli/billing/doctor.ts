@@ -299,7 +299,8 @@ function planFeatureProblems(catalog: Catalog, state: BillingOrganizationState):
  * Whether every plan product carries the features the catalog gives the
  * plan: a product found by its key keeps what it was made with, so a
  * feature the catalog added since, or one another app's catalog left off,
- * reaches none of its subscribers until it is attached.
+ * is missing from the provider's pages until it is attached. The app grants
+ * it from the catalog either way.
  */
 function planFeaturesFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
   const granting = Object.values(catalog.plans ?? {}).some(plan => !plan.retired && (plan.features ?? []).length > 0)
@@ -310,8 +311,8 @@ function planFeaturesFinding(catalog: Catalog, state: BillingOrganizationState):
     : finding(
         'billing-plan-features',
         'warn',
-        `${problems.join('; ')}: ${problems.length === 1 ? 'its' : 'their'} subscribers are granted none of it.`,
-        'Run `npx nuxt-backend billing sync`: it attaches a missing feature to the product that exists, and the provider grants it to the product\'s current subscribers too.',
+        `${problems.join('; ')}: ${problems.length === 1 ? 'its' : 'their'} subscribers do not see it in the provider's portal. The app grants it from your catalog all the same.`,
+        'Run `npx nuxt-backend billing sync`: it attaches a missing feature to the product that exists, and the provider lists it to the product\'s current subscribers too.',
       )]
 }
 
@@ -569,7 +570,7 @@ export function collectBillingFindings(
           'billing-feature-flags',
           'warn',
           `Feature${legacy.length === 1 ? '' : 's'} ${legacy.join(', ')} still ${legacy.length === 1 ? 'is' : 'are'} the generic custom type — the customer portal lists ${legacy.length === 1 ? 'it' : 'them'} as a note rather than a feature.`,
-          'Delete them in the provider dashboard (or drop their managed tag) and re-run `npx nuxt-backend billing sync` to recreate them as feature flags — gating matches on the metadata key either way, so useFeatures() keeps working meanwhile.',
+          'Delete them in the provider dashboard (or drop their managed tag) and re-run `npx nuxt-backend billing sync` to recreate them as feature flags — gating reads your catalog either way, so useFeatures() keeps working meanwhile.',
         ))
   }
 

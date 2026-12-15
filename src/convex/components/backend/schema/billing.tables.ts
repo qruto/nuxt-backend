@@ -22,8 +22,10 @@ export const vEntitlementBenefit = v.object({
   id: v.string(),
   benefitId: v.string(),
   type: v.string(),
-  // The benefit's live Polar metadata — lets consumers feature-gate by a friendly
-  // key (`has('premium')`) instead of a UUID. Optional so pre-metadata rows validate.
+  // The benefit's name and its metadata as the plan gave them when the row was
+  // written: what a gate reads once the plan is gone from the catalog. Optional
+  // so rows written before each was kept validate.
+  name: v.optional(v.string()),
   metadata: v.optional(v.record(v.string(), v.union(v.string(), v.number(), v.boolean()))),
   // When the provider granted it (epoch ms), and what the customer state says
   // the grant holds: a license key's masked display key, how many files a
@@ -374,14 +376,10 @@ export const billingTables = {
   })
     .index('address', ['address'])
     .index('entityId', ['entityId']),
-  // 0.6's snapshot of each benefit's metadata at the provider, which feature
-  // gates still read for a plan 0.6 cached. Written by nothing since 0.7,
-  // whose benefits come from the catalog in code, under ids of their own.
+  /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
   billingBenefitMetadata: defineTable({
     benefitId: v.string(),
     metadata: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
-    // The benefit's name at the provider (its description), joined onto
-    // each granted benefit the same way. Optional so earlier rows validate.
     description: v.optional(v.string()),
     updatedAt: v.number(),
   })

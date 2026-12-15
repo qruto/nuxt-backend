@@ -426,33 +426,6 @@ export const claimWelcome = mutation({
   },
 })
 
-/** Read the live-metadata snapshot (and the name) for a set of benefits (feature gating join). */
-export const getBenefitMetadata = query({
-  args: { benefitIds: v.array(v.string()) },
-  returns: v.array(v.object({
-    benefitId: v.string(),
-    metadata: v.record(v.string(), v.union(v.string(), v.number(), v.boolean())),
-    description: v.optional(v.string()),
-    updatedAt: v.number(),
-  })),
-  handler: async (ctx, { benefitIds }) => {
-    const rows = await Promise.all(benefitIds.map(benefitId =>
-      ctx.db
-        .query('billingBenefitMetadata')
-        .withIndex('benefitId', q => q.eq('benefitId', benefitId))
-        .unique(),
-    ))
-    return rows
-      .filter(row => row !== null)
-      .map(row => ({
-        benefitId: row.benefitId,
-        metadata: row.metadata,
-        ...(row.description === undefined ? {} : { description: row.description }),
-        updatedAt: row.updatedAt,
-      }))
-  },
-})
-
 /**
  * Wipe the entitlement cache — derived data that resyncs from the billing
  * provider, so this is safe for test and dev resets and never loses source

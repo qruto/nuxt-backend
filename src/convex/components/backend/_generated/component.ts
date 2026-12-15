@@ -3821,18 +3821,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         },
         Name
       >;
-      getBenefitMetadata: FunctionReference<
-        "query",
-        "internal",
-        { benefitIds: Array<string> },
-        Array<{
-          benefitId: string;
-          description?: string;
-          metadata: Record<string, string | number | boolean>;
-          updatedAt: number;
-        }>,
-        Name
-      >;
       getByUser: FunctionReference<
         "query",
         "internal",
@@ -3846,6 +3834,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             id: string;
             licenseKey?: string;
             metadata?: Record<string, string | number | boolean>;
+            name?: string;
             repository?: string;
             type: string;
           }>;
@@ -3928,6 +3917,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             id: string;
             licenseKey?: string;
             metadata?: Record<string, string | number | boolean>;
+            name?: string;
             repository?: string;
             type: string;
           }>;
@@ -5237,6 +5227,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5308,6 +5299,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5337,6 +5329,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5365,6 +5358,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5431,6 +5425,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5484,6 +5479,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           policy: {
             concurrency: number;
             perOwner: number;
+            plans?: Array<{ features: Array<string>; productId: string }>;
             stallAfter: number;
             tiers: Array<{
               budget?: { period: number; units: number };
@@ -5605,6 +5601,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             id: string;
             licenseKey?: string;
             metadata?: Record<string, string | number | boolean>;
+            name?: string;
             repository?: string;
             type: string;
           }>;

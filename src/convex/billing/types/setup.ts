@@ -99,13 +99,6 @@ export interface BillingComponents {
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, keep?: number }, null>
       /** Delete one entity's entitlement cache row (account erasure). */
       deleteByUser: FunctionReference<'mutation', 'internal', { userId: string }, null>
-      getBenefitMetadata: FunctionReference<'query', 'internal', { benefitIds: string[] }, Array<{
-        benefitId: string
-        metadata: Record<string, string | number | boolean>
-        /** The benefit's name at the provider, once it was read. */
-        description?: string
-        updatedAt: number
-      }>>
       /** Record a subscription's scheduled plan change and resume date (epoch ms), unless a newer state is stored. */
       recordSubscriptionChange: FunctionReference<'mutation', 'internal', {
         subscriptionId: string

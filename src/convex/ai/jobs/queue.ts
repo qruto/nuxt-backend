@@ -8,7 +8,8 @@ import { logBackend } from '../../core/log.js'
 import { createAccessReads } from '../../core/policy.js'
 import { type EventTrail, setupAudit } from '../../events/index.js'
 import type { Reservation } from '../../billing/types/records.js'
-import { BILLING_ACCESS } from '../../billing/context.js'
+import { type FeatureBenefit, grantsFeature } from '../../billing/catalog.js'
+import { BILLING_ACCESS, BILLING_SOLD } from '../../billing/context.js'
 import { requireCreditAmount } from '../../billing/credits.js'
 import type { Ai, AiModel, MeteredModel, SetupAiConfig } from '../config.js'
 import { AI_CONTEXTS } from '../context.js'
@@ -562,6 +563,17 @@ export const reservationOf = (job: JobRow): Reservation | undefined => job.hold 
 const trailOf = (config: SetupAiConfig, components: JobQueueComponents): EventTrail | undefined =>
   config.audit ?? ((components.backend as JobBackend).audit ? setupAudit(components as never) : undefined)
 
+/**
+ * Which of the tiers' features each of the catalog's products grants, for
+ * the component, which has no catalog: passed with the policy, so a plan a
+ * deploy changed puts its next job in the tier it has now.
+ */
+function plansOfTiers(tiers: QueuePolicy['tiers'], sold: ReadonlyMap<string, readonly FeatureBenefit[]> = new Map()): NonNullable<QueuePolicy['plans']> {
+  const features = [...new Set(tiers.flatMap(tier => tier.feature ?? []))]
+  if (features.length === 0) return []
+  return [...sold].map(([productId, grants]) => ({ productId, features: features.filter(feature => grants.some(grant => grantsFeature(grant, feature))) }))
+}
+
 /** What the queue's parts share: the app's options, its AI and billing setup, the component's handles and the queue's policy. */
 export function createQueueCore(components: JobQueueComponents, options: QueueOptions) {
   const context = AI_CONTEXTS.get(options.ai)
@@ -574,11 +586,14 @@ export function createQueueCore(components: JobQueueComponents, options: QueueOp
   const queue = backend.jobs
   const provenanceRows = (components.backend as unknown as { ai: ProvenanceRefs }).ai
 
+  const tiers = Object.entries(options.tiers ?? {}).map(([name, tier]) => ({ name, ...tier }))
+  const plans = plansOfTiers(tiers, BILLING_SOLD.get(billing))
   const policy: QueuePolicy = {
     concurrency: options.concurrency ?? DEFAULT_CONCURRENCY,
     perOwner: options.perOwner ?? 1,
     stallAfter: options.stallAfter ?? DEFAULT_STALL_AFTER,
-    tiers: Object.entries(options.tiers ?? {}).map(([name, tier]) => ({ name, ...tier })),
+    tiers,
+    ...(plans.length > 0 ? { plans } : {}),
   }
   checkQueuePolicy(policy)
   const guest = options.guest

@@ -319,9 +319,10 @@ export interface CatalogPlan {
   /**
    * How many of each quota (keys from {@link Catalog.quotas}) the
    * plan allows: a whole number, or `'unlimited'`. A quota the plan leaves
-   * out allows none. `billing sync` pushes them as one feature-flag benefit
-   * on the plan's products, `<plan>-quotas`, and pushes a change to them;
-   * a plan that drops them all keeps the benefit, its limits cleared.
+   * out allows none. The app reads them here, so a change counts from its
+   * next deploy. `billing sync` copies them to one feature-flag benefit on
+   * the plan's products, `<plan>-quotas`; a plan that drops them all keeps
+   * the benefit, its limits cleared.
    *
    * @experimental
    */
@@ -410,7 +411,7 @@ export interface CatalogQuota {
 /**
  * The metadata a benefit carries each quota under: `quota_<key>`, a whole
  * number or `'unlimited'`. `billing sync` writes them on a plan's
- * `<plan>-quotas` benefit; a benefit made in the dashboard may carry them too.
+ * `<plan>-quotas` benefit, and the gates read them from the catalog.
  *
  * @internal
  */

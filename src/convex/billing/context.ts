@@ -4,7 +4,7 @@ import { BILLING_MANAGER_ROLES, DEFAULT_ADMIN_ROLES } from '../core/constants.js
 import { packagedBuilders, type PackagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { type AdapterFindOne, type Administrators, callerRefusal, createAccessReads, hasAnyRole, requireAdministratorInPerson, requireAdministratorNow } from '../core/policy.js'
 import { createBillingActivity, type RecordBillingEffect } from './activity.js'
-import { adapterOf, type BillingAdapter } from './adapter.js'
+import { adapterOf, type BillingAdapter, type SoldBenefit, soldGrants } from './adapter.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import type { BillingCapabilities } from './providers/provider.js'
 import { type BillingReads, createBillingReads } from './reads.js'
@@ -30,6 +30,9 @@ export const BILLING_SETTLE = new WeakMap<object, (...args: Parameters<BillingDo
 
 /** Each billing instance's `billTo`: a guest job claimed at sign-up moves to the account's billing entity with it. */
 export const BILLING_TO = new WeakMap<object, BillingContext['billTo']>()
+
+/** Each billing instance's `sold`: the job queue tells the component which plans grant its tiers' features. */
+export const BILLING_SOLD = new WeakMap<object, BillingContext['sold']>()
 
 /**
  * Who each of the package's billing calls is for: the runtime rows every
@@ -113,6 +116,8 @@ export interface BillingContext {
    * and the ids in force.
    */
   adapter: BillingAdapter
+  /** What each of the catalog's products grants now, by product id: what `currentGrants` reads a held plan by. */
+  sold: ReadonlyMap<string, SoldBenefit[]>
   /** The entity's subscriptions, products and customer, on every provider. */
   reads: BillingReads
   /** The provider's column of `BILLING_CAPABILITIES`: what `getBilling` returns and the server checks. */
@@ -419,6 +424,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
     memberRole: (ctx, userId, workspaceId) => reads.memberRole(ctx, userId, workspaceId),
     account: (ctx, userId) => reads.account(ctx, userId),
     adapter,
+    sold: soldGrants(adapter.products),
     reads: createBillingReads(adapter, components),
     capabilities: BILLING_CAPABILITIES[adapter.name],
     requireCapability: (name, operation, accepts) => requireCapability(adapter.name, name, operation, accepts),

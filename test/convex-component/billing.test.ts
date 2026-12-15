@@ -327,15 +327,6 @@ describe('welcome grants (component)', () => {
   })
 })
 
-describe('benefit metadata snapshots', () => {
-  test('reads the ones 0.6 stored, by benefit id', async () => {
-    await t.run(ctx => ctx.db.insert('billingBenefitMetadata', { benefitId: 'ben_1', metadata: { key: 'premium' }, updatedAt: 0 }))
-    const rows = await t.query(api.billing.getBenefitMetadata, { benefitIds: ['ben_1', 'missing'] })
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ benefitId: 'ben_1', metadata: { key: 'premium' } })
-  })
-})
-
 describe('entity profile (component)', () => {
   const now = Date.now()
 

@@ -32,15 +32,15 @@ export interface EntitlementBenefit {
   type: string
   /** What the benefit gives (see {@link BenefitKind}). */
   kind?: BenefitKind
-  /** The benefit's name, as the provider lists it to the customer. Absent until the benefit was read once. */
+  /** The benefit's name, from the catalog: a feature's description, a plan's limits, its credits. Absent on a benefit the catalog does not name. */
   name?: string
   /** When it was granted (epoch ms). */
   grantedAt?: number
   /**
-   * The benefit's **live** provider metadata (read from the benefit, not the
-   * grant-time snapshot in customer state). Lets consumers feature-gate by a
-   * friendly key — set e.g. `{ key: 'premium' }` on the benefit and check
-   * `useFeatures().has('premium')`.
+   * What the benefit carries: its catalog `key`, which every gate matches
+   * (`useFeatures().has('premium')`), and a plan's limits as `quota_<key>`.
+   * A plan's benefits are read from the catalog on each call, so a deploy
+   * that changes the plan changes them at once.
    */
   metadata?: Record<string, string | number | boolean>
 }

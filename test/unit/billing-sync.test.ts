@@ -877,7 +877,7 @@ describe('collectBillingFindings', () => {
       ...healthyState,
       productByKey: { ...healthyState.productByKey, 'pro': { benefits: 0, benefitKeys: [] }, 'pro:year': { benefits: 1, benefitKeys: ['priority_support'] } },
     }, { tokenPresent: true }).find(entry => entry.id === 'billing-plan-features')
-    expect(lacking).toMatchObject({ status: 'warn', message: 'product pro lacks priority_support: its subscribers are granted none of it.' })
+    expect(lacking).toMatchObject({ status: 'warn', message: 'product pro lacks priority_support: its subscribers do not see it in the provider\'s portal. The app grants it from your catalog all the same.' })
     // A catalog whose plans grant credits and no feature gets no finding: no product carries credits.
     const creditsOnly: Catalog = { meters: { credits: {} }, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 500 } } } }
     expect(collectBillingFindings(creditsOnly, { ...healthyState, productByKey: { pro: { benefits: 0, benefitKeys: [] } } }, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-features')).toBe(false)

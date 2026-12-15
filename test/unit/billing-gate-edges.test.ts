@@ -23,7 +23,7 @@ const components = {
     flags: { get: ref('flags.get') },
     quotas: { usage: ref('quotas.usage'), claim: ref('quotas.claim'), release: ref('quotas.release') },
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
-    billing: Object.fromEntries(['getByUser', 'getBenefitMetadata', 'deleteByUser', 'debit', 'finalize', 'release'].map(name => [name, ref(name)])),
+    billing: Object.fromEntries(['getByUser', 'deleteByUser', 'debit', 'finalize', 'release'].map(name => [name, ref(name)])),
     ledger: { forgetEntity: ref('ledger.forgetEntity'), grantCredits: ref('ledger.grantCredits') },
     records: { invoiceFilesOf: ref('records.invoiceFilesOf') },
   },
@@ -62,7 +62,6 @@ const grants = {
 function makeCtx(identity: object | null = { subject: 'u1', email: 'u1@example.com' }) {
   const runQuery = vi.fn(async (name: unknown, args?: unknown): Promise<unknown> => {
     if (name === 'ref:getByUser') return grants
-    if (name === 'ref:getBenefitMetadata') return []
     if (name === 'ref:quotas.usage') return { claimed: { projects: 1 }, stored: {} }
     if (name === 'ref:findOne') return (args as { model?: string }).model === 'user' ? { role: 'user', banned: false } : null
     return null
@@ -187,7 +186,7 @@ describe('getPricing', () => {
     const ctx = makeCtx(null)
     const getPricing = unsynced.api.getPricing as unknown as { _handler: (ctx: unknown, args: object) => Promise<unknown> }
     expect(await getPricing._handler(ctx, {})).toEqual({ plans: [], packs: [], currencies: [], launched: true, capabilities: BILLING_CAPABILITIES.polar })
-    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:getBenefitMetadata', expect.anything())
+    expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:getByUser', expect.anything())
   })
 })
 
