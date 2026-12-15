@@ -119,4 +119,4 @@ nested copy, `pnpm dedupe`, then `pnpm install --frozen-lockfile` to re-verify.
 `CONVEX_DEPLOYMENT`, `CONVEX_SITE_URL` and `CONVEX_SELF_HOSTED_URL` belong to the
 platform CLI and runtime — read them, never ask a user to author them, and never
 rename them. `.env.local` and the generated `.env.example` group by app layer
-(src/capabilities/registry.ts: Auth, Data, Billing, Email), then the platform's own group last.
+(src/convex/core/capabilities/registry.ts: Auth, Data, Billing, Email), then the platform's own group last.

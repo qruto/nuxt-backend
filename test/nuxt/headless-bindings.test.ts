@@ -4,6 +4,7 @@ import { mount } from '@vue/test-utils'
 import { busyAttributes, useActionState, useFocusReturn, useLiveRegion } from '../../src/runtime/core/a11y'
 import { loginBindings, type LoginBindingsContext } from '../../src/runtime/auth/utils/login-bindings'
 import { pricingBindings } from '../../src/runtime/billing/utils/pricing-bindings'
+import RenameStrip from '../fixtures/a11y/RenameStrip.vue'
 
 // `#backend/a11y` and the bindings the headless composables return: the
 // attribute and handler bags an app spreads on markup of its own, which carry
@@ -58,6 +59,20 @@ describe('#backend/a11y', () => {
     await nextTick()
     expect(wrapper.attributes('role')).toBe('alert')
     expect(wrapper.text()).toBe('It failed.')
+  })
+
+  it('spreads on the native elements of an app\'s own component', async () => {
+    let saved!: () => void
+    const wrapper = mount(RenameStrip, { props: { save: () => new Promise<void>((resolve) => {
+      saved = resolve
+    }) } })
+    const button = wrapper.get('button')
+    await button.trigger('click')
+    expect(button.attributes()).toMatchObject({ 'aria-disabled': 'true', 'data-state': 'pending' })
+    saved()
+    await vi.waitFor(() => expect(wrapper.get('p').text()).toBe('Title saved.'))
+    expect(button.attributes('aria-disabled')).toBeUndefined()
+    expect(wrapper.get('p').attributes()).toMatchObject({ 'role': 'status', 'aria-live': 'polite', 'aria-atomic': 'true' })
   })
 
   it('returns focus to the control that had it, once focus fell off the page', async () => {

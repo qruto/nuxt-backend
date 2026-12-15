@@ -11,7 +11,7 @@ import { focusDropped, returnFocus } from './utils/focus-return'
 // from a copy of `x`.
 
 /** The attributes a busy control carries: focusable, and saying it waits (`aria-disabled`, never `disabled`). */
-export function busyAttributes(pending: boolean): Record<string, string | undefined> {
+export function busyAttributes(pending: boolean): { 'aria-disabled'?: 'true', 'data-disabled'?: '', 'data-state': 'idle' | 'pending' } {
   return {
     'aria-disabled': pending ? 'true' : undefined,
     'data-disabled': pending ? '' : undefined,
@@ -56,7 +56,7 @@ export interface UseActionStateReturn<A extends unknown[], R> {
   /** Why the last run failed, as `getBackendError` reads it; cleared when the next one starts. */
   error: ComputedRef<BackendError | null>
   /** For the button that runs it: `aria-disabled` and `data-state` while it runs, so it keeps focus. */
-  readonly bind: { 'aria-disabled'?: string, 'data-disabled'?: string, 'data-state': string }
+  readonly bind: { 'aria-disabled'?: 'true', 'data-disabled'?: '', 'data-state': 'idle' | 'pending' }
 }
 
 /**
@@ -84,7 +84,7 @@ export function useActionState<A extends unknown[], R>(action: (...args: A) => R
     isPending: actions.isPending,
     error: actions.error,
     get bind() {
-      return busyAttributes(actions.isPending.value) as UseActionStateReturn<A, R>['bind']
+      return busyAttributes(actions.isPending.value)
     },
   }
 }
@@ -132,7 +132,7 @@ export interface UseLiveRegionReturn {
   /** Clear the region. */
   clear: () => void
   /** For an empty element that stays mounted: its role, its politeness and the words announced. */
-  readonly bind: { 'role': string, 'aria-live': string, 'aria-atomic': string, 'textContent': string }
+  readonly bind: { 'role': 'status' | 'alert', 'aria-live': 'polite' | 'assertive', 'aria-atomic': 'true', 'textContent': string }
 }
 
 /** A live region that stays mounted, and speaks what `announce` puts in it. */
@@ -147,7 +147,7 @@ export function useLiveRegion(): UseLiveRegionReturn {
     clear: () => {
       message.value = ''
     },
-    get bind() {
+    get bind(): UseLiveRegionReturn['bind'] {
       return {
         'role': alert.value ? 'alert' : 'status',
         'aria-live': alert.value ? 'assertive' : 'polite',
