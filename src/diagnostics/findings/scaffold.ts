@@ -15,7 +15,8 @@ export const SCAFFOLD_FINDINGS = {
   'api-exports': { title: 'Unchecked exports' },
   'dev-script': { title: 'Dev script', fixable: true },
   'convex-config': { title: 'Mounts and routes', fixable: true },
-  'function-contract': { title: 'Function contract', fixable: true },
+  // A push repairs it, which `doctor --fix` never makes: `next` names the push.
+  'function-contract': { title: 'Function contract' },
   'agent-files': { title: 'Agent files' },
   // The app's .env.example against the package's, and against what reads its names.
   'env-example': { title: '.env.example' },

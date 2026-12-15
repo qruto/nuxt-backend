@@ -100,7 +100,7 @@ Read every billing entity's entitlements again from the billing provider into th
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|

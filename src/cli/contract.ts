@@ -1,4 +1,6 @@
+import { resolve } from 'node:path'
 import type { ArgsDef, CommandDef } from 'citty'
+import { detectAgent } from 'std-env'
 
 // The contract a command keeps with whoever runs it, a coding agent above
 // all: what it may change, what `--json` prints, and what each exit code
@@ -58,4 +60,73 @@ export function finish(json: boolean, { exitCode, output }: { exitCode: number, 
 /** Where a command's progress lines go: stderr under `--json`, so stdout stays one JSON document. */
 export function progress(json: boolean): (line: string) => void {
   return json ? line => console.error(line) : line => console.log(line)
+}
+
+/** Whether CI runs this: the `CI` variable every CI service sets, read when asked. */
+function underCi(): boolean {
+  const value = process.env.CI
+  return Boolean(value) && value !== 'false' && value !== '0'
+}
+
+/**
+ * Whether a person is there to answer: a terminal on stdin, not CI and not
+ * a coding agent (`std-env`'s `detectAgent`). Where nobody is, no command
+ * prompts and `--yes` is implied, except for a write to production, which
+ * needs `--prod --yes` spelled out. `--json` changes neither: a command
+ * under it asks nothing, and without `--yes` makes no change a person
+ * would have confirmed.
+ */
+export function canPrompt(): boolean {
+  return Boolean(process.stdin.isTTY) && !underCi() && !detectAgent().name
+}
+
+/** A command, or a promise or loader of one, as citty takes a subcommand. */
+type Resolvable<T> = T | Promise<T> | (() => T) | (() => Promise<T>)
+
+/**
+ * The command tree with every lazy subcommand loaded: what the docs scripts
+ * and the tests walk. Loading a command registers its contract.
+ */
+export async function loadCommandTree(command: Resolvable<CommandDef<ArgsDef>>): Promise<CommandDef<ArgsDef>> {
+  const resolved = typeof command === 'function' ? await command() : await command
+  const subCommands = typeof resolved.subCommands === 'function' ? await resolved.subCommands() : await resolved.subCommands
+  if (!subCommands) return resolved
+  const loaded = await Promise.all(Object.entries(subCommands).map(async ([name, sub]) => [name, await loadCommandTree(sub as Resolvable<CommandDef<ArgsDef>>)] as const))
+  return { ...resolved, subCommands: Object.fromEntries(loaded) }
+}
+
+/** `--cwd`, the project directory, on every command. */
+export const cwdArg = {
+  cwd: { type: 'string' as const, description: 'Project directory', default: '.' },
+}
+
+/** The project directory `--cwd` names, from where the command runs. */
+export function projectRoot(args: { cwd: string }): string {
+  return resolve(process.cwd(), args.cwd)
+}
+
+/** An error of the envelope: a stable `code` (a finding's id when a check raised it), what happened, one command that fixes it, and the page that explains it. */
+export interface EnvelopeError {
+  code: string
+  message: string
+  fix: string | null
+  docs: string
+}
+
+/** What a command prints under `--json`, when it fails too: its result as `data`, with what failed and what to run next. */
+export interface Envelope<Data> {
+  /** The JSON Schema of the document, `data` included. */
+  schema: string
+  /** True exactly when the exit code is `0`. */
+  ok: boolean
+  command: string
+  /** The installed package's version. */
+  version: string
+  dryRun: boolean
+  /** The deployment the command acted on; `null` when it touches none. */
+  deployment: { kind: string, id?: string } | null
+  data: Data
+  errors: EnvelopeError[]
+  /** What to run next, in order. */
+  next: string[]
 }

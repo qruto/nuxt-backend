@@ -14,7 +14,7 @@
  */
 import { BACKEND_ENV } from '../../src/env-registry.ts'
 import { planEnvPush } from '../../src/env-push.ts'
-import { FINDINGS } from '../../src/findings/index.ts'
+import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry.ts'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates.ts'
 import { setupHelpers } from './backend.mjs'

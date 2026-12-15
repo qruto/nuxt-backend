@@ -214,7 +214,7 @@ export const ROUTE_AREAS = {
   '/ai/stream': 'ai',
 }
 
-/** The area of a finding's group (src/findings/). */
+/** The area of a finding's group (src/diagnostics/findings/). */
 export const FINDING_GROUP_AREAS = {
   deployment: 'ship',
   auth: 'auth',

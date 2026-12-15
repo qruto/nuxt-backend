@@ -50,7 +50,7 @@ Types: `EmailSequenceStep`, `AnnouncementAudience`, `AnnouncementBroadcastState`
 
 ## CLI
 
-### `npx nuxt-backend inbox`
+### `npx nuxt-backend email inbox`
 
 Print the sign-in codes a dev deployment sent to a sandbox address (default delivered@resend.dev).
 
@@ -75,7 +75,7 @@ Create the email topics, the accounts' segment and the contact properties backen
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|

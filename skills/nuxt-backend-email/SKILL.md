@@ -70,7 +70,7 @@ On a dev deployment in test mode with `EMAIL_API_KEY` set, mail to a test addres
 (`delivered+<label>@resend.dev`) is read back from the provider's own log of sent email, for the
 last hour; the package keeps no copy. To sign in without a mailbox, request a code for
 `delivered+agent@resend.dev`, then read it with
-`npx nuxt-backend inbox delivered+agent@resend.dev --json` (the `code` field), or in the app with
+`npx nuxt-backend email inbox delivered+agent@resend.dev --json` (the `code` field), or in the app with
 `useSandboxInbox(address)`. Dev deployments only: production refuses it.
 
 ## Mail sent to the app
@@ -114,5 +114,5 @@ last hour; the package keeps no copy. To sign in without a mailbox, request a co
 
 ## The API
 
-[references/api.md](references/api.md) lists the composables, the import path, the `inbox` flags, doctor findings and env of this area, each with its doc comment's first
+[references/api.md](references/api.md) lists the composables, the import path, the `email inbox` flags, doctor findings and env of this area, each with its doc comment's first
 sentence.

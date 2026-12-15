@@ -270,6 +270,18 @@ agent files and skills.
 | `InvitationView` | `AcceptInvitationActionsContext` | renamed | the type of `AcceptInvitationActions`'s `invitation` prop |
 | `AdminListView` | `AdminListContext` | renamed | what `<AdminUsers>` and `<AdminWorkspaces>` hand their parts |
 
+## [The CLI prints one envelope, and `doctor` absorbs `status`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-cli-prints-one-envelope-and-doctor-absorbs-status)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `npx nuxt-backend status` | `npx nuxt-backend doctor` | removed | `doctor` prints each capability's state above its findings |
+| `npx nuxt-backend status --json` | `npx nuxt-backend doctor --json` | reshaped | the capabilities are `data.capabilities` of the envelope `doctor --json` prints, and `status` is `data.status`; each capability's `docsUrl` is `docs`, and its `top` finding's `fixHint` and `docsUrl` are `fix` and `docs`; `data.summary` is the findings' summary, not the count of capabilities by state |
+| `npx nuxt-backend inbox` | `npx nuxt-backend email inbox` | renamed |  |
+| `npx nuxt-backend doctor --json` | `npx nuxt-backend doctor --json` | reshaped | the report is the envelope's `data`, which gains `project` (the versions), `status` and `capabilities` beside `findings` and `summary`; each finding gains `fixable`, a failing one is in `errors` too, and `$schema` becomes the envelope's `schema` |
+| `npx nuxt-backend doctor --fix` | `npx nuxt-backend doctor --fix` | reshaped | without a TTY, in CI or under a coding agent `--yes` is implied on the dev deployment, so the provider changes and `email sync` are applied where 0.6 listed and skipped them; `--json` does not imply it, so at a terminal `doctor --fix --json` without `--yes` lists those changes and makes none, as 0.6 did; production still takes them only with `--yes`, and `--only` makes only the repairs of the capabilities it names |
+| `fixHint` | `fix` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability's `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: one command to run, or `null` |
+| `docsUrl` | `docs` | reshaped | on a finding of `doctor --json`, of the MCP server's `doctor` tool and of the DevTools tab's copy, on a capability and its `top` finding (`doctor --json` and the MCP server's `status` tool), and on an entry of the envelope's `errors`: the page that explains it |
+
 ## [The module drops `auth`, and `authRoute` moves into `pages`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-module-drops-auth-and-authroute-moves-into-pages)
 
 | Was | Now | Change | Note |

@@ -1,6 +1,6 @@
 import { installChangedSince, readLastRun } from './analyze/report'
 import { formatSize } from './analyze/sizes'
-import { finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './diagnostics/findings'
 
 // doctor's `bundle-duplicates`: a package the Convex bundle holds more than
 // once, read from the last `nuxt-backend analyze` run. Doctor never runs the

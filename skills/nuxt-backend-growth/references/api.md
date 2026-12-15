@@ -35,7 +35,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 ## Doctor findings
 
-`npx nuxt-backend doctor --json` reports these ids, each with a `docsUrl` that explains it.
+`npx nuxt-backend doctor --json` reports these ids in `data.findings`, each with a `docs` link that explains it.
 
 | Id | Capability | Checks |
 |---|---|---|

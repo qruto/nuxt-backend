@@ -16,7 +16,7 @@
 import { type BackendBrand, BRAND_KEYS, appBrandOf, quoted } from './brand-file'
 import { BACKEND_PATH_KEYS, DEFAULT_BACKEND_PATHS, type BackendPaths } from './convex/core/paths'
 import type { LabelTree } from './convex/labels/format'
-import type { PreflightFinding } from './findings'
+import type { PreflightFinding } from './diagnostics/findings'
 import { generatedFileFinding, generatedFileLocation, syncGeneratedFile } from './generated-file'
 import { appLabelsOf, treeLines } from './labels-file'
 import { backendPathsOf, pathsSourceOf, type PathsSource } from './paths-file'

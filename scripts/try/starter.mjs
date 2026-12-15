@@ -103,7 +103,7 @@ async function main() {
   const dev = join(STARTER_DIR, 'node_modules/.bin/nuxt-backend')
   const command = proxied ? [bin('portless'), NAME, dev, 'dev'] : [dev, 'dev']
   session.start(command[0], command.slice(1), { cwd: STARTER_DIR, env: childEnv(urls) })
-  log(`The starter runs at ${app} on its own local deployment. Sign in with a test address (delivered+you@resend.dev): its code prints in this terminal${keys.EMAIL_API_KEY ? ' and arrives through Resend (read it with `npx nuxt-backend inbox` in the copy)' : ''}.`)
+  log(`The starter runs at ${app} on its own local deployment. Sign in with a test address (delivered+you@resend.dev): its code prints in this terminal${keys.EMAIL_API_KEY ? ' and arrives through Resend (read it with `npx nuxt-backend email inbox` in the copy)' : ''}.`)
   log(keys.BILLING_ACCESS_TOKEN ? `Once it is up, create the catalog in Polar's sandbox: cd ${STARTER_DIR} && npx nuxt-backend billing sync` : `Billing reads missing: add a Polar sandbox token (BILLING_ACCESS_TOKEN) to the root .env.local, or to ${join(STARTER_DIR, '.env.local')}.`)
 }
 

@@ -1,7 +1,7 @@
 import { siteFromCloudUrl } from '../../convex/core/urls'
 import { billingEnvironment } from '../../convex/core/environment'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec } from '../../env-push'
-import { isHttpUrl } from '../../preflight'
+import { isHttpUrl } from '../../diagnostics/preflight'
 import type { Environment } from './provider'
 
 // Where `billing sync` writes: the deployment the Convex CLI acts on, read

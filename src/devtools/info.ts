@@ -6,7 +6,7 @@ import { REPLACED_FILES } from '../layout'
 import { computeDeployment } from '../deployment'
 import { detectCapabilities } from '../capabilities'
 import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
-import { collectPreflightFindings, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../preflight'
+import { collectPreflightFindings, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../diagnostics/preflight'
 import { BACKEND_PAGE_DEFS, pagePathShape, resolveAuthPath, type BackendPageKey, type ModulePagesOptions } from '../pages'
 import type {
   DevtoolsDeploymentEnv,

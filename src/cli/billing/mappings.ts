@@ -1,7 +1,7 @@
 import { runConvex } from '../../convex-cli'
 import { isProviderNotFound } from '../../convex/billing/context'
 import { deploymentFlags } from '../../env-push'
-import { finding, type PreflightFinding } from '../../findings'
+import { finding, type PreflightFinding } from '../../diagnostics/findings'
 import { customersGet, type PolarClient } from './polar-api'
 
 // Whether the deployment's billing data is the organization's that

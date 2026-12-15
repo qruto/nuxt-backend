@@ -6,7 +6,7 @@ import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
 import { runConvex } from '#hub/convex-cli'
 
-// `nuxt-backend inbox`: a coding agent's way to read a sign-in code on a dev
+// `nuxt-backend email inbox`: a coding agent's way to read a sign-in code on a dev
 // deployment. It reads the dev inbox (the provider's log of sent email, read by
 // the component's action) through the Convex CLI,
 // and refuses every deployment that is not a dev one, and every address that
@@ -51,7 +51,7 @@ afterEach(() => {
 })
 
 async function run(args: string[]) {
-  await runCommand(main, { rawArgs: ['inbox', ...args, '--cwd', rootDir] })
+  await runCommand(main, { rawArgs: ['email', 'inbox', ...args, '--cwd', rootDir] })
 }
 
 describe('reading the inbox', () => {

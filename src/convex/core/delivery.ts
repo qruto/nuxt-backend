@@ -28,7 +28,7 @@ export function isSandboxAddress(email: string): boolean {
   return SANDBOX_ADDRESS.test(email.trim().toLowerCase())
 }
 
-/** The provider's sandbox inbox: the test address the dev inbox reads (`npx nuxt-backend inbox`). */
+/** The provider's sandbox inbox: the test address the dev inbox reads (`npx nuxt-backend email inbox`). */
 export const SANDBOX_INBOX = 'delivered@resend.dev'
 
 /**

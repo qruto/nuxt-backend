@@ -27,7 +27,7 @@ one key of `defineBackend` in `backend/backend.ts`.
 - The CLI never prompts: every input is a flag, `--json` prints one JSON document, and `--help`
   ends with what a command may change. To sign in on a dev deployment without a mailbox, request a
   code for `delivered+agent@resend.dev` and read it with
-  `npx nuxt-backend inbox delivered+agent@resend.dev --json`.
+  `npx nuxt-backend email inbox delivered+agent@resend.dev --json`.
 - The deployment's env: `AUTH_SECRET` and `SITE_URL` are required; `EMAIL_*` and the names of
   the domains `backend.ts` turns on are optional. `CONVEX_DEPLOYMENT` belongs to the Convex CLI:
   read it, never rename it.

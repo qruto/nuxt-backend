@@ -557,18 +557,18 @@ describe('doctor', () => {
     await run(['doctor', '--json'])
 
     const output = vi.mocked(console.log).mock.calls.flat().join('\n')
-    const report = JSON.parse(output) as { findings: Array<{ id: string, status: string }> }
-    const codegen = report.findings.find(finding => finding.id === 'convex-codegen')
+    const report = JSON.parse(output) as { data: { findings: Array<{ id: string, status: string }> } }
+    const codegen = report.data.findings.find(finding => finding.id === 'convex-codegen')
     expect(codegen?.status).toBe('warn')
-    expect(report.findings.some(finding => finding.id === 'auth-secret')).toBe(true)
+    expect(report.data.findings.some(finding => finding.id === 'auth-secret')).toBe(true)
   })
 
   it('names its schema and gives each finding a capability and a docs link', async () => {
     await run(['doctor', '--json'])
 
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { $schema: string, findings: Array<{ id: string, capability: string, docsUrl: string }> }
-    expect(report.$schema).toBe('https://nuxt-backend.dev/schemas/doctor.json')
-    expect(report.findings.find(finding => finding.id === 'auth-secret')).toMatchObject({ capability: 'auth', docsUrl: 'https://nuxt-backend.dev/d/auth-secret' })
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { schema: string, data: { findings: Array<{ id: string, capability: string, docs: string }> } }
+    expect(report.schema).toBe('https://nuxt-backend.dev/schemas/doctor.json')
+    expect(report.data.findings.find(finding => finding.id === 'auth-secret')).toMatchObject({ capability: 'auth', docs: 'https://nuxt-backend.dev/d/auth-secret' })
   })
 
   it('checks only the capabilities --only names', async () => {
@@ -578,11 +578,11 @@ describe('doctor', () => {
 
     await run(['doctor', '--json', '--only', 'email,auth'])
 
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, capability: string }> }
-    expect(new Set(report.findings.map(finding => finding.capability))).toEqual(new Set(['email', 'auth']))
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, capability: string }> } }
+    expect(new Set(report.data.findings.map(finding => finding.capability))).toEqual(new Set(['email', 'auth']))
     // The billing route was never probed, and codegen never checked.
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['https://demo.convex.site/email/events'])
-    expect(report.findings.some(finding => finding.id === 'convex-codegen')).toBe(false)
+    expect(report.data.findings.some(finding => finding.id === 'convex-codegen')).toBe(false)
     vi.unstubAllGlobals()
   })
 
@@ -600,8 +600,8 @@ describe('doctor', () => {
 
     await run(['doctor', '--json'])
 
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, status: string, fixHint: string }> }
-    expect(report.findings.find(finding => finding.id === 'dev-script')).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('doctor --fix') })
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, status: string, fix: string }> } }
+    expect(report.data.findings.find(finding => finding.id === 'dev-script')).toMatchObject({ status: 'warn', fix: expect.stringContaining('doctor --fix') })
   })
 
   it('reads env from .env.local (weak secret fails, exit code 1)', async () => {
@@ -610,8 +610,11 @@ describe('doctor', () => {
     await run(['doctor', '--json'])
 
     const output = vi.mocked(console.log).mock.calls.flat().join('\n')
-    const report = JSON.parse(output) as { findings: Array<{ id: string, status: string }> }
-    expect(report.findings.find(finding => finding.id === 'auth-secret')?.status).toBe('fail')
+    const report = JSON.parse(output) as { ok: boolean, command: string, errors: Array<{ code: string, docs: string }>, data: { findings: Array<{ id: string, status: string }> } }
+    expect(report.data.findings.find(finding => finding.id === 'auth-secret')?.status).toBe('fail')
+    // The envelope: a failing finding is an error too, and ok is false exactly when the exit code is not 0.
+    expect(report).toMatchObject({ ok: false, command: 'doctor' })
+    expect(report.errors).toContainEqual(expect.objectContaining({ code: 'auth-secret', docs: 'https://nuxt-backend.dev/d/auth-secret' }))
     expect(process.exitCode).toBe(1)
   })
 
@@ -633,11 +636,11 @@ describe('doctor', () => {
     }
 
     const output = vi.mocked(console.log).mock.calls.flat().join('\n')
-    const report = JSON.parse(output) as { findings: Array<{ id: string, status: string }> }
+    const report = JSON.parse(output) as { data: { findings: Array<{ id: string, status: string }> } }
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(report.findings.find(finding => finding.id === 'billing-webhook-route')?.status).toBe('pass')
-    expect(report.findings.find(finding => finding.id === 'email-webhook-route')?.status).toBe('fail')
-    expect(report.findings.find(finding => finding.id === 'ai-stream-route')?.status).toBe('fail')
+    expect(report.data.findings.find(finding => finding.id === 'billing-webhook-route')?.status).toBe('pass')
+    expect(report.data.findings.find(finding => finding.id === 'email-webhook-route')?.status).toBe('fail')
+    expect(report.data.findings.find(finding => finding.id === 'ai-stream-route')?.status).toBe('fail')
     expect(process.exitCode).toBe(1)
   })
 
@@ -653,10 +656,10 @@ describe('doctor', () => {
       vi.mocked(console.log).mockClear()
       process.exitCode = undefined
       await run(args)
-      const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, status: string }> }
+      const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, status: string }> } }
       return {
-        billing: report.findings.find(finding => finding.id === 'billing-webhook-route')?.status,
-        email: report.findings.find(finding => finding.id === 'email-webhook-route')?.status,
+        billing: report.data.findings.find(finding => finding.id === 'billing-webhook-route')?.status,
+        email: report.data.findings.find(finding => finding.id === 'email-webhook-route')?.status,
         exitCode: process.exitCode,
       }
     }
@@ -722,8 +725,8 @@ describe('doctor --fix', () => {
 
     await run(['doctor', '--fix', '--json'])
 
-    const report = JSON.parse(logged()) as { findings: Array<{ id: string }> }
-    expect(report.findings.length).toBeGreaterThan(0)
+    const report = JSON.parse(logged()) as { data: { findings: Array<{ id: string }> } }
+    expect(report.data.findings.length).toBeGreaterThan(0)
     expect(error.mock.calls.flat().join('\n')).toContain('Created backend/http.ts')
     expect(existsSync(join(rootDir, 'backend/http.ts'))).toBe(true)
   })
@@ -740,7 +743,7 @@ describe('doctor — billing catalog', () => {
   async function doctorFindings(): Promise<Array<{ id: string, status: string, message: string }>> {
     await run(['doctor', '--json'])
     const output = vi.mocked(console.log).mock.calls.flat().join('\n')
-    return (JSON.parse(output) as { findings: Array<{ id: string, status: string, message: string }> }).findings
+    return (JSON.parse(output) as { data: { findings: Array<{ id: string, status: string, message: string }> } }).data.findings
   }
 
   /** Every finding id the catalog cross-checks can produce. */

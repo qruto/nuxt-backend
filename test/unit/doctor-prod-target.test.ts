@@ -60,7 +60,7 @@ afterEach(() => {
 
 async function doctor(args: string[]) {
   await runCommand(main, { rawArgs: ['doctor', '--json', ...args, '--cwd', rootDir] })
-  return JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { findings: Array<{ id: string, capability: string, status: string, fixHint: string }> }
+  return JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { findings: Array<{ id: string, capability: string, status: string, fix: string }> } }
 }
 
 describe('--prod with a non-production deploy key', () => {
@@ -155,8 +155,8 @@ describe('doctor --prod target', () => {
 
   it('treats production as non-dev: no BACKEND_ENVIRONMENT there fails, and a variable 0.2.0 removed is named', async () => {
     const report = await doctor(['--prod'])
-    expect(report.findings.find(finding => finding.id === 'deployment-backend-environment')?.status).toBe('fail')
-    expect(report.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', message: expect.stringContaining('AUTH_TRUST_LOCAL_ORIGINS'), fixHint: 'npx convex env remove --prod AUTH_TRUST_LOCAL_ORIGINS' })
+    expect(report.data.findings.find(finding => finding.id === 'deployment-backend-environment')?.status).toBe('fail')
+    expect(report.data.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', message: expect.stringContaining('AUTH_TRUST_LOCAL_ORIGINS'), fix: 'npx convex env remove --prod AUTH_TRUST_LOCAL_ORIGINS' })
   })
 
   it('without --prod checks the deployment .env.local names', async () => {
@@ -167,8 +167,8 @@ describe('doctor --prod target', () => {
     expect(probed.length).toBeGreaterThan(0)
     expect(probed.every(url => url.startsWith('https://happy-otter-123.convex.site/'))).toBe(true)
     // A dev deployment without its kind warns (env push derives it), and a removed variable is named there too.
-    expect(report.findings.find(finding => finding.id === 'deployment-backend-environment')).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('npx nuxt-backend env push') })
-    expect(report.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', fixHint: 'npx convex env remove AUTH_TRUST_LOCAL_ORIGINS' })
+    expect(report.data.findings.find(finding => finding.id === 'deployment-backend-environment')).toMatchObject({ status: 'warn', fix: expect.stringContaining('npx nuxt-backend env push') })
+    expect(report.data.findings.find(finding => finding.id === 'deployment-removed-env')).toMatchObject({ status: 'warn', fix: 'npx convex env remove AUTH_TRUST_LOCAL_ORIGINS' })
   })
 
   // `billing sync` makes the endpoint and stores its secret on the deployment,
@@ -180,12 +180,12 @@ describe('doctor --prod target', () => {
   ])('points the billing webhook secret at billing sync, never at .env.local (%s)', async (_label, args, command) => {
     const report = await doctor(args)
     for (const id of ['billing-webhook-secret', 'deployment-billing-webhook-secret', 'billing-webhook-route']) {
-      const hint = report.findings.find(finding => finding.id === id)?.fixHint ?? ''
+      const hint = report.data.findings.find(finding => finding.id === id)?.fix ?? ''
       expect(hint, id).toContain(id === 'billing-webhook-secret' ? '`npx nuxt-backend billing sync`' : command)
       expect(hint, id).not.toContain('.env.local')
     }
     // The email webhook's secret is still the app's to push.
-    expect(report.findings.find(finding => finding.id === 'email-webhook-route')?.fixHint).toContain('EMAIL_WEBHOOK_SECRET to .env.local')
+    expect(report.data.findings.find(finding => finding.id === 'email-webhook-route')?.fix).toContain('EMAIL_WEBHOOK_SECRET to .env.local')
   })
 })
 
@@ -201,7 +201,7 @@ describe('the page paths', () => {
   ])('a deployment linking invitations to %s: %s', async (acceptInvitation, status) => {
     deployed.authConfig = paths(acceptInvitation)
     const report = await doctor([])
-    const reported = report.findings.find(finding => finding.id === 'page-paths')
+    const reported = report.data.findings.find(finding => finding.id === 'page-paths')
     expect(reported?.status).toBe(status)
     if (status === 'fail') expect((reported as { message?: string } | undefined)?.message).toContain('acceptInvitation is /join there and /accept-invitation in backend.pages.acceptInvitation, so invitees land on a 404')
   })
@@ -212,7 +212,7 @@ describe('the page paths', () => {
     deployed.authConfig = paths('/join')
     const report = await doctor(['--only', 'auth'])
 
-    expect(report.findings.filter(finding => finding.id === 'page-paths').map(finding => [finding.id, finding.status, finding.capability])).toEqual([['page-paths', 'fail', 'auth']])
+    expect(report.data.findings.filter(finding => finding.id === 'page-paths').map(finding => [finding.id, finding.status, finding.capability])).toEqual([['page-paths', 'fail', 'auth']])
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toContainEqual(['run', 'backend:authConfig'])
   })
 
@@ -222,7 +222,7 @@ describe('the page paths', () => {
 
     // Billing's own read of the deployment, the meter mirror's lag, is the only run.
     expect(vi.mocked(runConvex).mock.calls.some(([, args]) => args[0] === 'run' && !args.includes('records:mirrorDrift'))).toBe(false)
-    expect(report.findings.some(finding => finding.id === 'page-paths')).toBe(false)
+    expect(report.data.findings.some(finding => finding.id === 'page-paths')).toBe(false)
   })
 })
 
@@ -230,13 +230,13 @@ describe('the preview env defaults', () => {
   // `convex deploy` creates a preview and pushes to it in one run: unless the
   // project's preview defaults hold the required pair (or the build sets it),
   // that first push fails.
-  const envDefaults = (report: Awaited<ReturnType<typeof doctor>>) => report.findings.find(finding => finding.id === 'env-defaults')
+  const envDefaults = (report: Awaited<ReturnType<typeof doctor>>) => report.data.findings.find(finding => finding.id === 'env-defaults')
 
   it('warns when new previews would start without the required pair, and says how to set it', async () => {
     deployed.previewDefaults = 'EMAIL_TEST_MODE\n'
     const reported = envDefaults(await doctor([]))
 
-    expect(reported).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('env push --defaults preview --site-url') })
+    expect(reported).toMatchObject({ status: 'warn', fix: expect.stringContaining('env push --defaults preview --site-url') })
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toContainEqual(['env', 'default', 'list', '--names-only', '--type', 'preview'])
   })
 

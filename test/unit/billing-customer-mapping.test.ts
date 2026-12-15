@@ -33,8 +33,8 @@ vi.mock('../../src/cli/billing/polar-api', async importOriginal => ({
 }))
 
 const { checkMappedCustomers, customerMappingFindings, MAPPED_CUSTOMERS_QUERY, readMappedCustomers } = await import('../../src/cli/billing/mappings')
-const { runDoctorChecks } = await import('../../src/doctor')
-const { applyProductionPosture } = await import('../../src/findings')
+const { runDoctorChecks } = await import('../../src/diagnostics/engine')
+const { applyProductionPosture } = await import('../../src/diagnostics/findings')
 
 const client = {} as never
 let rootDir: string

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { PANEL_TABS } from '../../devtools-client-app/app/nav'
 import { DEVTOOLS_PANELS } from '../../src/devtools/rpc-types'
 import { BACKEND_ENV } from '../../src/env-registry'
-import { finding, FINDING_GROUPS, FINDINGS, type FindingId } from '../../src/findings'
-import type { FindingEntries, FindingGroup, PreflightFinding } from '../../src/findings/types'
+import { finding, FINDING_GROUPS, FINDINGS, type FindingId } from '../../src/diagnostics/findings'
+import type { FindingEntries, FindingGroup, PreflightFinding } from '../../src/diagnostics/findings/types'
 import { detectCapabilities, capabilityHealth, capabilityOfEnv, capabilityOfGroup, CAPABILITY_NAMES, CAPABILITY_STATE_MEANING, CAPABILITY_STATES, CAPABILITIES, capabilityStatus, capabilitySummary, type CapabilityContext, type CapabilityName, type CapabilityStatus } from '../../src/capabilities'
 import { aheadOfCode, contentFile, read } from '../docs/helpers'
 import { playgroundRoutes } from '../helpers/playground-routes'
@@ -16,10 +16,10 @@ import { playgroundRoutes } from '../helpers/playground-routes'
 
 const root = process.cwd()
 
-/** Each finding group's entries, read from its own file of src/findings/. */
-const groupFiles = await Promise.all(readdirSync(join(root, 'src/findings'))
+/** Each finding group's entries, read from its own file of src/diagnostics/findings/. */
+const groupFiles = await Promise.all(readdirSync(join(root, 'src/diagnostics/findings'))
   .filter(file => !['index.ts', 'types.ts'].includes(file))
-  .map(async file => [file.replace(/\.ts$/, ''), Object.values(await import(`../../src/findings/${file}`) as Record<string, FindingEntries>)[0]!] as const))
+  .map(async file => [file.replace(/\.ts$/, ''), Object.values(await import(`../../src/diagnostics/findings/${file}`) as Record<string, FindingEntries>)[0]!] as const))
 
 /** Every name of a list, and how many capabilities claim it. */
 function claims(list: (name: CapabilityName) => readonly string[]): Map<string, CapabilityName[]> {

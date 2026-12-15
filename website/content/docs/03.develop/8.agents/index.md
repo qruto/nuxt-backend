@@ -57,7 +57,7 @@ An app's skills should describe the version it runs, not the newest one:
 ## Let the agent check its work
 
 - **`npx nuxt-backend doctor --json`** prints every finding with its fix, as one JSON document ([its schema](/schemas/doctor.json)). Each finding's short link, `/d/<id>`, opens its entry on [Diagnostics](/docs/reference/cli/diagnostics).
-- **Sign in without a mailbox.** On a dev deployment, an agent requests a code for `delivered+agent@resend.dev` and reads it with `npx nuxt-backend inbox delivered+agent@resend.dev --json` ([Read test mail in the dev inbox](/docs/develop/dev-inbox)).
+- **Sign in without a mailbox.** On a dev deployment, an agent requests a code for `delivered+agent@resend.dev` and reads it with `npx nuxt-backend email inbox delivered+agent@resend.dev --json` ([Read test mail in the dev inbox](/docs/develop/dev-inbox)).
 - **Run the tests.** The function and page tests need no deployment, so an agent runs them after every change ([Test your app](/docs/develop/testing)).
 - **Read the deployment, not a guess.** The [developer MCP server](/docs/develop/agents/developer-mcp) `init` adds to `.mcp.json` answers `doctor`, each capability's state and the env names, reads the tables, functions and logs through Convex's own tools, and reads your billing, email and hosting accounts.
 - **Read the docs as Markdown**: [`/llms.txt`](/llms.txt), a twin of every page, or the [docs MCP](/docs/develop/agents/docs-mcp).

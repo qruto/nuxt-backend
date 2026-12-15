@@ -39,11 +39,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { main } from '../src/cli/main.ts'
-import { COMMAND_CONTRACTS } from '../src/cli/contract.ts'
+import { COMMAND_CONTRACTS, loadCommandTree } from '../src/cli/contract.ts'
 import { REQUIRED_FUNCTION_EXPORTS } from '../src/contract.ts'
 import { BACKEND_ERRORS } from '../src/convex/core/errors.ts'
 import { BACKEND_ENV } from '../src/env-registry.ts'
-import { FINDINGS } from '../src/findings/index.ts'
+import { FINDINGS } from '../src/diagnostics/findings/index.ts'
 import { CAPABILITY_NAMES, capabilityOfEnv, CAPABILITIES } from '../src/capabilities/index.ts'
 import { ARCHIVED_UPGRADE_PAGE, headingAnchor, PREVIEW_UPGRADE_PAGE, RENAMES, sectionUrl } from '../src/guidance/renames/index.ts'
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../src/guidance/skills.ts'
@@ -115,8 +115,11 @@ const summary = doc => firstSentence(oneLine(doc))
 
 // ── The registries ───────────────────────────────────────────────────────────
 
+/** The CLI with every subcommand loaded, so each one has registered its contract. */
+const CLI = await loadCommandTree(main)
+
 /** Every command of the CLI by its path (`env push`), with its flags. */
-function cliCommands(command = main, path = []) {
+function cliCommands(command = CLI, path = []) {
   const subCommands = command.subCommands ?? {}
   if (Object.keys(subCommands).length === 0) {
     const description = (command.meta?.description ?? '').replace(/\s*\[[^\]]*\]$/, '')
@@ -543,7 +546,7 @@ ${table(['Capability', 'Gives the app', 'Env'], data.capabilities.map(capability
 
 ## Doctor findings
 
-\`npx nuxt-backend doctor --json\` reports these ids, each with a \`docsUrl\` that explains it.
+\`npx nuxt-backend doctor --json\` reports these ids in \`data.findings\`, each with a \`docs\` link that explains it.
 
 ${findingsTable(data.findings)}
 
@@ -562,7 +565,7 @@ ${contractList(Object.entries(data.functions))}
 
 /**
  * The skill a doctor finding belongs to: the one whose `findings` names its
- * id, else the one that names its group (a file of src/findings/).
+ * id, else the one that names its group (a file of src/diagnostics/findings/).
  */
 export function findingSkill(item) {
   return AGENT_SKILLS.find(skill => skill.findings?.includes(item.id)) ?? AGENT_SKILLS.find(skill => skill.findings?.includes(item.group))
@@ -605,7 +608,7 @@ function skillApiReference(skill, data) {
     owned.server.length > 0 && `## Server\n\nNitro auto-imports, in server code: ${owned.server.map(code).join(', ')}.`,
     owned.entries.length > 0 && `## Import paths\n\n${owned.entries.map(entrySection).join('\n\n')}`,
     owned.commands.length > 0 && `## CLI\n\n${owned.commands.map(commandSection).join('\n\n')}`,
-    owned.findings.length > 0 && `## Doctor findings\n\n\`npx nuxt-backend doctor --json\` reports these ids, each with a \`docsUrl\` that explains it.\n\n${findingsTable(owned.findings)}`,
+    owned.findings.length > 0 && `## Doctor findings\n\n\`npx nuxt-backend doctor --json\` reports these ids in \`data.findings\`, each with a \`docs\` link that explains it.\n\n${findingsTable(owned.findings)}`,
     owned.env.length > 0 && `## Environment\n\n${envTable(owned.env)}`,
     owned.functions.length > 0 && `## The scaffold's function contract\n\nThe composables call these functions by name; keep them exported from the scaffolded files.\n\n${contractList(owned.functions)}`,
   ].filter(Boolean)

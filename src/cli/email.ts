@@ -26,7 +26,7 @@ import type { EmailSyncReport } from '../convex/email/sync'
 import type { InboundSyncReport } from '../convex/email/inbound/index'
 import { deployKeyType, deploymentFlags, executeEnvPush } from '../env-push'
 import { readEnvFiles } from '../deployment'
-import { finding, type PreflightFinding } from '../findings'
+import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { finish, progress, withContract } from './contract'
 import { BACKEND_MODULE, keepTheStar } from '../backend-file'
 
@@ -320,5 +320,5 @@ export const emailSync = withContract('email sync', {
 
 export const email = defineCommand({
   meta: { name: 'email', description: 'Email helpers' },
-  subCommands: { sync: emailSync },
+  subCommands: { sync: emailSync, inbox: () => import('./inbox').then(module => module.inbox) },
 })

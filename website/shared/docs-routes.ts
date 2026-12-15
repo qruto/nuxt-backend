@@ -874,9 +874,9 @@ export const GENERATED_SECTIONS: readonly string[] = [
 /** Where the `doctor` findings are documented, one anchor per id. */
 const DIAGNOSTICS_PAGE = '/docs/reference/cli/diagnostics'
 
-// generated:finding-ids (pnpm docs:lookups, from src/findings/index.ts)
+// generated:finding-ids (pnpm docs:lookups, from src/diagnostics/findings/index.ts)
 /**
- * The ids of the findings registry (src/findings/), in report order,
+ * The ids of the findings registry (src/diagnostics/findings/), in report order,
  * written here by `pnpm docs:lookups` because this file imports nothing.
  */
 export const FINDING_IDS = [

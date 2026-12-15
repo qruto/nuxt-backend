@@ -7,7 +7,7 @@ import { backendLayoutFindings, meterMirrorFindings, overrideFindings, sweepHand
 import { type BackendFile, readBackendFile, setsOption } from '../../src/backend-file'
 import { repairProjectFiles } from '../../src/cli/repair'
 import { runConvex } from '#hub/convex-cli'
-import { applyProductionPosture, type PreflightFinding } from '../../src/findings'
+import { applyProductionPosture, type PreflightFinding } from '../../src/diagnostics/findings'
 import { managedFilesFinding, managedHash, managedState, stamped, syncManagedFiles } from '../../src/managed-files'
 import { keepManagedFiles } from '../../src/scaffold'
 import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES } from '../../src/templates'

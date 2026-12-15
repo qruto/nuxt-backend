@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDevtoolsRpc, DEPLOYMENT_ENV_TTL_MS } from '../../src/devtools/rpc'
 import type { AnalyzeReport } from '../../src/analyze/types'
 import type { DevtoolsBackendHealth, DevtoolsServerInfo } from '../../src/devtools/rpc-types'
-import { finding } from '../../src/findings'
+import { finding } from '../../src/diagnostics/findings'
 import { BACKEND_FILE_TEMPLATES } from '../../src/templates'
 import { readBackendHealth } from '../../src/devtools/health'
 import { readEmailPreviews, sendEmailPreview } from '../../src/devtools/email-previews'
@@ -158,8 +158,8 @@ describe('runDoctor', () => {
     const first = rpc.functions.runDoctor()
     const second = rpc.functions.runDoctor()
     finish([])
-    // The report is what `doctor --json` prints, for the panel's copy button.
-    expect(await first).toEqual({ ranAt: 1_000, findings: [], report: JSON.stringify({ $schema: 'https://nuxt-backend.dev/schemas/doctor.json', findings: [], summary: 'no checks ran' }, null, 2) })
+    // The report is `doctor --json`'s findings and summary, for the panel's copy button.
+    expect(await first).toEqual({ ranAt: 1_000, findings: [], report: JSON.stringify({ findings: [], summary: 'no checks ran' }, null, 2) })
     expect(await second).toBe(await first)
     expect(checks).toHaveBeenCalledOnce()
 

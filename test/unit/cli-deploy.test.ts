@@ -12,7 +12,7 @@ import type { DeploymentMigrations } from '../../src/cli/upgrade/data'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
 import { ALL_EMAIL_EVENTS } from 'nuxt-backend/email'
 import type { BackendEnvironment } from '../../src/convex/core/environment'
-import { finding } from '../../src/findings'
+import { finding } from '../../src/diagnostics/findings'
 
 // `nuxt-backend deploy` against stand-ins for Convex, Vercel and the two
 // providers: what each step writes, what a second run leaves alone, and that

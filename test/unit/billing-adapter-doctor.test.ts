@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { adapterBillingFindings, adapterIdFindings, adapterProductKeys, adapterProviderOf, polarIdFindings } from '../../src/cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../src/cli/billing/launch'
-import { billingCatalogFindings, runDoctorChecks } from '../../src/doctor'
+import { runDoctorChecks } from '../../src/diagnostics/engine'
+import { billingCatalogFindings } from '../../src/diagnostics/checks/billing'
 import type { BillingCatalog } from '#hub/catalog'
 
 // Doctor on Stripe, Dodo and Creem: the catalog against billing.generated.ts,

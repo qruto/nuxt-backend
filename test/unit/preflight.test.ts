@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { backendEnv } from 'nuxt-backend/app'
-import { collectPreflightFindings, formatPreflightSummary, needsSetup, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../../src/preflight'
+import { collectPreflightFindings, formatPreflightSummary, needsSetup, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV, type PreflightFinding } from '../../src/diagnostics/preflight'
 
 function byId(findings: PreflightFinding[], id: string): PreflightFinding {
   const finding = findings.find(f => f.id === id)

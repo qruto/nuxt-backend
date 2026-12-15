@@ -3,9 +3,10 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { BACKEND_ENV, CONTRACT_ENV_NAMES } from '../../src/env-registry'
-import { applyProductionPosture, deploymentEnvId, DOCTOR_SCHEMA_URL, finding, FINDINGS, type FindingId } from '../../src/findings'
+import { applyProductionPosture, deploymentEnvId, DOCTOR_SCHEMA_URL, finding, FINDINGS, type FindingId } from '../../src/diagnostics/findings'
 import { CAPABILITY_NAMES } from '../../src/capabilities'
-import { doctorReport } from '../../src/preflight'
+import { doctorEnvelope } from '../../src/diagnostics/engine'
+import { schemaErrors } from '../helpers/json-schema'
 
 // The findings registry against everything that names a finding: the checks
 // that emit them, the env registry, the production posture, the docs pages,
@@ -25,7 +26,7 @@ function walk(dir: string): string[] {
 }
 
 /** The checks' sources: everything that can emit a finding, the registry itself left out. */
-const checks = walk('src').filter(path => !path.startsWith('src/findings/') && path !== 'src/env-registry.ts').map(read).join('\n')
+const checks = walk('src').filter(path => !path.startsWith('src/diagnostics/findings/') && path !== 'src/env-registry.ts').map(read).join('\n')
 
 /** The backticked names between two markers of a page. */
 function namesBetween(text: string, from: string, to: string): Set<string> {
@@ -115,7 +116,7 @@ describe('the JSON Schema', () => {
     $id: string
     required: string[]
     properties: Record<string, unknown>
-    $defs: { finding: { required: string[], properties: { capability: { enum: string[] }, status: { enum: string[] }, id: { pattern: string } } } }
+    $defs: Record<'data' | 'capability' | 'error', { required: string[], properties: Record<string, unknown> }> & { finding: { required: string[], properties: { capability: { enum: string[] }, status: { enum: string[] }, id: { pattern: string } } } }
   }
   const item = schema.$defs.finding
 
@@ -123,12 +124,45 @@ describe('the JSON Schema', () => {
     expect(schema.$id).toBe(DOCTOR_SCHEMA_URL)
   })
 
-  it('describes a report exactly', () => {
-    const report = doctorReport([finding('auth-secret', 'pass', 'Set.')])
+  it('describes an envelope exactly', () => {
+    const failing = finding('auth-secret', 'fail', 'Too short.', 'Set it again.')
+    const capability = { name: 'auth' as const, title: 'Auth', state: 'failing' as const, reason: 'a check fails', providers: [], missingEnv: [], findings: { pass: 0, warn: 0, fail: 1 }, top: failing, docsUrl: 'https://nuxt-backend.dev/docs', devtools: 'overview' as const }
+    const report = doctorEnvelope({
+      findings: [failing],
+      report: { deployment: { kind: 'cloud-dev' }, status: 'failing', capabilities: [capability], summary: '0 live' },
+      project: { package: '^0.7.0', installed: '0.7.0', backend: null },
+    }, { prod: false, dryRun: false, repairs: [] })
     expect(Object.keys(report).sort()).toEqual(Object.keys(schema.properties).sort())
     expect([...schema.required].sort()).toEqual(Object.keys(report).sort())
-    expect(Object.keys(report.findings[0]!).sort()).toEqual([...item.required].sort())
+    expect(Object.keys(report.data).sort()).toEqual(Object.keys(schema.$defs.data.properties).sort())
+    expect(Object.keys(report.data.capabilities[0]!).sort()).toEqual([...schema.$defs.capability.required].sort())
+    expect(Object.keys(report.errors[0]!).sort()).toEqual([...schema.$defs.error.required].sort())
+    expect(Object.keys(report.data.findings[0]!).sort()).toEqual([...item.required].sort())
     expect(Object.keys(item.properties).sort()).toEqual([...item.required].sort())
+    expect(report).toMatchObject({ ok: false, command: 'doctor', errors: [{ code: 'auth-secret', fix: 'Set it again.', docs: 'https://nuxt-backend.dev/d/auth-secret' }] })
+  })
+
+  it('admits a run with no deployment configured, and a failed repair', () => {
+    const pending = finding('convex-codegen', 'warn', 'No codegen yet.', 'Run: npx convex dev')
+    const report = doctorEnvelope({
+      findings: [pending],
+      report: { deployment: { kind: 'none' }, status: 'degraded', capabilities: [], summary: '0 live' },
+      project: { package: '^0.7.0', installed: '0.7.0', backend: null },
+    }, { prod: false, dryRun: false, repairs: ['project files', 'email sync'], failedRepairs: ['email sync'] })
+    expect(schemaErrors(schema as unknown as Record<string, unknown>, JSON.parse(JSON.stringify(report)))).toEqual([])
+    expect(report).toMatchObject({ ok: false, deployment: { kind: 'none' }, errors: [{ code: 'repair-failed' }] })
+  })
+
+  it('names --fix next only for a finding it repairs, and the push for the function contract', () => {
+    const envelope = (...findings: ReturnType<typeof finding>[]) => doctorEnvelope({
+      findings,
+      report: { deployment: { kind: 'cloud-dev' }, status: 'failing', capabilities: [], summary: '' },
+      project: { package: '^0.7.0', installed: '0.7.0', backend: null },
+    }, { prod: false, dryRun: false })
+    const contract = finding('function-contract', 'fail', 'Deployed functions missing: backend:getPricing.')
+    expect(envelope(contract).next).toEqual(['npx nuxt-backend dev'])
+    expect(envelope(contract, finding('auth-secret', 'fail', 'Too short.')).next).toEqual(['npx nuxt-backend doctor --fix', 'npx nuxt-backend dev'])
+    expect(envelope(finding('convex-codegen', 'fail', 'No codegen.')).next).toEqual([])
   })
 
   it('names the capabilities and statuses the code has, and admits every id', () => {
@@ -141,7 +175,7 @@ describe('the JSON Schema', () => {
 describe('the sources', () => {
   it('build no finding by hand: every one goes through finding()', () => {
     // A literal `{ id: …, title: … }` would skip the registry's capability and docs link.
-    const literal = walk('src').filter(path => !path.startsWith('src/findings/')).filter(path => /\{\s*id: '[a-z-]+',\s*title:/.test(read(path)))
+    const literal = walk('src').filter(path => !path.startsWith('src/diagnostics/findings/')).filter(path => /\{\s*id: '[a-z-]+',\s*title:/.test(read(path)))
     expect(literal.map(path => relative(root, join(root, path)).split(sep).join('/'))).toEqual([])
   })
 })

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runDoctorChecks } from '../../src/doctor'
+import { runDoctorChecks } from '../../src/diagnostics/engine'
 import { devInboxFinding } from '../../src/cli/posture'
 import { aiFeatures, mountsComponent } from '../../src/named-models'
 

@@ -6,7 +6,7 @@ import { COMMAND_CONTRACTS } from '../../src/cli/contract'
 import { BACKEND_ERRORS, type BackendErrorCode } from '#hub/errors'
 import { LABELS } from '#hub/labels'
 import { BACKEND_ENV, REQUIRED_DEPLOYMENT_ENV } from '../../src/env-registry'
-import { deploymentEnvId, FINDINGS, type FindingId } from '../../src/findings'
+import { deploymentEnvId, FINDINGS, type FindingId } from '../../src/diagnostics/findings'
 import WHAT_YOU_GET from '../../website/shared/what-you-get.json'
 import { DOCS_SHORT_LINKS, ERROR_CODES, FINDING_IDS, GENERATED_SECTIONS, REFERENCE_ROUTE } from '../../website/shared/docs-routes'
 import { API_WEIGHT, LOOKUP_WEIGHT, rankByWeight, searchWeight } from '../../website/shared/search-ranking'
@@ -119,10 +119,10 @@ describe('the hand-kept maps beside the generated rows', () => {
   })
 
   it('says a finding fails exactly where a check can fail it', () => {
-    const doctor = read('src/doctor.ts')
-    // The checks live in doctor and the preflight, and the convex-config, bot protection and
+    const doctor = walk('src/diagnostics/checks', ['.ts']).map(file => read(file.slice(file.indexOf('src/diagnostics/')))).join('\n')
+    // The checks live in the engine's checks and the preflight, and the convex-config, bot protection and
     // production posture checks, the live probes and the catalog's production ids in files of their own.
-    const sources = [doctor, ...['src/preflight.ts', 'src/api-doctor.ts', 'src/convex-config.ts', 'src/cli/protection.ts', 'src/cli/posture.ts', 'src/cli/probes.ts', 'src/cli/billing/doctor.ts', 'src/cli/billing/adapter-doctor.ts'].map(read)].join('\n')
+    const sources = [doctor, ...['src/diagnostics/preflight.ts', 'src/api-doctor.ts', 'src/convex-config.ts', 'src/cli/protection.ts', 'src/cli/posture.ts', 'src/cli/probes.ts', 'src/cli/billing/doctor.ts', 'src/cli/billing/adapter-doctor.ts'].map(read)].join('\n')
     const failing = new Set([...sources.matchAll(/finding\(\s*'([a-z0-9-]+)',\s*'fail'/g)].map(([, id]) => id))
     // The checks that fail by a variable id: the page paths, the route probes and the required env.
     if (doctor.includes('finding(check.id, \'fail\'')) for (const [, id] of doctor.matchAll(/id: '([a-z-]+-path)'/g)) failing.add(id!)

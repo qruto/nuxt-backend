@@ -1,13 +1,13 @@
 import { resolve } from 'node:path'
 import { defineCommand } from 'citty'
 import { runConvex, spawnConvex } from '../convex-cli'
-import { runDoctorChecks } from '../doctor'
+import { runDoctorChecks } from '../diagnostics/engine'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec, nonProductionDeployKey, setDeploymentEnv } from '../env-push'
 import { readEnvFiles } from '../deployment'
 import { keepManagedFiles } from '../scaffold'
 import { runBillingSync } from './billing'
 import { runEmailSync } from './email'
-import { progress, withContract } from './contract'
+import { canPrompt, progress, withContract } from './contract'
 import { askOnTerminal } from './ask'
 import { runBuild } from './deploy/build'
 import { packageManagerOf } from './deploy/package-manager'
@@ -47,11 +47,6 @@ function convexBackend(rootDir: string, { json }: { json: boolean }): DeployBack
     url: async () => (await deploymentFunctionSpec(rootDir, prod))?.url ?? null,
     createDeployKey: async () => deployKeyOf((await runConvex(rootDir, ['deployment', 'token', 'create', HOST_KEY_NAME, '--prod'])).stdout),
   }
-}
-
-/** Whether a person can be asked: a terminal, not CI, not `--json`. */
-function interactive(json: boolean): boolean {
-  return !json && Boolean(process.stdin.isTTY) && !process.env.CI
 }
 
 export const deploy = withContract('deploy', {
@@ -98,7 +93,7 @@ export const deploy = withContract('deploy', {
     const { exitCode, report } = await runDeploy({ dryRun: args['dry-run'], sandbox: args.sandbox }, {
       backend: convexBackend(rootDir, { json: args.json }),
       host,
-      ...(interactive(args.json) ? { ask: askOnTerminal } : {}),
+      ...(!args.json && canPrompt() ? { ask: askOnTerminal } : {}),
       env: process.env,
       billingSync: options => runBillingSync(rootDir, options, { print }),
       emailWebhook: (apiKey, url, options) => ensureEmailWebhook(apiKey, url, options),

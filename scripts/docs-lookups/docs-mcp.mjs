@@ -9,7 +9,7 @@
  */
 import { BACKEND_ENV } from '../../src/env-registry.ts'
 import { DOCS_MCP_TOOLS } from '../../website/shared/docs-mcp.ts'
-import { FINDINGS } from '../../src/findings/index.ts'
+import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { COMPONENT_AREAS, tagOf } from './areas.mjs'
 import { findingEntry, findingIds } from './cli.mjs'
 import { componentSection, familyPageOf } from './components.mjs'

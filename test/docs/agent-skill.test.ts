@@ -1,6 +1,7 @@
 import { existsSync, lstatSync, readdirSync, readlinkSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { AGENT_HINT, agentsSection } from '../../src/agents'
+import { loadCommandTree } from '../../src/cli/contract'
 import { main } from '../../src/cli/main'
 import { BACKEND_ENV } from '../../src/env-registry'
 import { MONITORING_PLATFORM_ENV } from '../../src/monitoring'
@@ -119,9 +120,12 @@ describe('the skills CLI', () => {
   })
 })
 
+/** The CLI with every subcommand loaded. */
+const cli = await loadCommandTree(main)
+
 describe('the agent guidance', () => {
   it.each(texts)('%s names only real CLI commands', (_, text) => {
-    const commands = Object.keys(main.subCommands as Record<string, unknown>)
+    const commands = Object.keys(cli.subCommands as Record<string, unknown>)
     for (const [, command] of text.matchAll(/npx nuxt-backend ([a-z]+)/g)) expect(commands, command).toContain(command)
   })
 

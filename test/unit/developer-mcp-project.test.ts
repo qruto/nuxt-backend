@@ -152,11 +152,12 @@ describe('the project tools, as an agent calls them', () => {
 
   it('doctor: the findings of the capabilities asked for, as doctor --json prints them, and a refusal for one it does not know', async () => {
     const { call, close } = await connect()
-    const report = (await call('doctor', { only: ['auth'] })).data() as { $schema: string, findings: Array<{ capability: string }>, summary: string }
-    expect(report.$schema).toMatch(/^https:\/\//)
-    expect(report.findings.length).toBeGreaterThan(0)
-    expect(report.findings.every(entry => entry.capability === 'auth')).toBe(true)
-    expect(typeof report.summary).toBe('string')
+    const report = (await call('doctor', { only: ['auth'] })).data() as { schema: string, command: string, data: { findings: Array<{ capability: string }>, capabilities: Array<{ name: string }>, summary: string } }
+    expect(report).toMatchObject({ schema: expect.stringMatching(/^https:\/\//), command: 'doctor' })
+    expect(report.data.findings.length).toBeGreaterThan(0)
+    expect(report.data.findings.every(entry => entry.capability === 'auth')).toBe(true)
+    expect(report.data.capabilities.map(entry => entry.name)).toEqual(['auth'])
+    expect(typeof report.data.summary).toBe('string')
     expect(await call('doctor', { only: ['telepathy'] })).toMatchObject({ isError: true, text: expect.stringContaining('Invalid arguments') })
     await close()
   }, 60_000)

@@ -92,7 +92,7 @@ The shapes are stable ([Stability](/docs/ship/releases/stability)); the wording 
 
 ## Modes
 
-No command needs an answer: every input is a flag. At a terminal a command may ask before a change you did not spell out. Without a TTY, in CI or under a coding agent (`std-env`'s `hasTTY`, `isCI` and `isAgent`) it never prompts, and `--yes` is implied. Production is the exception: writing it needs `--prod --yes` spelled out, in every mode. Reading it (`doctor --prod`, any `--dry-run`) does not. `NO_COLOR` is honoured.
+No command needs an answer: every input is a flag. At a terminal a command may ask before a change you did not spell out. Without a TTY, in CI or under a coding agent (`std-env`'s `hasTTY`, `isCI` and `isAgent`) it never prompts, and `--yes` is implied. `--json` implies neither: at a terminal a command under it asks nothing, and without `--yes` it lists the changes it would have asked about and makes none. Production is the exception: writing it needs `--prod --yes` spelled out, in every mode. Reading it (`doctor --prod`, any `--dry-run`) does not. `NO_COLOR` is honoured.
 
 ## `init`
 
@@ -141,12 +141,13 @@ Each capability reads `live`, `test`, `missing` or `failing`; one on a provider'
 
 - **`project`** holds the versions: the range `package.json` asks for, the one installed, and the one the deployment's backend runs.
 - **`status`** is `ok` while every capability is live or test, `degraded` once one is missing, `failing` once one fails.
-- **`capabilities`** are 0.6's `status --json` capabilities, each with its most pressing finding as `top`.
+- **`capabilities`** are 0.6's `status --json` capabilities, each with its most pressing finding as `top`, with `docsUrl` renamed `docs` on both and `fixHint` renamed `fix` on `top`.
 - **`findings`** are 0.6's `doctor --json` findings, with `fixHint` and `docsUrl` renamed `fix` and `docs`, and `fixable` added: whether `--fix` repairs it. One that fails is in `errors` too.
+- **`summary`** is the findings' one-line summary, where 0.6's `status --json` counted the capabilities by state.
 
 ### Under `--prod`
 
-Env names say what is set, not to what, so `--prod` also reads `BACKEND_ENVIRONMENT` and the origin of `SITE_URL` (compared, never printed), what production reports of its own email, the catalog's production ids, and the live site, unless `SITE_URL` is unset, local or plain HTTP.
+Env names say what is set, not to what, so `--prod` also reads `BACKEND_ENVIRONMENT`, on every run whatever `--only` names, since it settles each capability's state, and the origin of `SITE_URL` (compared, never printed), what production reports of its own email, the catalog's production ids, and the live site, unless `SITE_URL` is unset, local or plain HTTP.
 
 ## `status`
 

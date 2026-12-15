@@ -1,6 +1,6 @@
 import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '../../convex/billing/catalog'
 import { billingEnvironment, parseBackendEnvironment } from '../../convex/core/environment'
-import { finding, type FindingId, type PreflightFinding } from '../../findings'
+import { finding, type FindingId, type PreflightFinding } from '../../diagnostics/findings'
 import { organizationsListOrganizations, organizationsUpdate, polarClient, webhooksListWebhookEndpoints, webhooksUpdateWebhookEndpoint, type PolarClient } from './polar-api'
 import { listAllPages, type Environment } from './provider'
 

@@ -149,7 +149,7 @@
       "capability": "data",
       "title": "Function contract",
       "url": "/docs/reference/cli/diagnostics#function-contract",
-      "entry": "### `function-contract`\n\nEvery public function `api.lock.json` lists exists in `npx convex function-spec` as `backend:<name>`.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `data` | Function contract | Fails when any is missing; otherwise warns | As in dev | Applies the fix |\n\n**Why it matters:** A composable whose function is gone reads `undefined` without an error. **Fix:** Push the backend (`npx nuxt-backend dev`, or `deploy` for production): the deployment runs another version. Keep `export * from 'nuxt-backend/api'` in `backend.ts` ([Project files](/docs/reference/configuration/project-files)). Check it again with `npx nuxt-backend doctor --only data`."
+      "entry": "### `function-contract`\n\nEvery public function `api.lock.json` lists exists in `npx convex function-spec` as `backend:<name>`.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `data` | Function contract | Fails when any is missing; otherwise warns | As in dev | No |\n\n**Why it matters:** A composable whose function is gone reads `undefined` without an error. **Fix:** Push the backend (`npx nuxt-backend dev`, or `deploy` for production): the deployment runs another version. Keep `export * from 'nuxt-backend/api'` in `backend.ts` ([Project files](/docs/reference/configuration/project-files)). Check it again with `npx nuxt-backend doctor --only data`."
     },
     "agent-files": {
       "capability": "data",

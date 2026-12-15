@@ -24,7 +24,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './diagnostics/findings'
 import { resolveFunctionsDir } from './functions-dir'
 import { readTextIfPresent } from './source-text'
 

@@ -1,5 +1,5 @@
 import { HEALTH_ROUTE } from '../convex/core/constants'
-import { finding, type FindingGroup, type FindingId, type PreflightFinding } from '../findings'
+import { finding, type FindingGroup, type FindingId, type PreflightFinding } from '../diagnostics/findings'
 
 // doctor --prod's live half: anonymous requests to production's own site,
 // the origin its SITE_URL names, the way a visitor, an agent or an uptime

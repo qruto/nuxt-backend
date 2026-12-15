@@ -10,7 +10,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { packageDir, packageVersion } from './dirs'
-import { finding, type PreflightFinding } from './findings'
+import { finding, type PreflightFinding } from './diagnostics/findings'
 import { CORE_SKILL, TASK_SKILLS } from './guidance/skills'
 
 /** The markers around the section `init` owns in AGENTS.md. Text outside them is never touched. */
@@ -82,7 +82,7 @@ ${wrapItem(`Each task has a task skill beside the core in \`${INSTALLED_SKILLS}/
 - The CLI never prompts: every input is a flag, \`--json\` prints one JSON document, and \`--help\`
   ends with what a command may change. To sign in on a dev deployment without a mailbox, request a
   code for \`delivered+agent@resend.dev\` and read it with
-  \`npx nuxt-backend inbox delivered+agent@resend.dev --json\`.
+  \`npx nuxt-backend email inbox delivered+agent@resend.dev --json\`.
 - The deployment's env: \`AUTH_SECRET\` and \`SITE_URL\` are required; \`EMAIL_*\` and the names of
   the domains \`backend.ts\` turns on are optional. \`CONVEX_DEPLOYMENT\` belongs to the Convex CLI:
   read it, never rename it.

@@ -256,7 +256,7 @@ upper bound (Nuxt 4.7.0 and vue-i18n 11.4.26 are past their fixes).
 
 | Alert | What it is | Reachability |
 | --- | --- | --- |
-| CodeQL #139: `js/file-access-to-http` in `src/doctor.ts` | An outbound request whose URL comes from a file | `nuxt-backend doctor` POSTs an empty body to the deployment's own HTTP-actions origin, read from the project's `.env.local` (the only place a local or self-hosted deployment's site port is written). No file content but that origin leaves the machine. *Used in tests* does not fit; *false positive* does. |
+| CodeQL #139: `js/file-access-to-http` in `src/diagnostics/engine.ts` | An outbound request whose URL comes from a file | `nuxt-backend doctor` POSTs an empty body to the deployment's own HTTP-actions origin, read from the project's `.env.local` (the only place a local or self-hosted deployment's site port is written). No file content but that origin leaves the machine. *Used in tests* does not fit; *false positive* does. |
 | CodeQL #138: `js/file-access-to-http` in `src/cli/eject.ts` | The same query | `nuxt-backend upgrade` fetches the packaged copy of an ejected file from jsDelivr (`cdn.jsdelivr.net/npm/nuxt-backend@<version>/<path>`) to diff it. The version comes from the stamp `eject` wrote into that file, URL-encoded, and the path is one of the package's own; nothing else from the file is sent. *False positive.* |
 | CodeQL #137: `js/file-access-to-http` in `scripts/try/kit.mjs` | The same query | The contributor kit asks `http://127.0.0.1:<port>` whether the local deployment on that port is this checkout's, with the port read from `website/.env.local`. A loopback request in a repository script, never shipped. *False positive.* |
 | Dependabot: `minimatch` 10.2.6 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4, medium, patched only in 11) | Denial of service through glob-part amplification; `escape()` output that matches more or less than its input | Through typescript-eslint (ESLint, and the i18n plugin's build-time parser), TypeDoc, `editorconfig` (js-beautify's CLI) and `readdir-glob` (archiver, under Nitro): development and build tooling, each matching the repository's own config patterns. The amplification needs an `optimizationLevel` of 2 or more, which none of them sets, and only `editorconfig` calls `escape()`, which the test utils never load. Nothing in what the package ships depends on it (`pnpm why minimatch --prod --filter nuxt-backend` is empty), and 10.x gets no backport. *Vulnerable code is not actually used.* |
@@ -730,7 +730,7 @@ what was decided:
   `test/unit/env-push-secrets.test.ts`, which run a stand-in Convex CLI that refuses every write
   and record what reached its argv and its stdin, and by `test/unit/billing-sync-command.test.ts`.
 - **Previews, project defaults and the CLI's inbox** (`env push --preview`, `env push --defaults`,
-  `nuxt-backend inbox`; 2026-10-17). The preview and defaults targets write through the same engine,
+  `nuxt-backend email inbox`; 2026-10-17). The preview and defaults targets write through the same engine,
   each value on stdin (`convex env default set` reads it there too). A preview is selected by name,
   and a deploy key that is not a preview key is refused, since the Convex CLI would follow it to
   another deployment; project defaults are never written for production, nor with a production
@@ -785,7 +785,7 @@ what was decided:
   refusal. The suites keep a fake of the provider's API under `test/fixtures/polar-fake`, which
   no build ships. **Removed.** Pinned by `test/unit/env-registry.test.ts`,
   `test/unit/ai-models.test.ts` and `test/unit/polar-fake.test.ts`.
-- **The dev inbox** (`nuxt-backend inbox`, `useSandboxInbox`, `setupEmail(…).api.getSandboxInbox`;
+- **The dev inbox** (`nuxt-backend email inbox`, `useSandboxInbox`, `setupEmail(…).api.getSandboxInbox`;
   2026-10-27). The mail a deployment outside production sent to the email provider's test
   addresses, read back from the provider's own log of sent email with the deployment's
   `EMAIL_API_KEY`; the package keeps no copy. It answers only for a provider test address, only

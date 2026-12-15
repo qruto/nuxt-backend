@@ -57,7 +57,7 @@ import { targetKeyRefusal } from './target'
 // The command lives here; the reconciliation (billing/sync.ts), the
 // deployment it writes (billing/deployment.ts), doctor's cross-checks
 // (billing/doctor.ts) and the generated id map (billing/generated.ts) live
-// under billing/. src/doctor.ts and the tests import them through this entry.
+// under billing/. src/diagnostics/engine.ts and the tests import them through this entry.
 export { collectBillingFindings, loadCatalog, readBillingOrganizationState, readMeterUsage, type BillingOrganizationState } from './billing/doctor'
 export { syncBillingCatalog } from './billing/sync'
 

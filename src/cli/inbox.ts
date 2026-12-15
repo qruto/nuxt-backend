@@ -1,5 +1,5 @@
 /**
- * `nuxt-backend inbox [address]` — the sign-in codes a dev deployment sent to
+ * `nuxt-backend email inbox [address]` — the sign-in codes a dev deployment sent to
  * one of the email provider's test addresses, read back from the provider's
  * own log of sent email: the backend component's `email:inbox` action
  * (`convex run --component backend email:inbox`) reads it with the
@@ -25,7 +25,7 @@ import { withContract } from './contract'
 /** The address read when none is given: the provider's plain sandbox address. */
 export const DEFAULT_INBOX_ADDRESS = 'delivered@resend.dev'
 
-/** One message as `inbox` reports it: never its body. */
+/** One message as `email inbox` reports it: never its body. */
 export interface InboxMessage {
   from: string
   subject: string
@@ -47,7 +47,7 @@ export interface InboxReport {
 }
 
 /**
- * Why `inbox` will not read this deployment, or null when it may. The deploy
+ * Why `email inbox` will not read this deployment, or null when it may. The deploy
  * key is looked up where the Convex CLI looks (the process env over
  * `.env.local` over `.env`): the CLI follows it whatever `.env.local` names.
  */
@@ -107,7 +107,7 @@ function ago(then: number, now = Date.now()): string {
   return seconds < 60 ? `${seconds}s ago` : `${Math.round(seconds / 60)}m ago`
 }
 
-export const inbox = withContract('inbox', {
+export const inbox = withContract('email inbox', {
   sideEffects: ['reads only'],
   json: '`{ address, deployment, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message\'s; bodies are never printed',
   exitCodes: {
