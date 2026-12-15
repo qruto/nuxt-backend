@@ -390,7 +390,7 @@
       "domain": "account",
       "kind": "action",
       "visibility": "internal",
-      "args": "9d303169c08875db",
+      "args": "784f8d8f2bea9710",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "internal"
@@ -1468,7 +1468,7 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "internal",
-      "args": "d714928d76ab84be",
+      "args": "b1a8d90eb744db77",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "internal"
@@ -1480,7 +1480,7 @@
       "domain": "referrals",
       "kind": "action",
       "visibility": "internal",
-      "args": "b7cff88cc32e8139",
+      "args": "1862d1d08274b83f",
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "internal"

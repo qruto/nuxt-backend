@@ -30,7 +30,9 @@ move each file's options into `defineBackend` first.
    committed) and runs the package's own data migrations on the dev deployment
    (`data.migrations`). It writes only project files and the dev deployment; it never touches
    production without `--prod --yes`. `ok` is false, with the cause in `errors`, when a
-   migration or a backfill failed.
+   migration or a backfill failed, or an account deletion was not scheduled again. It
+   erases for good the accounts people asked to delete whose date has passed: tell the user how
+   many (`data.erasures.due` of the dry run) before you run `--prod --yes`.
 3. **Follow `next`**, in order. `data.migrations.state` `needs-push` means the dev deployment
    still runs the old backend: start `npx nuxt-backend dev` once (it pushes), stop it, and run
    `npx nuxt-backend upgrade` again. For an app that bills, `next` names

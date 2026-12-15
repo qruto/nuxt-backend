@@ -803,21 +803,23 @@ const vDeletion = v.object({ requestedAt: v.number(), deletesAt: v.number() })
  * Schedule an account's deletion, or answer the one already scheduled: the
  * clock does not restart, but the keep token is replaced, so the email the
  * app sends again carries a link that works. `tokenHash` is the SHA-256 of
- * the token in the "keep my account" link.
+ * the token in the "keep my account" link. `timer` is the function the end
+ * of its grace period is scheduled on: `null` for a new one, which the app
+ * schedules and notes (`erasures.timeDeletion`).
  */
 export const requestDeletion = mutation({
   args: { userId: v.string(), graceMs: v.number(), tokenHash: v.string() },
-  returns: v.object({ ...vDeletion.fields, created: v.boolean() }),
+  returns: v.object({ ...vDeletion.fields, timer: v.union(v.string(), v.null()) }),
   handler: async (ctx, { userId, graceMs, tokenHash }) => {
     const existing = await ctx.db.query('accountDeletions').withIndex('userId', q => q.eq('userId', userId)).first()
     if (existing) {
       await ctx.db.patch('accountDeletions', existing._id, { tokenHash })
-      return { requestedAt: existing.requestedAt, deletesAt: existing.deletesAt, created: false }
+      return { requestedAt: existing.requestedAt, deletesAt: existing.deletesAt, timer: existing.timer?.name ?? null }
     }
     const requestedAt = Date.now()
     const deletesAt = requestedAt + graceMs
     await ctx.db.insert('accountDeletions', { userId, requestedAt, deletesAt, tokenHash })
-    return { requestedAt, deletesAt, created: true }
+    return { requestedAt, deletesAt, timer: null }
   },
 })
 

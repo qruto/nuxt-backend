@@ -174,7 +174,7 @@ export interface ReferralsApi {
   /** Release or void a flagged referral's reward. An administrator's, in person, with a recent sign-in. */
   resolveReferral: RegisteredMutation<'public', { id: string, resolution: 'release' | 'void' }, Promise<{ resolved: boolean }>>
   /** The sweep that rewards what is due; woken by the component's cron. Internal. */
-  runReferralSweep: RegisteredAction<'internal', { op?: 'sweep', referralId?: string }, Promise<null>>
+  runReferralSweep: RegisteredAction<'internal', { op?: 'sweep' | 'register', referralId?: string }, Promise<null>>
 }
 
 /** What `setupReferrals` takes. */
@@ -269,10 +269,14 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   const refs = components.backend.referrals
   const sweepReference = makeFunctionReference<'action'>(RUN_REFERRAL_SWEEP_FUNCTION) as unknown as FunctionReference<'action', 'internal', { op?: 'sweep', referralId?: string }>
 
+  const keepSweep = async (ctx: Pick<RunWriteCtx, 'runMutation'>): Promise<void> => {
+    await ctx.runMutation(refs.registerSweep, { wake: await createFunctionHandle(sweepReference) })
+  }
+
   /** Keep the handle the component's sweep wakes the app by. Never fails what registers it. */
   const registerSweep = async (ctx: Pick<RunWriteCtx, 'runMutation'>): Promise<void> => {
     try {
-      await ctx.runMutation(refs.registerSweep, { wake: await createFunctionHandle(sweepReference) })
+      await keepSweep(ctx)
     }
     catch (error) {
       logBackend('warn', 'referrals.sweep_unregistered', 'The referral sweep could not be registered: export `runReferralSweep` from backend/referrals.ts (`export const { …, runReferralSweep } = referrals.api`), or no reward is granted when a hold ends.', error)
@@ -496,8 +500,13 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   const runReferralSweep = fn.action('runReferralSweep', {
     policy: { access: 'internal' },
     returns: v.null(),
-    args: { op: v.optional(v.literal('sweep')), referralId: v.optional(v.string()) },
-    handler: async (ctx, { referralId }): Promise<null> => {
+    args: { op: v.optional(v.union(v.literal('sweep'), v.literal('register'))), referralId: v.optional(v.string()) },
+    handler: async (ctx, { op, referralId }): Promise<null> => {
+      // What `nuxt-backend upgrade` runs: the handle kept may name a function an earlier release deployed.
+      if (op === 'register') {
+        await keepSweep(ctx)
+        return null
+      }
       if (referralId) {
         await rewardOne(ctx, referralId)
         return null

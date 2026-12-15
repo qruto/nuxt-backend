@@ -45,6 +45,8 @@ export interface GiftKit {
   schedulerOf: (ctx: RunWriteCtx) => Scheduler | undefined
   sweepReference: FunctionReference<'action', 'internal', { op?: 'sweep', giftId?: string }>
   registerSweep: (ctx: RunWriteCtx) => Promise<void>
+  /** The same, failing when it cannot. */
+  keepSweep: (ctx: RunWriteCtx) => Promise<void>
   /** The refund of a gift's purchase in full (ledger-gifts.ts). */
   refundLedger: (gift: GiftRecord, orderId: string, reason: 'cancel') => Promise<void>
 }
@@ -242,13 +244,20 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * a task that fails is logged and the rest go on, and the next sweep tries
    * it again. When more was due than one sweep takes and some of it got done,
    * it runs again a minute later; a run where everything failed (the
-   * provider down, say) leaves the rest to the hourly sweep.
+   * provider down, say) leaves the rest to the hourly sweep. `register`
+   * only hands the component this function's handle again, which
+   * `nuxt-backend upgrade` runs: the one kept may name a function an
+   * earlier release deployed.
    */
   const runGiftSweep = fn.action('runGiftSweep', {
     policy: { access: 'internal' },
     returns: v.null(),
-    args: { op: v.optional(v.literal('sweep')), giftId: v.optional(v.string()) },
-    handler: async (ctx, { giftId }) => {
+    args: { op: v.optional(v.union(v.literal('sweep'), v.literal('register'))), giftId: v.optional(v.string()) },
+    handler: async (ctx, { op, giftId }) => {
+      if (op === 'register') {
+        await kit.keepSweep(ctx)
+        return null
+      }
       if (giftId) {
         await runTask(ctx, 'deliver', giftId)
         return null

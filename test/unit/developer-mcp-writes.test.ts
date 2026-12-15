@@ -48,6 +48,7 @@ vi.mock('../../src/cli/upgrade', async importOriginal => ({
       ejected: [],
       migrations: { deployment: 'dev', state: dryRun ? 'pending' : 'done', migrations: [] },
       pools: { state: dryRun ? 'pending' : 'none', pools: [], failed: [] },
+      erasures: { state: 'none', deletions: 0, due: 0, retries: 0, sweeps: [] },
       next: [],
     }
   }),

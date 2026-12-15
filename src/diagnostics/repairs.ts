@@ -1,6 +1,7 @@
 import { firstAdministratorOnFix } from '../cli/admin'
 import { askOnTerminal } from '../cli/ask'
 import { retryEffectsOnFix } from '../cli/billing/effects'
+import { rescheduleErasuresOnFix } from '../cli/erasures'
 import { fixProviderSettings, syncEmailOnFix } from '../cli/provider-fix'
 import { repairProjectFiles } from '../cli/repair'
 import { envPushLines, runEnvPush } from '../env-push'
@@ -66,5 +67,11 @@ export const RETRY_BILLING_EFFECTS: Repair = {
   run: async ({ rootDir, prod, confirm, print }) => await retryEffectsOnFix(rootDir, { prod, confirm, print }) === 'failed' ? { failed: true } : undefined,
 }
 
+/** The account deletions an earlier release left without a call, scheduled again once confirmed: after the env, whose keys their provider parts need. */
+export const RESCHEDULE_ACCOUNT_DELETIONS: Repair = {
+  name: 'account deletions',
+  run: async ({ rootDir, prod, confirm, print }) => await rescheduleErasuresOnFix(rootDir, { prod, confirm, print }) === 'failed' ? { failed: true } : undefined,
+}
+
 /** Every repair, in the order a run makes them. */
-export const REPAIRS: readonly Repair[] = [REPAIR_FILES, PUSH_DEPLOYMENT_ENV, FIRST_ADMINISTRATOR, SYNC_EMAIL, PROVIDER_SETTINGS, RETRY_BILLING_EFFECTS]
+export const REPAIRS: readonly Repair[] = [REPAIR_FILES, PUSH_DEPLOYMENT_ENV, FIRST_ADMINISTRATOR, SYNC_EMAIL, PROVIDER_SETTINGS, RETRY_BILLING_EFFECTS, RESCHEDULE_ACCOUNT_DELETIONS]

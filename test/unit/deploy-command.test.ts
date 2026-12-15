@@ -55,6 +55,7 @@ vi.mock('#hub/convex-cli', async (importOriginal) => {
       if (words.includes('migrations:status') || words.includes('migrations:run')) return { stdout: JSON.stringify(production.migrationAnswers.shift() ?? production.migrations), stderr: '' }
       if (words.includes('__nuxt_backend_component_listing__')) throw new original.ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: '', components: ['workpool'] })
       if (words.includes('migrations:backfillPendingStartIds')) return { stdout: 'null', stderr: '' }
+      if (words.includes('erasures:lost')) return { stdout: '{"deletions":0,"due":0,"retries":0}', stderr: '' }
       throw Object.assign(new Error(`convex ${words[0]} exited with code 1: Could not find function`), { missingFunction: true })
     }),
     spawnConvex: vi.fn(async (_rootDir: string, args: string[]) => {
@@ -160,8 +161,8 @@ describe('nuxt-backend deploy, the command', () => {
     expect(production.env.get('SITE_URL')).toBe('https://panels.vercel.app')
     expect(production.spawned).toEqual([['deploy', '--cmd', 'npm run build', '--cmd-url-env-var-name', 'NUXT_PUBLIC_BACKEND_URL']])
     // Then production's data migrations and the workpool backfill, on the backend just pushed.
-    expect(production.calls.map(call => call.args).filter(args => args.includes('--component')).map(args => args.at(-2))).toEqual(['migrations:status', '--inline-query', 'migrations:backfillPendingStartIds'])
-    expect(stderr.join('\n')).toContain('deploy --build: the data migrations: every data migration done; the workpool backfill started on workpool')
+    expect(production.calls.map(call => call.args).filter(args => args.includes('--component')).map(args => args.at(-2))).toEqual(['migrations:status', '--inline-query', 'migrations:backfillPendingStartIds', 'erasures:lost', '--inline-query'])
+    expect(stderr.join('\n')).toContain('deploy --build: the data migrations: every data migration done; the workpool backfill started on workpool; every account deletion has its call')
     expect(process.exitCode).toBe(0)
     expect(stderr.join('\n')).not.toContain(production.env.get('AUTH_SECRET')!)
   })
