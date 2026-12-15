@@ -16,7 +16,7 @@ import { useAnnouncements, useAdminAnnouncements, type AnnouncementsApiRefs, typ
 enableAutoUnmount(afterEach)
 afterEach(() => resetBackendMock())
 
-const LIST = 'email:getAnnouncements'
+const LIST = 'backend:getAnnouncements'
 const DAY = 86_400_000
 
 const notice = (id: string, fields: Partial<LiveAnnouncement> = {}): LiveAnnouncement => ({ id, message: `Notice ${id}`, expiresAt: Date.now() + DAY, publishedAt: Date.now(), ...fields })
@@ -54,7 +54,7 @@ describe('useAnnouncements', () => {
   it('takes a dismissed notice away at once, before the backend answers, and keeps it away', async () => {
     const backend = createBackendMock({ user: {}, queries: { [LIST]: [notice('a'), notice('b')] } })
     let land!: () => void
-    backend.stub('email:dismissAnnouncement', () => new Promise((resolve) => {
+    backend.stub('backend:dismissAnnouncement', () => new Promise((resolve) => {
       land = () => resolve(null)
     }))
     const state = await inPage(() => useAnnouncements())
@@ -66,14 +66,14 @@ describe('useAnnouncements', () => {
     land()
     await dismissed
     expect(state.isPending.value).toBe(false)
-    expect(backend.callsTo('email:dismissAnnouncement')).toEqual([{ id: 'a' }])
+    expect(backend.callsTo('backend:dismissAnnouncement')).toEqual([{ id: 'a' }])
     // The read still lists it until the backend's answer reaches it: the page keeps it away meanwhile.
     expect(ids(state)).toEqual(['b'])
   })
 
   it('puts a notice back when its dismissal is refused, and says why', async () => {
     const backend = createBackendMock({ user: {}, queries: { [LIST]: [notice('a')] } })
-    backend.fail('email:dismissAnnouncement', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
+    backend.fail('backend:dismissAnnouncement', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     const state = await inPage(() => useAnnouncements())
     await expect(state.dismiss('a')).rejects.toThrow()
     expect(ids(state)).toEqual(['a'])
@@ -120,7 +120,7 @@ describe('useAdminAnnouncements', () => {
 
   it('reads nothing for a visitor: no console, no refusal, no error', async () => {
     const backend = createBackendMock()
-    backend.state.queries['email:getAnnouncementsConsole'] = null
+    backend.state.queries['backend:getAnnouncementsConsole'] = null
     const admin = await inPage(() => useAdminAnnouncements())
     expect(admin.console.value).toBeNull()
     expect(admin.isLoading.value).toBe(false)
@@ -129,22 +129,22 @@ describe('useAdminAnnouncements', () => {
 
   it('reads as loading while the session does, and answers what each change resolves', async () => {
     const backend = createBackendMock({ user: { role: 'admin' }, isLoading: true })
-    backend.stub('email:publishAnnouncement', () => ({ id: 'a1' }))
-    backend.stub('email:endAnnouncement', () => ({ ended: false }))
-    backend.stub('email:sendAnnouncement', () => ({ sendAt: null }))
-    backend.stub('email:cancelAnnouncement', () => ({ cancelled: true }))
+    backend.stub('backend:publishAnnouncement', () => ({ id: 'a1' }))
+    backend.stub('backend:endAnnouncement', () => ({ ended: false }))
+    backend.stub('backend:sendAnnouncement', () => ({ sendAt: null }))
+    backend.stub('backend:cancelAnnouncement', () => ({ cancelled: true }))
     const admin = await inPage(() => useAdminAnnouncements())
     expect(admin.console.value).toBeUndefined()
     expect(admin.isLoading.value).toBe(true)
 
     backend.state.isLoading = false
-    backend.state.queries['email:getAnnouncementsConsole'] = { announcements: [], topics: [], audiences: { accounts: false, waitlist: false }, canBroadcast: false, postalAddress: false }
+    backend.state.queries['backend:getAnnouncementsConsole'] = { announcements: [], topics: [], audiences: { accounts: false, waitlist: false }, canBroadcast: false, postalAddress: false }
     await flushPromises()
     expect(admin.isLoading.value).toBe(false)
     expect(await admin.publish({ message: 'Hi', expiresAt: 1 })).toBe('a1')
     expect(await admin.end('a1')).toBe(false)
     expect(await admin.send('a1', 5)).toBeNull()
-    expect(backend.callsTo('email:sendAnnouncement')).toEqual([{ id: 'a1', scheduledAt: 5 }])
+    expect(backend.callsTo('backend:sendAnnouncement')).toEqual([{ id: 'a1', scheduledAt: 5 }])
     expect(await admin.cancel('a1')).toBe(true)
   })
 })

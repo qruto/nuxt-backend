@@ -56,6 +56,8 @@
     // The same for the app on the zero-scaffold layout: Convex function modules,
     // loaded by glob in test/convex-component/define-backend.test.ts.
     "test/fixtures/zero-scaffold/backend/*.ts",
+    // The app scripts/check-convex-runtime.mjs pushes to a local deployment.
+    "test/fixtures/convex-runtime/backend/*.ts",
     "src/convex/components/backend/*.ts",
     // Copied into a starter app and run there by CI's `pack` job.
     "test/fixtures/test-utils/**/*.ts",

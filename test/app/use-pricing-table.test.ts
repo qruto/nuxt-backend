@@ -51,9 +51,9 @@ const passOn = (key: string): Subscription => subscriptionRead(key, { id: 'pass:
 
 /** A billing manager on no plan yet, or on `subscription`, the pricing answered with `pricing`. */
 function buyer(pricing: Pricing = PRICING, subscription: Subscription | null = null): BackendMock {
-  const backend = createBackendMock({ user: {}, queries: { 'billing:getPricing': pricing, 'billing:getBilling': billingRead({ subscription }) } })
-  backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
-  backend.stub('billing:changePlan', () => null)
+  const backend = createBackendMock({ user: {}, queries: { 'backend:getPricing': pricing, 'backend:getBilling': billingRead({ subscription }) } })
+  backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
+  backend.stub('backend:changePlan', () => null)
   return backend
 }
 
@@ -77,7 +77,7 @@ async function press(table: UsePricingTableReturn, key: string): Promise<void> {
 }
 
 /** The checkouts started, as the deployment received them: the catalog item, and what each carried. */
-const checkouts = (backend: BackendMock) => backend.callsTo('billing:createCheckout').map((call) => {
+const checkouts = (backend: BackendMock) => backend.callsTo('backend:createCheckout').map((call) => {
   const { plan, interval, pack, discount, discountCode, utm, currency } = call as Record<string, unknown>
   return { ...(pack ? { pack } : { plan, interval }), ...(discount ? { discount } : {}), ...(discountCode ? { discountCode } : {}), ...(utm ? { utm } : {}), ...(currency ? { currency } : {}) }
 })
@@ -89,7 +89,7 @@ describe('usePricingTable: a checkout', () => {
     table.setInterval('year')
     await table.subscribe('pro')
     expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'year', discountCode: 'PARTNER5', utm: { source: 'newsletter' } }])
-    expect(backend.callsTo('billing:createCheckout')[0]).toMatchObject({ successUrl: `${window.location.origin}/welcome?plan=pro` })
+    expect(backend.callsTo('backend:createCheckout')[0]).toMatchObject({ successUrl: `${window.location.origin}/welcome?plan=pro` })
   })
 
   it('puts the page\'s promotion in the code\'s place on a price it is offered on, and keeps the code elsewhere', async () => {
@@ -115,7 +115,7 @@ describe('usePricingTable: a checkout', () => {
   it('checks out again without a discount the server refuses, the attribution kept, and holds any other refusal in error', async () => {
     const backend = buyer(PROMOTED)
     let refusals = 1
-    backend.stub('billing:createCheckout', (args: { discount?: string }) => {
+    backend.stub('backend:createCheckout', (args: { discount?: string }) => {
       if (args.discount && refusals-- > 0) throw backendError('invalid_input', { field: 'discount' })
       return { url: 'https://checkout.example.com/2' }
     })
@@ -126,7 +126,7 @@ describe('usePricingTable: a checkout', () => {
       { plan: 'pro', interval: 'month', discount: 'launch', utm: { source: 'newsletter' } },
       { plan: 'pro', interval: 'month', utm: { source: 'newsletter' } },
     ])
-    backend.fail('billing:createCheckout', backendError('invalid_input', { field: 'plan' }))
+    backend.fail('backend:createCheckout', backendError('invalid_input', { field: 'plan' }))
     await table.subscribe('starter')
     expect(table.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'plan' } })
   })
@@ -157,7 +157,7 @@ describe('usePricingTable: a checkout', () => {
     await table.buyPack('small')
     clearNuxtData()
     await (await read()).subscribe('pro')
-    const urls = backend.callsTo('billing:createCheckout').map(call => (call as { successUrl?: string }).successUrl)
+    const urls = backend.callsTo('backend:createCheckout').map(call => (call as { successUrl?: string }).successUrl)
     expect(urls.slice(0, 2)).toEqual([`${window.location.origin}/welcome?plan=pro`, 'https://app.example.com/credits'])
     expect(urls[2]).not.toContain('/welcome')
   })
@@ -178,14 +178,14 @@ describe('usePricingTable: a checkout', () => {
     await table.subscribe('enterprise')
     await table.buyPack('huge')
     await press(table, 'enterprise')
-    expect(backend.callsTo('billing:createCheckout')).toEqual([])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([])
     expect([table.pending.value, table.error.value]).toEqual([null, null])
   })
 })
 
 describe('usePricingTable: what a plan\'s button does', () => {
   it('sends a visitor to sign in, and back to the plan and interval they picked, the campaign kept', async () => {
-    const backend = createBackendMock({ queries: { 'billing:getPricing': PRICING } })
+    const backend = createBackendMock({ queries: { 'backend:getPricing': PRICING } })
     const table = await read({}, '/pricing?discount=PARTNER5&plan=starter')
     table.setInterval('year')
     const back = `/login?redirect=${encodeURIComponent('/pricing?discount=PARTNER5&plan=pro&interval=year')}`
@@ -193,7 +193,7 @@ describe('usePricingTable: what a plan\'s button does', () => {
     expect(table.planAction(table.plans.value.find(entry => entry.key === 'pro')!)).toMatchObject({ kind: 'sign-in', href: back })
     await press(table, 'pro')
     await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe(back))
-    expect(backend.callsTo('billing:createCheckout')).toEqual([])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([])
   })
 
   it('shows the plan and the interval a visitor picked, once they are back', async () => {
@@ -216,8 +216,8 @@ describe('usePricingTable: what a plan\'s button does', () => {
     const onPlanChanged = vi.fn()
     const table = await read({ onPlanChanged })
     await press(table, 'team')
-    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'team', interval: 'year', proration: 'invoice' }])
-    expect(backend.callsTo('billing:createCheckout')).toEqual([])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'team', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([])
     expect(onPlanChanged).toHaveBeenCalledExactlyOnceWith('team')
   })
 
@@ -227,13 +227,13 @@ describe('usePricingTable: what a plan\'s button does', () => {
     expect(table.plans.value.some(entry => entry.isCurrent)).toBe(false)
     expect(table.currentPlan.value).toBeNull()
     await press(table, 'pro')
-    expect(backend.callsTo('billing:changePlan')).toEqual([])
+    expect(backend.callsTo('backend:changePlan')).toEqual([])
     expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'month' }])
   })
 
   it('shows no plan action to a member who manages no billing', async () => {
     const backend = buyer()
-    backend.state.queries['billing:getBilling'] = billingRead({ canManage: false })
+    backend.state.queries['backend:getBilling'] = billingRead({ canManage: false })
     const table = await read()
     expect(table.bind.planAction({ key: 'pro', name: 'Pro' })).toEqual({ hidden: true })
     expect(table.planAction(table.plans.value[0]!)).toEqual({ kind: 'none' })
@@ -257,19 +257,19 @@ describe('usePricingTable: a plan\'s button with nothing to press', () => {
   async function expectIdle(backend: BackendMock, table: UsePricingTableReturn, key: string): Promise<void> {
     expect(table.bind.planAction({ key, name: key })).toMatchObject({ 'aria-disabled': 'true', 'data-state': 'idle' })
     await press(table, key)
-    for (const action of ['createCheckout', 'changePlan', 'cancelSubscription']) expect(backend.callsTo(`billing:${action}`)).toEqual([])
+    for (const action of ['createCheckout', 'changePlan', 'cancelSubscription']) expect(backend.callsTo(`backend:${action}`)).toEqual([])
     expect([table.pending.value, table.error.value]).toEqual([null, null])
   }
   const FREE = { ...PRICING, plans: [plan('free', { month: price('prod_free', 0) }, { free: true }), ...PRICING.plans] }
 
   it('starts no checkout while the current plan is not known, and does once it is', async () => {
     // The pricing is in, and `getBilling` has not answered: the caller reads as a manager until it does.
-    const backend = createBackendMock({ user: {}, queries: { 'billing:getPricing': PRICING } })
-    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
+    const backend = createBackendMock({ user: {}, queries: { 'backend:getPricing': PRICING } })
+    backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
     const table = await read()
     expect(table.billing.subscription.value).toBeUndefined()
     await expectIdle(backend, table, 'pro')
-    backend.state.queries['billing:getBilling'] = billingRead()
+    backend.state.queries['backend:getBilling'] = billingRead()
     await flushPromises()
     await press(table, 'pro')
     expect(checkouts(backend)).toEqual([{ plan: 'pro', interval: 'month' }])
@@ -277,18 +277,18 @@ describe('usePricingTable: a plan\'s button with nothing to press', () => {
 
   it('switches a subscriber to no price they are on, and only keeps a plan set to cancel, as its card does', async () => {
     const backend = buyer(PRICING, subscriptionRead('pro'))
-    backend.stub('billing:uncancelSubscription', () => null)
+    backend.stub('backend:uncancelSubscription', () => null)
     const table = await read()
     await expectIdle(backend, table, 'pro')
     // The same plan at its other interval is a switch.
     table.setInterval('year')
     expect(table.bind.planAction({ key: 'pro', name: 'Pro' })['aria-disabled']).toBeUndefined()
     table.setInterval('month')
-    backend.state.queries['billing:getBilling'] = billingRead({ subscription: subscriptionRead('pro', { cancelAtPeriodEnd: true }) })
+    backend.state.queries['backend:getBilling'] = billingRead({ subscription: subscriptionRead('pro', { cancelAtPeriodEnd: true }) })
     await flushPromises()
     await press(table, 'pro')
-    expect(backend.callsTo('billing:uncancelSubscription')).toHaveLength(1)
-    expect(backend.callsTo('billing:changePlan')).toEqual([])
+    expect(backend.callsTo('backend:uncancelSubscription')).toHaveLength(1)
+    expect(backend.callsTo('backend:changePlan')).toEqual([])
   })
 
   it('neither sells the free plan nor switches to it', async () => {
@@ -325,7 +325,7 @@ describe('usePricingTable: the current plan', () => {
     const table = await read()
     expect(table.currentPlan.value).toMatchObject({ key: 'pro', isCurrent: true, isCurrentPrice: true })
     expect(table.planAction(table.currentPlan.value!)).toEqual({ kind: 'cancel' })
-    expect(backend.callsTo('billing:createCheckout')).toEqual([])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([])
   })
 })
 
@@ -334,15 +334,15 @@ describe('usePricingTable: loading, failures and one action at a time', () => {
     const backend = createBackendMock({ user: {} })
     const table = await read()
     expect([table.plans.value, table.isLoading.value, table.isReady.value, table.error.value]).toEqual([[], true, false, null])
-    backend.state.queries['billing:getPricing'] = PRICING
-    backend.state.queries['billing:getBilling'] = billingRead()
+    backend.state.queries['backend:getPricing'] = PRICING
+    backend.state.queries['backend:getBilling'] = billingRead()
     await flushPromises()
     expect([table.plans.value.map(entry => entry.key), table.isLoading.value, table.isReady.value]).toEqual([['starter', 'pro', 'team'], false, true])
   })
 
   it('says why the pricing could not be read', async () => {
     const backend = buyer()
-    backend.fail('billing:getPricing', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
+    backend.fail('backend:getPricing', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     const table = await read()
     expect(table.error.value).toMatchObject({ code: 'unavailable' })
     expect(table.errorText.value).toBeTruthy()
@@ -352,7 +352,7 @@ describe('usePricingTable: loading, failures and one action at a time', () => {
   it('runs one action at a time, busy on its own button, and holds its failure, freeing it', async () => {
     const backend = buyer()
     let fail!: () => void
-    backend.stub('billing:createCheckout', () => new Promise((_resolve, reject) => {
+    backend.stub('backend:createCheckout', () => new Promise((_resolve, reject) => {
       fail = () => reject(backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     }))
     const onError = vi.fn()
@@ -364,7 +364,7 @@ describe('usePricingTable: loading, failures and one action at a time', () => {
     expect(table.bind.planAction({ key: 'pro', name: 'Pro' })).toMatchObject({ 'aria-disabled': 'true', 'data-state': 'pending' })
     expect(table.bind.planAction({ key: 'team', name: 'Team' })).toMatchObject({ 'data-state': 'idle' })
     await press(table, 'team')
-    expect(backend.callsTo('billing:createCheckout')).toHaveLength(1)
+    expect(backend.callsTo('backend:createCheckout')).toHaveLength(1)
 
     fail()
     await first
@@ -376,15 +376,15 @@ describe('usePricingTable: loading, failures and one action at a time', () => {
 
   it('cancels the plan and takes it back, telling its caller', async () => {
     const backend = buyer(PRICING, subscriptionRead('pro'))
-    backend.stub('billing:cancelSubscription', () => null)
-    backend.stub('billing:uncancelSubscription', () => null)
+    backend.stub('backend:cancelSubscription', () => null)
+    backend.stub('backend:uncancelSubscription', () => null)
     const onCanceled = vi.fn()
     const onUncanceled = vi.fn()
     const table = await read({ onCanceled, onUncanceled })
     await table.cancelPlan('pro')
     await table.uncancelPlan('pro')
-    expect(backend.callsTo('billing:cancelSubscription')).toHaveLength(1)
-    expect(backend.callsTo('billing:uncancelSubscription')).toHaveLength(1)
+    expect(backend.callsTo('backend:cancelSubscription')).toHaveLength(1)
+    expect(backend.callsTo('backend:uncancelSubscription')).toHaveLength(1)
     expect([onCanceled, onUncanceled].map(fn => fn.mock.calls.length)).toEqual([1, 1])
   })
 })

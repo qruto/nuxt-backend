@@ -30,13 +30,13 @@ beforeEach(() => {
     { key: 'stripTips', name: 'Strip tips', description: 'Ideas.', subscribed: true, pending: false },
   ]
   backend = createBackendMock({ user: { name: 'Ada' } })
-  backend.stub('email:getEmailPreferences', () => topics.value)
-  backend.stub('email:setEmailTopic', ({ topic, subscribed }: { topic: string, subscribed: boolean }) => {
+  backend.stub('backend:getEmailPreferences', () => topics.value)
+  backend.stub('backend:setEmailTopic', ({ topic, subscribed }: { topic: string, subscribed: boolean }) => {
     const pending = topic === 'productNews' && subscribed
     topics.value = topics.value.map(entry => entry.key === topic ? { ...entry, subscribed: subscribed && !pending, pending } : entry)
     return { state: pending ? 'pending' : subscribed ? 'subscribed' : 'unsubscribed' }
   })
-  backend.stub('email:unsubscribeAllTopics', () => {
+  backend.stub('backend:unsubscribeAllTopics', () => {
     topics.value = topics.value.map(entry => ({ ...entry, subscribed: false, pending: false }))
     return null
   })
@@ -77,13 +77,13 @@ describe('the profile\'s Email section', () => {
 
 describe('a refused preference', () => {
   it('puts its box back as it is stored', async () => {
-    backend.fail('email:setEmailTopic', new Error('Server unreachable'))
+    backend.fail('backend:setEmailTopic', new Error('Server unreachable'))
     const profile = await mountSuspended(ProfileSettings)
     await flushPromises()
     const box = profile.findAll<HTMLInputElement>('input[data-preferences="topic-input"]')[1]!
     await box.setValue(false)
     await flushPromises()
-    expect(backend.callsTo('email:setEmailTopic')).toEqual([{ topic: 'stripTips', subscribed: false }])
+    expect(backend.callsTo('backend:setEmailTopic')).toEqual([{ topic: 'stripTips', subscribed: false }])
     expect(box.element.checked).toBe(true)
     expect(profile.find('[data-profile="section-preferences"] [role="alert"]').exists()).toBe(true)
   })
@@ -97,8 +97,8 @@ describe('the notification channels', () => {
       { type: 'auth.passkey_added', channels: [{ channel: 'app', enabled: true }, { channel: 'email', enabled: true }] },
       { type: 'billing.credits_low', channels: [{ channel: 'app', enabled: true }] },
     ]
-    backend.stub('notifications:getNotificationChannels', () => channels.value)
-    backend.stub('notifications:setNotificationChannel', ({ type, channel, enabled }: { type: string, channel: string, enabled: boolean }) => {
+    backend.stub('backend:getNotificationChannels', () => channels.value)
+    backend.stub('backend:setNotificationChannel', ({ type, channel, enabled }: { type: string, channel: string, enabled: boolean }) => {
       channels.value = channels.value.map(kind => kind.type === type ? { ...kind, channels: kind.channels.map(choice => choice.channel === channel ? { ...choice, enabled } : choice) } : kind)
       return null
     })
@@ -138,8 +138,8 @@ describe('the unsubscribe page', () => {
   it('names the topic, changes nothing on opening, and leaves it on one press', async () => {
     const view = ref<EmailLinkView | null>({ kind: 'unsubscribe', topic: { key: 'stripTips', name: 'Strip tips', description: 'Ideas.' }, subscribed: true })
     const leave = vi.fn(() => true)
-    backend.stub('email:getEmailLink', () => view.value)
-    backend.stub('email:unsubscribeByLink', leave)
+    backend.stub('backend:getEmailLink', () => view.value)
+    backend.stub('backend:unsubscribeByLink', leave)
     const page = await mountSuspended(EmailUnsubscribe, { props: { link: { token: '1.k1.stripTips.sig' } } })
     await flushPromises()
     expect(page.get('[data-unsubscribe="message"]').text()).toBe('You get this email because you joined Strip tips. Leave it with one press.')
@@ -151,7 +151,7 @@ describe('the unsubscribe page', () => {
   })
 
   it('says a link that does not work, and a link without a code', async () => {
-    backend.stub('email:getEmailLink', () => null)
+    backend.stub('backend:getEmailLink', () => null)
     const broken = await mountSuspended(EmailUnsubscribe, { props: { link: { token: 'forged' } } })
     await flushPromises()
     expect(broken.get('[data-unsubscribe="message"]').text()).toBe('This link does not work. Open the link in the email again.')
@@ -160,7 +160,7 @@ describe('the unsubscribe page', () => {
   })
 
   it('links a dead link, and one with nothing left to confirm, to the profile, where the topics are', async () => {
-    backend.stub('email:getEmailLink', () => null)
+    backend.stub('backend:getEmailLink', () => null)
     const manage = (page: { find: (selector: string) => { exists: () => boolean, text: () => string, attributes: (name: string) => string | undefined } }) => {
       const link = page.find('[data-unsubscribe="manage"]')
       return link.exists() ? [link.text(), link.attributes('href')] : null
@@ -172,8 +172,8 @@ describe('the unsubscribe page', () => {
     // An app without the profile page has nowhere to send them.
     expect(manage(await mountSuspended(EmailUnsubscribe, { props: { link: {} } }))).toBeNull()
 
-    backend.stub('email:getEmailLink', () => ({ kind: 'confirm', topic: { key: 'productNews', name: 'Product news', description: 'Monthly.' }, subscribed: false }))
-    backend.stub('email:confirmEmailTopic', () => 'nothing')
+    backend.stub('backend:getEmailLink', () => ({ kind: 'confirm', topic: { key: 'productNews', name: 'Product news', description: 'Monthly.' }, subscribed: false }))
+    backend.stub('backend:confirmEmailTopic', () => 'nothing')
     const lapsed = await mountSuspended(EmailUnsubscribe, { props: { link: { confirm: 'c1.k1.productNews.x.sig' }, manageTo: '/account' } })
     await flushPromises()
     expect(manage(lapsed)).toBeNull()
@@ -183,8 +183,8 @@ describe('the unsubscribe page', () => {
   })
 
   it('confirms a double opt-in once', async () => {
-    backend.stub('email:getEmailLink', () => ({ kind: 'confirm', topic: { key: 'productNews', name: 'Product news', description: 'Monthly.' }, subscribed: false }))
-    backend.stub('email:confirmEmailTopic', () => 'confirmed')
+    backend.stub('backend:getEmailLink', () => ({ kind: 'confirm', topic: { key: 'productNews', name: 'Product news', description: 'Monthly.' }, subscribed: false }))
+    backend.stub('backend:confirmEmailTopic', () => 'confirmed')
     const page = await mountSuspended(EmailUnsubscribe, { props: { link: { confirm: 'c1.k1.productNews.x.sig' } } })
     await flushPromises()
     await page.get('[data-unsubscribe="confirm"]').trigger('click')
@@ -210,7 +210,7 @@ describe('useEmailLink', () => {
   }
 
   it('reads what the link names, and says nothing is loading once it has', async () => {
-    backend.stub('email:getEmailLink', () => VIEW)
+    backend.stub('backend:getEmailLink', () => VIEW)
     const page = await withLink({ token: '1.k1.stripTips.sig' })
     expect(page.state.value).toBe('ready')
     expect(page.isLoading.value).toBe(false)
@@ -220,8 +220,8 @@ describe('useEmailLink', () => {
   })
 
   it('reports a failed action as `{ code, data, message }`, which the page words through its labels', async () => {
-    backend.stub('email:getEmailLink', () => VIEW)
-    backend.fail('email:unsubscribeByLink', backendError('rate_limited'))
+    backend.stub('backend:getEmailLink', () => VIEW)
+    backend.fail('backend:unsubscribeByLink', backendError('rate_limited'))
     const page = await withLink({ token: '1.k1.stripTips.sig' })
     await page.leave()
     await flushPromises()
@@ -251,7 +251,7 @@ describe('the presence watch', () => {
   it('records the browser\'s time zone once a day per tab, signed in', async () => {
     sessionStorage.clear()
     const recorded = vi.fn(() => null)
-    backend.stub('email:recordTimeZone', recorded)
+    backend.stub('backend:recordTimeZone', recorded)
     await mountSuspended(defineComponent({
       setup() {
         watchPresence()

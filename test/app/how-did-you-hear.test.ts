@@ -12,10 +12,10 @@ let backend: ReturnType<typeof createBackendMock>
 
 beforeEach(() => {
   backend = createBackendMock({ user: { name: 'Ada' } })
-  backend.state.queries['audit:getSource'] = { asked: false, answer: null, campaign: null }
-  backend.stub('audit:recordSource', ({ answer }: { answer?: string | null }) => {
+  backend.state.queries['backend:getSource'] = { asked: false, answer: null, campaign: null }
+  backend.stub('backend:recordSource', ({ answer }: { answer?: string | null }) => {
     const view = { asked: true, answer: answer ?? null, campaign: null }
-    backend.state.queries['audit:getSource'] = view
+    backend.state.queries['backend:getSource'] = view
     return view
   })
 })
@@ -35,7 +35,7 @@ describe('<HowDidYouHear>', () => {
   })
 
   it('emits done with null at once for a person asked before', async () => {
-    backend.state.queries['audit:getSource'] = { asked: true, answer: 'search', campaign: null }
+    backend.state.queries['backend:getSource'] = { asked: true, answer: 'search', campaign: null }
     const wrapper = await mountSuspended(HowDidYouHear)
     await flushPromises()
     expect(wrapper.emitted('answered')).toEqual([[null]])

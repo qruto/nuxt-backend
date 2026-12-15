@@ -4,12 +4,13 @@ import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { ReferralConsole, ReferralsApiRefs } from './use-referrals'
 
 export interface UseAdminReferralsOptions {
-  /** Override the injected `api.referrals` namespace. */
+  /** Override the injected `api.backend`. */
   api?: ReferralsApiRefs
   /** Show this referrer's history beside the totals. */
   referrerId?: MaybeRefOrGetter<string | undefined>
@@ -32,9 +33,9 @@ export interface UseAdminReferralsReturn {
 
 /**
  * The admin console's Referrals tab, as data: the program's totals, the top
- * referrers, the flagged queue and one referrer's history, through
- * `backend/referrals.ts`, and the decision an administrator makes on a
- * flagged referral.
+ * referrers, the flagged queue and one referrer's history, and the decision
+ * an administrator makes on a flagged referral. The `referrals` key of
+ * `defineBackend` turns the program on.
  */
 export function useAdminReferrals(options: UseAdminReferralsOptions = {}): UseAdminReferralsReturn {
   const api = useBackendNamespace<ReferralsApiRefs>('referrals', 'useAdminReferrals', options.api)
@@ -44,7 +45,7 @@ export function useAdminReferrals(options: UseAdminReferralsOptions = {}): UseAd
   const read = useLiveQuery(api.getAdminReferrals, () => (signedOut.value ? 'skip' : (toValue(options.referrerId) ? { referrerId: toValue(options.referrerId)! } : {})))
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
-  if (!api.resolveReferral && diagnostics.enabled) console.warn('[nuxt-backend] useAdminReferrals(): the backend exports no `resolveReferral`: re-export it from backend/referrals.ts with the rest of `referrals.api`.')
+  if (!api.resolveReferral && diagnostics.enabled) console.warn(missingFunction('resolveReferral', 'useAdminReferrals()', 'referrals').message)
   const resolveCall = api.resolveReferral ? useMutation(api.resolveReferral) : null
 
   const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
@@ -59,7 +60,7 @@ export function useAdminReferrals(options: UseAdminReferralsOptions = {}): UseAd
     isPending,
     error: state.error,
     resolve: (id, resolution) => run(async () => {
-      if (!resolveCall) throw new Error('[nuxt-backend] The Referrals tab needs `resolveReferral` re-exported from setupReferrals() in backend/referrals.ts, or pass `{ api }` to useAdminReferrals().')
+      if (!resolveCall) throw missingFunction('resolveReferral', 'useAdminReferrals()', 'referrals')
       return (await resolveCall({ id, resolution })).resolved
     }),
   }

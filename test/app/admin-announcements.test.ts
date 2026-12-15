@@ -19,7 +19,7 @@ afterEach(() => resetBackendMock())
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
-const CONSOLE = 'email:getAnnouncementsConsole'
+const CONSOLE = 'backend:getAnnouncementsConsole'
 
 function announcement(id: string, fields: Partial<AnnouncementRow> = {}): AnnouncementRow {
   return { id, message: `Notice ${id}`, expiresAt: Date.now() + DAY, publishedAt: Date.now() - HOUR, ...fields }
@@ -39,11 +39,11 @@ function consoleOf(fields: Partial<AnnouncementsConsole> = {}): AnnouncementsCon
 /** An administrator, the console answering `fields`, and every change answered. */
 function administrator(fields: Partial<AnnouncementsConsole> = {}): BackendMock {
   const backend = createBackendMock({ user: { role: 'admin' }, queries: { [CONSOLE]: consoleOf(fields) } })
-  backend.stub('email:publishAnnouncement', () => ({ id: 'a-new' }))
-  backend.stub('email:endAnnouncement', () => ({ ended: true }))
-  backend.stub('email:previewAnnouncement', () => ({ emailId: 'em_1' }))
-  backend.stub('email:sendAnnouncement', (args: { scheduledAt?: number }) => ({ sendAt: args.scheduledAt ?? Date.now() }))
-  backend.stub('email:cancelAnnouncement', () => ({ cancelled: true }))
+  backend.stub('backend:publishAnnouncement', () => ({ id: 'a-new' }))
+  backend.stub('backend:endAnnouncement', () => ({ ended: true }))
+  backend.stub('backend:previewAnnouncement', () => ({ emailId: 'em_1' }))
+  backend.stub('backend:sendAnnouncement', (args: { scheduledAt?: number }) => ({ sendAt: args.scheduledAt ?? Date.now() }))
+  backend.stub('backend:cancelAnnouncement', () => ({ cancelled: true }))
   return backend
 }
 
@@ -119,7 +119,7 @@ describe('the Announcements tab', () => {
     await form.trigger('submit')
     await flushPromises()
 
-    const [sent] = backend.callsTo('email:publishAnnouncement') as Array<Record<string, unknown>>
+    const [sent] = backend.callsTo('backend:publishAnnouncement') as Array<Record<string, unknown>>
     expect(sent).toEqual({
       message: 'Pro is 20% off this week.',
       link: { url: '/pricing', label: 'See plans' },
@@ -142,7 +142,7 @@ describe('the Announcements tab', () => {
     await form.find('input[type="datetime-local"]').setValue(localInput(at))
     await form.trigger('submit')
     await flushPromises()
-    expect(backend.callsTo('email:publishAnnouncement')).toEqual([{ message: 'We launch on Monday.', expiresAt: Math.floor(at / 60_000) * 60_000 }])
+    expect(backend.callsTo('backend:publishAnnouncement')).toEqual([{ message: 'We launch on Monday.', expiresAt: Math.floor(at / 60_000) * 60_000 }])
 
     await form.find('textarea').setValue('Doors open.')
     await form.find('input[type="checkbox"]').setValue(true)
@@ -153,13 +153,13 @@ describe('the Announcements tab', () => {
     await form.find('[data-admin="announcements-email"] textarea').setValue('Come in.')
     await form.trigger('submit')
     await flushPromises()
-    expect(backend.callsTo('email:publishAnnouncement')[1]).toMatchObject({ broadcast: { audience: 'waitlist', subject: 'We are open', body: 'Come in.' } })
-    expect((backend.callsTo('email:publishAnnouncement')[1] as { broadcast: object }).broadcast).not.toHaveProperty('topic')
+    expect(backend.callsTo('backend:publishAnnouncement')[1]).toMatchObject({ broadcast: { audience: 'waitlist', subject: 'We are open', body: 'Come in.' } })
+    expect((backend.callsTo('backend:publishAnnouncement')[1] as { broadcast: object }).broadcast).not.toHaveProperty('topic')
   })
 
   it('keeps the draft and says why, as an alert, when publishing is refused', async () => {
     const backend = administrator()
-    backend.fail('email:publishAnnouncement', backendError('invalid_input', { field: 'expiresAt' }, 'A notice expires within 90 days.'))
+    backend.fail('backend:publishAnnouncement', backendError('invalid_input', { field: 'expiresAt' }, 'A notice expires within 90 days.'))
     const wrapper = await tab()
     const textarea = wrapper.find<HTMLTextAreaElement>('[data-admin="announcements-compose"] textarea')
     await textarea.setValue('Too far out.')
@@ -202,13 +202,13 @@ describe('the Announcements tab', () => {
     await dialog.find('[data-confirm="cancel"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-confirm="dialog"]').exists()).toBe(false)
-    expect(backend.callsTo('email:endAnnouncement')).toEqual([])
+    expect(backend.callsTo('backend:endAnnouncement')).toEqual([])
 
     await end.trigger('click')
     await flushPromises()
     await wrapper.find('[data-confirm="accept"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('email:endAnnouncement')).toEqual([{ id: 'a1' }])
+    expect(backend.callsTo('backend:endAnnouncement')).toEqual([{ id: 'a1' }])
   })
 
   it('says where each email stands, and offers to send or cancel only one that has not gone out', async () => {
@@ -251,12 +251,12 @@ describe('the Announcements tab', () => {
     const row = item(wrapper, 'a1')
     await row.find('[data-admin="announcement-preview"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('email:previewAnnouncement')).toEqual([{ id: 'a1' }])
+    expect(backend.callsTo('backend:previewAnnouncement')).toEqual([{ id: 'a1' }])
     expect(message(wrapper).text()).toBe('A preview is on its way to your address.')
 
     await row.find('[data-admin="announcement-send"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('email:sendAnnouncement')).toEqual([{ id: 'a1' }])
+    expect(backend.callsTo('backend:sendAnnouncement')).toEqual([{ id: 'a1' }])
     expect(message(wrapper).text()).toBe('The email is on its way.')
 
     const at = Date.now() + 2 * DAY
@@ -265,7 +265,7 @@ describe('the Announcements tab', () => {
     await sendAt.setValue(localInput(at))
     await row.find('[data-admin="announcement-send"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('email:sendAnnouncement')[1]).toEqual({ id: 'a1', scheduledAt: Math.floor(at / 60_000) * 60_000 })
+    expect(backend.callsTo('backend:sendAnnouncement')[1]).toEqual({ id: 'a1', scheduledAt: Math.floor(at / 60_000) * 60_000 })
     expect(message(wrapper).text()).toBe('The email is scheduled.')
   })
 
@@ -279,13 +279,13 @@ describe('the Announcements tab', () => {
     await item(wrapper, 'a1').find('[data-admin="announcement-send"]').trigger('click')
     await flushPromises()
     expect(asked).toEqual(['Send this email to everyone in its audience who opted in? It goes out once and cannot be called back.'])
-    expect(backend.callsTo('email:sendAnnouncement')).toEqual([])
+    expect(backend.callsTo('backend:sendAnnouncement')).toEqual([])
 
     // Cancelling an email asks nothing: it sends nobody anything.
     await item(wrapper, 'a1').find('[data-admin="announcement-cancel"]').trigger('click')
     await flushPromises()
     expect(asked).toHaveLength(1)
-    expect(backend.callsTo('email:cancelAnnouncement')).toEqual([{ id: 'a1' }])
+    expect(backend.callsTo('backend:cancelAnnouncement')).toEqual([{ id: 'a1' }])
     expect(message(wrapper).text()).toBe('The email is cancelled.')
   })
 
@@ -308,13 +308,13 @@ describe('the Announcements tab', () => {
     // Still focusable, so the hint above is found; the server refuses the send anyway.
     expect(send.attributes('aria-disabled')).toBe('true')
     expect(send.attributes('disabled')).toBeUndefined()
-    expect(backend.callsTo('email:sendAnnouncement')).toEqual([])
+    expect(backend.callsTo('backend:sendAnnouncement')).toEqual([])
   })
 
   it('runs one change at a time: the busy button says so, and a second press sends nothing', async () => {
     const backend = administrator({ announcements: [announcement('a1', { broadcast: { audience: 'accounts', subject: 'Launch', body: 'Hi', state: 'draft' } })] })
     let land!: () => void
-    backend.stub('email:previewAnnouncement', () => new Promise((resolve) => {
+    backend.stub('backend:previewAnnouncement', () => new Promise((resolve) => {
       land = () => resolve({ emailId: 'em_1' })
     }))
     const wrapper = await tab()
@@ -329,8 +329,8 @@ describe('the Announcements tab', () => {
     await row.find('[data-admin="announcement-cancel"]').trigger('click')
     await row.find('[data-admin="announcement-end"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('email:cancelAnnouncement')).toEqual([])
-    expect(backend.callsTo('email:endAnnouncement')).toEqual([])
+    expect(backend.callsTo('backend:cancelAnnouncement')).toEqual([])
+    expect(backend.callsTo('backend:endAnnouncement')).toEqual([])
 
     land()
     await flushPromises()

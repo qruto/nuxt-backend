@@ -15,7 +15,7 @@ test('the table passes axe-core\'s WCAG A and AA rules', async () => {
   createBackendMock({
     user: {},
     queries: {
-      'billing:getPricing': {
+      'backend:getPricing': {
         plans: [{ key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: [], prices: { month: { productId: 'prod_pro', amount: 900, currency: 'eur', monthly: 900 } } }],
         packs: [],
       },

@@ -936,6 +936,15 @@ jobs:
           pnpm exec convex codegen --component-dir ../src/convex/components/backend
           git diff --exit-code -- ../src/convex/components/backend/_generated
 
+      # Convex runs `import()` in actions only, and convex-test runs it
+      # anywhere: a query that loads an optional peer that way passes every
+      # test and fails on a deployment. This calls the functions that reach
+      # one (presence, the chat, the knowledge store) on a local deployment of
+      # their own, with no account and no keys.
+      - name: Optional components on a local deployment
+        if: ${{ !cancelled() }}
+        run: pnpm check:convex-runtime
+
       # vue-tsc over the website, with diagnostics from upstream layer sources
       # (Docus ships app code that type-checks against its own peer set)
       # filtered out — see the script.

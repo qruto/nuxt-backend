@@ -27,9 +27,9 @@ afterEach(() => {
 const PROGRAM: ReferralProgram = { referred: { kind: 'trial', days: 14 }, referrer: { kind: 'pack', name: '500 credits' }, holdDays: 30, caps: { perReferrer: null, perMonth: null } }
 
 function signedIn(program: ReferralProgram = PROGRAM): BackendMock {
-  const backend = createBackendMock({ user: {}, queries: { 'referrals:getReferrals': { claimed: 3, held: 1, rewarded: 1, referrals: [] } } })
-  backend.stub('referrals:getReferralCode', () => ({ code: 'ADA 123', sharePages: false, program }))
-  backend.stub('referrals:setReferralSharing', () => null)
+  const backend = createBackendMock({ user: {}, queries: { 'backend:getReferrals': { claimed: 3, held: 1, rewarded: 1, referrals: [] } } })
+  backend.stub('backend:getReferralCode', () => ({ code: 'ADA 123', sharePages: false, program }))
+  backend.stub('backend:setReferralSharing', () => null)
   return backend
 }
 
@@ -62,7 +62,7 @@ describe('useReferrals', () => {
   it('makes the code on the first read, with the link on this site and what both sides get', async () => {
     const backend = signedIn()
     const referrals = await inPage()
-    expect(backend.callsTo('referrals:getReferralCode')).toEqual([{}])
+    expect(backend.callsTo('backend:getReferralCode')).toEqual([{}])
     expect(referrals.code.value).toBe('ADA 123')
     expect(referrals.link.value).toBe(`${window.location.origin}/r/ADA%20123`)
     expect(referrals.shareText.value).toBe('Try this app with my link. You get 14 days free. I earn 500 credits when you become a customer.')
@@ -95,7 +95,7 @@ describe('useReferrals', () => {
     expect(referrals.code.value).toBeNull()
     expect(referrals.link.value).toBeNull()
     expect(referrals.isLoading.value).toBe(false)
-    expect(backend.callsTo('referrals:getReferralCode')).toEqual([])
+    expect(backend.callsTo('backend:getReferralCode')).toEqual([])
 
     backend.signIn()
     await flushPromises()
@@ -108,7 +108,7 @@ describe('useReferrals', () => {
 
   it('says why the code could not be read, and is done loading', async () => {
     const backend = signedIn()
-    backend.fail('referrals:getReferralCode', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
+    backend.fail('backend:getReferralCode', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     const referrals = await inPage()
     expect(referrals.code.value).toBeNull()
     expect(referrals.error.value).toMatchObject({ code: 'unavailable' })
@@ -175,10 +175,10 @@ describe('useReferrals', () => {
     const backend = signedIn()
     const referrals = await inPage()
     await referrals.setSharePages(true)
-    expect(backend.callsTo('referrals:setReferralSharing')).toEqual([{ share: true }])
+    expect(backend.callsTo('backend:setReferralSharing')).toEqual([{ share: true }])
     expect(referrals.sharePages.value).toBe(true)
 
-    backend.fail('referrals:setReferralSharing', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
+    backend.fail('backend:setReferralSharing', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     await expect(referrals.setSharePages(false)).rejects.toThrow()
     expect(referrals.sharePages.value).toBe(true)
     expect(referrals.error.value).toMatchObject({ code: 'unavailable' })

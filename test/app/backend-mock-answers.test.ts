@@ -141,7 +141,7 @@ describe('the mock\'s account answers', () => {
   })
 
   it('signs every other device out, and records the request', async () => {
-    const backend = createBackendMock({ user: {}, queries: { 'auth:listSessions': [] } })
+    const backend = createBackendMock({ user: {}, queries: { 'backend:listSessions': [] } })
     const sessions = inSetup(() => useSessions())
     await sessions.revokeOthers()
     expect(backend.callsTo('revokeOtherSessions')).toHaveLength(1)
@@ -172,7 +172,7 @@ describe('the mock\'s account answers', () => {
 })
 
 describe('the mock\'s one-shot queries', () => {
-  const PHASE = makeFunctionReference<'query'>('access:getAccessPhase')
+  const PHASE = makeFunctionReference<'query'>('backend:getAccessPhase')
 
   /** Ask `PHASE` once, as `useAsyncQuery` does in the browser, and whether the answer came yet. */
   function askOnce() {
@@ -189,12 +189,12 @@ describe('the mock\'s one-shot queries', () => {
     expect(asked.settled).toBe(false)
     expect(backend.callsTo(PHASE)).toEqual([{}])
 
-    backend.state.queries['access:getAccessPhase'] = { phase: 'public' }
+    backend.state.queries['backend:getAccessPhase'] = { phase: 'public' }
     await expect(asked.answer).resolves.toEqual({ phase: 'public' })
   })
 
   it('waits while a function answers undefined, and rejects once the query fails', async () => {
-    const backend = createBackendMock({ queries: { 'access:getAccessPhase': () => undefined } })
+    const backend = createBackendMock({ queries: { 'backend:getAccessPhase': () => undefined } })
     const asked = askOnce()
     await flushPromises()
     expect(asked.settled).toBe(false)
@@ -204,7 +204,7 @@ describe('the mock\'s one-shot queries', () => {
   })
 
   it('answers at once a query that has its answer, or its stub\'s', async () => {
-    const backend = createBackendMock({ queries: { 'access:getAccessPhase': { phase: 'invite-only' } } })
+    const backend = createBackendMock({ queries: { 'backend:getAccessPhase': { phase: 'invite-only' } } })
     await expect(askOnce().answer).resolves.toEqual({ phase: 'invite-only' })
     backend.stub(PHASE, async () => ({ phase: 'public' }))
     await expect(askOnce().answer).resolves.toEqual({ phase: 'public' })
@@ -215,17 +215,17 @@ describe('the mock\'s one-shot queries', () => {
     const asked = askOnce()
     // The next test's mock replaces it: the question fails at once, and
     // neither the new mock's answer nor the old one's, too late, reaches it.
-    createBackendMock({ queries: { 'access:getAccessPhase': { phase: 'public' } } })
-    await expect(asked.answer).rejects.toThrow('reset before the query access:getAccessPhase answered')
-    first.state.queries['access:getAccessPhase'] = { phase: 'public' }
+    createBackendMock({ queries: { 'backend:getAccessPhase': { phase: 'public' } } })
+    await expect(asked.answer).rejects.toThrow('reset before the query backend:getAccessPhase answered')
+    first.state.queries['backend:getAccessPhase'] = { phase: 'public' }
     await flushPromises()
     await expect(asked.answer).rejects.toThrow('reset before')
 
     const second = createBackendMock()
     const again = askOnce()
     resetBackendMock()
-    await expect(again.answer).rejects.toThrow('reset before the query access:getAccessPhase answered')
-    second.state.queries['access:getAccessPhase'] = { phase: 'public' }
+    await expect(again.answer).rejects.toThrow('reset before the query backend:getAccessPhase answered')
+    second.state.queries['backend:getAccessPhase'] = { phase: 'public' }
     await flushPromises()
     await expect(again.answer).rejects.toThrow('reset before')
   })

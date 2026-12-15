@@ -75,9 +75,9 @@ function subscribedTo(productId: string, fields: Partial<Subscription> = {}, pri
   return createBackendMock({
     user: {},
     queries: {
-      'billing:getBilling': holding(subscriptionRead(plan, { id: 'sub_1', interval, currentPeriodEnd: Date.parse(PERIOD_END), ...fields })),
-      'billing:getFeatures': { plans: [productId], benefits: [] },
-      'billing:getPricing': pricing,
+      'backend:getBilling': holding(subscriptionRead(plan, { id: 'sub_1', interval, currentPeriodEnd: Date.parse(PERIOD_END), ...fields })),
+      'backend:getFeatures': { plans: [productId], benefits: [] },
+      'backend:getPricing': pricing,
     },
   })
 }
@@ -152,13 +152,13 @@ describe('useBilling().changeOf', () => {
     const backend = subscribedTo('prod_pro')
     const billing = await billingState()
     expect(billing.changeOf(to('pro'))).toBeNull()
-    backend.state.queries['billing:getBilling'] = holding(subscriptionRead('free', { id: 'sub_free', interval: null, free: true }))
+    backend.state.queries['backend:getBilling'] = holding(subscriptionRead('free', { id: 'sub_free', interval: null, free: true }))
     await flushPromises()
     expect(billing.changeOf(to('team'))).toBeNull()
-    backend.state.queries['billing:getBilling'] = holding(subscriptionRead('pro', { id: 'pass:sub_pass', interval: null, pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: 1 } }))
+    backend.state.queries['backend:getBilling'] = holding(subscriptionRead('pro', { id: 'pass:sub_pass', interval: null, pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: 1 } }))
     await flushPromises()
     expect(billing.changeOf(to('team'))).toBeNull()
-    backend.state.queries['billing:getBilling'] = holding(null)
+    backend.state.queries['backend:getBilling'] = holding(null)
     await flushPromises()
     expect(billing.changeOf(to('team'))).toBeNull()
   })
@@ -189,11 +189,11 @@ describe('<PricingTable>\'s switch confirmation', () => {
     expect(part(wrapper, 'pricing', 'change-title').text()).toBe('Switch to Team?')
     expect(part(wrapper, 'pricing', 'change-when').text()).toBe('$29/mo from now on. The switch happens at once, and the difference for this period is settled now.')
     // Nothing changed before the confirmation.
-    expect(backend.callsTo('billing:changePlan')).toEqual([])
+    expect(backend.callsTo('backend:changePlan')).toEqual([])
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
     // The difference is charged now, as the confirmation says, whatever the organization's default.
-    expect(backend.callsTo('billing:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'team', interval: 'month', proration: 'invoice' }])
     expect(wrapper.emitted('plan-changed')).toEqual([['team']])
     expect(part(wrapper, 'pricing', 'change-confirm').exists()).toBe(false)
   })
@@ -214,7 +214,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     expect(part(wrapper, 'pricing', 'change-when').text()).toBe('$29/mo from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.')
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'team', interval: 'month', proration: 'invoice' }])
     wrapper.unmount()
     subscribedTo('prod_pro', trialing(3))
     const ends = await table()
@@ -224,7 +224,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
 
   it('states the price in the subscription\'s currency, which the provider keeps, on a page in another', async () => {
     const backend = subscribedTo('prod_pro', { currency: 'usd' })
-    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : PRICING)
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : PRICING)
     const wrapper = await mountSuspended(PricingTable, { attachTo: document.body, route: '/pricing?currency=eur' })
     await flushPromises()
     expect(card(wrapper, 'Team').find('[data-pricing="plan-price"]').text()).toContain('€27')
@@ -234,22 +234,22 @@ describe('<PricingTable>\'s switch confirmation', () => {
 
   it('offers no switch to a plan with no price in the subscription\'s currency, which the provider would refuse', async () => {
     const backend = subscribedTo('prod_pro', { currency: 'eur' })
-    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros('usd') : PRICING)
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros('usd') : PRICING)
     const wrapper = await table()
     expect(card(wrapper, 'Team').find('[data-pricing="plan-action"]').exists()).toBe(false)
-    expect(backend.callsTo('billing:changePlan')).toEqual([])
+    expect(backend.callsTo('backend:changePlan')).toEqual([])
   })
 
   it('asks a gifted plan\'s holder too, saying the switch is a checkout that ends the gift, then checks the plan out', async () => {
     const backend = createBackendMock({
       user: {},
       queries: {
-        'billing:getBilling': holding(subscriptionRead('pro', { id: 'pass:sub_pass', interval: null, currentPeriodEnd: Date.parse(PERIOD_END), pass: { plan: 'pro', months: 3, startedAt: Date.parse('2099-01-15T00:00:00.000Z'), endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })),
-        'billing:getFeatures': { plans: ['prod_pass'], benefits: [] },
-        'billing:getPricing': PRICING,
+        'backend:getBilling': holding(subscriptionRead('pro', { id: 'pass:sub_pass', interval: null, currentPeriodEnd: Date.parse(PERIOD_END), pass: { plan: 'pro', months: 3, startedAt: Date.parse('2099-01-15T00:00:00.000Z'), endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })),
+        'backend:getFeatures': { plans: ['prod_pass'], benefits: [] },
+        'backend:getPricing': PRICING,
       },
     })
-    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/team' }))
+    backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/team' }))
     const wrapper = await mountSuspended(PricingTable, { attachTo: document.body, props: { redirect: false } })
     await flushPromises()
     await card(wrapper, 'Team').find('[data-pricing="plan-action"]').trigger('click')
@@ -258,8 +258,8 @@ describe('<PricingTable>\'s switch confirmation', () => {
     // The provider switches no pass (the server refuses it, a free product): its checkout replaces it in place.
     await part(wrapper, 'pricing', 'confirm-change').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:changePlan')).toEqual([])
-    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'team', interval: 'month' })])
+    expect(backend.callsTo('backend:changePlan')).toEqual([])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ plan: 'team', interval: 'month' })])
     expect(wrapper.emitted('checkout-opened')).toEqual([['https://checkout.example.com/team']])
     expect(part(wrapper, 'pricing', 'change-confirm').exists()).toBe(false)
   })
@@ -280,7 +280,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
     await part(wrapper, 'pricing', 'change-confirm').trigger('keydown', { key: 'Escape' })
     await flushPromises()
     expect(part(wrapper, 'pricing', 'change-confirm').exists()).toBe(false)
-    expect(backend.callsTo('billing:changePlan')).toEqual([])
+    expect(backend.callsTo('backend:changePlan')).toEqual([])
   })
 })
 
@@ -304,7 +304,7 @@ describe('the plan section\'s switch and pause', () => {
     expect(part(wrapper, 'settings', 'change-when').text()).toContain('The switch happens at once')
     await part(wrapper, 'settings', 'confirm-change').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'pro', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ subscriptionId: undefined, plan: 'pro', interval: 'year', proration: 'invoice' }])
     expect(wrapper.emitted('plan-changed')).toEqual([['pro', 'year']])
     expect(part(wrapper, 'settings', 'message').text()).toBe('The plan is now Pro, billed yearly.')
     expect(part(wrapper, 'settings', 'switch-picker').exists()).toBe(false)
@@ -316,7 +316,7 @@ describe('the plan section\'s switch and pause', () => {
     detected.value = 'eur'
     try {
       const backend = subscribedTo('prod_pro', { currency: 'usd' })
-      backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'usd' ? PRICING : inEuros())
+      backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'usd' ? PRICING : inEuros())
       const wrapper = await section()
       await part(wrapper, 'settings', 'change-plan').trigger('click')
       expect(part(wrapper, 'settings', 'switch-select').findAll('option').map(option => option.text())).toEqual(['Choose a plan', 'Pro, billed yearly · $90/yr', 'Team, billed monthly · $29/mo'])
@@ -328,7 +328,7 @@ describe('the plan section\'s switch and pause', () => {
 
   it('lists no price the subscription\'s currency has none for, which the provider would refuse to switch to', async () => {
     const backend = subscribedTo('prod_pro', { currency: 'eur' })
-    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros('usd') : PRICING)
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros('usd') : PRICING)
     const wrapper = await section()
     await part(wrapper, 'settings', 'change-plan').trigger('click')
     expect(part(wrapper, 'settings', 'switch-select').findAll('option').map(option => option.text())).toEqual(['Choose a plan', 'Pro, billed yearly · €88/yr'])
@@ -390,7 +390,7 @@ describe('the plan section\'s switch and pause', () => {
     await part(wrapper, 'settings', 'confirm-pause').trigger('click')
     await flushPromises()
     const resumesAt = Date.parse('2099-05-15T00:00:00.000Z')
-    expect(backend.callsTo('billing:pauseSubscription')).toEqual([{ subscriptionId: undefined, resumesAt }])
+    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: undefined, resumesAt }])
     expect(wrapper.emitted('plan-paused')).toEqual([[resumesAt]])
     const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(resumesAt)
     expect(part(wrapper, 'settings', 'message').text()).toBe(`The plan pauses when this period ends and resumes ${date}.`)
@@ -403,7 +403,7 @@ describe('the plan section\'s switch and pause', () => {
     await part(wrapper, 'settings', 'confirm-pause').trigger('click')
     await flushPromises()
     // Jan 31 and a month is Feb 28, never Mar 3.
-    expect(backend.callsTo('billing:pauseSubscription')).toEqual([{ subscriptionId: undefined, resumesAt: Date.parse('2099-02-28T00:00:00.000Z') }])
+    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ subscriptionId: undefined, resumesAt: Date.parse('2099-02-28T00:00:00.000Z') }])
   })
 
   it('offers no pause with one scheduled already, on a plan set to end, past due, or in its trial', async () => {
@@ -422,11 +422,11 @@ describe('<PricingTable> and its address', () => {
     const backend = createBackendMock({
       user: {},
       queries: {
-        'billing:getBilling': holding(null),
-        'billing:getPricing': { ...PRICING, packs: [{ key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'usd', isBestValue: false }] },
+        'backend:getBilling': holding(null),
+        'backend:getPricing': { ...PRICING, packs: [{ key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'usd', isBestValue: false }] },
       },
     })
-    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
+    backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
     return backend
   }
 
@@ -464,7 +464,7 @@ describe('<PricingTable> and its address', () => {
     await flushPromises()
     await wrapper.find('[data-pricing="pack-action"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:createCheckout').map(call => [(call as { plan?: string, pack?: string }).plan ?? (call as { pack?: string }).pack, (call as { successUrl: string }).successUrl])).toEqual([
+    expect(backend.callsTo('backend:createCheckout').map(call => [(call as { plan?: string, pack?: string }).plan ?? (call as { pack?: string }).pack, (call as { successUrl: string }).successUrl])).toEqual([
       ['pro', `${origin}/welcome?plan=pro`],
       ['credits100', `${origin}/credits`],
     ])

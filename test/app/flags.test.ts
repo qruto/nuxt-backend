@@ -34,7 +34,7 @@ const Page = defineComponent({
 
 beforeEach(() => {
   clearNuxtData()
-  backend = createBackendMock({ user: {}, queries: { 'flags:getFlags': values({ newEditor: true, labs: false }) } })
+  backend = createBackendMock({ user: {}, queries: { 'backend:getFlags': values({ newEditor: true, labs: false }) } })
 })
 
 describe('useFlag, on the backend mock', () => {
@@ -42,13 +42,13 @@ describe('useFlag, on the backend mock', () => {
     const page = await mountSuspended(Page, { props: { flag: 'newEditor' } })
     await flushPromises()
     expect(page.text()).toBe('New editor')
-    backend.state.queries['flags:getFlags'] = values({ newEditor: false })
+    backend.state.queries['backend:getFlags'] = values({ newEditor: false })
     await flushPromises()
     expect(page.text()).toBe('Classic editor')
   })
 
   it('reads a flag the app does not declare as off, and one of the package\'s own as it is', async () => {
-    backend.state.queries['flags:getFlags'] = values({ newEditor: true, pause_checkout: true })
+    backend.state.queries['backend:getFlags'] = values({ newEditor: true, pause_checkout: true })
     const unknown = await mountSuspended(Page, { props: { flag: 'oldEditor' } })
     const paused = await mountSuspended(Page, { props: { flag: 'pause_checkout' } })
     await flushPromises()
@@ -57,11 +57,11 @@ describe('useFlag, on the backend mock', () => {
   })
 
   it('reads off until the flags arrive', async () => {
-    delete backend.state.queries['flags:getFlags']
+    delete backend.state.queries['backend:getFlags']
     const page = await mountSuspended(Page, { props: { flag: 'newEditor' } })
     await flushPromises()
     expect(page.text()).toBe('Classic editor')
-    backend.state.queries['flags:getFlags'] = values({ newEditor: true })
+    backend.state.queries['backend:getFlags'] = values({ newEditor: true })
     await flushPromises()
     expect(page.text()).toBe('New editor')
   })
@@ -83,18 +83,18 @@ describe('useFlag, on the backend mock', () => {
 
 describe('<MaintenanceBanner>, on the backend mock', () => {
   it('shows the administrator\'s message while the switch is on, and goes once it is off, without a reload', async () => {
-    backend.state.queries['flags:getFlags'] = values({}, { message: 'Back at 3 pm.' })
+    backend.state.queries['backend:getFlags'] = values({}, { message: 'Back at 3 pm.' })
     const banner = await mountSuspended(MaintenanceBanner)
     await flushPromises()
     expect(banner.find('aside[data-maintenance="banner"]').attributes('aria-label')).toBe('Maintenance')
     expect(banner.text()).toBe('Back at 3 pm.')
-    backend.state.queries['flags:getFlags'] = values({})
+    backend.state.queries['backend:getFlags'] = values({})
     await nextTick()
     expect(banner.find('[data-maintenance="banner"]').exists()).toBe(false)
   })
 
   it('says the default sentence when the administrator wrote none', async () => {
-    backend.state.queries['flags:getFlags'] = values({}, { message: '' })
+    backend.state.queries['backend:getFlags'] = values({}, { message: '' })
     const banner = await mountSuspended(MaintenanceBanner)
     await flushPromises()
     expect(banner.text()).toBe('We\'re doing maintenance. Some things may not work for a little while.')

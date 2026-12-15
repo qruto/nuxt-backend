@@ -528,7 +528,8 @@ Playwright, minutes, and upload a screenshot of every module page as the
 promises, `pack` (the tarball gate,
 real npm and pnpm consumer installs side by side, a strict-pnpm one, a Convex codegen from the
 installed copy, the consumer type check, `npm audit signatures`), `website` (the docs site's
-codegen, the component's generated bindings, type check and one production-shape build),
+codegen, the component's generated bindings, the functions that reach an optional component on a
+local deployment (`pnpm check:convex-runtime`), type check and one production-shape build),
 `dependency-review`, the workflow lint (zizmor, actionlint) and the spell check, which need
 GitHub, the Windows leg of the test matrix, and the coverage thresholds.
 

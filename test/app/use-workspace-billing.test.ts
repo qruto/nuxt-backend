@@ -42,9 +42,9 @@ function backendWith(current: Subscription | null = subscription(), canManage = 
   return createBackendMock({
     user: {},
     queries: {
-      'billing:getBilling': billingRead({ subscription: current, canManage }),
-      'billing:getFeatures': { plans: [], benefits: [] },
-      'billing:getPricing': PRICING,
+      'backend:getBilling': billingRead({ subscription: current, canManage }),
+      'backend:getFeatures': { plans: [], benefits: [] },
+      'backend:getPricing': PRICING,
     },
   })
 }
@@ -84,7 +84,7 @@ describe('useWorkspaceBilling: the plan\'s state', () => {
 
   it('reads a failed read as a failure, never as a plan, and offers nothing on it', async () => {
     const backend = backendWith()
-    backend.fail('billing:getBilling', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
+    backend.fail('backend:getBilling', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     const read = await section()
     expect(read.state.value).toBe('error')
     expect(read.error.value).toMatchObject({ code: 'unavailable' })
@@ -95,7 +95,7 @@ describe('useWorkspaceBilling: the plan\'s state', () => {
   it('is loading until the plan is known, and busy while a return from checkout finishes', async () => {
     const backend = backendWith()
     // A read that answers nothing yet is still loading.
-    backend.state.queries['billing:getBilling'] = () => undefined
+    backend.state.queries['backend:getBilling'] = () => undefined
     const loading = await section()
     expect(loading.state.value).toBe('loading')
     expect(loading.isLoading.value).toBe(true)
@@ -137,9 +137,9 @@ describe('useWorkspaceBilling: what each offer waits for', () => {
     createBackendMock({
       user: {},
       queries: {
-        'billing:getBilling': billingRead({ subscription: subscription(), capabilities: { ...billingRead().capabilities, pause: 'until-resumed' } }),
-        'billing:getFeatures': { plans: [], benefits: [] },
-        'billing:getPricing': PRICING,
+        'backend:getBilling': billingRead({ subscription: subscription(), capabilities: { ...billingRead().capabilities, pause: 'until-resumed' } }),
+        'backend:getFeatures': { plans: [], benefits: [] },
+        'backend:getPricing': PRICING,
       },
     })
     const read = await section()
@@ -154,7 +154,7 @@ describe('useWorkspaceBilling: what each offer waits for', () => {
       expect((await section()).switchable.value, JSON.stringify(fields)).toBe(false)
     }
     const backend = backendWith()
-    backend.state.queries['billing:getPricing'] = { ...PRICING, plans: PRICING.plans.slice(0, 1) }
+    backend.state.queries['backend:getPricing'] = { ...PRICING, plans: PRICING.plans.slice(0, 1) }
     expect((await section()).switchable.value).toBe(false)
   })
 
@@ -178,14 +178,14 @@ describe('useWorkspaceBilling: the pause and a gifted plan', () => {
 
   it('pauses from the period\'s end for the months asked, resuming by itself after them', async () => {
     const backend = backendWith()
-    backend.stub('billing:pauseSubscription', () => null)
+    backend.stub('backend:pauseSubscription', () => null)
     await (await section()).pause(2)
-    expect(backend.callsTo('billing:pauseSubscription')).toEqual([{ resumesAt: Date.parse('2099-05-15T00:00:00.000Z') }])
+    expect(backend.callsTo('backend:pauseSubscription')).toEqual([{ resumesAt: Date.parse('2099-05-15T00:00:00.000Z') }])
   })
 
   it('says why a pause was refused, and rejects', async () => {
     const backend = backendWith()
-    backend.fail('billing:pauseSubscription', backendError('invalid_input', { field: 'resumesAt' }))
+    backend.fail('backend:pauseSubscription', backendError('invalid_input', { field: 'resumesAt' }))
     const read = await section()
     await expect(read.pause(1)).rejects.toThrow()
     expect(read.error.value).toMatchObject({ code: 'invalid_input', data: { field: 'resumesAt' } })
@@ -193,17 +193,17 @@ describe('useWorkspaceBilling: the pause and a gifted plan', () => {
 
   it('keeps a gifted plan by checking its plan out, at the price the server picks for it', async () => {
     const backend = backendWith(gifted())
-    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/pro' }))
+    backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/pro' }))
     await (await section()).keepGifted({ redirect: false })
-    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro' })])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro' })])
   })
 
   it('switches through its plan change, priced as the section prices it', async () => {
     const backend = backendWith()
-    backend.stub('billing:changePlan', () => null)
+    backend.stub('backend:changePlan', () => null)
     const read = await section()
     expect(read.change.targets.value?.map(target => `${target.name} · ${target.price}`)).toEqual(['Team · $29/mo'])
     await read.change.switchTo('team', 'month')
-    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
   })
 })

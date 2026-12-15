@@ -39,7 +39,7 @@ beforeEach(() => {
   backend = createBackendMock({
     user: {},
     queries: {
-      'billing:getBilling': billingRead(),
+      'backend:getBilling': billingRead(),
     },
   })
 })
@@ -47,7 +47,7 @@ afterEach(() => resetBackendMock())
 
 describe('useBillingCheckoutLink', () => {
   it('rejects when the session cannot be created, with the failure in error, and pends while it runs', async () => {
-    backend.fail('billing:createCheckout', unavailable())
+    backend.fail('backend:createCheckout', unavailable())
     const link = await setup(() => useBillingCheckoutLink({ plan: 'pro' }))
     expect(link.canManage.value).toBe(true)
     expect(link.error.value).toBeNull()
@@ -61,11 +61,11 @@ describe('useBillingCheckoutLink', () => {
 
 describe('the billing links', () => {
   it('load the person\'s billing access, then are ready', async () => {
-    delete backend.state.queries['billing:getBilling']
+    delete backend.state.queries['backend:getBilling']
     const link = await setup(() => useBillingCheckoutLink({ plan: 'pro' }))
     const portal = await setup(() => useBillingPortalLink())
     expect([link.isLoading.value, link.isReady.value, portal.isLoading.value, portal.isReady.value]).toEqual([true, false, true, false])
-    backend.state.queries['billing:getBilling'] = billingRead({ canManage: false })
+    backend.state.queries['backend:getBilling'] = billingRead({ canManage: false })
     await flushPromises()
     expect([link.isLoading.value, link.isReady.value, portal.isLoading.value, portal.isReady.value]).toEqual([false, true, false, true])
     expect(portal.canManage.value).toBe(false)
@@ -74,7 +74,7 @@ describe('the billing links', () => {
 
 describe('useBillingPortalLink', () => {
   it('rejects when the portal cannot be opened, with the failure in error', async () => {
-    backend.fail('billing:createPortal', unavailable())
+    backend.fail('backend:createPortal', unavailable())
     const portal = await setup(() => useBillingPortalLink())
     await expect(portal.open()).rejects.toBeDefined()
     expect(portal.error.value?.code).toBe('unavailable')
@@ -87,7 +87,7 @@ describe('useUpgradePrompt', () => {
     const prompt = await setup(() => useUpgradePrompt({ feature: 'reports' }))
     expect(prompt.isLoading.value).toBe(true)
     expect(prompt.isReady.value).toBe(false)
-    backend.state.queries['billing:getPricing'] = { plans: [{ key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: ['reports'], prices: {} }], packs: [] }
+    backend.state.queries['backend:getPricing'] = { plans: [{ key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: ['reports'], prices: {} }], packs: [] }
     await flushPromises()
     expect(prompt.isReady.value).toBe(true)
     expect(prompt.plan.value?.key).toBe('pro')
@@ -95,7 +95,7 @@ describe('useUpgradePrompt', () => {
   })
 
   it('surfaces a failed pricing read, and still links to the pricing page', async () => {
-    backend.fail('billing:getPricing', unavailable())
+    backend.fail('backend:getPricing', unavailable())
     const prompt = await setup(() => useUpgradePrompt({ feature: 'reports' }))
     expect(prompt.error.value?.code).toBe('unavailable')
     expect(prompt.isReady.value).toBe(false)
@@ -106,7 +106,7 @@ describe('useUpgradePrompt', () => {
 
 describe('useCancelFlow', () => {
   it('never rejects: a failed step stays, with the BackendError in error and its words in errorText', async () => {
-    backend.fail('billing:cancelSubscription', unavailable())
+    backend.fail('backend:cancelSubscription', unavailable())
     const flow = await setup(() => useCancelFlow())
     expect(flow.isPending.value).toBe(false)
     const cancelling = flow.cancelNow()
@@ -125,7 +125,7 @@ describe('useCancelFlow\'s read', () => {
   it('loads what the server offers, then is ready', async () => {
     const flow = await setup(() => useCancelFlow())
     expect([flow.isLoading.value, flow.isReady.value]).toEqual([true, false])
-    backend.state.queries['billing:getCancelFlow'] = { offers: false, reasons: [] }
+    backend.state.queries['backend:getCancelFlow'] = { offers: false, reasons: [] }
     await flushPromises()
     expect([flow.isLoading.value, flow.isReady.value]).toEqual([false, true])
   })
@@ -135,7 +135,7 @@ describe('useGiftList', () => {
   it('loads the gifts, then is ready', async () => {
     const list = await setup(() => useGiftList())
     expect([list.isLoading.value, list.isReady.value]).toEqual([true, false])
-    backend.state.queries['billing:listGifts'] = []
+    backend.state.queries['backend:listGifts'] = []
     await flushPromises()
     expect([list.isLoading.value, list.isReady.value]).toEqual([false, true])
   })
@@ -146,11 +146,11 @@ describe('useWithdrawalButton', () => {
     const button = await setup(() => useWithdrawalButton())
     expect(button.period.value).toBeUndefined()
     expect([button.isLoading.value, button.isReady.value]).toEqual([true, false])
-    backend.state.queries['billing:getWithdrawal'] = { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + 86_400_000 } }
+    backend.state.queries['backend:getWithdrawal'] = { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + 86_400_000 } }
     await flushPromises()
     expect(button.period.value?.plan).toBe('pro')
     expect([button.isLoading.value, button.isReady.value]).toEqual([false, true])
-    backend.fail('billing:withdraw', unavailable())
+    backend.fail('backend:withdraw', unavailable())
     button.open()
     await expect(button.confirm()).resolves.toBeUndefined()
     expect(button.confirming.value).toBe(true)
@@ -159,7 +159,7 @@ describe('useWithdrawalButton', () => {
   })
 
   it('holds a failed period read in error', async () => {
-    backend.fail('billing:getWithdrawal', unavailable())
+    backend.fail('backend:getWithdrawal', unavailable())
     const button = await setup(() => useWithdrawalButton())
     expect(button.error.value?.code).toBe('unavailable')
     expect(button.errorText.value).toBeNull()

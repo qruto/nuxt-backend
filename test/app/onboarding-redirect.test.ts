@@ -42,8 +42,8 @@ beforeEach(() => {
   push.mockClear()
   goTo('/studio')
   backend = createBackendMock({ user: { createdAt: new Date(Date.now() - 60_000) } })
-  backend.state.queries['account:getOnboarding'] = { onboardedAt: null }
-  backend.state.queries['account:getConsents'] = consents()
+  backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
+  backend.state.queries['backend:getConsents'] = consents()
 })
 
 describe('the redirect to the first run', () => {
@@ -53,7 +53,7 @@ describe('the redirect to the first run', () => {
     // The page they were headed for comes back once the first run is over.
     expect(push).toHaveBeenCalledWith({ path: '/welcome', query: { redirect: '/studio' } })
     // The person is free to go anywhere after: nothing sends them back.
-    backend.state.queries['account:getOnboarding'] = { onboardedAt: null, again: true }
+    backend.state.queries['backend:getOnboarding'] = { onboardedAt: null, again: true }
     goTo('/pricing')
     await flushPromises()
     expect(push).toHaveBeenCalledTimes(1)
@@ -71,39 +71,39 @@ describe('the redirect to the first run', () => {
   })
 
   it('waits for the required consents: terms first, then onboarding', async () => {
-    backend.state.queries['account:getConsents'] = consents(['terms'])
+    backend.state.queries['backend:getConsents'] = consents(['terms'])
     await start()
     expect(push).not.toHaveBeenCalled()
-    backend.state.queries['account:getConsents'] = consents([])
+    backend.state.queries['backend:getConsents'] = consents([])
     await flushPromises()
     expect(push).toHaveBeenCalledTimes(1)
     expect(push).toHaveBeenCalledWith({ path: '/welcome', query: { redirect: '/studio' } })
   })
 
   it('waits while the consents are still being read', async () => {
-    delete backend.state.queries['account:getConsents']
+    delete backend.state.queries['backend:getConsents']
     await start()
     expect(push).not.toHaveBeenCalled()
   })
 
   it('never sends an account that finished or skipped it', async () => {
-    backend.state.queries['account:getOnboarding'] = { onboardedAt: 1_000 }
+    backend.state.queries['backend:getOnboarding'] = { onboardedAt: 1_000 }
     await start()
     expect(push).not.toHaveBeenCalled()
   })
 
   it('never sends anyone while an administrator visits the account', async () => {
     backend = createBackendMock({ user: { createdAt: new Date() }, session: { impersonatedBy: 'admin-1' } })
-    backend.state.queries['account:getOnboarding'] = { onboardedAt: null }
-    backend.state.queries['account:getConsents'] = consents()
+    backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
+    backend.state.queries['backend:getConsents'] = consents()
     await start()
     expect(push).not.toHaveBeenCalled()
   })
 
   it('never sends an account created more than a day ago', async () => {
     backend = createBackendMock({ user: { createdAt: new Date(Date.now() - ONBOARDING_REDIRECT_WINDOW_MS - 1_000) } })
-    backend.state.queries['account:getOnboarding'] = { onboardedAt: null }
-    backend.state.queries['account:getConsents'] = consents()
+    backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
+    backend.state.queries['backend:getConsents'] = consents()
     await start()
     expect(push).not.toHaveBeenCalled()
   })

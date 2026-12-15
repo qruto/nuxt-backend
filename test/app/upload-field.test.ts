@@ -67,7 +67,7 @@ beforeEach(() => {
   FakeUpload.sent = []
   vi.stubGlobal('XMLHttpRequest', FakeUpload)
   backend = createBackendMock({ user: {} })
-  backend.stub('storage:generateUploadUrl', () => 'https://happy-otter-123.convex.cloud/api/storage/upload?token=t')
+  backend.stub('backend:generateUploadUrl', () => 'https://happy-otter-123.convex.cloud/api/storage/upload?token=t')
 })
 
 afterEach(() => {
@@ -213,7 +213,7 @@ describe('<UploadField>, on the backend mock', () => {
     await choose(refusing, photo())
     expect(refusing.find('[data-upload="field"]').attributes('data-state')).toBe('refused')
     expect(refusing.find('[role="alert"]').text()).toBe('That type of file isn\'t accepted. Pick another one.')
-    expect(backend.callsTo('storage:generateUploadUrl')).toHaveLength(1)
+    expect(backend.callsTo('backend:generateUploadUrl')).toHaveLength(1)
   })
 
   it('cancels an upload in flight and says so', async () => {
@@ -302,13 +302,13 @@ describe('useUploadField, on the backend mock', () => {
 
 describe('useShareLink, on the backend mock', () => {
   it('reads whether the row is shared, live, and shows the minted link once', async () => {
-    backend.state.queries['storage:getShareLink'] = null
-    backend.stub('storage:enableShareLink', () => {
-      backend.state.queries['storage:getShareLink'] = { sharedAt: 1_700_000_000_000 }
+    backend.state.queries['backend:getShareLink'] = null
+    backend.stub('backend:enableShareLink', () => {
+      backend.state.queries['backend:getShareLink'] = { sharedAt: 1_700_000_000_000 }
       return { token: 'tok', url: 'https://panels.example.com/s/tok' }
     })
-    backend.stub('storage:revokeShareLink', () => {
-      backend.state.queries['storage:getShareLink'] = null
+    backend.stub('backend:revokeShareLink', () => {
+      backend.state.queries['backend:getShareLink'] = null
       return null
     })
     const page = await mountSuspended(ShareStrip, { props: { stripId: 'strip-1' } })
@@ -316,7 +316,7 @@ describe('useShareLink, on the backend mock', () => {
     expect(page.find('[data-test="state"]').text()).toBe('not shared')
     await page.find('[data-test="enable"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('storage:enableShareLink')).toEqual([{ table: 'strips', id: 'strip-1' }])
+    expect(backend.callsTo('backend:enableShareLink')).toEqual([{ table: 'strips', id: 'strip-1' }])
     expect(page.find('[data-test="state"]').text()).toBe('shared since 1700000000000')
     expect(page.find('code').text()).toBe('https://panels.example.com/s/tok')
     await page.find('[data-test="revoke"]').trigger('click')
@@ -326,8 +326,8 @@ describe('useShareLink, on the backend mock', () => {
   })
 
   it('keeps a refusal in error', async () => {
-    backend.state.queries['storage:getShareLink'] = null
-    backend.fail('storage:enableShareLink', backendError('forbidden', { reason: 'cannot_share' }))
+    backend.state.queries['backend:getShareLink'] = null
+    backend.fail('backend:enableShareLink', backendError('forbidden', { reason: 'cannot_share' }))
     const page = await mountSuspended(ShareStrip, { props: { stripId: 'strip-1' } })
     await page.find('[data-test="enable"]').trigger('click')
     await flushPromises()

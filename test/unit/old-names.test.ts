@@ -74,10 +74,8 @@ const ABOUT_0_6 = [
  * you fix a file, and take the line out at none. Add none.
  */
 const REMAINING: Readonly<Record<string, number>> = {
-  'src/runtime/billing/composables/use-admin-referrals.ts': 4,
   'src/runtime/billing/composables/use-billing.ts': 6,
   'src/runtime/billing/composables/use-gifts.ts': 1,
-  'src/runtime/billing/composables/use-pricing.ts': 2,
   'src/runtime/billing/composables/use-referral-invite.ts': 1,
   'src/runtime/billing/composables/use-referrals.ts': 3,
   'src/runtime/billing/composables/use-revenue.ts': 1,

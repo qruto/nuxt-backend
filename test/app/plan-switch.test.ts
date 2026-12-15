@@ -72,9 +72,9 @@ function subscribedTo(productId: string, fields: Partial<Subscription> = {}): Ba
   return createBackendMock({
     user: {},
     queries: {
-      'billing:getBilling': billingRead({ subscription }),
-      'billing:getFeatures': { plans: [productId], benefits: [] },
-      'billing:getPricing': (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : PRICING),
+      'backend:getBilling': billingRead({ subscription }),
+      'backend:getFeatures': { plans: [productId], benefits: [] },
+      'backend:getPricing': (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : PRICING),
     },
   })
 }
@@ -114,7 +114,7 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
   it('prices each switch in the subscription\'s currency, which the provider keeps, and drops a plan with no price in it', async () => {
     const backend = subscribedTo('prod_pro', { currency: 'EUR' })
     expect((await planChange()).targets.value?.map(target => target.price)).toEqual(['€88/yr', '€27/mo'])
-    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros('usd') : PRICING)
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros('usd') : PRICING)
     const change = await planChange()
     expect(prices(change)).toEqual(['pro year'])
     expect(change.targetFor('team', 'month')).toBeUndefined()
@@ -123,7 +123,7 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
   it('takes the page\'s own pricing while it is in the subscription\'s currency, and reads the subscription\'s apart otherwise', async () => {
     const backend = subscribedTo('prod_pro', { currency: 'usd' })
     const asked: Array<{ currency?: string }> = []
-    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => {
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => {
       asked.push(args)
       return args.currency === 'eur' ? inEuros() : PRICING
     }
@@ -162,7 +162,7 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
   it('has nothing to switch from on the free plan, without a plan, or while it is not enabled', async () => {
     const backend = subscribedTo('prod_free', { free: true })
     expect((await planChange()).targets.value).toEqual([])
-    backend.state.queries['billing:getBilling'] = billingRead()
+    backend.state.queries['backend:getBilling'] = billingRead()
     const none = await planChange()
     expect(none.targets.value).toEqual([])
     expect(none.targetFor('team', 'month')).toBeUndefined()
@@ -175,7 +175,7 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
   it('is loading, with a null target, until the prices are read', async () => {
     const backend = subscribedTo('prod_pro')
     // A read that answers nothing yet is still loading.
-    backend.state.queries['billing:getPricing'] = () => undefined
+    backend.state.queries['backend:getPricing'] = () => undefined
     const change = await planChange()
     expect(change.targets.value).toBeUndefined()
     expect(change.targetFor('team', 'month')).toBeNull()
@@ -186,17 +186,17 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
 describe('usePlanSwitch: the confirmation', () => {
   it('says the switch happens at once and settles the period now, then switches settling it at once', async () => {
     const backend = subscribedTo('prod_pro')
-    backend.stub('billing:changePlan', () => null)
+    backend.stub('backend:changePlan', () => null)
     const change = await planChange()
     expect(change.title.value).toBe('')
     change.open(change.targetFor('team', 'month')!)
     expect(change.applies.value).toBe('now')
     expect(change.title.value).toBe('Switch to Team?')
     expect(change.when.value).toBe('$29/mo from now on. The switch happens at once, and the difference for this period is settled now.')
-    expect(backend.callsTo('billing:changePlan')).toEqual([])
+    expect(backend.callsTo('backend:changePlan')).toEqual([])
     await change.confirm()
     // The difference is charged now, as the words say, whatever the organization's default.
-    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
     expect(change.target.value).toBeNull()
   })
 
@@ -215,11 +215,11 @@ describe('usePlanSwitch: the confirmation', () => {
     const backend = subscribedTo('prod_pro', trial)
     // Team grants a trial of its own: 14 days.
     const withTrial: Pricing = { ...PRICING, plans: PRICING.plans.map(entry => (entry.key === 'team' ? { ...entry, prices: { month: { ...entry.prices.month!, trial: { interval: 'day', count: 14 } } } } : entry)) }
-    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : withTrial)
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : withTrial)
     const carries = await planChange()
     carries.open(carries.targetFor('team', 'month')!)
     expect(carries.when.value).toBe('$29/mo from now on. The switch happens at once and your trial carries over: nothing is charged until it ends.')
-    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : PRICING)
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? inEuros() : PRICING)
     const ends = await planChange()
     ends.open(ends.targetFor('team', 'month')!)
     expect(ends.when.value).toBe('$29/mo from now on. The switch happens at once and ends your trial, so the first payment is charged now.')
@@ -227,7 +227,7 @@ describe('usePlanSwitch: the confirmation', () => {
 
   it('asks a gifted plan\'s holder too, saying the checkout ends the gift, then checks the plan out', async () => {
     const backend = subscribedTo('prod_pass', { pass: { plan: 'pro', months: 3, startedAt: Date.parse('2099-01-15T00:00:00.000Z'), endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
-    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/team' }))
+    backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/team' }))
     const change = await planChange()
     // Every paid plan is a checkout away, theirs included.
     expect(prices(change)).toEqual(['pro month', 'pro year', 'team month'])
@@ -236,22 +236,22 @@ describe('usePlanSwitch: the confirmation', () => {
     expect(change.preview.value).toBeNull()
     expect(change.when.value).toBe('$29/mo from checkout on. Your gifted plan stops once you check out, and the time left on it does not carry over.')
     await change.confirm({ redirect: false })
-    expect(backend.callsTo('billing:changePlan')).toEqual([])
+    expect(backend.callsTo('backend:changePlan')).toEqual([])
     // In the currency its card shows, as the catalog prices more than one.
-    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'team', interval: 'month', currency: 'usd' })])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ plan: 'team', interval: 'month', currency: 'usd' })])
   })
 
   it('checks a gifted plan out with the address\'s campaign, as the pricing table does, and drops a refused code', async () => {
     const backend = subscribedTo('prod_pass', { pass: { plan: 'pro', months: 3, startedAt: Date.parse('2099-01-15T00:00:00.000Z'), endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
     let refusals = 1
-    backend.stub('billing:createCheckout', (args: { discountCode?: string }) => {
+    backend.stub('backend:createCheckout', (args: { discountCode?: string }) => {
       if (args.discountCode && refusals-- > 0) throw backendError('invalid_input', { field: 'discountCode' })
       return { url: 'https://checkout.example.com/team' }
     })
     const change = await planChange({}, '/pricing?discount=FRIEND10&utm_source=newsletter')
     change.open(change.targetFor('team', 'month')!)
     await change.confirm({ redirect: false })
-    expect(backend.callsTo('billing:createCheckout')).toEqual([
+    expect(backend.callsTo('backend:createCheckout')).toEqual([
       expect.objectContaining({ plan: 'team', interval: 'month', discountCode: 'FRIEND10', utm: { source: 'newsletter' } }),
       expect.objectContaining({ plan: 'team', interval: 'month', discountCode: undefined, utm: { source: 'newsletter' } }),
     ])
@@ -268,7 +268,7 @@ describe('usePlanSwitch: the confirmation', () => {
 
   it('keeps the confirmation open and says why when the switch is refused', async () => {
     const backend = subscribedTo('prod_pro')
-    backend.fail('billing:changePlan', backendError('unavailable', { service: 'checkout', reason: 'checkout_paused' }))
+    backend.fail('backend:changePlan', backendError('unavailable', { service: 'checkout', reason: 'checkout_paused' }))
     const change = await planChange()
     change.open({ plan: 'team', interval: 'month', name: 'Team', price: '$29/mo' })
     await expect(change.confirm()).rejects.toThrow()
@@ -281,9 +281,9 @@ describe('usePlanSwitch: the confirmation', () => {
 
   it('switches past the confirmation, settling the period at once', async () => {
     const backend = subscribedTo('prod_pro')
-    backend.stub('billing:changePlan', () => null)
+    backend.stub('backend:changePlan', () => null)
     await (await planChange()).switchTo('pro', 'year')
-    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'pro', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'pro', interval: 'year', proration: 'invoice' }])
   })
 
   it('takes its words from the labels it is given', async () => {

@@ -21,7 +21,7 @@ beforeEach(() => {
   createBackendMock({
     queries: {
       // As getPricing answers: in the currency asked for when the catalog prices it, else its own.
-      'billing:getPricing': (args: { currency?: string }): Pricing => {
+      'backend:getPricing': (args: { currency?: string }): Pricing => {
         // useBilling's own catalog read, which names a subscription's
         // product, asks in no currency: only usePricing's reads are counted.
         if (args.currency !== undefined) asked.push(args.currency)

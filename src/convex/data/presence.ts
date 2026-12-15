@@ -14,6 +14,7 @@ import type { Presence } from '@convex-dev/presence'
 import { v } from 'convex/values'
 import type { FunctionReference, GenericMutationCtx, GenericDataModel, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { backendError } from '../core/errors.js'
+import { fromMounted } from '../core/mounted.js'
 import { callerId, packagedBuilders } from '../core/packaged.js'
 
 /** The presence component's handle, `components.presence`. */
@@ -84,32 +85,29 @@ export interface PresenceSetup {
   presence: Presence
 }
 
+/** The error of a call into a presence component the app did not mount. */
+const notMounted = (why: string) => backendError('unavailable', { service: 'presence', reason: 'not_configured' }, `[nuxt-backend] setupPresence needs Convex's presence component: install it with \`pnpm add @convex-dev/presence\` and mount it in convex.config.ts. (${why})`)
+
 /**
- * The component's client, loaded on its first call: `nuxt-backend/data`
- * loads without `@convex-dev/presence`, an optional peer, and an app that
- * calls `setupPresence` without it is told to install it. Every method of
- * the client is async, so a stand-in that loads it first keeps its shape.
+ * The component's client, over the functions the component exports. The
+ * client class of `@convex-dev/presence` is the same thin wrapper, but the
+ * package is an optional peer: a static import would break an app without it,
+ * and Convex runs `import()` in actions only, never in the query and the
+ * mutations that need it here.
  */
-function loadedPresence(component: PresenceComponent): Presence {
-  let client: Promise<Presence> | undefined
-  const load = async (): Promise<Presence> => {
-    try {
-      const { Presence: Client } = await import('@convex-dev/presence')
-      return new Client(component)
-    }
-    catch (error) {
-      throw backendError('unavailable', { service: 'presence', reason: 'not_configured' }, `[nuxt-backend] setupPresence needs Convex's presence component: install it with \`pnpm add @convex-dev/presence\` and mount it in convex.config.ts. (${error instanceof Error ? error.message : String(error)})`)
-    }
+function presenceClient({ public: fn }: PresenceComponent): Presence {
+  const client: Pick<Presence, keyof Presence> = {
+    heartbeat: (ctx, roomId, userId, sessionId, interval) => fromMounted(ctx.runMutation(fn.heartbeat, { roomId, userId, sessionId, interval }), notMounted),
+    list: (ctx, roomToken, limit) => fromMounted(ctx.runQuery(fn.list, { roomToken, limit }), notMounted),
+    updateRoomUser: (ctx, roomId, userId, data) => fromMounted(ctx.runMutation(fn.updateRoomUser, { roomId, userId, data }), notMounted),
+    disconnect: (ctx, sessionToken) => fromMounted(ctx.runMutation(fn.disconnect, { sessionToken }), notMounted),
+    listRoom: (ctx, roomId, onlineOnly, limit) => fromMounted(ctx.runQuery(fn.listRoom, { roomId, onlineOnly, limit }), notMounted),
+    listUser: (ctx, userId, onlineOnly, limit) => fromMounted(ctx.runQuery(fn.listUser, { userId, onlineOnly, limit }), notMounted),
+    removeRoomUser: (ctx, roomId, userId) => fromMounted(ctx.runMutation(fn.removeRoomUser, { roomId, userId }), notMounted),
+    removeRoom: (ctx, roomId) => fromMounted(ctx.runMutation(fn.removeRoom, { roomId }), notMounted),
   }
-  return new Proxy({} as Presence, {
-    // No `then`: the client is no promise, so `await setup.presence` answers it at once.
-    get: (_target, key) => key === 'then'
-      ? undefined
-      : async (...args: unknown[]) => {
-        const loaded = await (client ??= load())
-        return (loaded[key as keyof Presence] as (...params: unknown[]) => unknown).apply(loaded, args)
-      },
-  })
+  // The class keeps its component handle private, the one thing the methods above leave out.
+  return client as Presence
 }
 
 /** One person in a room, as `list` answers it ({@link RoomMember}). */
@@ -138,7 +136,7 @@ const MEMBER_CHECK_MAX = 1_000
  * ```
  */
 export function setupPresence(components: PresenceComponents, options: SetupPresenceOptions = {}): PresenceSetup {
-  const presence = loadedPresence(components.presence)
+  const presence = presenceClient(components.presence)
   const limit = options.limit ?? 50
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('[nuxt-backend] setupPresence({ limit }): a whole number from 1 to 200.')
   const findUser = components.backend.adapter.findOne

@@ -9,7 +9,7 @@ import { mockClient } from '../../src/runtime/test-utils/install'
 import { useGate, type UseGateOptions, type UseGateReturn } from '../../src/runtime/shell/composables/use-gate'
 
 // useGate over the backend mock: the real useFeatures reads
-// `billing:getFeatures` from the mock's queries.
+// `backend:getFeatures` from the mock's queries.
 
 let backend: BackendMock
 
@@ -48,7 +48,7 @@ describe('useGate', () => {
     const gate = await gateOf({ feature: 'premium' })
     expect(gate.isLoading.value).toBe(true)
     expect(gate.isOpen.value).toBe(false)
-    backend.state.queries['billing:getFeatures'] = features
+    backend.state.queries['backend:getFeatures'] = features
     await flushPromises()
     expect(gate.isReady.value).toBe(true)
     expect(gate.isOpen.value).toBe(true)
@@ -56,14 +56,14 @@ describe('useGate', () => {
   })
 
   it('stays closed, with the error, when the plan cannot be read', async () => {
-    backend.fail('billing:getFeatures', new ConvexError({ code: 'unauthenticated' }))
+    backend.fail('backend:getFeatures', new ConvexError({ code: 'unauthenticated' }))
     const gate = await gateOf({ feature: 'premium' })
     expect(gate.isOpen.value).toBe(false)
     expect(gate.error.value?.code).toBe('unauthenticated')
   })
 
   it('loads while a feature given as a ref is not known yet, then checks it', async () => {
-    backend.state.queries['billing:getFeatures'] = features
+    backend.state.queries['backend:getFeatures'] = features
     const feature = ref<string | undefined>()
     const gate = await gateOf({ feature })
     expect(gate.state.value).toEqual({ kind: 'loading', reading: 'plan' })
@@ -82,7 +82,7 @@ describe('useGate', () => {
     feature.value = 'locked'
     await flushPromises()
     expect(gate.state.value).toEqual({ kind: 'loading', reading: 'plan' })
-    backend.state.queries['billing:getFeatures'] = features
+    backend.state.queries['backend:getFeatures'] = features
     await flushPromises()
     expect(gate.state.value.kind).toBe('fallback')
   })
@@ -107,9 +107,9 @@ describe('useGate', () => {
     const feature = ref<string | null>(null)
     const gate = await gateOf({ role: () => 'user', feature })
     expect(gate.isOpen.value).toBe(true)
-    expect(subscribed()).not.toContain('billing:getFeatures')
+    expect(subscribed()).not.toContain('backend:getFeatures')
     feature.value = 'premium'
     await flushPromises()
-    expect(subscribed()).toContain('billing:getFeatures')
+    expect(subscribed()).toContain('backend:getFeatures')
   })
 })

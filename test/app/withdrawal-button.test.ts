@@ -31,8 +31,8 @@ function manager(endsAt = Date.now() + 10 * DAY): BackendMock {
   return createBackendMock({
     user: {},
     queries: {
-      'billing:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' })]),
-      'billing:getWithdrawal': { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now() - 4 * DAY, endsAt } },
+      'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' })]),
+      'backend:getWithdrawal': { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now() - 4 * DAY, endsAt } },
     },
   })
 }
@@ -52,19 +52,19 @@ describe('<WithdrawalButton>', () => {
     expect(wrapper.html()).not.toContain('data-withdrawal')
 
     for (const answer of [null, { period: null }, { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() - DAY } }]) {
-      backend.state.queries['billing:getWithdrawal'] = answer
+      backend.state.queries['backend:getWithdrawal'] = answer
       await flushPromises()
       expect(wrapper.html(), JSON.stringify(answer)).not.toContain('data-withdrawal')
     }
 
-    backend.state.queries['billing:getWithdrawal'] = { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY } }
+    backend.state.queries['backend:getWithdrawal'] = { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY } }
     await flushPromises()
     expect(part(wrapper, 'root').exists()).toBe(true)
     // A period that cannot be read offers nothing: the server decides who may withdraw.
-    backend.fail('billing:getWithdrawal', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
+    backend.fail('backend:getWithdrawal', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     await flushPromises()
     expect(wrapper.html()).not.toContain('data-withdrawal')
-    backend.stub('billing:getWithdrawal', () => ({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY } }))
+    backend.stub('backend:getWithdrawal', () => ({ period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: 0, endsAt: Date.now() + DAY } }))
     await flushPromises()
     expect(part(wrapper, 'root').exists()).toBe(true)
     backend.signOut()
@@ -109,18 +109,18 @@ describe('<WithdrawalButton>', () => {
     await part(wrapper, 'button').trigger('click')
     await part(wrapper, 'confirm').trigger('keydown', { key: 'Escape' })
     expect(part(wrapper, 'confirm').exists()).toBe(false)
-    expect(backend.callsTo('billing:withdraw')).toEqual([])
+    expect(backend.callsTo('backend:withdraw')).toEqual([])
   })
 
   it('withdraws the purchase in the period, and says when it was received', async () => {
     const backend = manager()
     const at = Date.UTC(2026, 9, 20, 14, 30)
-    backend.stub('billing:withdraw', () => ({ withdrawnAt: at }))
+    backend.stub('backend:withdraw', () => ({ withdrawnAt: at }))
     const wrapper = await button()
     await part(wrapper, 'button').trigger('click')
     await part(wrapper, 'confirm-button').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:withdraw')).toEqual([{ subscriptionId: 'sub_1' }])
+    expect(backend.callsTo('backend:withdraw')).toEqual([{ subscriptionId: 'sub_1' }])
     expect(part(wrapper, 'root').attributes('data-state')).toBe('done')
     const done = part(wrapper, 'done')
     expect(done.attributes('role')).toBe('status')
@@ -129,14 +129,14 @@ describe('<WithdrawalButton>', () => {
     expect(wrapper.emitted('withdrawn')).toEqual([[at]])
 
     // The receipt stays on screen though the period is over now.
-    backend.state.queries['billing:getWithdrawal'] = { period: null }
+    backend.state.queries['backend:getWithdrawal'] = { period: null }
     await flushPromises()
     expect(part(wrapper, 'done').exists()).toBe(true)
   })
 
   it('says why the withdrawal failed, as an alert, and keeps the confirm step open for another try', async () => {
     const backend = manager()
-    backend.fail('billing:withdraw', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
+    backend.fail('backend:withdraw', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     const wrapper = await button()
     await part(wrapper, 'button').trigger('click')
     await part(wrapper, 'confirm-button').trigger('click')
@@ -146,7 +146,7 @@ describe('<WithdrawalButton>', () => {
     expect(wrapper.emitted('error')).toEqual([[expect.objectContaining({ message: error.text() })]])
     expect(part(wrapper, 'confirm').exists()).toBe(true)
 
-    backend.stub('billing:withdraw', () => ({ withdrawnAt: Date.now() }))
+    backend.stub('backend:withdraw', () => ({ withdrawnAt: Date.now() }))
     await part(wrapper, 'confirm-button').trigger('click')
     await flushPromises()
     expect(part(wrapper, 'error').exists()).toBe(false)
@@ -156,7 +156,7 @@ describe('<WithdrawalButton>', () => {
   it('stays busy and focusable while the withdrawal is on its way, sending it once, and keeps the step open', async () => {
     const backend = manager()
     let land!: () => void
-    backend.stub('billing:withdraw', () => new Promise((resolve) => {
+    backend.stub('backend:withdraw', () => new Promise((resolve) => {
       land = () => resolve({ withdrawnAt: Date.now() })
     }))
     const wrapper = await button()
@@ -169,7 +169,7 @@ describe('<WithdrawalButton>', () => {
     expect(confirm.attributes('disabled')).toBeUndefined()
     await confirm.trigger('click')
     await part(wrapper, 'back').trigger('click')
-    expect(backend.callsTo('billing:withdraw')).toHaveLength(1)
+    expect(backend.callsTo('backend:withdraw')).toHaveLength(1)
     expect(part(wrapper, 'confirm').exists()).toBe(true)
     land()
     await flushPromises()
@@ -211,11 +211,11 @@ describe('useWithdrawal', () => {
   })
 
   it('is closed without a period, signed out, and once the read failed', async () => {
-    const backend = createBackendMock({ user: {}, queries: { 'billing:getWithdrawal': { period: null } } })
+    const backend = createBackendMock({ user: {}, queries: { 'backend:getWithdrawal': { period: null } } })
     const state = await withdrawal()
     expect(state.isOpen.value).toBe(false)
     expect(state.endsAt.value).toBeNull()
-    backend.fail('billing:getWithdrawal', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
+    backend.fail('backend:getWithdrawal', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     await flushPromises()
     expect(state.period.value).toBeNull()
     expect(state.error.value).toMatchObject({ code: 'unavailable' })
@@ -228,12 +228,12 @@ describe('useWithdrawal', () => {
   it('withdraws the open period\'s subscription, resolving with the receipt\'s time, and rejects with the refusal', async () => {
     const backend = manager()
     const state = await withdrawal()
-    backend.stub('billing:withdraw', () => ({ withdrawnAt: 1234 }))
+    backend.stub('backend:withdraw', () => ({ withdrawnAt: 1234 }))
     await expect(state.withdraw()).resolves.toBe(1234)
     expect(state.withdrawnAt.value).toBe(1234)
-    expect(backend.callsTo('billing:withdraw')).toEqual([{ subscriptionId: 'sub_1' }])
+    expect(backend.callsTo('backend:withdraw')).toEqual([{ subscriptionId: 'sub_1' }])
 
-    backend.fail('billing:withdraw', backendError('invalid_input', { field: 'subscriptionId' }))
+    backend.fail('backend:withdraw', backendError('invalid_input', { field: 'subscriptionId' }))
     await expect(state.withdraw()).rejects.toThrow()
     expect(state.error.value).toMatchObject({ code: 'invalid_input' })
     expect(state.isPending.value).toBe(false)

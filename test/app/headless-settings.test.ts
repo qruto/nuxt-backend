@@ -58,8 +58,8 @@ describe('useProfileSettings', () => {
   it('is ready once the account, its workspace and its email topics were read', async () => {
     const profile = await setup(() => useProfileSettings())
     const before = [profile.isLoading.value, profile.isReady.value]
-    backend.state.queries['email:getEmailPreferences'] = { topics: [], unsubscribedAll: false }
-    backend.state.queries['notifications:getNotificationChannels'] = null
+    backend.state.queries['backend:getEmailPreferences'] = { topics: [], unsubscribedAll: false }
+    backend.state.queries['backend:getNotificationChannels'] = null
     await flushPromises()
     expect(before).toEqual([true, false])
     expect([profile.isLoading.value, profile.isReady.value]).toEqual([false, true])
@@ -148,8 +148,8 @@ describe('useSecuritySettings', () => {
     const security = await setup(() => useSecuritySettings())
     // The sessions and the alerts are still on their way.
     expect([security.isLoading.value, security.isReady.value]).toEqual([true, false])
-    backend.state.queries['auth:listSessions'] = []
-    backend.state.queries['auth:listSignInAlerts'] = []
+    backend.state.queries['backend:listSessions'] = []
+    backend.state.queries['backend:listSignInAlerts'] = []
     await flushPromises()
     expect([security.isLoading.value, security.isReady.value]).toEqual([false, true])
   })
@@ -183,8 +183,8 @@ const workspace = (id: string): AdminWorkspace => ({ id, name: `Workspace ${id}`
 
 describe('useAdminUsers', () => {
   beforeEach(() => {
-    backend.state.queries['admin:listUsers'] = { page: [account('grace'), account('alan', { banned: true })], isDone: true, continueCursor: 'end' }
-    backend.state.queries['admin:getUser'] = null
+    backend.state.queries['backend:listUsers'] = { page: [account('grace'), account('alan', { banned: true })], isDone: true, continueCursor: 'end' }
+    backend.state.queries['backend:getUser'] = null
   })
 
   it('reads a page of accounts, and opens one with its ban fields fresh', async () => {
@@ -231,7 +231,7 @@ describe('useAdminUsers', () => {
   })
 
   it('says forbidden before an action\'s own failure, and is not ready, once the list is refused', async () => {
-    backend.fail('admin:listUsers', backendError('forbidden', { reason: 'admin_only' }))
+    backend.fail('backend:listUsers', backendError('forbidden', { reason: 'admin_only' }))
     backend.fail('admin.revokeUserSessions', { status: 429, code: 'TOO_MANY_REQUESTS', message: 'Slow down' })
     const users = await setup(() => useAdminUsers())
     expect(users.isReady.value).toBe(false)
@@ -260,8 +260,8 @@ describe('useAdminUsers', () => {
 
 describe('useAdminWorkspaces', () => {
   it('reads a page of workspaces, and opens one', async () => {
-    backend.state.queries['admin:listWorkspaces'] = { page: [workspace('w1'), workspace('w2')], isDone: true, continueCursor: 'end' }
-    backend.state.queries['admin:getWorkspace'] = null
+    backend.state.queries['backend:listWorkspaces'] = { page: [workspace('w1'), workspace('w2')], isDone: true, continueCursor: 'end' }
+    backend.state.queries['backend:getWorkspace'] = null
     const workspaces = await setup(() => useAdminWorkspaces())
     expect(workspaces.items.value.map(row => row.id)).toEqual(['w1', 'w2'])
     workspaces.open('w2')

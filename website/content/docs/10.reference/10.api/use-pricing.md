@@ -163,7 +163,7 @@ Options for [usePricing](#usepricing).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | \{ `getPricing?`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](#pricing)\>; \} | Override the injected `api.billing.getPricing` reference. |
+| <a id="api"></a> `api?` | \{ `getPricing?`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](#pricing)\>; \} | Override the injected `api.backend`. |
 | `api.getPricing?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `currency?`: `string`; `discount?`: `string`; \}, [`Pricing`](#pricing)\> | - |
 | <a id="currency-3"></a> `currency?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | The currency to show prices in, lower-case ISO 4217, over the visitor's: what a page that knows it passes (`'eur'`). One the catalog does not price shows the catalog's own. |
 | <a id="discount"></a> `discount?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | A public promotion to show (`'launch'`): its key, or its code as a campaign link carries it. Its terms come back as `promotion`, and each price and pack it applies to carries its `promotion` offer. A name that is no public promotion of the catalog shows none. |

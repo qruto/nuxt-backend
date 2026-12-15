@@ -25,11 +25,11 @@ const long = (at: number) => new Intl.DateTimeFormat('en', { dateStyle: 'long' }
 function subscriber(outcome: unknown = { canceled: true, endsAt: PERIOD_END }): BackendMock {
   const backend = createBackendMock({
     user: {},
-    queries: { 'billing:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]) },
+    queries: { 'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]) },
   })
-  backend.stub('billing:cancelSubscription', () => outcome)
-  backend.stub('billing:acceptSaveOffer', () => null)
-  backend.stub('billing:uncancelSubscription', () => null)
+  backend.stub('backend:cancelSubscription', () => outcome)
+  backend.stub('backend:acceptSaveOffer', () => null)
+  backend.stub('backend:uncancelSubscription', () => null)
   return backend
 }
 
@@ -74,7 +74,7 @@ describe('<CancelFlow>', () => {
     const backend = subscriber({ offer: { id: 'offer_p', reason: 'unused', kind: 'pause', months: 2, resumesAt, plan: 'pro' } })
     const wrapper = await flow({ subscriptionId: 'sub_2' })
     await answer(wrapper, 'unused', '  Busy season  ')
-    expect(backend.callsTo('billing:cancelSubscription')).toEqual([{ subscriptionId: 'sub_2', atPeriodEnd: true, reason: 'unused', comment: 'Busy season' }])
+    expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ subscriptionId: 'sub_2', atPeriodEnd: true, reason: 'unused', comment: 'Busy season' }])
     expect(part(wrapper, 'root').attributes('data-step')).toBe('offer')
     expect(part(wrapper, 'title').text()).toBe('Before you go')
     const terms = part(wrapper, 'offer-terms')
@@ -113,7 +113,7 @@ describe('<CancelFlow>', () => {
     await answer(wrapper, 'too_expensive')
     await part(wrapper, 'accept').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:acceptSaveOffer')).toEqual([{ offerId: 'offer_9' }])
+    expect(backend.callsTo('backend:acceptSaveOffer')).toEqual([{ offerId: 'offer_9' }])
     expect(part(wrapper, 'root').attributes('data-step')).toBe('kept')
     expect(part(wrapper, 'kept').attributes('role')).toBe('status')
     expect(part(wrapper, 'kept').text()).toBe('Your plan stays as it is.')
@@ -128,18 +128,18 @@ describe('<CancelFlow>', () => {
     const backend = subscriber({ offer: offer({ percentOff: 20 }) })
     const wrapper = await flow()
     await answer(wrapper, 'other')
-    backend.stub('billing:cancelSubscription', () => ({ canceled: true, endsAt: PERIOD_END }))
+    backend.stub('backend:cancelSubscription', () => ({ canceled: true, endsAt: PERIOD_END }))
     await part(wrapper, 'cancel').trigger('click')
     await flushPromises()
     // Past the offer: the server makes none, and cancels.
-    expect(backend.callsTo('billing:cancelSubscription')[1]).toEqual({ atPeriodEnd: true, reason: 'other', offer: false })
+    expect(backend.callsTo('backend:cancelSubscription')[1]).toEqual({ atPeriodEnd: true, reason: 'other', offer: false })
     expect(part(wrapper, 'ends').text()).toBe(`Your plan ends on ${long(PERIOD_END)}.`)
     expect(part(wrapper, 'ends').attributes('role')).toBe('status')
     expect(wrapper.emitted('canceled')).toEqual([[PERIOD_END]])
 
     await part(wrapper, 'keep').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:uncancelSubscription')).toEqual([{}])
+    expect(backend.callsTo('backend:uncancelSubscription')).toEqual([{}])
     expect(part(wrapper, 'kept').exists()).toBe(true)
     expect(wrapper.emitted('kept')).toHaveLength(1)
   })
@@ -156,7 +156,7 @@ describe('<CancelFlow>', () => {
 
   it('says why a step failed, as an alert in the reader\'s words, and lets them try again', async () => {
     const backend = subscriber()
-    backend.fail('billing:cancelSubscription', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
+    backend.fail('backend:cancelSubscription', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     const wrapper = await flow()
     await part(wrapper, 'cancel').trigger('click')
     await flushPromises()
@@ -167,12 +167,12 @@ describe('<CancelFlow>', () => {
     expect(part(wrapper, 'root').attributes('data-step')).toBe('question')
 
     // Something that is no error at all reads as the flow's own sentence.
-    backend.fail('billing:cancelSubscription', { reason: 'opaque' })
+    backend.fail('backend:cancelSubscription', { reason: 'opaque' })
     await part(wrapper, 'cancel').trigger('click')
     await flushPromises()
     expect(part(wrapper, 'error').text()).toBe('That didn\'t work. Try again, or cancel in the billing portal.')
 
-    backend.stub('billing:cancelSubscription', () => ({ canceled: true, endsAt: PERIOD_END }))
+    backend.stub('backend:cancelSubscription', () => ({ canceled: true, endsAt: PERIOD_END }))
     await part(wrapper, 'cancel').trigger('click')
     await flushPromises()
     expect(part(wrapper, 'error').exists()).toBe(false)
@@ -181,7 +181,7 @@ describe('<CancelFlow>', () => {
 
   it('says "Cancel my plan" where no offer can stand, and cancels only once that is confirmed', async () => {
     const backend = subscriber()
-    backend.state.queries['billing:getCancelFlow'] = { offers: false, reasons: [] }
+    backend.state.queries['backend:getCancelFlow'] = { offers: false, reasons: [] }
     const wrapper = await flow({ subscriptionId: 'sub_2' })
     const button = part(wrapper, 'continue')
     expect(button.text()).toBe('Cancel my plan')
@@ -191,7 +191,7 @@ describe('<CancelFlow>', () => {
 
     await answer(wrapper, 'too_expensive', 'Costs too much')
     // Nothing is sent before the confirmation.
-    expect(backend.callsTo('billing:cancelSubscription')).toEqual([])
+    expect(backend.callsTo('backend:cancelSubscription')).toEqual([])
     expect(part(wrapper, 'root').attributes('data-step')).toBe('confirm')
     const confirm = part(wrapper, 'confirm')
     expect(confirm.attributes('role')).toBe('group')
@@ -210,14 +210,14 @@ describe('<CancelFlow>', () => {
     expect(part(wrapper, 'confirm-cancel').text()).toBe('Confirm cancellation')
     await part(wrapper, 'confirm-cancel').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:cancelSubscription')).toEqual([{ subscriptionId: 'sub_2', atPeriodEnd: true, reason: 'too_expensive', comment: 'Costs too much', offer: false }])
+    expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ subscriptionId: 'sub_2', atPeriodEnd: true, reason: 'too_expensive', comment: 'Costs too much', offer: false }])
     expect(part(wrapper, 'root').attributes('data-step')).toBe('ended')
     expect(wrapper.emitted('canceled')).toEqual([[PERIOD_END]])
   })
 
   it('keeps "Continue" for a reason whose offer can stand, and only for it', async () => {
     const backend = subscriber({ offer: offer({ percentOff: 20 }) })
-    backend.state.queries['billing:getCancelFlow'] = { offers: true, reasons: ['too_expensive'] }
+    backend.state.queries['backend:getCancelFlow'] = { offers: true, reasons: ['too_expensive'] }
     const wrapper = await flow()
     // Skipping the question makes no offer.
     expect(part(wrapper, 'continue').text()).toBe('Cancel my plan')
@@ -235,7 +235,7 @@ describe('<CancelFlow>', () => {
   it('runs one step at a time: busy and still focusable, and Escape closes it only when nothing runs', async () => {
     const backend = subscriber()
     let land!: () => void
-    backend.stub('billing:cancelSubscription', () => new Promise((resolve) => {
+    backend.stub('backend:cancelSubscription', () => new Promise((resolve) => {
       land = () => resolve({ canceled: true, endsAt: PERIOD_END })
     }))
     const wrapper = await flow()
@@ -248,7 +248,7 @@ describe('<CancelFlow>', () => {
     expect(next.attributes('disabled')).toBeUndefined()
     await part(wrapper, 'cancel').trigger('click')
     await part(wrapper, 'root').trigger('keydown', { key: 'Escape' })
-    expect(backend.callsTo('billing:cancelSubscription')).toHaveLength(1)
+    expect(backend.callsTo('backend:cancelSubscription')).toHaveLength(1)
     expect(wrapper.emitted('closed')).toBeUndefined()
 
     land()

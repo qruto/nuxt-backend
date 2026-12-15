@@ -6,6 +6,7 @@ import type { PricedPack, PricedPlan, PricedPromotion, Pricing } from '../../../
 import type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
 import type { BackendError } from '../../core/utils/backend-error'
 import { awaitable, useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { useActiveLocale } from '../../core/utils/active-locale'
 import { currencyCode, visitorCurrency } from '../utils/currency'
 import { diagnostics } from '../../core/utils/diagnostics'
@@ -20,7 +21,7 @@ export type PricingInterval = CatalogInterval
 
 /** Options for {@link usePricing}. */
 export interface UsePricingOptions {
-  /** Override the injected `api.billing.getPricing` reference. */
+  /** Override the injected `api.backend`. */
   api?: { getPricing?: FunctionReference<'query', 'public', { currency?: string, discount?: string }, Pricing> }
   /**
    * The currency to show prices in, lower-case ISO 4217, over the
@@ -215,7 +216,7 @@ export function usePricing(options: UsePricingOptions = {}): UsePricingReturn & 
   const billing = useBackendNamespace<NonNullable<UsePricingOptions['api']>>('billing', 'usePricing', options.api)
   if (!billing?.getPricing) {
     if (diagnostics.enabled) {
-      console.warn('[nuxt-backend] usePricing(): the backend exports no `getPricing`, so there is no pricing to show. Export it from backend/billing.ts with the rest of `billing.api` (npx nuxt-backend doctor checks the billing exports).')
+      console.warn(missingFunction('getPricing', 'usePricing()', 'billing').message)
     }
     return awaitable({
       plans: computed(() => []),

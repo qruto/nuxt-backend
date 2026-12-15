@@ -20,7 +20,7 @@ enableAutoUnmount(afterEach)
 afterEach(() => resetBackendMock())
 
 const AT = Date.parse('2026-10-01T10:00:00.000Z')
-const CONSOLE = 'referrals:getAdminReferrals'
+const CONSOLE = 'backend:getAdminReferrals'
 
 const row = (id: string, fields: Partial<ReferralConsoleRow> = {}): ReferralConsoleRow => ({ id, referrerId: 'u_ada', state: 'held', claimedAt: AT, paidAt: AT, holdUntil: AT + 30 * 86_400_000, rewardedAt: null, flags: [], released: false, capped: false, voidedFor: null, ...fields })
 
@@ -42,7 +42,7 @@ function administrator(fields: Partial<ReferralConsole> = {}): BackendMock {
     ...fields,
     ...(args.referrerId ? { history: [row('h1', { referrerId: args.referrerId, state: 'rewarded' }), row('h2', { referrerId: args.referrerId, state: 'claimed', capped: true })] } : {}),
   }))
-  backend.stub('referrals:resolveReferral', () => ({ resolved: true }))
+  backend.stub('backend:resolveReferral', () => ({ resolved: true }))
   return backend
 }
 
@@ -77,7 +77,7 @@ describe('the Referrals tab', () => {
     expect(flagged.findAll('td')[2]!.text()).toBe('One network and browser for both sides, A burst on one code')
     await button(wrapper, '[data-admin="referrals-flagged"]', 'Release').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('referrals:resolveReferral')).toEqual([{ id: 'r1', resolution: 'release' }])
+    expect(backend.callsTo('backend:resolveReferral')).toEqual([{ id: 'r1', resolution: 'release' }])
     expect(wrapper.find('[data-admin="message"]').attributes('role')).toBe('status')
     expect(wrapper.find('[data-admin="message"]').text()).toBe('The reward was released.')
   })
@@ -90,19 +90,19 @@ describe('the Referrals tab', () => {
     expect(wrapper.find('[data-confirm="text"]').text()).toBe('Void this referral? Nobody gets its reward.')
     await wrapper.find('[data-confirm="cancel"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('referrals:resolveReferral')).toEqual([])
+    expect(backend.callsTo('backend:resolveReferral')).toEqual([])
 
     await button(wrapper, '[data-admin="referrals-flagged"]', 'Void').trigger('click')
     await flushPromises()
     await wrapper.find('[data-confirm="accept"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('referrals:resolveReferral')).toEqual([{ id: 'r1', resolution: 'void' }])
+    expect(backend.callsTo('backend:resolveReferral')).toEqual([{ id: 'r1', resolution: 'void' }])
     expect(wrapper.find('[data-admin="message"]').text()).toBe('The referral was voided.')
   })
 
   it('says why a decision was refused, as an alert, and keeps the row', async () => {
     const backend = administrator()
-    backend.fail('referrals:resolveReferral', backendError('not_ready', { reason: 'not_synced' }))
+    backend.fail('backend:resolveReferral', backendError('not_ready', { reason: 'not_synced' }))
     const wrapper = await tab()
     await button(wrapper, '[data-admin="referrals-flagged"]', 'Release').trigger('click')
     await flushPromises()
@@ -112,7 +112,7 @@ describe('the Referrals tab', () => {
 
   it('says only administrators may, once a decision is refused as forbidden: the caller is no administrator now', async () => {
     const backend = administrator()
-    backend.fail('referrals:resolveReferral', backendError('forbidden', { reason: 'admin_only' }))
+    backend.fail('backend:resolveReferral', backendError('forbidden', { reason: 'admin_only' }))
     const wrapper = await tab()
     await button(wrapper, '[data-admin="referrals-flagged"]', 'Release').trigger('click')
     await flushPromises()
@@ -178,7 +178,7 @@ describe('useAdminReferrals', () => {
 
   it('answers whether a decision went through, and names what is missing without resolveReferral', async () => {
     const backend = administrator()
-    backend.stub('referrals:resolveReferral', () => ({ resolved: false }))
+    backend.stub('backend:resolveReferral', () => ({ resolved: false }))
     const admin = await inPage(() => useAdminReferrals())
     expect(await admin.resolve('r1', 'release')).toBe(false)
 
