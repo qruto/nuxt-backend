@@ -34,7 +34,7 @@ function deployment({ deletions = 0, due = 0, retries = 0, sweeps = [], count, r
       return answer(lost)
     }
     log.push(args.join(' '))
-    if (args.includes('backend:eraseAccountData')) {
+    if (args.includes('backend:runErasure')) {
       reschedule?.()
       lost = { deletions: 0, due: 0, retries: 0 }
     }
@@ -62,7 +62,7 @@ describe('upgrade on the account deletions an earlier release scheduled', () => 
     expect(await upgrade()).toEqual({ state: 'rescheduled', deletions: 3, due: 1, retries: 2, sweeps: [] })
     expect(log).toEqual([
       '[nuxt-backend] upgrade will now schedule again the account deletions people asked for: 1 account whose deletion date has passed is erased for good now; 2 accounts are erased on their deletion dates; 2 erasures a provider refused are tried again. A deletion that was cancelled stays cancelled.',
-      'run backend:eraseAccountData {"reschedule":true}',
+      'run backend:runErasure {"reschedule":true}',
     ])
   })
 
@@ -89,7 +89,7 @@ describe('upgrade on the account deletions an earlier release scheduled', () => 
 
   it('fails with the line to keep when the app exports no such function, and still registers the sweeps', async () => {
     deployment({ deletions: 1, sweeps: ['billingGiftSweep', 'referralSweep'], reschedule: missing })
-    expect(await upgrade()).toMatchObject({ state: 'failed', sweeps: ['gift', 'referral'], reason: expect.stringMatching(/^the deployment has no backend:eraseAccountData: .*export \* from 'nuxt-backend\/api'/) })
+    expect(await upgrade()).toMatchObject({ state: 'failed', sweeps: ['gift', 'referral'], reason: expect.stringMatching(/^the deployment has no backend:runErasure: .*export \* from 'nuxt-backend\/api'/) })
   })
 
   it('registers each sweep the component holds under this version\'s function, and reports one that refuses', async () => {
@@ -119,7 +119,7 @@ describe('doctor --fix on the account deletions', () => {
     deployment({ deletions: 1, due: 1 })
     expect(await fix()).toBe('applied')
     expect(yes.mock.calls).toEqual([[{ description: 'Schedule again the account deletions people asked for: 1 account whose deletion date has passed is erased for good now. A deletion that was cancelled stays cancelled.' }]])
-    expect(log).toEqual(['run backend:eraseAccountData {"reschedule":true}', '[nuxt-backend] doctor --fix: account deletions scheduled again.'])
+    expect(log).toEqual(['run backend:runErasure {"reschedule":true}', '[nuxt-backend] doctor --fix: account deletions scheduled again.'])
   })
 
   it('changes nothing unconfirmed: without a terminal it says what it would do, and --yes does it', async () => {

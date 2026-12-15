@@ -1,4 +1,4 @@
-import type { EmailMessage, EmailRenderContext, RenewalReminderEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { linkBlocks } from '../helpers.js'
 
 // The amount arrives in the currency's smallest unit, as the provider
@@ -15,7 +15,7 @@ function minorUnitDigits(code: string): number {
 }
 
 /** The `renewalReminder` email: the plan renews on this date at this price, and the link where it is managed or cancelled. */
-export function renewalReminder({ email, plan, amount, currency, interval, intervalCount, renewsAt, manageUrl }: RenewalReminderEmailData, context: EmailRenderContext): EmailMessage {
+export function renewalReminder({ email, plan, amount, currency, interval, intervalCount, renewsAt, manageUrl }: EmailData<'renewalReminder'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const date = new Intl.DateTimeFormat(context.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(renewsAt)
   const code = currency.toUpperCase() || 'USD'

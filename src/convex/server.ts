@@ -3,7 +3,6 @@ import {
   type ActionBuilder,
   componentsGeneric,
   type GenericActionCtx,
-  type GenericDataModel,
   type GenericMutationCtx,
   type HttpRouter,
   mutationGeneric,
@@ -18,14 +17,14 @@ import * as packaged from './api.js'
 import type { Ai, AiComponents, SetupAiConfig } from './ai/config.js'
 import { setupAi } from './ai/setup.js'
 import { type Account, type AccountComponents, setupAccount } from './auth/account/index.js'
-import { type Admin, type AdminComponents, type ReportsApi, setupAdmin } from './auth/admin/index.js'
+import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index.js'
 import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
 import { onEntityCreated } from './auth/entities.js'
 import { setupAuth } from './auth/index.js'
 import type { AuthCreatedUser, AuthDeletedUser, AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
-import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuditOptions, AuthOptions, EmailOptions, NotificationsOptions, StorageOptions } from './core/options.js'
+import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuditOptions, AuthOptions, BillingOptions, EmailOptions, NotificationsOptions, ReferralsOptions, StorageOptions } from './core/options.js'
 import { setupBilling } from './billing/index.js'
-import { type ReferralComponents, type Referrals, setupReferrals, type SetupReferralsOptions } from './billing/referrals/index.js'
+import { type ReferralComponents, type Referrals, setupReferrals } from './billing/referrals/index.js'
 import type { BillingComponents, BillingEvent, SetupBillingConfig } from './billing/types/setup.js'
 import type { BillingDomain } from './billing/types/surface.js'
 import { DEFAULT_ADMIN_ROLES } from './core/constants.js'
@@ -33,6 +32,7 @@ import { dormant, DORMANT_ROUTES } from './core/dormant.js'
 import { nameFunctionsUnderBackend } from './core/function-names.js'
 import { createFunctions, type FunctionsComponents } from './core/functions.js'
 import type { BackendPaths } from './core/paths.js'
+import type { RegisteredDataModel } from './core/register.js'
 import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
 import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
@@ -67,11 +67,8 @@ import { registerBackendRoutes } from './core/routes.js'
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Register {}
 
-/** The app's data model, or the generic one before `Register` names it. */
-export type RegisteredDataModel = Register extends { dataModel: infer DM extends GenericDataModel } ? DM : GenericDataModel
-
 /** What the generated `config.generated.ts` exports as `config`: the paths, the brand and the labels. */
-export interface BackendConfig {
+interface BackendConfig {
   /** The app's paths, from nuxt.config. */
   paths?: Partial<BackendPaths>
   /** The brand every email carries. */
@@ -81,7 +78,7 @@ export interface BackendConfig {
 }
 
 /** The ctx a hook runs with: the mutation or the action the event happened in. */
-export type BackendHookCtx = GenericMutationCtx<RegisteredDataModel> | GenericActionCtx<RegisteredDataModel>
+type BackendHookCtx = GenericMutationCtx<RegisteredDataModel> | GenericActionCtx<RegisteredDataModel>
 
 /**
  * Every callback the package calls after something happened, by name. A
@@ -128,7 +125,7 @@ export interface BackendHooks {
 }
 
 /** Query, mutation and action builders of the app's own: triggers, a custom ctx. */
-export interface BackendBuilders {
+interface BackendBuilders {
   query: QueryBuilder<RegisteredDataModel, 'public'>
   mutation: MutationBuilder<RegisteredDataModel, 'public'>
   action: ActionBuilder<RegisteredDataModel, 'public'>
@@ -170,11 +167,11 @@ export interface BackendOptions extends BackendConfig {
   /** Files: accepted types, sizes, quotas. */
   storage?: StorageOptions
   /** Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. */
-  billing?: Omit<SetupBillingConfig, 'email' | 'audit' | 'paths' | 'hooks' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
+  billing?: BillingOptions
   /** AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. */
   ai?: AiOptions
   /** Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. */
-  referrals?: Omit<SetupReferralsOptions, 'billing'>
+  referrals?: ReferralsOptions
   /** Only query, mutation and action builders of your own. */
   builders?: BackendBuilders
   /**
@@ -186,7 +183,7 @@ export interface BackendOptions extends BackendConfig {
 }
 
 /** The paths of the routes an app may move: each a path on the deployment's `.convex.site` origin. */
-export interface BackendRoutes {
+interface BackendRoutes {
   /** The billing provider's webhook. Default `/billing/events`. */
   billing?: string
   /** The email provider's webhook. Default `/email/events`. */
@@ -196,7 +193,7 @@ export interface BackendRoutes {
 }
 
 /** The app's own function builders, each named for who may call what it builds. */
-export interface BackendFunctions {
+interface BackendFunctions {
   /** A signed-in person: `ctx.user`. */
   user: ReturnType<typeof createFunctions<RegisteredDataModel>>['authed']
   /** A member of the active workspace: `ctx.user` and `ctx.workspace`. */
@@ -206,16 +203,16 @@ export interface BackendFunctions {
 }
 
 /** The auth instance and the factory of its Better Auth server, for an HTTP action of your own. */
-export type BackendAuth = Pick<ReturnType<typeof setupAuth<RegisteredDataModel>>, 'authComponent' | 'createAuth'>
+type BackendAuth = Pick<ReturnType<typeof setupAuth<RegisteredDataModel>>, 'authComponent' | 'createAuth'>
 
 /** The email domain, with the sequences it sends. */
-export interface BackendEmail extends Email {
+interface BackendEmail extends Email {
   /** A durable email drip: an internal workflow of this app. Export what it returns from `backend.ts`. */
   defineSequence: <Args extends PropertyValidators>(options: { args: Args, steps: EmailSequenceStep<ObjectType<Args>>[] }) => ReturnType<typeof defineEmailSequence<Args>>
 }
 
 /** The access domain, with its waitlist. */
-export interface BackendAccess extends Access {
+interface BackendAccess extends Access {
   /** The waitlist of the `early-access` phase. */
   waitlist: Waitlist
 }
@@ -252,17 +249,6 @@ export interface Backend {
 type AppComponents = AuthSetupComponents & AccountComponents & AdminComponents & AiComponents & AuditComponents
   & BillingComponents & EmailComponents & FlagsComponents & FunctionsComponents & NotificationsComponents
   & RateLimiterComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents
-
-/**
- * The packaged functions by name: what `nuxt-backend/api` exports, and what
- * types `api.backend.*` and `internal.backend.*` in an app.
- */
-export type PackagedApi
-  = & Omit<ReturnType<typeof setupAuth<GenericDataModel>>, 'authComponent' | 'createAuth'>
-    & Pick<ReturnType<typeof createFunctions<GenericDataModel>>, 'setUserRole'>
-    & Account['api'] & Admin['api'] & ReportsApi & Webhooks['api'] & Email['api'] & Notifications['api'] & Audit['api']
-    & Access['api'] & Waitlist['api'] & Flags<FlagDefinitions>['api'] & Storage<GenericDataModel>['api']
-    & BillingDomain['api'] & Ai['api'] & Referrals['api']
 
 /**
  * Collect one domain's functions under the one namespace. A name two
@@ -532,14 +518,9 @@ export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
 
 // What the 0.6 paths `functions`, `rate-limit` and `monitoring` held, and the
 // domain objects `Backend` is made of.
-export type { Account } from './auth/account/index.js'
-export type { Admin, AdminWithReports } from './auth/admin/index.js'
 export { defineRetention, scheduleRetention } from './core/functions.js'
 export type { Policy } from './core/policy.js'
-export type { AuthorizationCtx, AuthorizationWorkspace, BackendError, BackendErrorArgs, BackendErrorCode, BackendErrorData, BackendErrorPayload, CallerRule, FunctionBuilder, FunctionDeclaration, MemberFunctionDeclaration, FunctionUser, FunctionWorkspace, RetentionOptions, RetentionSchedule } from './core/functions.js'
-export { checkingIn, reportingErrors } from './core/monitoring/index.js'
-export type { BackendCronSchedule, CheckInOptions, CheckInStatus, CronInterval, ReportErrorOptions } from './core/monitoring/index.js'
-export type { RateLimitConfig } from './core/rate-limit.js'
-export type { Storage } from './data/storage.js'
-export type { Notifications } from './email/notifications/index.js'
-export type { Audit, OnBackendEvent } from './events/index.js'
+export type { AuthorizationWorkspace, BackendError, BackendErrorCode, BackendErrorData, FunctionDeclaration, FunctionUser, FunctionWorkspace, RetentionOptions } from './core/functions.js'
+export { withCheckIn, withReporting } from './core/monitoring/index.js'
+export type { CheckInOptions, CronSchedule, ReportErrorOptions } from './core/monitoring/index.js'
+export type { OnBackendEvent } from './events/index.js'

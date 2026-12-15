@@ -431,7 +431,7 @@
       "source": "./.agents/skills/test-nuxt-backend",
       "sourceType": "local",
       "skillPath": "SKILL.md",
-      "computedHash": "0b21ae37ae04e5b9fd6f9eb9639c79bc03ad544f3a28b2418bf257a2b78cc7a6"
+      "computedHash": "419ac7a6e6785deccd7a0776aad5e0eb5ad12fb4fd2a6bd19ef51e1c13c123de"
     },
     "typescript-advanced-types": {
       "source": "wshobson/agents",

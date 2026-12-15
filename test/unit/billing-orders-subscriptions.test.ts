@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
-import type { BillingCatalog } from '#hub/catalog'
+import { setupBilling } from '#hub/billing'
+import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
+import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { CANCELLATION_COMMENT_MAX } from '../../src/convex/billing/subscriptions'
 import type { Billing as BillingRead } from '#hub/billing-records'
@@ -37,7 +38,7 @@ const components = {
 const email = { sendTemplate: async () => null }
 
 /** Two monthly plans and a credit pack. */
-const catalog: BillingCatalog = {
+const catalog: Catalog = {
   meters: { credits: {} },
   plans: { a: { name: 'A', prices: { month: 900 } }, b: { name: 'B', prices: { month: 1900 } } },
   packs: { pack: { name: 'Pack', price: 500, credits: { meter: 'credits', units: 100 } } },

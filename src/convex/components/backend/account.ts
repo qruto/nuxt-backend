@@ -791,7 +791,7 @@ export const sweep = internalMutation({
         return null
       }
       await ctx.db.patch('accountErasures', erasureId, { attempts, error: message, failedAt: Date.now() })
-      logBackend('error', 'account.erasure_failed', `An account's erasure stopped at its ${erasure.step} participant after ${attempts} tries; run account.forget for the account again.`, error)
+      logBackend('error', 'account.erasure_failed', `An account's erasure stopped at its ${erasure.step} participant after ${attempts} tries; run backend.account.forget for the account again.`, error)
       await recordFailure(ctx, erasure.step, attempts, erasure.forward)
       return null
     }
@@ -810,7 +810,7 @@ export const reportFailure = mutation({
   args: { source: v.string(), attempts: v.number(), forward: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, { source, attempts, forward }) => {
-    logBackend('error', 'account.erasure_failed', `An account's erasure gave up on its ${source} participant after ${attempts} tries; run its erasure again.`)
+    logBackend('error', 'account.erasure_failed', `An account's erasure gave up on its ${source} participant after ${attempts} tries; its plan is kept and tried again later.`)
     await recordFailure(ctx, source, attempts, forward)
     return null
   },

@@ -1,10 +1,10 @@
 import type { PropertyValidators } from 'convex/values'
 import { PersistentTextStreaming } from '@convex-dev/persistent-text-streaming'
 import type { BillingDomain } from '../billing/types/surface.js'
-import type { AiComponents, AiRateLimiter, MeteredStreamConfig, SetupAiConfig } from './config.js'
+import type { AiComponents, AiRateLimiter, MeteredStreamOptions, SetupAiConfig } from './config.js'
 import { costRecorder, type RecordCost, type SpendLimitArgs } from './costs.js'
 import { type ModelRouting, requireModelId, routingOf } from './models.js'
-import { createModeration, type FlagRefs, type Moderation } from './moderation.js'
+import { createModeration, type FlagRefs, type ModerationDomain } from './moderation.js'
 import { backendEnvironment } from '../core/delivery.js'
 import { DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
@@ -44,9 +44,9 @@ export interface AiContext {
   refuseAi: (ctx: Parameters<PauseCheck>[0]) => Promise<void>
   corsOrigin: string
   streamTimeout: number | false
-  streamRegistry: Map<string, MeteredStreamConfig<PropertyValidators, unknown>>
+  streamRegistry: Map<string, MeteredStreamOptions<PropertyValidators, unknown>>
   /** The safety classifier's check (`defineBackend({ ai: { moderation } })`). */
-  moderation: Moderation
+  moderation: ModerationDomain
   /** Record what a run's model calls cost, against who made it: the Costs tab and the AI spend alert read it. */
   recordCost: RecordCost
   /** The app's `spendLimit`, as each record of a cost hands it to the component. */
@@ -77,7 +77,7 @@ export function createAiContext(components: AiComponents, config: SetupAiConfig)
     ?? '*'
   const streamTimeout = config.streamTimeout ?? DEFAULT_STREAM_TIMEOUT_MS
 
-  const streamRegistry = new Map<string, MeteredStreamConfig<PropertyValidators, unknown>>()
+  const streamRegistry = new Map<string, MeteredStreamOptions<PropertyValidators, unknown>>()
 
   requireModelId(config.model, 'defineBackend({ ai })')
   if (config.inferenceRegion !== undefined && config.inferenceRegion !== 'eu') {

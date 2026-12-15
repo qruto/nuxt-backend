@@ -4,12 +4,12 @@ import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionRe
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { AUTH_TIME_CLAIM } from '#hub/constants'
 import { addMonths } from '../../src/convex/billing/passes'
-import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import type { Billing, Subscription } from '#hub/billing-records'
 
@@ -29,7 +29,7 @@ const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
 
 // The catalog the scaffold's billing.catalog.ts holds in this suite, hoisted for its mock.
-const CATALOG: BillingCatalog = vi.hoisted(() => ({
+const CATALOG: Catalog = vi.hoisted(() => ({
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
     free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 20 } },
@@ -37,7 +37,7 @@ const CATALOG: BillingCatalog = vi.hoisted(() => ({
   },
   packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
   features: { priority: { description: 'Priority support' } },
-}) satisfies BillingCatalog)
+}) satisfies Catalog)
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 // What `billing sync` writes as the fake provider's entry (checked against the real sync below).
@@ -65,7 +65,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'gift-passes-suite-secret-0123456789abcdefghijklmn')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })

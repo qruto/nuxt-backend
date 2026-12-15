@@ -68,17 +68,14 @@ export const WEEK_MS = 7 * DAY_MS
 /** A person's choice about one topic. `pending`: asked to join, waiting for the confirmation click. */
 export type TopicState = 'subscribed' | 'unsubscribed' | 'pending'
 
-/**
- * How a choice was made, as the consent ledger records it:
- * - `profile`: on the profile, or with `useEmailPreferences`;
- * - `double-opt-in`: the confirmation click of a double opt-in;
- * - `soft-opt-in`: a paid checkout whose customer did not object;
- * - `unsubscribe-page`: the packaged unsubscribe page;
- * - `one-click`: a mail client's one-click unsubscribe (RFC 8058);
- * - `provider`: the provider's own hosted page or API, reported by webhook;
- * - `erasure`: an account erased.
- */
-export type TopicSource = 'profile' | 'double-opt-in' | 'soft-opt-in' | 'unsubscribe-page' | 'one-click' | 'provider' | 'erasure'
+// How a choice was made, the `source` the consent ledger records:
+// - `profile`: on the profile, or with `useEmailPreferences`;
+// - `double-opt-in`: the confirmation click of a double opt-in;
+// - `soft-opt-in`: a paid checkout whose customer did not object;
+// - `unsubscribe-page`: the packaged unsubscribe page;
+// - `one-click`: a mail client's one-click unsubscribe (RFC 8058);
+// - `provider`: the provider's own hosted page or API, reported by webhook;
+// - `erasure`: an account erased.
 
 /** The topic key that stands for every topic in an unsubscribe link. */
 export const ALL_TOPICS = '*'

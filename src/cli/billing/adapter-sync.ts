@@ -1,9 +1,9 @@
 import { inCatalogCurrency } from '../../convex/billing/adapter'
-import { type BillingCatalog, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { type Catalog, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { createBillingProvider } from '../../convex/billing/providers/index'
 import type { BillingProvider, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
-import type { CatalogIds, SyncLogEntry } from './provider'
+import type { ProviderIds, SyncLogEntry } from './provider'
 import { giftablePlans, refuseInvalidGifts } from './passes'
 import type { BillingSyncOptions, BillingSyncResult } from './sync'
 import { syncWebhookEndpoint } from './webhook'
@@ -26,7 +26,7 @@ type Wanted = ProductWrite & Required<Pick<ProductWrite, 'trialDays'>>
  * a trial: the checkout does, for an owner whose one trial is still unused,
  * where a product's own would run for everyone who buys it.
  */
-export function adapterProducts(catalog: BillingCatalog): Wanted[] {
+export function adapterProducts(catalog: Catalog): Wanted[] {
   const sold = inCatalogCurrency(catalog)
   const currency = (catalog.currency ?? 'usd').toLowerCase()
   const plans = Object.entries(sold.plans ?? {}).filter(([, plan]) => !plan.retired && !isFreePlan(plan)).flatMap(([key, plan]) => {
@@ -49,7 +49,7 @@ export function adapterProducts(catalog: BillingCatalog): Wanted[] {
  * by plan and length. The pass it buys is the backend's own record, so the
  * plan needs no other product.
  */
-export function adapterGiftProducts(catalog: BillingCatalog, provider: AdapterName): Array<{ plan: string, months: number, wanted: Wanted }> {
+export function adapterGiftProducts(catalog: Catalog, provider: AdapterName): Array<{ plan: string, months: number, wanted: Wanted }> {
   if (provider === 'creem') return []
   const sold = inCatalogCurrency(catalog)
   const currency = (catalog.currency ?? 'usd').toLowerCase()
@@ -135,12 +135,12 @@ async function syncProduct(client: BillingProvider, wanted: Wanted, held: Provid
  * @internal
  */
 export async function syncAdapterCatalog(
-  catalog: BillingCatalog,
-  options: BillingSyncOptions & { provider: AdapterName, previous?: CatalogIds },
+  catalog: Catalog,
+  options: BillingSyncOptions & { provider: AdapterName, previous?: ProviderIds },
   client: BillingProvider = createBillingProvider(options.provider, { apiKey: options.accessToken, environment: options.environment, fetch: (input, init) => globalThis.fetch(input, init) }),
 ): Promise<BillingSyncResult> {
   const log: SyncLogEntry[] = []
-  const ids: CatalogIds = { products: {}, meters: {} }
+  const ids: ProviderIds = { products: {}, meters: {} }
   refuseInvalidGifts(catalog, new Set([...Object.keys(catalog.plans ?? {}), ...Object.keys(catalog.packs ?? {})]))
   const kept = new KeptIds(ids, options.previous)
   const held = heldByKey(await client.catalog.list(), options.adopt)
@@ -169,11 +169,11 @@ export async function syncAdapterCatalog(
  * forward with every one the last sync kept.
  */
 class KeptIds {
-  private readonly ids: CatalogIds
-  private readonly previous: CatalogIds | undefined
+  private readonly ids: ProviderIds
+  private readonly previous: ProviderIds | undefined
   private readonly superseded: Record<string, string>
 
-  constructor(ids: CatalogIds, previous: CatalogIds | undefined) {
+  constructor(ids: ProviderIds, previous: ProviderIds | undefined) {
     this.ids = ids
     this.previous = previous
     this.superseded = { ...previous?.superseded }
@@ -206,7 +206,7 @@ class KeptIds {
 }
 
 /** A retired plan's products stop selling: archived, never deleted, and still read by their keys. */
-async function retirePlans(client: BillingProvider, catalog: BillingCatalog, held: Map<string, ProviderProduct>, kept: KeptIds, dryRun: boolean, log: SyncLogEntry[]): Promise<void> {
+async function retirePlans(client: BillingProvider, catalog: Catalog, held: Map<string, ProviderProduct>, kept: KeptIds, dryRun: boolean, log: SyncLogEntry[]): Promise<void> {
   const retired = Object.entries(catalog.plans ?? {}).filter(([, plan]) => plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).map(interval => planProductKey(key, interval)))
   for (const key of retired) {
     const product = held.get(key)

@@ -26,7 +26,7 @@ The file is the namespace, so a packaged function has one path, whatever its dom
 
 ## The options
 
-`defineBackend(options?)` is one plain call: no type argument, no `components`, no builders. With no options it runs the core domains on their defaults. An optional domain, such as billing or AI, exists once its key is there, and a domain you leave out is absent from `backend`'s type.
+`defineBackend(options?)` is one plain call: no type argument, no `components`, no builders. With no options it runs the core domains on their defaults. Billing, AI and referrals run once their key is there. Left out, they are still in `backend`'s type, and using one throws `unavailable`, reason `unconfigured`, with the key it needs.
 
 | Key | What it takes |
 |---|---|
@@ -141,6 +141,7 @@ Every function's path becomes `api.backend.<name>`. Beside the administrator's f
 | `api.email.getAnnouncements` | `listAnnouncements` |
 | `api.waitlist.waitlistStatus` | `getWaitlistStatus` |
 | `api.referrals.previewReferral` | `getReferralPreview` |
+| `api.referrals.getReferralCode` | `ensureReferralCode` |
 
 Two internal functions follow the `run<Job>` rule: `account.eraseAccountData` becomes `runErasure`, and `notifications.deliverNotification` becomes `runDelivery`. Three go: `billing.syncProducts`, with the products table, and `flags.exposeExperiment` and `flags.getExperiments`, with A/B experiments. The [rename map](/docs/ship/releases/upgrade) carries every one.
 

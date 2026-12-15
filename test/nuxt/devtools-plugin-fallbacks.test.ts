@@ -180,9 +180,9 @@ describe('the DevTools panel on an app without what a section reads', () => {
     plugin.setup(app)
     const bridge = published()!
     bridge.replayWebhook('billing', 'd1')
-    expect(bridge.getSnapshot().webhookReplay).toEqual({ service: 'billing', deliveryId: 'd1', state: 'error', message: 'The app\'s api has no replayWebhookDelivery: keep `export * from \'nuxt-backend/api\'` in backend/backend.ts.' })
+    expect(bridge.getSnapshot().webhookReplay).toEqual({ service: 'billing', deliveryId: 'd1', state: 'error', message: 'The app\'s api has no replayWebhook: keep `export * from \'nuxt-backend/api\'` in backend/backend.ts.' })
 
-    namespaces.set('webhooks', { replayWebhookDelivery: { name: 'webhooks:replayWebhookDelivery' } })
+    namespaces.set('webhooks', { replayWebhook: { name: 'webhooks:replayWebhook' } })
     bridge.replayWebhook('sms', 'd2')
     expect(bridge.getSnapshot().webhookReplay).toMatchObject({ service: 'sms', state: 'error' })
   })

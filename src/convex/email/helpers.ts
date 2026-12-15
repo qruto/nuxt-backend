@@ -1,10 +1,10 @@
 import type { EmailBlock } from './blocks.js'
 import type { EmailRenderContext, RequestOrigin } from './templates.js'
 
-// What the packaged emails share beyond the blocks, public on
-// `nuxt-backend/email` so an ejected email (src/convex/email/emails/) and an
-// app's own read the same: where a request came from, the blocks of one
-// link, and a name someone typed with its links taken out.
+// What the packaged emails share beyond the blocks: where a request came
+// from and the blocks of one link, public on `nuxt-backend/email` so an
+// ejected email (src/convex/email/emails/) and an app's own read the same,
+// and a name someone typed with its links taken out, for what fills them.
 
 /** Whether a link can be a button: an absolute web or mail address. A deployment that knows no `SITE_URL` has only the path. */
 const ABSOLUTE_LINK = /^(?:https?:\/\/|mailto:)/i

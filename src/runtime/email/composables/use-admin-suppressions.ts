@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject } from 'vue'
 import { ConvexAuthStateKey, useAction } from 'nuxt-convex-module/client'
-import type { Suppression, SuppressionsPage } from '../../../convex/email/suppressions.js'
+import type { Suppression, SuppressionPage } from '../../../convex/email/suppressions.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -18,7 +18,7 @@ type PaginationArgs = { numItems: number, cursor: string | null }
 
 /** The functions the Suppressions tab calls. */
 export interface SuppressionsApiRefs {
-  getSuppressions?: FunctionReference<'query', 'public', { paginationOpts: PaginationArgs }, SuppressionsPage>
+  listAdminSuppressions?: FunctionReference<'query', 'public', { paginationOpts: PaginationArgs }, SuppressionPage>
   liftSuppression?: FunctionReference<'action', 'public', { email: string }, { lifted: boolean }>
 }
 
@@ -55,7 +55,7 @@ export function useAdminSuppressions(options: UseAdminSuppressionsOptions = {}):
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api?.getSuppressions, () => (signedOut.value ? 'skip' : { paginationOpts: { numItems: PAGE_SIZE, cursor: null } }))
+  const read = useLiveQuery(api?.listAdminSuppressions, () => (signedOut.value ? 'skip' : { paginationOpts: { numItems: PAGE_SIZE, cursor: null } }))
   const send = api?.liftSuppression ? useAction(api.liftSuppression) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

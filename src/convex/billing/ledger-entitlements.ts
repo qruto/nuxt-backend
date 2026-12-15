@@ -2,7 +2,7 @@ import { type BillingAdapter, benefitsOf, type ProductBenefit } from './adapter.
 import type { BillingContext } from './context.js'
 import { heldPass } from './passes.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
-import type { CustomerEntitlements } from './types/records.js'
+import type { Entitlements } from './types/records.js'
 import type { BillingDomain } from './types/surface.js'
 
 // The entitlement cache where the backend keeps the records (Stripe, Dodo,
@@ -50,7 +50,7 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
     return [...seen.values()]
   }
 
-  const getCustomerState: BillingDomain['getCustomerState'] = async (ctx, { userId }): Promise<CustomerEntitlements> => {
+  const getCustomerState: BillingDomain['getCustomerState'] = async (ctx, { userId }): Promise<Entitlements> => {
     const customerId = await reads.customerId(ctx, userId)
     const activeProductIds = await activeProducts(ctx, userId)
     const meters = (await ctx.runQuery(cache.getByUser, { userId }))?.meters ?? []

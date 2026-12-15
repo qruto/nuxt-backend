@@ -3,8 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
-import type { BillingCatalog } from '#hub/catalog'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { Catalog } from '#hub/catalog'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { signingSecret } from '../helpers/secrets'
 
@@ -27,13 +27,13 @@ const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
     free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'coins', units: 8, once: true } },
     pro: { name: 'Pro', prices: { month: 699 }, credits: { meter: 'coins', units: 30, rollover: true } },
   },
-} as BillingCatalog }))
+} as Catalog }))
 
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
 // The scaffold's `nuxt-backend/billing` is the sources', billing per account.
-vi.mock('#dist/billing', async () => {
-  const source = await import('nuxt-backend/billing')
+vi.mock('#hub/built-billing', async () => {
+  const source = await import('#hub/billing')
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
@@ -63,7 +63,7 @@ vi.stubEnv('SITE_URL', 'http://localhost:3000')
 vi.stubEnv('AUTH_SECRET', 'welcome-accounts-suite-secret-0123456789abcdefg')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })

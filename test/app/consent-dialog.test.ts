@@ -3,7 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { navigateTo, useRouter } from '#imports'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // The way past <ConsentPrompt>'s blocking question: the documents it asks
@@ -13,11 +13,11 @@ const { ConsentPrompt } = await registerComponents('ConsentPrompt')
 
 enableAutoUnmount(afterEach)
 
-let backend: BackendMock
+let backend: MockBackend
 const consent = (kind: string, url: string) => ({ kind, version: '2026-10-01', url, required: true, grantedVersion: null, grantedAt: null, current: false })
 
 beforeEach(() => {
-  backend = createBackendMock({ user: { email: 'ada@example.com' } })
+  backend = mockBackend({ user: { email: 'ada@example.com' } })
   backend.state.queries['backend:getConsents'] = { consents: [consent('terms', '/legal/terms'), consent('house-rules', '/house-rules')], missing: ['terms', 'house-rules'], storage: null, minimumAge: null }
 })
 afterEach(async () => {

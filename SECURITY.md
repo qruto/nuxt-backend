@@ -296,7 +296,7 @@ same inventory with each function's guard:
   content reports and appeals (`setupAdmin({ reports })`), launch phases and invitations
   (`setupAccess`), the waitlist, files and share links (`setupStorage`), referrals, the contact
   form, dev inbox and support inbox every `setupEmail` carries, and the deprecated
-  `billing.api.getWebhookDeliveries`, removed before release. The backend component's own
+  `billing.api.listAdminWebhooks`, removed before release. The backend component's own
   functions added since (`access.rekeyInvite`, `notifications.channelOpen` and the rest) are
   callable only from the app's functions.
 - **Env names.** New: `BACKEND_ENVIRONMENT`, `EMAIL_MARKETING_FROM`, `EMAIL_REGION`,
@@ -320,7 +320,7 @@ What the checkpoint found:
   function beyond the scaffold's (`OPT_IN_POLICIES`), and fails when a setup adds a public
   function without one. Every probe held: **no gap**, and the ratchet is still empty. Two
   administrator reads let an administrator's visit read, by the Billing tab's rule:
-  `getReferralConsole` and the deprecated `billing.api.getWebhookDeliveries`. The metered AI
+  `getReferralConsole` and the deprecated `billing.api.listAdminWebhooks`. The metered AI
   functions an app defines with `ai.stream`, `ai.chat`, `ai.knowledge` and `defineJobQueue` are
   app code built from the package's guards, held by `ai-chat.test.ts` and `jobs.test.ts`, not by
   the registry.
@@ -412,7 +412,7 @@ what was decided:
   An erasure done at the provider holds today: a `subscription.revoked` whose customer the
   provider deleted never starts the free plan again. **Open: to close with account and workspace
   erasure.**
-- **Activity trail** (`audit:listActivity`, `audit:listWorkspaceActivity`, `audit:listAllActivity`,
+- **Activity trail** (`audit:listActivity`, `audit:listWorkspaceActivity`, `audit:listAdminActivity`,
   `recordBackendEvent` and the auth layer's write points; 2026-10-19). Each read is for one reader:
   a person's answers `null` to anyone else, the administrators' refuses them as `forbidden`, with the caller read fresh from the component's tables:
   an account reads the rows about it, a workspace's owners and admins (by their role in the
@@ -431,8 +431,8 @@ what was decided:
   kept, so deleting an account never erases what an administrator did to it. Pinned by `test/convex-component/audit.test.ts`,
   `test/unit/audit-flow.test.ts`, `test/unit/events-catalog.test.ts` and the probe suite.
   **New.**
-- **Admin console and impersonation** (`admin:listUsers`, `admin:getUser`, `admin:listWorkspaces`,
-  `admin:getWorkspace`, `/admin/impersonate-user`, `/admin/ban-user`, `/admin/unban-user`;
+- **Admin console and impersonation** (`admin:listAdminUsers`, `admin:getAdminUser`, `admin:listAdminWorkspaces`,
+  `admin:getAdminWorkspace`, `/admin/impersonate-user`, `/admin/ban-user`, `/admin/unban-user`;
   2026-10-19). The console's reads refuse anyone who is not an administrator now as `forbidden`: the
   caller's role and ban are read fresh from the user table, an agent's token is refused (no scope
   names one), and so is a session opened by impersonating someone. Accounts carry no session
@@ -449,11 +449,11 @@ what was decided:
   the role. A ban is recorded with its length and never its reason (free
   text the trail would keep a year). Pinned by `test/unit/admin-flow.test.ts`,
   `test/convex-component/admin.test.ts` and the probe suite. **New.**
-- **Feature flags and kill switches** (`flags:getFlags`, `flags:listFlags`, `flags:setFlag`,
+- **Feature flags and kill switches** (`flags:getFlags`, `flags:listAdminFlags`, `flags:setFlag`,
   the `pause_signups`, `pause_checkout` and `pause_ai` switches; 2026-10-19). A flag in the page is
   a hint; the one that counts runs in the function (`requireFlag`) and reads the override in the
   same transaction. `getFlags` is public by design: it answers each flag's value for the caller and
-  the maintenance message, never an override, so nobody learns whom a flag targets; `listFlags`
+  the maintenance message, never an override, so nobody learns whom a flag targets; `listAdminFlags`
   refuses (`forbidden`) anyone who is not an administrator now (role and ban read fresh, by the same
   `adminRoles` and `adminUserIds` the console takes), an agent and an administrator acting as
   someone. `setFlag` takes an administrator in person with a recent sign-in (its row of the
@@ -523,7 +523,7 @@ what was decided:
   downgrade below what is held, a pushed limit, the caller checks, erasure of a dropped quota's
   count) and `test/unit/billing-quotas.test.ts`. **New.**
 - **Account export and erasure** (`account:exportAccountData`, `account:getAccountExport`,
-  `account:eraseAccountData`, `/delete-user`, `/delete-user/callback`, `/admin/remove-user`,
+  `account:runErasure`, `/delete-user`, `/delete-user/callback`, `/admin/remove-user`,
   `account.forget`, `account.forgetEmail`; 2026-10-20). The export is the caller's own: signed in,
   never an administrator acting as them (`impersonating`) and never an agent, at most three a day,
   counted by the component before anything is read. The file is JSON in the component's storage,
@@ -541,7 +541,7 @@ what was decided:
   runs each participant in batches, retries a failing one five times with a growing wait and stops
   at it, logging `account.erasure_failed` with the participant, never the account or its address.
   Rows kept as someone else's record (a workspace's trail, a gift) carry one random pseudonym.
-  `eraseAccountData` is internal; `forgetEmail` refuses an address an account holds. Known gap:
+  `runErasure` is internal; `forgetEmail` refuses an address an account holds. Known gap:
   the billing component the app mounts keeps the subscriptions it synced and the entity's link to
   its deleted customer (no address or name; a cancellation keeps its reason and comment), which it
   has no way to delete (an upstream ask). Pinned by `test/convex-component/account.test.ts` (the
@@ -975,7 +975,7 @@ what was decided:
   it.
 - **Billing, AI metering and the admin functions** (every `billing:` function but the price list
   and the gifts, `ai:transform`, `ai:startEcho`, `billing:refundOrder`,
-  `billing:getWebhookDeliveries`, `email:sendAsAdmin`, `auth:revokeSession`; 2026-10-17).
+  `billing:listAdminWebhooks`, `email:sendAsAdmin`, `auth:revokeSession`; 2026-10-17).
   Billing took the workspace from the session token and the admin functions took the role from
   it, so a removed member kept the workspace's plan, credits and metered AI, and a demoted admin
   kept `refundOrder`, `sendAsAdmin` and the webhook log, until the token expired (up to 15
@@ -1131,7 +1131,7 @@ what was decided:
   deployment. The call is refused with `unavailable` before the rate limit, the budget or the
   balance counts anything when the action or stream names its model or settles from its reported
   cost, and otherwise when the handler calls it, with the reservation released. Under
-  `nuxt-backend/test`, `defineBackendTestApp` answers every id with the AI SDK's mock (`ai/test`),
+  `nuxt-backend/test`, `backendTest` answers every id with the AI SDK's mock (`ai/test`),
   which repeats the prompt and reports a fixed cost, through a hook on `globalThis` that nothing
   but that helper sets: a deployment never has it, and the SDK's test entry ships in no
   deployment bundle.

@@ -17,7 +17,7 @@ import { pricingCheckout } from '../utils/pricing-checkout'
 import { useBilling, type UseBillingReturn } from './use-billing'
 import { useCampaign } from './use-campaign'
 import { useCredits, type UseCreditsReturn } from './use-credits'
-import { usePricing, type PricedOffer, type PricedPack, type PricedPlan, type PricedPromotion, type PricingInterval, type UsePricingReturn } from './use-pricing'
+import { usePricing, type PricedOffer, type Pack, type Plan, type PricedPromotion, type PricingInterval, type UsePricingReturn } from './use-pricing'
 
 export type { PricingBindings } from '../utils/pricing-bindings'
 
@@ -31,9 +31,9 @@ export type PricingSuccessUrl<Item> = string | ((item: Item) => string)
 /** Where each kind of checkout returns to ({@link UsePricingTableOptions.successUrl}). */
 export interface PricingSuccessUrls {
   /** A plan's checkout. Default: back to the page it started on. */
-  plan?: PricingSuccessUrl<PricedPlan>
+  plan?: PricingSuccessUrl<Plan>
   /** A credit pack's checkout. Default: back to the page it started on. */
-  pack?: PricingSuccessUrl<PricedPack>
+  pack?: PricingSuccessUrl<Pack>
 }
 
 /** Options for {@link usePricingTable}. */
@@ -262,7 +262,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     return pricing.plans.value?.find(plan => plan.key === now.plan)?.prices[now.interval]?.monthly
   })
 
-  function resolvePlan(card: PricingPlan, offer: PricedPlan): ResolvedPlan | null {
+  function resolvePlan(card: PricingPlan, offer: Plan): ResolvedPlan | null {
     // The interval the card shows: an archived price only to its subscriber.
     const at = shownInterval(offer, interval.value, held.value?.plan === offer.key ? held.value.interval ?? undefined : undefined)
     if (!at) return null
@@ -391,7 +391,7 @@ export function usePricingTable(options: UsePricingTableOptions = {}): UsePricin
     if (wanted === undefined) return {}
     const item = kind === 'plan' ? pricing.plans.value?.find(entry => entry.key === key) : pricing.packs.value?.find(entry => entry.key === key)
     if (!item) return {}
-    const url = typeof wanted === 'string' ? wanted : (wanted as (item: PricedPlan | PricedPack) => string)(item)
+    const url = typeof wanted === 'string' ? wanted : (wanted as (item: Plan | Pack) => string)(item)
     return { successUrl: onSite(url) }
   }
   const opened = (url: string | undefined) => {

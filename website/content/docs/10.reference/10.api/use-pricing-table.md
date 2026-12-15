@@ -20,8 +20,8 @@ Where each kind of checkout returns to ([UsePricingTableOptions.successUrl](#suc
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plan"></a> `plan?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`PricedPlan`](/docs/reference/api/use-pricing#pricedplan)\> | A plan's checkout. Default: back to the page it started on. |
-| <a id="pack"></a> `pack?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`PricedPack`](/docs/reference/api/use-pricing#pricedpack)\> | A credit pack's checkout. Default: back to the page it started on. |
+| <a id="plan"></a> `plan?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`Plan`](/docs/reference/api/use-pricing#plan)\> | A plan's checkout. Default: back to the page it started on. |
+| <a id="pack"></a> `pack?` | [`PricingSuccessUrl`](#pricingsuccessurl)\<[`Pack`](/docs/reference/api/use-pricing#pack)\> | A credit pack's checkout. Default: back to the page it started on. |
 
 ***
 

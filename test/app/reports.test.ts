@@ -3,7 +3,7 @@ import { computed, defineComponent, h, ref } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // The app's proof route is the server's; here the deployment checks nobody.
@@ -35,8 +35,8 @@ const reports = {
 
 describe('the Reports tab', () => {
   it('lists intimate-image requests with their deadline and sends each decision with its reason', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
-    backend.stub('backend:getReports', () => reports)
+    const backend = mockBackend({ user: { role: 'admin' } })
+    backend.stub('backend:getAdminReports', () => reports)
     for (const name of ['backend:decideReport', 'backend:flagCrime', 'backend:decideAppeal'] as const) backend.stub(name, () => null)
 
     const tab = await mountSuspended(AdminReports, { props: { confirm: () => true } })
@@ -75,10 +75,10 @@ describe('the Reports tab', () => {
   })
 
   it('sorts an intimate-image request it could not place among the reported content by its deadline, and marks it handled', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
+    const backend = mockBackend({ user: { role: 'admin' } })
     const unplaced = { ...notice, id: 'n2', url: 'https://elsewhere.example.com/photo', deadline: Date.now() - HOUR }
     const other = { ...notice, id: 'n3', reason: 'spam', url: 'https://elsewhere.example.com/ad', signature: undefined, deadline: null }
-    backend.stub('backend:getReports', () => ({ ...reports, appeals: [], notices: [other, unplaced] }))
+    backend.stub('backend:getAdminReports', () => ({ ...reports, appeals: [], notices: [other, unplaced] }))
     backend.stub('backend:decideReport', () => null)
     const tab = await mountSuspended(AdminReports)
     await flushPromises()
@@ -101,16 +101,16 @@ describe('the Reports tab', () => {
   })
 
   it('links an author to their account in the Users tab', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
-    backend.stub('backend:getReports', () => reports)
+    const backend = mockBackend({ user: { role: 'admin' } })
+    backend.stub('backend:getAdminReports', () => reports)
     const tab = await mountSuspended(AdminReports)
     await flushPromises()
     expect(tab.find('[data-admin="reports-author"] a').attributes('href')).toBe('?tab=users&user=u1')
   })
 
   it('tells anyone who is not an administrator so', async () => {
-    const backend = createBackendMock({ user: { role: 'user' } })
-    backend.fail('backend:getReports', backendError('forbidden', { reason: 'admin_only' }))
+    const backend = mockBackend({ user: { role: 'user' } })
+    backend.fail('backend:getAdminReports', backendError('forbidden', { reason: 'admin_only' }))
     const tab = await mountSuspended(AdminReports)
     await flushPromises()
     expect(tab.text()).toContain('Only administrators see reports.')
@@ -119,7 +119,7 @@ describe('the Reports tab', () => {
 
 describe('the report page', () => {
   it('sends a notice with what the law asks for, and says it arrived', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     backend.stub('backend:sendNotice', () => null)
     const form = await mountSuspended(ReportNotice, { attachTo: document.body })
     await form.find('[data-report="input-url"]').setValue('https://app.example.com/strips/s1')
@@ -141,7 +141,7 @@ describe('the report page', () => {
   })
 
   it('shows the decision an appeal link names, and sends the appeal', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     const decided = { title: 'A fox', action: 'hidden', reason: 'Harassment.', ground: 'terms', at: Date.UTC(2026, 9, 1), until: Date.now() + 100 * 24 * HOUR, appeal: null as object | null }
     backend.stub('backend:getAppeal', () => decided)
     backend.stub('backend:appealDecision', () => {
@@ -162,7 +162,7 @@ describe('the report page', () => {
   })
 
   it('says when an appeal link names no decision', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     backend.stub('backend:getAppeal', () => null)
     const page = await mountSuspended(ReportAppeal, { props: { token: 'nope' } })
     await flushPromises()
@@ -193,7 +193,7 @@ describe('useReportAppeal', () => {
   })
 
   it('reads the token from the page\'s #appeal= fragment, shows the decision and sends the appeal', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     backend.stub('backend:getAppeal', ({ token }: { token: string }) => (token === 'b'.repeat(43) ? decision : null))
     backend.stub('backend:appealDecision', () => null)
     const appeal = await mounted(undefined, `#appeal=${'b'.repeat(43)}`)
@@ -214,14 +214,14 @@ describe('useReportAppeal', () => {
     expect(appealTokenOf(`#appeal=${'d'.repeat(43)}`)).toBe('d'.repeat(43))
     expect(appealTokenOf('#appeal=')).toBeNull()
     expect(appealTokenOf('#top')).toBeNull()
-    createBackendMock().stub('backend:getAppeal', () => decision)
+    mockBackend().stub('backend:getAppeal', () => decision)
     const appeal = await mounted(undefined, '#appeal=%E0%A4%A')
     expect(appeal.token.value).toBeNull()
     expect(appeal.state.value).toBe('none')
   })
 
   it('reads none without a token, unknown for a link that names no decision, expired past six months, and an appeal\'s outcome', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     backend.stub('backend:getAppeal', ({ token }: { token: string }) => ({ old: { ...decision, until: Date.now() - HOUR }, sent: { ...decision, appeal: { status: 'reversed', createdAt: Date.now(), reason: 'Fair.' } } } as Record<string, unknown>)[token] ?? null)
     expect((await mounted(null)).state.value).toBe('none')
     expect((await mounted('nope')).state.value).toBe('unknown')
@@ -232,7 +232,7 @@ describe('useReportAppeal', () => {
   })
 
   it('hands a refusal over as a backend error, and never rejects', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     backend.stub('backend:getAppeal', () => decision)
     backend.fail('backend:appealDecision', backendError('forbidden', { reason: 'already_appealed' }))
     const appeal = await mounted('c'.repeat(43))

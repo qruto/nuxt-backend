@@ -2,7 +2,7 @@ import { tryOnMounted } from '@vueuse/core'
 import type { Ref } from 'vue'
 import { tryUseNuxtApp, useState } from '#imports'
 import { CATALOG_INTERVALS } from '../../../convex/billing/catalog.js'
-import type { PricedPlan, PricedPromotion } from '../../../convex/billing/types/records.js'
+import type { Plan, PricedPromotion } from '../../../convex/billing/types/records.js'
 import { busyAttributes } from '../../core/a11y'
 
 /** An interval a plan is priced at. */
@@ -59,7 +59,7 @@ export interface PricingBindingsContext {
  * when no price of the plan is left to show: an archived price is sold to
  * nobody new. `usePricingTable`'s cards go by it.
  */
-export function shownInterval(plan: Pick<PricedPlan, 'prices'>, chosen: Interval, held: Interval | undefined): Interval | undefined {
+export function shownInterval(plan: Pick<Plan, 'prices'>, chosen: Interval, held: Interval | undefined): Interval | undefined {
   const shows = (at: Interval) => {
     const price = plan.prices[at]
     return price !== undefined && (!price.archived || at === held)

@@ -1,7 +1,7 @@
 import { num, pathSegment as id, type ProviderCall, str } from '../http.js'
 import type { DiscountWrite, ProviderEmail } from '../objects.js'
 import { type BillingProvider, MANAGED_BY, type ProductPriceWrite, type ProductWrite, type UsagePriceWrite } from '../provider.js'
-import { ProviderAnswerError, ProviderHttpError } from '../types.js'
+import { ProviderAnswerError, BillingHttpError } from '../types.js'
 import { POLAR_EMAILS, polarAccount, polarCheckoutField, polarCheckoutLink, polarDiscount, polarFeature, polarMeter, polarOrganization, polarProduct } from './objects.js'
 import { everyPolarPage, type Page, type Raw, readAs } from './pages.js'
 
@@ -153,7 +153,7 @@ export function polarCatalog(call: ProviderCall): PolarCatalog {
         }
         catch (refused) {
           // An older organization may lack the flag kind: the generic one lands instead. Where that is refused too, the first refusal says why.
-          if (!(refused instanceof ProviderHttpError) || refused.retryable) throw refused
+          if (!(refused instanceof BillingHttpError) || refused.retryable) throw refused
           return writeFeature('feature creation', 'POST', 'benefits/', { ...base, type: 'custom', properties: { note: null } }).catch(() => {
             throw refused
           })

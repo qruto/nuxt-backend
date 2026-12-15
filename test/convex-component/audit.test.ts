@@ -4,7 +4,7 @@ import { convexTest } from 'convex-test'
 import resendComponent from '@convex-dev/resend/test'
 import { componentsGeneric, defineSchema, defineTable, internalActionGeneric, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import component, { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import component, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { api, internal } from '#hub/component-api'
 import schema from '#hub/component-schema'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
@@ -63,7 +63,7 @@ const heardRows = queryGeneric({ args: {}, handler: async ctx => ctx.db.query('h
 const { revokeSession } = setupAuth(components as never, queryGeneric, { email: setupEmail(components as never), audit })
 const setUserRole = defineSetUserRole(components as never, packagedBuilders({ components: components as never }))
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve({ ...audit.api, record, onEvent, heard, heardRows }),
   './auth.js': () => Promise.resolve({ revokeSession }),
@@ -75,7 +75,7 @@ const recordRef = makeFunctionReference<'mutation'>('audit:record')
 const heardRef = makeFunctionReference<'query'>('audit:heardRows')
 const listActivity = makeFunctionReference<'query'>('audit:listActivity')
 const listWorkspaceActivity = makeFunctionReference<'query'>('audit:listWorkspaceActivity')
-const listAllActivity = makeFunctionReference<'query'>('audit:listAllActivity')
+const listAdminActivity = makeFunctionReference<'query'>('audit:listAdminActivity')
 
 let t: App
 
@@ -238,7 +238,7 @@ describe('the activity views', () => {
     expect(revoked).toMatchObject({ type: 'auth.session_revoked', actor: { kind: 'administrator', id: null, name: null }, subject: { kind: 'you' } })
     // An app\'s own kind names whoever acted.
     expect(shared).toMatchObject({ type: 'app.note_shared', actor: { kind: 'user', id: admin.userId, name: 'Root' } })
-    expect((await page(admin, listAllActivity))!.page[1]).toMatchObject({ actor: { kind: 'you' }, subject: { kind: 'user', name: 'Ada' } })
+    expect((await page(admin, listAdminActivity))!.page[1]).toMatchObject({ actor: { kind: 'you' }, subject: { kind: 'user', name: 'Ada' } })
   })
 
   test('the setUserRole bootstrap records the role it changes, by the app, and nothing for the role already held', async () => {
@@ -265,18 +265,18 @@ describe('the activity views', () => {
 
   test('an administrator reads every event; anyone else is refused', async () => {
     const { owner, admin } = await seedTrail()
-    expect((await page(admin, listAllActivity))?.page).toHaveLength(4)
-    expect(await refusedWith(page(owner, listAllActivity))).toBe('forbidden')
-    expect(await refusedWith(page(t, listAllActivity))).toBe('unauthenticated')
+    expect((await page(admin, listAdminActivity))?.page).toHaveLength(4)
+    expect(await refusedWith(page(owner, listAdminActivity))).toBe('forbidden')
+    expect(await refusedWith(page(t, listAdminActivity))).toBe('unauthenticated')
     expect(await page(t, listActivity)).toBeNull()
   })
 
   test('an account named by id reads every event too, whatever its role', async () => {
     const { owner } = await seedTrail()
-    expect(await refusedWith(page(owner, listAllActivity))).toBe('forbidden')
+    expect(await refusedWith(page(owner, listAdminActivity))).toBe('forbidden')
     namedAdministrators.push(owner.userId)
     try {
-      expect((await page(owner, listAllActivity))?.page).toHaveLength(4)
+      expect((await page(owner, listAdminActivity))?.page).toHaveLength(4)
     }
     finally {
       namedAdministrators.length = 0

@@ -1,4 +1,4 @@
-import { type BackendEnvironment, isLive, parseBackendEnvironment } from '../environment.js'
+import { type Stage, isLive, parseBackendEnvironment } from '../environment.js'
 import { TEST_CHALLENGE_SITE_KEYS } from '../proof.js'
 import { type CapabilityContext, type CapabilityDetection, type CapabilityName, type CapabilitySwitch, DEPLOYMENT_KIND_LABEL } from './types.js'
 import { GATEWAY_ORDER_UNREAD, gatewayKeyIsTheFix } from './gateway-route.js'
@@ -80,7 +80,7 @@ export function notificationsMode(context: CapabilityContext): CapabilityDetecti
  * safe mode: test mode, the sandbox); `null` when it is set and its value
  * could not be read.
  */
-function environmentOf(context: CapabilityContext): BackendEnvironment | null | undefined {
+function environmentOf(context: CapabilityContext): Stage | null | undefined {
   const value = switchValue(context, 'BACKEND_ENVIRONMENT')
   return value === null ? null : parseBackendEnvironment(value)
 }

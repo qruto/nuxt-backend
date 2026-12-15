@@ -6,7 +6,7 @@ import type { TestConvex } from 'convex-test'
 import presenceTest from '@convex-dev/presence/test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { getBackendError } from '#hub/errors'
-import backendTest, { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
 import { TEST_IMAGE_PNG } from '../../src/convex/ai/test-models'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { signingSecret } from '../helpers/secrets'
@@ -62,7 +62,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'panels-suite-secret-0123456789abcdefghijklmnop')
 
 const modules = import.meta.glob(['../../templates/panels/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts', '!**/*.test.ts'])
-const testApp = defineBackendTestApp(schema, {
+const testApp = backendTest(schema, {
   ...modules,
   // convex-test finds the functions' root by its `_generated` directory.
   [`${PANELS}_generated/api.js`]: () => Promise.resolve({}),
@@ -229,8 +229,8 @@ const stored = async (id: string) => (await t.query(backend().storage.url, { sto
 
 /** The package's component with a module of the suite's own: it starts the component afresh, so call it before any other write. */
 function registerTesting() {
-  t.registerComponent('backend', backendTest.schema, {
-    ...backendTest.modules,
+  t.registerComponent('backend', componentKit.schema, {
+    ...componentKit.modules,
     './components/backend/testing.ts': () => Promise.resolve({
       upload: actionGeneric({ args: { bytes: v.bytes() }, handler: async (ctx, { bytes }) => ctx.storage.store(new Blob([bytes], { type: 'image/png' })) }),
       exists: queryGeneric({ args: { id: v.string() }, handler: async (ctx, { id }) => (await ctx.db.system.get(id as never)) !== null }),

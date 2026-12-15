@@ -8,14 +8,14 @@ import type { DeliveryPlan, DeliveryStore } from '../../src/convex/billing/pipel
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { BillingProvider, BillingProviderOptions, ProviderProduct } from '../../src/convex/billing/providers/provider'
 import type { BillingDelivery, ProviderEntity, ProviderEvent, Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
-import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { BillingProviderName } from '../../src/convex/billing/providers/types'
 
 // The conformance suite every billing adapter passes: one list of cases,
 // run once per provider (billing-provider-<name>.test.ts) against the
 // adapter built over a recording `fetch` and that provider's fixtures. A
 // case that a provider's API cannot meet is not skipped: it asserts the
-// refusal (`ProviderUnsupportedError`, and the capability that says so).
+// refusal (`BillingUnsupportedError`, and the capability that says so).
 //
 // Fixtures are the provider's own payloads: recorded from its sandbox and
 // scrubbed (test/fixtures/billing/<name>/*.json), then varied by the
@@ -425,9 +425,9 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         },
       }
     }
-    const refusal = async (call: () => Promise<unknown>): Promise<ProviderHttpError> => {
+    const refusal = async (call: () => Promise<unknown>): Promise<BillingHttpError> => {
       const error = await Promise.resolve().then(call).then(() => null, (thrown: unknown) => thrown)
-      if (!(error instanceof ProviderHttpError)) throw new Error(`Expected a ProviderHttpError, got ${String(error)}.`)
+      if (!(error instanceof BillingHttpError)) throw new Error(`Expected a BillingHttpError, got ${String(error)}.`)
       return error
     }
     /** An answer the adapter could not use: never retryable, and none of the answer in it. */
@@ -438,7 +438,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       for (const part of never) expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(part)
       return error as ProviderAnswerError
     }
-    const unsupported = (call: () => Promise<unknown>) => expect(call()).rejects.toBeInstanceOf(ProviderUnsupportedError)
+    const unsupported = (call: () => Promise<unknown>) => expect(call()).rejects.toBeInstanceOf(BillingUnsupportedError)
 
     it('names itself and carries its column of BILLING_CAPABILITIES', () => {
       expect(adapter.name).toBe(name)
@@ -1102,7 +1102,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       })
 
       it('tells onRefusal alone what the provider said, or why it did not answer: the error quotes neither', async () => {
-        const told: Array<[ProviderHttpError, string]> = []
+        const told: Array<[BillingHttpError, string]> = []
         const body = JSON.stringify({ detail: `no customer ${entity.email}` })
         const listening = (fetch: typeof recording) => makeAdapter({ apiKey: 'key-of-the-suite', environment: 'sandbox', fetch, timeoutMs: 20, onRefusal: (error, said) => void told.push([error, said]) })
         fail = { status: 422, text: body }
@@ -1137,7 +1137,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
           for (const [what, call] of calls) {
             const answer = await Promise.resolve().then(call).then(() => null, (thrown: unknown) => thrown)
             // A provider with no such call refuses it before any answer.
-            if (answer instanceof ProviderUnsupportedError) continue
+            if (answer instanceof BillingUnsupportedError) continue
             expect(answer, `${what} at ${hostile}`).toBeInstanceOf(ProviderAnswerError)
             expect(answer).toMatchObject({ code: 'unreadable_answer', retryable: false })
             if (hostile.length > 8) expect((answer as Error).message).not.toContain(hostile)
@@ -1146,7 +1146,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         world.url = 'https://pay.example/session?id=1'
         for (const [what, call] of calls) {
           const answer = await Promise.resolve().then(call).then(given => given, (thrown: unknown) => thrown)
-          if (answer instanceof ProviderUnsupportedError) continue
+          if (answer instanceof BillingUnsupportedError) continue
           expect((answer as { url?: string }).url, what).toBe('https://pay.example/session?id=1')
         }
       })
@@ -1277,7 +1277,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
 
       it('customers.create runs under the entity\'s own key (Stripe, Dodo), and a second one for the same entity answers the first (Polar)', async () => {
         const created = await adapter.customers.create(entity, 'customer:entity_1').then(customer => customer, (error: unknown) => error)
-        if (created instanceof ProviderUnsupportedError) return expect(name).toBe('creem')
+        if (created instanceof BillingUnsupportedError) return expect(name).toBe('creem')
         expect(created).toEqual({ id: 'cus_1' })
         if (fixtures.idempotencyHeader) expect(sent[0]!.headers[fixtures.idempotencyHeader]).toBe('customer:entity_1')
         world.customerExists = true

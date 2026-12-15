@@ -9,9 +9,8 @@ import { type BillingHistorySlotContext, type BillingHistorySlots, provideBillin
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
- * The customer's past charges with their invoice links — every row read
- * live from the billing provider (this package stores no order ledger), so
- * what renders is what the provider will show on the invoice.
+ * The customer's past charges with their invoice links — every row
+ * read from the records the backend keeps of every paid order.
  * The logic is `useOrders`, so markup of your own can do the same.
  *
  * Markup with `data-history` attributes, each charge a `BillingHistoryOrder`

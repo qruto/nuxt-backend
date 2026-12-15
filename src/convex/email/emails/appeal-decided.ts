@@ -1,7 +1,7 @@
-import type { AppealDecidedEmailData, EmailMessage, EmailRenderContext } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 
 /** The `appealDecided` email: the outcome of an appeal against a decision on the person's content (DSA Art. 20(5)), and why. */
-export function appealDecided({ email, title, outcome, reason }: AppealDecidedEmailData, context: EmailRenderContext): EmailMessage {
+export function appealDecided({ email, title, outcome, reason }: EmailData<'appealDecided'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const intro = t(outcome === 'reversed' ? 'email.appealDecided.reversed' : 'email.appealDecided.upheld', { title })
   const why = t('email.appealDecided.reason', { reason })

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminQueue')
@@ -39,7 +39,7 @@ const guest = { id: 'job-10', kind: 'strips:preview', owner: 'guest:AdaAdaAdaAda
 
 describe('the Queue tab', () => {
   it('shows the queue, its trimmed slots and its dead letters, and sends each change', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
+    const backend = mockBackend({ user: { role: 'admin' } })
     backend.stub('jobs:getQueue', () => queue)
     backend.stub('jobs:listJobs', () => ({ page: [failed], isDone: true, continueCursor: '' }))
     for (const name of ['jobs:setQueue', 'jobs:retryJob', 'jobs:discardJob'] as const) backend.stub(name, () => null)
@@ -66,7 +66,7 @@ describe('the Queue tab', () => {
   })
 
   it('keeps what an administrator types while the queue moves under it', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' }, queries: { 'jobs:getQueue': queue } })
+    const backend = mockBackend({ user: { role: 'admin' }, queries: { 'jobs:getQueue': queue } })
     backend.stub('jobs:listJobs', () => ({ page: [], isDone: true, continueCursor: '' }))
     const tab = await mountSuspended(AdminQueue)
     await flushPromises()
@@ -89,7 +89,7 @@ describe('the Queue tab', () => {
   })
 
   it('counts the guest jobs that run and wait, once the queue takes guests', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
+    const backend = mockBackend({ user: { role: 'admin' } })
     backend.stub('jobs:getQueue', () => ({ ...queue, guests: { running: 1, waiting: 2 } }))
     backend.stub('jobs:listJobs', () => ({ page: [], isDone: true, continueCursor: '' }))
     const tab = await mountSuspended(AdminQueue)
@@ -98,7 +98,7 @@ describe('the Queue tab', () => {
   })
 
   it('says nothing of guests for a queue that takes none', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
+    const backend = mockBackend({ user: { role: 'admin' } })
     backend.stub('jobs:getQueue', () => queue)
     backend.stub('jobs:listJobs', () => ({ page: [], isDone: true, continueCursor: '' }))
     const tab = await mountSuspended(AdminQueue)
@@ -107,7 +107,7 @@ describe('the Queue tab', () => {
   })
 
   it('marks a visitor\'s job as a guest\'s, whatever tier its claim would give it', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
+    const backend = mockBackend({ user: { role: 'admin' } })
     backend.stub('jobs:getQueue', () => queue)
     backend.stub('jobs:listJobs', () => ({ page: [guest], isDone: true, continueCursor: '' }))
     const tab = await mountSuspended(AdminQueue)
@@ -117,7 +117,7 @@ describe('the Queue tab', () => {
   })
 
   it('asks for a recent sign-in when a change is refused for an old one, and makes the change once it is given', async () => {
-    const backend = createBackendMock({ user: { role: 'admin', email: 'admin@example.com' } })
+    const backend = mockBackend({ user: { role: 'admin', email: 'admin@example.com' } })
     backend.stub('jobs:getQueue', () => queue)
     backend.stub('jobs:listJobs', () => ({ page: [], isDone: true, continueCursor: '' }))
     let refused = false
@@ -146,7 +146,7 @@ describe('the Queue tab', () => {
   })
 
   it('says why the queue could not be read, instead of loading for good', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
+    const backend = mockBackend({ user: { role: 'admin' } })
     backend.fail('jobs:getQueue', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     backend.stub('jobs:listJobs', () => ({ page: [], isDone: true, continueCursor: '' }))
     const tab = await mountSuspended(AdminQueue)
@@ -157,7 +157,7 @@ describe('the Queue tab', () => {
   })
 
   it('shows nothing of the queue to anyone but an administrator', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.stub('jobs:getQueue', () => null)
     const tab = await mountSuspended(AdminQueue)
     await flushPromises()

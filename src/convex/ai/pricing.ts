@@ -8,7 +8,7 @@ import type { ModelCall } from './models.js'
 
 /**
  * Credits to reserve before running: a fixed number, one derived from the
- * args, or a {@link FinalizedCost}'s estimate. Defaults to 1.
+ * args, or a `FinalizedCost`'s estimate. Defaults to 1.
  *
  * Typed loosely on purpose — the caller holds the precise `Args`/`Result`
  * generics, and threading them through here only fights variance (the same
@@ -107,7 +107,7 @@ export interface ModelPrice {
   per?: number
 }
 
-/** The app's price list: model id → {@link ModelPrice}. */
+/** The app's price list: model id → `ModelPrice`. */
 export type TokenPriceTable = Record<string, ModelPrice>
 
 /** A model call's token counts, as the SDKs report them. */

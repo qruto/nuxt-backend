@@ -11,9 +11,9 @@ import { packagedBuilders } from '../../core/packaged.js'
 import { vWebhookDeliveryRow } from '../../components/backend/schema.js'
 import { type Audit, setupAudit } from '../../events/index.js'
 import { billingProviderName, createBillingProvider } from '../../billing/providers/index.js'
-import type { WebhookDeliveryRow, WebhookOutcome, WebhookService } from '../../core/webhook-guard.js'
+import type { WebhookDelivery, WebhookOutcome, WebhookService } from '../../core/webhook-guard.js'
 
-export type { WebhookDeliveryRow, WebhookOutcome } from '../../core/webhook-guard.js'
+export type { WebhookDelivery } from '../../core/webhook-guard.js'
 
 // The webhook delivery log, for administrators: the log of both routes
 // (`/billing/events`, `/email/events`) and a replay of any delivery
@@ -37,7 +37,7 @@ export interface WebhooksApi {
    * `forbidden`) to anyone but an administrator now, in person. `limit`
    * defaults to 50, at most 200.
    */
-  getWebhookDeliveries: RegisteredQuery<'public', { limit?: number }, Promise<WebhookDeliveryRow[]>>
+  listAdminWebhooks: RegisteredQuery<'public', { limit?: number }, Promise<WebhookDelivery[]>>
   /**
    * Ask the delivery's provider to send it again: the billing provider
    * redelivers the webhook event where its API can (Polar), Resend replays it. Only a delivery the log holds
@@ -47,7 +47,7 @@ export interface WebhooksApi {
    * log does not hold; `unavailable` when the provider is not set up or
    * refuses.
    */
-  replayWebhookDelivery: RegisteredAction<'public', { service: WebhookService, deliveryId: string }, Promise<WebhookReplay>>
+  replayWebhook: RegisteredAction<'public', { service: WebhookService, deliveryId: string }, Promise<WebhookReplay>>
 }
 
 /** What the webhooks domain returns. */
@@ -71,7 +71,7 @@ export interface WebhooksComponents {
 }
 
 interface WebhookRefs {
-  listRecent: FunctionReference<'query', 'internal', { limit?: number }, WebhookDeliveryRow[]>
+  listRecent: FunctionReference<'query', 'internal', { limit?: number }, WebhookDelivery[]>
   entry: FunctionReference<'query', 'internal', { service: string, deliveryId: string }, { type?: string, outcome: WebhookOutcome, receivedAt: number, replayedAt?: number } | null>
   markReplayed: FunctionReference<'mutation', 'internal', { service: string, deliveryId: string }, number | null>
 }
@@ -138,22 +138,22 @@ export function setupWebhooks(components: WebhooksComponents, options: SetupWebh
   const fn = packagedBuilders({ components: components as never, administrators })
   const trail = options.audit ?? (backend.audit ? setupAudit(components as never) : undefined)
 
-  const getWebhookDeliveries = fn.query('getWebhookDeliveries', {
+  const listAdminWebhooks = fn.query('listAdminWebhooks', {
     policy: { access: 'admin' },
     args: { limit: v.optional(v.number()) },
     returns: v.array(vWebhookDeliveryRow),
     handler: async (ctx, { limit }) => ctx.runQuery(refs.listRecent, { limit }),
   })
 
-  const replayWebhookDelivery = fn.action('replayWebhookDelivery', {
+  const replayWebhook = fn.action('replayWebhook', {
     policy: { access: 'admin', recentSignIn: true },
     args: { service: v.union(v.literal('billing'), v.literal('email')), deliveryId: v.string() },
     returns: v.object({ replayedAt: v.number() }),
     handler: async (ctx, { service, deliveryId }): Promise<WebhookReplay> => {
       // A public sandbox (the playground) lets anyone be an administrator: a replay there reaches the provider for real.
-      requireProviderAdminEnvironment('replayWebhookDelivery', 'a replay asks the provider to send a delivery again')
+      requireProviderAdminEnvironment('replayWebhook', 'a replay asks the provider to send a delivery again')
       const entry = await ctx.runQuery(refs.entry, { service, deliveryId })
-      if (!entry) throw backendError('invalid_input', { field: 'deliveryId' }, '[nuxt-backend] replayWebhookDelivery: the log holds no verified delivery with this id.')
+      if (!entry) throw backendError('invalid_input', { field: 'deliveryId' }, '[nuxt-backend] replayWebhook: the log holds no verified delivery with this id.')
       await REPLAYERS[service](deliveryId)
       const replayedAt = await ctx.runMutation(refs.markReplayed, { service, deliveryId }) ?? Date.now()
       if (trail) {
@@ -163,5 +163,5 @@ export function setupWebhooks(components: WebhooksComponents, options: SetupWebh
     },
   })
 
-  return { api: { getWebhookDeliveries, replayWebhookDelivery } as WebhooksApi }
+  return { api: { listAdminWebhooks, replayWebhook } as WebhooksApi }
 }

@@ -69,10 +69,9 @@ export interface UseOrdersReturn {
 }
 
 /**
- * The signed-in customer's billing history — past charges straight from the
- * provider's orders API, plus the per-order invoice link. Nothing is mirrored
- * locally: this package keeps no order ledger, so the list is always what the
- * provider says it is.
+ * The signed-in customer's billing history — past charges from the records the
+ * backend keeps of every paid order, plus the per-order invoice link. No
+ * provider is asked for the list.
  *
  * Degrades all the way down: signed-out visitors and backends that have not
  * deployed `listOrders` get an empty list rather than an error, and a failed

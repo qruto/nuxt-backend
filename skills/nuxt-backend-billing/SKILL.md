@@ -25,12 +25,12 @@ credits and gifts.
   up front.
 - A plan priced `{ month: 0 }` is the free plan (at most one, by the month only, no trial, no
   `usage`): a real subscription every workspace the auth layer makes starts on (queued by
-  `billing:startFreePlan`, which `billing.ts` must export; call `billing.startFreePlan(ctx, id)`
+  `backend:startFreePlan`; call `billing.startFreePlan(ctx, id)`
   for one your own code writes), so its credits, features and quotas
   are granted like any plan's. A checkout of a paid plan upgrades it in place, a paid plan that
   ends puts the workspace back on it, and it is never checked out, changed or cancelled
   (`invalid_input`, reason `free_plan`). Existing workspaces join it with
-  `npx convex run billing:startFreePlan '{}'`. Read it with `useBilling().isFree` or `plan`,
+  `npx convex run backend:startFreePlan '{}'`. Read it with `useBilling().isFree` or `plan`,
   never as `subscription === null`: the free plan is a subscription marked `free: true`, in
   `subscriptions` too (filter on `!free` for paid plans).
 - Price a plan or pack per currency (`prices: { usd: { month: 2900 }, eur: { month: 2700 } }`,

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { anyApi } from 'convex/server'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { ADMINISTRATOR_CLAIM, AUTH_TIME_CLAIM } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
 import { signDelivery } from '../fixtures/polar-fake/deliver'
@@ -20,7 +20,7 @@ const APP = '../fixtures/zero-scaffold/backend/'
 // The deployment config is no module of functions, and its component imports
 // are for the Convex bundler only.
 const modules = import.meta.glob(['../fixtures/zero-scaffold/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(schema, {
+const testApp = backendTest(schema, {
   ...modules,
   // convex-test finds the functions' root by its `_generated` directory.
   [`${APP}_generated/api.js`]: () => Promise.resolve({}),
@@ -156,7 +156,7 @@ describe('the packaged router', () => {
     expect(await response.json()).toEqual({ code: 'unavailable', service: 'billing', reason: 'unconfigured' })
     // Nothing was logged as delivered, and nothing was queued to act on it.
     const boss = await asUser(t, { role: 'admin' })
-    expect(await boss.query(api.backend.getWebhookDeliveries, {})).toEqual([])
+    expect(await boss.query(api.backend.listAdminWebhooks, {})).toEqual([])
     expect(await t.run(async ctx => ctx.db.system.query('_scheduled_functions').collect())).toEqual([])
     // Unsigned, it answers the same: the refusal comes before the delivery is read.
     const unsigned = await t.fetch('/billing/events', { method: 'POST', body: '{}' })
@@ -175,9 +175,9 @@ describe('a domain the options leave out', () => {
     const ada = await asUser(t)
     const unconfigured = (service: string) => ({ code: 'unavailable', service, reason: 'unconfigured' })
     expect(await refusal(t.query(api.backend.getPricing, {}))).toMatchObject(unconfigured('billing'))
-    expect(await refusal(ada.mutation(api.backend.getReferralCode, {}))).toMatchObject(unconfigured('referrals'))
+    expect(await refusal(ada.mutation(api.backend.ensureReferralCode, {}))).toMatchObject(unconfigured('referrals'))
     expect(await refusal(ada.action(api.backend.cancelSubscription, {}))).toMatchObject(unconfigured('billing'))
-    expect(await refusal(ada.query(api.backend.getCosts, { since: 0 }))).toMatchObject(unconfigured('ai'))
+    expect(await refusal(ada.query(api.backend.getAdminCosts, { since: 0 }))).toMatchObject(unconfigured('ai'))
   })
 
   test('refuses its helpers the same way, when the app\'s own code calls one', async () => {
@@ -193,7 +193,7 @@ describe('a domain the options leave out', () => {
 
   test('refuses the functions of an option left out, by the domain the option belongs to', async () => {
     // No `admin.reports`: the report functions are deployed and say what is missing.
-    expect(await refusal(t.query(api.backend.getReports, {}))).toMatchObject({ code: 'unavailable', service: 'admin', reason: 'unconfigured' })
+    expect(await refusal(t.query(api.backend.getAdminReports, {}))).toMatchObject({ code: 'unavailable', service: 'admin', reason: 'unconfigured' })
     expect(await refusal(t.mutation(api.backend.reportContent, {} as never))).toMatchObject({ code: 'unavailable', service: 'admin', reason: 'unconfigured' })
     // No `email.contact`: the contact form's public write stores nothing and sends nothing.
     expect(await refusal(t.action(api.backend.submitContactMessage, { name: 'Ada', email: 'ada@example.com', message: 'Hello there.' }))).toMatchObject({ code: 'unavailable', service: 'email', reason: 'unconfigured' })
@@ -228,13 +228,13 @@ describe('the app\'s builders', () => {
   test('`admin.adminRoles` names the administrators of every domain and of the app\'s own `admin`', async () => {
     const operator = await asUser(t, { role: 'operator' })
     const page = { paginationOpts: { numItems: 10, cursor: null } }
-    expect(await operator.query(api.backend.listAllActivity, page)).toMatchObject({ page: expect.any(Array) })
-    expect(await operator.query(api.backend.listFlags, {})).toEqual(expect.any(Array))
-    expect(await operator.query(api.backend.getWebhookDeliveries, { limit: 10 })).toEqual(expect.anything())
-    expect(await operator.query(api.backend.getSuppressions, page)).toMatchObject({ page: expect.any(Array) })
+    expect(await operator.query(api.backend.listAdminActivity, page)).toMatchObject({ page: expect.any(Array) })
+    expect(await operator.query(api.backend.listAdminFlags, {})).toEqual(expect.any(Array))
+    expect(await operator.query(api.backend.listAdminWebhooks, { limit: 10 })).toEqual(expect.anything())
+    expect(await operator.query(api.backend.listAdminSuppressions, page)).toMatchObject({ page: expect.any(Array) })
     expect(await operator.query(api.notes.countAllNotes, {})).toBe(0)
     const ada = await asUser(t)
-    expect(await refusal(ada.query(api.backend.listAllActivity, page))).toMatchObject({ code: 'forbidden' })
+    expect(await refusal(ada.query(api.backend.listAdminActivity, page))).toMatchObject({ code: 'forbidden' })
   })
 
   test('the token\'s `administrator` claim opens nothing: an account that lost the role is refused at once', async () => {
@@ -242,7 +242,7 @@ describe('the app\'s builders', () => {
     const demoted = await asUser(t, { role: 'user' })
     const stale = t.withIdentity({ subject: demoted.userId, issuer: process.env.CONVEX_SITE_URL!, email: demoted.email, role: 'operator', [ADMINISTRATOR_CLAIM]: true, sessionId: demoted.sessionId, [AUTH_TIME_CLAIM]: Date.now() })
     const page = { paginationOpts: { numItems: 10, cursor: null } }
-    expect(await refusal(stale.query(api.backend.listUsers, page))).toMatchObject({ code: 'forbidden', reason: 'admin_only' })
+    expect(await refusal(stale.query(api.backend.listAdminUsers, page))).toMatchObject({ code: 'forbidden', reason: 'admin_only' })
     expect(await refusal(stale.query(api.notes.countAllNotes, {}))).toMatchObject({ code: 'forbidden' })
   })
 

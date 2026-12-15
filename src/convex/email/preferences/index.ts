@@ -71,7 +71,7 @@ export interface EmailTopicPreference {
 }
 
 /** What an unsubscribe or confirmation link opens: the topic it names (`null` for every topic) and where it stands. */
-export interface EmailLinkView {
+export interface EmailLink {
   kind: 'unsubscribe' | 'confirm'
   /** The topic, or `null` for an unsubscribe link from every topic. */
   topic: { key: string, name: string, description: string } | null
@@ -88,7 +88,7 @@ export interface EmailPreferencesApi {
   /** The caller leaves every topic. */
   unsubscribeAllTopics: RegisteredMutation<'public', Record<string, never>, Promise<null>>
   /** What an unsubscribe link (`token`) or a confirmation link (`confirm`) names; `null` for one that does not work. Anyone may read it: the token is the proof. */
-  getEmailLink: RegisteredQuery<'public', { token?: string, confirm?: string }, Promise<EmailLinkView | null>>
+  getEmailLink: RegisteredQuery<'public', { token?: string, confirm?: string }, Promise<EmailLink | null>>
   /** Leave the topic an unsubscribe link names, or every topic with `all`. Answers `true` whether or not the link named anyone, so it reveals nothing. */
   unsubscribeByLink: RegisteredMutation<'public', { token: string, all?: boolean }, Promise<boolean>>
   /** The confirmation click of a double opt-in: `confirmed`, or `nothing` for a link used, lapsed or unknown. */
@@ -376,7 +376,7 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     policy: { access: 'public' },
     args: { token: v.optional(v.string()), confirm: v.optional(v.string()) },
     returns: vEmailLink,
-    handler: async (ctx, { token, confirm }): Promise<EmailLinkView | null> => {
+    handler: async (ctx, { token, confirm }): Promise<EmailLink | null> => {
       const secrets = liveSecrets(authSecrets())
       if (secrets.length === 0) return null
       if (confirm) {

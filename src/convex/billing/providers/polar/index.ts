@@ -2,7 +2,7 @@ import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { BillingProvider, BillingProviderOptions } from '../provider.js'
 import type { Order, Refund, ProviderSubscription } from '../records.js'
-import { ProviderHttpError, ProviderUnsupportedError } from '../types.js'
+import { BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { type PolarCatalog, polarCatalog } from './catalog.js'
 import { everyPolarPage, notFound, type Page, pageOf, type Raw, readAs } from './pages.js'
 import { polarDispute, polarEvent, polarOrder, polarOrderPaid, polarRefund, polarSubscription } from './read.js'
@@ -82,7 +82,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
         return { id: readAs('customer creation', str(created?.id)) }
       }
       catch (error) {
-        const existing = error instanceof ProviderHttpError && !error.retryable ? await customers.find(entity) : null
+        const existing = error instanceof BillingHttpError && !error.retryable ? await customers.find(entity) : null
         if (existing) return existing
         throw error
       }
@@ -160,7 +160,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
       return { url: providerUrl('polar', 'portal session', session?.customer_portal_url) }
     },
     verifyRedirect: async () => {
-      throw new ProviderUnsupportedError('polar', 'verify a checkout redirect', 'Polar signs nothing on the success URL: read the checkout back by its id.')
+      throw new BillingUnsupportedError('polar', 'verify a checkout redirect', 'Polar signs nothing on the success URL: read the checkout back by its id.')
     },
     customers,
     getSubscription: async subscriptionId => readAs('subscription read', polarSubscription(await call('subscription read', { method: 'GET', path: `subscriptions/${id(subscriptionId)}` }))),
@@ -178,7 +178,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     uncancelSubscription: subscriptionId => patchSubscription('uncancellation', subscriptionId, { cancel_at_period_end: false }),
     // At the period's end, until the date: Polar keeps the subscription `active` until the period is over.
     pauseSubscription: async (subscriptionId, options) => {
-      if (options?.until === undefined) throw new ProviderUnsupportedError('polar', 'pause a subscription with no date', 'pass `until`: a pause on Polar ends on a date.')
+      if (options?.until === undefined) throw new BillingUnsupportedError('polar', 'pause a subscription with no date', 'pass `until`: a pause on Polar ends on a date.')
       return patchSubscription('pause', subscriptionId, { pause_at_period_end: true, resumes_at: new Date(options.until).toISOString() })
     },
     resumeSubscription: subscriptionId => patchSubscription('resume', subscriptionId, { resume: true }),

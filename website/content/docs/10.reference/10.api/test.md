@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/test"
-description: "Test helpers for an app's Convex functions — nuxt-backend/test: defineBackendTestApp, your app in convex-test with the backend component and every component…"
+description: "Test helpers for an app's Convex functions — nuxt-backend/test: backendTest, your app in convex-test with the backend component and every component the…"
 kind: reference
 navigation:
   title: "nuxt-backend/test"
@@ -11,7 +11,7 @@ navigation:
 # nuxt-backend/test
 
 Test helpers for an app's Convex functions — `nuxt-backend/test`:
-[defineBackendTestApp](#definebackendtestapp), your app in `convex-test` with the
+[backendTest](#backendtest), your app in `convex-test` with the
 `backend` component and every component the scaffold mounts;
 [asUser](#asuser), a caller signed in as a real session leaves one; and the
 helpers around them for uploads, billing state, scheduled work and storage
@@ -20,49 +20,11 @@ project that runs them.
 
 ## Interfaces
 
-### TestUsageEvent
+### StubBillingOptions
 
 **`Experimental`**
 
-A usage event the fake billing provider took.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="name"></a> `name` | `string` | **`Experimental`** The event's name: the meter's event name. |
-| <a id="customer"></a> `customer` | `string` | **`Experimental`** The provider's customer it bills: a workspace's, or an account's under `billTo: 'user'`. |
-| <a id="externalid"></a> `externalId?` | `string` | **`Experimental`** Its idempotency key: a second event with the same key is a duplicate the provider drops. |
-| <a id="value"></a> `value?` | `number` | **`Experimental`** The credits it moves, read from its numeric metadata (the sum meter's property). A refund stays in the ledger and never reaches the provider. |
-| <a id="metadata"></a> `metadata` | `Record`\<`string`, `unknown`\> | **`Experimental`** Its metadata as sent: the meter's property alone. |
-
-***
-
-### TestBillingProvider
-
-**`Experimental`**
-
-What [stubBillingProvider](#stubbillingprovider) answers with, and what it took.
-
-#### Properties
-
-| Property | Modifier | Type | Description |
-| ------ | ------ | ------ | ------ |
-| <a id="events"></a> `events` | `readonly` | readonly [`TestUsageEvent`](#testusageevent)[] | **`Experimental`** Every event it took, in order, each idempotency key once. |
-| <a id="charges"></a> `charges` | `readonly` | readonly [`TestUsageEvent`](#testusageevent)[] | **`Experimental`** The charges it took: events that move credits up. |
-| <a id="refunds"></a> `refunds` | `readonly` | readonly [`TestUsageEvent`](#testusageevent)[] | **`Experimental`** Events that move credits back, their `value` negative: none, since a refund is a grant in the ledger. |
-| <a id="refused"></a> `refused` | `readonly` | `number` | **`Experimental`** How many ingest calls it refused. |
-| <a id="refuse"></a> `refuse` | `public` | (`what?`, `times?`) => `void` | **`Experimental`** Refuse the next charges (or refunds) with a 503, as a provider having trouble does: `times` of them, or every one until `accept()`. A refused event is not kept, so a retry under its key is new. |
-| <a id="accept"></a> `accept` | `public` | () => `void` | **`Experimental`** Take every event again. |
-| <a id="restore"></a> `restore` | `public` | () => `void` | **`Experimental`** Put the `fetch` it replaced back: call it after the test. |
-
-***
-
-### StubBillingProviderOptions
-
-**`Experimental`**
-
-How [stubBillingProvider](#stubbillingprovider) answers.
+How [stubBilling](#stubbilling) answers.
 
 #### Properties
 
@@ -72,17 +34,17 @@ How [stubBillingProvider](#stubbillingprovider) answers.
 
 ***
 
-### BackendTestAppOptions
+### BackendTestOptions
 
 **`Experimental`**
 
-The options of [defineBackendTestApp](#definebackendtestapp).
+The options of [backendTest](#backendtest).
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="mounts"></a> `mounts?` | `Record`\<`string`, [`ComponentTestKit`](#componenttestkit)\> | **`Experimental`** Components your app mounts under a name of its own, beside the ones the scaffold mounts: the mount name from `convex.config.ts`, and the component's test helper (the default export of its `/test` entry). |
+| <a id="mounts"></a> `mounts?` | `Record`\<`string`, `ComponentTestKit`\> | **`Experimental`** Components your app mounts under a name of its own, beside the ones the scaffold mounts: the mount name from `convex.config.ts`, and the component's test helper (the default export of its `/test` entry). |
 
 ***
 
@@ -100,33 +62,17 @@ How [upload](#upload) sends a file.
 
 ***
 
-### StubStorageFetchOptions
+### StubStorageOptions
 
 **`Experimental`**
 
-How [stubStorageFetch](#stubstoragefetch) answers.
+How [stubStorage](#stubstorage) answers.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="network"></a> `network?` | (`request`) => `Response` \| `Promise`\<`Response`\> | **`Experimental`** What answers a request that is not for a stored file. Default: none, so the call throws `No network under test` and the step that made it fails, as a test with no network should. |
-
-***
-
-### TestTimers
-
-**`Experimental`**
-
-The fake timers [drain](#drain) steps: Vitest's `vi` after `vi.useFakeTimers()`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="gettimercount"></a> `getTimerCount` | () => `number` | **`Experimental`** |
-| <a id="advancetimerstonexttimer"></a> `advanceTimersToNextTimer` | () => `unknown` | **`Experimental`** |
-| <a id="isfaketimers"></a> `isFakeTimers?` | () => `boolean` | **`Experimental`** |
 
 ***
 
@@ -158,7 +104,7 @@ An entity's billing state, as a sync from the provider leaves it, for [seedBilli
 | <a id="products"></a> `products?` | `string`[] | **`Experimental`** The provider's product ids the entity holds. Default none. |
 | <a id="features"></a> `features?` | `string`[] | **`Experimental`** The feature keys its benefits grant, as `hasFeature` reads them. Default none. |
 | <a id="credits"></a> `credits?` | `Record`\<`string`, `number`\> | **`Experimental`** The balance of each meter, by its key in your catalog's `meters`. Default none. |
-| <a id="customer-1"></a> `customer?` | `string` \| `true` | **`Experimental`** The provider's customer the entity is: an id, or `true` for its customer (a fresh one the first time, the same one after). Default none, as before a first checkout, so nothing reaches the provider. A customer is what a charge, a refund or the portal calls. An entity has one customer: a second, different id throws. |
+| <a id="customer"></a> `customer?` | `string` \| `true` | **`Experimental`** The provider's customer the entity is: an id, or `true` for its customer (a fresh one the first time, the same one after). Default none, as before a first checkout, so nothing reaches the provider. A customer is what a charge, a refund or the portal calls. An entity has one customer: a second, different id throws. |
 
 ***
 
@@ -171,7 +117,7 @@ Who [asUser](#asuser) signs in as. Every field is optional.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="email"></a> `email?` | `string` | The address. Default: a fresh `user-<n>@example.com`. |
-| <a id="name-1"></a> `name?` | `string` | Default: the part of the address before the `@`. |
+| <a id="name"></a> `name?` | `string` | Default: the part of the address before the `@`. |
 | <a id="role"></a> `role?` | `string` | The app-wide role from the admin plugin, such as `'admin'`. Default: `'user'`, the role the plugin gives every new account. |
 | <a id="workspace"></a> `workspace?` | `string` \| `boolean` | The active workspace. Default: a personal workspace the user owns, the one every real session activates at sign-in. A workspace id adds them to that one instead (see [seedWorkspace](#seedworkspace)); `false` leaves them in none, as after leaving every workspace. |
 | <a id="workspacerole"></a> `workspaceRole?` | `string` | Their role in that workspace. Default: `'owner'` of their own, `'member'` of another. |
@@ -197,43 +143,10 @@ The account [asUser](#asuser) created, beside the signed-in caller.
 
 ## Type Aliases
 
-### ComponentTestKit
+### BackendTest
 
 ```ts
-type ComponentTestKit = {
-  register: (t, name?) => unknown;
-};
-```
-
-**`Experimental`**
-
-A component's test helper, as `@convex-dev/<name>/test` exports it.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="register"></a> `register` | (`t`, `name?`) => `unknown` |
-
-***
-
-### TestFile
-
-```ts
-type TestFile = Uint8Array | ArrayBuffer | Blob | string;
-```
-
-**`Experimental`**
-
-A file [upload](#upload) sends: bytes (a Node `Buffer` included), a `Blob`
-(its type kept), or text.
-
-***
-
-### BackendTestApp
-
-```ts
-type BackendTestApp<Schema> = TestConvex<Schema> & {
+type BackendTest<Schema> = TestConvex<Schema> & {
   upload: (file?, options?) => Promise<GenericId<"_storage">>;
   fileExists: (storageId) => Promise<boolean>;
 };
@@ -241,7 +154,7 @@ type BackendTestApp<Schema> = TestConvex<Schema> & {
 
 **`Experimental`**
 
-Your app under test, from [defineBackendTestApp](#definebackendtestapp): the convex-test instance, with `upload` and `fileExists`.
+Your app under test, from [backendTest](#backendtest): the convex-test instance, with `upload` and `fileExists`.
 
 #### Type Parameters
 
@@ -308,7 +221,7 @@ const default: {
 
 | Name | Type |
 | ------ | ------ |
-| <a id="property-register"></a> `register` | *typeof* [`register`](#register-1) |
+| <a id="property-register"></a> `register` | *typeof* [`register`](#register) |
 | <a id="property-schema"></a> `schema` | *typeof* `schema` |
 | <a id="property-modules"></a> `modules` | *typeof* `modules` |
 
@@ -374,10 +287,10 @@ function TEST_FAINT(category): string;
 
 ***
 
-### stubBillingProvider()
+### stubBilling()
 
 ```ts
-function stubBillingProvider(options?): TestBillingProvider;
+function stubBilling(options?): TestBillingProvider;
 ```
 
 **`Experimental`**
@@ -386,7 +299,7 @@ Answer the billing provider's usage-event ingest in `fetch`, as its API
 would: every spend the ledger's mirror sends is taken and kept once by its
 idempotency key, and reported back in `events` and `charges`. Any other
 request goes to the `fetch` it replaced, so it composes with
-`stubStorageFetch` in either order. Returns the fake, with `restore` to
+`stubStorage` in either order. Returns the fake, with `restore` to
 put `fetch` back.
 
 A spend is mirrored only for an entity that is the provider's customer:
@@ -398,17 +311,17 @@ refused send is tried again later, so the spend is never lost.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `options?` | [`StubBillingProviderOptions`](#stubbillingprovideroptions) | The status a refused event gets. |
+| `options?` | [`StubBillingOptions`](#stubbillingoptions) | The status a refused event gets. |
 
 #### Returns
 
-[`TestBillingProvider`](#testbillingprovider)
+`TestBillingProvider`
 
 #### Example
 
 ```ts
 let provider: TestBillingProvider
-beforeEach(() => { provider = stubBillingProvider() })
+beforeEach(() => { provider = stubBilling() })
 afterEach(() => provider.restore())
 
 test('a strip is charged what it drew', async () => {
@@ -470,14 +383,14 @@ await t.query(components.backend.billing.getByUser, { userId: 'user_1' })
 
 ***
 
-### defineBackendTestApp()
+### backendTest()
 
 ```ts
-function defineBackendTestApp<Schema>(
+function backendTest<Schema>(
    appSchema, 
    appModules, 
    options?
-): () => BackendTestApp<Schema>;
+): () => BackendTest<Schema>;
 ```
 
 **`Experimental`**
@@ -492,7 +405,7 @@ them.
 Call it once per test, so no test sees another's rows.
 
 The environment a deployment holds is set once, when
-`defineBackendTestApp` runs, for each variable the test file has not set
+`backendTest` runs, for each variable the test file has not set
 by then: `AUTH_SECRET` (signed file URLs, share links and invite codes
 are keyed with it), `SITE_URL` (`https://app.test`, the origin of a
 share link) and `CONVEX_SITE_URL` (`https://convex.test`, the origin of
@@ -506,7 +419,7 @@ A component your app mounts a second time under a name of its own (a
 test helper: `{ generation: workflow }`, `workflow` from
 `@convex-dev/workflow/test`.
 
-Each instance also has `upload` ([BackendTestApp](#backendtestapp)): a file sent
+Each instance also has `upload` ([BackendTest](#backendtest-3)): a file sent
 into the `backend` component's storage, as an upload URL leaves it; and
 `fileExists`: whether a file is still in that storage.
 
@@ -526,20 +439,20 @@ leaves it out: a test of async aggregate writes registers it from
 | ------ | ------ |
 | `appSchema` | `Schema` |
 | `appModules` | `Record`\<`string`, () => `Promise`\<`unknown`\>\> |
-| `options?` | [`BackendTestAppOptions`](#backendtestappoptions) |
+| `options?` | [`BackendTestOptions`](#backendtestoptions) |
 
 #### Returns
 
-() => [`BackendTestApp`](#backendtestapp)\<`Schema`\>
+() => [`BackendTest`](#backendtest-3)\<`Schema`\>
 
 #### Example
 
 ```ts [backend/todos.test.ts]
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { api } from './_generated/api'
 import schema from './schema'
 
-const testApp = defineBackendTestApp(schema, import.meta.glob('./**/*.ts'))
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
 
 test('a member adds a todo to their workspace', async () => {
   const ada = await asUser(testApp(), { workspace: true })
@@ -565,7 +478,7 @@ function upload<Schema>(
 Send a file into the `backend` component's storage, claimed by nobody,
 as the browser leaves it after posting to an upload URL, and return its
 storage id. With no file, a valid 2 × 2 PNG ([TEST\_PNG](#test_png)). An
-instance from [defineBackendTestApp](#definebackendtestapp) has it as `t.upload()`.
+instance from [backendTest](#backendtest) has it as `t.upload()`.
 
 #### Type Parameters
 
@@ -578,7 +491,7 @@ instance from [defineBackendTestApp](#definebackendtestapp) has it as `t.upload(
 | Parameter | Type | Default value | Description |
 | ------ | ------ | ------ | ------ |
 | `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance the `backend` component is registered with. |
-| `file?` | [`TestFile`](#testfile) | `TEST_PNG` | The bytes, a `Blob` or text. |
+| `file?` | `TestFile` | `TEST_PNG` | The bytes, a `Blob` or text. |
 | `options?` | [`TestUploadOptions`](#testuploadoptions) | `{}` | The type the browser would send. |
 | `name?` | `string` | `'backend'` | The name the `backend` component is mounted under. |
 
@@ -603,7 +516,7 @@ function fileExists<Schema>(
 Whether a file is in the `backend` component's storage, by its storage
 id: what a test of a deletion, a sweep or an erasure checks. `false`
 once the file is deleted, and for an id the storage never held. An
-instance from [defineBackendTestApp](#definebackendtestapp) has it as `t.fileExists(id)`.
+instance from [backendTest](#backendtest) has it as `t.fileExists(id)`.
 
 #### Type Parameters
 
@@ -633,10 +546,10 @@ expect(await t.fileExists(fileId)).toBe(false)
 
 ***
 
-### stubStorageFetch()
+### stubStorage()
 
 ```ts
-function stubStorageFetch(options?): () => void;
+function stubStorage(options?): () => void;
 ```
 
 **`Experimental`**
@@ -648,7 +561,7 @@ Any other request throws, unless `network` answers it. Returns the
 function that puts the original `fetch` back: call it after the test.
 
 It serves the files stored by the latest instance of
-[defineBackendTestApp](#definebackendtestapp), uploads ([upload](#upload)) included: making
+[backendTest](#backendtest), uploads ([upload](#upload)) included: making
 an instance forgets the files of the ones before. A storage URL of no
 stored file answers 404.
 
@@ -656,7 +569,7 @@ stored file answers 404.
 
 | Parameter | Type |
 | ------ | ------ |
-| `options?` | [`StubStorageFetchOptions`](#stubstoragefetchoptions) |
+| `options?` | [`StubStorageOptions`](#stubstorageoptions) |
 
 #### Returns
 
@@ -666,7 +579,7 @@ stored file answers 404.
 
 ```ts
 let restoreFetch: () => void
-beforeEach(() => { restoreFetch = stubStorageFetch() })
+beforeEach(() => { restoreFetch = stubStorage() })
 afterEach(() => restoreFetch())
 ```
 
@@ -706,8 +619,8 @@ held.
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `t` | `TestConvex`\<`Schema`\> | A test instance, e.g. from [defineBackendTestApp](#definebackendtestapp). |
-| `timers` | [`TestTimers`](#testtimers) | Vitest's `vi`, its fake timers on. |
+| `t` | `TestConvex`\<`Schema`\> | A test instance, e.g. from [backendTest](#backendtest). |
+| `timers` | `TestTimers` | Vitest's `vi`, its fake timers on. |
 | `options?` | [`DrainOptions`](#drainoptions) | How many timers it fires at most before it gives up, and when to stop early. |
 
 #### Returns
@@ -766,7 +679,7 @@ The entity is the one billing charges: the workspace by default
 
 | Parameter | Type | Default value | Description |
 | ------ | ------ | ------ | ------ |
-| `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance, e.g. from [defineBackendTestApp](#definebackendtestapp). |
+| `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance, e.g. from [backendTest](#backendtest). |
 | `entityId` | `string` | `undefined` | The billing entity's id. |
 | `billing?` | [`TestBilling`](#testbilling) | `{}` | Its products, features, meter balances and customer. |
 | `name?` | `string` | `'backend'` | The name the `backend` component is mounted under. |
@@ -811,7 +724,7 @@ provider is called.
 
 | Parameter | Type | Default value | Description |
 | ------ | ------ | ------ | ------ |
-| `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance, e.g. from [defineBackendTestApp](#definebackendtestapp). |
+| `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance, e.g. from [backendTest](#backendtest). |
 | `entityId` | `string` | `undefined` | The billing entity's id (see [seedBilling](#seedbilling)). |
 | `meterId` | `string` | `undefined` | The meter's key in your catalog's `meters`, which is its id in the credit ledger. |
 | `balance` | `number` | `undefined` | The units left. |
@@ -848,7 +761,7 @@ to join: `asUser(t, { workspace: id, workspaceRole: 'admin' })`.
 
 | Parameter | Type | Default value | Description |
 | ------ | ------ | ------ | ------ |
-| `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance, e.g. from [defineBackendTestApp](#definebackendtestapp). |
+| `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance, e.g. from [backendTest](#backendtest). |
 | `options?` | \{ `name?`: `string`; \} | `{}` | What to create. |
 | `options.name?` | `string` | `undefined` | The workspace's name. Default: `Test workspace`. |
 | `name?` | `string` | `'backend'` | The name the `backend` component is mounted under. |
@@ -893,7 +806,7 @@ and the billing entity all resolve.
 
 | Parameter | Type | Default value | Description |
 | ------ | ------ | ------ | ------ |
-| `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance, e.g. from [defineBackendTestApp](#definebackendtestapp). |
+| `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance, e.g. from [backendTest](#backendtest). |
 | `options?` | [`TestUserOptions`](#testuseroptions) | `{}` | Who to sign in as. |
 | `name?` | `string` | `'backend'` | The name the `backend` component is mounted under. |
 

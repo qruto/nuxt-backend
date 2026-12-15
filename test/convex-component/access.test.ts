@@ -2,13 +2,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
 import type { AuditPage } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
-import type { AccessConsole, AccessPhaseState, AdmitResult } from 'nuxt-backend/access'
+import type { AdminAccess, AccessPhaseState } from 'nuxt-backend/access'
+import type { AdmitResult } from '#hub/access'
 import { setupAccess } from '#hub/access'
 import { inviteHash, normalizeInvite } from '../../src/convex/access/tickets'
 import { formatAuthSecret } from '../../src/convex/core/secrets'
@@ -47,7 +48,7 @@ const attach = mutationGeneric({
   handler: async (ctx, input) => access.gate.attach(ctx, input),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './access.js': () => Promise.resolve({ ...access.api, makeCode, admitFromServer, admission, redeem, attach }),
   './audit.js': () => Promise.resolve(audit.api),
@@ -56,7 +57,7 @@ type App = ReturnType<typeof testApp>
 
 const getAccessPhase = makeFunctionReference<'query', Record<string, never>, AccessPhaseState>('access:getAccessPhase')
 const checkInvite = makeFunctionReference<'mutation', { code: string }, { status: string }>('access:checkInvite')
-const getAccessConsole = makeFunctionReference<'query', Record<string, never>, AccessConsole | null>('access:getAccessConsole')
+const getAdminAccess = makeFunctionReference<'query', Record<string, never>, AdminAccess | null>('access:getAdminAccess')
 const setAccessPhase = makeFunctionReference<'mutation', { phase: string }, null>('access:setAccessPhase')
 const createInvite = makeFunctionReference<'mutation', { kind: string, label: string, maxUses: number, expiresAt?: number }, { id: string, code: string }>('access:createInvite')
 const revokeInvite = makeFunctionReference<'mutation', { id: string }, null>('access:revokeInvite')
@@ -66,7 +67,7 @@ const admitFromServerRef = makeFunctionReference<'mutation', { emails: string[] 
 const attachRef = makeFunctionReference<'mutation', { email: string, userId: string }, unknown>('access:attach')
 const admissionRef = makeFunctionReference<'query', { email: string, code?: string }, { phase: string, ticket: string | null, invite: string | null }>('access:admission')
 const redeemRef = makeFunctionReference<'mutation', { email: string, code?: string, ticket: string }, { ticket: string } | { refused: string }>('access:redeem')
-const listAllActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listAllActivity')
+const listAdminActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listAdminActivity')
 
 let t: App
 
@@ -102,7 +103,7 @@ describe('the phase', () => {
     const admin = await administrator()
     await admin.mutation(setAccessPhase, { phase: 'invite-only' })
     expect((await t.query(getAccessPhase, {})).phase).toBe('invite-only')
-    const page = await admin.query(listAllActivity, { paginationOpts: { numItems: 10, cursor: null } })
+    const page = await admin.query(listAdminActivity, { paginationOpts: { numItems: 10, cursor: null } })
     expect(page!.page.find(event => event.type === 'access.phase_changed')).toMatchObject({ data: { phase: 'invite-only', from: 'early-access' } })
   })
 
@@ -119,7 +120,7 @@ describe('the phase', () => {
 
   test('refuses a phase the app skips', async () => {
     const skipping = setupAccess(components as never, { phases: ['invite-only', 'public'], audit })
-    const app = defineBackendTestApp(defineSchema({}), {
+    const app = backendTest(defineSchema({}), {
       './_generated/api.js': () => Promise.resolve({}),
       './access.js': () => Promise.resolve(skipping.api),
       './audit.js': () => Promise.resolve(audit.api),
@@ -151,7 +152,7 @@ describe('invite codes and access links', () => {
   test('keeps a keyed hash, never the code, and shows the code once', async () => {
     const admin = await administrator()
     const { id, code } = await admin.mutation(createInvite, { kind: 'code', label: 'friends', maxUses: 5 })
-    const console = (await admin.query(getAccessConsole, {}))!
+    const console = (await admin.query(getAdminAccess, {}))!
     expect(console.invites).toEqual([expect.objectContaining({ id, kind: 'code', label: 'friends', uses: 0, maxUses: 5, status: 'valid' })])
     expect(JSON.stringify(console)).not.toContain(code)
     expect(await inviteHash(SECRET, code)).not.toBe(normalizeInvite(code))
@@ -228,7 +229,7 @@ describe('invite codes and access links', () => {
   test('only administrators make and revoke them', async () => {
     const ada = await asUser(t)
     expect(await refusalOf(ada.mutation(createInvite, { kind: 'code', label: 'mine', maxUses: 1 }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
-    expect(await refusalOf(ada.query(getAccessConsole, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusalOf(ada.query(getAdminAccess, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
   })
 })
 

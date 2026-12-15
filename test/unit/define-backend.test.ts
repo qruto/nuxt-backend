@@ -131,7 +131,7 @@ describe('before defineBackend', () => {
 
   it('the package\'s own function names follow the scaffolded layout', () => {
     expect(loaded.names.START_FREE_PLAN_FUNCTION).toBe('billing:startFreePlan')
-    expect(loaded.names.ERASE_ACCOUNT_FUNCTION).toBe('account:eraseAccountData')
+    expect(loaded.names.ERASE_ACCOUNT_FUNCTION).toBe('account:runErasure')
   })
 })
 
@@ -187,10 +187,10 @@ describe('defineBackend()', () => {
   })
 
   it('a function of a domain left out is deployed and refuses, public or internal', () => {
-    const { getPricing, getReferralCode, getCosts, runGiftSweep, resyncEntitlements, startFreePlan, getAccessPhase } = loaded.api
+    const { getPricing, ensureReferralCode, getAdminCosts, runGiftSweep, resyncEntitlements, startFreePlan, getAccessPhase } = loaded.api
     expect(thrownBy(() => registered(getPricing)._handler({}, {}))).toEqual(unconfigured('billing'))
-    expect(thrownBy(() => registered(getReferralCode)._handler({}, {}))).toEqual(unconfigured('referrals'))
-    expect(thrownBy(() => registered(getCosts)._handler({}, {}))).toEqual(unconfigured('ai'))
+    expect(thrownBy(() => registered(ensureReferralCode)._handler({}, {}))).toEqual(unconfigured('referrals'))
+    expect(thrownBy(() => registered(getAdminCosts)._handler({}, {}))).toEqual(unconfigured('ai'))
     // Nothing stands behind an internal one either: `npx convex run backend:resyncEntitlements` says why.
     for (const internal of [runGiftSweep, resyncEntitlements, startFreePlan]) expect(thrownBy(() => registered(internal)._handler({}, {}))).toEqual(unconfigured('billing'))
     expect(messageOf(() => registered(getPricing)._handler({}, {}))).toBe('[nuxt-backend] getPricing needs the `billing` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.')
@@ -207,7 +207,7 @@ describe('defineBackend()', () => {
       expect(thrownBy(() => fn._handler({}, {})), name).toEqual(unconfigured('admin'))
       expect(messageOf(() => fn._handler({}, {})), name).toBe(`[nuxt-backend] ${name} needs the \`admin.reports\` key in defineBackend (backend/backend.ts). If it is there, this deployment still runs an earlier push.`)
     }
-    expect(namesNeeding('admin.reports')).toEqual(['appealDecision', 'decideAppeal', 'decideReport', 'flagCrime', 'getAppeal', 'getReports', 'reportContent', 'sendNotice'])
+    expect(namesNeeding('admin.reports')).toEqual(['appealDecision', 'decideAppeal', 'decideReport', 'flagCrime', 'getAdminReports', 'getAppeal', 'reportContent', 'sendNotice'])
   })
 
   it('with no billing, an entity made outside the auth routes queues nothing by name', () => {
@@ -228,12 +228,12 @@ describe('defineBackend()', () => {
       RESYNC_ENTITLEMENTS_FUNCTION: 'backend:resyncEntitlements',
       RUN_GIFT_SWEEP_FUNCTION: 'backend:runGiftSweep',
       RUN_REFERRAL_SWEEP_FUNCTION: 'backend:runReferralSweep',
-      ERASE_ACCOUNT_FUNCTION: 'backend:eraseAccountData',
+      ERASE_ACCOUNT_FUNCTION: 'backend:runErasure',
     })
     // Naming them again changes nothing.
     loaded.nameFunctionsUnderBackend()
     expect(loaded.names.START_FREE_PLAN_FUNCTION).toBe('backend:startFreePlan')
-    expect(loaded.whereExported(loaded.names.ERASE_ACCOUNT_FUNCTION)).toBe('backend/backend.ts must keep `export * from \'nuxt-backend/api\'`, which exports eraseAccountData (`backend:eraseAccountData`)')
+    expect(loaded.whereExported(loaded.names.ERASE_ACCOUNT_FUNCTION)).toBe('backend/backend.ts must keep `export * from \'nuxt-backend/api\'`, which exports runErasure (`backend:runErasure`)')
   })
 
   it('the packaged router mounts the instance\'s routes at its first read, once', () => {
@@ -354,7 +354,7 @@ describe('called the way a deployment calls them', () => {
 
   it('a mutation answers through the instance\'s function, and one left out refuses with its data', async () => {
     expect(JSON.parse(await registered(loaded.api.checkInvite).invokeMutation('[{"code":"ABCD"}]'))).toEqual({ status: 'abcd' })
-    expect(await rejection(registered(loaded.api.getReferralCode).invokeMutation('[{}]'))).toMatchObject({ data: unconfigured('referrals'), serialized: true })
+    expect(await rejection(registered(loaded.api.ensureReferralCode).invokeMutation('[{}]'))).toMatchObject({ data: unconfigured('referrals'), serialized: true })
     expect(await rejection(registered(loaded.api.reportContent).invokeMutation('[{}]'))).toMatchObject({ data: unconfigured('admin'), serialized: true, message: expect.stringContaining('`admin.reports`') })
   })
 
@@ -459,12 +459,12 @@ describe('what a domain hands over', () => {
   })
 
   it('a member that is no function is an error, not a function skipped', async () => {
-    const defineBackend = await withWebhooksApi({ getWebhookDeliveries: fn(), replayWebhookDelivery: fn(), retention: 30 })
+    const defineBackend = await withWebhooksApi({ listAdminWebhooks: fn(), replayWebhook: fn(), retention: 30 })
     expect(() => defineBackend()).toThrow('[nuxt-backend] webhooks\'s `retention` is no Convex function: a domain\'s `api` holds only what is deployed.')
   })
 
   it('a function nuxt-backend/api does not export is an error: nothing would deploy it', async () => {
-    const defineBackend = await withWebhooksApi({ getWebhookDeliveries: fn(), replayWebhookDelivery: fn(), purgeWebhookDeliveries: fn() })
+    const defineBackend = await withWebhooksApi({ listAdminWebhooks: fn(), replayWebhook: fn(), purgeWebhookDeliveries: fn() })
     expect(() => defineBackend()).toThrow('[nuxt-backend] defineBackend built purgeWebhookDeliveries (webhooks), which nuxt-backend/api does not export, so nothing would deploy it. Run `pnpm generate` in the package.')
   })
 })
@@ -495,12 +495,6 @@ describe('the managed files\' helpers', () => {
     const { forwardEnv } = await import('nuxt-backend/app')
     const all = new Proxy({}, { get: (_target, name: string) => name }) as Parameters<typeof forwardEnv>[0]
     expect(Object.keys(forwardEnv(all)).sort()).toEqual([...declared].sort())
-  })
-
-  it('env and stage are the names the managed convex.config imports', async () => {
-    const app = await import('nuxt-backend/app')
-    expect(app.env).toBe(app.backendEnv)
-    expect(app.stage).toBe(app.backendEnvironment)
   })
 
   it('defineAuthConfig takes the generated config whole and reads its paths', async () => {

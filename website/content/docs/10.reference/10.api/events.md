@@ -26,7 +26,7 @@ One first task of the checklist.
 | <a id="label"></a> `label` | `string` | What the person reads: plain text, or a label key (`group.key`) that reads in their language, over `appConfig.backend.labels` and the `backend.<group>.<key>` messages of `@nuxtjs/i18n`. |
 | <a id="done"></a> `done` | `string` | The event kind that ticks the task off: one of yours (`app.photo_uploaded`) or one the package records (`workspace.member_invited`). The task is done the first time that event is recorded for the person. |
 | <a id="to"></a> `to?` | `string` | Where the task's link goes: a path of your app, or an `https:` address. |
-| <a id="scope"></a> `scope?` | [`ActivationScope`](#activationscope) | `'workspace'`: the event may be any member's in the workspace the person is in. Default `'person'`. |
+| <a id="scope"></a> `scope?` | `ActivationScope` | `'workspace'`: the event may be any member's in the workspace the person is in. Default `'person'`. |
 
 ***
 
@@ -42,23 +42,6 @@ The checklist from [defineActivation](#defineactivation): pass it to `defineBack
 
 ***
 
-### ActivationTaskView
-
-One task as a reader gets it: the definition, and whether (and when) the event landed.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="key-1"></a> `key` | `string` | - |
-| <a id="label-1"></a> `label` | `string` | - |
-| <a id="to-1"></a> `to` | `string` \| `null` | - |
-| <a id="scope-1"></a> `scope` | [`ActivationScope`](#activationscope) | - |
-| <a id="done-1"></a> `done` | `boolean` | Whether the task's event was recorded. |
-| <a id="doneat"></a> `doneAt` | `number` \| `null` | When it was first recorded, epoch ms; `null` while the task is open. |
-
-***
-
 ### ActivationView
 
 The checklist as one person reads it.
@@ -67,8 +50,8 @@ The checklist as one person reads it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="tasks-1"></a> `tasks` | [`ActivationTaskView`](#activationtaskview)[] | - |
-| <a id="done-2"></a> `done` | `number` | How many tasks are done. |
+| <a id="tasks-1"></a> `tasks` | `ActivationTaskView`[] | - |
+| <a id="done-1"></a> `done` | `number` | How many tasks are done. |
 | <a id="total"></a> `total` | `number` | How many tasks there are. |
 | <a id="progress"></a> `progress` | `number` | The fraction done, 0 to 1. |
 | <a id="iscomplete"></a> `isComplete` | `boolean` | Every task is done. |
@@ -77,82 +60,9 @@ The checklist as one person reads it.
 
 ***
 
-### BackendEventDefinition
+### AdminFunnel
 
-One kind of event.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="scope-2"></a> `scope` | [`EventScope`](#eventscope) | Where it belongs: see [EventScope](#eventscope). |
-| <a id="data"></a> `data` | `Readonly`\<`Record`\<`string`, [`EventFieldType`](#eventfieldtype)\>\> | The fields its `data` carries, by name. A field not listed here is refused. |
-| <a id="channels"></a> `channels` | readonly [`EventChannel`](#eventchannel)[] | What it derives beside its row, before the channel matrix applies: `in-app` a notification in the app (they arrive with the notifications layer), `email` an email to the account it is about. Empty for the record alone. A billing, gift or referral kind never derives an email, whatever it declares. |
-| <a id="description"></a> `description` | `string` | What happened, for the Events reference. |
-| <a id="recordedby"></a> `recordedBy` | `string` | What records it: the route or the hook, for the Events reference. |
-
-***
-
-### EventDeliveries
-
-What an event derives beside its row.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="inapp"></a> `inApp` | `boolean` | A notification in the app (the notifications layer delivers it). |
-| <a id="email"></a> `email` | `boolean` | An email to the account it is about (the email layer renders it). |
-
-***
-
-### CampaignTouch
-
-The UTM parameters a campaign link carries, as `useCampaign` reads them.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="source"></a> `source?` | `string` |
-| <a id="medium"></a> `medium?` | `string` |
-| <a id="campaign"></a> `campaign?` | `string` |
-| <a id="term"></a> `term?` | `string` |
-| <a id="content"></a> `content?` | `string` |
-
-***
-
-### FunnelBreakdownRow
-
-One value of a dimension, with the people of each step counted under it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="value"></a> `value` | `string` | The value: a campaign, an answer's name, an invite's label, a referral code, a promotion's key; `direct` for none, `other` past the values kept apart. |
-| <a id="label-2"></a> `label?` | `string` | A referral code's owner, by name, while the account exists. |
-| <a id="counts"></a> `counts` | `Record`\<[`PersonStep`](#personstep), `number`\> | The people of each step counted under it. |
-
-***
-
-### FunnelCohort
-
-One sign-up week's cohort.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="week"></a> `week` | `number` | The week's start (Monday, 00:00 UTC), epoch ms. |
-| <a id="size"></a> `size` | `number` | The accounts that signed up in it. |
-| <a id="active"></a> `active` | `number`[] | How many of them were active in each week from it on: the first is its own week. |
-
-***
-
-### FunnelReport
-
-The growth funnel over a run of weeks, as `getFunnel` answers it.
+The growth funnel over a run of weeks, as `getAdminFunnel` answers it.
 
 #### Extends
 
@@ -171,22 +81,9 @@ The growth funnel over a run of weeks, as `getFunnel` answers it.
 | <a id="weeks"></a> `weeks` | `number` | How many weeks it covers. | - |
 | <a id="since"></a> `since` | `number` | The first week's start, epoch ms. | - |
 | <a id="until"></a> `until` | `number` | The last week's start, epoch ms. | - |
-| <a id="breakdowns"></a> `breakdowns` | `Record`\<[`FunnelDimension`](#funneldimension), [`FunnelBreakdownRow`](#funnelbreakdownrow)[]\> | Each person step broken down by each dimension: the values with anyone in them. | - |
-| <a id="cohorts"></a> `cohorts` | [`FunnelCohort`](#funnelcohort)[] | The sign-up weeks, oldest first, with their retention. | - |
+| <a id="breakdowns"></a> `breakdowns` | `Record`\<`FunnelDimension`, `FunnelBreakdownRow`[]\> | Each person step broken down by each dimension: the values with anyone in them. | - |
+| <a id="cohorts"></a> `cohorts` | `FunnelCohort`[] | The sign-up weeks, oldest first, with their retention. | - |
 | <a id="otheranswers"></a> `otherAnswers` | `string`[] | The latest "Other" answers' own words, newest first. | - |
-
-***
-
-### BackendEventActor
-
-Who acted, when the event says it rather than the caller's identity.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="userid"></a> `userId` | `string` | The account that acted. |
-| <a id="impersonatorid"></a> `impersonatorId?` | `string` | The administrator behind an impersonated session, when one acted as `userId`. |
 
 ***
 
@@ -198,18 +95,18 @@ One event to record.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-t-2"></a> `T` *extends* [`BackendEventType`](#backendeventtype) \| [`AppEventType`](#appeventtype) |
+| <a id="type-parameter-t-1"></a> `T` *extends* [`BackendEventType`](#backendeventtype) \| [`AppEventType`](#appeventtype) |
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="type"></a> `type` | `T` | A kind of the catalog (`BACKEND_EVENTS`), or one of your own under `app.`: `app.project_archived`. |
-| <a id="actor"></a> `actor?` | [`BackendEventActor`](#backendeventactor) \| `null` | Who acted. Left out, it is the caller's identity: the account, the administrator impersonating it, from the token's claims. `null` for the app itself (a webhook, a job). |
+| <a id="actor"></a> `actor?` | `BackendEventActor` \| `null` | Who acted. Left out, it is the caller's identity: the account, the administrator impersonating it, from the token's claims. `null` for the app itself (a webhook, a job). |
 | <a id="subjectid"></a> `subjectId?` | `string` \| `null` | The account the event is about, whose own activity lists it. Left out, it is the actor's; `null` for none. |
 | <a id="entityid"></a> `entityId?` | `string` | The workspace it happened in, whose activity lists it. A workspace kind requires it. |
 | <a id="targetid"></a> `targetId?` | `string` | The thing acted on: a project's id, a passkey's, an invitation's. Never an address. |
-| <a id="data-1"></a> `data?` | [`BackendEventData`](#backendeventdata)\<`T`\> | The kind's own fields (a package kind's are typed and checked); for a kind of your own, at most 16 flat values. Never an address, a name or a secret: rows are kept for a year. |
+| <a id="data"></a> `data?` | [`BackendEventData`](#backendeventdata)\<`T`\> | The kind's own fields (a package kind's are typed and checked); for a kind of your own, at most 16 flat values. Never an address, a name or a secret: rows are kept for a year. |
 
 ***
 
@@ -227,7 +124,7 @@ A page of activity, newest first.
 
 ***
 
-### SourceView
+### Source
 
 Where a person stands with "How did you hear about us?".
 
@@ -239,19 +136,6 @@ Where a person stands with "How did you hear about us?".
 | <a id="answer"></a> `answer` | `string` \| `null` | Their answer's name; `null` for none or a skip. |
 | <a id="campaign-1"></a> `campaign` | `string` \| `null` | The first campaign they arrived through; `null` for none. |
 
-***
-
-### AuditCtx
-
-What records an event: a mutation or an action ctx (an HTTP action's too).
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> |
-| <a id="auth"></a> `auth` | `Auth` |
-
 ## Type Aliases
 
 ### AuditOptions
@@ -261,71 +145,6 @@ type AuditOptions = Omit<SetupAuditOptions, "notifications" | "rateLimiter" | "a
 ```
 
 The event trail, the `events` key of `defineBackend`.
-
-***
-
-### ActivationScope
-
-```ts
-type ActivationScope = "person" | "workspace";
-```
-
-Whose events tick a task off: the person's own, or any member's in the workspace they are in.
-
-***
-
-### EventFieldType
-
-```ts
-type EventFieldType = 
-  | "string"
-  | "string?"
-  | "string[]"
-  | "string[]?"
-  | "boolean"
-  | "boolean?"
-  | "number"
-  | "number?";
-```
-
-The type of a field an event's `data` carries; `?` marks one it may leave out.
-
-***
-
-### EventScope
-
-```ts
-type EventScope = "account" | "workspace" | "entity";
-```
-
-Where an event belongs, which decides who reads it:
-- `account`: about one account (`subjectId`), read by that account and the
-  app's administrators;
-- `workspace`: inside one workspace (`entityId`), read by the account it is
-  about, the workspace's owners and admins, and the app's administrators;
-- `entity`: about a billing entity, which is a workspace (`entityId`, read
-  like a workspace's event) or, with `billTo: 'user'`, an account billed on
-  its own (`subjectId`, read like an account's event).
-
-***
-
-### EventReader
-
-```ts
-type EventReader = "subject" | "workspace" | "admin";
-```
-
-Who reads an event's row: the account it is about, the workspace's managers, the app's administrators.
-
-***
-
-### EventChannel
-
-```ts
-type EventChannel = "in-app" | "email";
-```
-
-The channels an event derives a delivery on, beside its row.
 
 ***
 
@@ -349,48 +168,6 @@ A kind of an app's own: under `app.`, such as `app.project_archived`.
 
 ***
 
-### EventDataValue
-
-```ts
-type EventDataValue = string | number | boolean | string[];
-```
-
-A value an app's own event may carry in its `data`.
-
-***
-
-### EventFieldValue
-
-```ts
-type EventFieldValue<T> = T extends "string" | "string?" ? string : T extends "string[]" | "string[]?" ? string[] : T extends "boolean" | "boolean?" ? boolean : T extends "number" | "number?" ? number : never;
-```
-
-The value a field of one [EventFieldType](#eventfieldtype) holds.
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-t"></a> `T` |
-
-***
-
-### EventFieldsOf
-
-```ts
-type EventFieldsOf<F> = { [K in keyof F as F[K] extends `${string}?` ? never : K]: EventFieldValue<F[K]> } & { [K in keyof F as F[K] extends `${string}?` ? K : never]?: EventFieldValue<F[K]> };
-```
-
-The `data` a set of declared fields types: a field marked `?` may be left out.
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-f"></a> `F` |
-
-***
-
 ### BackendEventData
 
 ```ts
@@ -403,7 +180,7 @@ What an event's `data` carries: the kind's declared fields, or any flat values f
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-t-1"></a> `T` *extends* `string` |
+| <a id="type-parameter-t"></a> `T` *extends* `string` |
 
 ***
 
@@ -417,30 +194,10 @@ One step of the funnel.
 
 ***
 
-### PersonStep
+### BackendEvent
 
 ```ts
-type PersonStep = "signup" | "activation" | "trial" | "paid";
-```
-
-One step a person reaches, counted once per account from its sign-up on.
-
-***
-
-### FunnelDimension
-
-```ts
-type FunnelDimension = "invite" | "campaign" | "referral" | "promotion" | "answer";
-```
-
-One dimension a person step is broken down by: see `FUNNEL_DIMENSIONS`.
-
-***
-
-### RecordedBackendEvent
-
-```ts
-type RecordedBackendEvent = typeof vBackendEvent.type;
+type BackendEvent = typeof vBackendEvent.type;
 ```
 
 An event as `onEvent` receives it ([vBackendEvent](#vbackendevent)).
@@ -1124,7 +881,7 @@ const BACKEND_EVENTS: {
      };
      channels: readonly [];
      description: "An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider's delivery id and `type` its event type. The replay arrives at the route like any delivery.";
-     recordedBy: "`backend:replayWebhookDelivery`, from the admin console's Webhooks tab or DevTools";
+     recordedBy: "`backend:replayWebhook`, from the admin console's Webhooks tab or DevTools";
   };
   "consent.granted": {
      scope: "account";
@@ -1735,7 +1492,7 @@ derives and what records it.
 | `email.suppression_lifted.channels` | readonly \[\] | `[]` |
 | `email.suppression_lifted.description` | `` "An administrator (the actor) lifted the email provider's suppression of an address, so mail reaches it again: `origin` is why it was suppressed (`bounce`, `complaint`, `manual`, `dropped`). The account that holds the address is the subject, when one does; the address is never kept here." `` | 'An administrator (the actor) lifted the email provider\\'s suppression of an address, so mail reaches it again: \`origin\` is why it was suppressed (\`bounce\`, \`complaint\`, \`manual\`, \`dropped\`). The account that holds the address is the subject, when one does; the address is never kept here.' |
 | `email.suppression_lifted.recordedBy` | `` "`backend:liftSuppression`, from the admin console's Suppressions tab" `` | '\`backend:liftSuppression\`, from the admin console\\'s Suppressions tab' |
-| <a id="property-webhookreplayed"></a> `webhook.replayed` | \{ `scope`: `"account"`; `data`: \{ `service`: `"string"`; `delivery`: `"string"`; `type`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider's delivery id and `type` its event type. The replay arrives at the route like any delivery." ``; `recordedBy`: `` "`backend:replayWebhookDelivery`, from the admin console's Webhooks tab or DevTools" ``; \} | - |
+| <a id="property-webhookreplayed"></a> `webhook.replayed` | \{ `scope`: `"account"`; `data`: \{ `service`: `"string"`; `delivery`: `"string"`; `type`: `"string?"`; \}; `channels`: readonly \[\]; `description`: `` "An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider's delivery id and `type` its event type. The replay arrives at the route like any delivery." ``; `recordedBy`: `` "`backend:replayWebhook`, from the admin console's Webhooks tab or DevTools" ``; \} | - |
 | `webhook.replayed.scope` | `"account"` | `'account'` |
 | `webhook.replayed.data` | \{ `service`: `"string"`; `delivery`: `"string"`; `type`: `"string?"`; \} | - |
 | `webhook.replayed.data.service` | `"string"` | `STRING` |
@@ -1743,7 +1500,7 @@ derives and what records it.
 | `webhook.replayed.data.type` | `"string?"` | `OPTIONAL_STRING` |
 | `webhook.replayed.channels` | readonly \[\] | `[]` |
 | `webhook.replayed.description` | `` "An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider's delivery id and `type` its event type. The replay arrives at the route like any delivery." `` | 'An administrator (the actor) asked a provider to send a webhook delivery again: \`service\` is \`billing\` or \`email\`, \`delivery\` the provider\\'s delivery id and \`type\` its event type. The replay arrives at the route like any delivery.' |
-| `webhook.replayed.recordedBy` | `` "`backend:replayWebhookDelivery`, from the admin console's Webhooks tab or DevTools" `` | '\`backend:replayWebhookDelivery\`, from the admin console\\'s Webhooks tab or DevTools' |
+| `webhook.replayed.recordedBy` | `` "`backend:replayWebhook`, from the admin console's Webhooks tab or DevTools" `` | '\`backend:replayWebhook\`, from the admin console\\'s Webhooks tab or DevTools' |
 | <a id="property-consentgranted"></a> `consent.granted` | \{ `scope`: `"account"`; `data`: \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "The account agreed to a document or an opt-in, chose optional storage, or passed the age check: the `kind`, the `version` it agreed to (for `storage`, the purposes it allowed; for `age`, the minimum it passed) and where it came from (`sign-up`, `prompt` or `settings`). Never the age typed." ``; `recordedBy`: `` "Account creation (the required kinds of `account.consents`), `backend:grantConsent` and `backend:chooseStorage`" ``; \} | - |
 | `consent.granted.scope` | `"account"` | `'account'` |
 | `consent.granted.data` | \{ `kind`: `"string"`; `version`: `"string"`; `source`: `"string"`; \} | - |
@@ -1892,6 +1649,6 @@ Re-exports [AuditEntry](/docs/reference/api/use-audit-log#auditentry)
 
 ***
 
-### AuditParty
+### Campaign
 
-Re-exports [AuditParty](/docs/reference/api/use-audit-log#auditparty)
+Re-exports [Campaign](/docs/reference/api/use-billing#campaign)

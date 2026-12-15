@@ -1,5 +1,6 @@
 import { computed, nextTick, ref, type ComputedRef, type Ref } from 'vue'
-import type { ClientProrationBehavior, PlanChangePreview } from '../composables/use-billing'
+import type { ClientProrationBehavior } from '../../../convex/billing/types/base'
+import type { PlanChangePreview } from '../composables/use-billing'
 import type { PricingInterval } from '../composables/use-pricing'
 import type { PlanSwitch } from './plan-switch'
 import { returnFocus } from '../../core/utils/focus-return'

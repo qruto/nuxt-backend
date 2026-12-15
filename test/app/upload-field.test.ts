@@ -3,7 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import { backendError } from '#hub/errors'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import UploadField from '../../src/runtime/data/components/UploadField.vue'
 import { useShareLink } from '../../src/runtime/data/composables/use-share-link'
 import { type UseUploadFieldReturn, useUploadField } from '../../src/runtime/data/composables/use-upload-field'
@@ -14,7 +14,7 @@ import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
 // `generateUploadUrl` mints (the browser's request faked here), then to the
 // app's claim, and v-model is set only once the claim went through.
 
-let backend: BackendMock
+let backend: MockBackend
 
 /** A browser upload request that answers with a storage id, never answers until aborted, or drops the next `failNext` sends. */
 class FakeUpload {
@@ -66,7 +66,7 @@ beforeEach(() => {
   FakeUpload.failNext = 0
   FakeUpload.sent = []
   vi.stubGlobal('XMLHttpRequest', FakeUpload)
-  backend = createBackendMock({ user: {} })
+  backend = mockBackend({ user: {} })
   backend.stub('backend:generateUploadUrl', () => 'https://happy-otter-123.convex.cloud/api/storage/upload?token=t')
 })
 

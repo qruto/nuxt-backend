@@ -1,7 +1,8 @@
 import { Webhook } from 'standardwebhooks'
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
+import { setupBilling } from '#hub/billing'
+import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import { WEBHOOK_BODY_LIMIT, type WebhookOutcome } from '../../src/convex/core/webhook-guard'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 

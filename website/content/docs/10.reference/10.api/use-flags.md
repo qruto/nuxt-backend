@@ -37,7 +37,7 @@ One flag as the admin console lists it.
 | <a id="description"></a> `description` | `string` | What it turns on. |
 | <a id="builtin"></a> `builtIn` | `boolean` | One of the package's own: a kill switch, or the maintenance banner. It is on or off for everyone. |
 | <a id="default"></a> `default` | `boolean` | Its value for everyone while no override is stored. |
-| <a id="by"></a> `by` | [`FlagRolloutSubject`](/docs/reference/api/flags#flagrolloutsubject) | Who a percentage rollout picks. |
+| <a id="by"></a> `by` | `FlagRolloutSubject` | Who a percentage rollout picks. |
 | <a id="declared"></a> `declared` | `boolean` | Whether the code declares it (or it is one of the package's own). `false` for an override left behind by a flag the code no longer declares: it turns nothing on, and `setFlag(key, null)` removes it, so a flag declared again under the key starts from its default. |
 | <a id="override"></a> `override` | [`FlagOverride`](#flagoverride) \| `null` | What an administrator stored, or `null` while it holds its default. |
 | <a id="updatedat"></a> `updatedAt` | `number` \| `null` | When the override was stored, epoch ms; `null` without one. |
@@ -71,7 +71,7 @@ The functions `backend/backend.ts` deploys.
 | Property | Type |
 | ------ | ------ |
 | <a id="getflags"></a> `getFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`FlagValues`](#flagvalues)\> |
-| <a id="listflags"></a> `listFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AdminFlag`](#adminflag)[]\> |
+| <a id="listadminflags"></a> `listAdminFlags?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AdminFlag`](#adminflag)[]\> |
 | <a id="setflag"></a> `setFlag?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `key`: `string`; `override`: [`FlagOverride`](#flagoverride) \| `null`; \}, `null`\> |
 
 ***
@@ -166,7 +166,7 @@ function useAdminFlags(options?): UseAdminFlagsReturn;
 
 The admin console's Flags tab, as data: every flag with its default and
 its override, and the change an administrator makes, through
-`listFlags` and `setFlag` of `backend/backend.ts`. Every change is an
+`listAdminFlags` and `setFlag` of `backend/backend.ts`. Every change is an
 administrator's in person, takes a recent sign-in, and is recorded on the
 activity trail. A caller who is no administrator reads an empty list and
 `forbidden` in `error`.

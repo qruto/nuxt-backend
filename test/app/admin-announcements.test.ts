@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import type { AnnouncementRow, AnnouncementsConsole } from '../../src/convex/email/announcements/index'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import type { AnnouncementRow, AdminAnnouncements } from '../../src/convex/email/announcements/index'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminAnnouncements')
@@ -19,13 +19,13 @@ afterEach(() => resetBackendMock())
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
-const CONSOLE = 'backend:getAnnouncementsConsole'
+const CONSOLE = 'backend:getAdminAnnouncements'
 
 function announcement(id: string, fields: Partial<AnnouncementRow> = {}): AnnouncementRow {
   return { id, message: `Notice ${id}`, expiresAt: Date.now() + DAY, publishedAt: Date.now() - HOUR, ...fields }
 }
 
-function consoleOf(fields: Partial<AnnouncementsConsole> = {}): AnnouncementsConsole {
+function consoleOf(fields: Partial<AdminAnnouncements> = {}): AdminAnnouncements {
   return {
     announcements: [],
     topics: [{ key: 'product', name: 'Product news' }, { key: 'tips', name: 'Tips' }],
@@ -37,8 +37,8 @@ function consoleOf(fields: Partial<AnnouncementsConsole> = {}): AnnouncementsCon
 }
 
 /** An administrator, the console answering `fields`, and every change answered. */
-function administrator(fields: Partial<AnnouncementsConsole> = {}): BackendMock {
-  const backend = createBackendMock({ user: { role: 'admin' }, queries: { [CONSOLE]: consoleOf(fields) } })
+function administrator(fields: Partial<AdminAnnouncements> = {}): MockBackend {
+  const backend = mockBackend({ user: { role: 'admin' }, queries: { [CONSOLE]: consoleOf(fields) } })
   backend.stub('backend:publishAnnouncement', () => ({ id: 'a-new' }))
   backend.stub('backend:endAnnouncement', () => ({ ended: true }))
   backend.stub('backend:previewAnnouncement', () => ({ emailId: 'em_1' }))
@@ -64,7 +64,7 @@ function localInput(at: number): string {
 
 describe('the Announcements tab', () => {
   it('says it is loading until the console lands, and says the tab is for administrators to anyone else', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
+    const backend = mockBackend({ user: { role: 'admin' } })
     const wrapper = await tab()
     const loading = wrapper.find('[data-admin="loading"]')
     expect(loading.attributes()).toMatchObject({ 'role': 'status', 'aria-live': 'polite' })
@@ -85,7 +85,7 @@ describe('the Announcements tab', () => {
   })
 
   it('says why the console could not be read, as an alert', async () => {
-    const backend = createBackendMock({ user: { role: 'admin' } })
+    const backend = mockBackend({ user: { role: 'admin' } })
     backend.fail(CONSOLE, backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     const wrapper = await tab()
     expect(wrapper.find('[data-admin="error"]').attributes('role')).toBe('alert')

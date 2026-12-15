@@ -12,7 +12,8 @@
  * (`0.7/billing.ts`, `0.7/auth.ts`, `0.7/client.ts`, `0.7/cli.ts`, `0.7/mcp.ts`,
  * `0.7/config.ts`, `0.7/env.ts`, `0.7/data.ts`, `0.7/labels.ts`), each a `readonly Rename[]`,
  * with the release's section headings in its `sections.ts`. This file
- * composes them into {@link RENAMES}.
+ * composes them into {@link RENAMES}, and `map.ts` has the shape
+ * `renames.json` holds them in.
  *
  * It is reference data. `nuxt-backend upgrade` rewrites none of an app's
  * code (it repairs the scaffold and runs the package's data migrations), so
@@ -37,6 +38,7 @@ import { DATA_DRAFT, DATA_RENAMES } from './0.7/data'
 import { ENV_DRAFT, ENV_RENAMES } from './0.7/env'
 import { LABEL_RENAMES } from './0.7/labels'
 import { MCP_RENAMES } from './0.7/mcp'
+import * as SECTIONS from './0.7/sections'
 import { SAFETY_RENAMES } from './0.7/safety'
 
 /**
@@ -121,13 +123,31 @@ export function sectionUrl(section: string): string {
 }
 
 /**
- * Every rename, newest release first, and a release's sections in the order
- * of the Upgrade page, newest first: list a release's fragments so that each
- * section's first entry comes in the page's order
- * (test/docs/agent-guidance.test.ts checks it).
+ * 0.7.0's sections in the order of the Upgrade page, newest first, whichever
+ * fragment an entry is in (test/docs/agent-guidance.test.ts checks it).
  */
-export const RENAMES: readonly Rename[] = [
-  // 0.7.0: the package requires Convex 1.49, and the workflow component moves to 0.5.
+const ORDER_0_7: readonly string[] = [
+  SECTIONS.CONVEX_FLOOR,
+  SECTIONS.WIRING,
+  SECTIONS.IMPORT_PATHS,
+  SECTIONS.NAMES,
+  SECTIONS.BILLING_PIPELINE,
+  SECTIONS.FUNCTION_NAMES,
+  SECTIONS.COMPOSABLE_SHAPE,
+  SECTIONS.COMPONENT_EVENTS,
+  SECTIONS.SAFETY_CHECKS,
+  SECTIONS.DOCTOR_ABSORBS_STATUS,
+  SECTIONS.MODULE_DROPS_AUTH,
+  SECTIONS.SITE_URL_VARIABLE,
+]
+
+/** A release's entries, section by section in the page's order, each section's as the fragments list them. */
+function inPageOrder(order: readonly string[], entries: readonly Rename[]): Rename[] {
+  return [...entries].sort((left, right) => order.indexOf(left.section) - order.indexOf(right.section))
+}
+
+/** Every rename, newest release first, and a release's sections in the order of the Upgrade page. */
+export const RENAMES: readonly Rename[] = inPageOrder(ORDER_0_7, [
   ...CONFIG_RENAMES,
   ...DATA_RENAMES,
   ...BILLING_RENAMES,
@@ -139,7 +159,7 @@ export const RENAMES: readonly Rename[] = [
   ...MODULE_RENAMES,
   ...ENV_RENAMES,
   ...LABEL_RENAMES,
-]
+])
 
 /**
  * A name the 0.7.0 spec adds with nothing before it, so no rename carries

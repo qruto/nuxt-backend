@@ -1,4 +1,4 @@
-import type { BillingCatalog, CatalogInterval, CatalogPlan } from '../../convex/billing/catalog'
+import type { Catalog, CatalogInterval, CatalogPlan } from '../../convex/billing/catalog'
 import { isFreePlan, providerTrialOf, packPricesByCurrency, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
 import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from './discounts'
 import { addCurrencyPrices } from './prices'
@@ -8,7 +8,7 @@ import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices,
 import type { ProviderFeature } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProductPriceWrite, ProductWrite, ProviderProduct, UsagePriceWrite } from '../../convex/billing/providers/provider'
-import { type CatalogIds, FLAG_REFUSED, isManaged, polarProvider, type SyncLogEntry } from './provider'
+import { type ProviderIds, FLAG_REFUSED, isManaged, polarProvider, type SyncLogEntry } from './provider'
 import type { PolarTarget, ProviderTarget } from './target'
 import { syncWebhookEndpoint, type ProvisionedWebhook } from './webhook'
 import { attachPlanQuotas, attachRetiredPlanQuotas, droppedQuotasKeys, ensurePlanQuotas, planQuotasFeatures, planQuotasKeys, recordQuotaKeys, refuseInvalidQuotas } from './quotas'
@@ -38,7 +38,7 @@ function isRetiredGiftProduct(metadata: Record<string, unknown>): boolean {
 }
 
 /** Every key the catalog declares itself, of every kind. */
-function catalogKeys(catalog: BillingCatalog): string[] {
+function catalogKeys(catalog: Catalog): string[] {
   return [catalog.meters, catalog.plans, catalog.packs, catalog.features, catalog.customFields].flatMap(entries => Object.keys(entries ?? {}))
 }
 
@@ -47,7 +47,7 @@ function catalogKeys(catalog: BillingCatalog): string[] {
  * theirs (the catalog's, else the organization's): only for a catalog that
  * prices more than one.
  */
-function recordFallbackCurrency(ids: CatalogIds, catalog: BillingCatalog, currency: string | undefined): void {
+function recordFallbackCurrency(ids: ProviderIds, catalog: Catalog, currency: string | undefined): void {
   if (!currency) return
   const codes = new Set([
     currency,
@@ -58,7 +58,7 @@ function recordFallbackCurrency(ids: CatalogIds, catalog: BillingCatalog, curren
 }
 
 /** Record the plan every billing entity starts on, once its monthly product exists: never a retired one. */
-function recordFreePlan(ids: CatalogIds, key: string, plan: CatalogPlan): void {
+function recordFreePlan(ids: ProviderIds, key: string, plan: CatalogPlan): void {
   if (plan.retired || !isFreePlan(plan) || !ids.plans?.[key]?.month) return
   ids.free = key
   // Welcome credits are no benefit: the runtime grants them once, as the plan first starts.
@@ -76,7 +76,7 @@ function fixedPricesOf(amounts: Array<[string | undefined, number]>, { taxBehavi
  * may set some later). The derived object would be found as that entry, or
  * that entry as it.
  */
-function refuseDerivedKeyCollisions(catalog: BillingCatalog): void {
+function refuseDerivedKeyCollisions(catalog: Catalog): void {
   const keys = new Set(catalogKeys(catalog))
   const quotas = Object.keys(catalog.plans ?? {}).map(planQuotasKey).filter(key => keys.has(key))
   if (quotas.length > 0) {
@@ -103,7 +103,7 @@ export type { ProvisionedWebhook } from './webhook'
 
 export interface BillingSyncResult {
   log: SyncLogEntry[]
-  ids: CatalogIds
+  ids: ProviderIds
   /** The endpoint at `webhookUrl`; absent without one, on a dry run, or when it was not created. */
   webhook?: ProvisionedWebhook
 }
@@ -146,12 +146,12 @@ function orphanNote(kind: 'meter' | 'product' | 'feature' | 'checkout-field', it
  * @internal
  */
 export async function syncBillingCatalog(
-  catalog: BillingCatalog,
+  catalog: Catalog,
   options: BillingSyncOptions & PolarTarget,
   provider: PolarProvider = polarProvider(options),
 ): Promise<BillingSyncResult> {
   const log: SyncLogEntry[] = []
-  const ids: CatalogIds = { products: {}, meters: {} }
+  const ids: ProviderIds = { products: {}, meters: {} }
   const { dryRun, adopt } = options
   refuseDerivedKeyCollisions(catalog)
   refuseUnpricedPlans(catalog)

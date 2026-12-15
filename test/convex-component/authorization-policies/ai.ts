@@ -6,8 +6,8 @@ export const aiPolicies: Record<string, Policy> = {
   // person is for an administrator whose role is read fresh; anyone else,
   // an administrator acting as someone included, is refused (`forbidden`).
   'ai:transform': { access: 'member', impersonation: 'refused' },
-  'backend:getCosts': { access: 'admin', impersonation: 'refused' },
-  'backend:listModerationFlags': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminCosts': { access: 'admin', impersonation: 'refused' },
+  'backend:listAdminModerationFlags': { access: 'admin', impersonation: 'refused' },
 }
 
 /** What an app gets from `ai:` beyond the scaffold (index.ts, `OPT_IN_POLICIES`). */

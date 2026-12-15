@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BILLING_CAPABILITIES, setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
-import type { BillingCatalog } from '#hub/catalog'
+import { BILLING_CAPABILITIES } from 'nuxt-backend/billing'
+import { setupBilling } from '#hub/billing'
+import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
+import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 
 // The server gates and the credit calls at their edges, against a mocked
@@ -28,7 +30,7 @@ const components = {
 } as never
 
 /** Pro, by the month and by the year, with reports and three projects, and a pack of credits. */
-const catalog: BillingCatalog = {
+const catalog: Catalog = {
   meters: { credits: {} },
   plans: { pro: { name: 'Pro', prices: { month: 1200, year: 12000 }, features: ['reports'], quotas: { projects: 3 } } },
   packs: { pack: { name: 'Pack', price: 500, credits: { meter: 'credits', units: 100 } } },

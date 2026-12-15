@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/composables/use-auth'
 import { type BackendLabels, type LabelOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { useUpgradeOffer } from '../utils/upgrade-offer'
 import { coolingDown, coolDown } from '../components/upgrade-prompt'
-import type { PricedPlan } from './use-pricing'
+import type { Plan } from './use-pricing'
 
 export interface UseUpgradePromptOptions {
   /** The feature to unlock, by its catalog key: the prompt offers the plans on sale that include it. */
@@ -21,9 +21,9 @@ export interface UseUpgradePromptOptions {
 
 export interface UseUpgradePromptReturn {
   /** The plans on sale that include the feature (or the ones named), in pricing order: empty while the pricing loads, and when none does. */
-  plans: ComputedRef<PricedPlan[]>
+  plans: ComputedRef<Plan[]>
   /** The plan the action opens: the first of `plans`. */
-  plan: ComputedRef<PricedPlan | undefined>
+  plan: ComputedRef<Plan | undefined>
   /** Where the action goes: the pricing page, on that plan (`?plan=<key>`); `''` without a pricing page. */
   href: ComputedRef<string>
   /** Whether the person may buy a plan; a member who manages no billing is asked to ask one who does. */

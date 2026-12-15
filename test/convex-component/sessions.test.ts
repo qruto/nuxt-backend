@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, queryGeneric } from 'convex/server'
-import { defineBackendTestApp } from 'nuxt-backend/test'
+import { backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupAuth } from '#hub/auth'
 import { setupEmail } from '#hub/email'
@@ -36,7 +36,7 @@ afterAll(() => {
   vi.unstubAllEnvs()
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), appModules)
+const testApp = backendTest(defineSchema({}), appModules)
 let t: ReturnType<typeof testApp>
 
 beforeEach(() => {

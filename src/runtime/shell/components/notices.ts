@@ -1,8 +1,8 @@
 import type { ReceivedGift } from '../../billing/composables/use-billing'
 import type { UseCreditsReturn } from '../../billing/composables/use-credits'
-import type { PricedPack } from '../../billing/composables/use-pricing'
+import type { Pack } from '../../billing/composables/use-pricing'
 import type { DeletionNoticeSlotContext } from '../../auth/composables/use-deletion-notice'
-import type { LiveAnnouncement } from '../../email/composables/use-announcements'
+import type { Announcement } from '../../email/composables/use-announcements'
 
 export type { DeletionNoticeSlotContext } from '../../auth/composables/use-deletion-notice'
 
@@ -55,7 +55,7 @@ export interface LowCreditsNoticeContext {
   /** Where the default action sends the customer when no pack is preselected. */
   pricingPath: string
   /** The pack the action buys: the smallest that covers the shortfall. */
-  preselected: PricedPack | undefined
+  preselected: Pack | undefined
   /** Whether a top-up checkout is in flight. */
   pending: boolean
   /** Buy the preselected pack (no-op without one). */
@@ -77,7 +77,7 @@ export interface GiftNoticeContext {
 /** What the `announcement` slot receives. */
 export interface AnnouncementNoticeContext {
   /** The live announcements the person has not dismissed, the newest first. */
-  announcements: LiveAnnouncement[]
+  announcements: Announcement[]
   /** Dismiss one by its id: it goes at once, and stays dismissed for the person. */
   dismiss: (id: string) => Promise<void>
   /** Whether a dismissal is saved. */

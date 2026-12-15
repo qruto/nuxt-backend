@@ -1,12 +1,12 @@
 import { computed, type ComputedRef } from 'vue'
 import { grantsFeature } from '../../../convex/billing/catalog.js'
-import type { EntitlementBenefit, QuotaUsage } from '../../../convex/billing/types/records.js'
+import type { EntitlementBenefit, Quota } from '../../../convex/billing/types/records.js'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { BillingApi } from './use-billing'
 
-export type { QuotaUsage } from '../../../convex/billing/types/records.js'
+export type { Quota } from '../../../convex/billing/types/records.js'
 
 export interface UseFeaturesOptions {
   /** Override the injected `api.backend` (or the `getFeatures` ref). */
@@ -24,7 +24,7 @@ export interface UseFeaturesReturn {
    *
    * @experimental
    */
-  quotas: ComputedRef<Record<string, QuotaUsage> | undefined>
+  quotas: ComputedRef<Record<string, Quota> | undefined>
   /** `true` until features have loaded (`false` once the read failed). */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
@@ -47,7 +47,7 @@ export interface UseFeaturesReturn {
    *
    * @experimental
    */
-  quota: (quota: string) => QuotaUsage | undefined
+  quota: (quota: string) => Quota | undefined
   /**
    * How many more of `quota` fit: `Infinity` when the plan allows any
    * number, and `0` while loading, when the features could not be read, or
@@ -90,7 +90,7 @@ export function useFeatures(options: UseFeaturesOptions = {}): UseFeaturesReturn
   // A signed-out caller reads `null`: no plan, so every quota allows none.
   const quotas = computed(() => read.data.value === undefined ? undefined : read.data.value?.quotas ?? {})
 
-  const quota = (key: string): QuotaUsage | undefined => {
+  const quota = (key: string): Quota | undefined => {
     const known = quotas.value
     if (known === undefined) return undefined
     // Its own entry only: a key like `constructor` names no quota, and allows none.

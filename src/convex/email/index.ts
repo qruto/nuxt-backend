@@ -14,7 +14,6 @@ import { deliveryIdOf, SIGNATURE_HEADER_NAMES } from '../core/webhook-signatures
 import { handleWebhookDelivery, parseSecretList, parseWebhookJson, type WebhookLogRefs, type WebhookVerdict } from '../core/webhook-guard.js'
 import {
   createEmailRenderer,
-  escapeHtml,
   html,
   recipientOf,
   trustedHtml,
@@ -24,7 +23,7 @@ import {
   type EmailMessages,
   type EmailPreview,
   type EmailRenderContext,
-  type EmailTemplateData,
+  type EmailData,
   type EmailTemplateName,
   type EmailTemplateOverrides,
   type EmailTheme,
@@ -58,55 +57,28 @@ import { type BackendPaths, resolveBackendPaths } from '../core/paths.js'
 
 export type {
   EmailBlock,
-  DeletionCanceledEmailData,
-  DeletionScheduledEmailData,
   EmailBrand,
-  EmailChangedEmailData,
-  EmailColors,
-  EmailFonts,
   EmailLocalePaths,
   EmailMessage,
   EmailMessages,
   EmailPreview,
   EmailRenderContext,
-  EmailScheme,
-  EmailTemplateData,
+  EmailData,
   EmailTemplateName,
   EmailTemplateOverrides,
   EmailTemplates,
   EmailTheme,
-  GiftEmailData,
-  GiftPassEndingEmailData,
-  RenewalReminderEmailData,
-  WithdrawalReceiptEmailData,
-  InviteEmailData,
-  OtpEmailData,
-  OtpPurpose,
-  ResolvedEmailTheme,
-  PasskeyRecoveredEmailData,
-  NewDeviceEmailData,
   RequestOrigin,
-  TopicConfirmationEmailData,
   TrustedHtml,
-  WaitlistAdmittedEmailData,
-  WaitlistConfirmationEmailData,
-  WaitlistFriendJoinedEmailData,
-  WelcomeEmailData,
-  NoticeReceivedEmailData,
-  NoticeDecidedEmailData,
-  ContentRestrictedEmailData,
-  AppealDecidedEmailData,
-  NotificationEmailData,
 } from './templates.js'
-export type { AppLabels, AppNotificationLabels, LabelParams, Translate } from '../labels/index.js'
-export type { ClockTime, EmailCaps, EmailTopic, EmailTopics, TopicSource, TopicState } from './preferences/rules.js'
-export type { EmailLinkView, EmailPreferencesApi, EmailTopicPreference } from './preferences/index.js'
-export type { EmailContactProperty, EmailSyncAction, EmailSyncLogEntry, EmailSyncReport } from './sync.js'
-export type { EmailAutomations, EmailLifecycle, EmailRunCtx, LifecycleFlow, LifecycleFlowOptions, LifecycleKind } from './lifecycle/index.js'
-export type { Suppression, SuppressionOrigin, SuppressionsApi, SuppressionsPage } from './suppressions.js'
-export type { AnnouncementAudience, AnnouncementBroadcastState, AnnouncementRow, AnnouncementsApi, AnnouncementsConsole, LiveAnnouncement, PublishAnnouncementInput } from './announcements/index.js'
-export type { ContactOptions, InboundMessage, InboundOptions, InboundRateLimiter, InboundSyncReport, InboxConsole, InboxRow } from './inbound/index.js'
-export type { InboundAuthentication } from './inbound/rules.js'
+export type { AppLabels, Translate } from '../labels/index.js'
+export type { EmailCaps, EmailTopic, EmailTopics } from './preferences/rules.js'
+export type { EmailLink, EmailPreferencesApi, EmailTopicPreference } from './preferences/index.js'
+export type { EmailContactProperty } from './sync.js'
+export type { EmailAutomations, EmailLifecycle } from './lifecycle/index.js'
+export type { Suppression, SuppressionsApi, SuppressionPage } from './suppressions.js'
+export type { AnnouncementsApi, AdminAnnouncements, Announcement } from './announcements/index.js'
+export type { ContactOptions, InboundMessage, InboundOptions, InboundRateLimiter, AdminInbox } from './inbound/index.js'
 
 /**
  * The component handle the email domain reads from your generated `components`
@@ -246,7 +218,7 @@ type SendCtx = RunMutationCtx & Partial<RunQueryCtx>
  * (segments/contacts/broadcasts) generates. Broadcast sends surface as
  * `email.*` events carrying a `broadcast_id`.
  */
-export const ALL_EMAIL_EVENTS = [
+export const EMAIL_EVENTS = [
   'email.sent',
   'email.delivered',
   'email.delivery_delayed',
@@ -273,7 +245,7 @@ export const ALL_EMAIL_EVENTS = [
   'topic.deleted',
 ] as const
 
-export type EmailWebhookEventType = (typeof ALL_EMAIL_EVENTS)[number]
+export type EmailWebhookEventType = (typeof EMAIL_EVENTS)[number]
 
 /** `email.*` payload data (documented fields + open for provider additions). */
 export interface EmailEventData {
@@ -359,7 +331,7 @@ type EventDataFor<T extends EmailWebhookEventType>
               : DomainEventData
 
 /** A verified provider webhook event, as delivered to the typed handlers. */
-export interface EmailWebhookEvent<T extends EmailWebhookEventType = EmailWebhookEventType> {
+export interface EmailEvent<T extends EmailWebhookEventType = EmailWebhookEventType> {
   type: T
   created_at?: string
   data: EventDataFor<T>
@@ -370,7 +342,7 @@ export interface EmailWebhookEvent<T extends EmailWebhookEventType = EmailWebhoo
  * the complete catalog, uniform with `defineBackend({ billing: { events } })`.
  */
 export type EmailWebhookEventHandlers = {
-  [K in EmailWebhookEventType]?: (ctx: AnyActionCtx, event: EmailWebhookEvent<K>) => Promise<void>
+  [K in EmailWebhookEventType]?: (ctx: AnyActionCtx, event: EmailEvent<K>) => Promise<void>
 }
 
 /**
@@ -659,7 +631,7 @@ export interface Email {
      */
     submitContactMessage: ReturnType<typeof actionGeneric>
     /** The admin console's Inbox tab: the contact messages and the inbound mail, newest first. Refused (`forbidden`) to anyone who is not an administrator now, in person. */
-    getInboxConsole: ReturnType<typeof queryGeneric>
+    getAdminInbox: ReturnType<typeof queryGeneric>
     /** An administrator's reply to a thread of the support inbox, from the Inbox tab; it goes out from the support address and stays on the thread. In person, with a recent sign-in. */
     replyToInbox: ReturnType<typeof actionGeneric>
     /**
@@ -719,7 +691,7 @@ export interface Email {
    * `locale` (the default locale without one). Resolves once an async
    * override has rendered.
    */
-  render: <Name extends EmailTemplateName>(name: Name, data: EmailTemplateData<Name>, options?: { locale?: string }) => Promise<EmailMessage>
+  render: <Name extends EmailTemplateName>(name: Name, data: EmailData<Name>, options?: { locale?: string }) => Promise<EmailMessage>
   /**
    * Every email the package sends, rendered with sample data in `locale`:
    * one entry per template, and per purpose of the `otp` template, as the
@@ -770,7 +742,7 @@ export interface Email {
     // A mutation's or an action's ctx; its `runQuery` reads the recipient's language.
     ctx: RunMutationCtx & Partial<RunQueryCtx>,
     name: Name,
-    data: EmailTemplateData<Name>,
+    data: EmailData<Name>,
     options?: {
       /** The language to write in, over the recipient's own. */
       locale?: string | null
@@ -1123,11 +1095,11 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
       // propagates to a 500, and the provider redelivers against the
       // idempotent built-ins.
       run: async ({ type, payload }) => {
-        if (type === undefined || !(ALL_EMAIL_EVENTS as readonly string[]).includes(type)) return 'unknown_type'
+        if (type === undefined || !(EMAIL_EVENTS as readonly string[]).includes(type)) return 'unknown_type'
         // A bounce is recorded for its account, the preferences follow the provider's, and mail sent to the app is routed, checked and stored, before any handler of the app's sees the event.
         await builtIns(ctx, type, payload)
         const handler = events?.[type as EmailWebhookEventType]
-        if (handler) await (handler as (ctx: AnyActionCtx, event: EmailWebhookEvent) => Promise<void>)(ctx, payload as EmailWebhookEvent)
+        if (handler) await (handler as (ctx: AnyActionCtx, event: EmailEvent) => Promise<void>)(ctx, payload as EmailEvent)
         return 'ok'
       },
     })
@@ -1286,5 +1258,5 @@ function readProcessEnv(name: string): string | undefined {
   return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name]
 }
 
-export { escapeHtml, forceColorScheme, html, trustedHtml }
-export { describeOrigin, linkBlocks, plainName } from './helpers.js'
+export { forceColorScheme, html, trustedHtml }
+export { describeOrigin, linkBlocks } from './helpers.js'

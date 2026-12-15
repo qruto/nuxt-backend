@@ -1,4 +1,4 @@
-import type { EmailMessage, EmailRenderContext, PasskeyRecoveredEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { describeOrigin, linkBlocks } from '../helpers.js'
 
 /**
@@ -6,7 +6,7 @@ import { describeOrigin, linkBlocks } from '../helpers.js'
  * signed in, from where, and the link to the security page that signs
  * every other device out.
  */
-export function passkeyRecovered({ email, requestedFrom, url }: PasskeyRecoveredEmailData, context: EmailRenderContext): EmailMessage {
+export function passkeyRecovered({ email, requestedFrom, url }: EmailData<'passkeyRecovered'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const origin = requestedFrom ? ` ${describeOrigin(requestedFrom, context)}` : ''
   const intro = `${t('email.passkeyRecovered.intro')}${origin} ${t('email.passkeyRecovered.warning')}`

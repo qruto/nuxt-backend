@@ -1,10 +1,10 @@
 import type { Infer } from 'convex/values'
 import { describe, expectTypeOf, test } from 'vitest'
-import type { AdminBilling, CancelFlowState } from '../../src/convex/billing/types/lifecycle'
-import type { Billing, BillingCapabilities, CreditBalance, OpenCheckout, PlanChange, PlanPass, Pricing, QuotaUsage, Subscription } from 'nuxt-backend/billing'
+import type { AdminBilling, CancelFlow } from '../../src/convex/billing/types/lifecycle'
+import type { Billing, BillingCapabilities, CreditBalance, OpenCheckout, PlanChange, PlanPass, Pricing, Quota, Subscription } from 'nuxt-backend/billing'
 import type { BillingOrder, RefundRecord, UsageEvent } from '../../src/convex/billing/types/options'
 import type { AdminRevenue } from '../../src/convex/billing/types/revenue'
-import type { ReferralCodeView, ReferralConsole, ReferralPreview, ReferralsView } from '../../src/convex/billing/referrals/index'
+import type { ReferralCode, AdminReferrals, ReferralPreview, ReferralsView } from '#hub/referrals'
 import type * as validators from '../../src/convex/billing/validators'
 
 // Billing's return validators against the types its functions are written
@@ -27,19 +27,19 @@ describe('billing\'s return validators', () => {
 
   test('read what the pricing, the quotas and the console\'s types say', () => {
     expectTypeOf<Of<'vPricing'>>().toEqualTypeOf<Pricing>()
-    expectTypeOf<Of<'vQuotaUsage'>>().toEqualTypeOf<QuotaUsage>()
+    expectTypeOf<Of<'vQuotaUsage'>>().toEqualTypeOf<Quota>()
     expectTypeOf<Of<'vAdminBilling'>>().toEqualTypeOf<AdminBilling>()
     expectTypeOf<Of<'vAdminRevenue'>>().toEqualTypeOf<AdminRevenue>()
     expectTypeOf<Of<'vRefundRecord'>>().toEqualTypeOf<RefundRecord>()
     expectTypeOf<Of<'vBillingOrder'>>().toEqualTypeOf<BillingOrder>()
     expectTypeOf<Of<'vUsageEvent'>>().toEqualTypeOf<UsageEvent>()
-    expectTypeOf<{ offers: boolean, reasons: Array<Of<'vCancellationReason'>> }>().toEqualTypeOf<CancelFlowState>()
+    expectTypeOf<{ offers: boolean, reasons: Array<Of<'vCancellationReason'>> }>().toEqualTypeOf<CancelFlow>()
   })
 
   test('read what the referral views\' types say', () => {
-    expectTypeOf<Of<'vReferralCodeView'>>().toEqualTypeOf<ReferralCodeView>()
+    expectTypeOf<Of<'vReferralCodeView'>>().toEqualTypeOf<ReferralCode>()
     expectTypeOf<Of<'vReferralsView'>>().toEqualTypeOf<ReferralsView>()
     expectTypeOf<Of<'vReferralPreview'>>().toEqualTypeOf<ReferralPreview>()
-    expectTypeOf<Of<'vReferralConsole'>>().toEqualTypeOf<ReferralConsole>()
+    expectTypeOf<Of<'vReferralConsole'>>().toEqualTypeOf<AdminReferrals>()
   })
 })

@@ -37,7 +37,7 @@ export interface PresenceRoomCheck {
 }
 
 /** Options for {@link setupPresence}. */
-export interface SetupPresenceOptions {
+export interface PresenceOptions {
   /**
    * Whether a signed-in account may join a room, with the mutation's `ctx` to read your tables by. Unset, every signed-in
    * account may join any room; refuse one by returning `false`, and the
@@ -135,7 +135,7 @@ const MEMBER_CHECK_MAX = 1_000
  * export const { list, heartbeat, disconnect } = setupPresence(components)
  * ```
  */
-export function setupPresence(components: PresenceComponents, options: SetupPresenceOptions = {}): PresenceSetup {
+export function setupPresence(components: PresenceComponents, options: PresenceOptions = {}): PresenceSetup {
   const presence = presenceClient(components.presence)
   const limit = options.limit ?? 50
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('[nuxt-backend] setupPresence({ limit }): a whole number from 1 to 200.')

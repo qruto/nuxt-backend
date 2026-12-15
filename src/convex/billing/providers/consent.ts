@@ -41,7 +41,7 @@ export const CONSENT_METADATA_KEYS = {
 } as const
 
 /** What the buyer agreed to, as a checkout records it. */
-export interface DigitalContentConsent {
+export interface DigitalConsent {
   /** When they ticked it, in Unix milliseconds. */
   at: number
   version: string
@@ -53,10 +53,8 @@ export interface DigitalContentConsent {
  * The proof for a checkout of digital content, from what the page sent: it
  * refuses unless `accepted` is the literal `true` (a pre-ticked box or a
  * missing field is no consent), and hashes the text the page showed.
- *
- * @experimental
  */
-export async function recordDigitalContentConsent(input: { accepted: unknown, text?: string, version?: string, now?: number }): Promise<DigitalContentConsent> {
+export async function recordDigitalContentConsent(input: { accepted: unknown, text?: string, version?: string, now?: number }): Promise<DigitalConsent> {
   if (input.accepted !== true) {
     throw new Error('[nuxt-backend] This purchase starts delivery at once: the buyer must tick the consent to immediate access and the loss of the withdrawal right first.')
   }
@@ -69,10 +67,8 @@ export async function recordDigitalContentConsent(input: { accepted: unknown, te
 
 /**
  * The proof as checkout metadata.
- *
- * @experimental
  */
-export function consentMetadata(consent: DigitalContentConsent): Record<string, string> {
+export function consentMetadata(consent: DigitalConsent): Record<string, string> {
   return {
     [CONSENT_METADATA_KEYS.at]: new Date(consent.at).toISOString(),
     [CONSENT_METADATA_KEYS.version]: consent.version,
@@ -82,10 +78,8 @@ export function consentMetadata(consent: DigitalContentConsent): Record<string, 
 
 /**
  * The proof an order's metadata carries back in a webhook, or `null` when the checkout had none.
- *
- * @experimental
  */
-export function consentFromMetadata(metadata: Readonly<Record<string, string>>): DigitalContentConsent | null {
+export function consentFromMetadata(metadata: Readonly<Record<string, string>>): DigitalConsent | null {
   const at = Date.parse(metadata[CONSENT_METADATA_KEYS.at] ?? '')
   const version = metadata[CONSENT_METADATA_KEYS.version]
   const textHash = metadata[CONSENT_METADATA_KEYS.text]

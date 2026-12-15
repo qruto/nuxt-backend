@@ -4,7 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, isRef, nextTick } from 'vue'
 import { clearNuxtData } from '#app'
 import type { FlagValues } from 'nuxt-backend/flags'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { useFlag } from '../../src/runtime/flags/composables/use-flags'
 import MaintenanceBanner from '../../src/runtime/shell/components/NoticeMaintenance.vue'
 import { registerComponents } from '../helpers/register-components'
@@ -16,7 +16,7 @@ await registerComponents('NoticeMaintenance')
 // both read the scaffolded `getFlags`, and follow it live as an
 // administrator changes a flag.
 
-let backend: BackendMock
+let backend: MockBackend
 
 const values = (flags: Record<string, boolean>, maintenance: FlagValues['maintenance'] = null): FlagValues => ({
   flags: { pause_signups: false, pause_checkout: false, pause_ai: false, maintenance: maintenance !== null, ...flags },
@@ -34,7 +34,7 @@ const Page = defineComponent({
 
 beforeEach(() => {
   clearNuxtData()
-  backend = createBackendMock({ user: {}, queries: { 'backend:getFlags': values({ newEditor: true, labs: false }) } })
+  backend = mockBackend({ user: {}, queries: { 'backend:getFlags': values({ newEditor: true, labs: false }) } })
 })
 
 describe('useFlag, on the backend mock', () => {

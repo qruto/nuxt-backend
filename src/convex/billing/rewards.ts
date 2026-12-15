@@ -12,9 +12,9 @@ import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 
 // What the referral program asks of billing: the rewards it grants and
 // the facts it checks, all against the provider through the billing
-// instance, so the program holds no provider client of its own. `setupBilling`
+// instance, so the program holds no provider client of its own. Billing
 // registers this kit for its instance (`BILLING_REWARDS`), and
-// `setupReferrals({ billing })` finds it there.
+// the referral program finds it there.
 
 /** A person who is paid out: the account, and the address its billing customer carries. */
 export interface RewardRecipient {
@@ -23,10 +23,10 @@ export interface RewardRecipient {
   email: string
 }
 
-/** What `setupReferrals` asks of the billing instance it was given. */
+/** What the referral program asks of the billing instance it was given. */
 export interface BillingRewards {
   billTo: 'workspace' | 'user'
-  /** Whether `setupBilling` was given its own `resolveEntity`, which hides a person's own billing entity: a referrer's reward has nowhere to land. */
+  /** Whether the app set its own `billing.resolveEntity`, which hides a person's own billing entity: a referrer's reward has nowhere to land. */
   customEntity: boolean
   /** A catalog discount by its key. */
   discount: (key: string) => KeyedDiscount | undefined
@@ -54,7 +54,7 @@ export interface BillingRewards {
 export const BILLING_REWARDS = new WeakMap<object, BillingRewards>()
 
 /**
- * The kit of one `setupBilling` call.
+ * The kit of one billing instance.
  */
 export function createRewards(
   context: BillingContext,

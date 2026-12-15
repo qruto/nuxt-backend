@@ -5,7 +5,7 @@ import { componentsGeneric, createFunctionHandle, defineSchema, type FunctionRef
 import { v } from 'convex/values'
 import { generateText, streamText } from 'ai'
 import { MockEmbeddingModelV4, MockLanguageModelV4 } from 'ai/test'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { IMPERSONATED_BY_CLAIM } from '#hub/constants'
 import { backendError, getBackendError } from '#hub/errors'
@@ -144,7 +144,7 @@ const failingDelete = internalMutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './chat.js': () => Promise.resolve(helper),
   './guide.js': () => Promise.resolve(guide),

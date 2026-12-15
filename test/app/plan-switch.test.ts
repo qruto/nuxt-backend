@@ -4,10 +4,10 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
-import type { PricedPlan, Pricing, Subscription } from '#hub/billing-records'
+import type { Plan, Pricing, Subscription } from '#hub/billing-records'
 import type { CatalogInterval } from '#hub/catalog'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { usePlanSwitch, type PlanSwitch, type PlanSwitchOptions } from '../../src/runtime/billing/utils/plan-switch'
 import { usePricing, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 
@@ -31,7 +31,7 @@ const PERIOD_END = '2099-03-15T00:00:00.000Z'
 const DAY = 24 * 60 * 60 * 1000
 
 const price = (productId: string, amount: number, interval: 'month' | 'year', currency = 'usd') => ({ productId, amount, currency, monthly: interval === 'year' ? amount / 12 : amount })
-const plan = (key: string, name: string, prices: PricedPlan['prices'], fields: Partial<PricedPlan> = {}): PricedPlan => ({ key, name, description: null, retired: false, prices, features: [], featureKeys: [], ...fields })
+const plan = (key: string, name: string, prices: Plan['prices'], fields: Partial<Plan> = {}): Plan => ({ key, name, description: null, retired: false, prices, features: [], featureKeys: [], ...fields })
 const PRICING: Pricing = {
   plans: [
     plan('free', 'Free', { month: price('prod_free', 0, 'month') }, { free: true }),
@@ -61,7 +61,7 @@ function itemOf(productId: string): { plan: string, interval: CatalogInterval } 
 }
 
 /** A billing manager on `productId` (a pass's on its plan), its period ending on PERIOD_END, the pricing answered by currency. */
-function subscribedTo(productId: string, fields: Partial<Subscription> = {}): BackendMock {
+function subscribedTo(productId: string, fields: Partial<Subscription> = {}): MockBackend {
   const item = itemOf(productId)
   const subscription = subscriptionRead(item?.plan ?? fields.pass?.plan ?? productId, {
     id: fields.pass ? 'pass:gift_1' : 'sub_1',
@@ -69,7 +69,7 @@ function subscribedTo(productId: string, fields: Partial<Subscription> = {}): Ba
     currentPeriodEnd: Date.parse(PERIOD_END),
     ...fields,
   })
-  return createBackendMock({
+  return mockBackend({
     user: {},
     queries: {
       'backend:getBilling': billingRead({ subscription }),

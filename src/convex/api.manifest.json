@@ -316,17 +316,6 @@
       }
     },
     {
-      "name": "deliverNotification",
-      "domain": "notifications",
-      "kind": "action",
-      "visibility": "internal",
-      "args": "10896ca8082f2381",
-      "returns": "bcde375ebd4cbacf",
-      "policy": {
-        "access": "internal"
-      }
-    },
-    {
       "name": "dismissActivation",
       "domain": "events",
       "kind": "mutation",
@@ -386,15 +375,17 @@
       }
     },
     {
-      "name": "eraseAccountData",
-      "domain": "account",
-      "kind": "action",
-      "visibility": "internal",
-      "args": "784f8d8f2bea9710",
-      "returns": "bcde375ebd4cbacf",
+      "name": "ensureReferralCode",
+      "domain": "referrals",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "6830e7b3108a7fc3",
       "policy": {
-        "access": "internal"
-      }
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "referrals"
     },
     {
       "name": "exportAccountData",
@@ -430,17 +421,6 @@
       "returns": "00404e686415370f",
       "policy": {
         "access": "user"
-      }
-    },
-    {
-      "name": "getAccessConsole",
-      "domain": "access",
-      "kind": "query",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": "71c9916d7cc98bbe",
-      "policy": {
-        "access": "admin"
       }
     },
     {
@@ -490,6 +470,28 @@
       }
     },
     {
+      "name": "getAdminAccess",
+      "domain": "access",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "71c9916d7cc98bbe",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminAnnouncements",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "c6eae9dafbb53626",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
       "name": "getAdminBilling",
       "domain": "billing",
       "kind": "query",
@@ -500,6 +502,40 @@
         "access": "admin"
       },
       "needs": "billing"
+    },
+    {
+      "name": "getAdminCosts",
+      "domain": "ai",
+      "kind": "query",
+      "visibility": "public",
+      "args": "e78aa252a693279c",
+      "returns": "2865978f41c2b9e0",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "ai"
+    },
+    {
+      "name": "getAdminFunnel",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "a7998442b9f0787d",
+      "returns": "463c8b5630b55973",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminInbox",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "d6d83cfbe340180d",
+      "policy": {
+        "access": "admin"
+      }
     },
     {
       "name": "getAdminReferrals",
@@ -514,6 +550,18 @@
       "needs": "referrals"
     },
     {
+      "name": "getAdminReports",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "84968352a8050e7a",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "admin.reports"
+    },
+    {
       "name": "getAdminRevenue",
       "domain": "billing",
       "kind": "action",
@@ -526,23 +574,45 @@
       "needs": "billing"
     },
     {
-      "name": "getAnnouncements",
-      "domain": "email",
+      "name": "getAdminUser",
+      "domain": "admin",
       "kind": "query",
       "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": "41db266c5e6ea425",
+      "args": "3b83ee450a3cde21",
+      "returns": "864c7e5fcbd24321",
       "policy": {
-        "access": "public"
+        "access": "admin"
       }
     },
     {
-      "name": "getAnnouncementsConsole",
-      "domain": "email",
+      "name": "getAdminWaitlist",
+      "domain": "waitlist",
       "kind": "query",
       "visibility": "public",
+      "args": "6c72de9205a1c222",
+      "returns": "ade5c2bb24032c67",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminWaitlistCaps",
+      "domain": "waitlist",
+      "kind": "action",
+      "visibility": "public",
       "args": "5151b7eb8536aa97",
-      "returns": "c6eae9dafbb53626",
+      "returns": "8f6f419644212d85",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "getAdminWorkspace",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "654ee45f2e2e313e",
+      "returns": "f4431e31be2ab13f",
       "policy": {
         "access": "admin"
       }
@@ -619,18 +689,6 @@
         "access": "user",
         "sensitive": true
       }
-    },
-    {
-      "name": "getCosts",
-      "domain": "ai",
-      "kind": "query",
-      "visibility": "public",
-      "args": "e78aa252a693279c",
-      "returns": "2865978f41c2b9e0",
-      "policy": {
-        "access": "admin"
-      },
-      "needs": "ai"
     },
     {
       "name": "getCredits",
@@ -715,28 +773,6 @@
       }
     },
     {
-      "name": "getFunnel",
-      "domain": "admin",
-      "kind": "query",
-      "visibility": "public",
-      "args": "a7998442b9f0787d",
-      "returns": "463c8b5630b55973",
-      "policy": {
-        "access": "admin"
-      }
-    },
-    {
-      "name": "getInboxConsole",
-      "domain": "email",
-      "kind": "query",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": "d6d83cfbe340180d",
-      "policy": {
-        "access": "admin"
-      }
-    },
-    {
       "name": "getInvoiceUrl",
       "domain": "billing",
       "kind": "action",
@@ -808,19 +844,6 @@
       }
     },
     {
-      "name": "getReferralCode",
-      "domain": "referrals",
-      "kind": "mutation",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": "6830e7b3108a7fc3",
-      "policy": {
-        "access": "user",
-        "sensitive": true
-      },
-      "needs": "referrals"
-    },
-    {
       "name": "getReferralPreview",
       "domain": "referrals",
       "kind": "query",
@@ -843,18 +866,6 @@
         "access": "user"
       },
       "needs": "referrals"
-    },
-    {
-      "name": "getReports",
-      "domain": "admin",
-      "kind": "query",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": "84968352a8050e7a",
-      "policy": {
-        "access": "admin"
-      },
-      "needs": "admin.reports"
     },
     {
       "name": "getSandboxInbox",
@@ -890,17 +901,6 @@
       }
     },
     {
-      "name": "getSuppressions",
-      "domain": "email",
-      "kind": "query",
-      "visibility": "public",
-      "args": "aba4a69d6728db62",
-      "returns": "9d2909e930955668",
-      "policy": {
-        "access": "admin"
-      }
-    },
-    {
       "name": "getUnreadCount",
       "domain": "notifications",
       "kind": "query",
@@ -910,39 +910,6 @@
       "policy": {
         "access": "user",
         "sensitive": true
-      }
-    },
-    {
-      "name": "getUser",
-      "domain": "admin",
-      "kind": "query",
-      "visibility": "public",
-      "args": "3b83ee450a3cde21",
-      "returns": "864c7e5fcbd24321",
-      "policy": {
-        "access": "admin"
-      }
-    },
-    {
-      "name": "getWaitlistCaps",
-      "domain": "waitlist",
-      "kind": "action",
-      "visibility": "public",
-      "args": "5151b7eb8536aa97",
-      "returns": "8f6f419644212d85",
-      "policy": {
-        "access": "admin"
-      }
-    },
-    {
-      "name": "getWaitlistConsole",
-      "domain": "waitlist",
-      "kind": "query",
-      "visibility": "public",
-      "args": "6c72de9205a1c222",
-      "returns": "ade5c2bb24032c67",
-      "policy": {
-        "access": "admin"
       }
     },
     {
@@ -957,14 +924,14 @@
       }
     },
     {
-      "name": "getWebhookDeliveries",
-      "domain": "webhooks",
+      "name": "getWaitlistStatus",
+      "domain": "waitlist",
       "kind": "query",
       "visibility": "public",
-      "args": "f14bd0a6d604268b",
-      "returns": "d53367bf03ae272f",
+      "args": "220a4e46249e56ca",
+      "returns": "a6e7c39666ad0fd0",
       "policy": {
-        "access": "admin"
+        "access": "public"
       }
     },
     {
@@ -980,17 +947,6 @@
         "sensitive": true
       },
       "needs": "billing"
-    },
-    {
-      "name": "getWorkspace",
-      "domain": "admin",
-      "kind": "query",
-      "visibility": "public",
-      "args": "654ee45f2e2e313e",
-      "returns": "f4431e31be2ab13f",
-      "policy": {
-        "access": "admin"
-      }
     },
     {
       "name": "grantConsent",
@@ -1050,7 +1006,7 @@
       }
     },
     {
-      "name": "listAllActivity",
+      "name": "listAdminActivity",
       "domain": "events",
       "kind": "query",
       "visibility": "public",
@@ -1061,7 +1017,7 @@
       }
     },
     {
-      "name": "listFlags",
+      "name": "listAdminFlags",
       "domain": "flags",
       "kind": "query",
       "visibility": "public",
@@ -1069,6 +1025,73 @@
       "returns": "0ec4518581568656",
       "policy": {
         "access": "admin"
+      }
+    },
+    {
+      "name": "listAdminModerationFlags",
+      "domain": "ai",
+      "kind": "query",
+      "visibility": "public",
+      "args": "e5b5488147c5a859",
+      "returns": "a73389b6dfebbf4b",
+      "policy": {
+        "access": "admin"
+      },
+      "needs": "ai"
+    },
+    {
+      "name": "listAdminSuppressions",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "aba4a69d6728db62",
+      "returns": "9d2909e930955668",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAdminUsers",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "75f7fd920a06c8b0",
+      "returns": "4a9277a294c8e3fc",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAdminWebhooks",
+      "domain": "webhooks",
+      "kind": "query",
+      "visibility": "public",
+      "args": "f14bd0a6d604268b",
+      "returns": "d53367bf03ae272f",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAdminWorkspaces",
+      "domain": "admin",
+      "kind": "query",
+      "visibility": "public",
+      "args": "75f7fd920a06c8b0",
+      "returns": "e41909b41cd99024",
+      "policy": {
+        "access": "admin"
+      }
+    },
+    {
+      "name": "listAnnouncements",
+      "domain": "email",
+      "kind": "query",
+      "visibility": "public",
+      "args": "5151b7eb8536aa97",
+      "returns": "41db266c5e6ea425",
+      "policy": {
+        "access": "public"
       }
     },
     {
@@ -1082,18 +1105,6 @@
         "access": "user"
       },
       "needs": "billing"
-    },
-    {
-      "name": "listModerationFlags",
-      "domain": "ai",
-      "kind": "query",
-      "visibility": "public",
-      "args": "e5b5488147c5a859",
-      "returns": "a73389b6dfebbf4b",
-      "policy": {
-        "access": "admin"
-      },
-      "needs": "ai"
     },
     {
       "name": "listNotifications",
@@ -1156,17 +1167,6 @@
       "needs": "billing"
     },
     {
-      "name": "listUsers",
-      "domain": "admin",
-      "kind": "query",
-      "visibility": "public",
-      "args": "75f7fd920a06c8b0",
-      "returns": "4a9277a294c8e3fc",
-      "policy": {
-        "access": "admin"
-      }
-    },
-    {
       "name": "listWorkspaceActivity",
       "domain": "events",
       "kind": "query",
@@ -1179,17 +1179,6 @@
           "owner",
           "admin"
         ]
-      }
-    },
-    {
-      "name": "listWorkspaces",
-      "domain": "admin",
-      "kind": "query",
-      "visibility": "public",
-      "args": "75f7fd920a06c8b0",
-      "returns": "e41909b41cd99024",
-      "policy": {
-        "access": "admin"
       }
     },
     {
@@ -1315,7 +1304,7 @@
       "needs": "billing"
     },
     {
-      "name": "replayWebhookDelivery",
+      "name": "replayWebhook",
       "domain": "webhooks",
       "kind": "action",
       "visibility": "public",
@@ -1462,6 +1451,28 @@
         "access": "internal"
       },
       "needs": "billing"
+    },
+    {
+      "name": "runDelivery",
+      "domain": "notifications",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "10896ca8082f2381",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
+    },
+    {
+      "name": "runErasure",
+      "domain": "account",
+      "kind": "action",
+      "visibility": "internal",
+      "args": "784f8d8f2bea9710",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "internal"
+      }
     },
     {
       "name": "runGiftSweep",
@@ -1723,17 +1734,6 @@
       "returns": "bcde375ebd4cbacf",
       "policy": {
         "access": "user"
-      }
-    },
-    {
-      "name": "waitlistStatus",
-      "domain": "waitlist",
-      "kind": "query",
-      "visibility": "public",
-      "args": "220a4e46249e56ca",
-      "returns": "a6e7c39666ad0fd0",
-      "policy": {
-        "access": "public"
       }
     },
     {

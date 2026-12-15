@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, internalMutationGeneric, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { convexTest } from 'convex-test'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
 import { verifyHuman } from 'nuxt-backend/server'
@@ -124,7 +124,7 @@ const claimGuest = internalMutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './jobs.js': () => Promise.resolve(jobs.api),
   './strips.js': () => Promise.resolve({ preview, render, tryOnce, claimGuest }),

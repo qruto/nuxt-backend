@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectBillingFindings, readBillingOrganizationState, syncBillingCatalog, type BillingOrganizationState } from '../../src/cli/billing'
 import { BILLING_WEBHOOK_PROVISION_EVENTS } from '#hub/catalog'
 import { POLAR_READ_EVENTS } from '../../src/convex/billing/providers/polar/read'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import { polarProvider } from '../../src/cli/billing/provider'
 import type { PolarProvider } from '../../src/convex/billing/providers/polar/index'
 import type { WebhookEndpoint } from '../../src/convex/billing/providers/provider'
@@ -15,7 +15,7 @@ const { benefitsCreate, benefitsList, checkoutLinksList, customFieldsCreate, cus
 const emptyPage = { ok: true, value: { result: { items: [], pagination: { maxPage: 1 } } } }
 const page = (items: unknown[]) => ({ ok: true, value: { result: { items, pagination: { maxPage: 1 } } } })
 
-const catalog: BillingCatalog = {
+const catalog: Catalog = {
   meters: { credits: {} },
   plans: {
     pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 500 }, features: ['priority_support'] },
@@ -106,7 +106,7 @@ describe('syncBillingCatalog', () => {
     vi.mocked(benefitsCreate).mockResolvedValue({ ok: true, value: { id: 'ben_x' } } as never)
     vi.mocked(productsCreate).mockImplementation((async (payload: { metadata: { key: string } }) => ({ ok: true, value: { id: `prod_${payload.metadata.key}` } })) as never)
     vi.mocked(productsUpdateBenefits).mockResolvedValue({ ok: true, value: {} } as never)
-    const gifted: BillingCatalog = {
+    const gifted: Catalog = {
       ...catalog,
       plans: { free: { name: 'Free', prices: { month: 0 } }, pro: { ...catalog.plans!.pro!, gift: { months: [3] }, trial: { count: 14, pass: true } } },
     }
@@ -467,7 +467,7 @@ describe('syncBillingCatalog — price currency', () => {
 })
 
 describe('syncBillingCatalog — trials, usage prices, tax behaviour, custom fields', () => {
-  const richCatalog: BillingCatalog = {
+  const richCatalog: Catalog = {
     meters: { credits: {} },
     plans: {
       pro: {
@@ -565,7 +565,7 @@ describe('syncBillingCatalog — trials, usage prices, tax behaviour, custom fie
   })
 
   it('creates a select field with its options and finds an existing one by tag next run', async () => {
-    const selectCatalog: BillingCatalog = {
+    const selectCatalog: Catalog = {
       customFields: { plan_size: { type: 'select', options: [{ value: 's', label: 'Small' }] } },
     }
     await syncBillingCatalog(selectCatalog, options)
@@ -872,14 +872,14 @@ describe('collectBillingFindings', () => {
   })
 
   it('warns about a plan product that lacks a feature, and never of credits: the credit ledger grants them', () => {
-    const yearly: BillingCatalog = { ...catalog, plans: { pro: { ...catalog.plans!.pro!, prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: { month: 500, year: 6000 } } } } }
+    const yearly: Catalog = { ...catalog, plans: { pro: { ...catalog.plans!.pro!, prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: { month: 500, year: 6000 } } } } }
     const lacking = collectBillingFindings(yearly, {
       ...healthyState,
       productByKey: { ...healthyState.productByKey, 'pro': { benefits: 0, benefitKeys: [] }, 'pro:year': { benefits: 1, benefitKeys: ['priority_support'] } },
     }, { tokenPresent: true }).find(entry => entry.id === 'billing-plan-features')
     expect(lacking).toMatchObject({ status: 'warn', message: 'product pro lacks priority_support: its subscribers are granted none of it.' })
     // A catalog whose plans grant credits and no feature gets no finding: no product carries credits.
-    const creditsOnly: BillingCatalog = { meters: { credits: {} }, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 500 } } } }
+    const creditsOnly: Catalog = { meters: { credits: {} }, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 500 } } } }
     expect(collectBillingFindings(creditsOnly, { ...healthyState, productByKey: { pro: { benefits: 0, benefitKeys: [] } } }, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-features')).toBe(false)
     // Welcome credits are no benefit, and a catalog with no grant and no feature gets no finding.
     expect(collectBillingFindings({ meters: { credits: { property: 'amount' } }, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 5, once: true } } } }, healthyState, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-features')).toBe(false)
@@ -906,7 +906,7 @@ describe('collectBillingFindings', () => {
   })
 
   it('warns when several plans meet an organization that allows stacked subscriptions', () => {
-    const twoPlans: BillingCatalog = {
+    const twoPlans: Catalog = {
       plans: {
         pro: { name: 'Pro', prices: { month: 2900 } },
         ultra: { name: 'Ultra', prices: { month: 4900 } },
@@ -919,7 +919,7 @@ describe('collectBillingFindings', () => {
   })
 
   it('warns when plan changes are deferred to the next period but the catalog sells upgrades', () => {
-    const twoPlans: BillingCatalog = {
+    const twoPlans: Catalog = {
       plans: {
         pro: { name: 'Pro', prices: { month: 2900 } },
         ultra: { name: 'Ultra', prices: { month: 4900 } },
@@ -937,7 +937,7 @@ describe('collectBillingFindings', () => {
   })
 
   it('warns when a plan offers a trial the organization does not protect', () => {
-    const trialCatalog: BillingCatalog = {
+    const trialCatalog: Catalog = {
       plans: { pro: { name: 'Pro', prices: { month: 2900 }, trial: { interval: 'day', count: 14 } } },
     }
 
@@ -957,7 +957,7 @@ describe('collectBillingFindings', () => {
   })
 
   it('warns when the portal cannot change plan although the catalog sells several, and reports the pause toggle', () => {
-    const twoPlans: BillingCatalog = {
+    const twoPlans: Catalog = {
       plans: {
         pro: { name: 'Pro', prices: { month: 2900 } },
         ultra: { name: 'Ultra', prices: { month: 4900 } },
@@ -986,7 +986,7 @@ describe('BILLING_WEBHOOK_PROVISION_EVENTS', () => {
 })
 
 describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
-  const yearly: BillingCatalog = {
+  const yearly: Catalog = {
     meters: { credits: {} },
     plans: {
       pro: { name: 'Pro', prices: { month: 2900, year: 29000 }, credits: { meter: 'credits', units: 500 }, trial: { interval: 'day', count: 14 } },
@@ -1130,7 +1130,7 @@ describe('syncBillingCatalog — yearly prices, retired plans, drift', () => {
 
   it('refuses a plan priced at no interval before the provider hears of anything', async () => {
     await expect(syncBillingCatalog({ plans: { pro: { name: 'Pro', prices: {} } } }, options)).rejects.toThrow('plans.pro has no price')
-    await expect(syncBillingCatalog({ plans: { pro: { name: 'Pro' } } } as unknown as BillingCatalog, options)).rejects.toThrow('plans.pro has no price')
+    await expect(syncBillingCatalog({ plans: { pro: { name: 'Pro' } } } as unknown as Catalog, options)).rejects.toThrow('plans.pro has no price')
     expect(metersList).not.toHaveBeenCalled()
   })
 })

@@ -14,7 +14,7 @@ import { createPasses } from './passes.js'
 import type { BillingFreePlan } from './free-plan.js'
 import type { PurchaseRules } from './purchase.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
-import type { GiftRecord } from './types/records.js'
+import type { Gift } from './types/records.js'
 import type { BillingAccessRule } from './types/setup.js'
 import { backendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
@@ -36,7 +36,7 @@ import { pauseCheck, refusePaused } from '../flags/pauses.js'
 
 export { giftSenderName } from './gift-rules.js'
 
-/** How many gifts one purchaser may buy in a window, unless `setupBilling({ giftLimit })` says otherwise. */
+/** How many gifts one purchaser may buy in a window, unless `defineBackend({ billing: { giftLimit } })` says otherwise. */
 const GIFT_LIMIT = { max: 10, days: 30 } as const
 /** How long a purchaser's open gift checkout counts against their cap: past it, the checkout has expired at the provider. */
 const OPEN_CHECKOUT_MS = 60 * 60 * 1000
@@ -373,7 +373,7 @@ export function createGifts(
    * Whether the recipient may see and claim a gift: its notice went out, or
    * it was paid before gifts had delivery dates (no date, no stamp).
    */
-  const delivered = (gift: Pick<GiftRecord, 'deliveredAt' | 'deliverAt'>): boolean => gift.deliveredAt !== undefined || gift.deliverAt === undefined
+  const delivered = (gift: Pick<Gift, 'deliveredAt' | 'deliverAt'>): boolean => gift.deliveredAt !== undefined || gift.deliverAt === undefined
 
   /**
    * Tell the recipient: the first notice once per gift, then a reminder or a
@@ -393,7 +393,7 @@ export function createGifts(
    * email names the sender and the gift and links to the app with no token;
    * the message stays in the app. Returns whether an email went out.
    */
-  const notifyRecipient = async (ctx: RunWriteCtx, gift: GiftRecord, kind: 'first' | 'reminder' | 'again' = 'first'): Promise<boolean> => {
+  const notifyRecipient = async (ctx: RunWriteCtx, gift: Gift, kind: 'first' | 'reminder' | 'again' = 'first'): Promise<boolean> => {
     if (kind === 'first' && gift.notifiedAt !== undefined) return false
     const unsendable = undeliverableReason(gift.recipientEmail)
     if (unsendable) {
@@ -446,7 +446,7 @@ export function createGifts(
    * (its scheduled function and the sweep deliver it on its date). A gift whose email can't go out is still delivered:
    * the recipient finds it in the app.
    */
-  const deliver = async (ctx: RunWriteCtx, gift: GiftRecord): Promise<void> => {
+  const deliver = async (ctx: RunWriteCtx, gift: Gift): Promise<void> => {
     if (gift.status !== 'paid') return
     if (gift.deliverAt !== undefined && gift.deliverAt > Date.now() + CLOCK_SKEW_MS) {
       if (delivered(gift)) return
@@ -460,7 +460,7 @@ export function createGifts(
   }
 
   /** The one reminder of a gift still unclaimed a week after it was delivered. */
-  const remind = async (ctx: RunWriteCtx, gift: GiftRecord): Promise<void> => {
+  const remind = async (ctx: RunWriteCtx, gift: Gift): Promise<void> => {
     if (gift.status !== 'paid' || !delivered(gift) || gift.remindedAt !== undefined) return
     await notifyRecipient(ctx, gift, 'reminder')
     // Spent even when the email could not go out: one reminder, not one per sweep.
@@ -472,7 +472,7 @@ export function createGifts(
    * is refunded in full instead of delivered: the purchaser's cap and the
    * address's daily cap hold at payment, not only at checkout.
    */
-  const overCap = async (ctx: RunWriteCtx, gift: GiftRecord, order: GiftPaidOrder): Promise<boolean> => {
+  const overCap = async (ctx: RunWriteCtx, gift: Gift, order: GiftPaidOrder): Promise<boolean> => {
     const { count } = await giftsBought(ctx, gift.purchaserUserId, { settledOnly: true, excludeGiftId: gift.id })
     const purchaserFull = count >= limit.max
     if (!purchaserFull && await giftsSentTo(ctx, gift.recipientEmail, { settledOnly: true, excludeGiftId: gift.id }) < ADDRESS_LIMIT) return false
@@ -493,7 +493,7 @@ export function createGifts(
   }
 
   /** A claim happened: the recipient's entity records it, and the purchaser's entity learns its gift was received. */
-  const recordClaimed = async (ctx: RunWriteCtx, gift: GiftRecord, entityId: string, userId: string | undefined): Promise<void> => {
+  const recordClaimed = async (ctx: RunWriteCtx, gift: Gift, entityId: string, userId: string | undefined): Promise<void> => {
     await recordGift(ctx, entityId, { type: 'gift.claimed', actor: userId ? { userId } : null, targetId: gift.id })
     if (gift.purchaserEntityId && gift.purchaserEntityId !== entityId) await recordGift(ctx, gift.purchaserEntityId, { type: 'gift.claimed', actor: null, targetId: gift.id })
   }

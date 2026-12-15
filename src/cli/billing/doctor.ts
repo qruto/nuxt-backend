@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { type BillingCatalog, type CatalogPlan, freePlanOf, packPricesByCurrency, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { type Catalog, type CatalogPlan, freePlanOf, packPricesByCurrency, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { finding, type PreflightFinding } from '../../diagnostics/findings'
 import { resolveFunctionsDir } from '../../functions-dir'
 import { scopedForeverDiscounts } from './discounts'
@@ -11,18 +11,18 @@ import { missingOrganizationCurrency, organizationCurrencyProblem } from './plan
 import { PROVIDER_EMAILS, type ProviderEmail, type ProviderFeatureKind } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProviderProduct } from '../../convex/billing/providers/provider'
-import { type CatalogIds, polarProvider } from './provider'
+import { type ProviderIds, polarProvider } from './provider'
 import type { PolarTarget } from './target'
 import { emailWords } from './settings'
 
 // --- doctor: catalog ↔ provider cross-checks ---
 
 /** Load the app's `billing.catalog.ts` via native TS import. */
-export async function loadCatalog(rootDir: string): Promise<{ catalog: BillingCatalog, path: string } | null> {
+export async function loadCatalog(rootDir: string): Promise<{ catalog: Catalog, path: string } | null> {
   const functionsDir = resolveFunctionsDir(rootDir)
   const path = join(rootDir, functionsDir, 'billing.catalog.ts')
   if (!existsSync(path)) return null
-  const module = await import(pathToFileURL(path).href) as { default?: BillingCatalog }
+  const module = await import(pathToFileURL(path).href) as { default?: Catalog }
   return { catalog: module.default ?? {}, path }
 }
 
@@ -225,7 +225,7 @@ function checkoutLinksFinding(state: BillingOrganizationState): PreflightFinding
 }
 
 /** What stacked subscriptions risk, beside the free plan when the catalog has one. */
-function stackedSubscriptionsMessage(catalog: BillingCatalog, offered: number): string {
+function stackedSubscriptionsMessage(catalog: Catalog, offered: number): string {
   const free = freePlanOf(catalog)
   return free
     ? `The organization lets a customer hold several subscriptions at once beside the free plan (${free[0]}) — every billing entity holds it, so a checkout outside the package, which does not upgrade it in place, leaves the customer on two plans, and useBilling() reports only the first.`
@@ -233,7 +233,7 @@ function stackedSubscriptionsMessage(catalog: BillingCatalog, offered: number): 
 }
 
 /** The way out of stacked subscriptions: beside the free plan, one paid plan already makes two, so only the setting helps. */
-function stackedSubscriptionsFix(catalog: BillingCatalog): string {
+function stackedSubscriptionsFix(catalog: Catalog): string {
   return freePlanOf(catalog)
     ? 'Turn multiple subscriptions off in the provider dashboard (or set `billing.multipleSubscriptions` in defineBackend on purpose).'
     : 'Turn multiple subscriptions off in the provider dashboard, or keep a single plan in billing.catalog.ts.'
@@ -285,7 +285,7 @@ function giftProductsFinding(plans: Array<[string, CatalogPlan, readonly number[
  * product not made yet is left to `billing sync`, which makes it with them.
  * Credits are no benefit: the credit ledger grants them.
  */
-function planFeatureProblems(catalog: BillingCatalog, state: BillingOrganizationState): string[] {
+function planFeatureProblems(catalog: Catalog, state: BillingOrganizationState): string[] {
   return Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).flatMap((interval) => {
     const productKey = planProductKey(key, interval)
     const carried = state.productByKey[productKey]?.benefitKeys
@@ -301,7 +301,7 @@ function planFeatureProblems(catalog: BillingCatalog, state: BillingOrganization
  * feature the catalog added since, or one another app's catalog left off,
  * reaches none of its subscribers until it is attached.
  */
-function planFeaturesFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+function planFeaturesFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
   const granting = Object.values(catalog.plans ?? {}).some(plan => !plan.retired && (plan.features ?? []).length > 0)
   if (!granting) return []
   const problems = planFeatureProblems(catalog, state)
@@ -320,7 +320,7 @@ function planFeaturesFinding(catalog: BillingCatalog, state: BillingOrganization
  * presentment currency: the provider makes no product without one, so
  * `billing sync` refuses the catalog before it creates anything.
  */
-function currencyFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+function currencyFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
   const organization = state.defaultCurrency
   if (!organization || (!catalog.plans && !catalog.packs)) return []
   const missing = missingOrganizationCurrency(catalog, catalog.currency?.toLowerCase() ?? organization, organization)
@@ -335,7 +335,7 @@ function currencyFinding(catalog: BillingCatalog, state: BillingOrganizationStat
 }
 
 /** What each plan and pack product the catalog sells is priced, as `billing sync` makes it, by product key. */
-function catalogTerms(catalog: BillingCatalog, currency: string | undefined): Array<{ key: string, amounts: Array<[string | undefined, number]> }> {
+function catalogTerms(catalog: Catalog, currency: string | undefined): Array<{ key: string, amounts: Array<[string | undefined, number]> }> {
   const plans = Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).map((interval) => {
     const amounts = planPricesByCurrency(plan, currency).flatMap(([code, byInterval]) => {
       const amount = byInterval[interval]
@@ -366,7 +366,7 @@ function termsDrift(terms: ReturnType<typeof catalogTerms>[number], live: Billin
  * drift: customers pay what the provider has, while the pricing page reads
  * the catalog. A product not made yet is left to `billing sync`.
  */
-function catalogDriftFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+function catalogDriftFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
   const made = catalogTerms(catalog, catalog.currency?.toLowerCase() ?? state.defaultCurrency).flatMap((entry) => {
     const live = state.productByKey[entry.key]
     return live ? [{ entry, live }] : []
@@ -402,7 +402,7 @@ function creditFeaturesFinding(state: BillingOrganizationState): PreflightFindin
 }
 
 /** The gift products finding, for a catalog that offers a plan as a gift or runs a reverse trial. */
-function giftFindings(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+function giftFindings(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
   const giftable: Array<[string, CatalogPlan, readonly number[]]> = giftablePlans(catalog)
   const trials = Object.entries(catalog.plans ?? {}).filter(([key, plan]) => plan.trial?.pass && !plan.retired && !giftable.some(([gifted]) => gifted === key)).map(([key, plan]): [string, CatalogPlan, readonly number[]] => [key, plan, []])
   const plans = [...giftable, ...trials]
@@ -457,7 +457,7 @@ function skippedOrganizationFinding(prod: boolean): PreflightFinding {
  *
  * @internal
  */
-export function meterUsageFindings(catalog: BillingCatalog): PreflightFinding[] {
+export function meterUsageFindings(catalog: Catalog): PreflightFinding[] {
   const meters = Object.keys(catalog.meters ?? {})
   if (meters.length === 0) return []
   const plans = Object.values(catalog.plans ?? {})
@@ -477,7 +477,7 @@ export function meterUsageFindings(catalog: BillingCatalog): PreflightFinding[] 
 }
 
 export function collectBillingFindings(
-  catalog: BillingCatalog | null,
+  catalog: Catalog | null,
   state: BillingOrganizationState | null,
   { tokenPresent, deployedToken = null }: { tokenPresent: boolean, deployedToken?: { prod: boolean } | null },
 ): PreflightFinding[] {
@@ -577,7 +577,7 @@ export function collectBillingFindings(
 }
 
 /** The catalog's promotions that still run: every discount it does not retire. */
-function runningPromotions(catalog: BillingCatalog): Array<[string, NonNullable<BillingCatalog['discounts']>[string]]> {
+function runningPromotions(catalog: Catalog): Array<[string, NonNullable<Catalog['discounts']>[string]]> {
   return Object.entries(catalog.discounts ?? {}).filter(([, discount]) => !discount.retired)
 }
 
@@ -587,7 +587,7 @@ function runningPromotions(catalog: BillingCatalog): Array<[string, NonNullable<
  * a public one is redeemed by whoever finds it. No finding without a
  * promotion.
  */
-function promotionLimitsFinding(catalog: BillingCatalog): PreflightFinding[] {
+function promotionLimitsFinding(catalog: Catalog): PreflightFinding[] {
   const promotions = runningPromotions(catalog)
   if (promotions.length === 0) return []
   const open = promotions.flatMap(([key, discount]) => {
@@ -611,7 +611,7 @@ function promotionLimitsFinding(catalog: BillingCatalog): PreflightFinding[] {
  * the portal carries it onto plans it was never for. No finding without a
  * promotion.
  */
-function promotionPortalFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+function promotionPortalFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
   if (runningPromotions(catalog).length === 0) return []
   const scoped = scopedForeverDiscounts(catalog)
   if (scoped.length === 0 || !state.portal.updatePlan) {
@@ -636,7 +636,7 @@ function promotionPortalFinding(catalog: BillingCatalog, state: BillingOrganizat
  * `billing.generated.ts`. A retired plan or promotion sells nothing new,
  * so it is not asked for.
  */
-export function missingProductionIds(catalog: BillingCatalog, ids: Partial<CatalogIds> | undefined): string[] {
+export function missingProductionIds(catalog: Catalog, ids: Partial<ProviderIds> | undefined): string[] {
   const products = ids?.products ?? {}
   const plans = Object.entries(catalog.plans ?? {})
     .filter(([, plan]) => !plan.retired)
@@ -659,8 +659,8 @@ export function missingProductionIds(catalog: BillingCatalog, ids: Partial<Catal
  * sync` reports that).
  */
 export async function productionCatalogFindings(rootDir: string, environment: 'sandbox' | 'production' | 'unset' | 'unread', launched = true): Promise<PreflightFinding[]> {
-  let catalog: BillingCatalog | undefined
-  let ids: Partial<CatalogIds> | undefined
+  let catalog: Catalog | undefined
+  let ids: Partial<ProviderIds> | undefined
   try {
     catalog = (await loadCatalog(rootDir))?.catalog
     if (!catalog) return []

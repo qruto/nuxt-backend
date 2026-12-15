@@ -81,6 +81,8 @@ interface Snapshot extends Entry {
    * cycle in STABILITY.md, an addition needs docs.
    */
   exports?: string[]
+  /** The types an app can import from it, frozen the same way. */
+  types?: string[]
   /** What the module entry registers in an app. */
   registry?: Registry
 }
@@ -460,7 +462,46 @@ const NEXT_NAMES: Record<string, string[] | undefined> = Object.fromEntries(Obje
  */
 const STATIC_ONLY = ['./convex.config']
 
+/** The exported types of a module: every name it exports that is no value. */
+function typeNames(file: string): string[] {
+  const values = new Set(staticExportNames(file))
+  return [...new Set(reachableExports(file).map(candidate => candidate.name))].filter(name => !values.has(name)).sort()
+}
+
+/** The surface 0.7.0 was approved with, per import path, and where the code is not there yet. */
+interface Approved { values: string[], types: string[], summary?: string }
+const APPROVED = (JSON.parse(read('test/fixtures/upgrade/0.7.0/surface.next.json')) as { entrypoints: Record<string, Approved> }).entrypoints
+const { $comment: _, ...AHEAD } = JSON.parse(read('test/fixtures/upgrade/0.7.0/ahead.json')) as Record<string, { extra: string[], missing: string[] }>
+
+describe('the approved surface', () => {
+  const specifier = (key: string) => (key === '.' ? packageJson.name : `${packageJson.name}/${key.slice(2)}`)
+  // The functions of `nuxt-backend/api` are frozen by their own snapshot and the lock; the spec lists them as functions.
+  const entries = Object.entries(SNAPSHOTS).filter(([, entry]) => entry.kind !== 'css' && entry.entry !== './api')
+
+  it('covers every entry', () => {
+    expect(entries.map(([key]) => specifier(key)).filter(path => !APPROVED[path])).toEqual([])
+    expect(Object.keys(AHEAD).filter(path => !APPROVED[path])).toEqual([])
+  })
+
+  it.each(entries)('%s exports what was approved, but for the names ahead.json lists', (key, { exports: values = [], types = [] }) => {
+    const path = specifier(key)
+    const approved = APPROVED[path]!
+    const { extra, missing } = AHEAD[path] ?? { extra: [], missing: [] }
+    const live = [...values, ...types]
+    const promised = [...approved.values, ...approved.types]
+    // Both ways: a name in neither list fails, and so does a settled one still listed.
+    expect(live.filter(name => !promised.includes(name)).sort(), 'exported, never approved').toEqual([...extra].sort())
+    expect(promised.filter(name => !live.includes(name)).sort(), 'approved, not exported').toEqual([...missing].sort())
+    expect(values.filter(name => approved.types.includes(name)), 'a value where a type was approved').toEqual([])
+    expect(types.filter(name => approved.values.includes(name)), 'a type where a value was approved').toEqual([])
+  })
+})
+
 describe('entry export names', () => {
+  it.each(Object.entries(SNAPSHOTS).filter(([, entry]) => entry.kind !== 'css'))('%s exports the types its snapshot holds', (key, { source, types = [] }) => {
+    expect(ratchet(typeNames(join(root, source)), types, NEXT[key]?.types)).toEqual([])
+  })
+
   it('keeps one snapshot of export names per JavaScript entry', () => {
     expect(Object.keys(EXPORT_NAMES).sort()).toEqual(jsEntries.map(([key]) => key).sort())
   })
@@ -556,7 +597,7 @@ const REGISTRY: Registry = SNAPSHOTS['.']!.registry!
 const NEXT_REGISTRY: Registry | undefined = NEXT['.']?.registry
 
 /** The experimental tier, by the names STABILITY.md lists. */
-const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'defineBackendTestApp', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorageFetch', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBillingProvider', 'StubBillingProviderOptions', 'TestBillingProvider', 'TestUsageEvent', 'DrainOptions', 'ComponentTestKit', 'BackendTestAppOptions', 'BackendTestApp', 'TestFile', 'TestUploadOptions', 'StubStorageFetchOptions', 'TestTimers', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'QuotaUsage', 'PricedPlanGift', 'PricedGiftLength', 'useGiftForm', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'BILLING_CAPABILITIES', 'ProviderHttpError', 'ProviderUnsupportedError', 'billingProviderName', 'consentFromMetadata', 'consentMetadata', 'recordDigitalContentConsent']
+const EXPERIMENTAL = ['./ai', 'useRoomPresence', 'useAiStream', 'useJob', 'useAdminInbox', 'useChat', 'useWorkflowStatus', 'useSandboxInbox', 'backendTest', 'asUser', 'seedWorkspace', 'upload', 'drain', 'stubStorage', 'seedBilling', 'seedCredits', 'TEST_PNG', 'TEST_STORAGE_URL', 'TEST_UNSAFE', 'TEST_UNSAFE_CODE', 'TEST_FAINT', 'TEST_KNOWN_ABUSE', 'fileExists', 'stubBilling', 'StubBillingOptions', 'DrainOptions', 'BackendTestOptions', 'BackendTest', 'TestUploadOptions', 'StubStorageOptions', 'TestBilling', './test-utils', 'EmailPreview', 'forceColorScheme', 'CatalogQuota', 'Quota', 'useGiftForm', 'DIGITAL_CONTENT_CONSENT_TEXT', 'DIGITAL_CONTENT_CONSENT_VERSION', 'BILLING_CAPABILITIES', 'BillingHttpError', 'BillingUnsupportedError']
 
 /**
  * Experimental modules behind a stable import path, tagged on the module:
@@ -574,12 +615,12 @@ const EXPERIMENTAL_MODULES: Record<string, string> = {
  * (`Interface.member`), each with the name STABILITY.md lists it by.
  */
 const EXPERIMENTAL_MEMBERS: Record<string, string> = {
-  'BillingCatalog.quotas': 'BillingCatalog.quotas',
+  'Catalog.quotas': 'Catalog.quotas',
   'CatalogPlan.quotas': 'CatalogPlan.quotas',
   'CatalogPlan.gift': 'CatalogPlan.gift',
-  'BillingCatalogIds.quotas': 'BillingCatalogIds.quotas',
-  'PricedPlan.quotas': 'PricedPlan.quotas',
-  'PricedPlan.gift': 'PricedPlan.gift',
+  'CatalogIds.quotas': 'CatalogIds.quotas',
+  'Plan.quotas': 'Plan.quotas',
+  'Plan.gift': 'Plan.gift',
   'BillingDomain.getQuota': 'billing.getQuota',
   'BillingDomain.requireQuota': 'billing.requireQuota',
   'BillingDomain.releaseQuota': 'billing.releaseQuota',

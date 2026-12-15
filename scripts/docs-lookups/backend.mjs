@@ -13,8 +13,8 @@ import { DEFAULT_AUTH_ROUTE, DEFAULT_HEALTH_PATH, HEALTH_ROUTE, LOCAL_LOG_ROUTE,
 import { PUSH_WORKER_URL } from '../../src/convex/email/notifications/web-push.ts'
 import { MANIFEST_ROUTE } from '../../src/installable.ts'
 import { BILLING_WEBHOOK_PROVISION_EVENTS } from '../../src/convex/billing/catalog.ts'
-import { ALL_BILLING_EVENTS } from '../../src/convex/billing/events.ts'
-import { ALL_EMAIL_EVENTS } from '../../src/convex/email/index.ts'
+import { BILLING_EVENTS } from '../../src/convex/billing/events.ts'
+import { EMAIL_EVENTS } from '../../src/convex/email/index.ts'
 import { BACKEND_EVENTS, deriveDeliveries, eventReaders } from '../../src/convex/events/catalog.ts'
 import { ACCOUNT_DATA_SOURCES, NO_PERSONAL_DATA } from '../../src/convex/auth/account/data.ts'
 import { BROWSER_STORAGE, dataMap, SUBPROCESSOR_SETUP, SUBPROCESSORS } from '../../src/convex/auth/account/legal.ts'
@@ -225,7 +225,7 @@ export const BILLING_BUILT_IN = {
 
 /** One row per Polar event: what the pipeline does with it, and whether `billing sync` subscribes the endpoint to it. */
 export function billingEventsTable() {
-  return table(['Event', 'What the pipeline does', 'Subscribed by `billing sync`'], ALL_BILLING_EVENTS.map(event => [
+  return table(['Event', 'What the pipeline does', 'Subscribed by `billing sync`'], BILLING_EVENTS.map(event => [
     code(event),
     BILLING_BUILT_IN[event] ?? '',
     BILLING_WEBHOOK_PROVISION_EVENTS.includes(event) ? 'yes' : 'no: the pipeline does not read it',
@@ -242,7 +242,7 @@ const EMAIL_BUILT_IN = {
 
 /** One row per email provider event: the `email.*` ones move a sent email's status. */
 export function emailEventsTable() {
-  return table(['Event', 'What the package does'], ALL_EMAIL_EVENTS.map(event => [
+  return table(['Event', 'What the package does'], EMAIL_EVENTS.map(event => [
     code(event),
     EMAIL_BUILT_IN[event] ?? (event.startsWith('email.') ? 'Updates the email\'s status, which `useEmailStatus` reads; then your `events` handler' : 'Logs the delivery; then your `events` handler'),
   ]))
@@ -362,9 +362,9 @@ const RETENTION = [
   ['src/convex/components/backend/maintenance.ts', 'BILLING_DELETION_RETENTION_MS', 'Billing entity deletion mark', after('the erasure that set it')],
   ['src/convex/components/backend/maintenance.ts', 'REPORT_RETENTION_MS', 'Closed report, notice, decision and appeal', after('it was closed or made, once no appeal is open')],
   ['src/convex/flags/rules.ts', 'FLAG_KEY_MAX', 'Flag key', value => `${value} characters`],
-  ['src/convex/flags/rules.ts', 'FLAG_TARGETS_MAX', 'Flag target list', value => `${value} account ids, workspace ids or plan keys per list`],
+  ['src/convex/flags/rules.ts', 'MAX_FLAG_TARGETS', 'Flag target list', value => `${value} account ids, workspace ids or plan keys per list`],
   ['src/convex/flags/rules.ts', 'FLAG_TARGET_MAX', 'Flag target', value => `${value} characters per id or plan key`],
-  ['src/convex/flags/rules.ts', 'MAINTENANCE_MESSAGE_MAX', 'Maintenance banner message', value => `${value} characters`],
+  ['src/convex/flags/rules.ts', 'MAX_MAINTENANCE_MESSAGE', 'Maintenance banner message', value => `${value} characters`],
   ['src/convex/flags/rules.ts', 'FLAG_ROWS_MAX', 'Stored flag overrides', value => `${value} flags at once; another is refused until one is removed`],
 ]
 

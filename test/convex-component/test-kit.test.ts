@@ -3,13 +3,13 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import workflow from '@convex-dev/workflow/test'
-import { asUser, defineBackendTestApp, drain, fileExists, seedBilling, seedCredits, seedWorkspace, stubBillingProvider, stubStorageFetch, TEST_PNG, TEST_STORAGE_URL, TEST_UNSAFE_CODE, upload } from 'nuxt-backend/test'
+import { asUser, backendTest, drain, fileExists, seedBilling, seedCredits, seedWorkspace, stubBilling, stubStorage, TEST_PNG, TEST_STORAGE_URL, TEST_UNSAFE_CODE, upload } from 'nuxt-backend/test'
 import { setupAi } from '#hub/ai'
 import { setupStorage } from '#hub/storage'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupEmail } from '#hub/email'
 import { createAuthorization } from '../../src/convex/core/authorization'
-import { setupBilling } from 'nuxt-backend/billing'
+import { setupBilling } from '#hub/billing'
 
 // nuxt-backend/test as an app uses it: the app's functions over every
 // component the scaffold mounts, callers who carry the claims a real
@@ -56,7 +56,7 @@ const classify = actionGeneric({
   args: { text: v.optional(v.string()), images: v.optional(v.array(v.string())) },
   handler: async (ctx, input) => (await ai.moderate(ctx, input)).codes,
 })
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './whoami.js': () => Promise.resolve({ whoami, membership, billingEntity, env, feature }),
   './files.js': () => Promise.resolve({ claim, fileUrl, download }),
@@ -83,7 +83,7 @@ async function rows(t: ReturnType<typeof testApp>, model: string) {
   return result.page
 }
 
-describe('defineBackendTestApp', () => {
+describe('backendTest', () => {
   test('mounts the components the scaffold mounts, under their names', async () => {
     const t = testApp()
     // A call into a component that is not registered throws.
@@ -127,14 +127,14 @@ describe('defineBackendTestApp', () => {
   })
 
   test('refuses a mount that is no test helper', () => {
-    expect(() => defineBackendTestApp(defineSchema({}), {}, { mounts: { generation: {} as never } })).toThrow(/mounts\.generation/)
+    expect(() => backendTest(defineSchema({}), {}, { mounts: { generation: {} as never } })).toThrow(/mounts\.generation/)
   })
 })
 
-describe('upload, drain and stubStorageFetch', () => {
+describe('upload, drain and stubStorage', () => {
   test('an upload is claimed, checked in the background, and served with its bytes', async () => {
     vi.useFakeTimers()
-    const restore = stubStorageFetch()
+    const restore = stubStorage()
     try {
       const t = testApp()
       const ada = await asUser(t)
@@ -170,20 +170,20 @@ describe('upload, drain and stubStorageFetch', () => {
     expect(new Uint8Array(stored)).toEqual(TEST_PNG)
   })
 
-  test('stubStorageFetch refuses any other request, unless network answers it, and puts fetch back', async () => {
+  test('stubStorage refuses any other request, unless network answers it, and puts fetch back', async () => {
     const original = globalThis.fetch
-    const restore = stubStorageFetch()
+    const restore = stubStorage()
     await expect(fetch('https://example.com/')).rejects.toThrow(/No network under test: GET https:\/\/example\.com\//)
     expect((await fetch('https://some-deployment.convex.cloud/api/storage/unknown')).status).toBe(404)
     restore()
     expect(globalThis.fetch).toBe(original)
-    const answering = stubStorageFetch({ network: () => new Response('hi') })
+    const answering = stubStorage({ network: () => new Response('hi') })
     expect(await (await fetch('https://example.com/')).text()).toBe('hi')
     answering()
   })
 
-  test('stubStorageFetch serves the latest instance\'s files only: a new instance forgets the earlier ones', async () => {
-    const restore = stubStorageFetch()
+  test('stubStorage serves the latest instance\'s files only: a new instance forgets the earlier ones', async () => {
+    const restore = stubStorage()
     try {
       const urlOf = async (bytes: string) => TEST_STORAGE_URL + encodeURIComponent(btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(bytes))))))
       await testApp().upload('first instance')
@@ -227,11 +227,11 @@ describe('upload, drain and stubStorageFetch', () => {
   })
 })
 
-describe('stubBillingProvider', () => {
+describe('stubBilling', () => {
   const ingest = (events: Array<Record<string, unknown>>) => fetch('https://sandbox-api.polar.sh/v1/events/ingest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events }) })
 
   test('takes each usage event once by its key, and tells charges from refunds and reports', async () => {
-    const provider = stubBillingProvider()
+    const provider = stubBilling()
     try {
       const charge = { name: 'credits', external_customer_id: 'ws-1', external_id: 'job-1', metadata: { job: 'comics:print', amount: 3 } }
       expect(await (await ingest([charge])).json()).toEqual({ inserted: 1, duplicates: 0 })
@@ -247,7 +247,7 @@ describe('stubBillingProvider', () => {
   })
 
   test('refuses the next charges with a 503 when asked, keeping none of them, then takes them again', async () => {
-    const provider = stubBillingProvider()
+    const provider = stubBilling()
     try {
       const charge = { name: 'credits', external_customer_id: 'ws-1', external_id: 'job-2', metadata: { amount: 2 } }
       provider.refuse('charges', 1)
@@ -268,8 +268,8 @@ describe('stubBillingProvider', () => {
 
   test('a refund the package\'s billing makes is the ledger\'s, never the provider\'s; every other request passes on, and fetch is put back', async () => {
     const original = globalThis.fetch
-    const restoreStorage = stubStorageFetch({ network: () => new Response('elsewhere') })
-    const provider = stubBillingProvider()
+    const restoreStorage = stubStorage({ network: () => new Response('elsewhere') })
+    const provider = stubBilling()
     const getByUser = components.backend.billing.getByUser as unknown as FunctionReference<'query', 'internal', { userId: string }, { meters: Array<{ meterId: string, balance: number }> } | null>
     try {
       const t = testApp()

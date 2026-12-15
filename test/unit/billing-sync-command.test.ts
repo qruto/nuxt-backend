@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { billingSync, runBillingSync, type BillingSyncDeps } from '../../src/cli/billing'
 import type { SyncDeployment } from '../../src/cli/billing/deployment'
-import type { BackendEnvironment } from '../../src/convex/core/environment'
+import type { Stage } from '../../src/convex/core/environment'
 import type { BillingSyncOptions, BillingSyncResult } from '#hub/billing-sync'
 import { syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
 import { polarProvider } from '../../src/cli/billing/provider'
@@ -69,7 +69,7 @@ function providerSync(endpoint: 'create' | 'exists' = 'create') {
 }
 
 /** What the deployment the Convex CLI will write holds as its BACKEND_ENVIRONMENT: nothing, unless a test says. */
-let deployedEnvironment: BackendEnvironment | null = null
+let deployedEnvironment: Stage | null = null
 
 function deps(overrides: Partial<BillingSyncDeps> & { deployment?: Partial<SyncDeployment> } = {}) {
   const { deployment, ...rest } = overrides

@@ -1,7 +1,7 @@
 import { computed, type ComputedRef } from 'vue'
 import { useRoute } from '#imports'
 import { DISCOUNT_CODE } from '../../../convex/billing/catalog.js'
-import type { CampaignAttribution, CheckoutOptions } from './use-billing'
+import type { Campaign, CheckoutOptions } from './use-billing'
 
 /** The UTM parameters a campaign link carries, by the attribution field each fills. */
 const UTM_FIELDS = ['source', 'medium', 'campaign', 'term', 'content'] as const
@@ -16,7 +16,7 @@ export interface UseCampaignReturn {
    */
   discountCode: ComputedRef<string | undefined>
   /** The address's `utm_*` parameters, trimmed, or `undefined` without any. */
-  attribution: ComputedRef<CampaignAttribution | undefined>
+  attribution: ComputedRef<Campaign | undefined>
   /** Both, as checkout options: spread them into `checkout` or `topUp`. */
   checkoutOptions: ComputedRef<Pick<CheckoutOptions, 'discountCode' | 'utm'>>
 }
@@ -33,12 +33,12 @@ function single(value: unknown): string | undefined {
  *
  * @internal
  */
-export function attributionOf(query: Record<string, unknown>): CampaignAttribution | undefined {
+export function attributionOf(query: Record<string, unknown>): Campaign | undefined {
   const entries = UTM_FIELDS.flatMap((field) => {
     const value = single(query[`utm_${field}`])
     return value ? [[field, value] as const] : []
   })
-  return entries.length > 0 ? Object.fromEntries(entries) as CampaignAttribution : undefined
+  return entries.length > 0 ? Object.fromEntries(entries) as Campaign : undefined
 }
 
 /**

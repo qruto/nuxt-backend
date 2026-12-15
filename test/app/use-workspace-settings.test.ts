@@ -6,7 +6,7 @@ import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { Subscription } from '#hub/billing-records'
 import { billingRead, packRead, planRead, pricingRead, subscriptionRead } from '../helpers/billing-reads'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { useWorkspaceSettings, type UseWorkspaceSettingsOptions, type UseWorkspaceSettingsReturn } from '../../src/runtime/auth/composables/use-workspace-settings'
 
 // Where the provider's page opens: nowhere, here.
@@ -28,8 +28,8 @@ const PRICING = pricingRead(
   [packRead('small', 'prod_small', { name: 'Small' })],
 )
 
-function holding(subscription: Subscription | null): BackendMock {
-  return createBackendMock({
+function holding(subscription: Subscription | null): MockBackend {
+  return mockBackend({
     user: {},
     queries: {
       'backend:getPricing': PRICING,

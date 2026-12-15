@@ -1,7 +1,7 @@
 // The referral program's vocabulary and arithmetic: the codes people share,
 // the rewards a program names, the hold a reward waits out and the caps it
 // keeps. Pure (no Convex, no Better Auth), so the `backend` component's
-// rows, the app's `setupReferrals`, the waitlist's boost and the Vue side
+// rows, the `referrals` key of `defineBackend`, the waitlist's boost and the Vue side
 // read the same names. The share codes are program-wide: a waitlist entry's
 // code and an account's code are one kind, and an entry's code is handed to
 // the account it becomes.
@@ -42,7 +42,7 @@ export interface ReferralCaps {
   perMonth?: number
 }
 
-/** A program's terms as `setupReferrals` checks them: the rewards, the hold in milliseconds and the caps (`null` for none). */
+/** A program's terms as `defineBackend` checks them: the rewards, the hold in milliseconds and the caps (`null` for none). */
 export interface ReferralTerms {
   rewards: ReferralRewards
   holdMs: number
@@ -60,7 +60,7 @@ function checkedReferred(raw: Record<string, unknown>): ReferredReward {
   const keys = Object.keys(raw)
   if (keys.length === 1 && isKey(raw.discount)) return { discount: raw.discount }
   if (keys.length === 1 && isPositiveInteger(raw.trialDays, REFERRAL_TRIAL_DAYS_MAX)) return { trialDays: raw.trialDays }
-  throw new TypeError(`[nuxt-backend] setupReferrals: ${REFERRED_SHAPE}`)
+  throw new TypeError(`[nuxt-backend] referrals: ${REFERRED_SHAPE}`)
 }
 
 /** What the referrer gets, checked. */
@@ -69,13 +69,13 @@ function checkedReferrer(raw: Record<string, unknown>): ReferrerReward {
   if (keys.length === 1 && isKey(raw.pack)) return { pack: raw.pack }
   const planned = keys.every(key => key === 'months' || key === 'plan') && (raw.plan === undefined || isKey(raw.plan))
   if (planned && isPositiveInteger(raw.months, REFERRAL_MONTHS_MAX)) return { months: raw.months, ...(raw.plan === undefined ? {} : { plan: raw.plan as string }) }
-  throw new TypeError(`[nuxt-backend] setupReferrals: ${REFERRER_SHAPE}`)
+  throw new TypeError(`[nuxt-backend] referrals: ${REFERRER_SHAPE}`)
 }
 
 /** A cap: a whole number of rewards, or none. */
 function checkedCap(name: string, cap: number | undefined): number | null {
   if (cap === undefined) return null
-  if (!isPositiveInteger(cap, 1_000_000)) throw new TypeError(`[nuxt-backend] setupReferrals: caps.${name} is a whole number of rewards, 1 or more.`)
+  if (!isPositiveInteger(cap, 1_000_000)) throw new TypeError(`[nuxt-backend] referrals.caps.${name} is a whole number of rewards, 1 or more.`)
   return cap
 }
 
@@ -88,7 +88,7 @@ export function checkedReferralTerms(options: { rewards?: ReferralRewards, hold?
     ...(referrer === undefined ? {} : { referrer: checkedReferrer(referrer) }),
   }
   const hold = options.hold ?? DEFAULT_REFERRAL_HOLD_MS
-  if (typeof hold !== 'number' || !Number.isFinite(hold) || hold <= 0) throw new TypeError('[nuxt-backend] setupReferrals: hold is a number of milliseconds (`30 * DAY`).')
+  if (typeof hold !== 'number' || !Number.isFinite(hold) || hold <= 0) throw new TypeError('[nuxt-backend] referrals.hold is a number of milliseconds (`30 * DAY`).')
   const caps = { perReferrer: checkedCap('perReferrer', options.caps?.perReferrer), perMonth: checkedCap('perMonth', options.caps?.perMonth) }
   return { rewards, holdMs: Math.max(hold, MIN_REFERRAL_HOLD_MS), caps }
 }

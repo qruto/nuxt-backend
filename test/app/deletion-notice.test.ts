@@ -3,7 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { h } from 'vue'
 import { backendError } from '#hub/errors'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import BackendNotices from '../../src/runtime/shell/components/BackendNotices.vue'
 import KeepAccount from '../../src/runtime/auth/components/account/KeepAccount.vue'
 
@@ -12,12 +12,12 @@ import KeepAccount from '../../src/runtime/auth/components/account/KeepAccount.v
 // scheduled deletion live and keeps the account on a press; the page does
 // the same with the link's token, for someone who is not signed in.
 
-let backend: BackendMock
+let backend: MockBackend
 
 const DELETES_AT = Date.UTC(2027, 0, 31, 12)
 
 beforeEach(() => {
-  backend = createBackendMock({ user: {} })
+  backend = mockBackend({ user: {} })
   backend.state.queries['backend:getAccountDeletion'] = { requestedAt: Date.UTC(2027, 0, 1), deletesAt: DELETES_AT }
   backend.stub('backend:cancelAccountDeletion', () => {
     backend.state.queries['backend:getAccountDeletion'] = null

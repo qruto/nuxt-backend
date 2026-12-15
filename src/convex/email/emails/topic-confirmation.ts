@@ -1,8 +1,8 @@
-import type { EmailMessage, EmailRenderContext, TopicConfirmationEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { linkBlocks } from '../helpers.js'
 
 /** The `topicConfirmation` email: the double opt-in's one button, which joins the topic the person asked for. */
-export function topicConfirmation({ email, topic, confirmUrl }: TopicConfirmationEmailData, context: EmailRenderContext): EmailMessage {
+export function topicConfirmation({ email, topic, confirmUrl }: EmailData<'topicConfirmation'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const intro = t('email.topicConfirmation.intro', { topic })
   const note = t('email.topicConfirmation.note')

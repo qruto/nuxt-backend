@@ -156,8 +156,8 @@ describe('eject', () => {
     expect((await eject(root, 'email:notification')).written).toEqual(['backend/emails/notification.ts', 'backend/backend.ts'])
     const copy = read('backend/emails/notification.ts')
     expect(copy.split('\n')[0]).toBe(`// nuxt-backend eject: email:notification@${version}`)
-    expect(copy).toContain('import type { EmailMessage, EmailRenderContext, NotificationEmailData } from \'nuxt-backend/email\'')
-    expect(copy).toContain('export function notification({ email, words, link }: NotificationEmailData, context: EmailRenderContext): EmailMessage {')
+    expect(copy).toContain('import type { EmailData, EmailMessage, EmailRenderContext } from \'nuxt-backend/email\'')
+    expect(copy).toContain('export function notification({ email, words, link }: EmailData<\'notification\'>, context: EmailRenderContext): EmailMessage {')
     expect(read('backend/backend.ts')).toContain('email: { templates: { notification, invite } }')
   })
 

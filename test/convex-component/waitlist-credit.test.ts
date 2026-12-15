@@ -2,13 +2,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
 import { setupEmail } from '#hub/email'
 import { setupAccess } from '#hub/access'
-import { setupWaitlist, type WaitlistConsole, type WaitlistStatusView } from '../../src/convex/access/waitlist/index'
+import { setupWaitlist, type AdminWaitlist, type WaitlistStatusView } from '../../src/convex/access/waitlist/index'
 import type { WaitlistRecord } from '../../src/convex/access/tickets'
 
 // A waitlist on a rule of its own: a week up the line for every friend, no
@@ -35,7 +35,7 @@ const checkCode = mutationGeneric({
   handler: async (ctx, input) => access.gate.waitlist!(ctx, input),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './access.js': () => Promise.resolve({ ...access.api }),
   './audit.js': () => Promise.resolve(audit.api),
@@ -44,8 +44,8 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const joinWaitlist = makeFunctionReference<'action', { email: string, ref?: string }, { join: string }>('waitlist:joinWaitlist')
-const waitlistStatus = makeFunctionReference<'query', { token: string }, WaitlistStatusView | null>('waitlist:waitlistStatus')
-const getWaitlistConsole = makeFunctionReference<'query', Record<string, never>, WaitlistConsole | null>('waitlist:getWaitlistConsole')
+const getWaitlistStatus = makeFunctionReference<'query', { token: string }, WaitlistStatusView | null>('waitlist:getWaitlistStatus')
+const getAdminWaitlist = makeFunctionReference<'query', Record<string, never>, AdminWaitlist | null>('waitlist:getAdminWaitlist')
 const planWaitlistWave = makeFunctionReference<'mutation', { size: number | null, opensAt?: number | null }, null>('waitlist:planWaitlistWave')
 const checkCodeRef = makeFunctionReference<'mutation', { email: string, join?: string }, WaitlistRecord>('waitlist:checkCode')
 
@@ -73,7 +73,7 @@ async function join(address: string, ref?: string) {
   return entry
 }
 
-const statusOf = async (entry: { token: string }) => (await t.query(waitlistStatus, { token: entry.token }))!
+const statusOf = async (entry: { token: string }) => (await t.query(getWaitlistStatus, { token: entry.token }))!
 
 describe('the rule', () => {
   test('is the access\'s, checked when the access is set up, and the waitlist reads the same one', () => {
@@ -114,7 +114,7 @@ describe('the credit', () => {
     expect(view).toMatchObject({ friends: 12, credit: 12 * WEEK, joinedAt })
     // Twelve weeks of credit put the late joiner ahead of a person three weeks earlier.
     const admin = await asUser(t, { role: 'admin' })
-    const line = (await admin.query(getWaitlistConsole, {}))!.entries.map(entry => entry.email)
+    const line = (await admin.query(getAdminWaitlist, {}))!.entries.map(entry => entry.email)
     expect(line.indexOf('late@panels.example')).toBeLessThan(line.indexOf('early@panels.example'))
     expect(early.id).toBeTruthy()
   })
@@ -146,7 +146,7 @@ describe('the planned wave', () => {
     const admin = await asUser(t, { role: 'admin' })
     const opensAt = Date.UTC(2026, 11, 15)
     await admin.mutation(planWaitlistWave, { size: 2, opensAt })
-    expect((await admin.query(getWaitlistConsole, {}))!.wave).toEqual({ size: 2, opensAt })
+    expect((await admin.query(getAdminWaitlist, {}))!.wave).toEqual({ size: 2, opensAt })
     expect((await statusOf(first)).wave).toEqual({ opensAt, included: true, friendsShort: 0 })
     expect((await statusOf(second)).wave).toEqual({ opensAt, included: true, friendsShort: 0 })
     // Three weeks and a bit behind the last person in it: four friends carry the third past them.
@@ -163,9 +163,9 @@ describe('the planned wave', () => {
     const admin = await asUser(t, { role: 'admin' })
     expect(getBackendError(await admin.mutation(planWaitlistWave, { size: 0 }).catch(error => error))).toMatchObject({ code: 'invalid_input', data: { field: 'size' } })
     await admin.mutation(planWaitlistWave, { size: 5 })
-    expect((await admin.query(getWaitlistConsole, {}))!.wave).toEqual({ size: 5, opensAt: null })
+    expect((await admin.query(getAdminWaitlist, {}))!.wave).toEqual({ size: 5, opensAt: null })
     await admin.mutation(planWaitlistWave, { size: null })
-    expect((await admin.query(getWaitlistConsole, {}))!.wave).toBeNull()
+    expect((await admin.query(getAdminWaitlist, {}))!.wave).toBeNull()
     const entry = await join('mo@panels.example')
     expect((await statusOf(entry)).wave).toBeNull()
   })

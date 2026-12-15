@@ -18,7 +18,7 @@ The launch phase as `getAccessPhase` answers it.
 
 #### Extended by
 
-- [`AccessConsole`](#accessconsole)
+- [`AdminAccess`](#adminaccess)
 
 #### Properties
 
@@ -29,7 +29,7 @@ The launch phase as `getAccessPhase` answers it.
 
 ***
 
-### AccessConsole
+### AdminAccess
 
 Everything the Access tab shows.
 
@@ -43,9 +43,9 @@ Everything the Access tab shows.
 | ------ | ------ | ------ | ------ |
 | <a id="phase-1"></a> `phase` | [`AccessPhase`](#accessphase) | The phase the app is in now. | [`AccessPhaseState`](#accessphasestate).[`phase`](#phase) |
 | <a id="phases-1"></a> `phases` | [`AccessPhase`](#accessphase)[] | The phases the app goes through, in order (`access.phases`). | [`AccessPhaseState`](#accessphasestate).[`phases`](#phases) |
-| <a id="invites"></a> `invites` | [`AccessInvite`](/docs/reference/api/access#accessinvite)[] | The newest codes and links, at most 200: the administrators' and server code's, never a member's ticket. | - |
-| <a id="membertickets"></a> `memberTickets` | [`AccessMemberTicket`](/docs/reference/api/access#accessmemberticket)[] | The member tickets that end last, at most 200 (`access.memberTickets`); none without the program. | - |
-| <a id="admissions"></a> `admissions` | [`AccessAdmission`](/docs/reference/api/access#accessadmission)[] | The newest invitations by address, at most 200. | - |
+| <a id="invites"></a> `invites` | `AccessInvite`[] | The newest codes and links, at most 200: the administrators' and server code's, never a member's ticket. | - |
+| <a id="membertickets"></a> `memberTickets` | `AccessMemberTicket`[] | The member tickets that end last, at most 200 (`access.memberTickets`); none without the program. | - |
+| <a id="admissions"></a> `admissions` | `AccessAdmission`[] | The newest invitations by address, at most 200. | - |
 
 ***
 
@@ -72,7 +72,7 @@ The functions `backend/backend.ts` deploys.
 | ------ | ------ |
 | <a id="getaccessphase"></a> `getAccessPhase?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccessPhaseState`](#accessphasestate)\> |
 | <a id="checkinvite"></a> `checkInvite?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `code`: `string`; \}, \{ `status`: [`InviteStatus`](#invitestatus); \}\> |
-| <a id="getaccessconsole"></a> `getAccessConsole?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AccessConsole`](#accessconsole)\> |
+| <a id="getadminaccess"></a> `getAdminAccess?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, [`AdminAccess`](#adminaccess)\> |
 | <a id="setaccessphase"></a> `setAccessPhase?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `phase`: [`AccessPhase`](#accessphase); \}, `null`\> |
 | <a id="createinvite"></a> `createInvite?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `kind`: [`InviteKind`](#invitekind); `label`: `string`; `maxUses`: `number`; `expiresAt?`: `number`; \}, \{ `id`: `string`; `code`: `string`; \}\> |
 | <a id="revokeinvite"></a> `revokeInvite?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `id`: `string`; \}, `null`\> |
@@ -152,7 +152,7 @@ The functions `backend/backend.ts` deploys.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="console"></a> `console` | `ComputedRef`\<[`AccessConsole`](#accessconsole) \| `null` \| `undefined`\> | The Access tab's data, live: the phase, the codes and links, the member tickets, the invitations by address. `null` for a caller who is no administrator, `undefined` while it is read. |
+| <a id="console"></a> `console` | `ComputedRef`\<[`AdminAccess`](#adminaccess) \| `null` \| `undefined`\> | The Access tab's data, live: the phase, the codes and links, the member tickets, the invitations by address. `null` for a caller who is no administrator, `undefined` while it is read. |
 | <a id="isloading-1"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while it is first read. |
 | <a id="isready-1"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="ispending-1"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while a change is saved. |

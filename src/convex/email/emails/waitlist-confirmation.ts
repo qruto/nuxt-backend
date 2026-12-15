@@ -1,8 +1,8 @@
-import type { EmailMessage, EmailRenderContext, WaitlistConfirmationEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { linkBlocks } from '../helpers.js'
 
 /** The `waitlistConfirmation` email: the person's place in line, how people are admitted, and the link that shows the place again. */
-export function waitlistConfirmation({ email, statusUrl, position, total }: WaitlistConfirmationEmailData, context: EmailRenderContext): EmailMessage {
+export function waitlistConfirmation({ email, statusUrl, position, total }: EmailData<'waitlistConfirmation'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const intro = position && total
     ? t('email.waitlistConfirmation.intro', { position: position.toLocaleString(context.locale), total: total.toLocaleString(context.locale) })

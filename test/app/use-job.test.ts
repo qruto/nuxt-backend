@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useJob } from '../../src/runtime/ai/composables/use-job'
 
 // useJob over the backend mock: a queued job's place in line, a running
@@ -27,7 +27,7 @@ const job = (fields: Record<string, unknown>) => ({ id: 'job-1', kind: 'strips:r
 
 describe('useJob', () => {
   it('reads a waiting job\'s place in line, then its progress', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     let current: Record<string, unknown> = job({ status: 'queued', waitingOn: 'line', position: 3, estimatedWait: 90_000 })
     backend.stub('jobs:getJob', () => current)
     const view = inSetup(() => useJob('job-1'))
@@ -47,7 +47,7 @@ describe('useJob', () => {
   })
 
   it('reads what made a done job\'s result, and nothing before it is done', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     const provenance = { models: ['google/gemini-3.1-flash-image-preview'], finishedAt: 1_793_000_000_000, inputs: ['strip_1', 'photo_1'] }
     let current: Record<string, unknown> = job({ status: 'running', progress: { done: 1, total: 3 }, provenance })
     backend.stub('jobs:getJob', () => current)
@@ -62,7 +62,7 @@ describe('useJob', () => {
   })
 
   it('reads no position while the owner holds the job', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.stub('jobs:getJob', () => job({ status: 'queued', waitingOn: 'owner', position: null, estimatedWait: 30_000 }))
     const view = inSetup(() => useJob(() => 'job-1'))
     await flushPromises()
@@ -72,7 +72,7 @@ describe('useJob', () => {
   })
 
   it('reads a failed job\'s refusal as a catalog error with a sentence to show', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.stub('jobs:getJob', () => job({ status: 'failed', error: { code: 'unavailable', service: 'ai', reason: 'stalled' } }))
     const view = inSetup(() => useJob('job-1'))
     await flushPromises()
@@ -80,7 +80,7 @@ describe('useJob', () => {
   })
 
   it('is loading until the job is read, then ready', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.stub('jobs:getJob', () => undefined)
     const view = inSetup(() => useJob('job-1'))
     await flushPromises()
@@ -91,7 +91,7 @@ describe('useJob', () => {
   })
 
   it('says a read that failed, and waits no longer', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.fail('jobs:getJob', backendError('unavailable', { service: 'ai', reason: 'down' }))
     const view = inSetup(() => useJob('job-1'))
     await flushPromises()
@@ -101,7 +101,7 @@ describe('useJob', () => {
   })
 
   it('cancels through cancelJob, and waits while the id is empty', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.stub('jobs:getJob', () => job({ status: 'queued', waitingOn: 'line', position: 1 }))
     backend.stub('jobs:cancelJob', () => null)
     const empty = inSetup(() => useJob(() => undefined))

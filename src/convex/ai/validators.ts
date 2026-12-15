@@ -18,7 +18,7 @@ const vPersonCost = v.object({
   runs: v.number(),
 })
 
-/** What AI cost over a window (`getCosts`): the admin console's Costs tab. */
+/** What AI cost over a window (`getAdminCosts`): the admin console's Costs tab. */
 export const vAiCosts = v.object({
   since: v.number(),
   usd: v.number(),
@@ -95,7 +95,7 @@ export const vStreamBody = v.object({
 /** A catalog error's payload: `{ code, ...fields }`. */
 const vErrorPayload = v.record(v.string(), v.any())
 
-/** A job as `getJob` reads it (`JobView`). */
+/** A job as `getJob` reads it (`Job`). */
 export const vJobView = v.object({
   id: v.string(),
   kind: v.string(),
@@ -115,7 +115,7 @@ export const vJobView = v.object({
   free: v.boolean(),
 })
 
-/** A job as the admin console lists it (`AdminJobView`). */
+/** A job as the admin console lists it (`AdminJob`). */
 export const vAdminJobView = v.object({
   id: v.string(),
   kind: v.string(),

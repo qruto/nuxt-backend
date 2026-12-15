@@ -14,275 +14,18 @@ Launch phases, the waitlist, invitations and maintenance: the names of `nuxt-bac
 
 ## Interfaces
 
-### AccessCtx
-
-A context the phase is read in: any query, mutation or action.
-
-#### Extended by
-
-- [`AccessWriteCtx`](#accesswritectx)
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
-| <a id="auth"></a> `auth` | `Auth` |
-
-***
-
-### AccessWriteCtx
-
-A context that writes: a mutation or an action.
-
-#### Extends
-
-- [`AccessCtx`](#accessctx)
-
-#### Properties
-
-| Property | Type | Inherited from |
-| ------ | ------ | ------ |
-| <a id="runquery-1"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> | [`AccessCtx`](#accessctx).[`runQuery`](#runquery) |
-| <a id="auth-1"></a> `auth` | `Auth` | [`AccessCtx`](#accessctx).[`auth`](#auth) |
-| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> | - |
-
-***
-
-### AccessInvite
-
-One invite code or access link as the Access tab lists it: never the code itself.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - |
-| <a id="kind"></a> `kind` | [`InviteKind`](/docs/reference/api/use-access#invitekind) | - |
-| <a id="label"></a> `label` | `string` | - |
-| <a id="maxuses"></a> `maxUses` | `number` | - |
-| <a id="uses"></a> `uses` | `number` | - |
-| <a id="status"></a> `status` | [`InviteStatus`](/docs/reference/api/use-access#invitestatus) | - |
-| <a id="expiresat"></a> `expiresAt` | `number` \| `null` | When it stops admitting, epoch ms; `null` for a code with no expiry. |
-| <a id="createdat"></a> `createdAt` | `number` | - |
-
-***
-
-### AccessMemberTicket
-
-One member's ticket as the Access tab lists it: never its token.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` | - |
-| <a id="holder"></a> `holder` | `string` | The member's account id. |
-| <a id="email"></a> `email` | `string` \| `null` | The member's address; `null` once the account is gone. |
-| <a id="maxuses-1"></a> `maxUses` | `number` | - |
-| <a id="uses-1"></a> `uses` | `number` | - |
-| <a id="status-1"></a> `status` | [`InviteStatus`](/docs/reference/api/use-access#invitestatus) | - |
-| <a id="expiresat-1"></a> `expiresAt` | `number` | When it stops admitting, epoch ms. |
-| <a id="createdat-1"></a> `createdAt` | `number` | - |
-
-***
-
-### AccessAdmission
-
-One invitation by address as the Access tab lists it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` | - |
-| <a id="email-1"></a> `email` | `string` | - |
-| <a id="source"></a> `source` | `"waitlist"` \| `"invitation"` | `invitation` for an administrator's, `waitlist` for an admitted waitlist entry. |
-| <a id="label-1"></a> `label` | `string` \| `null` | - |
-| <a id="expiresat-2"></a> `expiresAt` | `number` | - |
-| <a id="usedat"></a> `usedAt` | `number` \| `null` | When the address signed up with it; `null` while it waits. |
-| <a id="createdat-2"></a> `createdAt` | `number` | - |
-
-***
-
-### AccessApi
-
-The public functions `backend/backend.ts` deploys.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="getaccessphase"></a> `getAccessPhase` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccessPhaseState`](/docs/reference/api/use-access#accessphasestate)\>\> | The launch phase now, for `useAccessPhase`. Anyone may read it, signed in or not. |
-| <a id="checkinvite"></a> `checkInvite` | `RegisteredMutation`\<`"public"`, \{ `code`: `string`; \}, `Promise`\<\{ `status`: [`InviteStatus`](/docs/reference/api/use-access#invitestatus); \}\>\> | How an invite code or an access link's token checks now, for `useInvite`: `valid`, `expired`, `used-up`, `revoked` or `unknown`. Uses nothing up. Anyone may call it, rate-limited (`inviteCheck` per signed-in caller, `inviteCheckGlobal` across the deployment). |
-| <a id="getaccessconsole"></a> `getAccessConsole` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccessConsole`](/docs/reference/api/use-access#accessconsole)\>\> | The Access tab: the phase, the codes and links, the member tickets, the invitations by address. Refused (`forbidden`) to anyone who is not an administrator now. |
-| <a id="setaccessphase"></a> `setAccessPhase` | `RegisteredMutation`\<`"public"`, \{ `phase`: [`AccessPhase`](/docs/reference/api/use-access#accessphase); \}, `Promise`\<`null`\>\> | Move the app to a phase it lists. An administrator's, in person, with a recent sign-in; recorded as `access.phase_changed`. |
-| <a id="createinvite"></a> `createInvite` | `RegisteredMutation`\<`"public"`, \{ `kind`: [`InviteKind`](/docs/reference/api/use-access#invitekind); `label`: `string`; `maxUses`: `number`; `expiresAt?`: `number`; \}, `Promise`\<\{ `id`: `string`; `code`: `string`; \}\>\> | Make an invite code (`kind: 'code'`) or an access link (`'link'`, which needs `expiresAt`), answering it once: the database keeps only a hash. An administrator's, in person, with a recent sign-in. |
-| <a id="revokeinvite"></a> `revokeInvite` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; \}, `Promise`\<`null`\>\> | Close a code, a link or a member's ticket at once, or delete an unused invitation by address; an id nothing has does nothing. An administrator's, in person, with a recent sign-in. |
-| <a id="admitemails"></a> `admitEmails` | `RegisteredMutation`\<`"public"`, \{ `emails`: `string`[]; `label?`: `string`; `email?`: `boolean`; \}, `Promise`\<[`AdmitResult`](/docs/reference/api/use-access#admitresult)\>\> | Invite addresses (at most 500 at a time). No email unless `email` asks for one: then each person gets a plain "You're invited" email with a one-click unsubscribe, about a hundred an hour (needs `EMAIL_API_KEY`). An administrator's, in person, with a recent sign-in. |
-| <a id="emailinvitations"></a> `emailInvitations` | `RegisteredAction`\<`"internal"`, \{ `ids`: `string`[]; \}, `Promise`\<`null`\>\> | Internal: sends the invitation emails "Email them" asked for, by the invitations' ids; scheduled by `admitEmails` under this name. |
-
-***
-
 ### MemberTicketsOptions
 
-Options for [Access.memberTickets](/docs/reference/api/server#membertickets).
+Options for `backend.access.memberTickets`.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="uses-2"></a> `uses?` | `number` | How many new addresses one member's ticket admits. Default `3`. |
+| <a id="uses"></a> `uses?` | `number` | How many new addresses one member's ticket admits. Default `3`. |
 | <a id="lifetime"></a> `lifetime?` | `number` | How long a ticket works from when the member asks for it, in milliseconds. Default 60 days, at most a year. |
 | <a id="enabled"></a> `enabled?` | (`ctx`) => `boolean` \| `Promise`\<`boolean`\> | Whether the program runs now, for a switch of the app's own (a flag, say): `false` answers `off`, issues nothing, and the links already shared admit nobody (`revoked`) until it is on again. Default: while the app is closed. **Guarantee** - Runs: in the query or mutation that reads or mints a member's ticket, and in each code check and sign-up that brings a code or link (nobody signed in), in its transaction - Delivery: once per read, per mint and per code checked; a live read runs it again whenever what it read changes - Order: a read or a mint asks it after the phase (a public app answers `open` without asking), before the member's ticket; a code check or a sign-up, before the code's row is read - When it throws: the read, the mint, the check or the sign-up fails with its error, and nothing is minted or taken - Idempotency: a read: it may run many times for one member or code, and writes nothing |
 | <a id="chain"></a> `chain?` | `boolean` | Let an account a member ticket admitted hold one of its own (default `false`). Without it, such an account reads `off`, and a ticket it held from before admits nobody: one member brings their friends, as a workspace invitation does, not a chain of strangers past the waitlist. |
-
-***
-
-### MemberTicketsApi
-
-The functions `backend/backend.ts` deploys for member tickets.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="getmemberticket"></a> `getMemberTicket` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`MemberTicket`](/docs/reference/api/use-access#memberticket) \| `null`\>\> | The signed-in member's ticket, for `useMemberTicket`: `null` for a visitor, a banned account, and an administrator acting as the member. Never mints one. |
-| <a id="issuememberticket"></a> `issueMemberTicket` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`MemberTicket`](/docs/reference/api/use-access#memberticket)\>\> | Mint the member's ticket, or answer the one they hold: the member's own, in person. |
-
-***
-
-### MemberTickets
-
-Member tickets, from [Access.memberTickets](/docs/reference/api/server#membertickets).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="uses-3"></a> `uses` | `number` | How many new addresses one ticket admits. |
-| <a id="lifetime-1"></a> `lifetime` | `number` | How long a ticket works, in milliseconds. |
-| <a id="api"></a> `api` | [`MemberTicketsApi`](#memberticketsapi) | The functions `backend/backend.ts` deploys. |
-
-***
-
-### Access
-
-The app's launch access: `backend.access`, from the `access` key of `defineBackend`.
-
-#### Extended by
-
-- [`BackendAccess`](/docs/reference/api/server#backendaccess)
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="phases"></a> `phases` | readonly [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order. |
-| <a id="phase"></a> `phase` | (`ctx`) => `Promise`\<[`AccessPhase`](/docs/reference/api/use-access#accessphase)\> | The phase the app is in now, read from the `backend` component. |
-| <a id="invites"></a> `invites` | \{ `create`: (`ctx`, `input`) => `Promise`\<`string`\>; \} | - |
-| `invites.create` | (`ctx`, `input`) => `Promise`\<`string`\> | Make an invite code from server code and answer it, once: the database keeps only a hash. `kind: 'link'` makes an access link's token instead, for `/invite#<token>`. Recorded as `access.invite_created`. |
-| <a id="admit"></a> `admit` | (`ctx`, `input`) => `Promise`\<[`AdmitResult`](/docs/reference/api/use-access#admitresult)\> | Invite addresses from server code, with no email: each signs up while the app is closed, for 30 days. Existing accounts, malformed addresses and reserved domains are skipped. Recorded as `access.admitted`. |
-| <a id="membertickets-1"></a> `memberTickets` | (`options?`) => [`MemberTickets`](#membertickets) | Member tickets: while the app is closed, every member can hold one access link that admits `uses` new addresses for `lifetime`, minted the first time they ask and read back after, to share with friends. A sign-up through one is the `member-ticket` ticket, labelled `member:<userId>`, and is checked against its member then: a banned member's link, or one while the program is off, admits nobody. Declare it once, in `backend/backend.ts`, and export the two functions of its `api` there for `useMemberTicket`. Recorded as `access.invite_created` (label `member`) on each mint. With `referrals`, each friend a ticket admits is claimed as its member's referral when their account is made. **Example** `[backend/backend.ts] export const { getMemberTicket, issueMemberTicket } = backend.access.memberTickets({ uses: 3, lifetime: 60 * DAY }).api` |
-| <a id="api-1"></a> `api` | [`AccessApi`](#accessapi) | The public functions `backend/backend.ts` deploys. |
-| <a id="gate"></a> `gate` | `AccessGate` | What the auth domain asks while a new address signs up. |
-
-***
-
-### WaitlistWaveStanding
-
-Where a waiting person stands against the next wave an administrator planned: in it or not, never its size.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="opensat"></a> `opensAt` | `number` \| `null` | When the wave opens, epoch ms; `null` when no date is set. |
-| <a id="included"></a> `included` | `boolean` | Whether the person is in it now (a later friend of someone else may still move them out). |
-| <a id="friendsshort"></a> `friendsShort` | `number` \| `null` | How many more friends would put them in it: 0 when in it, `null` when sharing is off or the friend cap leaves no room for that many. |
-
-***
-
-### WaitlistApi
-
-The public functions `backend/backend.ts` deploys.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="getwaitlistquestions"></a> `getWaitlistQuestions` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\>\> | The questions the form asks beside the address, with their choices, for `useWaitlist` and `<WaitlistForm>`. Anyone may read them. |
-| <a id="joinwaitlist"></a> `joinWaitlist` | `RegisteredAction`\<`"public"`, \{ `email`: `string`; `answers?`: `Record`\<`string`, `string`\>; `launchNews?`: `boolean`; `launchNewsText?`: `string`; `source?`: `string`; `ref?`: `string`; `locale?`: `string`; `human?`: `string` \| `null`; \}, `Promise`\<\{ `join`: `string`; \}\>\> | Begin a join: check the phase, the answers and the bot check, and keep the answers until the sign-in code proves the address. A public action (the bot check needs `fetch`). The client then asks for the code, which spends `signUpOtpGlobal`. Refused as `invalid_input` on a question's field, `forbidden` (reason `bot_check`, or `waitlist_closed` outside early access) or `rate_limited`. |
-| <a id="waitliststatus"></a> `waitlistStatus` | `RegisteredQuery`\<`"public"`, \{ `token`: `string`; \}, `Promise`\< \| [`WaitlistStatusView`](/docs/reference/api/use-waitlist#waitliststatusview) \| `null`\>\> | A person's standing, by the signed token of their status link; `null` for a token that was not signed here or an entry that is gone. |
-| <a id="leavewaitlist"></a> `leaveWaitlist` | `RegisteredMutation`\<`"public"`, \{ `token`: `string`; \}, `Promise`\<`null`\>\> | Leave the list by the signed token: the entry and the contact are removed. |
-| <a id="getwaitlistconsole"></a> `getWaitlistConsole` | `RegisteredQuery`\<`"public"`, \{ `status?`: [`WaitlistStatus`](/docs/reference/api/use-waitlist#waitliststatus); `domain?`: `string`; `source?`: `string`; `question?`: `string`; `answer?`: `string`; \}, `Promise`\<[`WaitlistConsole`](/docs/reference/api/use-waitlist#waitlistconsole)\>\> | The Waitlist tab. Refused (`forbidden`) to anyone who is not an administrator now. |
-| <a id="admitwaitlist"></a> `admitWaitlist` | `RegisteredMutation`\<`"public"`, \{ `ids?`: `string`[]; `next?`: `number`; \}, `Promise`\<\{ `admitted`: `number`; \}\>\> | Admit entries by id, or the next `next` in line. An administrator's, in person, with a recent sign-in; each gets one "You're in" email. |
-| <a id="declinewaitlist"></a> `declineWaitlist` | `RegisteredMutation`\<`"public"`, \{ `ids`: `string`[]; `abuse?`: `boolean`; \}, `Promise`\<\{ `declined`: `number`; \}\>\> | Decline entries, or remove them as abuse (which takes back what they gave the friends who shared with them). An administrator's, in person, with a recent sign-in. |
-| <a id="notewaitlist"></a> `noteWaitlist` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; `note`: `string`; \}, `Promise`\<`null`\>\> | Keep a note on an entry. An administrator's, in person, with a recent sign-in. |
-| <a id="getwaitlistcaps"></a> `getWaitlistCaps` | `RegisteredAction`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`WaitlistCaps`](/docs/reference/api/use-waitlist#waitlistcaps)\>\> | The room a wave has. Refused (`forbidden`) to anyone who is not an administrator now. |
-| <a id="planwaitlistwave"></a> `planWaitlistWave` | `RegisteredMutation`\<`"public"`, \{ `size`: `number` \| `null`; `opensAt?`: `number` \| `null`; \}, `Promise`\<`null`\>\> | Plan the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) if a date is set; `size: null` clears the plan. Each waiting person then reads whether they are in it, never its size. An administrator's, in person, with a recent sign-in. |
-
-***
-
-### Waitlist
-
-The app's waitlist: `backend.access.waitlist`, from the `access.waitlist` key of `defineBackend`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="questions"></a> `questions` | [`WaitlistQuestions`](#waitlistquestions-1) | The questions asked beside the address. |
-| <a id="rule"></a> `rule` | [`WaitlistRule`](#waitlistrule-1) | The rule the line runs on, from `defineBackend({ access: { waitlist } })`: how sharing moves people, and whether a person reads their rank. |
-| <a id="api-2"></a> `api` | [`WaitlistApi`](#waitlistapi) | The public functions `backend/backend.ts` deploys. |
-| <a id="launchaudience"></a> `launchAudience` | (`ctx`) => `Promise`\< \| \{ `segmentId`: `string`; `topicId`: `string`; \} \| `null`\> | The people who asked for launch news, as the email provider holds them: the ids of the segment and the topic the mirror writes to, for a launch announcement. `null` before the first contact is written. |
-
-***
-
-### WaitlistBoostRule
-
-How the line rewards sharing, as the component applies it: how far each
-friend moves the sharer up, how many friends count, and how far a friend
-who came through a link starts up the line themselves. Durations in ms.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="perfriend"></a> `perFriend` | `number` | How far each friend moves the sharer up the line. |
-| <a id="cap"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. |
-| <a id="welcome"></a> `welcome` | `number` | How far a friend who came through a link starts up the line. |
-
-***
-
-### WaitlistRule
-
-The waitlist's rule, checked, as the sign-in gate and the waitlist domain
-read it: how sharing moves people, whether a person may read their place
-and the size of the list, and whether a sharer hears of a friend.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="boost"></a> `boost` | [`WaitlistBoostRule`](#waitlistboostrule) | - |
-| <a id="rank"></a> `rank` | `boolean` | Whether a person reads their place and how many wait. |
-| <a id="notify"></a> `notify` | `boolean` | Whether a sharer is emailed when a friend joins with their link. |
-
-***
-
-### WaitlistBoostOptions
-
-How sharing moves people up the line, as `defineBackend({ access: { waitlist: { boost } } })` takes it. Durations in milliseconds.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="perfriend-1"></a> `perFriend?` | `number` | How far each friend who joins through a person's link moves them up the line. Default a day; at most a year. |
-| <a id="cap-1"></a> `cap?` | `number` \| `null` | The most friends that count for one person. Default 10; `null` for no limit. |
-| <a id="welcome-1"></a> `welcome?` | `number` | How far the friend starts up the line themselves, for coming through a link. Default 0. |
-| <a id="notify-1"></a> `notify?` | `boolean` | Email the person, at most once a day, when a friend joins with their link (`waitlistFriendJoined`). Default false. |
 
 ***
 
@@ -294,7 +37,7 @@ The waitlist's rule as `defineBackend({ access: { waitlist } })` takes it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="boost-1"></a> `boost?` | `false` \| [`WaitlistBoostOptions`](#waitlistboostoptions) | How sharing moves people; `false` turns it off. Default: a day a friend, up to ten, nothing for the friend. |
+| <a id="boost"></a> `boost?` | `false` \| `WaitlistBoostOptions` | How sharing moves people; `false` turns it off. Default: a day a friend, up to ten, nothing for the friend. |
 | <a id="place"></a> `place?` | \{ `rank?`: `boolean`; \} | What a person reads of their standing; `{ rank: false }` keeps their position and the list's size to the administrators. |
 | `place.rank?` | `boolean` | - |
 
@@ -320,10 +63,10 @@ Launch phases, invites and the waitlist, the `access` key of `defineBackend`.
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="phases-1"></a> `phases?` | readonly [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order: any of `early-access`, `invite-only` and `public`. A new deployment starts on the first. Default: all three. | `Omit.phases` |
+| <a id="phases"></a> `phases?` | readonly [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order: any of `early-access`, `invite-only` and `public`. A new deployment starts on the first. Default: all three. | `Omit.phases` |
 | <a id="domains"></a> `domains?` | readonly `string`[] | Domains whose every address signs up in any phase (the part after `@`, matched exactly): your own team's. | `Omit.domains` |
 | <a id="workspaceinvitations"></a> `workspaceInvitations?` | `number` \| `false` | How many new addresses one account's workspace invitations admit while the app is closed. An account that a workspace invitation admitted admits nobody by its own, so one admitted account can't open the phase to a chain of others. `false`: a workspace invitation is no ticket. Default `10`. | `Omit.workspaceInvitations` |
-| <a id="waitlist-1"></a> `waitlist?` | [`WaitlistOptions`](#waitlistoptions) & `Pick`\<`SetupWaitlistOptions`, `"questions"`\> | The waitlist of the `early-access` phase: the rule its line runs on, and the questions asked beside the address. | - |
+| <a id="waitlist"></a> `waitlist?` | [`WaitlistOptions`](#waitlistoptions) & `Pick`\<`SetupWaitlistOptions`, `"questions"`\> | The waitlist of the `early-access` phase: the rule its line runs on, and the questions asked beside the address. | - |
 
 ## Type Aliases
 
@@ -356,16 +99,6 @@ ledger, the activity trail and `canSignIn` name it:
 
 ***
 
-### WaitlistQuestions
-
-```ts
-type WaitlistQuestions = Readonly<Record<string, readonly string[]>>;
-```
-
-The questions an app asks beside the address: each key holds the choices an answer must be one of.
-
-***
-
 ### PausableService
 
 ```ts
@@ -384,11 +117,21 @@ const ACCESS_PHASES: readonly ["early-access", "invite-only", "public"];
 
 Every launch phase, in order: an app lists the ones it goes through.
 
+***
+
+### MAX\_MAINTENANCE\_MESSAGE
+
+```ts
+const MAX_MAINTENANCE_MESSAGE: 280 = 280;
+```
+
+The longest maintenance message, in characters.
+
 ## References
 
-### AccessConsole
+### AdminAccess
 
-Re-exports [AccessConsole](/docs/reference/api/use-access#accessconsole)
+Re-exports [AdminAccess](/docs/reference/api/use-access#adminaccess)
 
 ***
 
@@ -401,18 +144,6 @@ Re-exports [AccessPhase](/docs/reference/api/use-access#accessphase)
 ### AccessPhaseState
 
 Re-exports [AccessPhaseState](/docs/reference/api/use-access#accessphasestate)
-
-***
-
-### AdmitResult
-
-Re-exports [AdmitResult](/docs/reference/api/use-access#admitresult)
-
-***
-
-### InviteKind
-
-Re-exports [InviteKind](/docs/reference/api/use-access#invitekind)
 
 ***
 
@@ -434,15 +165,15 @@ Re-exports [WaitlistCaps](/docs/reference/api/use-waitlist#waitlistcaps)
 
 ***
 
-### WaitlistConsole
+### AdminWaitlist
 
-Re-exports [WaitlistConsole](/docs/reference/api/use-waitlist#waitlistconsole)
+Re-exports [AdminWaitlist](/docs/reference/api/use-waitlist#adminwaitlist)
 
 ***
 
-### WaitlistEntryRow
+### WaitlistEntry
 
-Re-exports [WaitlistEntryRow](/docs/reference/api/use-waitlist#waitlistentryrow)
+Re-exports [WaitlistEntry](/docs/reference/api/use-waitlist#waitlistentry)
 
 ***
 

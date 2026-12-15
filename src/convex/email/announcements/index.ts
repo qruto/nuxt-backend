@@ -38,7 +38,7 @@ const LINK_LABEL_MAX = 40
 export const ANNOUNCEMENT_EXPIRY_MAX_MS = 90 * 24 * 60 * 60_000
 
 /** One live announcement, as the notice shows it. */
-export interface LiveAnnouncement {
+export interface Announcement {
   id: string
   /** The administrator's words. */
   message: string
@@ -56,14 +56,14 @@ export type AnnouncementAudience = 'accounts' | 'waitlist'
 export type AnnouncementBroadcastState = 'draft' | 'creating' | 'created' | 'sent' | 'cancelled'
 
 /** One announcement as the admin console lists it. */
-export interface AnnouncementRow extends LiveAnnouncement {
+export interface AnnouncementRow extends Announcement {
   /** When an administrator ended it early. */
   endedAt?: number
   broadcast?: { audience: AnnouncementAudience, topic?: string, subject: string, body: string, state: AnnouncementBroadcastState, sendAt?: number }
 }
 
 /** The Announcements tab's data. */
-export interface AnnouncementsConsole {
+export interface AdminAnnouncements {
   announcements: AnnouncementRow[]
   /** The topics a broadcast to the accounts may go under. */
   topics: Array<{ key: string, name: string }>
@@ -88,11 +88,11 @@ export type PublishAnnouncementInput = {
 /** The announcement functions, which `backend/backend.ts` deploys. */
 export interface AnnouncementsApi {
   /** The announcements the caller sees now, the newest first: `[]` signed out. */
-  getAnnouncements: RegisteredQuery<'public', Record<string, never>, Promise<LiveAnnouncement[]>>
+  listAnnouncements: RegisteredQuery<'public', Record<string, never>, Promise<Announcement[]>>
   /** The caller dismisses an announcement: it stays dismissed for them. */
   dismissAnnouncement: RegisteredMutation<'public', { id: string }, Promise<null>>
   /** The Announcements tab's data. Refused (`forbidden`) to anyone who is not an administrator now, in person. */
-  getAnnouncementsConsole: RegisteredQuery<'public', Record<string, never>, Promise<AnnouncementsConsole>>
+  getAdminAnnouncements: RegisteredQuery<'public', Record<string, never>, Promise<AdminAnnouncements>>
   /** Publish an announcement: its notice shows at once. An administrator's, in person, with a recent sign-in. */
   publishAnnouncement: RegisteredMutation<'public', PublishAnnouncementInput, Promise<{ id: string }>>
   /** End an announcement's notice before it expires. An administrator's, in person, with a recent sign-in. */
@@ -228,11 +228,11 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
   }
 
   // Every signed-in page shows the live ones; a signed-out caller reads none.
-  const getAnnouncements = fn.query('getAnnouncements', {
+  const listAnnouncements = fn.query('listAnnouncements', {
     policy: { access: 'public' },
     args: {},
     returns: v.array(vLiveAnnouncement),
-    handler: async (ctx): Promise<LiveAnnouncement[]> => {
+    handler: async (ctx): Promise<Announcement[]> => {
       const identity = await ctx.auth.getUserIdentity()
       if (!identity) return []
       return ctx.runQuery(refs.announcements.live, { userId: identity.subject })
@@ -248,11 +248,11 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     },
   })
 
-  const getAnnouncementsConsole = fn.query('getAnnouncementsConsole', {
+  const getAdminAnnouncements = fn.query('getAdminAnnouncements', {
     policy: { access: 'admin' },
     args: {},
     returns: vAnnouncementsConsole,
-    handler: async (ctx): Promise<AnnouncementsConsole> => {
+    handler: async (ctx): Promise<AdminAnnouncements> => {
       const ids = await ctx.runQuery(refs.preferences.providerIds, {})
       const rows = await ctx.runQuery(refs.announcements.list, {})
       return {
@@ -400,9 +400,9 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
   })
 
   return {
-    getAnnouncements,
+    listAnnouncements,
     dismissAnnouncement,
-    getAnnouncementsConsole,
+    getAdminAnnouncements,
     publishAnnouncement,
     endAnnouncement,
     previewAnnouncement,

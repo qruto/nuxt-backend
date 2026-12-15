@@ -6,12 +6,12 @@ export const adminPolicies: Record<string, Policy> = {
   // read fresh. A read refuses anyone else (`forbidden`), an administrator acting
   // as someone included (an administrator's account is never visited, so
   // that session can only be one opened before a promotion).
-  'backend:listUsers': { access: 'admin', impersonation: 'refused' },
-  'backend:getUser': { access: 'admin', impersonation: 'refused' },
-  'backend:listWorkspaces': { access: 'admin', impersonation: 'refused' },
-  'backend:getWorkspace': { access: 'admin', impersonation: 'refused' },
+  'backend:listAdminUsers': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminUser': { access: 'admin', impersonation: 'refused' },
+  'backend:listAdminWorkspaces': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminWorkspace': { access: 'admin', impersonation: 'refused' },
   // The growth funnel: counts of the whole app, for an administrator in person.
-  'backend:getFunnel': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminFunnel': { access: 'admin', impersonation: 'refused' },
 }
 
 /** What an app gets from `admin:` beyond the scaffold (index.ts, `OPT_IN_POLICIES`). */
@@ -32,7 +32,7 @@ export const adminOptInPolicies: Record<string, Policy> = {
     access: 'public',
     byDesign: 'The same link\'s token appeals its decision once, within six months, without a sign-in: the author may have lost the account.',
   },
-  'backend:getReports': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminReports': { access: 'admin', impersonation: 'refused' },
   'backend:decideReport': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:flagCrime': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:decideAppeal': { access: 'admin', impersonation: 'refused', recentSignIn: true },

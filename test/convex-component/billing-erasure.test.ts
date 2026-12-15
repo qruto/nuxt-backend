@@ -6,14 +6,15 @@ import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { type CustomerRecord, newId, stableId } from '../fixtures/polar-fake/state'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAccount } from '#hub/account'
-import { type AccountBillingRecord, setupBilling } from 'nuxt-backend/billing'
-import type { BillingCatalogIds } from '#hub/billing-records'
+import type { AccountBillingRecord } from '../../src/convex/billing/types/surface'
+import { setupBilling } from '#hub/billing'
+import type { CatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
-import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { seedRecordCustomer } from '../helpers/billing-records'
 import { signingSecret } from '../helpers/secrets'
 import { catalogItem } from '../helpers/catalog-item'
@@ -32,7 +33,7 @@ const FAKE = 'https://127.0.0.1:4792'
 const ENDPOINT = 'https://billing-erasure.convex.site/billing/events'
 const SECRET = signingSecret()
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   currency: 'usd',
   plans: { pro: { name: 'Pro', prices: { month: 1200 } } },
   packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
@@ -40,7 +41,7 @@ const CATALOG: BillingCatalog = {
 }
 
 const product = (key: string) => stableId('product', key)
-const GENERATED: BillingCatalogIds = {
+const GENERATED: CatalogIds = {
   products: { pro: product('pro'), credits500: product('credits500') },
   plans: { pro: { month: product('pro') } },
   packs: ['credits500'],
@@ -73,12 +74,12 @@ const parts = (instance: typeof billing) => ({
 const http = httpRouter()
 http.route({ path: '/billing/events', method: 'POST', handler: httpActionGeneric((ctx, request) => billing.webhookHandler(ctx as never, request)) })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve({ ...billing.api, ...parts(billing) }),
   './perUser.js': () => Promise.resolve(parts(perUser)),
   './tokenless.js': () => Promise.resolve(parts(tokenless)),
-  './account.js': () => Promise.resolve({ eraseAccountData: account.api.eraseAccountData, forget: actionGeneric({ args: { userId: v.string() }, handler: (ctx, target) => account.forget(ctx as never, target) }) }),
+  './account.js': () => Promise.resolve({ runErasure: account.api.runErasure, forget: actionGeneric({ args: { userId: v.string() }, handler: (ctx, target) => account.forget(ctx as never, target) }) }),
   './http.js': () => Promise.resolve({ default: http }),
 })
 
@@ -213,7 +214,7 @@ describe('an account\'s erasure', () => {
     expect(await refusal(t.action(internalFn('billing:forget'), erasure))).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_refused' } })
     expect(await cacheOf(ada.workspaceId!)).not.toBeNull()
     // The account's erasure takes the refusal as its participant's, and tries again.
-    await t.action(internalFn('account:eraseAccountData'), erasure)
+    await t.action(internalFn('account:runErasure'), erasure)
     expect(customerOf(ada.workspaceId!)!.deletedAt ?? null).toBeNull()
     vi.stubGlobal('fetch', routeToFake(fake, FAKE))
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())

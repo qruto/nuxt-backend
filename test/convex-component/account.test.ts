@@ -4,7 +4,7 @@ import { convexTest } from 'convex-test'
 import resendComponent from '@convex-dev/resend/test'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import component, { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import component, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { api } from '#hub/component-api'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import schema from '#hub/component-schema'
@@ -643,7 +643,7 @@ describe('the app\'s half', () => {
   const forget = mutationGeneric({ args: { userId: v.optional(v.string()), email: v.optional(v.string()) }, handler: async (ctx, target) => account.forget(ctx as never, target) })
   const forgetEmail = mutationGeneric({ args: { email: v.string() }, handler: async (ctx, { email }) => account.forgetEmail(ctx as never, email) })
   const schedule = mutationGeneric({ args: { userId: v.string() }, handler: async (ctx, { userId }) => account.scheduleDeletion(ctx as never, userId) })
-  const testApp = defineBackendTestApp(appSchema, {
+  const testApp = backendTest(appSchema, {
     './_generated/api.js': () => Promise.resolve({}),
     './account.js': () => Promise.resolve({ ...account.api, exportNotes, forgetNotes, forget, forgetEmail, schedule }),
   })
@@ -843,7 +843,7 @@ describe('the app\'s half', () => {
     // Once the cause is fixed, a retry erases the customer the plan named, and forgets the plan.
     billing.forgetAccount.mockReset().mockResolvedValue(undefined)
     email.forgetContact.mockClear()
-    await t.action(makeFunctionReference<'action', { retryFailed: boolean }>('account:eraseAccountData') as unknown as FunctionReference<'action', 'internal', { retryFailed: boolean }>, { retryFailed: true })
+    await t.action(makeFunctionReference<'action', { retryFailed: boolean }>('account:runErasure') as unknown as FunctionReference<'action', 'internal', { retryFailed: boolean }>, { retryFailed: true })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(billing.forgetAccount).toHaveBeenCalledExactlyOnceWith(expect.anything(), { userId: ada.userId, deleted: [ada.workspaceId], left: [] })
     expect(email.forgetContact).not.toHaveBeenCalled()
@@ -868,7 +868,7 @@ describe('the app\'s half', () => {
 
   describe('reschedule, what `upgrade` and `doctor --fix` run', () => {
     const DAY_MS = 24 * 60 * 60 * 1000
-    const reschedule = () => t.action(makeFunctionReference<'action', { reschedule: boolean }>('account:eraseAccountData') as unknown as FunctionReference<'action', 'internal', { reschedule: boolean }>, { reschedule: true })
+    const reschedule = () => t.action(makeFunctionReference<'action', { reschedule: boolean }>('account:runErasure') as unknown as FunctionReference<'action', 'internal', { reschedule: boolean }>, { reschedule: true })
     /** A deletion as 0.6 left it: the row, and no call this app answers. Its call went to a name that is gone. */
     const deletionOf06 = (userId: string, graceMs: number) => t.mutation(components.backend.account.requestDeletion, { userId, graceMs, tokenHash: `keep-${userId}` })
     const exists = async (userId: string) => await t.query(components.backend.adapter.findOne, { model: 'user', where: [{ field: '_id', value: userId }] } as never) !== null
@@ -942,7 +942,7 @@ describe('the app\'s half', () => {
       const ada = await asUser(t)
       await deletionOf06(ada.userId, DAY_MS)
       // Noted under today's name, and lost all the same.
-      await t.mutation(components.backend.erasures.timeDeletion, { userId: ada.userId, timer: 'account:eraseAccountData' })
+      await t.mutation(components.backend.erasures.timeDeletion, { userId: ada.userId, timer: 'account:runErasure' })
       await reschedule()
       expect(await waiting()).toEqual([])
       vi.advanceTimersByTime(2 * DAY_MS + 60_000)

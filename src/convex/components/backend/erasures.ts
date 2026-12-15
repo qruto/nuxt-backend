@@ -69,7 +69,7 @@ export const failure = query({
 // ── The calls of the app's an erasure waits on ────────────────────────────
 //
 // The end of a grace period and a kept plan's next round are calls scheduled
-// on the app's `eraseAccountData`, under the name it has then. A release
+// on the app's `runErasure`, under the name it has then. A release
 // that moves the function leaves them on a name nothing answers, and Convex
 // runs no such call again: the account would never be erased. So each row
 // carries the name its call was scheduled under, and `nuxt-backend upgrade`

@@ -2,11 +2,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { confirmationToken, DAY_MS, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import { getBackendError } from '#hub/errors'
-import type { EmailLinkView, EmailTopicPreference } from 'nuxt-backend/email'
+import type { EmailLink, EmailTopicPreference } from 'nuxt-backend/email'
 import { setupEmail } from '#hub/email'
 
 // The preference center end to end: the app's setupEmail (topics, caps and
@@ -67,7 +67,7 @@ const consentsOf = mutationGeneric({
   handler: async (ctx, { userId }) => ctx.runQuery(components.backend.consents.history, { userId }),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './email.js': () => Promise.resolve({ ...email.api }),
   './test.js': () => Promise.resolve({ sendUnder, oneClick, providerChange, providerContact, saveIds, readAs, changeAddress, consentsOf }),
@@ -77,7 +77,7 @@ type App = ReturnType<typeof testApp>
 const getPrefs = makeFunctionReference<'query', Record<string, never>, EmailTopicPreference[] | null>('email:getEmailPreferences')
 const setTopic = makeFunctionReference<'mutation', { topic: string, subscribed: boolean }, { state: string }>('email:setEmailTopic')
 const unsubscribeAll = makeFunctionReference<'mutation'>('email:unsubscribeAllTopics')
-const getLink = makeFunctionReference<'query', { token?: string, confirm?: string }, EmailLinkView | null>('email:getEmailLink')
+const getLink = makeFunctionReference<'query', { token?: string, confirm?: string }, EmailLink | null>('email:getEmailLink')
 const byLink = makeFunctionReference<'mutation', { token: string, all?: boolean }, boolean>('email:unsubscribeByLink')
 const confirmRef = makeFunctionReference<'mutation', { confirm: string }, string>('email:confirmEmailTopic')
 const timeZoneRef = makeFunctionReference<'mutation', { timeZone: string }, null>('email:recordTimeZone')

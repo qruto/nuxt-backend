@@ -31,7 +31,7 @@ describe('the billing section of /settings', () => {
   it('names every cancellation reason the provider takes', () => {
     const listed = section.match(/cancellation's reason \(([^)]+)\)/)?.[1] ?? ''
     expect([...listed.matchAll(/`([a-z_]+)`/g)].map(match => match[1]!).sort())
-      .toEqual(unionMembers('src/runtime/billing/composables/use-billing.ts', 'CancellationReason').sort())
+      .toEqual(unionMembers('src/convex/billing/types/base.ts', 'CancellationReason').sort())
   })
 
   it('lists every benefit kind, and only those', () => {

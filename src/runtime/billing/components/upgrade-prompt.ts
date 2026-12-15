@@ -1,5 +1,5 @@
 import { storageAllows, storageFromCookieHeader } from '../../../convex/auth/account/consent'
-import type { PricedPlan } from '../composables/use-pricing'
+import type { Plan } from '../composables/use-pricing'
 
 /** What every slot of `<UpgradePrompt>` receives. */
 export interface UpgradePromptSlotContext {
@@ -9,9 +9,9 @@ export interface UpgradePromptSlotContext {
    * The plans on sale that include it, in pricing order: empty while the
    * pricing loads, and when no plan on sale includes it.
    */
-  plans: PricedPlan[]
+  plans: Plan[]
   /** The plan the action opens: the first of {@link UpgradePromptSlotContext.plans}. */
-  plan: PricedPlan | undefined
+  plan: Plan | undefined
   /** Where the action goes: the pricing page, on that plan (`?plan=<key>`) when there is one. */
   href: string
   /**

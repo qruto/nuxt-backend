@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { type ChatApiRefs, useChat } from '../../src/runtime/ai/composables/use-chat'
 
 // What useChat says about its reads: loading until the threads and the open
@@ -35,7 +35,7 @@ const page = { page: [{ id: 'm1', role: 'assistant', text: 'Hello', status: 'don
 
 describe('useChat', () => {
   it('is loading until the threads and the open one\'s messages are read, then ready', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.stub('chat:threads', () => [])
     backend.stub('chat:messages', () => undefined)
     const view = await chat('t1')
@@ -49,7 +49,7 @@ describe('useChat', () => {
 
   it('says a list that could not be read, rather than show an empty one', async () => {
     for (const failing of ['chat:threads', 'chat:messages']) {
-      const backend = createBackendMock({ user: {} })
+      const backend = mockBackend({ user: {} })
       backend.stub('chat:threads', () => [])
       backend.stub('chat:messages', () => page)
       backend.fail(failing, backendError('unavailable', { service: 'ai', reason: 'down' }))

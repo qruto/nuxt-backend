@@ -16,13 +16,13 @@
 export const FLAG_KEY_MAX = 64
 
 /** The most ids (or plan keys) one target list of an override names. */
-export const FLAG_TARGETS_MAX = 100
+export const MAX_FLAG_TARGETS = 100
 
 /** The longest id or plan key a target list takes. */
 export const FLAG_TARGET_MAX = 128
 
 /** The longest maintenance message, in characters. */
-export const MAINTENANCE_MESSAGE_MAX = 280
+export const MAX_MAINTENANCE_MESSAGE = 280
 
 /** How finely a rollout is cut: a subject's bucket is one of this many, so a rollout takes hundredths of a percent. */
 export const ROLLOUT_BUCKETS = 10_000
@@ -250,7 +250,7 @@ function targetsOf(key: string, field: 'users' | 'workspaces' | 'plans', list: u
   const trimmed = list.map(entry => (typeof entry === 'string' ? entry.trim() : ''))
   const cleaned = [...new Set(field === 'plans' ? trimmed.map(planOf) : trimmed)]
   if (cleaned.some(entry => !entry || entry.length > FLAG_TARGET_MAX)) return { field, reason: `ids of 1 to ${FLAG_TARGET_MAX} characters` }
-  if (cleaned.length > FLAG_TARGETS_MAX) return { field, reason: `at most ${FLAG_TARGETS_MAX} entries` }
+  if (cleaned.length > MAX_FLAG_TARGETS) return { field, reason: `at most ${MAX_FLAG_TARGETS} entries` }
   if (!cleaned.length) return {}
   return isBackendFlag(key) ? forEveryone(key, field) : { value: cleaned }
 }
@@ -268,7 +268,7 @@ function messageOf(key: string, message: unknown): FieldResult<string> {
   if (message === undefined) return {}
   if (key !== 'maintenance') return { field: 'message', reason: 'only the maintenance banner\'s' }
   const text = typeof message === 'string' ? message.trim() : null
-  if (text === null || text.length > MAINTENANCE_MESSAGE_MAX) return { field: 'message', reason: `plain text of at most ${MAINTENANCE_MESSAGE_MAX} characters` }
+  if (text === null || text.length > MAX_MAINTENANCE_MESSAGE) return { field: 'message', reason: `plain text of at most ${MAX_MAINTENANCE_MESSAGE} characters` }
   return text ? { value: text } : {}
 }
 

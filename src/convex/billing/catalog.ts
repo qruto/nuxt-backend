@@ -206,7 +206,7 @@ export interface CatalogPlanPrices {
  * A plan's prices in several currencies: each lower-case ISO 4217 code to
  * the plan's prices in it, `{ usd: { month: 2900 }, eur: { month: 2700 } }`.
  * Every currency prices the same intervals, and one of them is the
- * catalog's {@link BillingCatalog.currency} (the organization's default
+ * catalog's {@link Catalog.currency} (the organization's default
  * presentment currency when that is unset). Each becomes a native
  * presentment price on the same product, so a visitor pays in their own
  * currency and the subscription is the same plan.
@@ -216,7 +216,7 @@ export type CatalogCurrencyPrices = Record<string, CatalogPlanPrices>
 /**
  * A pack's price in several currencies: each lower-case ISO 4217 code to
  * the price in cents, `{ usd: 2000, eur: 1800 }`. One of them is the
- * catalog's {@link BillingCatalog.currency}.
+ * catalog's {@link Catalog.currency}.
  */
 export type CatalogPackPrices = Record<string, number>
 
@@ -237,9 +237,9 @@ export interface CatalogPlanCreditGrant extends Omit<CatalogCreditGrant, 'units'
    * a second workspace, an account made again with their address, a retry
    * or a concurrent start. The person is the owner's address, tags and dots
    * taken out, kept as a hash, as the reverse trial counts it (outside
-   * production, a `delivered+<label>@resend.dev` sandbox address whole). `billing sync` pushes no credit benefit for them: they land
-   * as a refund-shaped usage event on a sum meter (`meter` needs a
-   * `property`), keyed `welcome:<entityId>`.
+   * production, a `delivered+<label>@resend.dev` sandbox address whole). The credit ledger
+   * grants them, on a `sum` meter, keyed `welcome:<entityId>`, and the
+   * provider is told nothing.
    */
   once?: boolean
 }
@@ -259,20 +259,20 @@ export interface CatalogPlan {
   description?: string
   /**
    * Price in cents per interval: `{ month: 2900, year: 29000 }`, in the
-   * catalog's {@link BillingCatalog.currency}; or per currency,
+   * catalog's {@link Catalog.currency}; or per currency,
    * `{ usd: { month: 2900 }, eur: { month: 2700 } }`.
    *
-   * `{ month: 0 }` makes the plan the catalog's free plan: a real
-   * subscription the provider holds, started for every new billing entity
-   * and again whenever a paid plan ends, so its credits and features are
-   * granted like any plan's. A catalog has at most one, priced by the month
-   * only, with no trial and no `usage`; it is never checked out, and a
-   * checkout of a paid plan upgrades it in place.
+   * `{ month: 0 }` makes the plan the catalog's free plan: what a billing
+   * entity has while it holds no paid plan. It is the app's own, with
+   * nothing at the provider: no subscription, no customer and no card. Its
+   * features come from the catalog, and the credit ledger grants its credits
+   * a calendar month at a time. A catalog has at most one, priced by the
+   * month only, with no trial and no `usage`; it is never checked out.
    */
   prices: CatalogPlanPrices | CatalogCurrencyPrices
-  /** Credits included with the plan, granted every cycle (see {@link CatalogPlanCreditGrant}). */
+  /** Credits included with the plan, granted every cycle (see `CatalogPlanCreditGrant`). */
   credits?: CatalogPlanCreditGrant
-  /** Feature-benefit keys (from {@link BillingCatalog.features}) this plan grants. */
+  /** Feature-benefit keys (from {@link Catalog.features}) this plan grants. */
   features?: string[]
   /**
    * Free trial before the first charge, on every interval. `billing sync`
@@ -281,11 +281,13 @@ export interface CatalogPlan {
    */
   trial?: CatalogTrial
   /**
-   * Run the plan's meters on a monthly cycle on every price: a yearly price
-   * then charges once a year while its credits are granted, and its usage
-   * invoiced, every month (the provider's meter cycle). `billing sync`
-   * sets it on the plan's yearly product as it creates it; the provider
-   * never changes a product's meter cycle afterwards.
+   * Grant the plan's credits a month at a time on its yearly price too: the
+   * price is charged once a year, and the credit ledger grants a month of
+   * credits at each month of it. The plan stays a yearly one, so a
+   * cancellation takes effect when the paid year ends. On Polar,
+   * `billing sync` also sets the yearly product's own meter cycle as it
+   * creates the product, so `usage` is invoiced every month; Polar never
+   * changes a product's meter cycle afterwards.
    */
   meterCycle?: 'month'
   /** Metered prices charged on top of the fixed price (pay-as-you-go overage), every cycle. */
@@ -293,17 +295,18 @@ export interface CatalogPlan {
   /**
    * Make the plan giftable as a pass, for these lengths: someone buys it once
    * and a workspace on the free plan holds it for that long, with no card and
-   * no renewal. `billing sync` makes two private products for it: a one-time
-   * purchase product per length (the months at the monthly price, 12 at the
-   * yearly one when the plan has it) and one free pass product carrying the
-   * plan's benefits. Needs a free plan to return to.
+   * no renewal. The pass is the backend's own record, with no subscription
+   * at the provider. What the buyer pays for is a private one-time product
+   * per length, which `billing sync` makes (the months at the monthly price,
+   * 12 at the yearly one when the plan has it) and which carries none of the
+   * plan's benefits; on Creem it makes none. Needs a free plan to return to.
    *
    * @experimental
    */
   gift?: CatalogPlanGift
   /** Tax treatment of the price. Defaults to the organization's setting. */
   taxBehavior?: CatalogTaxBehavior
-  /** Checkout field keys (from {@link BillingCatalog.customFields}) to collect. */
+  /** Checkout field keys (from {@link Catalog.customFields}) to collect. */
   customFields?: string[]
   /**
    * Retire the plan: `billing sync` archives its products, so nobody new
@@ -314,7 +317,7 @@ export interface CatalogPlan {
    */
   retired?: boolean
   /**
-   * How many of each quota (keys from {@link BillingCatalog.quotas}) the
+   * How many of each quota (keys from {@link Catalog.quotas}) the
    * plan allows: a whole number, or `'unlimited'`. A quota the plan leaves
    * out allows none. `billing sync` pushes them as one feature-flag benefit
    * on the plan's products, `<plan>-quotas`, and pushes a change to them;
@@ -330,16 +333,16 @@ export interface CatalogPack {
   name: string
   description?: string
   /**
-   * Price in cents, in the catalog's {@link BillingCatalog.currency}; or per
-   * currency, `{ usd: 2000, eur: 1800 }`. A pack's gift twin carries every
-   * one of them.
+   * Price in cents, in the catalog's {@link Catalog.currency}; or per
+   * currency, `{ usd: 2000, eur: 1800 }`. A gift of the pack sells the pack
+   * itself, at the same price.
    */
   price: number | CatalogPackPrices
   /** Credits granted once at purchase. */
   credits: CatalogCreditGrant
   /** Tax treatment of the price. Defaults to the organization's setting. */
   taxBehavior?: CatalogTaxBehavior
-  /** Checkout field keys (from {@link BillingCatalog.customFields}) to collect. */
+  /** Checkout field keys (from {@link Catalog.customFields}) to collect. */
   customFields?: string[]
 }
 
@@ -576,7 +579,7 @@ export interface CatalogDiscountTerms {
  * sync` as the provider's own discount, found again by its key. A
  * percentage of the price (`percentOff`, up to two decimals), or a fixed
  * amount in cents (`amountOff`) — one per currency the catalog prices in,
- * or a number in the catalog's {@link BillingCatalog.currency}.
+ * or a number in the catalog's {@link Catalog.currency}.
  *
  * @example
  * ```ts
@@ -617,7 +620,7 @@ export function discountMonths(duration: CatalogDiscountDuration): number | unde
  *
  * @internal
  */
-export function discountProductKeys(discount: Pick<CatalogDiscount, 'products'>, catalog: Pick<BillingCatalog, 'plans'>): string[] {
+export function discountProductKeys(discount: Pick<CatalogDiscount, 'products'>, catalog: Pick<Catalog, 'plans'>): string[] {
   const { plans = [], packs = [], interval } = discount.products ?? {}
   const prices = plans.flatMap((key) => {
     const plan = catalog.plans?.[key]
@@ -627,7 +630,7 @@ export function discountProductKeys(discount: Pick<CatalogDiscount, 'products'>,
   return [...prices, ...packs]
 }
 
-export interface BillingCatalog {
+export interface Catalog {
   /**
    * ISO 4217 currency every single-currency `price` is created in,
    * lowercase (`'usd'`, `'eur'`), and the one a visitor pays in when the
@@ -679,7 +682,7 @@ export interface BillingCatalog {
  * })
  * ```
  */
-export function defineCatalog<Catalog extends BillingCatalog>(catalog: Catalog): Catalog {
+export function defineCatalog<T extends Catalog>(catalog: T): T {
   return catalog
 }
 
@@ -777,7 +780,7 @@ export function isFreePlan(plan: Pick<CatalogPlan, 'prices'>): boolean {
  *
  * @internal
  */
-export function freePlanOf(catalog: Pick<BillingCatalog, 'plans'>): [string, CatalogPlan] | undefined {
+export function freePlanOf(catalog: Pick<Catalog, 'plans'>): [string, CatalogPlan] | undefined {
   return Object.entries(catalog.plans ?? {}).find(([, plan]) => !plan.retired && isFreePlan(plan))
 }
 

@@ -7,7 +7,7 @@ import axe from 'axe-core'
 import { ConvexError } from 'convex/values'
 import { anyApi, getFunctionName, makeFunctionReference } from 'convex/server'
 import { Authenticated, ConvexAuthStateKey, provideConvexWithAuth, Unauthenticated, usePaginatedQuery, useQuery } from 'nuxt-convex-module/client'
-import { backendMockProvides, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { backendMockProvides, mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAuth as usePublicAuth } from '../../src/runtime/auth/composables/use-auth'
 import { useAuthSession as useAuth } from '#hub/auth-session'
 import { useWorkspace } from '../../src/runtime/auth/composables/use-workspace'
@@ -54,7 +54,7 @@ const DAY = 86_400_000
 
 describe('the session', () => {
   it('is signed out unless given an account, and signs in and out', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     const auth = inSetup(() => useAuth())
     expect(auth.isAuthenticated.value).toBe(false)
     expect(auth.user.value).toBeNull()
@@ -76,7 +76,7 @@ describe('the session', () => {
   })
 
   it('is authenticated for signed-in reads once the backend connection holds the token, not when the session says signed in', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     backend.signIn({ name: 'Grace' })
     // A page load: the session is back, the client's token not yet.
     const token = ref(false)
@@ -102,7 +102,7 @@ describe('the session', () => {
   })
 
   it('records how the account signed in, as Better Auth does, and the form reads it', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     const auth = inSetup(() => useAuth())
     await auth.signInWithOtp({ email: 'grace@example.com', otp: '123456' })
     expect(backend.state.user).toMatchObject({ email: 'grace@example.com', lastLoginMethod: 'email-otp' })
@@ -115,7 +115,7 @@ describe('the session', () => {
   })
 
   it('reads as pending with no account while the session loads, as Better Auth does', async () => {
-    const backend = createBackendMock({ user: {}, isLoading: true })
+    const backend = mockBackend({ user: {}, isLoading: true })
     const auth = inSetup(() => useAuth())
     expect(auth.isLoading.value).toBe(true)
     expect(auth.isAuthenticated.value).toBe(false)
@@ -126,7 +126,7 @@ describe('the session', () => {
   })
 
   it('versions the session per account, and reads a failed session as signed out', async () => {
-    const backend = createBackendMock({ user: { id: 'u1' } })
+    const backend = mockBackend({ user: { id: 'u1' } })
     const auth = inSetup(() => useAuth())
     expect(auth.authVersion.value).toBe('session-u1')
     backend.signIn({ id: 'u2' })
@@ -139,7 +139,7 @@ describe('the session', () => {
   })
 
   it('answers a stubbed auth call with its data, and a failed one as Better Auth does', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     const auth = inSetup(() => useAuth())
     backend.stub('updateUser', () => ({ status: true }))
     await auth.updateUser({ name: 'Ada L.' })
@@ -151,7 +151,7 @@ describe('the session', () => {
   })
 
   it('keeps passkeys in its state, and refuses one it does not know', async () => {
-    const backend = createBackendMock({ user: {}, passkeys: [{ id: 'pk1', name: 'Laptop', createdAt: '2026-01-01' }] })
+    const backend = mockBackend({ user: {}, passkeys: [{ id: 'pk1', name: 'Laptop', createdAt: '2026-01-01' }] })
     const passkeys = inSetup(() => usePasskeys())
     await flushPromises()
     expect(passkeys.passkeys.value?.map(passkey => passkey.name)).toEqual(['Laptop'])
@@ -165,7 +165,7 @@ describe('the session', () => {
   })
 
   it('turns passkey-only on with a passkey, and answers a recovery code', async () => {
-    createBackendMock({ user: {}, passkeys: [] })
+    mockBackend({ user: {}, passkeys: [] })
     const passkeys = inSetup(() => usePasskeys())
     await flushPromises()
     await expect(passkeys.setPasskeyOnly(true)).rejects.toThrow('A passkey-only account needs a passkey.')
@@ -180,7 +180,7 @@ describe('the session', () => {
 
 describe('workspaces', () => {
   it('gives a signed-in account a personal workspace it owns, as sign-up does', () => {
-    createBackendMock({ user: { id: 'u1' } })
+    mockBackend({ user: { id: 'u1' } })
     const workspace = inSetup(() => useWorkspace())
     expect(workspace.workspaces.value.map(workspace => workspace.name)).toEqual(['Personal'])
     expect(workspace.current.value).toMatchObject({ name: 'Personal', members: [{ role: 'owner', user: { id: 'u1' } }] })
@@ -188,7 +188,7 @@ describe('workspaces', () => {
   })
 
   it('switches the active workspace, and every read follows', async () => {
-    const backend = createBackendMock({
+    const backend = mockBackend({
       user: {},
       workspaces: [{ id: 'ws1', name: 'Personal' }, { id: 'ws2', name: 'Acme', role: 'member' }],
     })
@@ -205,7 +205,7 @@ describe('workspaces', () => {
   })
 
   it('switches by slug, falls back to the active workspace, and answers the plain workspace', async () => {
-    const backend = createBackendMock({ user: {}, workspaces: [{ id: 'ws1', slug: 'personal' }, { id: 'ws2', slug: 'acme', role: 'member' }] })
+    const backend = mockBackend({ user: {}, workspaces: [{ id: 'ws1', slug: 'personal' }, { id: 'ws2', slug: 'acme', role: 'member' }] })
     const { client } = inSetup(() => useAuth())
     const bySlug = await client.organization.setActive({ organizationSlug: 'acme' })
     expect(bySlug.data).toEqual({ id: 'ws2', name: 'ws2', slug: 'acme', logo: null, createdAt: 0 })
@@ -215,7 +215,7 @@ describe('workspaces', () => {
   })
 
   it('keeps the active workspace when asked to on create', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     const { client } = inSetup(() => useAuth())
     const created = await client.organization.create({ name: 'Beta', slug: 'beta', keepCurrentActiveOrganization: true })
     expect(created.data).toMatchObject({ slug: 'beta', members: [{ role: 'owner' }] })
@@ -223,7 +223,7 @@ describe('workspaces', () => {
   })
 
   it('creates and invites to a workspace, with the ids the mock counts', async () => {
-    createBackendMock({ user: {} })
+    mockBackend({ user: {} })
     const workspace = inSetup(() => useWorkspace())
     await expect(workspace.create({ name: 'Beta', slug: 'beta' })).resolves.toMatchObject({ id: 'workspace-mock-1', slug: 'beta' })
     expect(workspace.current.value?.id).toBe('workspace-mock-1')
@@ -233,7 +233,7 @@ describe('workspaces', () => {
   })
 
   it('leaves a workspace it is a member of, but not one it alone owns', async () => {
-    const backend = createBackendMock({ user: {}, workspaces: [{ id: 'ws1', name: 'Personal' }, { id: 'ws2', name: 'Acme', role: 'member' }], activeWorkspace: 'ws2' })
+    const backend = mockBackend({ user: {}, workspaces: [{ id: 'ws1', name: 'Personal' }, { id: 'ws2', name: 'Acme', role: 'member' }], activeWorkspace: 'ws2' })
     const workspace = inSetup(() => useWorkspace())
     await workspace.leave()
     expect(workspace.current.value).toBeNull()
@@ -244,7 +244,7 @@ describe('workspaces', () => {
   })
 
   it('accepts an invitation sent to the account, makes its workspace active, and reads it as gone after', async () => {
-    createBackendMock({
+    mockBackend({
       user: {},
       invitations: [{ id: 'inv-1', email: 'Ada@example.com', role: 'admin', status: 'pending', workspaceId: 'ws9', workspaceName: 'Acme', inviterId: 'u9', expiresAt: Date.now() + DAY }],
     })
@@ -258,7 +258,7 @@ describe('workspaces', () => {
   })
 
   it('refuses an expired invitation and one sent to someone else', async () => {
-    const backend = createBackendMock({
+    const backend = mockBackend({
       user: {},
       invitations: [
         { id: 'old', email: 'ada@example.com', status: 'pending', workspaceId: 'ws9', inviterId: 'u9', expiresAt: Date.now() - DAY },
@@ -275,7 +275,7 @@ describe('workspaces', () => {
   })
 
   it('fails a read by its hook\'s name', () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.fail('useActiveOrganization', { status: 500, message: 'Database down', statusText: 'Internal Server Error' })
     const workspace = inSetup(() => useWorkspace())
     // The auth client's own text is a developer's: the person reads the catalog's sentence.
@@ -286,7 +286,7 @@ describe('workspaces', () => {
 
 describe('queries, mutations and actions', () => {
   it('reads a query from the state, loading until it has an entry, and follows it', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     const balance = inSetup(() => useCredits())
     expect(balance.isLoading.value).toBe(true)
     backend.state.queries['backend:getCredits'] = credits(42)
@@ -298,20 +298,20 @@ describe('queries, mutations and actions', () => {
   })
 
   it('answers a query from a function of its arguments, by name or reference', () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.stub(makeFunctionReference<'query'>('backend:getCredits'), () => credits(3))
     expect(inSetup(() => useCredits()).balance.value).toBe(3)
   })
 
   it('reads a failed query as its error', () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     backend.fail('backend:getCredits', new ConvexError({ code: 'unauthenticated' }))
     expect(inSetup(() => useCredits()).error.value).toMatchObject({ code: 'unauthenticated' })
   })
 
   it('records an action and answers it with its stub, and warns once about one with none', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const backend = createBackendMock({ user: {}, queries: { 'backend:getBilling': billingRead(), 'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]) } })
+    const backend = mockBackend({ user: {}, queries: { 'backend:getBilling': billingRead(), 'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]) } })
     const billing = inSetup(() => useBilling())
     await billing.changePlan({ plan: 'pro', interval: 'month' })
     await billing.changePlan({ plan: 'team', interval: 'month' })
@@ -331,7 +331,7 @@ describe('queries, mutations and actions', () => {
   })
 
   it('lists sessions while signed in and records a revoke, and none once signed out', async () => {
-    const backend = createBackendMock({
+    const backend = mockBackend({
       user: {},
       queries: { 'backend:listSessions': [{ id: 's1', current: true, expiresAt: Date.now() + 60_000 }, { id: 's2', current: false, expiresAt: Date.now() + 60_000 }] },
     })
@@ -348,7 +348,7 @@ describe('queries, mutations and actions', () => {
 
   it('gates a composable given its functions explicitly on the mock\'s session too', async () => {
     const api = { listGifts: makeFunctionReference<'query'>('backend:listGifts'), claimGift: makeFunctionReference<'action'>('backend:claimGift') }
-    const backend = createBackendMock({ user: {}, queries: { 'backend:listGifts': [{ id: 'g1', status: 'paid' }] } })
+    const backend = mockBackend({ user: {}, queries: { 'backend:listGifts': [{ id: 'g1', status: 'paid' }] } })
     const gifts = (await mountSuspended(defineComponent({
       setup: () => ({ gifts: useGifts({ api: api as never }) }),
       render: () => h('div'),
@@ -365,14 +365,14 @@ describe('the name a function is called by', () => {
   const called = (namespace: string, name: string) => getFunctionName(inSetup(() => useApiNamespace<Record<string, ReturnType<typeof makeFunctionReference>>>(namespace))![name]!)
 
   it('is `backend:<name>` for every packaged namespace, and its file for any other', () => {
-    createBackendMock()
+    mockBackend()
     expect(new Set(Object.keys(PACKAGED_NAMESPACES).map(namespace => called(namespace, 'getThing')))).toEqual(new Set(['backend:getThing']))
     expect(called('backend', 'getThing')).toBe('backend:getThing')
     expect(['jobs', 'presence', 'todos'].map(namespace => called(namespace, 'getThing'))).toEqual(['jobs:getThing', 'presence:getThing', 'todos:getThing'])
   })
 
   it('takes a stub written as `backend:<name>` to the packaged composables', async () => {
-    const backend = createBackendMock({ user: {}, queries: { 'backend:getBilling': billingRead(), 'billing:getBilling': null } })
+    const backend = mockBackend({ user: {}, queries: { 'backend:getBilling': billingRead(), 'billing:getBilling': null } })
     backend.stub('backend:createPortal', () => ({ url: 'https://provider.test/portal' }))
     const billing = inSetup(() => useBilling())
     expect(billing.canManage.value).toBe(true)
@@ -386,12 +386,12 @@ describe('the name a function is called by', () => {
     // What the packaged plugin provides for an app with a backend/admin.ts of its own.
     provides[BackendApiKey as symbol] = { backend: anyApi.backend, admin: anyApi.admin, billing: anyApi.backend }
     try {
-      createBackendMock()
+      mockBackend()
       expect([called('admin', 'getThing'), called('billing', 'getThing'), called('email', 'getThing')]).toEqual(['admin:getThing', 'backend:getThing', 'backend:getThing'])
     }
     finally {
       provides[BackendApiKey as symbol] = {}
-      createBackendMock()
+      mockBackend()
       provides[BackendApiKey as symbol] = before
     }
   })
@@ -414,7 +414,7 @@ describe('a plain mount()', () => {
   })
 
   it('reaches the mock everywhere through backendMockProvides()', async () => {
-    const backend = createBackendMock({
+    const backend = mockBackend({
       user: {},
       queries: { 'backend:listGifts': [{ id: 'g1', status: 'paid' }], 'backend:listSessions': [{ id: 's1', current: true, expiresAt: Date.now() + 60_000 }] },
     })
@@ -432,7 +432,7 @@ describe('a plain mount()', () => {
 
   it('misses it without them, where nothing provides it first', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    createBackendMock({ user: {}, queries: { 'backend:listGifts': [{ id: 'g1', status: 'paid' }] } })
+    mockBackend({ user: {}, queries: { 'backend:listGifts': [{ id: 'g1', status: 'paid' }] } })
     expect(() => mount(Authenticated, { slots: { default: () => 'signed in' } })).toThrow(/Convex auth context/)
     // Given its api, useGifts looks for the session before anything provided
     // it, finds none, and reads a signed-in account as signed out.
@@ -449,7 +449,7 @@ describe('the base module over the mock', () => {
       start: { page: ['a', 'b'], isDone: false, continueCursor: 'c2' },
       c2: { page: ['c'], isDone: true, continueCursor: 'end' },
     }
-    createBackendMock({ queries: { 'messages:list': ({ paginationOpts }: { paginationOpts: { cursor: string | null } }) => pages[paginationOpts.cursor ?? 'start'] } })
+    mockBackend({ queries: { 'messages:list': ({ paginationOpts }: { paginationOpts: { cursor: string | null } }) => pages[paginationOpts.cursor ?? 'start'] } })
     const list = (await mountSuspended(defineComponent({
       setup: () => ({ list: usePaginatedQuery(makeFunctionReference<'query'>('messages:list'), {}, { initialNumItems: 2 }) }),
       render: () => h('div'),
@@ -467,7 +467,7 @@ describe('the base module over the mock', () => {
   })
 
   it('answers an app\'s own useQuery, auto-imported or imported, from the mock', async () => {
-    const backend = createBackendMock({ user: {}, queries: { 'todos:list': [{ text: 'Ship it' }] } })
+    const backend = mockBackend({ user: {}, queries: { 'todos:list': [{ text: 'Ship it' }] } })
     const page = await mountSuspended(defineComponent({
       setup: () => ({ auto: autoImportedUseQuery(makeFunctionReference<'query'>('todos:list')), explicit: useQuery(makeFunctionReference<'query'>('todos:list')) }),
       render: () => h('div'),
@@ -480,7 +480,7 @@ describe('the base module over the mock', () => {
   })
 
   it('shows <Authenticated> to a signed-in account and <Unauthenticated> to a visitor', async () => {
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     const slots = { default: () => h('p', 'inside') }
     expect((await mountSuspended(Authenticated, { slots })).text()).toBe('inside')
     backend.signOut()
@@ -493,7 +493,7 @@ describe('the base module over the mock', () => {
     config.convex = { loginPath: '/login' }
     const to = { path: '/settings', fullPath: '/settings' } as never
     const push = vi.spyOn(useNuxtApp().$router, 'push').mockResolvedValue(undefined)
-    const backend = createBackendMock({ user: {} })
+    const backend = mockBackend({ user: {} })
     await expect(authMiddleware(to, to)).resolves.toBeUndefined()
     expect(push).not.toHaveBeenCalled()
     backend.signOut()
@@ -506,7 +506,7 @@ describe('the base module over the mock', () => {
 describe('a component rendered over the mock', () => {
   // The example on the Testing page (website/content/docs/03.develop/7.testing).
   it('records a subscriber\'s cancellation, and follows the session out', async () => {
-    const backend = createBackendMock({
+    const backend = mockBackend({
       user: { name: 'Ada' },
       queries: {
         'backend:getPricing': {
@@ -533,7 +533,7 @@ describe('a component rendered over the mock', () => {
   // without layout. Contrast needs a real browser, so it comes back
   // undecided here; the starter's e2e smoke checks it in Chromium.
   it('passes axe-core\'s WCAG 2.2 A and AA rules, contrast aside', async () => {
-    createBackendMock({
+    mockBackend({
       user: {},
       queries: {
         'backend:getPricing': {
@@ -563,7 +563,7 @@ describe('a component rendered over the mock', () => {
 
 describe('resetBackendMock', () => {
   it('forgets the mock: reads answer from a fresh signed-out one', () => {
-    createBackendMock({ user: {} })
+    mockBackend({ user: {} })
     resetBackendMock()
     expect(inSetup(() => useAuth()).isAuthenticated.value).toBe(false)
   })

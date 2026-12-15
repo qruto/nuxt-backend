@@ -50,14 +50,14 @@ export const REQUIRED_FUNCTION_EXPORTS = {
     'listUsageEvents',
     'refundOrder',
   ],
-  email: ['getEmailStatus', 'previewEmails', 'sendEmailPreview', 'getEmailPreferences', 'setEmailTopic', 'unsubscribeAllTopics', 'getEmailLink', 'unsubscribeByLink', 'confirmEmailTopic', 'recordTimeZone', 'syncEmail', 'getAnnouncements', 'dismissAnnouncement', 'getAnnouncementsConsole', 'publishAnnouncement', 'endAnnouncement', 'previewAnnouncement', 'sendAnnouncement', 'cancelAnnouncement', 'getSuppressions', 'liftSuppression'],
-  audit: ['listActivity', 'listWorkspaceActivity', 'listAllActivity', 'getActivation', 'dismissActivation'],
-  notifications: ['listNotifications', 'getUnreadCount', 'markNotificationsRead', 'getNotificationChannels', 'setNotificationChannel', 'getPushConfig', 'subscribePush', 'unsubscribePush', 'deliverNotification'],
-  account: ['exportAccountData', 'getAccountExport', 'eraseAccountData', 'getConsents', 'getConsentTerms', 'grantConsent', 'withdrawConsent', 'chooseStorage', 'getAccountDeletion', 'cancelAccountDeletion', 'getOnboarding', 'completeOnboarding'],
+  email: ['getEmailStatus', 'previewEmails', 'sendEmailPreview', 'getEmailPreferences', 'setEmailTopic', 'unsubscribeAllTopics', 'getEmailLink', 'unsubscribeByLink', 'confirmEmailTopic', 'recordTimeZone', 'syncEmail', 'listAnnouncements', 'dismissAnnouncement', 'getAdminAnnouncements', 'publishAnnouncement', 'endAnnouncement', 'previewAnnouncement', 'sendAnnouncement', 'cancelAnnouncement', 'listAdminSuppressions', 'liftSuppression'],
+  audit: ['listActivity', 'listWorkspaceActivity', 'listAdminActivity', 'getActivation', 'dismissActivation'],
+  notifications: ['listNotifications', 'getUnreadCount', 'markNotificationsRead', 'getNotificationChannels', 'setNotificationChannel', 'getPushConfig', 'subscribePush', 'unsubscribePush', 'runDelivery'],
+  account: ['exportAccountData', 'getAccountExport', 'runErasure', 'getConsents', 'getConsentTerms', 'grantConsent', 'withdrawConsent', 'chooseStorage', 'getAccountDeletion', 'cancelAccountDeletion', 'getOnboarding', 'completeOnboarding'],
 
-  admin: ['listUsers', 'getUser', 'listWorkspaces', 'getWorkspace'],
-  flags: ['getFlags', 'listFlags', 'setFlag'],
-  webhooks: ['getWebhookDeliveries', 'replayWebhookDelivery'],
+  admin: ['listAdminUsers', 'getAdminUser', 'listAdminWorkspaces', 'getAdminWorkspace'],
+  flags: ['getFlags', 'listAdminFlags', 'setFlag'],
+  webhooks: ['listAdminWebhooks', 'replayWebhook'],
 } as const satisfies Record<string, readonly string[]>
 
 /**

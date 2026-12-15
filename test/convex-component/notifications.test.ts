@@ -3,14 +3,14 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { convexTest } from 'convex-test'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import component, { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import component, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { api } from '#hub/component-api'
 import schema from '#hub/component-schema'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { CHANNEL_GATES, CHANNELS } from '../../src/convex/components/backend/notifications'
 import { getBackendError } from '#hub/errors'
 import { setupAudit } from '#hub/audit'
-import type { NotificationEntry, NotificationsPage, UnreadCount } from 'nuxt-backend/email'
+import type { NotificationEntry, NotificationPage, UnreadCount } from 'nuxt-backend/email'
 import { setupNotifications } from '#hub/notifications'
 
 // The in-app inbox end to end: the app's audit instance (as `backend/audit.ts`
@@ -52,7 +52,7 @@ const recordMany = mutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve({ record, forget, recordMany }),
   './notifications.js': () => Promise.resolve({ ...notifications.api }),
@@ -60,7 +60,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const recordRef = makeFunctionReference<'mutation'>('audit:record')
-const listRef = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationsPage>('notifications:listNotifications')
+const listRef = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationPage>('notifications:listNotifications')
 const countRef = makeFunctionReference<'query', Record<string, never>, UnreadCount>('notifications:getUnreadCount')
 const readRef = makeFunctionReference<'mutation', { ids?: string[], all?: boolean }, { marked: number, done: boolean }>('notifications:markNotificationsRead')
 const forgetRef = makeFunctionReference<'mutation', { kind: string, target: string }, { deleted: number, done: boolean }>('audit:forget')

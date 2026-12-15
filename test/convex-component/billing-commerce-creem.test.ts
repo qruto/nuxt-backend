@@ -17,8 +17,8 @@ const fixture = vi.hoisted(() => ({
   ids: { 'pro': 'prod_pro_month', 'pro:year': 'prod_pro_year', 'basic:year': 'prod_basic_year', 'credits100': 'prod_pack_100' },
 }))
 
-vi.mock('#dist/billing', async () => {
-  const source = await import('nuxt-backend/billing')
+vi.mock('#hub/built-billing', async () => {
+  const source = await import('#hub/billing')
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()

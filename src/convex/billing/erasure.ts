@@ -3,7 +3,7 @@ import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
 import { everyPage } from './providers/listing.js'
 import type { BillingProvider } from './providers/provider.js'
 import type { ProviderSubscription } from './providers/records.js'
-import { ProviderAnswerError, ProviderHttpError } from './providers/types.js'
+import { ProviderAnswerError, BillingHttpError } from './providers/types.js'
 import type { BillingContext } from './context.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingSubscription } from './reads.js'
@@ -24,7 +24,7 @@ const EXPORT_ORDERS_MAX = 100
 /** The most of an entity's newest orders an erasure reads to tell whether a subscription ever charged. */
 const CHARGED_ORDERS_READ = 100
 
-/** Export and erasure of one `setupBilling` call. */
+/** Export and erasure of one billing instance. */
 export function createBillingErasure(
   { billTo, adapter, reads, components, accessToken }: BillingContext,
   forgetEntity: (ctx: RunWriteCtx, entityId: string) => Promise<void>,
@@ -90,7 +90,7 @@ export function createBillingErasure(
       // Taken, with an answer the adapter cannot read (Creem's of one with no period yet): cancelled all the same.
       if (error instanceof ProviderAnswerError && error.statusCode < 300) return null
       const neverCharged = subscription.status === 'incomplete' && !charged.has(subscription.id)
-      if (!neverCharged || !(error instanceof ProviderHttpError) || error.retryable) throw adapterFailure(error, 'cancellation')
+      if (!neverCharged || !(error instanceof BillingHttpError) || error.retryable) throw adapterFailure(error, 'cancellation')
       return error.code ?? `HTTP ${error.statusCode}`
     }
   }

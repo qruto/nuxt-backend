@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
-import { createBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { backendError } from '#hub/errors'
 import NotificationInbox from '../../src/runtime/email/components/NotificationInbox.vue'
 import type { NotificationEntry } from 'nuxt-backend/email'
@@ -53,7 +53,7 @@ beforeEach(() => {
     entry('n2', { type: 'app.strip_ready', link: '/strips/s1', data: {}, actor: { kind: 'app', name: null }, workspace: null }),
     entry('n1', { type: 'auth.passkey_added', readAt: 1, data: {}, actor: { kind: 'you', name: 'Ada' }, workspace: null }),
   ]
-  const backend = createBackendMock({ user: { name: 'Ada' } })
+  const backend = mockBackend({ user: { name: 'Ada' } })
   backend.stub('backend:listNotifications', ({ paginationOpts }: { paginationOpts: { numItems: number, cursor: string | null } }) => {
     const start = paginationOpts.cursor ? Number(paginationOpts.cursor) : 0
     if (start > 0 && holding.value) return undefined
@@ -184,7 +184,7 @@ describe('<NotificationInbox>, on the backend mock', () => {
   })
 
   it('says "99+" past the count it keeps exactly, and shows an empty inbox in a polite status', async () => {
-    const backend = createBackendMock({ user: { name: 'Ada' } })
+    const backend = mockBackend({ user: { name: 'Ada' } })
     backend.stub('backend:listNotifications', () => ({ page: [], isDone: true, continueCursor: '' }))
     backend.stub('backend:getUnreadCount', () => ({ count: 99, more: true }))
     const inbox = await mountSuspended(NotificationInbox)
@@ -195,14 +195,14 @@ describe('<NotificationInbox>, on the backend mock', () => {
   })
 
   it('renders nothing for a visitor who is signed out', async () => {
-    createBackendMock({ user: null })
+    mockBackend({ user: null })
     const inbox = await mountSuspended(NotificationInbox)
     await flushPromises()
     expect(inbox.find('[data-notifications="root"]').exists()).toBe(false)
   })
 
   it('renders nothing while an administrator acts as the account, and reads nothing the deployment would refuse', async () => {
-    const backend = createBackendMock({ user: { name: 'Ada' }, session: { impersonatedBy: 'admin-1' } })
+    const backend = mockBackend({ user: { name: 'Ada' }, session: { impersonatedBy: 'admin-1' } })
     const refused = backendError('forbidden', { reason: 'impersonating' }, 'An administrator acting as this account cannot do this.')
     backend.fail('backend:listNotifications', refused)
     backend.fail('backend:getUnreadCount', refused)
@@ -213,7 +213,7 @@ describe('<NotificationInbox>, on the backend mock', () => {
 
   it('marks every notification read, however many calls it takes', async () => {
     let left = 6000
-    const backend = createBackendMock({ user: { name: 'Ada' } })
+    const backend = mockBackend({ user: { name: 'Ada' } })
     backend.stub('backend:listNotifications', () => ({ page: [entry('n1')], isDone: true, continueCursor: '' }))
     backend.stub('backend:getUnreadCount', () => ({ count: Math.min(left, 99), more: left > 99 }))
     backend.stub('backend:markNotificationsRead', () => {

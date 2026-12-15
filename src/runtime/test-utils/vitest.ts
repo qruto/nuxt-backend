@@ -20,7 +20,7 @@ function baseClientEntry(): string {
  * The Vitest preset for an app's tests, as a Vite plugin:
  * `plugins: [backendVitest()]` in each project that tests your Convex
  * functions with `nuxt-backend/test` or your components and pages over
- * {@link createBackendMock}. It does two things:
+ * {@link mockBackend}. It does two things:
  *
  * - inlines `nuxt-backend`, so Vite transforms `nuxt-backend/test` where
  *   the package is installed: its `import.meta.glob` of the component's

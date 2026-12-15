@@ -12,7 +12,7 @@ export type SaveOfferRule
     | { discount: string }
 
 /**
- * `setupBilling({ lifecycle })`: what the package does around a
+ * `defineBackend({ billing: { lifecycle } })`: what the package does around a
  * subscription's life beyond the provider's own.
  */
 export interface BillingLifecycle {
@@ -92,13 +92,13 @@ export type CancelOutcome = { offer: SaveOffer } | { canceled: true, endsAt: num
  * none configured: "Continue" would then cancel at once, so the flow says
  * "Cancel my plan" and asks to confirm instead.
  */
-export interface CancelFlowState {
+export interface CancelFlow {
   offers: boolean
   reasons: CancellationReason[]
 }
 
 /** A purchase and its withdrawal period, as `getWithdrawal` reads it: what `<WithdrawalButton>` shows until `endsAt`. */
-export interface WithdrawalPeriod {
+export interface Withdrawal {
   subscriptionId: string
   /** The plan's catalog key, `null` for a product the catalog does not name. */
   plan: string | null

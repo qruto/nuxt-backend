@@ -9,7 +9,7 @@ import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilitie
 import type { BillingCapabilities } from './providers/provider.js'
 import { type BillingReads, createBillingReads } from './reads.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
-import type { BillingCatalogIds, CreditMeterConfig, SpendCreditsEvent } from './types/records.js'
+import type { CatalogIds, CreditMeterConfig, SpendCreditsOptions } from './types/records.js'
 import type { BillingAccessRule, BillingComponents, BillingEntity, BillingEntityCtx, SetupBillingConfig } from './types/setup.js'
 import { backendEnvironment, readEnv } from '../core/delivery.js'
 import { billingEnvironment } from '../core/environment.js'
@@ -21,20 +21,19 @@ const CALLER_REFUSALS = new Set(['unauthenticated', 'forbidden', 'no_workspace']
 /** What a workspace member who manages none of its billing reads when they try to. */
 const NOT_BILLING_MANAGER = 'Only the workspace\'s owner and admins manage its billing. Ask one of them.'
 
-/** Each `setupBilling` instance's meter lookup: `jobs.define` refuses a count meter with it. */
+/** Each billing instance's meter lookup: `jobs.define` refuses a count meter with it. */
 export const BILLING_METERS = new WeakMap<object, BillingContext['resolveMeter']>()
 
-/** Each `setupBilling` instance's `billTo`: a guest job claimed at sign-up moves to the account's billing entity with it. */
+/** Each billing instance's `billTo`: a guest job claimed at sign-up moves to the account's billing entity with it. */
 export const BILLING_TO = new WeakMap<object, BillingContext['billTo']>()
 
 /**
  * Who each of the package's billing calls is for: the runtime rows every
- * function of `billing.api` checks its caller
- * against. The probe suite's policy registry mirrors them.
+ * packaged billing function checks its caller against. The probe suite's policy registry mirrors them.
  *
  * - `read`: the plan, features, credits and usage — any member, an
  *   impersonating administrator included;
- * - `spend`: credits, through `spendCredits` and `setupAi` — any member,
+ * - `spend`: credits, through `spendCredits` and the AI kit — any member,
  *   never an impersonating administrator;
  * - `checkout`: a checkout link — the billing managers, never an
  *   impersonating administrator;
@@ -76,7 +75,7 @@ export function resolveLimit(limit: number | undefined): number {
 }
 
 /**
- * What the billing modules share, resolved once per `setupBilling` call: the
+ * What the billing modules share, resolved once per billing instance: the
  * configuration with its env-var fallbacks, the provider client, the component
  * handles, and the guards every provider call goes through.
  */
@@ -88,7 +87,7 @@ export interface BillingContext {
   environment: 'sandbox' | 'production'
   webhookSecret: string | undefined
   /** The generated catalog's ids in force: the environment's. */
-  catalogIds: BillingCatalogIds | undefined
+  catalogIds: CatalogIds | undefined
   products: Record<string, string> | undefined
   /** The product ids of retired plans: still a subscriber's plan, never sold again. */
   retiredProductIds: Set<string>
@@ -96,7 +95,7 @@ export interface BillingContext {
   freePlan: { key: string, productId: string } | null
   creditMeters: Record<string, CreditMeterConfig>
   meterNameById: Map<string, string>
-  resolveMeter: (event: Pick<SpendCreditsEvent, 'meter' | 'meterId'>) => (CreditMeterConfig & { key?: string }) | null
+  resolveMeter: (event: Pick<SpendCreditsOptions, 'meter' | 'meterId'>) => (CreditMeterConfig & { key?: string }) | null
   resolveEntity: (ctx: BillingEntityCtx) => Promise<BillingEntity | null>
   requireEntity: (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule) => Promise<BillingEntity>
   allowedEntity: (ctx: RunQueryCtx & { auth?: Auth }, rule: BillingAccessRule) => Promise<BillingEntity | null>
@@ -164,7 +163,7 @@ export interface BillingContext {
 }
 
 /** The catalog's free plan by its key and its monthly product, as `billing sync` wrote it; `null` without one. */
-function freePlanIds(catalogIds: BillingCatalogIds | undefined): BillingContext['freePlan'] {
+function freePlanIds(catalogIds: CatalogIds | undefined): BillingContext['freePlan'] {
   const key = catalogIds?.free
   const productId = key ? catalogIds?.plans?.[key]?.month : undefined
   return key && productId ? { key, productId } : null
@@ -191,7 +190,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
   const meterNameById = new Map(Object.entries(creditMeters).map(([key, meter]) => [meter.meterId, key]))
 
   /** Resolve a spend's target meter from its friendly name or raw meter id. */
-  const resolveMeter = (event: Pick<SpendCreditsEvent, 'meter' | 'meterId'>): (CreditMeterConfig & { key?: string }) | null => {
+  const resolveMeter = (event: Pick<SpendCreditsOptions, 'meter' | 'meterId'>): (CreditMeterConfig & { key?: string }) | null => {
     if (event.meter) {
       const found = creditMeters[event.meter]
       // A catalog not synced yet: nothing can be bought or spent until it is.
@@ -199,7 +198,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
         throw backendError(
           'not_ready',
           { reason: 'no_catalog' },
-          `[nuxt-backend] Unknown credit meter '${event.meter}' — declare it in setupBilling({ credits }) `
+          `[nuxt-backend] Unknown credit meter '${event.meter}' — declare it under \`credits\` in the catalog `
           + 'or generate it with `nuxt-backend billing sync`.',
         )
       }
@@ -213,7 +212,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
   }
 
   /**
-   * Resolve the billing entity: `setupBilling`'s `resolveEntity` when given,
+   * Resolve the billing entity: `billing.resolveEntity` when given,
    * else identity claims — the active workspace (org mode) or the signed-in
    * user (user mode). Claims carry `email` and `activeOrganizationId` via
    * this package's JWT payload. Every Convex context has `auth`, and an
@@ -287,7 +286,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
     if (entity instanceof Error) return entity
     if (!entity) {
       return config.resolveEntity
-        ? backendError('no_workspace', {}, '[nuxt-backend] Billing found no billing entity for this caller: setupBilling\'s resolveEntity returned null.')
+        ? backendError('no_workspace', {}, '[nuxt-backend] Billing found no billing entity for this caller: `billing.resolveEntity` returned null.')
         : backendError('no_workspace', {}, detail)
     }
     if (billTo !== 'workspace') return entity
@@ -381,7 +380,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
 
   // 0.6's own gate would be ignored now: refuse it when the backend is defined, so no one runs on a gate they think holds.
   if ((config as { requireAdmin?: unknown }).requireAdmin !== undefined) {
-    throw new TypeError('[nuxt-backend] billing: `requireAdmin` is gone in 0.7.0. Name your administrators once, with `defineBackend({ admin: { adminRoles, adminUserIds } })`: billing\'s administrator functions read that list (Upgrade: setupBilling({ requireAdmin })).')
+    throw new TypeError('[nuxt-backend] billing: `requireAdmin` is gone in 0.7.0. Name your administrators once, with `defineBackend({ admin: { adminRoles, adminUserIds } })`: billing\'s administrator functions read that list (the Upgrade page has the steps).')
   }
   const administrators: Administrators = { roles: config.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: config.adminUserIds ?? [] }
   const fn = packagedBuilders({

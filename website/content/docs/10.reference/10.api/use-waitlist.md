@@ -32,7 +32,7 @@ One person's standing, as their status page reads it.
 | <a id="cap"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. |
 | <a id="credit"></a> `credit` | `number` | How far up the line friends (and a friend's welcome) moved them, in ms; 0 once they stop waiting. |
 | <a id="perfriend"></a> `perFriend` | `number` | How far each friend moves them, in ms; 0 when sharing is off. |
-| <a id="wave"></a> `wave` | \| [`WaitlistWaveStanding`](/docs/reference/api/access#waitlistwavestanding) \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. |
+| <a id="wave"></a> `wave` | `WaitlistWaveStanding` \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. |
 | <a id="sharecode"></a> `shareCode` | `string` | The code of their share link: `?ref=<shareCode>` on the page that holds the form. |
 | <a id="launchnews"></a> `launchNews` | `boolean` | Whether they asked for launch news. |
 
@@ -58,14 +58,14 @@ What a join leaves behind in `useWaitlist` and the form's `joined` event: the pl
 | <a id="cap-1"></a> `cap` | `number` \| `null` | The most friends that count for one person; `null` for no limit, 0 when sharing is off. | [`WaitlistStatusView`](#waitliststatusview).[`cap`](#cap) |
 | <a id="credit-1"></a> `credit` | `number` | How far up the line friends (and a friend's welcome) moved them, in ms; 0 once they stop waiting. | [`WaitlistStatusView`](#waitliststatusview).[`credit`](#credit) |
 | <a id="perfriend-1"></a> `perFriend` | `number` | How far each friend moves them, in ms; 0 when sharing is off. | [`WaitlistStatusView`](#waitliststatusview).[`perFriend`](#perfriend) |
-| <a id="wave-1"></a> `wave` | \| [`WaitlistWaveStanding`](/docs/reference/api/access#waitlistwavestanding) \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. | [`WaitlistStatusView`](#waitliststatusview).[`wave`](#wave) |
+| <a id="wave-1"></a> `wave` | `WaitlistWaveStanding` \| `null` | Where they stand against the planned wave; `null` when none is planned or they no longer wait. | [`WaitlistStatusView`](#waitliststatusview).[`wave`](#wave) |
 | <a id="sharecode-1"></a> `shareCode` | `string` | The code of their share link: `?ref=<shareCode>` on the page that holds the form. | [`WaitlistStatusView`](#waitliststatusview).[`shareCode`](#sharecode) |
 | <a id="launchnews-1"></a> `launchNews` | `boolean` | Whether they asked for launch news. | [`WaitlistStatusView`](#waitliststatusview).[`launchNews`](#launchnews) |
 | <a id="token"></a> `token` | `string` | The signed token of the status link, `/waitlist#<token>`. | - |
 
 ***
 
-### WaitlistEntryRow
+### WaitlistEntry
 
 One entry as the Waitlist tab lists it.
 
@@ -88,7 +88,7 @@ One entry as the Waitlist tab lists it.
 
 ***
 
-### WaitlistConsole
+### AdminWaitlist
 
 Everything the Waitlist tab shows.
 
@@ -100,8 +100,8 @@ Everything the Waitlist tab shows.
 | <a id="mirror-1"></a> `mirror` | \{ `pending`: `number`; `drift`: `number`; \} | The contacts waiting to be written to the email provider, and those that drifted from their entries. |
 | `mirror.pending` | `number` | - |
 | `mirror.drift` | `number` | - |
-| <a id="entries"></a> `entries` | [`WaitlistEntryRow`](#waitlistentryrow)[] | The oldest entries of the chosen status (waiting by default), at most 200. |
-| <a id="questions"></a> `questions` | [`WaitlistQuestions`](/docs/reference/api/access#waitlistquestions-1) | The questions the app asks, with their choices: the filter's. |
+| <a id="entries"></a> `entries` | [`WaitlistEntry`](#waitlistentry)[] | The oldest entries of the chosen status (waiting by default), at most 200. |
+| <a id="questions"></a> `questions` | `WaitlistQuestions` | The questions the app asks, with their choices: the filter's. |
 | <a id="wave-2"></a> `wave` | \| \{ `size`: `number`; `opensAt`: `number` \| `null`; \} \| `null` | The next wave as planned: how many from the front of the line, and when it opens; `null` when none is planned. |
 
 ***
@@ -129,13 +129,13 @@ The functions `backend/backend.ts` deploys.
 | ------ | ------ |
 | <a id="getwaitlistquestions"></a> `getWaitlistQuestions?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, `Record`\<`string`, `never`\>, `Readonly`\<`Record`\<`string`, readonly `string`[]\>\>\> |
 | <a id="joinwaitlist"></a> `joinWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `email`: `string`; `answers?`: `Record`\<`string`, `string`\>; `launchNews?`: `boolean`; `launchNewsText?`: `string`; `source?`: `string`; `ref?`: `string`; `locale?`: `string`; `human?`: `string` \| `null`; \}, \| \{ `join`: `string`; \} \| `null`\> |
-| <a id="waitliststatus-1"></a> `waitlistStatus?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `token`: `string`; \}, [`WaitlistStatusView`](#waitliststatusview) \| `null`\> |
+| <a id="getwaitliststatus"></a> `getWaitlistStatus?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `token`: `string`; \}, [`WaitlistStatusView`](#waitliststatusview) \| `null`\> |
 | <a id="leavewaitlist"></a> `leaveWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `token`: `string`; \}, `null`\> |
-| <a id="getwaitlistconsole"></a> `getWaitlistConsole?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `status?`: [`WaitlistStatus`](#waitliststatus); `domain?`: `string`; `source?`: `string`; `question?`: `string`; `answer?`: `string`; \}, [`WaitlistConsole`](#waitlistconsole)\> |
+| <a id="getadminwaitlist"></a> `getAdminWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, \{ `status?`: [`WaitlistStatus`](#waitliststatus); `domain?`: `string`; `source?`: `string`; `question?`: `string`; `answer?`: `string`; \}, [`AdminWaitlist`](#adminwaitlist)\> |
 | <a id="admitwaitlist"></a> `admitWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `ids?`: `string`[]; `next?`: `number`; \}, \{ `admitted`: `number`; \}\> |
 | <a id="declinewaitlist"></a> `declineWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `ids`: `string`[]; `abuse?`: `boolean`; \}, \{ `declined`: `number`; \}\> |
 | <a id="notewaitlist"></a> `noteWaitlist?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `id`: `string`; `note`: `string`; \}, `null`\> |
-| <a id="getwaitlistcaps"></a> `getWaitlistCaps?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, `Record`\<`string`, `never`\>, [`WaitlistCaps`](#waitlistcaps) \| `null`\> |
+| <a id="getadminwaitlistcaps"></a> `getAdminWaitlistCaps?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, `Record`\<`string`, `never`\>, [`WaitlistCaps`](#waitlistcaps) \| `null`\> |
 | <a id="planwaitlistwave"></a> `planWaitlistWave?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"public"`, \{ `size`: `number` \| `null`; `opensAt?`: `number` \| `null`; \}, `null`\> |
 
 ***

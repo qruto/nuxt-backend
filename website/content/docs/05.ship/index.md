@@ -29,7 +29,7 @@ Each part's state is detected, never configured: `npx nuxt-backend doctor --prod
 
 A production app has two halves. The **Convex deployment** runs your functions and the `backend` component, with an env of its own. The **Nuxt app** runs on your host, pointed at that deployment. One variable on the deployment, `BACKEND_ENVIRONMENT`, decides whether the providers run in their test modes or live ([Environments](/docs/start/concepts/environments)). Going live takes the same steps every time:
 
-1. **Test and lint the backend.** `defineBackendTestApp` and `asUser` run your functions as the deployment would ([Testing](/docs/develop/testing)), and `backendEslint` applies Convex's rules ([Linting](/docs/develop/testing/linting)).
+1. **Test and lint the backend.** `backendTest` and `asUser` run your functions as the deployment would ([Testing](/docs/develop/testing)), and `backendEslint` applies Convex's rules ([Linting](/docs/develop/testing/linting)).
 2. **Set production's env.** Production's own secrets and provider keys on the deployment, then `npx nuxt-backend env push --prod` for the rest. The host gets the backend URL and a production deploy key ([The env split](/docs/ship/deploy#the-env-split)).
 3. **Deploy both halves.** `npx nuxt-backend deploy --build` pushes the backend, then builds the app against it ([Deploy to production](/docs/ship/deploy)).
 4. **Switch the providers to production.** `billing sync --env production`, `email sync --prod` with PREFS, a verified sending domain, both webhooks registered, production's bot-check keys, a model route and the error-reporting DSN ([Service map](/docs/services)).

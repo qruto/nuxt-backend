@@ -5,12 +5,12 @@ import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import type { Pricing, Billing as BillingRead, Subscription } from '#hub/billing-records'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { registrationBackend } from '../helpers/registration-backend'
 
@@ -39,7 +39,7 @@ const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
     pro: { name: 'Pro', prices: { usd: { month: 2900 }, eur: { month: 2700 } }, credits: { meter: 'credits', units: 500 }, trial: { interval: 'day', count: 14 } },
   },
   packs: { credits500: { name: '500 credits', price: { usd: 4000, eur: 3600 }, credits: { meter: 'credits', units: 500 } } },
-} as BillingCatalog }))
+} as Catalog }))
 
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
@@ -67,7 +67,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'free-plan-suite-secret-0123456789abcdefghijklmno')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   // A workspace the app made itself, queued for the free plan as registerBackendRoutes queues each new one.
@@ -310,7 +310,7 @@ describe('the free plan, end to end', () => {
     const ada = await onFree()
     const plan = await t.mutation(components.backend.account.forget, { userId: ada.userId })
     expect(plan.deleted).toEqual([ada.workspaceId])
-    await t.action(internalFn('backend:eraseAccountData'), { userId: ada.userId, deleted: plan.deleted, left: plan.left, ...(plan.email ? { email: plan.email } : {}) })
+    await t.action(internalFn('backend:runErasure'), { userId: ada.userId, deleted: plan.deleted, left: plan.left, ...(plan.email ? { email: plan.email } : {}) })
     await drain()
     expect(await start(ada.workspaceId!)).toBe('gone')
     expect(await t.query(components.backend.billing.getByUser, { userId: ada.workspaceId! })).toBeNull()
@@ -323,7 +323,7 @@ describe('the free plan, end to end', () => {
     const customer = Object.values(fake.state.customers)[0]!
     customer.externalId = null
     const plan = await t.mutation(components.backend.account.forget, { userId: ada.userId })
-    await t.action(internalFn('backend:eraseAccountData'), { userId: ada.userId, deleted: plan.deleted, left: plan.left })
+    await t.action(internalFn('backend:runErasure'), { userId: ada.userId, deleted: plan.deleted, left: plan.left })
     await drain()
     expect(customer).toMatchObject({ name: null, deletedAt: expect.any(Number) })
     expect(Object.values(fake.state.subscriptions).map(subscription => subscription.status)).toEqual(['canceled'])
@@ -343,7 +343,7 @@ describe('the free plan, end to end', () => {
     await drain()
     expect(await trail()).toEqual([])
     // Then its customer goes at the provider, which revokes the paid plan: those deliveries name the erased workspace, and record nothing.
-    await t.action(internalFn('backend:eraseAccountData'), { userId: ada.userId, deleted: plan.deleted, left: plan.left })
+    await t.action(internalFn('backend:runErasure'), { userId: ada.userId, deleted: plan.deleted, left: plan.left })
     await drain()
     expect(Object.values(fake.state.subscriptions).some(subscription => subscription.productId === pro && subscription.status === 'canceled')).toBe(true)
     expect(await trail()).toEqual([])

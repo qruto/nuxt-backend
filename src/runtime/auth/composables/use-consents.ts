@@ -3,8 +3,8 @@ import { computed, inject, watch, type ComputedRef } from 'vue'
 import { tryUseNuxtApp } from '#imports'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import { AGE_KIND, encodeStorage, STORAGE_PURPOSES, type StorageChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
-import type { ConsentsView, ConsentTerms } from '../../../convex/auth/account/index'
+import { AGE_KIND, encodeStorage, STORAGE_PURPOSES, type CookieChoice, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import type { Consents, ConsentTerms } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -16,12 +16,12 @@ import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useLabels } from '../../core/composables/use-labels'
 import { missingFunction } from '../../core/utils/missing-function'
 
-export type { ConsentsView, ConsentTerms } from '../../../convex/auth/account/index'
-export type { StorageChoice } from '../../../convex/auth/account/consent'
+export type { Consents, ConsentTerms } from '../../../convex/auth/account/index'
+export type { CookieChoice } from '../../../convex/auth/account/consent'
 
 /** The consent functions `backend/backend.ts` deploys. */
 export interface ConsentsApi {
-  getConsents?: FunctionReference<'query', 'public', Record<string, never>, ConsentsView | null>
+  getConsents?: FunctionReference<'query', 'public', Record<string, never>, Consents | null>
   getConsentTerms?: FunctionReference<'query', 'public', Record<string, never>, ConsentTerms>
   grantConsent?: FunctionReference<'mutation', 'public', { kind: string, age?: number, source?: 'prompt' | 'settings' }, null>
   withdrawConsent?: FunctionReference<'mutation', 'public', { kind: string }, null>
@@ -106,7 +106,7 @@ export interface UseConsentsReturn {
    * the consent manager is off and nothing renders. A signed-in person's
    * choice follows them from the ledger to another browser.
    */
-  storage: ComputedRef<StorageChoice>
+  storage: ComputedRef<CookieChoice>
   /**
    * Choose purposes of optional storage: the ones named are set, the rest
    * keep their value, so `allowStorage({ analytics: true })` leaves the others
@@ -114,7 +114,7 @@ export interface UseConsentsReturn {
    * the ledger. A purpose that turns off deletes what it stored. Resolves
    * once saved; a failure to reach the ledger rejects, and the cookie stands.
    */
-  allowStorage: (choice: StorageChoice) => Promise<void>
+  allowStorage: (choice: CookieChoice) => Promise<void>
   /**
    * `true` while the consent manager is on and this browser has not chosen
    * yet. Never while an administrator visits an account: the choice is the
@@ -130,7 +130,7 @@ declare module '#app' {
      * integration that needs a purpose when it is `true`, and stop it when
      * it turns `false`. Runs on the client only.
      */
-    'backend:storage': (choice: StorageChoice) => void | Promise<void>
+    'backend:storage': (choice: CookieChoice) => void | Promise<void>
   }
 }
 
@@ -227,7 +227,7 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
   /** What this browser allows: the cookie, else (signed in) the ledger's choice from another browser. */
   const allowed = computed<StoragePurpose[] | null>(() => allowedBy(cookie.value) ?? (view.value?.storage as StoragePurpose[] | null | undefined) ?? null)
 
-  const storage = computed<StorageChoice>(() => Object.fromEntries(asked.value.map(purpose => [purpose, allowed.value?.includes(purpose) ?? false])))
+  const storage = computed<CookieChoice>(() => Object.fromEntries(asked.value.map(purpose => [purpose, allowed.value?.includes(purpose) ?? false])))
   const isAsking = computed(() => asked.value.length > 0 && allowed.value === null && !visiting.value)
 
   // The value `allowStorage` wrote itself, which it saves to the ledger on its own.
@@ -248,7 +248,7 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
     }, { immediate: true })
   }
 
-  const allowStorage = (choice: StorageChoice): Promise<void> => {
+  const allowStorage = (choice: CookieChoice): Promise<void> => {
     const source = isAsking.value ? 'prompt' : 'settings'
     const next = STORAGE_PURPOSES.filter(purpose => asked.value.includes(purpose) && (purpose in choice ? choice[purpose] === true : storage.value[purpose] === true))
     own = encodeStorage(next)

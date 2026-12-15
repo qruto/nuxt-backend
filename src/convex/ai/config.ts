@@ -6,10 +6,10 @@ import type { LanguageModel } from 'ai'
 import type { BillingDomain } from '../billing/types/surface.js'
 import type { BillingComponents } from '../billing/types/setup.js'
 import type { EventTrail } from '../events/index.js'
-import type { Chat, ChatConfig } from './chat.js'
-import type { Knowledge, KnowledgeConfig } from './knowledge.js'
+import type { Chat, ChatOptions } from './chat.js'
+import type { Knowledge, KnowledgeOptions } from './knowledge.js'
 import type { TokenPriceTable } from './pricing.js'
-import type { ModerationConfig, ModerationCtx, ModerationFlag, ModerationInput, ModerationStatement, ModerationSubject, ModerationVerdict } from './moderation.js'
+import type { ModerationOptions, ModerationCtx, ModerationFlag, ModerationInput, ModerationStatement, ModerationSubject, Moderation } from './moderation.js'
 import type { ImageStoreContext, JobProvenance, ProvenanceConfig } from './provenance/index.js'
 
 // What the AI domain is configured with and what it hands back: every public type
@@ -106,9 +106,9 @@ export interface AiComponents {
         spendLimitUsd?: number
         forward?: string
       }, null>
-      summary: FunctionReference<'query', 'internal', { since: number }, AiCosts>
+      summary: FunctionReference<'query', 'internal', { since: number }, AdminCosts>
     }
-    /** The auth tables, where `getCosts` reads whether its caller is an administrator now. */
+    /** The auth tables, where `getAdminCosts` reads whether its caller is an administrator now. */
     adapter: { findOne: FunctionReference<'query', 'internal'> }
   }
   /**
@@ -413,7 +413,7 @@ export interface SetupAiConfig {
    * is recorded like any run's, so `spendLimit` counts it. Default
    * `{ model: 'meta-llama/llama-guard-4-12b' }`.
    */
-  moderation?: ModerationConfig
+  moderation?: ModerationOptions
   /**
    * The daily ceiling on what AI costs the whole app ({@link AiSpendLimit}).
    * A `sandbox` deployment, a public demo, refuses every metered call,
@@ -485,7 +485,7 @@ export interface FinalizedCost<Args extends PropertyValidators, Result> {
   estimate: number | ((args: ObjectType<Args>) => number)
   /** The credits actually consumed, from what the handler returned. */
   finalize: (result: Result, usage: MeteredUsage) => number
-  /** Not here: a cost is finalized from the result or reported by the model ({@link ReportedCost}), never both. */
+  /** Not here: a cost is finalized from the result or reported by the model (`ReportedCost`), never both. */
   creditsPerUsd?: never
 }
 
@@ -495,7 +495,7 @@ export interface FinalizedCost<Args extends PropertyValidators, Result> {
  * through the AI Gateway reports its cost in US dollars
  * (`providerMetadata.gateway.cost`).
  *
- * The estimate is the ceiling, as for a {@link FinalizedCost}: a cost above it
+ * The estimate is the ceiling, as for a `FinalizedCost`: a cost above it
  * settles at the reservation. A call that reports no cost (a model object of
  * your own) is priced by its tokens from `prices` when the table has its
  * model; otherwise, and for a stream left unread or broken before it
@@ -528,7 +528,7 @@ export interface ReportedCost<Args extends PropertyValidators> {
   round?: 'up' | 'nearest' | 'none'
   /** The fewest credits a run settles at. Default `0`. */
   minimum?: number
-  /** Not here: a cost is reported by the model or finalized from the result ({@link FinalizedCost}), never both. */
+  /** Not here: a cost is reported by the model or finalized from the result (`FinalizedCost`), never both. */
   finalize?: never
 }
 
@@ -549,7 +549,7 @@ export interface MeteredContext extends ImageStoreContext {
   /**
    * The model to call: the call's own (`model` on the action, else on
    * the AI domain), or another by id or object. Every call made through what it
-   * returns counts toward the run's cost: a {@link ReportedCost} settles from
+   * returns counts toward the run's cost: a `ReportedCost` settles from
    * what those calls report.
    *
    * @example
@@ -560,7 +560,7 @@ export interface MeteredContext extends ImageStoreContext {
   model: (model?: AiModel) => MeteredModel
 }
 
-export interface MeteredActionConfig<Args extends PropertyValidators, Result = unknown> {
+export interface MeteredActionOptions<Args extends PropertyValidators, Result = unknown> {
   /**
    * The configured credit meter to charge (`defineBackend({ billing: { credits } })` /
    * catalog key) — or `false` for a rate-limit-only action.
@@ -608,15 +608,15 @@ export interface MeteredActionConfig<Args extends PropertyValidators, Result = u
   handler: (ctx: GenericActionCtx<GenericDataModel> & MeteredContext, args: ObjectType<Args>) => Promise<Result>
 }
 
-export interface MeteredStreamConfig<Args extends PropertyValidators, Result = unknown> {
+export interface MeteredStreamOptions<Args extends PropertyValidators, Result = unknown> {
   /** Registry key — unique per app; the HTTP dispatcher routes by it. */
   name: string
   /** The configured credit meter to charge, or `false` for limit-only. */
   meter: string | false
   /**
-   * Credits per stream. Default `1`. A {@link FinalizedCost} prices what the
+   * Credits per stream. Default `1`. A `FinalizedCost` prices what the
    * handler *returns* — return the model's token usage from it; a
-   * {@link ReportedCost} settles from what the model calls through
+   * `ReportedCost` settles from what the model calls through
    * `ctx.model()` reported once the stream ends.
    */
   cost?: MeteredCost<Args, Result>
@@ -663,8 +663,8 @@ export interface PersonCost {
   runs: number
 }
 
-/** What AI cost over a window (`getCosts`): the admin console's Costs tab. */
-export interface AiCosts {
+/** What AI cost over a window (`getAdminCosts`): the admin console's Costs tab. */
+export interface AdminCosts {
   /** The window's first UTC day, as its first millisecond. */
   since: number
   usd: number
@@ -686,7 +686,7 @@ export interface AiApi {
    * person; refused (`forbidden`) to anyone else. The caller passes the
    * moment, so the query reads no clock.
    */
-  getCosts: RegisteredQuery<'public', { since: number }, Promise<AiCosts>>
+  getAdminCosts: RegisteredQuery<'public', { since: number }, Promise<AdminCosts>>
   /**
    * A recorded decision's statement of reasons (DSA Art. 17), for the person
    * it was about or an administrator; `null` to anyone else, once the record
@@ -699,7 +699,7 @@ export interface AiApi {
    * person; refused (`forbidden`) to anyone else. The admin console's
    * Moderation tab reads it.
    */
-  listModerationFlags: RegisteredQuery<'public', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, Promise<{ page: ModerationFlag[], isDone: boolean, continueCursor: string }>>
+  listAdminModerationFlags: RegisteredQuery<'public', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, Promise<{ page: ModerationFlag[], isDone: boolean, continueCursor: string }>>
 }
 
 export interface Ai {
@@ -746,7 +746,7 @@ export interface Ai {
    * })
    * ```
    */
-  meteredAction: <Args extends PropertyValidators, Result>(config: MeteredActionConfig<Args, Result>) => ReturnType<typeof actionGeneric>
+  meteredAction: <Args extends PropertyValidators, Result>(config: MeteredActionOptions<Args, Result>) => ReturnType<typeof actionGeneric>
   /**
    * A metered, persisted token stream. Returns `{ start, body }` to re-export
    * from your module — `useAiStream` drives them: `start` reserves credits and
@@ -758,7 +758,7 @@ export interface Ai {
    * HTTP call, or it died mid-flight) holds its reservation until the
    * scheduled auto-release hands the credits back — `streamTimeout`.
    */
-  stream: <Args extends PropertyValidators, Result>(config: MeteredStreamConfig<Args, Result>) => {
+  stream: <Args extends PropertyValidators, Result>(config: MeteredStreamOptions<Args, Result>) => {
     start: ReturnType<typeof actionGeneric>
     body: ReturnType<typeof queryGeneric>
   }
@@ -797,7 +797,7 @@ export interface Ai {
    * })
    * ```
    */
-  chat: (config: ChatConfig) => Chat
+  chat: (config: ChatOptions) => Chat
   /**
    * A knowledge store: each billing entity's documents in a namespace of
    * their own, plus one the app owns, searched by meaning. Built on
@@ -812,7 +812,7 @@ export interface Ai {
    * export const { documents, add, search, remove, embed } = knowledge.api
    * ```
    */
-  knowledge: (config: KnowledgeConfig) => Knowledge
+  knowledge: (config: KnowledgeOptions) => Knowledge
   /**
    * What made a stored file (`ctx.storeImage` recorded it): the models,
    * when, and the ids of its inputs; `null` for a file nothing recorded.
@@ -844,7 +844,7 @@ export interface Ai {
    * const { blocked } = await ai.moderate(ctx, { text: title }, { subject: comicId, stage: 'title' })
    * ```
    */
-  moderate: (ctx: ModerationCtx, input: ModerationInput, about?: ModerationSubject) => Promise<ModerationVerdict>
+  moderate: (ctx: ModerationCtx, input: ModerationInput, about?: ModerationSubject) => Promise<Moderation>
   /**
    * {@link Ai.moderate}, refusing content the policy blocks: `invalid_input`
    * with reason `content_blocked` (on `prompt` when there is text, else on
@@ -866,8 +866,8 @@ export interface Ai {
   requireSafe: (ctx: ModerationCtx, input: ModerationInput, about?: ModerationSubject) => Promise<void>
   /**
    * The admin console's functions, which `backend/backend.ts` deploys:
-   * `getCosts`, what each person's AI calls cost, which the Costs tab
-   * reads, and `listModerationFlags`, what the safety classifier flagged,
+   * `getAdminCosts`, what each person's AI calls cost, which the Costs tab
+   * reads, and `listAdminModerationFlags`, what the safety classifier flagged,
    * which the Moderation tab reads.
    */
   api: AiApi

@@ -1,13 +1,13 @@
 import type { CheckoutFieldWrite, CheckoutLink, DiscountWrite, FeatureWrite, MeterWrite, PolarOrganization, ProviderAccount, ProviderAccountSettings, HeldDiscount, ProviderFeature, ProviderMetadata, ProviderMeter } from './objects.js'
 import type { BillingDelivery, ProviderEntity, Checkout, Invoice, Order, Refund, ProviderSubscription } from './records.js'
-import type { BillingProviderName, ProviderEnvironment, ProviderHttpError } from './types.js'
+import type { BillingProviderName, ProviderEnvironment, BillingHttpError } from './types.js'
 
 // The one interface the four merchants of record are driven through. An
 // adapter is a plain object of `fetch` calls over providers/http.ts: no
 // provider SDK at runtime, no Convex, no clock of its own. Everything a
 // provider cannot do is said twice: as a value in `capabilities`, which the
 // UI and the server read before they offer the call, and as a
-// `ProviderUnsupportedError` from the call itself.
+// `BillingUnsupportedError` from the call itself.
 
 /**
  * What a provider's API can do, as values: how, not only whether. One
@@ -240,14 +240,14 @@ export interface BillingProviderOptions {
    * own run it explains: an error never carries it by itself, as a body can
    * quote a customer and `fetch`'s own words can name a URL with an email.
    */
-  onRefusal?: (error: ProviderHttpError, said: string) => void
+  onRefusal?: (error: BillingHttpError, said: string) => void
 }
 
 /**
  * The calls every billing provider answers. Every method is one or a few
  * HTTP requests; none reads or writes the app's own records. A failed
- * request throws `ProviderHttpError`; a call the provider's API lacks
- * throws `ProviderUnsupportedError`.
+ * request throws `BillingHttpError`; a call the provider's API lacks
+ * throws `BillingUnsupportedError`.
  *
  * `retryable` says the same request may pass later, never that it is safe
  * to repeat: a write that timed out may have been carried out. A read is
@@ -290,7 +290,7 @@ export interface BillingProvider {
   /**
    * Whether the query on the success URL is the provider's own. Only where
    * `capabilities.redirect` is `signed` (Creem: SHA-256 over the pairs with
-   * the API key as salt); the others throw `ProviderUnsupportedError`.
+   * the API key as salt); the others throw `BillingUnsupportedError`.
    * Access is granted by `order.paid`, never by the redirect.
    */
   verifyRedirect: (search: string | URLSearchParams) => Promise<boolean>
@@ -304,10 +304,10 @@ export interface BillingProvider {
      * (`customer:<entityId>`): Stripe and Dodo return the first one to a
      * retry. Polar refuses a second customer with the same external id,
      * which the adapter reads as the first; Creem creates customers only at
-     * checkout and throws `ProviderUnsupportedError`.
+     * checkout and throws `BillingUnsupportedError`.
      */
     create: (entity: ProviderEntity, idempotencyKey: string) => Promise<{ id: string }>
-    /** Delete the customer for an account's erasure, where `capabilities.erasure`: Polar `DELETE /v1/customers/{id}?anonymize=true`, Stripe `DELETE /v1/customers/{id}`. Dodo and Creem throw `ProviderUnsupportedError`. */
+    /** Delete the customer for an account's erasure, where `capabilities.erasure`: Polar `DELETE /v1/customers/{id}?anonymize=true`, Stripe `DELETE /v1/customers/{id}`. Dodo and Creem throw `BillingUnsupportedError`. */
     delete: (customerId: string) => Promise<void>
     /**
      * Delete the customer of an entity by the entity's id, where the
@@ -362,7 +362,7 @@ export interface BillingProvider {
   /** The provider's products, for `billing sync` and `billing check`. */
   readonly catalog: {
     list: () => Promise<ProviderProduct[]>
-    /** Create the product of a catalog key, or bring the one that has it in line. Throws `ProviderUnsupportedError` where `capabilities.catalog` is `false`. */
+    /** Create the product of a catalog key, or bring the one that has it in line. Throws `BillingUnsupportedError` where `capabilities.catalog` is `false`. */
     upsert: (product: ProductWrite) => Promise<ProviderProduct>
     /** Change the trial of a product that exists, or price it in more currencies, and nothing else of it: what it is sold at already stays, with whoever bought it. Polar, which never rewrites a product. */
     update?: (productId: string, change: { trial?: ProductTrial | null, addPrices?: ProductPriceWrite[] }) => Promise<ProviderProduct>

@@ -3,8 +3,8 @@ import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import type { ReferralProgram } from '../../src/convex/billing/referrals/index'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import type { ReferralProgram } from '#hub/referrals'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { useReferrals, type UseReferralsReturn } from '../../src/runtime/billing/composables/use-referrals'
 
 // useReferrals over the backend mock: the person's code, made on the first
@@ -26,9 +26,9 @@ afterEach(() => {
 
 const PROGRAM: ReferralProgram = { referred: { kind: 'trial', days: 14 }, referrer: { kind: 'pack', name: '500 credits' }, holdDays: 30, caps: { perReferrer: null, perMonth: null } }
 
-function signedIn(program: ReferralProgram = PROGRAM): BackendMock {
-  const backend = createBackendMock({ user: {}, queries: { 'backend:getReferrals': { claimed: 3, held: 1, rewarded: 1, referrals: [] } } })
-  backend.stub('backend:getReferralCode', () => ({ code: 'ADA 123', sharePages: false, program }))
+function signedIn(program: ReferralProgram = PROGRAM): MockBackend {
+  const backend = mockBackend({ user: {}, queries: { 'backend:getReferrals': { claimed: 3, held: 1, rewarded: 1, referrals: [] } } })
+  backend.stub('backend:ensureReferralCode', () => ({ code: 'ADA 123', sharePages: false, program }))
   backend.stub('backend:setReferralSharing', () => null)
   return backend
 }
@@ -62,7 +62,7 @@ describe('useReferrals', () => {
   it('makes the code on the first read, with the link on this site and what both sides get', async () => {
     const backend = signedIn()
     const referrals = await inPage()
-    expect(backend.callsTo('backend:getReferralCode')).toEqual([{}])
+    expect(backend.callsTo('backend:ensureReferralCode')).toEqual([{}])
     expect(referrals.code.value).toBe('ADA 123')
     expect(referrals.link.value).toBe(`${window.location.origin}/r/ADA%20123`)
     expect(referrals.shareText.value).toBe('Try this app with my link. You get 14 days free. I earn 500 credits when you become a customer.')
@@ -95,7 +95,7 @@ describe('useReferrals', () => {
     expect(referrals.code.value).toBeNull()
     expect(referrals.link.value).toBeNull()
     expect(referrals.isLoading.value).toBe(false)
-    expect(backend.callsTo('backend:getReferralCode')).toEqual([])
+    expect(backend.callsTo('backend:ensureReferralCode')).toEqual([])
 
     backend.signIn()
     await flushPromises()
@@ -108,7 +108,7 @@ describe('useReferrals', () => {
 
   it('says why the code could not be read, and is done loading', async () => {
     const backend = signedIn()
-    backend.fail('backend:getReferralCode', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
+    backend.fail('backend:ensureReferralCode', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     const referrals = await inPage()
     expect(referrals.code.value).toBeNull()
     expect(referrals.error.value).toMatchObject({ code: 'unavailable' })

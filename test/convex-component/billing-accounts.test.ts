@@ -5,10 +5,10 @@ import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { registrationBackend } from '../helpers/registration-backend'
 
@@ -30,7 +30,7 @@ const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
     pro: { name: 'Pro', prices: { month: 2900 }, quotas: { projects: 10 } },
   },
   quotas: { projects: { description: 'Projects' } },
-} as BillingCatalog }))
+} as Catalog }))
 
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
@@ -40,8 +40,8 @@ const built = vi.hoisted(() => ({ billing: null as unknown }))
 // The scaffold's `nuxt-backend/billing` (the built package) is the
 // sources' here, so every line this suite runs counts against src/, and
 // its billing is per account.
-vi.mock('#dist/billing', async () => {
-  const source = await import('nuxt-backend/billing')
+vi.mock('#hub/built-billing', async () => {
+  const source = await import('#hub/billing')
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
@@ -75,7 +75,7 @@ vi.stubEnv('SITE_URL', 'http://localhost:3000')
 vi.stubEnv('AUTH_SECRET', 'billing-accounts-suite-secret-0123456789abcdefgh')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   [`${SCAFFOLD}projects.ts`]: async () => {

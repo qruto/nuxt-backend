@@ -2,7 +2,7 @@ import type { WorkflowCtx } from '@convex-dev/workflow'
 import { v } from 'convex/values'
 import { getBackendError } from '../../core/errors.js'
 import { logBackend } from '../../core/log.js'
-import type { SpendReservation } from '../../billing/index.js'
+import type { Reservation } from '../../billing/types/records.js'
 import { BILLING_METERS } from '../../billing/context.js'
 import { catalogPayload } from '../job-errors.js'
 import type { ModerationInput } from '../moderation.js'
@@ -94,7 +94,7 @@ export function createBilling(core: QueueCore) {
   }
 
   /** `job.charge(0)`: nothing made, nothing billed. The hold goes back, and the job is charged nothing. */
-  const chargeNothing = async (ctx: ActionCtx, job: JobRow, hold: SpendReservation): Promise<undefined> => {
+  const chargeNothing = async (ctx: ActionCtx, job: JobRow, hold: Reservation): Promise<undefined> => {
     await billing.releaseSpend(ctx as never, released(hold))
     const { refund } = await ctx.runMutation(queue.mark, { jobId: job._id, charged: true as const, price: 0 })
     if (refund) await scheduleRefund(ctx, job._id)
@@ -120,7 +120,7 @@ export function createBilling(core: QueueCore) {
     // Charged by output: what it made, never above what it held; the rest goes back with the settle.
     const price = amount === undefined ? undefined : settledAmount(job.cost, amount)
     if (price === 0) return await chargeNothing(ctx, job, hold)
-    let held: SpendReservation | undefined
+    let held: Reservation | undefined
     try {
       // A hold that lapsed is taken again for what the job charges, not its whole cost.
       held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: price ?? job.cost, externalId: hold.externalId, hold: HOLD_MS })
@@ -141,7 +141,7 @@ export function createBilling(core: QueueCore) {
    * hold let go and the refusal recorded, the job failed
    * ({@link billingRefused}).
    */
-  const chargeRefused = async (ctx: ActionCtx, job: JobRow, hold: SpendReservation, attempt: number, error: unknown): Promise<BillOutcome | undefined> => {
+  const chargeRefused = async (ctx: ActionCtx, job: JobRow, hold: Reservation, attempt: number, error: unknown): Promise<BillOutcome | undefined> => {
     const kept = waitsForBilling(error, attempt) && await ctx.runMutation(queue.chargeWaits, { jobId: job._id })
     if (!kept) await billing.releaseSpend(ctx as never, released(hold))
     return await billingRefused(ctx, job, error, attempt)
@@ -161,7 +161,7 @@ export function createBilling(core: QueueCore) {
       await billing.releaseSpend(ctx as never, released(hold))
       return
     }
-    let held: SpendReservation
+    let held: Reservation
     try {
       held = await billing.reserveCredits(ctx as never, { userId: job.owner, meter: hold.meter, meterId: hold.meterId, value: job.cost, externalId: hold.externalId, hold: HOLD_MS })
     }

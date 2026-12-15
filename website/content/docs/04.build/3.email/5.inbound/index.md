@@ -74,7 +74,7 @@ export const email = setupEmail(components, {
 `npx nuxt-backend email sync` creates the inbox at Resend, on a domain with receiving turned on, and subscribes the webhook to its `inbox.email.received` events. It runs the `syncInbound` function of `email.api`, which also says what is left to do by hand (the domain's receiving and its MX record, or a webhook that does not exist yet). Re-export it, and the two functions of the admin console's Inbox tab, beside the rest:
 
 ```ts [backend/email.ts]
-export const { getEmailStatus, submitContactMessage, getInboxConsole, replyToInbox, syncInbound, previewEmails, sendEmailPreview } = email.api
+export const { getEmailStatus, submitContactMessage, getAdminInbox, replyToInbox, syncInbound, previewEmails, sendEmailPreview } = email.api
 ```
 
 `email sync` prints the inbox, its domain, the webhook's inbound events and what is left to do, and its `--json` carries them as `inbound`. Without the re-export it says so in one line and syncs the rest. A dry run leaves the inbox alone. `doctor --fix` asks `syncInbound` for its own dry run (`{ dryRun: true }`), so the inbox it would create and the events it would add are among the changes you confirm before the sync runs.

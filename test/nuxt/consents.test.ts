@@ -3,7 +3,7 @@ import { computed, defineComponent, h, nextTick, ref, toValue, type Component, t
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { clearNuxtState, useNuxtApp } from '#imports'
 import { ConvexError } from 'convex/values'
-import type { ConsentsView, ConsentTerms } from 'nuxt-backend/auth'
+import type { Consents, ConsentTerms } from 'nuxt-backend/auth'
 
 // The consent ledger on the page: useConsents over a stand-in for
 // `backend/account.ts`, <ConsentPrompt> as a dialog that holds the page
@@ -13,7 +13,7 @@ import type { ConsentsView, ConsentTerms } from 'nuxt-backend/auth'
 
 const authenticated = ref(true)
 const visiting = ref(false)
-const view = ref<ConsentsView | null | undefined>(undefined)
+const view = ref<Consents | null | undefined>(undefined)
 const terms = ref<ConsentTerms | undefined>(undefined)
 const purposes = ref<string[]>([])
 
@@ -83,7 +83,7 @@ const render = (component: object, props: Record<string, unknown> = {}, slots: R
 const TERMS = { kind: 'terms', version: '2026-10-01', url: '/terms', required: true, grantedVersion: null, grantedAt: null, current: false }
 const PRIVACY = { kind: 'privacy', version: '2026-10-01', url: '/privacy', required: true, grantedVersion: '2026-10-01', grantedAt: 1, current: true }
 const GALLERY = { kind: 'gallery', version: '2026-10-01', url: '/gallery-rules', required: false, grantedVersion: null, grantedAt: null, current: false }
-const viewOf = (overrides: Partial<ConsentsView> = {}): ConsentsView => ({ consents: [TERMS, PRIVACY, GALLERY], missing: ['terms'], storage: null, minimumAge: null, ...overrides })
+const viewOf = (overrides: Partial<Consents> = {}): Consents => ({ consents: [TERMS, PRIVACY, GALLERY], missing: ['terms'], storage: null, minimumAge: null, ...overrides })
 
 const STORAGE_COOKIE = 'backend.storage'
 const clearCookie = () => {

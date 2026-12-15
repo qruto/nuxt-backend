@@ -1,4 +1,4 @@
-import type { EmailMessage, EmailRenderContext, NewDeviceEmailData } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { describeOrigin, linkBlocks } from '../helpers.js'
 
 /**
@@ -6,7 +6,7 @@ import { describeOrigin, linkBlocks } from '../helpers.js'
  * used before, which device, from where and when, and the link to the
  * security page, where the person signs that device out.
  */
-export function newDevice({ email, requestedFrom, url }: NewDeviceEmailData, context: EmailRenderContext): EmailMessage {
+export function newDevice({ email, requestedFrom, url }: EmailData<'newDevice'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const origin = requestedFrom ? ` ${describeOrigin(requestedFrom, context)}` : ''
   const intro = `${t('email.newDevice.intro')}${origin} ${t('email.newDevice.warning')}`

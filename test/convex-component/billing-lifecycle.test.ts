@@ -4,12 +4,12 @@ import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionRe
 import { convexTest, type TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import schema from '#hub/component-schema'
 import { MAINTENANCE_TASKS, RENEWAL_CONSENT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
 import { SAVE_OFFER_OPEN_MS } from '../../src/convex/components/backend/subscriptions'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import type { Billing, Subscription } from '#hub/billing-records'
 
@@ -34,7 +34,7 @@ const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
     pro: { name: 'Pro', prices: { month: 1200 }, credits: { meter: 'credits', units: 500 }, features: ['priority'], trial: { interval: 'day', count: 14, pass: true } },
   },
   features: { priority: { description: 'Priority support' } },
-} as BillingCatalog }))
+} as Catalog }))
 
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
@@ -60,7 +60,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'lifecycle-suite-secret-0123456789abcdefghijklmnop')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })

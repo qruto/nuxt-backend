@@ -1,4 +1,4 @@
-import { type BillingCatalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
+import { type Catalog, isFreePlan, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { meterUsageFindings } from './doctor'
 import { billingProviderName } from '../../convex/billing/providers/index'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
@@ -49,7 +49,7 @@ export async function polarIdFindings(rootDir: string, environment: 'sandbox' | 
 }
 
 /** The catalog keys an adapter provider needs an id for: every price of a paid plan still sold, and every pack. */
-export function adapterProductKeys(catalog: BillingCatalog): string[] {
+export function adapterProductKeys(catalog: Catalog): string[] {
   const plans = Object.entries(catalog.plans ?? {})
     .filter(([, plan]) => !plan.retired && !isFreePlan(plan))
     .flatMap(([key, plan]) => pricedIntervals(plan).map(interval => planProductKey(key, interval)))
@@ -84,7 +84,7 @@ function tokenProblem(name: AdapterName, token: string, environment: 'sandbox' |
  *
  * @internal
  */
-export async function adapterBillingFindings(rootDir: string, catalog: BillingCatalog, env: Record<string, string | undefined>, name: AdapterName, environment: 'sandbox' | 'production', { prod = false }: { prod?: boolean } = {}): Promise<PreflightFinding[]> {
+export async function adapterBillingFindings(rootDir: string, catalog: Catalog, env: Record<string, string | undefined>, name: AdapterName, environment: 'sandbox' | 'production', { prod = false }: { prod?: boolean } = {}): Promise<PreflightFinding[]> {
   const label = PROVIDER_LABEL[name]
   const findings = [...meterUsageFindings(catalog), ...prod ? [] : await adapterIdFindings(rootDir, catalog, name, environment)]
   const token = env.BILLING_ACCESS_TOKEN
@@ -112,7 +112,7 @@ export async function adapterBillingFindings(rootDir: string, catalog: BillingCa
 }
 
 /** Every product the provider sells has its id in the environment billed, shaped as the provider's. */
-export async function adapterIdFindings(rootDir: string, catalog: BillingCatalog, name: AdapterName, environment: 'sandbox' | 'production', launched = true): Promise<PreflightFinding[]> {
+export async function adapterIdFindings(rootDir: string, catalog: Catalog, name: AdapterName, environment: 'sandbox' | 'production', launched = true): Promise<PreflightFinding[]> {
   const label = PROVIDER_LABEL[name]
   let ids: Record<string, string>
   try {

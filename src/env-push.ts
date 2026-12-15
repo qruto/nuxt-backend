@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { readTextIfPresent } from './source-text'
 import { dirname, join } from 'node:path'
 import { CONTRACT_ENV_NAMES, DERIVED_DEPLOYMENT_ENV, DEV_ONLY_DEPLOYMENT_ENV, OPTIONAL_DEPLOYMENT_ENV, REQUIRED_DEPLOYMENT_ENV } from './convex/core/env-registry'
-import { type BackendEnvironment, parseBackendEnvironment } from './convex/core/environment'
+import { type Stage, parseBackendEnvironment } from './convex/core/environment'
 import { appMonitoringDsn } from './monitoring'
 import { deriveDeploymentUrls, isDevDeploymentId, localSiteUrl, readEnvFiles } from './deployment'
 import { runConvex } from './convex-cli'
@@ -190,7 +190,7 @@ function localValue(name: string, localEnv: Record<string, string>): string | un
  * dev deployment (cloud or local), `preview` for a preview, and
  * `production` for any other. A `sandbox` is the one value set by hand.
  */
-export function deploymentEnvironment({ dev, preview }: { dev: boolean, preview: boolean }): Exclude<BackendEnvironment, 'sandbox'> {
+export function deploymentEnvironment({ dev, preview }: { dev: boolean, preview: boolean }): Exclude<Stage, 'sandbox'> {
   return dev ? 'development' : preview ? 'preview' : 'production'
 }
 
@@ -311,7 +311,7 @@ export async function deploymentEnvNames(rootDir: string, options: DeploymentTar
  * or is none of the four kinds, which the backend treats as unset (test mode,
  * the sandbox). Read it only when the deployment lists the name.
  */
-export async function deploymentBackendEnvironment(rootDir: string, options: DeploymentTarget = {}): Promise<BackendEnvironment | null> {
+export async function deploymentBackendEnvironment(rootDir: string, options: DeploymentTarget = {}): Promise<Stage | null> {
   try {
     const { stdout } = await runConvex(rootDir, ['env', 'get', ...deploymentFlags(options), 'BACKEND_ENVIRONMENT'])
     return parseBackendEnvironment(stdout) ?? null

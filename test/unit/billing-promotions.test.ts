@@ -7,7 +7,7 @@ import { polarProvider } from '../../src/cli/billing/provider'
 import { polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
-import { type BillingCatalog, type CatalogDiscount, discountProductKeys } from '#hub/catalog'
+import { type Catalog, type CatalogDiscount, discountProductKeys } from '#hub/catalog'
 
 // Promotions in the catalog: `billing sync` pushes each discount as the
 // provider's own, finds it again by its key, keeps it in line in place
@@ -30,7 +30,7 @@ const launch: CatalogDiscount = {
   products: { plans: ['pro'], interval: 'month' },
 }
 
-const catalog = (discounts: Record<string, CatalogDiscount>, extra: Partial<BillingCatalog> = {}): BillingCatalog => ({
+const catalog = (discounts: Record<string, CatalogDiscount>, extra: Partial<Catalog> = {}): Catalog => ({
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: {
@@ -63,7 +63,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const sync = (shape: BillingCatalog, options: { dryRun?: boolean } = {}) =>
+const sync = (shape: Catalog, options: { dryRun?: boolean } = {}) =>
   syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: {} })
 
 /** The fake provider's discount by its catalog key. */
@@ -260,7 +260,7 @@ describe('doctor — promotions', () => {
     featureKindByKey: {},
     productByKey: {},
   }
-  const finding = (shape: BillingCatalog, id: string, organization: BillingOrganizationState | null = state) =>
+  const finding = (shape: Catalog, id: string, organization: BillingOrganizationState | null = state) =>
     collectBillingFindings(shape, organization, { tokenPresent: true }).find(entry => entry.id === id)
 
   it('warns about a public promotion without a per-customer limit, a cap or an end', () => {

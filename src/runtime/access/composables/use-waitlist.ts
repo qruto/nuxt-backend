@@ -2,9 +2,9 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, reactive, ref, type Ref, shallowRef, toValue } from 'vue'
 import { useRoute } from '#imports'
 import { useAction, useMutation } from 'nuxt-convex-module/client'
-import type { WaitlistCaps, WaitlistConsole, WaitlistPlace, WaitlistStatusView } from '../../../convex/access/waitlist/index'
+import type { WaitlistCaps, AdminWaitlist, WaitlistPlace, WaitlistStatusView } from '../../../convex/access/waitlist/index'
 import { SOURCE_FORM, WAITLIST_SOURCE_MAX, type WaitlistQuestions, type WaitlistStatus } from '../../../convex/access/waitlist/rules'
-import type { CampaignAttribution } from '../../../convex/billing/types/options'
+import type { Campaign } from '../../../convex/events/funnel'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { checkEmail, invalidInput, stepState } from '../../auth/utils/auth-steps'
 import { useActiveLocale } from '../../core/utils/active-locale'
@@ -19,20 +19,20 @@ import { usePageOrigin } from '../../core/utils/page-origin'
 import { onPageOpen } from '../../core/utils/page-open'
 import { takeFragment, type TabKeep, tabKeep } from '../../core/utils/tab-keep'
 
-export type { WaitlistCaps, WaitlistConsole, WaitlistEntryRow, WaitlistPlace, WaitlistStatusView } from '../../../convex/access/waitlist/index'
+export type { WaitlistCaps, AdminWaitlist, WaitlistEntry, WaitlistPlace, WaitlistStatusView } from '../../../convex/access/waitlist/index'
 export type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
 
 /** The functions `backend/backend.ts` deploys. */
 export interface WaitlistApiRefs {
   getWaitlistQuestions?: FunctionReference<'query', 'public', Record<string, never>, WaitlistQuestions>
   joinWaitlist?: FunctionReference<'action', 'public', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, { join: string } | null>
-  waitlistStatus?: FunctionReference<'query', 'public', { token: string }, WaitlistStatusView | null>
+  getWaitlistStatus?: FunctionReference<'query', 'public', { token: string }, WaitlistStatusView | null>
   leaveWaitlist?: FunctionReference<'mutation', 'public', { token: string }, null>
-  getWaitlistConsole?: FunctionReference<'query', 'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, WaitlistConsole>
+  getAdminWaitlist?: FunctionReference<'query', 'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, AdminWaitlist>
   admitWaitlist?: FunctionReference<'mutation', 'public', { ids?: string[], next?: number }, { admitted: number }>
   declineWaitlist?: FunctionReference<'mutation', 'public', { ids: string[], abuse?: boolean }, { declined: number }>
   noteWaitlist?: FunctionReference<'mutation', 'public', { id: string, note: string }, null>
-  getWaitlistCaps?: FunctionReference<'action', 'public', Record<string, never>, WaitlistCaps | null>
+  getAdminWaitlistCaps?: FunctionReference<'action', 'public', Record<string, never>, WaitlistCaps | null>
   planWaitlistWave?: FunctionReference<'mutation', 'public', { size: number | null, opensAt?: number | null }, null>
 }
 
@@ -167,7 +167,7 @@ export interface UseWaitlistReturn {
  *
  * @internal
  */
-export function campaignSource(source: string, attribution: CampaignAttribution | undefined): string {
+export function campaignSource(source: string, attribution: Campaign | undefined): string {
   const tags = [attribution?.source, attribution?.campaign].flatMap(tag => (tag ? [tag.replace(/[^\w.-]+/g, '-')] : []))
   return (tags.length > 0 ? `${source}:${tags.join('/')}` : source).slice(0, WAITLIST_SOURCE_MAX)
 }
@@ -247,7 +247,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
   // read behind their status token.
   const joined = shallowRef<WaitlistPlace | null>(null)
   const token = ref<string | null>(null)
-  const live = useLiveQuery(api.waitlistStatus, () => (token.value ? { token: token.value } : 'skip'))
+  const live = useLiveQuery(api.getWaitlistStatus, () => (token.value ? { token: token.value } : 'skip'))
   const place = computed(() => live.data.value ?? joined.value ?? undefined)
   const origin = usePageOrigin()
   const shareLink = computed(() => {

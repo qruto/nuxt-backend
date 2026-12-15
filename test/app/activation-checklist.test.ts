@@ -3,7 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { backendError } from '#hub/errors'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import ActivationChecklist from '../../src/runtime/events/components/ActivationChecklist.vue'
 import { useActivation } from '../../src/runtime/events/composables/use-activation'
 
@@ -12,7 +12,7 @@ import { useActivation } from '../../src/runtime/events/composables/use-activati
 // label that is a key in the person's language, dismissing for good, the
 // congratulation shown once, and an administrator's read-only view.
 
-let backend: BackendMock
+let backend: MockBackend
 
 interface Task { key: string, label: string, to: string | null, scope: string, done: boolean, doneAt: number | null }
 const task = (key: string, label: string, extra: Partial<Task> = {}): Task => ({ key, label, to: null, scope: 'person', done: false, doneAt: null, ...extra })
@@ -28,7 +28,7 @@ const OPEN = [
 ]
 
 beforeEach(() => {
-  backend = createBackendMock({ user: {} })
+  backend = mockBackend({ user: {} })
   backend.state.queries['backend:getActivation'] = view(OPEN)
   backend.stub('backend:dismissActivation', () => {
     backend.state.queries['backend:getActivation'] = { ...(backend.state.queries['backend:getActivation'] as object), isDismissed: true }

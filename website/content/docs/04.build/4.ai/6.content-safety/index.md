@@ -73,7 +73,7 @@ export const ai = setupAi(components, {
 })
 
 // The admin console's Moderation tab reads this.
-export const { getCosts, listModerationFlags } = ai.api
+export const { getAdminCosts, listAdminModerationFlags } = ai.api
 ```
 
 To check images with a provider made for it, match known abuse material, or give people a statement of reasons, see [Choose moderation providers](/docs/build/ai/content-safety/providers).
@@ -199,9 +199,9 @@ const admin = setupAdmin(components, {
 })
 
 export const {
-  listUsers, getUser, listWorkspaces, getWorkspace,
+  listAdminUsers, getAdminUser, listAdminWorkspaces, getAdminWorkspace,
   reportContent, sendNotice, getAppeal, appealDecision,
-  getReports, decideReport, flagCrime, decideAppeal,
+  getAdminReports, decideReport, flagCrime, decideAppeal,
 } = admin.api
 ```
 

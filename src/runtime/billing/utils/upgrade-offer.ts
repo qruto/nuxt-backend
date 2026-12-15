@@ -2,7 +2,7 @@ import { computed, type ComputedRef } from 'vue'
 import type { BackendError } from '../../core/utils/backend-error'
 import type { BillingApi } from '../composables/use-billing'
 import { usePagePath } from '../../core/composables/use-page-path'
-import { usePricing, type PricedPlan } from '../composables/use-pricing'
+import { usePricing, type Plan } from '../composables/use-pricing'
 import { useCanManage } from './billing-access'
 import { formatList } from '../../core/utils/format'
 import { useBackendNamespace } from '../../core/utils/namespace'
@@ -10,9 +10,9 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 /** What a prompt to upgrade offers, and where its one action goes. */
 export interface UpgradeOffer {
   /** The plans on sale it offers, in pricing order: none while the pricing loads, or could not be read. */
-  plans: ComputedRef<PricedPlan[]>
+  plans: ComputedRef<Plan[]>
   /** The plan the action opens: the first of {@link UpgradeOffer.plans}. */
-  plan: ComputedRef<PricedPlan | undefined>
+  plan: ComputedRef<Plan | undefined>
   /** The pricing page, on that plan (`?plan=<key>`) when there is one. */
   href: ComputedRef<string>
   /** Whether the person may buy a plan, as the server decides it. */
@@ -32,7 +32,7 @@ export interface UpgradeOffer {
  * The pricing is read in the browser, so no page waits on the server for a
  * prompt that shows only after a refusal.
  */
-export function useUpgradeOffer(offers: (plan: PricedPlan) => boolean, component: string): UpgradeOffer {
+export function useUpgradeOffer(offers: (plan: Plan) => boolean, component: string): UpgradeOffer {
   const pricing = usePricing({ server: false })
   const canManage = useCanManage(useBackendNamespace<BillingApi>('billing', component).getBilling)
   const pricingPath = usePagePath('pricing')
@@ -44,6 +44,6 @@ export function useUpgradeOffer(offers: (plan: PricedPlan) => boolean, component
 }
 
 /** "Pro or Ultra": the plans' names joined in the locale's words (English without `@nuxtjs/i18n`). */
-export function planNames(plans: PricedPlan[], locale: string | undefined): string {
+export function planNames(plans: Plan[], locale: string | undefined): string {
   return formatList(plans.map(plan => plan.name), 'disjunction', locale)
 }

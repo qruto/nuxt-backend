@@ -69,7 +69,7 @@ export interface DevtoolsWorkspaceSnapshot {
   workspaces?: number
 }
 
-/** One recent webhook delivery (the admin-only `getWebhookDeliveries` row). */
+/** One recent webhook delivery (the admin-only `listAdminWebhooks` row). */
 export interface DevtoolsWebhookDeliverySnapshot {
   service: string
   deliveryId: string
@@ -101,7 +101,7 @@ export interface DevtoolsWebhookReplaySnapshot {
  * `webhooks` holds the log. `admins-only`: it answered `null`, as it does for
  * anyone who is no administrator (signed out included), so `webhooks`
  * stays empty. `unavailable`: the app's api is not generated yet
- * exporting `getWebhookDeliveries`.
+ * exporting `listAdminWebhooks`.
  */
 export type DevtoolsWebhookFeed = 'readable' | 'admins-only' | 'unavailable'
 
@@ -246,7 +246,7 @@ export interface DevtoolsBridgeRequests {
   request(section: DevtoolsOnDemandSection): void
   /** Track one email's delivery status, replacing the previous lookup. */
   lookupEmail(emailId: string): void
-  /** Ask a delivery's provider to send it again, as the signed-in administrator (`replayWebhookDelivery`); the outcome lands in `webhookReplay`. */
+  /** Ask a delivery's provider to send it again, as the signed-in administrator (`replayWebhook`); the outcome lands in `webhookReplay`. */
   replayWebhook(service: string, deliveryId: string): void
 }
 

@@ -61,7 +61,7 @@ export const webhookTables = {
     /** The objects an `unreadable` billing delivery named, as `<type> <id>`, comma-separated: the doctor's finding. */
     objects: v.optional(v.string()),
     receivedAt: v.number(),
-    /** When an administrator last asked the provider to send this delivery again (`replayWebhookDelivery`). */
+    /** When an administrator last asked the provider to send this delivery again (`replayWebhook`). */
     replayedAt: v.optional(v.number()),
     /**
      * When the prune deletes the row: its arrival plus its provider's

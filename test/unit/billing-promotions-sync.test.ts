@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncBillingCatalog } from '../../src/cli/billing'
 import { DISCOUNT_LIMIT_API_VERSION } from '../../src/convex/billing/providers/polar/catalog'
-import type { BillingCatalog, CatalogDiscount } from '#hub/catalog'
+import type { Catalog, CatalogDiscount } from '#hub/catalog'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
 
@@ -15,7 +15,7 @@ const BASE = 'http://127.0.0.1:4747'
 const ENDS = '2099-12-31T23:59:59.000Z'
 
 /** A catalog priced in two currencies, with the discounts given. */
-const catalog = (discounts: Record<string, CatalogDiscount>): BillingCatalog => ({
+const catalog = (discounts: Record<string, CatalogDiscount>): Catalog => ({
   currency: 'usd',
   plans: {
     free: { name: 'Free', prices: { month: 0 } },
@@ -46,7 +46,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const sync = (shape: BillingCatalog, options: { dryRun?: boolean, adopt?: Record<string, string> } = {}) =>
+const sync = (shape: Catalog, options: { dryRun?: boolean, adopt?: Record<string, string> } = {}) =>
   syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: options.adopt ?? {} })
 
 const discountOf = (key: string) => Object.values(fake.state.discounts).find(discount => discount.metadata.key === key)

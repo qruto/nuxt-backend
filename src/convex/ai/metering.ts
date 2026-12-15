@@ -1,7 +1,7 @@
 import type { Auth, GenericActionCtx, GenericDataModel } from 'convex/server'
 import type { GenericId } from 'convex/values'
 import { validate } from 'convex-helpers/validators'
-import type { SpendReservation } from '../billing/index.js'
+import type { Reservation } from '../billing/types/records.js'
 import { BILLING_ACCESS } from '../billing/context.js'
 import { requireCreditAmount } from '../billing/credits.js'
 import type { Ai, AiModel, CreditsBalanceEvent, MeteredModel, MeteredUsage, RunCtx } from './config.js'
@@ -109,7 +109,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
    * credits of their own and never count in this budget, so they call
    * `billing.releaseSpend` directly.
    */
-  const releaseMetered = async (ctx: RunCtx, reservation: SpendReservation): Promise<void> => {
+  const releaseMetered = async (ctx: RunCtx, reservation: Reservation): Promise<void> => {
     await billing.releaseSpend(ctx as never, reservation)
     await giveBackBudget(ctx, reservation.entityId, reservation.value)
   }
@@ -123,9 +123,9 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     ctx: RunCtx,
     entityId: string,
     options: { meter: string | false, cost: number, allowOverage?: boolean, allowRefresh?: false },
-  ): Promise<SpendReservation> => {
+  ): Promise<Reservation> => {
     if (options.meter === false) {
-      return { entityId, externalId: crypto.randomUUID(), reserved: false, value: options.cost } satisfies SpendReservation
+      return { entityId, externalId: crypto.randomUUID(), reserved: false, value: options.cost } satisfies Reservation
     }
     try {
       return await billing.reserveCredits(ctx, {
@@ -169,7 +169,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
   const prepare = async (
     ctx: RunCtx & { auth?: Auth },
     options: { meter: string | false, limit?: string | false, cost: number, allowOverage?: boolean, model?: AiModel, /** `false` in a mutation: a cold credit cache cannot be refreshed there. */ allowRefresh?: false, /** What the safety classifier checks before the budget and the reservation count anything, and what its flag names; in an action. */ moderate?: ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'> },
-  ): Promise<{ usage: MeteredUsage, reservation: SpendReservation }> => {
+  ): Promise<{ usage: MeteredUsage, reservation: Reservation }> => {
     requireMeteredCost(options)
     const identity = await (ctx.auth?.getUserIdentity() ?? Promise.resolve(null))
     if (!identity) {
@@ -253,7 +253,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
   const fireBalanceHooks = async (
     ctx: GenericActionCtx<GenericDataModel>,
     usage: MeteredUsage,
-    reservation: SpendReservation,
+    reservation: Reservation,
     outcome: { balance: number, balanceBefore: number },
   ): Promise<void> => {
     const hooks = config.credits
@@ -302,7 +302,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
   const closeSpend = async (
     ctx: ActionRunCtx,
     usage: MeteredUsage,
-    reservation: SpendReservation,
+    reservation: Reservation,
     options: { finalAmount?: number, metadata?: Record<string, string | number | boolean> } = {},
   ): Promise<void> => {
     const final = settledAmount(reservation.value, options.finalAmount)
@@ -347,7 +347,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
       logBackend(
         'error',
         'ai.reservation_close_failed',
-        'The spend was ingested but its reservation could not be closed — the balance re-syncs from the provider on the next refresh.',
+        'The spend was recorded but its reservation could not be closed: everything held for it stays spent, what the run did not use included.',
         error,
       )
     }
@@ -359,7 +359,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
    * past its abandon timer had it released and re-credited, and the cache
    * is the only spend guard. Overage is allowed: the credits are spent.
    */
-  const debitLapsed = async (ctx: ActionRunCtx, reservation: SpendReservation, amount: number): Promise<void> => {
+  const debitLapsed = async (ctx: ActionRunCtx, reservation: Reservation, amount: number): Promise<void> => {
     if (!reservation.meterId || amount === 0) return
     const keys = { userId: reservation.entityId, externalId: reservation.externalId }
     const taken = await ctx.runMutation(cache.debit, { ...keys, meterId: reservation.meterId, amount, allowOverage: true })
@@ -372,17 +372,16 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
    * runs or dies mid-flight, the credits come back after `streamTimeout`,
    * while the reservation is still live. The settle cancels it.
    */
-  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: SpendReservation): Promise<void> => {
+  const armRelease = async (ctx: Pick<ActionRunCtx, 'scheduler' | 'runMutation'>, reservation: Reservation): Promise<void> => {
     if (!reservation.reserved || streamTimeout === false) return
     try {
       const jobId = await ctx.scheduler.runAfter(streamTimeout, cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
       await ctx.runMutation(cache.attachReleaseJob, { userId: reservation.entityId, externalId: reservation.externalId, jobId })
     }
     catch (error) {
-      // The timer is an improvement on the reservation TTL, never a
-      // precondition: the work must not fail because its safety net could
-      // not be armed.
-      logBackend('warn', 'ai.stream_release_unscheduled', 'Could not schedule the reservation release — falling back to the pending-spend TTL.', error)
+      // The timer is a safety net, never a precondition: the work must not
+      // fail because it could not be armed.
+      logBackend('warn', 'ai.stream_release_unscheduled', 'Could not schedule the reservation release: a stream that never finishes keeps the credits held for it.', error)
     }
   }
 
@@ -395,7 +394,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     ctx: GenericActionCtx<GenericDataModel>,
     definition: { meter: string | false, limit?: string | false, cost?: unknown, allowOverage?: boolean, model?: AiModel, moderate?: (args: never) => ModerationInput & Pick<ModerationSubject, 'subject' | 'stage'> },
     args: Record<string, unknown>,
-  ): Promise<{ cost: number, usage: MeteredUsage, reservation: SpendReservation }> => {
+  ): Promise<{ cost: number, usage: MeteredUsage, reservation: Reservation }> => {
     const cost = estimateCost(definition.cost, args)
     const { usage, reservation } = await prepare(ctx as never, {
       meter: definition.meter,
@@ -417,7 +416,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
       limit: false,
       args: definition.args,
       returns: definition.returns,
-      // Loose internal typing: precise arg types live on MeteredActionConfig;
+      // Loose internal typing: precise arg types live on MeteredActionOptions;
       // the open `Args` generic fights Convex's conditional args-array types.
       handler: (async (ctx: GenericActionCtx<GenericDataModel>, args: Record<string, unknown>) => {
         const { usage, reservation } = await prepareCall(ctx, definition, args)

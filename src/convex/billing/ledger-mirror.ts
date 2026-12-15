@@ -2,7 +2,7 @@ import { createFunctionHandle, makeFunctionReference } from 'convex/server'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
 import type { BillingContext } from './context.js'
-import { ProviderHttpError } from './providers/types.js'
+import { BillingHttpError } from './providers/types.js'
 import type { RunWriteCtx } from './types/base.js'
 
 // The meter mirror: one way, from the credit ledger to the provider's
@@ -34,7 +34,7 @@ export const MIRROR_RETRY_MS = 10 * 60_000
 type Ingest = NonNullable<NonNullable<ReturnType<NonNullable<BillingContext['adapter']>['client']>['usage']>['ingest']>
 
 /** A refusal of what the spends hold, which splitting the batch narrows down: never one of the token, the meter or the provider. */
-const refusesTheSpends = (error: unknown): boolean => error instanceof ProviderHttpError && (error.statusCode === 400 || error.statusCode === 422)
+const refusesTheSpends = (error: unknown): boolean => error instanceof BillingHttpError && (error.statusCode === 400 || error.statusCode === 422)
 
 /** A pending spend, as the mirror sends it. */
 interface Unmirrored { externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }

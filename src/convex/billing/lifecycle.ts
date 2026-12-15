@@ -13,7 +13,7 @@ import { EMAIL_OPT_OUT_METADATA } from './purchase.js'
 import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX } from './subscriptions.js'
 import type { BillingSubscription } from './reads.js'
 import type { CancellationReason, RunQueryCtx, RunWriteCtx } from './types/base.js'
-import type { BillingLifecycle, CancelFlowState, CancelOutcome, AdminBilling, SaveOffer, SaveOfferRule, WithdrawalPeriod } from './types/lifecycle.js'
+import type { BillingLifecycle, CancelFlow, CancelOutcome, AdminBilling, SaveOffer, SaveOfferRule, Withdrawal } from './types/lifecycle.js'
 import type { CancelSubscriptionOptions, SubscriptionTarget } from './types/options.js'
 
 // The billing lifecycle: what the package does around a
@@ -58,7 +58,7 @@ export function remindsItself(interval: string | null | undefined, count = 1): b
 }
 
 /**
- * Refuse a `lifecycle` the package could not keep, as `setupBilling` runs:
+ * Refuse a `lifecycle` the package could not keep, as `defineBackend` runs:
  * a reason that is none of the provider's eight, a pause outside 1 to 3
  * months, an offer that names nothing.
  */
@@ -67,7 +67,7 @@ export function refuseInvalidLifecycle(lifecycle: BillingLifecycle | undefined):
     const problem = CANCELLATION_REASONS.includes(reason as CancellationReason)
       ? rule && offerRuleProblem(rule)
       : `'${reason}' is none of the provider's cancellation reasons (${CANCELLATION_REASONS.join(', ')})`
-    if (problem) throw new TypeError(`[nuxt-backend] setupBilling({ lifecycle: { saveOffers: { ${reason} } } }): ${problem}.`)
+    if (problem) throw new TypeError(`[nuxt-backend] billing.lifecycle.saveOffers.${reason}: ${problem}.`)
   }
 }
 
@@ -79,7 +79,7 @@ function offerRuleProblem(rule: SaveOfferRule): string | undefined {
   return named(rule.discount) ? undefined : '`discount` names a discount of the catalog without a code, by its key'
 }
 
-/** The billing lifecycle of one `setupBilling` call. */
+/** The billing lifecycle of one billing instance. */
 export function createLifecycle(
   { components, config, catalogIds, requireEntity, allowedEntity, throttleCaller, recordEvent, cache, adapter, capabilities, reads }: BillingContext,
   subscriptions: BillingSubscriptions,
@@ -89,7 +89,7 @@ export function createLifecycle(
 ) {
   const lifecycle = config.lifecycle ?? {}
   refuseInvalidLifecycle(lifecycle)
-  const settingsPath = resolveBackendPaths(config.paths, 'setupBilling').settings
+  const settingsPath = resolveBackendPaths(config.paths, 'defineBackend').settings
   const records = components.backend.subscriptions
 
   /** A product's catalog plan and the interval it prices, or `null` for one the catalog does not name. */
@@ -190,10 +190,10 @@ export function createLifecycle(
    * (`offerBarred`, `termsOf`). None without a running paid subscription to
    * cancel. `null` for anyone who may not manage the billing.
    */
-  const getCancelFlow = async (ctx: RunQueryCtx & { auth?: Auth }, options: SubscriptionTarget = {}): Promise<CancelFlowState | null> => {
+  const getCancelFlow = async (ctx: RunQueryCtx & { auth?: Auth }, options: SubscriptionTarget = {}): Promise<CancelFlow | null> => {
     const entity = await allowedEntity(ctx, BILLING_ACCESS.change)
     if (!entity) return null
-    const none: CancelFlowState = { offers: false, reasons: [] }
+    const none: CancelFlow = { offers: false, reasons: [] }
     const rules = Object.entries(lifecycle.saveOffers ?? {}).filter((entry): entry is [CancellationReason, SaveOfferRule] => Boolean(entry[1]))
     if (rules.length === 0) return none
     let subscription: BillingSubscription
@@ -264,10 +264,10 @@ export function createLifecycle(
    * given. A query passes none, since it can't read the clock and stay
    * fresh: the period's `endsAt` says when it closes.
    */
-  const openWithdrawal = async (ctx: RunQueryCtx, entityId: string, { subscriptionId, now }: { subscriptionId?: string, now?: number } = {}): Promise<{ period: WithdrawalPeriod, subscription: BillingSubscription } | null> => {
+  const openWithdrawal = async (ctx: RunQueryCtx, entityId: string, { subscriptionId, now }: { subscriptionId?: string, now?: number } = {}): Promise<{ period: Withdrawal, subscription: BillingSubscription } | null> => {
     if (!lifecycle.withdrawal) return null
     const all = await reads.subscriptions(ctx, entityId)
-    let latest: { period: WithdrawalPeriod, subscription: BillingSubscription } | null = null
+    let latest: { period: Withdrawal, subscription: BillingSubscription } | null = null
     for (const subscription of all) {
       if (subscriptionId !== undefined && subscription.id !== subscriptionId) continue
       const period = await periodOf(ctx, subscription, now)
@@ -277,7 +277,7 @@ export function createLifecycle(
   }
 
   /** A held, paid subscription's withdrawal period, not withdrawn from: open at `now` when given. `null` otherwise. */
-  const periodOf = async (ctx: RunQueryCtx, subscription: BillingSubscription, now: number | undefined): Promise<WithdrawalPeriod | null> => {
+  const periodOf = async (ctx: RunQueryCtx, subscription: BillingSubscription, now: number | undefined): Promise<Withdrawal | null> => {
     if (subscription.endedAt != null || !HELD_STATUSES.has(subscription.status)) return null
     const startedAt = await purchaseOf(ctx, subscription)
     if (startedAt === null || (now !== undefined && now >= startedAt + WITHDRAWAL_PERIOD_MS)) return null
@@ -292,7 +292,7 @@ export function createLifecycle(
    * the button compares with the clock. `null` for anyone who may not
    * manage the billing.
    */
-  const getWithdrawal = async (ctx: RunQueryCtx & { auth?: Auth }): Promise<{ period: WithdrawalPeriod | null } | null> => {
+  const getWithdrawal = async (ctx: RunQueryCtx & { auth?: Auth }): Promise<{ period: Withdrawal | null } | null> => {
     const entity = await allowedEntity(ctx, BILLING_ACCESS.change)
     if (!entity) return null
     return { period: lifecycle.withdrawal ? (await openWithdrawal(ctx, entity.userId))?.period ?? null : null }
@@ -503,5 +503,5 @@ export function createLifecycle(
   return { cancel, getCancelFlow, acceptOffer, getWithdrawal, withdraw, recordConsent, confirmConsent, remindRenewal, abandonCheckout, consoleOf, softOptIn }
 }
 
-/** The billing lifecycle of one `setupBilling` call. */
+/** The billing lifecycle of one billing instance. */
 export type BillingLifecycleOps = ReturnType<typeof createLifecycle>

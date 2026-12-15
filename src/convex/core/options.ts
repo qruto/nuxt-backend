@@ -8,11 +8,13 @@ import type { SetupAiConfig } from '../ai/config.js'
 import type { SetupAccountOptions } from '../auth/account/index.js'
 import type { SetupAdminOptions } from '../auth/admin/index.js'
 import type { AdminPluginOptions, SetupAuthOptions } from '../auth/types.js'
+import type { SetupReferralsOptions } from '../billing/referrals/index.js'
+import type { SetupBillingConfig } from '../billing/types/setup.js'
 import type { SetupStorageOptions } from '../data/storage.js'
 import type { SetupEmailOptions } from '../email/index.js'
 import type { SetupNotificationsOptions } from '../email/notifications/index.js'
 import type { SetupAuditOptions } from '../events/index.js'
-import type { RegisteredDataModel } from '../server.js'
+import type { RegisteredDataModel } from './register.js'
 
 /** Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces. */
 export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>, 'paths' | 'email' | 'rateLimiter' | 'audit' | 'account' | 'access' | 'onUserCreated' | 'onUserDeleted' | 'admin'> {
@@ -40,6 +42,12 @@ export type AuditOptions = Omit<SetupAuditOptions, 'notifications' | 'rateLimite
 
 /** Files, the `storage` key of `defineBackend`: accepted types, sizes, quotas. */
 export type StorageOptions = Omit<SetupStorageOptions, 'billing' | 'rateLimiter'>
+
+/** Plans, credits and checkout, the `billing` key of `defineBackend`: the catalog, who pays, gifts, the lifecycle. */
+export type BillingOptions = Omit<SetupBillingConfig, 'email' | 'audit' | 'paths' | 'hooks' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
+
+/** The referral program, the `referrals` key of `defineBackend`. Needs `billing` beside it. */
+export type ReferralsOptions = Omit<SetupReferralsOptions, 'billing'>
 
 /** AI, the `ai` key of `defineBackend`. Needs `billing` beside it. */
 export type AiOptions = Omit<SetupAiConfig, 'audit' | 'billing' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>

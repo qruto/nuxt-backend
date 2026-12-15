@@ -14,10 +14,7 @@ import {
 } from 'convex/server'
 import { v } from 'convex/values'
 import { logBackend } from './log.js'
-import type { BackendCronSchedule } from './monitoring/envelope.js'
-
-/** When a rule runs, for {@link scheduleRetention}: `every` an interval (`{ hours: 24 }`), or on a `cron` expression (five fields, UTC). */
-export type RetentionSchedule = BackendCronSchedule
+import type { CronSchedule } from './monitoring/envelope.js'
 
 /** Rows one batch deletes when the rule says nothing. */
 export const DEFAULT_RETENTION_BATCH = 100
@@ -73,11 +70,11 @@ export interface RetentionOptions<
    * `backend/crons.ts` starts every rule that has one. Without it, start the
    * rule from a cron of your own.
    */
-  schedule?: RetentionSchedule
+  schedule?: CronSchedule
 }
 
 /** Each scheduled rule's own function path and schedule, by the mutation `defineRetention` returned. */
-const schedules = new WeakMap<object, { fn: string, schedule: RetentionSchedule }>()
+const schedules = new WeakMap<object, { fn: string, schedule: CronSchedule }>()
 
 /** The query builder and index range, with the index and its fields named at run time: the types above check them against the schema. */
 interface ByIndex<Row> {

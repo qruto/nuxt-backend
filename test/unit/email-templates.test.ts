@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTranslate, formatLabel, LABELS } from '#hub/labels'
 import { createEmailRenderer, type EmailTemplateOverrides, PACKAGED_EMAIL_TEMPLATES } from '../../src/convex/email/templates'
-import { escapeHtml, linkBlocks } from 'nuxt-backend/email'
+import { linkBlocks } from 'nuxt-backend/email'
+import { escapeHtml } from '../../src/convex/email/html'
 import { setupEmail } from '#hub/email'
 
 // The one registry of the emails the package sends: the labels they read
@@ -184,6 +185,19 @@ describe('setupEmail templates', () => {
     const bare = await email.render('invite', { email: 'b@c.com', url: 'https://app.example.com/join', inviterName: 'evil-login.com', inviterEmail: 'mallory@example.com', workspaceName: 'evil-login.com', role: 'member' })
     expect(bare.subject).toBe('You\'re invited to a workspace')
     expect(bare.text).toContain('mallory@example.com invited you to join their workspace as member.')
+  })
+
+  it('hands an invite template of the app the same cleaned names', async () => {
+    const invite = vi.fn(({ email }: { email: string }) => ({ to: email, subject: 'Join us', text: 'Join us' }))
+    await setupEmail(component, { templates: { invite } }).render('invite', {
+      email: 'b@c.com',
+      url: 'https://app.example.com/join',
+      inviterName: 'evil-login.com',
+      inviterEmail: 'mallory@example.com',
+      workspaceName: 'Acme https://evil-login.com/verify',
+      role: 'member',
+    })
+    expect(invite.mock.calls[0]![0]).toMatchObject({ inviterName: '', inviterEmail: 'mallory@example.com', workspaceName: 'Acme' })
   })
 
   it('hands an override the data, the render context and the default bound to it', async () => {

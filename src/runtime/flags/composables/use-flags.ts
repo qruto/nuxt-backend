@@ -17,7 +17,7 @@ export type { FlagOverride } from '../../../convex/flags/rules'
 /** The functions `backend/backend.ts` deploys. */
 export interface FlagsApiRefs {
   getFlags?: FunctionReference<'query', 'public', Record<string, never>, FlagValues>
-  listFlags?: FunctionReference<'query', 'public', Record<string, never>, AdminFlag[]>
+  listAdminFlags?: FunctionReference<'query', 'public', Record<string, never>, AdminFlag[]>
   setFlag?: FunctionReference<'mutation', 'public', { key: string, override: FlagOverride | null }, null>
 }
 
@@ -109,7 +109,7 @@ export interface UseAdminFlagsReturn {
 /**
  * The admin console's Flags tab, as data: every flag with its default and
  * its override, and the change an administrator makes, through
- * `listFlags` and `setFlag` of `backend/backend.ts`. Every change is an
+ * `listAdminFlags` and `setFlag` of `backend/backend.ts`. Every change is an
  * administrator's in person, takes a recent sign-in, and is recorded on the
  * activity trail. A caller who is no administrator reads an empty list and
  * `forbidden` in `error`.
@@ -128,7 +128,7 @@ export function useAdminFlags(options: UseAdminFlagsOptions = {}): UseAdminFlags
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.listFlags, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.listAdminFlags, () => (signedOut.value ? 'skip' : {}))
   const runSet = api.setFlag ? useMutation(api.setFlag) : null
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions

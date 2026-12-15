@@ -3,16 +3,16 @@ import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingEntitlements } from './entitlements.js'
 import { createLedgerMirror } from './ledger-mirror.js'
 import type { RunWriteCtx } from './types/base.js'
-import type { SpendReservation } from './types/records.js'
+import type { Reservation } from './types/records.js'
 import type { BillingDomain } from './types/surface.js'
 import { backendError } from '../core/errors.js'
 
 /**
  * Refuse a credit amount that is not a finite number above zero (`orZero`:
  * zero or more), before it reaches the cached balance or the provider. A
- * negative spend would credit the balance and ingest a usage event that
+ * negative spend would credit the balance and write a ledger entry that
  * grants credits; a `NaN` would leave the balance `NaN`, and every guard
- * comparison after that passes. `setupAi` checks a call's cost with it too,
+ * comparison after that passes. The AI kit checks a call's cost with it too,
  * before the budget window counts it.
  */
 export function requireCreditAmount(value: unknown, label: string, { orZero = false } = {}): number {
@@ -53,7 +53,7 @@ export function createCredits(
   // spends can never both pass, and there is no provider read on the spend
   // path at all. Closing the reservation is the spend, which the usage
   // history keeps; where the provider meters usage, the ledger mirror
-  // reports it after. Split into reserve/settle/release so `setupAi` (and the
+  // reports it after. Split into reserve/settle/release so the AI kit (and the
   // streaming HTTP dispatcher, which settles in a different function than it
   // reserved in) compose the same semantics — `spendCredits` is the one-call
   // form.
@@ -139,7 +139,7 @@ export function createCredits(
    * (nothing is charged twice), or lapsed (its debit stays spent), so
    * nothing is taken again, and `undefined` is answered.
    */
-  const closeSpent = async (ctx: RunWriteCtx, reservation: SpendReservation, value: number): Promise<number | undefined> => {
+  const closeSpent = async (ctx: RunWriteCtx, reservation: Reservation, value: number): Promise<number | undefined> => {
     const closed = await ctx.runMutation(cache.finalize, { userId: reservation.entityId, externalId: reservation.externalId, finalAmount: value })
     return closed.settled ? closed.overage ?? 0 : undefined
   }
@@ -181,5 +181,5 @@ export function createCredits(
   return { reserveCredits, settleSpend, releaseSpend, spendCredits, refundCredits, refund }
 }
 
-/** The credit operations of one `setupBilling` call. */
+/** The credit operations of one billing instance. */
 export type BillingCredits = ReturnType<typeof createCredits>

@@ -53,21 +53,7 @@ One message of a thread.
 
 ***
 
-### ChatReply
-
-**`Experimental`**
-
-What a reply is, as a finalized cost reads it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="text-1"></a> `text` | `string` | **`Experimental`** The reply's text. |
-
-***
-
-### ChatConfig
+### ChatOptions
 
 **`Experimental`**
 
@@ -81,11 +67,11 @@ What `ai.chat` takes.
 | <a id="model"></a> `model?` | `LanguageModel` | **`Experimental`** The model that replies; defaults to the AI domain's. |
 | <a id="instructions"></a> `instructions?` | `string` | **`Experimental`** The system prompt every reply starts from. |
 | <a id="meter"></a> `meter?` | `string` \| `false` | **`Experimental`** The credit meter each reply is charged to. Required for a chat the billing entity pays for; a chat the app pays for (`billTo: 'app'`) charges no one. |
-| <a id="cost"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Record`\<`string`, `never`\>, [`ChatReply`](#chatreply)\> | **`Experimental`** What a reply costs, as on a metered action. Default `1`. |
+| <a id="cost"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Record`\<`string`, `never`\>, `ChatReply`\> | **`Experimental`** What a reply costs, as on a metered action. Default `1`. |
 | <a id="limit"></a> `limit?` | `string` \| `false` | **`Experimental`** The named rate limit a reply counts against. Default `'ai'`; `false` disables it. |
 | <a id="allowoverage"></a> `allowOverage?` | `boolean` | **`Experimental`** Let a reply take the balance negative (pay-as-you-go meters). |
 | <a id="maxoutputtokens"></a> `maxOutputTokens?` | `number` | **`Experimental`** The longest reply, in tokens. Default `1000`. |
-| <a id="knowledge"></a> `knowledge?` | [`Knowledge`](#knowledge-2) | **`Experimental`** A knowledge store each reply searches first, putting the closest passages in the model's context. |
+| <a id="knowledge"></a> `knowledge?` | [`Knowledge`](#knowledge-1) | **`Experimental`** A knowledge store each reply searches first, putting the closest passages in the model's context. |
 | <a id="billto"></a> `billTo?` | `"app"` \| `"entity"` | **`Experimental`** Who pays for a reply: the billing entity (the default), or the app itself, which spends the app-wide `aiGlobal` limit. |
 | <a id="moderate"></a> `moderate?` | `boolean` | **`Experimental`** Check each message with the safety classifier (`defineBackend({ ai: { moderation } })`) in the reply's action, before the model: a flagged message gets no reply, its reservation is released, and it is hidden from the thread and from later replies' context. |
 
@@ -106,59 +92,6 @@ The functions `ai.chat` returns: export each from the chat's module, by these na
 | <a id="send"></a> `send` | `RegisteredMutation`\<`"public"`, \{ `text`: `string`; `threadId?`: `string`; \}, `Promise`\<`string`\>\> | **`Experimental`** Save a message, in a new thread or an existing one, start the reply, and return the thread's id. |
 | <a id="remove"></a> `remove` | `RegisteredMutation`\<`"public"`, \{ `threadId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** Delete one of the caller's threads, with its messages. |
 | <a id="reply"></a> `reply` | `RegisteredAction`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** The reply, in a scheduled action: `send` schedules it by this name, next to itself. Internal. |
-
-***
-
-### AiBudget
-
-**`Experimental`**
-
-A per-entity spending cap, enforced through the rate limiter as a fixed
-window over spend *value*: each metered call consumes its cost in tokens, so
-`{ units: 500, period: DAY }` is "500 credits a day per workspace", not "500
-calls a day".
-
-The window is the limiter's own state, there is no new table. A call counts
-its whole estimate when it starts, and the window gets back what it did not
-spend when it closes: the rest of the estimate for a run that settles under
-it, all of it for a run that fails or a call the balance refuses. While a run
-is in flight its estimate stays counted, so concurrent calls can't overshoot.
-
-Two things stay counted: an abandoned stream's estimate, whose credits come
-back on a timer that can't reach the limiter, and what `charge: 'start'`
-settles. A run that crosses into the next window gives its remainder to that
-window, up to `units`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="units"></a> `units` | `number` | **`Experimental`** Credits an entity may spend per window. |
-| <a id="period"></a> `period` | `number` | **`Experimental`** Window length in ms — `HOUR` / `DAY` from `nuxt-backend/server`. |
-| <a id="limit-1"></a> `limit?` | `string` | **`Experimental`** The named limit the window is recorded under. Default `'aiBudget'` (see `DEFAULT_LIMITS`); name your own to keep separate budgets per feature. |
-
-***
-
-### AiSpendLimit
-
-**`Experimental`**
-
-A ceiling on what AI costs the whole app in one UTC day, in US dollars, as
-the gateway reports each call's cost. Once the day's spend reaches it, the
-`pause_ai` kill switch turns on: every metered call, stream, job, chat
-reply and safety check is refused (`unavailable`, reason `ai_paused`) until the next UTC
-day begins, when the pause lifts by itself. A pause an administrator set
-stays until they lift it. One who turns the limit's pause off resumes AI
-until that day ends, and the next day is limited again: no other override
-of `pause_ai` switches the limit off. The `ai.spend_limit_reached`
-event and the `ai_spend_limit` alert record it. A call already running
-finishes, so the day can end a little over.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="usdperday"></a> `usdPerDay` | `number` | **`Experimental`** The most the whole app may spend on model calls in a UTC day, in US dollars: above 0. |
 
 ***
 
@@ -183,28 +116,6 @@ What crossed a balance threshold, handed to the low-balance hooks.
 
 ***
 
-### AiCreditsConfig
-
-**`Experimental`**
-
-Credit-side reactions to a settled spend.
-
-The threshold lives here — on the AI domain — rather than in
-`appConfig.backend.*`: that is the client-side content layer (labels, plan
-copy), and these hooks fire inside a Convex action where no Nuxt app config
-exists. Keep them thin: send nothing from here (the lifecycle emails own
-that), just record or hand off.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="lowbalancethreshold"></a> `lowBalanceThreshold?` | `number` | **`Experimental`** Fire [onCreditsLow](#oncreditslow) when a settle takes the balance from above this to at or below it. Omit to never fire it. |
-| <a id="oncreditslow"></a> `onCreditsLow?` | (`ctx`, `event`) => `void` \| `Promise`\<`void`\> | **`Experimental`** The balance just crossed [lowBalanceThreshold](#lowbalancethreshold) downwards. Fires on the crossing only — a second spend that stays below it is silent, so this is safe to wire straight to a notification. **Guarantee** - Runs: in the action that settled the spend - Delivery: once per crossing of the threshold downwards; a spend that stays below it is silent - Order: after the spend settles - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled - Idempotency: none needed: safe to wire straight to a notification |
-| <a id="oncreditsexhausted"></a> `onCreditsExhausted?` | (`ctx`, `event`) => `void` \| `Promise`\<`void`\> | **`Experimental`** The balance just went from positive to zero-or-below. Same crossing rule. **Guarantee** - Runs: in the action that settled the spend - Delivery: once per crossing from a positive balance to zero or below - Order: after the spend settles - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled - Idempotency: none needed: safe to wire straight to a notification |
-
-***
-
 ### ModelStatus
 
 **`Experimental`**
@@ -222,124 +133,6 @@ reports it: the state its app layer reads.
 
 ***
 
-### AiGuestConfig
-
-**`Experimental`**
-
-What the guest jobs' claim at sign-up runs (`defineBackend({ ai: { guest } })`).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="claim"></a> `claim?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"mutation"`, `"internal"`, [`GuestClaim`](#guestclaim)\> | **`Experimental`** An internal mutation of yours that moves your own rows to the new account when a visitor signs up in the browser that started guest jobs: it receives the guest's job ids, the new account's workspace and the account itself. The jobs have moved by then (`useJob` reads them for the new account); your rows that name them are yours to move. |
-
-***
-
-### MeteredUsage
-
-**`Experimental`**
-
-Usage details handed to metered handlers (`ctx.usage`).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="entityid-1"></a> `entityId` | `string` | **`Experimental`** The billing entity (workspace/user) charged. |
-| <a id="userid-2"></a> `userId` | `string` | **`Experimental`** The signed-in caller. |
-| <a id="meter-2"></a> `meter?` | `string` | **`Experimental`** Configured meter name, when metered. |
-| <a id="cost-1"></a> `cost` | `number` | **`Experimental`** Credits this call costs — the estimate, for a finalized cost. |
-
-***
-
-### FinalizedCost
-
-**`Experimental`**
-
-A cost that is only known once the work is done: reserve `estimate`, run,
-then settle what `finalize` returns and hand the remainder back.
-
-The estimate is the *ceiling* — a final amount above it is clamped down (the
-reservation is what made the spend safe against a concurrent one, so
-settling beyond it would be a second, unguarded debit). Estimate high.
-
-Requires a sum meter (one with a `property`): the finalized amount rides in
-the ingested event's metadata, and a count meter can only ever count 1 per
-event.
-
-#### Example
-
-```ts
-cost: {
-  estimate: 500,
-  finalize: result => priceTokens({ model: result.model, ...result.usage }, prices),
-}
-```
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-args"></a> `Args` *extends* `PropertyValidators` |
-| <a id="type-parameter-result"></a> `Result` |
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="estimate"></a> `estimate` | `number` \| ((`args`) => `number`) | **`Experimental`** Credits to reserve up front — a number or derived from the args. |
-| <a id="finalize"></a> `finalize` | (`result`, `usage`) => `number` | **`Experimental`** The credits actually consumed, from what the handler returned. |
-| <a id="creditsperusd"></a> `creditsPerUsd?` | `undefined` | **`Experimental`** Not here: a cost is finalized from the result or reported by the model ([ReportedCost](#reportedcost)), never both. |
-
-***
-
-### ReportedCost
-
-**`Experimental`**
-
-A cost the model reports: reserve `estimate`, run, then settle what the
-model calls made through `ctx.model()` cost, at `creditsPerUsd`. A call
-through the AI Gateway reports its cost in US dollars
-(`providerMetadata.gateway.cost`).
-
-The estimate is the ceiling, as for a [FinalizedCost](#finalizedcost): a cost above it
-settles at the reservation. A call that reports no cost (a model object of
-your own) is priced by its tokens from `prices` when the table has its
-model; otherwise, and for a stream left unread or broken before it
-reported one, the run settles at the reservation and the line
-`ai.cost_unreported` is logged, so an unpriced call is never free. A run
-that made no model call settles at `minimum`, zero by default; one whose
-every call failed is a failed run, released.
-
-Needs a sum meter, like any cost settled after the run.
-
-#### Example
-
-```ts
-// 1 credit per cent of model spend, at least 1 credit a call.
-cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 },
-```
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-args-1"></a> `Args` *extends* `PropertyValidators` |
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="estimate-1"></a> `estimate` | `number` \| ((`args`) => `number`) | **`Experimental`** Credits to reserve up front — a number or derived from the args. |
-| <a id="creditsperusd-1"></a> `creditsPerUsd` | `number` | **`Experimental`** Credits per US dollar of reported model cost: your price, margin included. |
-| <a id="prices"></a> `prices?` | [`TokenPriceTable`](#tokenpricetable) | **`Experimental`** Token prices for calls that report no cost, as `priceTokens` reads them: model id → credits per block of tokens. Keyed by the id the call was made with: the `provider/model` id through the gateway, a model object's own `modelId` (`gpt-5-mini` from `@ai-sdk/openai`) for your own provider. |
-| <a id="round"></a> `round?` | `"none"` \| `"up"` \| `"nearest"` | **`Experimental`** Round the credits up, to the nearest whole credit, or not at all (the default). |
-| <a id="minimum"></a> `minimum?` | `number` | **`Experimental`** The fewest credits a run settles at. Default `0`. |
-| <a id="finalize-1"></a> `finalize?` | `undefined` | **`Experimental`** Not here: a cost is reported by the model or finalized from the result ([FinalizedCost](#finalizedcost)), never both. |
-
-***
-
 ### MeteredContext
 
 **`Experimental`**
@@ -348,19 +141,19 @@ What a metered handler gets beside the action context.
 
 #### Extends
 
-- [`ImageStoreContext`](#imagestorecontext)
+- `ImageStoreContext`
 
 #### Properties
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="usage"></a> `usage` | [`MeteredUsage`](#meteredusage) | **`Experimental`** Who is charged, and the cost reserved. | - |
-| <a id="model-2"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the call's own (`model` on the action, else on the AI domain), or another by id or object. Every call made through what it returns counts toward the run's cost: a [ReportedCost](#reportedcost) settles from what those calls report. **Example** `const { text } = await generateText({ model: ctx.model(), prompt })` | - |
-| <a id="storeimage"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | [`ImageStoreContext`](#imagestorecontext).[`storeImage`](#storeimage-2) |
+| <a id="usage"></a> `usage` | `MeteredUsage` | **`Experimental`** Who is charged, and the cost reserved. | - |
+| <a id="model-2"></a> `model` | (`model?`) => `LanguageModelV4` | **`Experimental`** The model to call: the call's own (`model` on the action, else on the AI domain), or another by id or object. Every call made through what it returns counts toward the run's cost: a `ReportedCost` settles from what those calls report. **Example** `const { text } = await generateText({ model: ctx.model(), prompt })` | - |
+| <a id="storeimage"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | `ImageStoreContext.storeImage` |
 
 ***
 
-### MeteredActionConfig
+### MeteredActionOptions
 
 **`Experimental`**
 
@@ -368,27 +161,27 @@ What a metered handler gets beside the action context.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-args-3"></a> `Args` *extends* `PropertyValidators` | - |
-| <a id="type-parameter-result-2"></a> `Result` | `unknown` |
+| <a id="type-parameter-args-1"></a> `Args` *extends* `PropertyValidators` | - |
+| <a id="type-parameter-result-1"></a> `Result` | `unknown` |
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="meter-3"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge (`defineBackend({ billing: { credits } })` / catalog key) — or `false` for a rate-limit-only action. |
-| <a id="cost-2"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per call. Default `1`. See [MeteredCost](#meteredcost). |
-| <a id="limit-2"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit (checked per billing entity via the configured `rateLimiter`). Default `'ai'`; `false` disables the check. |
+| <a id="meter-2"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge (`defineBackend({ billing: { credits } })` / catalog key) — or `false` for a rate-limit-only action. |
+| <a id="cost-1"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per call. Default `1`. See [MeteredCost](#meteredcost). |
+| <a id="limit-1"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit (checked per billing entity via the configured `rateLimiter`). Default `'ai'`; `false` disables the check. |
 | <a id="allowoverage-1"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative instead of refusing it — for a pay-as-you-go meter with no credit benefit behind it, where every unit is overage the provider invoices at the end of the cycle. |
 | <a id="charge"></a> `charge?` | `"success"` \| `"start"` | **`Experimental`** When to charge: `'success'` (default) settles after the handler returns — a failed run consumes nothing; `'start'` settles before running, for work that is irrevocably consumed upstream the moment it starts. A finalized or reported cost needs the run, so it only applies to `'success'`: under `'start'` the estimate settles. |
 | <a id="model-3"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over the AI domain's. Naming one also refuses the call before anything is counted when this deployment cannot reach it. |
-| <a id="moderate-1"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. |
+| <a id="moderate-1"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<`ModerationSubject`, `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. |
 | <a id="args"></a> `args` | `Args` | **`Experimental`** |
 | <a id="returns"></a> `returns` | `Validator`\<`Result`, `"required"`, `string`\> | **`Experimental`** What the handler answers, as a validator: required, as on every function of yours. `v.null()` for nothing. |
 | <a id="handler"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** |
 
 ***
 
-### MeteredStreamConfig
+### MeteredStreamOptions
 
 **`Experimental`**
 
@@ -396,81 +189,45 @@ What a metered handler gets beside the action context.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-args-4"></a> `Args` *extends* `PropertyValidators` | - |
-| <a id="type-parameter-result-3"></a> `Result` | `unknown` |
+| <a id="type-parameter-args-2"></a> `Args` *extends* `PropertyValidators` | - |
+| <a id="type-parameter-result-2"></a> `Result` | `unknown` |
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="name-1"></a> `name` | `string` | **`Experimental`** Registry key — unique per app; the HTTP dispatcher routes by it. |
-| <a id="meter-4"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge, or `false` for limit-only. |
-| <a id="cost-3"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per stream. Default `1`. A [FinalizedCost](#finalizedcost) prices what the handler *returns* — return the model's token usage from it; a [ReportedCost](#reportedcost) settles from what the model calls through `ctx.model()` reported once the stream ends. |
-| <a id="limit-3"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit. Default `'ai'`; `false` disables. |
+| <a id="meter-3"></a> `meter` | `string` \| `false` | **`Experimental`** The configured credit meter to charge, or `false` for limit-only. |
+| <a id="cost-2"></a> `cost?` | [`MeteredCost`](#meteredcost)\<`Args`, `Result`\> | **`Experimental`** Credits per stream. Default `1`. A `FinalizedCost` prices what the handler *returns* — return the model's token usage from it; a `ReportedCost` settles from what the model calls through `ctx.model()` reported once the stream ends. |
+| <a id="limit-2"></a> `limit?` | `string` \| `false` | **`Experimental`** Named rate limit. Default `'ai'`; `false` disables. |
 | <a id="allowoverage-2"></a> `allowOverage?` | `boolean` | **`Experimental`** Let this spend take the balance negative (pay-as-you-go meters). |
 | <a id="model-4"></a> `model?` | `LanguageModel` | **`Experimental`** The model `ctx.model()` calls, over the AI domain's; refused at `start` when unreachable. |
-| <a id="moderate-2"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. |
+| <a id="moderate-2"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<`ModerationSubject`, `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier before the reservation: the args' text and images (file storage ids). A flagged call is refused `invalid_input` with reason `content_blocked`, and nothing is reserved, counted against the budget or charged. Its flag names the caller and the entity that pays, at stage `prompt`; add `subject`, your id of what was checked, and `stage` to name them in your words. |
 | <a id="args-1"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler-1"></a> `handler` | (`ctx`, `args`, `stream`) => `Promise`\<`Result`\> | **`Experimental`** Produce the stream: `append(text)` pushes a chunk to the client AND persists it. Credits settle when the handler finishes; an error or disconnect releases them — an interrupted stream never charges. |
 
 ***
 
-### PersonCost
+### AdminCosts
 
 **`Experimental`**
 
-One person's AI costs over the Costs tab's window, the costliest first.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="who"></a> `who` | `string` | **`Experimental`** An account id, `guest` for visitors' jobs, or the billing entity a run was paid by without a member (`app` for the app's own). |
-| <a id="name-2"></a> `name?` | `string` | **`Experimental`** The account's name and address while it exists. |
-| <a id="email"></a> `email?` | `string` | **`Experimental`** |
-| <a id="usd"></a> `usd` | `number` | **`Experimental`** US dollars, as the gateway reported them: a call through a key of your own reports none. |
-| <a id="input"></a> `input` | `number` | **`Experimental`** |
-| <a id="output"></a> `output` | `number` | **`Experimental`** |
-| <a id="runs"></a> `runs` | `number` | **`Experimental`** Runs that ended in the window: jobs, metered calls, streams, chat replies and embeddings. |
-
-***
-
-### AiCosts
-
-**`Experimental`**
-
-What AI cost over a window (`getCosts`): the admin console's Costs tab.
+What AI cost over a window (`getAdminCosts`): the admin console's Costs tab.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="since"></a> `since` | `number` | **`Experimental`** The window's first UTC day, as its first millisecond. |
-| <a id="usd-1"></a> `usd` | `number` | **`Experimental`** |
-| <a id="runs-1"></a> `runs` | `number` | **`Experimental`** |
+| <a id="usd"></a> `usd` | `number` | **`Experimental`** |
+| <a id="runs"></a> `runs` | `number` | **`Experimental`** |
 | <a id="days"></a> `days` | \{ `day`: `number`; `usd`: `number`; `runs`: `number`; \}[] | **`Experimental`** Each day's total, oldest first; a day without any is absent. |
-| <a id="people"></a> `people` | [`PersonCost`](#personcost)[] | **`Experimental`** The 100 costliest people. |
+| <a id="people"></a> `people` | `PersonCost`[] | **`Experimental`** The 100 costliest people. |
 | <a id="truncated"></a> `truncated` | `boolean` | **`Experimental`** `true` when the window held more rows than one read takes: the people cover its newest days. The totals are whole. |
 
 ***
 
-### AiApi
-
-**`Experimental`**
-
-The functions the AI domain builds for the admin console, which `backend/backend.ts` deploys.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="getcosts"></a> `getCosts` | `RegisteredQuery`\<`"public"`, \{ `since`: `number`; \}, `Promise`\<[`AiCosts`](#aicosts)\>\> | **`Experimental`** What AI cost per person from `since` (a moment; its UTC day counts whole, and 90 days are kept): the job queue, metered actions, streams, chat replies and knowledge embeddings, for administrators now, in person; refused (`forbidden`) to anyone else. The caller passes the moment, so the query reads no clock. |
-| <a id="getmoderationstatement"></a> `getModerationStatement` | `RegisteredQuery`\<`"public"`, \{ `flagId`: `string`; \}, `Promise`\<[`ModerationStatement`](#moderationstatement) \| `null`\>\> | **`Experimental`** A recorded decision's statement of reasons (DSA Art. 17), for the person it was about or an administrator; `null` to anyone else, once the record is pruned, and to the uploader of a known-abuse match. |
-| <a id="listmoderationflags"></a> `listModerationFlags` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; `escalated?`: `boolean`; \}, `Promise`\<\{ `page`: [`ModerationFlag`](#moderationflag)[]; `isDone`: `boolean`; `continueCursor`: `string`; \}\>\> | **`Experimental`** What the safety classifier flagged, newest first, a page at a time, the escalated ones alone with `escalated`, for administrators now, in person; refused (`forbidden`) to anyone else. The admin console's Moderation tab reads it. |
-
-***
-
-### Ai
+### JobQueueOptions
 
 **`Experimental`**
 
@@ -478,86 +235,14 @@ The functions the AI domain builds for the admin console, which `backend/backend
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="meteredaction"></a> `meteredAction` | \<`Args`, `Result`\>(`config`) => `RegisteredAction`\<`"public"`\> | **`Experimental`** A drop-in replacement for `action` that rate-limits, reserves prepaid credits, runs your handler, then settles the spend (usage lands in the billing provider as an ingested event). Failed runs release the reservation — nothing charged. **Examples** `export const generate = ai.meteredAction({ meter: 'credits', cost: args => args.long ? 5 : 1, args: { prompt: v.string(), long: v.optional(v.boolean()) }, handler: async (ctx, { prompt }) => runModel(prompt), })` **Settle what the model reported it cost** `export const summarize = ai.meteredAction({ meter: 'credits', model: 'openai/gpt-5-mini', cost: { estimate: 20, creditsPerUsd: 100, round: 'up', minimum: 1 }, args: { text: v.string() }, handler: async (ctx, { text }) => { const { text: summary } = await generateText({ model: ctx.model(), prompt: `Summarize: ${text}` }) return summary }, })` **Token pricing — reserve an estimate, settle the actual usage** `export const generate = ai.meteredAction({ meter: 'credits', cost: { estimate: 200, finalize: result => priceTokens(result.usage, prices), }, args: { prompt: v.string() }, handler: async (ctx, { prompt }) => runModel(prompt), })` |
-| <a id="stream"></a> `stream` | \<`Args`, `Result`\>(`config`) => \{ `start`: `RegisteredAction`\<`"public"`\>; `body`: `RegisteredQuery`\<`"public"`\>; \} | **`Experimental`** A metered, persisted token stream. Returns `{ start, body }` to re-export from your module — `useAiStream` drives them: `start` reserves credits and creates the stream, the HTTP endpoint (`/ai/stream`, which the managed `http.ts` mounts) runs your handler and streams chunks, `body` serves the persisted text reactively (reload mid-stream and it continues). A started stream that is never delivered (the browser closed before the HTTP call, or it died mid-flight) holds its reservation until the scheduled auto-release hands the credits back — `streamTimeout`. |
-| <a id="httphandler"></a> `httpHandler` | `PublicHttpAction` | **`Experimental`** The stream endpoint the managed `http.ts` mounts (POST + CORS preflight). |
-| <a id="corsorigin"></a> `corsOrigin` | `string` | **`Experimental`** CORS headers for the stream route (used by `nuxt-backend/http`). |
-| <a id="modelstatus-1"></a> `modelStatus` | (`model?`) => [`ModelStatus`](#modelstatus) | **`Experimental`** Where calls to a model go on this deployment — the `ai.model` key when none is passed: `live` or `missing`. Reads only the env, so a query can show it. **Example** `export const modelStatus = query({ args: {}, handler: async () => ai.modelStatus() })` |
-| <a id="chat-1"></a> `chat` | (`config`) => [`Chat`](#chat) | **`Experimental`** A chat: threads each person keeps with a model that follows your instructions, every reply streamed into the thread, kept on the server and metered like a metered action (reserved in the send, settled at what the model cost). Built on Convex's Agent component, which the app installs and mounts (`app.use(agent)`). Export the five functions it returns from the chat's module, under their names: `send` schedules `reply` next to itself. **Example** `// backend/chat.ts export const { threads, messages, send, remove, reply } = ai.chat({ name: 'helper', instructions: 'You help people plan comic strips.', meter: 'credits', cost: { estimate: 20, creditsPerUsd: 1000, round: 'up', minimum: 1 }, })` |
-| <a id="knowledge-1"></a> `knowledge` | (`config`) => [`Knowledge`](#knowledge-2) | **`Experimental`** A knowledge store: each billing entity's documents in a namespace of their own, plus one the app owns, searched by meaning. Built on Convex's RAG component, which the app installs and mounts (`app.use(rag)`). Export its `api` from the store's module, under their names: `add` schedules `embed` next to itself. **Example** `// backend/knowledge.ts export const knowledge = ai.knowledge({ model: 'openai/text-embedding-3-small', dimension: 1536, meter: 'credits' }) export const { documents, add, search, remove, embed } = knowledge.api` |
-| <a id="provenanceof"></a> `provenanceOf` | (`ctx`, `storageId`) => `Promise`\< \| [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) \| `null`\> | **`Experimental`** What made a stored file (`ctx.storeImage` recorded it): the models, when, and the ids of its inputs; `null` for a file nothing recorded. Reads in a query, a mutation or an action of your own. **Example** `export const panelProvenance = query({ args: { storageId: v.id('_storage') }, handler: (ctx, { storageId }) => ai.provenanceOf(ctx, storageId), })` |
-| <a id="moderate-3"></a> `moderate` | (`ctx`, `input`, `about?`) => `Promise`\<[`ModerationVerdict`](#moderationverdict)\> | **`Experimental`** Check text and images with the safety classifier (`defineBackend({ ai: { moderation } })`) and answer its verdict: `flagged`, `categories`, the classifier's own codes (Llama Guard's `S1` to `S14`), and what the policy makes of them: `blocked` and `escalate`. A flagged check is recorded for the admin console's Moderation tab, with `about`: who the content came from (default: who is signed in), and your id and stage of what was checked. Images are file storage ids, an upload not yet claimed included. In an action; the call is on the app's gateway bill, its cost recorded against `spendLimit`, and it is refused while `pause_ai` is on (`unavailable`, reason `ai_paused`). **Example** `const { blocked } = await ai.moderate(ctx, { text: title }, { subject: comicId, stage: 'title' })` |
-| <a id="requiresafe"></a> `requireSafe` | (`ctx`, `input`, `about?`) => `Promise`\<`void`\> | **`Experimental`** [Ai.moderate](#moderate-3), refusing content the policy blocks: `invalid_input` with reason `content_blocked` (on `prompt` when there is text, else on `images`). Content flagged in a category `moderation.block` leaves out passes, recorded. Call it where your code accepts an upload, before you keep it. **Example** `export const attach = authed.action({ args: { storageId: v.string() }, handler: async (ctx, { storageId }) => { await ai.requireSafe(ctx, { images: [storageId] }) // …now keep it }, })` |
-| <a id="api"></a> `api` | [`AiApi`](#aiapi) | **`Experimental`** The admin console's functions, which `backend/backend.ts` deploys: `getCosts`, what each person's AI calls cost, which the Costs tab reads, and `listModerationFlags`, what the safety classifier flagged, which the Moderation tab reads. |
-
-***
-
-### JobTier
-
-**`Experimental`**
-
-One tier of the queue, as `defineJobQueue({ tiers })` declares it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="feature"></a> `feature?` | `string` | **`Experimental`** The plan feature that puts a job in this tier. The last tier may leave it out and catch everyone else. |
-| <a id="headstart"></a> `headStart?` | `number` | **`Experimental`** How far up the line its jobs score, in ms. Default `0`. |
-| <a id="perowner"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner of this tier may have. Default: the queue's `perOwner`. |
-| <a id="dedicated"></a> `dedicated?` | `number` | **`Experimental`** Slots of `concurrency` kept for this tier and the tiers listed above it. Default `0`. |
-| <a id="budget"></a> `budget?` | \{ `units`: `number`; `period`: `number`; \} | **`Experimental`** Credits of jobs one owner may queue per window. Default none. |
-| `budget.units` | `number` | - |
-| `budget.period` | `number` | - |
-
-***
-
-### GuestJobs
-
-**`Experimental`**
-
-Jobs a signed-out visitor may start (`defineJobQueue({ guest })`).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="pervisitor"></a> `perVisitor` | `number` | **`Experimental`** How many jobs one visitor (one browser, by its cookie) may start before signing up: `1` is one free try. Counts the jobs that wait, run or are done; a failed or canceled one gives its try back. A done one stays used for the visitor cookie's year, after its record is pruned. |
-
-***
-
-### JobModelLimit
-
-**`Experimental`**
-
-Where a model's limit starts, and the range it adapts within, in calls a minute.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="perminute"></a> `perMinute` | `number` | **`Experimental`** |
-| <a id="min"></a> `min?` | `number` | **`Experimental`** The floor a `429` halves it to. Default `1`. |
-| <a id="max"></a> `max?` | `number` | **`Experimental`** The ceiling clean calls grow it to. Default `30`. |
-
-***
-
-### DefineJobQueueOptions
-
-**`Experimental`**
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="ai-1"></a> `ai` | [`Ai`](#ai) | **`Experimental`** The app's AI domain: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. |
+| <a id="ai"></a> `ai` | `Ai` | **`Experimental`** The app's AI domain: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. |
 | <a id="concurrency"></a> `concurrency?` | `number` | **`Experimental`** How many jobs run at once across the app. Default `3`; the admin console changes it without a deploy. |
-| <a id="perowner-1"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner may have, for a tier that sets none. Default `1`. |
-| <a id="tiers"></a> `tiers?` | `Record`\<`string`, [`JobTier`](#jobtier)\> | **`Experimental`** What each plan gets in the line, best first. See [JobTier](#jobtier). |
-| <a id="models"></a> `models?` | `Record`\<`string`, [`JobModelLimit`](#jobmodellimit)\> | **`Experimental`** Where each model's limit starts. A model not listed starts at 6 calls a minute, between 1 and 30. |
+| <a id="perowner"></a> `perOwner?` | `number` | **`Experimental`** Running jobs one owner may have, for a tier that sets none. Default `1`. |
+| <a id="tiers"></a> `tiers?` | `Record`\<`string`, `JobTier`\> | **`Experimental`** What each plan gets in the line, best first. See `JobTier`. |
+| <a id="models"></a> `models?` | `Record`\<`string`, `JobModelLimit`\> | **`Experimental`** Where each model's limit starts. A model not listed starts at 6 calls a minute, between 1 and 30. |
 | <a id="stallafter"></a> `stallAfter?` | `number` | **`Experimental`** How long a running job may go without a sign of life before it fails and is refunded, in ms. Default 5 minutes. |
 | <a id="workflow"></a> `workflow?` | `WorkflowComponent` | **`Experimental`** The Workflow component the jobs run on. Default `components.workflow`. |
-| <a id="guest"></a> `guest?` | [`GuestJobs`](#guestjobs) | **`Experimental`** Let a signed-out visitor start jobs of the kinds defined with `guest: true`, after `verifyHuman` in the same mutation: free, under the `aiGlobal` limit, at the guest rank, and claimed by the account that signs up in their browser. |
+| <a id="guest"></a> `guest?` | `GuestJobs` | **`Experimental`** Let a signed-out visitor start jobs of the kinds defined with `guest: true`, after `verifyHuman` in the same mutation: free, under the `aiGlobal` limit, at the guest rank, and claimed by the account that signs up in their browser. |
 | <a id="onjobend-1"></a> `onJobEnd?` | [`OnJobEnd`](#onjobend) | **`Experimental`** Hear of every job's end: done, failed, stalled, or canceled while it waited or ran, with its id, kind, args, error, run (`retries`) and `endedAt`. Your internal mutation or action, by its reference, taking `vJobEnd`: settle what your own rows say about the job (fail its document, tell its owner) without a sweep of your own. Credits are the queue's: it lets the hold go and schedules the refund as the job ends, or, while a charge is still on its way, once that charge lands. Never settle credits here. **Guarantee** - Runs: as its own function, scheduled by the transaction that ended the job, once it commits - Delivery: once per run of a job, whichever way it ended, except a job erased with its owner's account, which ends unheard; a mutation runs exactly once, an action at most once - Order: after the job's row reads its end; a retried job's runs are heard in turn, `retries` counting up; ends of different jobs run in no set order - When it throws: the failure is the hook's own, in the deployment's logs; the job's end and the queue's handling of its credits stand - Idempotency: an administrator's retry runs a failed job again, and it ends again: compare `retries` with the run you last recorded, and let a later run's end win |
 
 ***
@@ -603,18 +288,18 @@ A kind of job: `jobs.define`.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-args-5"></a> `Args` *extends* `PropertyValidators` |
-| <a id="type-parameter-result-4"></a> `Result` |
+| <a id="type-parameter-args-3"></a> `Args` *extends* `PropertyValidators` |
+| <a id="type-parameter-result-3"></a> `Result` |
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="meter-5"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter its price is held from and charged to, or `false` for a free job. |
-| <a id="cost-4"></a> `cost?` | `number` \| ((`args`) => `number`) | **`Experimental`** Its price in credits: a number, or read from the args once when it joins. Default `1`. With `charge: 'output'`, the most it may cost: what is held while it waits and runs. |
+| <a id="meter-4"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter its price is held from and charged to, or `false` for a free job. |
+| <a id="cost-3"></a> `cost?` | `number` \| ((`args`) => `number`) | **`Experimental`** Its price in credits: a number, or read from the args once when it joins. Default `1`. With `charge: 'output'`, the most it may cost: what is held while it waits and runs. |
 | <a id="charge-2"></a> `charge?` | `"output"` \| `"start"` | **`Experimental`** When its credits are charged: `'start'` (the default), the whole `cost` as its first step; or `'output'`, what the handler passes to `job.charge(n)` once it knows what it made, the hold taken again as its first step. An `'output'` job that ends without `job.charge`, or fails, or is canceled before it, costs nothing. |
 | <a id="guest-1"></a> `guest?` | `boolean` | **`Experimental`** A signed-out visitor may start it too (`defineJobQueue({ guest })`): free for them, the app pays. A member who starts it pays as for any other kind. |
-| <a id="moderate-4"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier (`defineBackend({ ai: { moderation } })`), from the args: as the job's first step, before the charge. A job the policy blocks fails with `invalid_input`, reason `content_blocked`, and its hold is released; one flagged in a category the policy lets through runs, recorded. Its flag names the job and its starter; add `subject` and `stage` to name them in your words. |
+| <a id="moderate-3"></a> `moderate?` | (`args`) => [`ModerationInput`](#moderationinput) & `Pick`\<`ModerationSubject`, `"subject"` \| `"stage"`\> | **`Experimental`** What to check with the safety classifier (`defineBackend({ ai: { moderation } })`), from the args: as the job's first step, before the charge. A job the policy blocks fails with `invalid_input`, reason `content_blocked`, and its hold is released; one flagged in a category the policy lets through runs, recorded. Its flag names the job and its starter; add `subject` and `stage` to name them in your words. |
 | <a id="args-3"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler-2"></a> `handler` | (`job`, `args`) => `Promise`\<`Result`\> | **`Experimental`** The steps, in order. Runs as a durable workflow: read data and call models in steps, never here. |
 
@@ -628,7 +313,7 @@ What a step's handler gets beside the action context.
 
 #### Extends
 
-- [`ImageStoreContext`](#imagestorecontext)
+- `ImageStoreContext`
 
 #### Properties
 
@@ -640,25 +325,8 @@ What a step's handler gets beside the action context.
 | <a id="callsettings"></a> `callSettings` | \{ `maxRetries`: `0`; `abortSignal`: `AbortSignal`; \} | **`Experimental`** Settings to spread into `generateText`, `streamText` or `generateImage`: no retries of the AI SDK's own (the queue retries the step, under the model's limit), and the step's `signal`. | - |
 | `callSettings.maxRetries` | `0` | - | - |
 | `callSettings.abortSignal` | `AbortSignal` | - | - |
-| <a id="job"></a> `job` | [`StepJob`](#stepjob) | **`Experimental`** The job it runs for, which attempt this is, and who it is for: its `owner`, the billing entity that pays (a workspace, an account under `billTo: 'user'`, `guest:<visitor>` or `app`), and `userId`, the account that started it, when somebody signed in did. `ai.moderate` and `ai.requireSafe` called in the step name them on a flag unless told otherwise. | - |
-| <a id="storeimage-1"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | [`ImageStoreContext`](#imagestorecontext).[`storeImage`](#storeimage-2) |
-
-***
-
-### StepJob
-
-**`Experimental`**
-
-The job a step runs for, as `ctx.job` names it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` | **`Experimental`** |
-| <a id="attempt"></a> `attempt` | `number` | **`Experimental`** |
-| <a id="owner"></a> `owner` | `string` | **`Experimental`** |
-| <a id="userid-3"></a> `userId?` | `string` | **`Experimental`** |
+| <a id="job"></a> `job` | `StepJob` | **`Experimental`** The job it runs for, which attempt this is, and who it is for: its `owner`, the billing entity that pays (a workspace, an account under `billTo: 'user'`, `guest:<visitor>` or `app`), and `userId`, the account that started it, when somebody signed in did. `ai.moderate` and `ai.requireSafe` called in the step name them on a flag unless told otherwise. | - |
+| <a id="storeimage-1"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. | `ImageStoreContext.storeImage` |
 
 ***
 
@@ -672,8 +340,8 @@ A step of a job: `jobs.step`.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-args-6"></a> `Args` *extends* `PropertyValidators` |
-| <a id="type-parameter-result-5"></a> `Result` |
+| <a id="type-parameter-args-4"></a> `Args` *extends* `PropertyValidators` |
+| <a id="type-parameter-result-4"></a> `Result` |
 
 #### Properties
 
@@ -683,41 +351,6 @@ A step of a job: `jobs.step`.
 | <a id="timeout"></a> `timeout?` | `number` | **`Experimental`** How long its model calls may run, in ms, before they are aborted and the attempt is tried again as a timeout. Default 3 minutes, or 80% of `stallAfter` when that is less; it must be shorter than `stallAfter`. |
 | <a id="args-4"></a> `args` | `Args` | **`Experimental`** |
 | <a id="handler-3"></a> `handler` | (`ctx`, `args`) => `Promise`\<`Result`\> | **`Experimental`** |
-
-***
-
-### JobRecord
-
-**`Experimental`**
-
-A job as `jobs.get` reads it for your own functions: `getJob`'s view, with who owns it and its args.
-
-#### Extends
-
-- `Omit`\<[`JobView`](/docs/reference/api/use-job#jobview), `"canCancel"`\>
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="id-4"></a> `id` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`id`](/docs/reference/api/use-job#id) |
-| <a id="kind-1"></a> `kind` | `string` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`kind`](/docs/reference/api/use-job#kind) |
-| <a id="status-2"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`status`](/docs/reference/api/use-job#status) |
-| <a id="waitingon"></a> `waitingOn?` | `"paused"` \| `"owner"` \| `"line"` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`waitingOn`](/docs/reference/api/use-job#waitingon) |
-| <a id="position"></a> `position?` | `number` \| `null` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`position`](/docs/reference/api/use-job#position) |
-| <a id="estimatedwait"></a> `estimatedWait?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`estimatedWait`](/docs/reference/api/use-job#estimatedwait) |
-| <a id="progress-1"></a> `progress?` | [`JobProgress`](/docs/reference/api/use-job#jobprogress) | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`progress`](/docs/reference/api/use-job#progress) |
-| <a id="result"></a> `result?` | `unknown` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`result`](/docs/reference/api/use-job#result) |
-| <a id="error-1"></a> `error?` | `Record`\<`string`, `unknown`\> | **`Experimental`** Why it failed, as a catalog error payload: `{ code, ...fields }`. | [`JobView`](/docs/reference/api/use-job#jobview).[`error`](/docs/reference/api/use-job#error) |
-| <a id="joinedat"></a> `joinedAt` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`joinedAt`](/docs/reference/api/use-job#joinedat) |
-| <a id="startedat"></a> `startedAt?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`startedAt`](/docs/reference/api/use-job#startedat) |
-| <a id="endedat-1"></a> `endedAt?` | `number` | **`Experimental`** | [`JobView`](/docs/reference/api/use-job#jobview).[`endedAt`](/docs/reference/api/use-job#endedat) |
-| <a id="provenance"></a> `provenance?` | [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) | **`Experimental`** What made its result, once it is `done` and `defineBackend({ ai: { provenance } })` is on: the models its steps called, when it finished, and the ids of the inputs its `ctx.storeImage` calls named. | [`JobView`](/docs/reference/api/use-job#jobview).[`provenance`](/docs/reference/api/use-job#provenance) |
-| <a id="charged-1"></a> `charged` | `number` | **`Experimental`** The credits it was charged so far: its `cost` once charged at start, what `job.charge` charged for a kind charged by output, `0` before a charge. A failed or canceled job's refund may still be on its way. | [`JobView`](/docs/reference/api/use-job#jobview).[`charged`](/docs/reference/api/use-job#charged) |
-| <a id="free-1"></a> `free` | `boolean` | **`Experimental`** Put in line `{ free: true }`: it holds, charges and counts nothing. | [`JobView`](/docs/reference/api/use-job#jobview).[`free`](/docs/reference/api/use-job#free) |
-| <a id="owner-1"></a> `owner` | `string` | **`Experimental`** Who pays for it: a billing entity, `guest:<visitor>` or `app`. | - |
-| <a id="userid-4"></a> `userId?` | `string` | **`Experimental`** Who put it in line, when somebody signed in did. | - |
-| <a id="args-5"></a> `args` | `unknown` | **`Experimental`** The args it was put in line with. | - |
 
 ***
 
@@ -735,7 +368,7 @@ What `jobs.cancel` takes.
 
 ***
 
-### AdminJobView
+### AdminJob
 
 **`Experimental`**
 
@@ -745,48 +378,23 @@ A job as the admin console lists it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-5"></a> `id` | `string` | **`Experimental`** |
-| <a id="kind-2"></a> `kind` | `string` | **`Experimental`** |
-| <a id="owner-2"></a> `owner` | `string` | **`Experimental`** |
-| <a id="userid-5"></a> `userId?` | `string` | **`Experimental`** |
+| <a id="id-3"></a> `id` | `string` | **`Experimental`** |
+| <a id="kind-1"></a> `kind` | `string` | **`Experimental`** |
+| <a id="owner"></a> `owner` | `string` | **`Experimental`** |
+| <a id="userid-1"></a> `userId?` | `string` | **`Experimental`** |
 | <a id="tier"></a> `tier?` | `string` | **`Experimental`** |
-| <a id="status-3"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** |
+| <a id="status-2"></a> `status` | `"failed"` \| `"canceled"` \| `"running"` \| `"queued"` \| `"done"` | **`Experimental`** |
 | <a id="guest-2"></a> `guest` | `boolean` | **`Experimental`** A job a signed-out visitor started: `owner` is `guest:<visitor>` until a sign-up claims it. |
 | <a id="attempts"></a> `attempts` | `number` | **`Experimental`** |
 | <a id="retries-1"></a> `retries` | `number` | **`Experimental`** |
-| <a id="cost-5"></a> `cost` | `number` | **`Experimental`** |
+| <a id="cost-4"></a> `cost` | `number` | **`Experimental`** |
 | <a id="price"></a> `price?` | `number` | **`Experimental`** What `job.charge` charged, for a kind charged by output. |
-| <a id="joinedat-1"></a> `joinedAt` | `number` | **`Experimental`** |
-| <a id="startedat-1"></a> `startedAt?` | `number` | **`Experimental`** |
-| <a id="endedat-2"></a> `endedAt?` | `number` | **`Experimental`** |
-| <a id="error-2"></a> `error?` | `Record`\<`string`, `unknown`\> | **`Experimental`** |
+| <a id="joinedat"></a> `joinedAt` | `number` | **`Experimental`** |
+| <a id="startedat"></a> `startedAt?` | `number` | **`Experimental`** |
+| <a id="endedat-1"></a> `endedAt?` | `number` | **`Experimental`** |
+| <a id="error-1"></a> `error?` | `Record`\<`string`, `unknown`\> | **`Experimental`** |
 | <a id="lasterror"></a> `lastError?` | `string` | **`Experimental`** The provider's own text for the last failed attempt, cut to 500 characters. |
 | <a id="deadletter"></a> `deadLetter` | `boolean` | **`Experimental`** |
-
-***
-
-### QueueChange
-
-**`Experimental`**
-
-What `setQueue` takes. Each tier field takes `null` to go back to `backend/jobs.ts`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="paused"></a> `paused?` | `boolean` | **`Experimental`** |
-| <a id="concurrency-1"></a> `concurrency?` | `number` \| `null` | **`Experimental`** |
-| <a id="tier-1"></a> `tier?` | \{ `name`: `string`; `perOwner?`: `number` \| `null`; `dedicated?`: `number` \| `null`; `budget?`: \| \{ `units`: `number`; \} \| `null`; \} | **`Experimental`** |
-| `tier.name` | `string` | - |
-| `tier.perOwner?` | `number` \| `null` | - |
-| `tier.dedicated?` | `number` \| `null` | - |
-| `tier.budget?` | \| \{ `units`: `number`; \} \| `null` | - |
-| <a id="model-7"></a> `model?` | \{ `id`: `string`; `perMinute?`: `number`; `min?`: `number`; `max?`: `number`; \} | **`Experimental`** |
-| `model.id` | `string` | - |
-| `model.perMinute?` | `number` | - |
-| `model.min?` | `number` | - |
-| `model.max?` | `number` | - |
 
 ***
 
@@ -800,15 +408,15 @@ The functions behind `useJob()` and the admin console's Queue tab, to re-export 
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="getjob"></a> `getJob` | `RegisteredQuery`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<[`JobView`](/docs/reference/api/use-job#jobview) \| `null`\>\> | **`Experimental`** |
+| <a id="getjob"></a> `getJob` | `RegisteredQuery`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<[`Job`](/docs/reference/api/use-job#job) \| `null`\>\> | **`Experimental`** |
 | <a id="canceljob"></a> `cancelJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; `refund?`: `boolean`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
 | <a id="getqueue"></a> `getQueue` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<`unknown`\>\> | **`Experimental`** |
 | <a id="listjobs"></a> `listJobs` | `RegisteredQuery`\<`"public"`, \{ `paginationOpts`: \{ `numItems`: `number`; `cursor`: `string` \| `null`; \}; `deadLetters?`: `boolean`; \}, `Promise`\<`unknown`\>\> | **`Experimental`** |
-| <a id="setqueue"></a> `setQueue` | `RegisteredMutation`\<`"public"`, [`QueueChange`](#queuechange) & `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** |
+| <a id="setqueue"></a> `setQueue` | `RegisteredMutation`\<`"public"`, `QueueChange` & `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** |
 | <a id="retryjob"></a> `retryJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
 | <a id="discardjob"></a> `discardJob` | `RegisteredMutation`\<`"public"`, \{ `jobId`: `string`; \}, `Promise`\<`null`\>\> | **`Experimental`** |
 | <a id="runqueue"></a> `runQueue` | `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`null`\>\> | **`Experimental`** Internal: the pick, the stall sweep, a job's progress and each job's end. |
-| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"hold"` \| `"refund"` \| `"charge"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<[`ModerationSubject`](#moderationsubject), `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. |
+| <a id="billjob"></a> `billJob` | `RegisteredAction`\<`"internal"`, \{ `op`: `"hold"` \| `"refund"` \| `"charge"` \| `"moderate"`; `jobId`: `string`; `attempt?`: `number`; `amount?`: `number`; `metadata?`: `Record`\<`string`, `string`\>; `input?`: [`ModerationInput`](#moderationinput) & `Pick`\<`ModerationSubject`, `"subject"` \| `"stage"`\>; \}, `Promise`\< \| \{ `blocked`: `Record`\<`string`, `unknown`\>; \} \| \{ `wait`: `number`; \} \| `null`\>\> | **`Experimental`** Internal: a job's charge, refund and cost report. |
 
 ***
 
@@ -823,7 +431,7 @@ What `jobs.enqueue` takes beside the kind and its args.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="billto-1"></a> `billTo?` | `"app"` \| `"entity"` | **`Experimental`** Who owns and pays for the job: the caller's billing entity (`'entity'`, the default), or the app itself (`'app'`, a `meter: false` kind). |
-| <a id="free-2"></a> `free?` | `boolean` | **`Experimental`** Run this one job of a metered kind for nothing: it holds no credits, is never charged and counts in no tier's budget. Your mutation decides who gets it, such as a plan's monthly free generation. |
+| <a id="free-1"></a> `free?` | `boolean` | **`Experimental`** Run this one job of a metered kind for nothing: it holds no credits, is never charged and counts in no tier's budget. Your mutation decides who gets it, such as a plan's monthly free generation. |
 
 ***
 
@@ -840,9 +448,9 @@ The queue `defineJobQueue` returns.
 | <a id="define"></a> `define` | \<`Args`, `Result`\>(`definition`) => `RegisteredMutation`\<`"internal"`, `Record`\<`string`, `unknown`\>, `Promise`\<`unknown`\>\> | **`Experimental`** Declare a kind of job. Export it: Convex registers it by name. |
 | <a id="step"></a> `step` | \<`Args`, `Result`\>(`definition`) => `RegisteredAction`\<`"internal"`, `ObjectType`\<`Args`\> & \{ `queuedJob?`: \{ `id`: `string`; `attempt`: `number`; \}; \}, `Promise`\< \| `Record`\<`string`, `unknown`\> \| \{ `value`: `Result`; \}\>\> | **`Experimental`** Declare a step a job runs: an internal action whose `ctx.model()` calls its model. Export it. |
 | <a id="enqueue"></a> `enqueue` | \<`Kind`\>(`ctx`, `job`, `args`, `options?`) => `Promise`\<\{ `jobId`: `string`; \}\> | **`Experimental`** Put a job in line from a mutation of yours: checks the caller, the `pause_ai` switch, the model route, the `ai` limit, the tier's budget and the credits, in that order; a refusal throws and rolls the mutation back. Resolves with the job's id. `{ billTo: 'app' }` puts in line a job the app runs for itself, such as content it seeds for everyone: a `meter: false` kind, owned by the app rather than the caller's billing entity, with nobody signed in needed. It checks `pause_ai`, the model route and the `aiGlobal` limit, counts in no budget, and the images its steps store are the app's: in no account's quota, export or erasure, read with `storage.fileUrl` and deleted with `storage.release`. Decide in your mutation who may start it. |
-| <a id="get"></a> `get` | (`ctx`, `jobId`) => `Promise`\<[`JobRecord`](#jobrecord) \| `null`\> | **`Experimental`** Read a job from a query or mutation of yours, whoever owns it: `getJob`'s view, with its owner and args, and its place in line while it waits. `null` for an id that is no job. Decide in your function who may see it. |
+| <a id="get"></a> `get` | (`ctx`, `jobId`) => `Promise`\<`JobRecord` \| `null`\> | **`Experimental`** Read a job from a query or mutation of yours, whoever owns it: `getJob`'s view, with its owner and args, and its place in line while it waits. `null` for an id that is no job. Decide in your function who may see it. |
 | <a id="cancel"></a> `cancel` | (`ctx`, `jobId`, `options?`) => `Promise`\<`"running"` \| `"queued"` \| `null`\> | **`Experimental`** Cancel a job from a mutation of yours, whoever started it: a waiting job leaves the line and its hold goes back; a running one stops after its current step, charged unless `refund`. Resolves with how it was, or `null` for a job that had already ended or is none. `onJobEnd` hears of the end. Decide in your mutation who may cancel it. |
-| <a id="api-1"></a> `api` | [`JobQueueApi`](#jobqueueapi) | **`Experimental`** |
+| <a id="api"></a> `api` | [`JobQueueApi`](#jobqueueapi) | **`Experimental`** |
 
 ***
 
@@ -856,9 +464,9 @@ A document of a knowledge store, as the page lists it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-6"></a> `id` | `string` | **`Experimental`** |
+| <a id="id-4"></a> `id` | `string` | **`Experimental`** |
 | <a id="title-1"></a> `title` | `string` | **`Experimental`** |
-| <a id="status-4"></a> `status` | `"failed"` \| `"pending"` \| `"ready"` | **`Experimental`** `pending` while its passages are embedded, `ready` once it is found, `failed` when it could not be (nothing was charged). |
+| <a id="status-3"></a> `status` | `"failed"` \| `"pending"` \| `"ready"` | **`Experimental`** `pending` while its passages are embedded, `ready` once it is found, `failed` when it could not be (nothing was charged). |
 | <a id="addedby"></a> `addedBy` | `string` | **`Experimental`** The member who added it; empty for the app's own. |
 | <a id="createdat"></a> `createdAt` | `number` | **`Experimental`** When it was added, in ms. |
 
@@ -874,7 +482,7 @@ One passage a search found.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="text-2"></a> `text` | `string` | **`Experimental`** |
+| <a id="text-1"></a> `text` | `string` | **`Experimental`** |
 | <a id="score"></a> `score` | `number` | **`Experimental`** How close it is to the question, from 0 to 1. |
 | <a id="document"></a> `document` | \{ `id`: `string`; `title`: `string`; \} | **`Experimental`** |
 | `document.id` | `string` | - |
@@ -882,7 +490,7 @@ One passage a search found.
 
 ***
 
-### KnowledgeConfig
+### KnowledgeOptions
 
 **`Experimental`**
 
@@ -892,13 +500,13 @@ What `ai.knowledge` takes.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="model-8"></a> `model` | [`AiEmbeddingModel`](#aiembeddingmodel) | **`Experimental`** The embedding model: a `provider/model` id from the gateway's model list, or an AI SDK embedding model of your own. |
+| <a id="model-7"></a> `model` | [`AiEmbeddingModel`](#aiembeddingmodel) | **`Experimental`** The embedding model: a `provider/model` id from the gateway's model list, or an AI SDK embedding model of your own. |
 | <a id="dimension"></a> `dimension` | `number` | **`Experimental`** The length of the model's vectors: `1536` for `openai/text-embedding-3-small`. |
-| <a id="meter-6"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter adding and searching are charged to; `false` makes both free. |
-| <a id="cost-6"></a> `cost?` | \{ `add?`: [`KnowledgeAddCost`](#knowledgeaddcost); `search?`: `number`; \} | **`Experimental`** What adding and searching cost, in credits. Default `{ add: 1, search: 1 }`. |
-| `cost.add?` | [`KnowledgeAddCost`](#knowledgeaddcost) | - |
+| <a id="meter-5"></a> `meter` | `string` \| `false` | **`Experimental`** The credit meter adding and searching are charged to; `false` makes both free. |
+| <a id="cost-5"></a> `cost?` | \{ `add?`: `KnowledgeAddCost`; `search?`: `number`; \} | **`Experimental`** What adding and searching cost, in credits. Default `{ add: 1, search: 1 }`. |
+| `cost.add?` | `KnowledgeAddCost` | - |
 | `cost.search?` | `number` | - |
-| <a id="limit-4"></a> `limit?` | `string` \| `false` | **`Experimental`** The named rate limit adding and searching count against. Default `'ai'`; `false` disables it. |
+| <a id="limit-3"></a> `limit?` | `string` \| `false` | **`Experimental`** The named rate limit adding and searching count against. Default `'ai'`; `false` disables it. |
 
 ***
 
@@ -930,39 +538,8 @@ A knowledge store: its `api`, and `add` for your server code.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api-2"></a> `api` | [`KnowledgeApi`](#knowledgeapi) | **`Experimental`** |
+| <a id="api-1"></a> `api` | [`KnowledgeApi`](#knowledgeapi) | **`Experimental`** |
 | <a id="add-1"></a> `add` | (`ctx`, `document`) => `Promise`\<\{ `documentId`: `string`; \}\> | **`Experimental`** Add a document from server code, charging no one: to the app's own namespace (`'app'`), which chats the app pays for search, or to a billing entity's by its id. Embeds at once, in this action. A `key` replaces the document added under it before. |
-
-***
-
-### ModerationImage
-
-**`Experimental`**
-
-An image a provider reads: its bytes and media type, read once from storage.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="bytes"></a> `bytes` | `Uint8Array` | **`Experimental`** |
-| <a id="mediatype"></a> `mediaType` | `string` | **`Experimental`** |
-
-***
-
-### ProviderInput
-
-**`Experimental`**
-
-What a provider is asked to read.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="text-3"></a> `text?` | `string` | **`Experimental`** |
-| <a id="images"></a> `images` | [`ModerationImage`](#moderationimage)[] | **`Experimental`** |
-| <a id="stage"></a> `stage?` | `string` | **`Experimental`** Where the content is checked (`upload`, `output`…), for a refusal that names it. |
 
 ***
 
@@ -976,13 +553,13 @@ A provider that scores content in the shared categories.
 
 | Property | Modifier | Type | Description |
 | ------ | ------ | ------ | ------ |
-| <a id="kind-3"></a> `kind` | `readonly` | `"classifier"` | **`Experimental`** |
-| <a id="id-7"></a> `id` | `readonly` | `string` | **`Experimental`** Its id, as a decision records it. |
+| <a id="kind-2"></a> `kind` | `readonly` | `"classifier"` | **`Experimental`** |
+| <a id="id-5"></a> `id` | `readonly` | `string` | **`Experimental`** Its id, as a decision records it. |
 | <a id="reads"></a> `reads` | `readonly` | readonly (`"text"` \| `"image"`)[] | **`Experimental`** What it reads. |
 | <a id="imagecategories"></a> `imageCategories?` | `readonly` | readonly [`ModerationCategory`](#moderationcategory)[] | **`Experimental`** The categories it judges in an image. One it leaves out reads as not judged; without `minors_sexual` here, the AI domain asks the classifier about the images for it, and has `block` cover `sexual`. |
 | <a id="env"></a> `env` | `readonly` | readonly `string`[] | **`Experimental`** The deployment env names it needs: what doctor checks. |
 | <a id="region"></a> `region?` | `readonly` | `string` | **`Experimental`** Where it processes content, as the app declares it: named in the record and checked by doctor. |
-| <a id="check"></a> `check` | `public` | (`input`, `env`) => `Promise`\<[`ProviderReading`](#providerreading)\> | **`Experimental`** Read the content, or refuse `unavailable` when the provider cannot. |
+| <a id="check"></a> `check` | `public` | (`input`, `env`) => `Promise`\<`ProviderReading`\> | **`Experimental`** Read the content, or refuse `unavailable` when the provider cannot. |
 
 ***
 
@@ -996,8 +573,8 @@ A known-abuse hash match: whether an image is on a list of known abuse material.
 
 | Property | Modifier | Type | Description |
 | ------ | ------ | ------ | ------ |
-| <a id="kind-4"></a> `kind` | `readonly` | `"known-abuse"` | **`Experimental`** |
-| <a id="id-8"></a> `id` | `readonly` | `string` | **`Experimental`** |
+| <a id="kind-3"></a> `kind` | `readonly` | `"known-abuse"` | **`Experimental`** |
+| <a id="id-6"></a> `id` | `readonly` | `string` | **`Experimental`** |
 | <a id="env-1"></a> `env` | `readonly` | readonly `string`[] | **`Experimental`** |
 | <a id="region-1"></a> `region?` | `readonly` | `string` | **`Experimental`** |
 | <a id="match"></a> `match` | `public` | (`image`, `env`) => `Promise`\<\{ `matched`: `boolean`; `code?`: `string`; \}\> | **`Experimental`** Match one image's bytes against the list: its hash, kept as evidence, and whether it matched. |
@@ -1018,37 +595,6 @@ Options of [azureContentSafety](#azurecontentsafety).
 
 ***
 
-### CategoryScore
-
-**`Experimental`**
-
-One category's reading: how strongly it was found, from 0 to 1, and whether it could be judged at all.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="score-1"></a> `score` | `number` | **`Experimental`** |
-| <a id="supported"></a> `supported` | `boolean` | **`Experimental`** |
-
-***
-
-### ProviderReading
-
-**`Experimental`**
-
-What one provider read in the content: a score per category it reports, and its own codes for what it found.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="provider"></a> `provider` | `string` | **`Experimental`** The provider, as `defineBackend({ ai: { moderation } })` names it: `azure-content-safety`, `openai-moderation`, `llama-guard`… |
-| <a id="scores"></a> `scores` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), [`CategoryScore`](#categoryscore)\>\> | **`Experimental`** |
-| <a id="codes"></a> `codes` | `string`[] | **`Experimental`** The provider's own codes for what it found, such as `S12` or `Sexual:4`; empty when nothing was. |
-
-***
-
 ### ModerationInput
 
 **`Experimental`**
@@ -1059,12 +605,12 @@ What to check: text, and images as file storage ids.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="text-4"></a> `text?` | `string` | **`Experimental`** The text a person wrote: a prompt, a caption, a message. |
-| <a id="images-1"></a> `images?` | `string`[] | **`Experimental`** Images, as file storage ids: an upload (claimed or not) or a file the app stored. |
+| <a id="text-2"></a> `text?` | `string` | **`Experimental`** The text a person wrote: a prompt, a caption, a message. |
+| <a id="images"></a> `images?` | `string`[] | **`Experimental`** Images, as file storage ids: an upload (claimed or not) or a file the app stored. |
 
 ***
 
-### ModerationVerdict
+### Moderation
 
 **`Experimental`**
 
@@ -1078,8 +624,8 @@ look at is held back, never published while it waits.
 | ------ | ------ | ------ |
 | <a id="flagged"></a> `flagged` | `boolean` | **`Experimental`** Whether it found anything: a category at its threshold, or a classifier's code. |
 | <a id="categories"></a> `categories` | [`ModerationCategory`](#moderationcategory)[] | **`Experimental`** The shared categories at or above their threshold (`sexual`, `violence`…); empty when none is. |
-| <a id="codes-1"></a> `codes` | `string`[] | **`Experimental`** The providers' own codes for what they found, such as Llama Guard's `S1` to `S14` or Azure's `Sexual:4`. |
-| <a id="scores-1"></a> `scores` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), [`CategoryScore`](#categoryscore)\>\> | **`Experimental`** The combined score per shared category, and whether any provider could judge it for this content. |
+| <a id="codes"></a> `codes` | `string`[] | **`Experimental`** The providers' own codes for what they found, such as Llama Guard's `S1` to `S14` or Azure's `Sexual:4`. |
+| <a id="scores"></a> `scores` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), `CategoryScore`\>\> | **`Experimental`** The combined score per shared category, and whether any provider could judge it for this content. |
 | <a id="providers"></a> `providers` | `string`[] | **`Experimental`** Every provider the check asked, in order. |
 | <a id="knownabuse"></a> `knownAbuse?` | `true` | **`Experimental`** A known-abuse match (`moderation.knownAbuse`): blocked and escalated whatever the policy says. |
 | <a id="blocked"></a> `blocked` | `boolean` | **`Experimental`** Whether the policy refuses it (`moderation.block`, or an escalated category): what `requireSafe` throws on. |
@@ -1087,54 +633,33 @@ look at is held back, never published while it waits.
 
 ***
 
-### ModerationSubject
-
-**`Experimental`**
-
-What a check was about, for the flag it records: who the content came from, and what and where.
-
-#### Extended by
-
-- [`ModerationFlag`](#moderationflag)
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="userid-6"></a> `userId?` | `string` | **`Experimental`** The account the content came from. Default: who is signed in, or in a job's step (`jobs.step`), who started the job. |
-| <a id="owner-3"></a> `owner?` | `string` | **`Experimental`** The billing entity it was checked for: a workspace, or the account under `billTo: 'user'`. Default in a job's step: the job's owner. |
-| <a id="subject"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. |
-| <a id="stage-1"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. |
-
-***
-
 ### ModerationFlag
 
 **`Experimental`**
 
-A flagged check as the Moderation tab lists it (`listModerationFlags`).
+A flagged check as the Moderation tab lists it (`listAdminModerationFlags`).
 
 #### Extends
 
-- [`ModerationSubject`](#moderationsubject)
+- `ModerationSubject`
 
 #### Properties
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="userid-7"></a> `userId?` | `string` | **`Experimental`** The account the content came from. Default: who is signed in, or in a job's step (`jobs.step`), who started the job. | [`ModerationSubject`](#moderationsubject).[`userId`](#userid-6) |
-| <a id="owner-4"></a> `owner?` | `string` | **`Experimental`** The billing entity it was checked for: a workspace, or the account under `billTo: 'user'`. Default in a job's step: the job's owner. | [`ModerationSubject`](#moderationsubject).[`owner`](#owner-3) |
-| <a id="subject-1"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. | [`ModerationSubject`](#moderationsubject).[`subject`](#subject) |
-| <a id="stage-2"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. | [`ModerationSubject`](#moderationsubject).[`stage`](#stage-1) |
-| <a id="id-9"></a> `id` | `string` | **`Experimental`** | - |
+| <a id="userid-2"></a> `userId?` | `string` | **`Experimental`** The account the content came from. Default: who is signed in, or in a job's step (`jobs.step`), who started the job. | `ModerationSubject.userId` |
+| <a id="owner-1"></a> `owner?` | `string` | **`Experimental`** The billing entity it was checked for: a workspace, or the account under `billTo: 'user'`. Default in a job's step: the job's owner. | `ModerationSubject.owner` |
+| <a id="subject"></a> `subject?` | `string` | **`Experimental`** Your id of what was checked: a document, an upload, a job. | `ModerationSubject.subject` |
+| <a id="stage"></a> `stage?` | `string` | **`Experimental`** Where it was checked, in your words: `'title'`, `'upload'`, `'output'`. | `ModerationSubject.stage` |
+| <a id="id-7"></a> `id` | `string` | **`Experimental`** | - |
 | <a id="at"></a> `at` | `number` | **`Experimental`** When it was checked, in epoch ms. | - |
 | <a id="categories-1"></a> `categories` | `string`[] | **`Experimental`** | - |
 | <a id="blocked-1"></a> `blocked` | `boolean` | **`Experimental`** | - |
 | <a id="escalate-1"></a> `escalate` | `boolean` | **`Experimental`** | - |
-| <a id="model-9"></a> `model` | `string` | **`Experimental`** The classifier that flagged it. | - |
-| <a id="codes-2"></a> `codes?` | `string`[] | **`Experimental`** | - |
+| <a id="model-8"></a> `model` | `string` | **`Experimental`** The classifier that flagged it. | - |
+| <a id="codes-1"></a> `codes?` | `string`[] | **`Experimental`** | - |
 | <a id="providers-1"></a> `providers?` | `string`[] | **`Experimental`** | - |
-| <a id="scores-2"></a> `scores?` | `Record`\<`string`, [`CategoryScore`](#categoryscore)\> | **`Experimental`** | - |
+| <a id="scores-1"></a> `scores?` | `Record`\<`string`, `CategoryScore`\> | **`Experimental`** | - |
 | <a id="thresholds"></a> `thresholds?` | `Record`\<`string`, `number`\> | **`Experimental`** | - |
 | <a id="policyversion"></a> `policyVersion?` | `string` | **`Experimental`** | - |
 | <a id="automated"></a> `automated?` | `boolean` | **`Experimental`** | - |
@@ -1159,33 +684,19 @@ to appeal, and to whom.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-10"></a> `id` | `string` | **`Experimental`** |
+| <a id="id-8"></a> `id` | `string` | **`Experimental`** |
 | <a id="at-1"></a> `at` | `number` | **`Experimental`** When it was decided, in epoch ms. |
 | <a id="decision"></a> `decision` | `"blocked"` \| `"flagged"` | **`Experimental`** `blocked`: the content was refused; `flagged`: recorded and let through. |
 | <a id="automated-1"></a> `automated` | `boolean` | **`Experimental`** Decided by automated means, with no person in the loop. |
 | <a id="categories-2"></a> `categories` | `string`[] | **`Experimental`** |
 | <a id="providers-2"></a> `providers` | `string`[] | **`Experimental`** |
 | <a id="policyversion-1"></a> `policyVersion?` | `string` | **`Experimental`** |
-| <a id="subject-2"></a> `subject?` | `string` | **`Experimental`** |
-| <a id="stage-3"></a> `stage?` | `string` | **`Experimental`** |
+| <a id="subject-1"></a> `subject?` | `string` | **`Experimental`** |
+| <a id="stage-1"></a> `stage?` | `string` | **`Experimental`** |
 
 ***
 
-### ModerationLog
-
-**`Experimental`**
-
-How long flags are kept, and whether at all (`moderation.log`).
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="days-1"></a> `days` | `number` | **`Experimental`** Days a flag is kept before the maintenance pass prunes it. Default `183`, the six months a person has to complain about a decision. |
-
-***
-
-### ModerationConfig
+### ModerationOptions
 
 **`Experimental`**
 
@@ -1195,9 +706,9 @@ How long flags are kept, and whether at all (`moderation.log`).
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="model-10"></a> `model?` | `LanguageModel` | **`Experimental`** The classifier, a `provider/model` id or a model object, always used when named. By default, the one the gateway that answers serves: `meta-llama/llama-guard-4-12b` through the Convex AI Gateway, which reads images too; `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway (a pinned `inferenceRegion`, a Vercel-first order with the key, or the Convex one unable to serve the deployment), which reads text only: a check with images is then refused as unchecked. |
-| <a id="text-5"></a> `text?` | `LanguageModel` | **`Experimental`** The text classifier: `model`'s name beside the providers. Name one or the other. |
-| <a id="images-2"></a> `images?` | readonly [`ModerationProvider`](#moderationprovider)[] | **`Experimental`** Providers that check images in place of the text classifier, each with the app's own account: `azureContentSafety({ region })`. Any one that flags blocks. A check with images and no provider here goes to the classifier, which must read images. |
+| <a id="model-9"></a> `model?` | `LanguageModel` | **`Experimental`** The classifier, a `provider/model` id or a model object, always used when named. By default, the one the gateway that answers serves: `meta-llama/llama-guard-4-12b` through the Convex AI Gateway, which reads images too; `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway (a pinned `inferenceRegion`, a Vercel-first order with the key, or the Convex one unable to serve the deployment), which reads text only: a check with images is then refused as unchecked. |
+| <a id="text-3"></a> `text?` | `LanguageModel` | **`Experimental`** The text classifier: `model`'s name beside the providers. Name one or the other. |
+| <a id="images-1"></a> `images?` | readonly [`ModerationProvider`](#moderationprovider)[] | **`Experimental`** Providers that check images in place of the text classifier, each with the app's own account: `azureContentSafety({ region })`. Any one that flags blocks. A check with images and no provider here goes to the classifier, which must read images. |
 | <a id="secondopinion"></a> `secondOpinion?` | [`ModerationProvider`](#moderationprovider) | **`Experimental`** A provider asked only when a score sits just under its threshold (a gray band of 0.15): `openaiModeration()`. It can raise a score, never lower one. |
 | <a id="knownabuse-1"></a> `knownAbuse?` | [`KnownAbuseProvider`](#knownabuseprovider) | **`Experimental`** A known-abuse hash match, run on every image before any other provider sees it: `arachnidShield()`. A match blocks the content whatever `block` says, escalates it with the CSAM playbook, sends the image nowhere else, and records its SHA-256, never the image. |
 | <a id="thresholds-1"></a> `thresholds?` | `Partial`\<`Record`\<[`ModerationCategory`](#moderationcategory), `number`\>\> | **`Experimental`** The score, from 0 to 1, at or above which a shared category flags. The defaults suit an app that takes no sexual content (`sexual` 0.3, `minors_sexual` 0.05, `suggestive` 0.7, `violence`, `self_harm` and `hate` 0.5); a prompt or a model's output flags any sexual signal. |
@@ -1205,24 +716,7 @@ How long flags are kept, and whether at all (`moderation.log`).
 | `policy.version` | `string` | - |
 | <a id="block"></a> `block?` | `"all"` \| readonly `string`[] | **`Experimental`** The categories that refuse content, as shared names (`sexual`) or Llama Guard's codes `S1` to `S14`: `requireSafe`, a `moderate` option and a job's check throw on them, and `moderate` answers `blocked`. The rest are recorded and let through. Default `'all'`: any flag refuses. A flag naming no category, or a code beyond `S14`, is refused under any policy. **Example** `// Family photos trip privacy (S7) and intellectual property (S8) without harm. moderation: { block: ['S1', 'S3', 'S4', 'S9', 'S10', 'S11', 'S12'] }` |
 | <a id="escalate-2"></a> `escalate?` | readonly `string`[] | **`Experimental`** The categories an administrator looks at: their content is refused, their flags read `escalate`, stand out in the admin console's Moderation tab, and log `ai.content_escalated` as an error, which reaches your error monitoring. `block` names each too, or its code or category (unless `block` is `'all'`), and each needs `log`: an escalation leaves a record. Default none. |
-| <a id="log"></a> `log?` | `false` \| [`ModerationLog`](#moderationlog) | **`Experimental`** Keep a record of every flagged check, categories only, never the content: who, what, where, under which policy, and whether it was refused. Default `{ days: 183 }`; `false` keeps none, and takes no `escalate`. An account's erasure deletes the records about it, but for those on legal hold (`legalHold`), kept under a pseudonym until they expire. |
-
-***
-
-### ModelPrice
-
-**`Experimental`**
-
-What one model charges, in credits per [ModelPrice.per](#per) tokens.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="input-1"></a> `input` | `number` | **`Experimental`** Credits per block of input (prompt) tokens. |
-| <a id="output-1"></a> `output` | `number` | **`Experimental`** Credits per block of output (completion) tokens. |
-| <a id="cachedinput"></a> `cachedInput?` | `number` | **`Experimental`** Credits per block of cache-read input tokens, when the model prices them separately. Omit and cached tokens are billed as ordinary input. |
-| <a id="per"></a> `per?` | `number` | **`Experimental`** Tokens each rate covers. Default 1; use `1_000_000` for per-million rates. |
+| <a id="log"></a> `log?` | `false` \| `ModerationLog` | **`Experimental`** Keep a record of every flagged check, categories only, never the content: who, what, where, under which policy, and whether it was refused. Default `{ days: 183 }`; `false` keeps none, and takes no `escalate`. An account's erasure deletes the records about it, but for those on legal hold (`legalHold`), kept under a pseudonym until they expire. |
 
 ***
 
@@ -1236,10 +730,10 @@ A model call's token counts, as the SDKs report them.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="model-11"></a> `model` | `string` | **`Experimental`** The model id — the key looked up in the price table. |
-| <a id="input-2"></a> `input` | `number` | **`Experimental`** Input (prompt) tokens billed at the full rate. |
-| <a id="output-2"></a> `output` | `number` | **`Experimental`** Output (completion) tokens. |
-| <a id="cachedinput-1"></a> `cachedInput?` | `number` | **`Experimental`** Cache-read input tokens, when the model reports them separately. |
+| <a id="model-10"></a> `model` | `string` | **`Experimental`** The model id — the key looked up in the price table. |
+| <a id="input"></a> `input` | `number` | **`Experimental`** Input (prompt) tokens billed at the full rate. |
+| <a id="output"></a> `output` | `number` | **`Experimental`** Output (completion) tokens. |
+| <a id="cachedinput"></a> `cachedInput?` | `number` | **`Experimental`** Cache-read input tokens, when the model reports them separately. |
 
 ***
 
@@ -1255,43 +749,7 @@ What `ctx.storeImage` records beside the image.
 | ------ | ------ | ------ |
 | <a id="inputs"></a> `inputs?` | `string`[] | **`Experimental`** Ids of your own rows and files the image was made from: recorded, never read. |
 | <a id="sourcetype"></a> `sourceType?` | `"generated"` \| `"composite"` | **`Experimental`** The IPTC digital source type: `generated` (`trainedAlgorithmicMedia`, the default) for an image a model made, `composite` (`compositeWithTrainedAlgorithmicMedia`) for a photo a model edited in part. |
-| <a id="model-12"></a> `model?` | `string` | **`Experimental`** The model the manifest names as the image's generator. Default: the image model this run called last (`ctx.image()`), else the last model it called, so a caption or a vision check after the image never signs it. |
-
-***
-
-### ImageStoreContext
-
-**`Experimental`**
-
-`ctx.storeImage` in a job step or a metered action.
-
-#### Extended by
-
-- [`JobStepContext`](#jobstepcontext)
-- [`MeteredContext`](#meteredcontext)
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="storeimage-2"></a> `storeImage` | (`file`, `options?`) => `Promise`\<`Id`\<`"_storage"`\>\> | **`Experimental`** Store an image a model made, with its content credentials: the IPTC source type in its XMP, a C2PA manifest signed with `PROVENANCE_PRIVATE_KEY`, and a provenance record of the models, the time and `inputs`. The image is kept in the `backend` component's storage as the job's owner's (the run's billing entity in a metered action), like an upload `storage.claim` kept: counted in the quota, listed in the owner's export and deleted with it. Resolves with its id there, typed as a storage id: read its URL through `storage.fileUrl`, `storage.signedUrl` or `getFileUrl`, never `ctx.storage.getUrl`, and delete it with `storage.release`. |
-
-***
-
-### DescribedSubject
-
-**`Experimental`**
-
-What `reports.describe` says of a reported thing.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="title-2"></a> `title` | `string` | **`Experimental`** Its name in the Reports tab and in the author's emails. |
-| <a id="url"></a> `url?` | `string` | **`Experimental`** Where it is shown in the app, for the tab's link. |
-| <a id="authorid"></a> `authorId?` | `string` | **`Experimental`** Whose it is: the account that gets the statement of reasons when it is hidden. |
-| <a id="files"></a> `files?` | `string`[] | **`Experimental`** The ids of the files it shows (the storage domain uploads). When it is hidden on an intimate-image removal request, every identical copy of them is removed too, and the same bytes are never kept again. |
+| <a id="model-11"></a> `model?` | `string` | **`Experimental`** The model the manifest names as the image's generator. Default: the image model this run called last (`ctx.image()`), else the last model it called, so a caption or a vision check after the image never signs it. |
 
 ***
 
@@ -1305,89 +763,20 @@ What `reports.describe` says of a reported thing.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="describe"></a> `describe` | (`ctx`, `subject`) => \| [`DescribedSubject`](#describedsubject) \| `Promise`\<[`DescribedSubject`](#describedsubject) \| `null`\> \| `null` | **`Experimental`** What a reported thing is, read in a query or a mutation: its title, where it is, whose it is and its files; `null` for one that is not there or may not be reported. The id comes from the person who reports, checked only as an id of `table`: answer `null` for a table you do not let people report. |
+| <a id="describe"></a> `describe` | (`ctx`, `subject`) => `DescribedSubject` \| `Promise`\<`DescribedSubject` \| `null`\> \| `null` | **`Experimental`** What a reported thing is, read in a query or a mutation: its title, where it is, whose it is and its files; `null` for one that is not there or may not be reported. The id comes from the person who reports, checked only as an id of `table`: answer `null` for a table you do not let people report. |
 | <a id="hide"></a> `hide` | (`ctx`, `subject`) => `unknown` | **`Experimental`** Hide it from everyone, in the decision's mutation. |
 | <a id="restore"></a> `restore?` | (`ctx`, `subject`) => `unknown` | **`Experimental`** Show it again, when an appeal reverses a decision that hid it and nothing reported or hid it again since. Without it, reversing records the outcome and tells the author, and showing the content again is yours. |
 | <a id="locate"></a> `locate?` | (`ctx`, `url`) => \| `Promise`\< \| \{ `table`: `string`; `id`: `string`; \} \| `null`\> \| \{ `table`: `string`; `id`: `string`; \} \| `null` | **`Experimental`** The thing a notice's link points at, for a notice sent without one (the form opened from your footer, a link pasted in): the Reports tab files it under that thing once `describe` knows it. `null` for a link that names none. |
 
 ***
 
-### ReportNotice
-
-**`Experimental`**
-
-One notice as the Reports tab shows it: the notifier's details, never a one-click reporter's.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-11"></a> `id` | `string` | **`Experimental`** |
-| <a id="kind-5"></a> `kind` | `"report"` \| `"notice"` | **`Experimental`** `report` for a signed-in person's one-click report, `notice` for the notice form's. |
-| <a id="reason"></a> `reason` | [`ReportReason`](#reportreason) | **`Experimental`** |
-| <a id="details"></a> `details` | `string` \| `null` | **`Experimental`** |
-| <a id="url-1"></a> `url` | `string` \| `null` | **`Experimental`** |
-| <a id="notifier"></a> `notifier` | \| \{ `name`: `string` \| `null`; `email`: `string` \| `null`; \} \| `null` | **`Experimental`** Who sent it: a notice's name and address, for the outcome email. |
-| <a id="signature"></a> `signature` | `string` \| `null` | **`Experimental`** The typed name that signs an intimate-image removal request. |
-| <a id="crime"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | **`Experimental`** The Art. 18 flag, on a notice the app could not place. |
-| <a id="createdat-1"></a> `createdAt` | `number` | **`Experimental`** |
-| <a id="deadline"></a> `deadline` | `number` \| `null` | **`Experimental`** When an intimate-image removal request the app could not place must be decided by (48 hours after it came), epoch ms; `null` for any other notice, and for one filed under its thing, which carries the deadline. |
-
-***
-
-### ReportedSubject
-
-**`Experimental`**
-
-One reported thing, as the Reports tab lists it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="subject-3"></a> `subject` | \{ `table`: `string`; `id`: `string`; \} | **`Experimental`** |
-| `subject.table` | `string` | - |
-| `subject.id` | `string` | - |
-| <a id="described"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` | **`Experimental`** What `describe` says of it; `null` once it is gone. |
-| <a id="author"></a> `author` | \| \{ `id`: `string`; `email`: `string` \| `null`; \} \| `null` | **`Experimental`** Its author, as `describe` names them, with their address for the Users tab's search; `null` without one. |
-| <a id="open"></a> `open` | `number` | **`Experimental`** Open reports and notices. |
-| <a id="reasons"></a> `reasons` | `Partial`\<`Record`\<[`ReportReason`](#reportreason), `number`\>\> | **`Experimental`** How many give each reason. |
-| <a id="notices"></a> `notices` | [`ReportNotice`](#reportnotice)[] | **`Experimental`** |
-| <a id="deadline-1"></a> `deadline` | `number` \| `null` | **`Experimental`** When an open intimate-image removal request must be decided by (48 hours after it came), epoch ms; `null` without one. |
-| <a id="crime-1"></a> `crime` | \| \{ `at`: `number`; `by`: `string`; `note?`: `string`; \} \| `null` | **`Experimental`** Flagged as a suspected crime that threatens life or safety (DSA Art. 18). |
-| <a id="updatedat-1"></a> `updatedAt` | `number` | **`Experimental`** |
-
-***
-
-### ReportAppeal
-
-**`Experimental`**
-
-An open appeal, as the Reports tab lists it.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-12"></a> `id` | `string` | **`Experimental`** |
-| <a id="text-6"></a> `text` | `string` | **`Experimental`** |
-| <a id="createdat-2"></a> `createdAt` | `number` | **`Experimental`** |
-| <a id="decision-1"></a> `decision` | \{ `action`: `"hidden"` \| `"dismissed"`; `reason`: `string`; `at`: `number`; \} | **`Experimental`** |
-| `decision.action` | `"hidden"` \| `"dismissed"` | - |
-| `decision.reason` | `string` | - |
-| `decision.at` | `number` | - |
-| <a id="subject-4"></a> `subject` | \| \{ `table`: `string`; `id`: `string`; \} \| `null` | **`Experimental`** |
-| <a id="described-1"></a> `described` | [`DescribedSubject`](#describedsubject) \| `null` | **`Experimental`** |
-
-***
-
-### ReportsConsole
+### AdminReports
 
 **`Experimental`**
 
@@ -1397,13 +786,13 @@ Everything the Reports tab shows.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="subjects"></a> `subjects` | [`ReportedSubject`](#reportedsubject)[] | **`Experimental`** Intimate-image removal requests first, by their deadline, then the most reported. |
-| <a id="notices-1"></a> `notices` | [`ReportNotice`](#reportnotice)[] | **`Experimental`** Open notices the app could not place on a thing of its own: intimate-image removal requests first, by their deadline, then the newest. |
-| <a id="appeals"></a> `appeals` | [`ReportAppeal`](#reportappeal)[] | **`Experimental`** |
+| <a id="subjects"></a> `subjects` | `ReportedSubject`[] | **`Experimental`** Intimate-image removal requests first, by their deadline, then the most reported. |
+| <a id="notices"></a> `notices` | `ReportNotice`[] | **`Experimental`** Open notices the app could not place on a thing of its own: intimate-image removal requests first, by their deadline, then the newest. |
+| <a id="appeals"></a> `appeals` | `ReportAppeal`[] | **`Experimental`** |
 
 ***
 
-### AppealView
+### Appeal
 
 **`Experimental`**
 
@@ -1413,13 +802,13 @@ A decision as its appeal page reads it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="title-3"></a> `title` | `string` \| `null` | **`Experimental`** What was decided on, as `describe` names it; `null` once it is gone. |
+| <a id="title-2"></a> `title` | `string` \| `null` | **`Experimental`** What was decided on, as `describe` names it; `null` once it is gone. |
 | <a id="action"></a> `action` | `"hidden"` \| `"dismissed"` | **`Experimental`** |
-| <a id="reason-1"></a> `reason` | `string` | **`Experimental`** |
+| <a id="reason"></a> `reason` | `string` | **`Experimental`** |
 | <a id="ground"></a> `ground` | `"terms"` \| `"illegal"` | **`Experimental`** |
 | <a id="at-2"></a> `at` | `number` | **`Experimental`** When it was decided, epoch ms. |
 | <a id="until"></a> `until` | `number` | **`Experimental`** Until when it may be appealed, epoch ms. |
-| <a id="appeal"></a> `appeal` | \| \{ `status`: `"open"` \| `"upheld"` \| `"reversed"`; `createdAt`: `number`; `reason`: `string` \| `null`; \} \| `null` | **`Experimental`** The appeal sent, with its outcome once decided; `null` before one. |
+| <a id="appeal-1"></a> `appeal` | \| \{ `status`: `"open"` \| `"upheld"` \| `"reversed"`; `createdAt`: `number`; `reason`: `string` \| `null`; \} \| `null` | **`Experimental`** The appeal sent, with its outcome once decided; `null` before one. |
 
 ## Type Aliases
 
@@ -1444,119 +833,6 @@ answers in their place.
 
 ***
 
-### AiGateway
-
-```ts
-type AiGateway = "convex" | "vercel";
-```
-
-**`Experimental`**
-
-A gateway a `provider/model` id goes through (`defineBackend({ ai: { gateway } })`):
-
-- `convex`: the Convex AI Gateway. Convex holds the providers' keys and
-  bills the team: no key to keep, paid plans only, no region pinning.
-- `vercel`: the Vercel AI Gateway, with the deployment's
-  `AI_GATEWAY_API_KEY`. Any plan and any host, budgets per key, region
-  pinning, and Vercel's own routing options.
-
-See https://nuxt-backend.dev/docs/services/ai-gateway#choose-a-gateway.
-
-#### Example
-
-```ts
-defineBackend({ ...config, billing, ai: { gateway: 'convex' } })             // the Convex AI Gateway alone: the key is never read
-defineBackend({ ...config, billing, ai: { gateway: 'vercel' } })             // the Vercel AI Gateway alone, even on a paid Convex plan
-defineBackend({ ...config, billing, ai: { gateway: ['vercel', 'convex'] } }) // the Vercel AI Gateway where the key is set, else the Convex one
-```
-
-***
-
-### ModelRoutes
-
-```ts
-type ModelRoutes = Readonly<Record<string, AiGateway | readonly AiGateway[]>>;
-```
-
-**`Experimental`**
-
-The gateways some models go through instead of `defineBackend({ ai: { gateway } })`'s
-order (`defineBackend({ ai: { routes } })`), keyed by a `provider/model` id or by a
-pattern ending in `*`: `google/*` for every model of a provider,
-`google/gemini-3-*` for a family. One [AiGateway](#aigateway) sends them to
-that gateway alone, a list in that order. An id's own key beats a
-pattern, and a longer pattern beats a shorter one.
-
-#### Example
-
-```ts
-defineBackend({
-  ...config,
-  billing,
-  ai: {
-    routes: {
-      'google/*': 'vercel',                       // a provider the Vercel AI Gateway serves better
-      'openai/gpt-image-2': ['vercel', 'convex'], // the Vercel AI Gateway first for one model
-    },
-  },
-})
-```
-
-***
-
-### MeteredModel
-
-```ts
-type MeteredModel = Extract<LanguageModel, {
-  specificationVersion: "v4";
-}>;
-```
-
-**`Experimental`**
-
-The model a metered handler calls (`ctx.model()`): an AI SDK language
-model, so `generateText`, `streamText` and the rest of the SDK take it
-as they take any other. Every call made through it counts toward the run's
-cost.
-
-***
-
-### InferenceRegion
-
-```ts
-type InferenceRegion = "eu";
-```
-
-**`Experimental`**
-
-A region the Vercel AI Gateway pins inference to (`defineBackend({ ai: { inferenceRegion } })`).
-
-***
-
-### GuestClaim
-
-```ts
-type GuestClaim = {
-  jobIds: string[];
-  workspaceId: string;
-  userId: string;
-};
-```
-
-**`Experimental`**
-
-What `defineBackend({ ai: { guest: { claim } } })`'s mutation receives.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="jobids"></a> `jobIds` | `string`[] | The visitor's jobs, now the new account's. |
-| <a id="workspaceid"></a> `workspaceId` | `string` | The new account's workspace: the one it signed up into. |
-| <a id="userid-1"></a> `userId` | `string` | The new account. |
-
-***
-
 ### MeteredCost
 
 ```ts
@@ -1576,8 +852,8 @@ or settled from the cost the model reports.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-args-2"></a> `Args` *extends* `PropertyValidators` |
-| <a id="type-parameter-result-1"></a> `Result` |
+| <a id="type-parameter-args"></a> `Args` *extends* `PropertyValidators` |
+| <a id="type-parameter-result"></a> `Result` |
 
 ***
 
@@ -1676,18 +952,6 @@ is the queue's own outcome and never reaches the handler.
 
 ***
 
-### KnowledgeAddCost
-
-```ts
-type KnowledgeAddCost = number | ((document) => number);
-```
-
-**`Experimental`**
-
-What adding a document costs, from the length of the text it embeds.
-
-***
-
 ### ProviderEnv
 
 ```ts
@@ -1721,31 +985,6 @@ A category every moderation provider maps onto.
 
 ***
 
-### ModerationCtx
-
-```ts
-type ModerationCtx = Pick<GenericActionCtx<GenericDataModel>, "runAction" | "runQuery" | "runMutation"> & Partial<Pick<GenericActionCtx<GenericDataModel>, "storage" | "auth">> & {
-  job?: {
-     owner?: string;
-     userId?: string;
-  };
-};
-```
-
-**`Experimental`**
-
-The context a check runs in: an action's, which can call a model, read a file and record what the call cost.
-
-#### Type Declaration
-
-| Name | Type | Description |
-| ------ | ------ | ------ |
-| `job?` | \{ `owner?`: `string`; `userId?`: `string`; \} | The job a step runs for (`jobs.step`'s `ctx.job`): who a flag names when the check names nobody. |
-| `job.owner?` | `string` | - |
-| `job.userId?` | `string` | - |
-
-***
-
 ### TokenPriceTable
 
 ```ts
@@ -1754,79 +993,7 @@ type TokenPriceTable = Record<string, ModelPrice>;
 
 **`Experimental`**
 
-The app's price list: model id → [ModelPrice](#modelprice).
-
-***
-
-### ProvenanceConfig
-
-```ts
-type ProvenanceConfig = 
-  | boolean
-  | {
-  name?: string;
-};
-```
-
-**`Experimental`**
-
-`defineBackend({ ai: { provenance } })`: `true` for the defaults, or the generator name each manifest shows.
-
-#### Union Members
-
-`boolean`
-
-***
-
-##### Type Literal
-
-```ts
-{
-  name?: string;
-}
-```
-
-| Name | Type | Description |
-| ------ | ------ | ------ |
-| `name?` | `string` | The generator name each manifest shows: your app's name. Default: `SITE_URL`'s host. |
-
-***
-
-### GeneratedImage
-
-```ts
-type GeneratedImage = 
-  | Blob
-  | Uint8Array
-  | {
-  uint8Array: Uint8Array;
-  mediaType?: string;
-};
-```
-
-**`Experimental`**
-
-A generated image, as `ctx.storeImage` takes it: the AI SDK's generated file, a `Blob`, or its bytes.
-
-***
-
-### ReportSubject
-
-```ts
-type ReportSubject<DM> = { [T in TableNamesInDataModel<DM>]: { table: T; id: GenericId<T> } }[TableNamesInDataModel<DM>];
-```
-
-**`Experimental`**
-
-A reported thing of the app's: the table it is in and its row id, an id of
-that table. With the app's `DataModel` registered (the generated `config.generated.ts` does it), checking
-`table` narrows `id` to that table's.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+The app's price list: model id → `ModelPrice`.
 
 ***
 
@@ -1976,7 +1143,7 @@ it fails, and each job's cost reported to the billing provider.
 | Parameter | Type |
 | ------ | ------ |
 | `components` | `JobQueueComponents` |
-| `options` | [`DefineJobQueueOptions`](#definejobqueueoptions) |
+| `options` | [`JobQueueOptions`](#jobqueueoptions) |
 
 #### Returns
 
@@ -2129,18 +1296,6 @@ revenue leak, and an unpriced model is a deployment mistake worth surfacing.
 
 ## References
 
-### JobProgress
+### Job
 
-Re-exports [JobProgress](/docs/reference/api/use-job#jobprogress)
-
-***
-
-### JobProvenance
-
-Re-exports [JobProvenance](/docs/reference/api/use-job#jobprovenance)
-
-***
-
-### JobView
-
-Re-exports [JobView](/docs/reference/api/use-job#jobview)
+Re-exports [Job](/docs/reference/api/use-job#job)

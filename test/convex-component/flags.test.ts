@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { actionGeneric, componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { FLAG_ROWS_MAX } from '../../src/convex/flags/rules'
@@ -10,8 +10,8 @@ import { getBackendError } from '#hub/errors'
 import { setupAi } from '#hub/ai'
 import type { AuditPage } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
-import { setupBilling } from 'nuxt-backend/billing'
-import type { BillingCatalog } from '#hub/catalog'
+import { setupBilling } from '#hub/billing'
+import type { Catalog } from '#hub/catalog'
 import { type AdminFlag, defineFlags, type FlagOverride, type FlagValues, flagBucket } from 'nuxt-backend/flags'
 import { setupFlags } from '#hub/flags'
 
@@ -29,7 +29,7 @@ const SITE = 'http://localhost:3000'
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 const audit = setupAudit(components as never)
 // A catalog with one plan in two intervals and a pack: the catalog in code, and the ids `billing sync` writes for it.
-const definition: BillingCatalog = {
+const definition: Catalog = {
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: { pro: { name: 'Pro', prices: { month: 1200, year: 12000 } } },
@@ -70,7 +70,7 @@ const generate = ai.meteredAction({ meter: false, args: {}, returns: v.string(),
 const capped = setupAi(components as never, { billing, spendLimit: { usdPerDay: 5 } })
 const generateCapped = capped.meteredAction({ meter: false, args: {}, returns: v.string(), handler: async () => 'ran' })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './flags.js': () => Promise.resolve({ ...flags.api, readFlag, readFor, guarded }),
   './next.js': () => Promise.resolve(nextRelease.api),
@@ -81,13 +81,13 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const getFlags = makeFunctionReference<'query', Record<string, never>, FlagValues>('flags:getFlags')
-const listFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[]>('flags:listFlags')
+const listAdminFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[]>('flags:listAdminFlags')
 const setFlag = makeFunctionReference<'mutation', { key: string, override: FlagOverride | null }, null>('flags:setFlag')
 const readFlagRef = makeFunctionReference<'query', { key: string }, boolean>('flags:readFlag')
 const readForRef = makeFunctionReference<'query', { key: string, userId: string }, boolean>('flags:readFor')
 const guardedRef = makeFunctionReference<'mutation', Record<string, never>, string>('flags:guarded')
 const listActivity = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, AuditPage | null>('audit:listActivity')
-const nextListFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[]>('next:listFlags')
+const nextListFlags = makeFunctionReference<'query', Record<string, never>, AdminFlag[]>('next:listAdminFlags')
 const nextSetFlag = makeFunctionReference<'mutation', { key: string, override: FlagOverride | null }, null>('next:setFlag')
 const checkoutRef = makeFunctionReference<'action', Record<string, never>, { url: string }>('billing:checkout')
 const changePlanRef = makeFunctionReference<'action'>('billing:changePlan')
@@ -205,14 +205,14 @@ describe('the admin console\'s list and write', () => {
   test('lists the package\'s own flags first, then the app\'s, each with its override, for an administrator only, refusing anyone else', async () => {
     const root = await administrator()
     await root.mutation(setFlag, { key: 'newEditor', override: { enabled: true } })
-    const list = await root.query(listFlags, {})
+    const list = await root.query(listAdminFlags, {})
     expect(list?.map(flag => [flag.key, flag.builtIn])).toEqual([['pause_signups', true], ['pause_checkout', true], ['pause_ai', true], ['maintenance', true], ['newEditor', false], ['boards', false], ['tips', false]])
     expect(list?.find(flag => flag.key === 'newEditor')).toMatchObject({ default: false, by: 'user', override: { enabled: true }, updatedAt: expect.any(Number) })
     expect(list?.find(flag => flag.key === 'boards')).toMatchObject({ by: 'workspace', override: null, updatedAt: null })
-    expect(await refusalOf((await asUser(t)).query(listFlags, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
-    expect(await refusalOf(t.query(listFlags, {}))).toMatchObject({ code: 'unauthenticated' })
+    expect(await refusalOf((await asUser(t)).query(listAdminFlags, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusalOf(t.query(listAdminFlags, {}))).toMatchObject({ code: 'unauthenticated' })
     const visit = await asUser(t, { role: 'admin', impersonatedBy: root.userId })
-    expect(await refusalOf(visit.query(listFlags, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
+    expect(await refusalOf(visit.query(listAdminFlags, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
   })
 
   test('takes a change from an administrator in person with a recent sign-in, and refuses everyone else', async () => {
@@ -231,9 +231,9 @@ describe('the admin console\'s list and write', () => {
 
   test('lets in an administrator named by id, as the rest of the console does', async () => {
     const named = await asUser(t)
-    expect(await refusalOf(named.query(listFlags, {}))).toMatchObject({ code: 'forbidden' })
+    expect(await refusalOf(named.query(listAdminFlags, {}))).toMatchObject({ code: 'forbidden' })
     namedAdministrators.push(named.userId)
-    expect(await named.query(listFlags, {})).toHaveLength(7)
+    expect(await named.query(listAdminFlags, {})).toHaveLength(7)
     await named.mutation(setFlag, { key: 'pause_ai', override: { enabled: true } })
     expect((await t.query(getFlags, {})).flags.pause_ai).toBe(true)
   })
@@ -301,7 +301,7 @@ describe('the admin console\'s list and write', () => {
     await override('newEditor', { users: [ada.userId, bob.userId] })
     await override('tips', { enabled: false, users: [ada.userId] })
     await t.mutation(components.backend.flags.forgetUser, { userId: ada.userId })
-    const list = await (await administrator()).query(listFlags, {})
+    const list = await (await administrator()).query(listAdminFlags, {})
     expect(list?.find(flag => flag.key === 'newEditor')?.override).toEqual({ users: [bob.userId] })
     expect(list?.find(flag => flag.key === 'tips')?.override).toEqual({ enabled: false })
   })

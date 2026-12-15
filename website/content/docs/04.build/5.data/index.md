@@ -49,7 +49,7 @@ The `backend` component keeps accounts and sessions, workspaces and invitations,
 ## In development and in production
 
 - **In development** the app runs on a dev deployment that `npx nuxt-backend dev` creates on its first run, local or in the cloud. Both capabilities read `test` there: the amber light in `npx nuxt-backend doctor`. See [Develop on real sandboxes](/docs/develop/sandboxes).
-- **In tests** `defineBackendTestApp` from `nuxt-backend/test` registers the scaffold's components for `convex-test`, and the backend mock answers your pages' queries. See [Test your app](/docs/develop/testing).
+- **In tests** `backendTest` from `nuxt-backend/test` registers the scaffold's components for `convex-test`, and the backend mock answers your pages' queries. See [Test your app](/docs/develop/testing).
 - **In production** the deployment is a cloud or self-hosted one, and both capabilities read `live`, the green light. Choose its region when you create it: [Convex](/docs/services/convex) explains the cost and the move. See [Deploy](/docs/ship/deploy).
 - **Watching it.** `npx nuxt-backend doctor` shows both capabilities' state, and the DevTools Overview tab shows it with each maintenance pass. See [Capabilities](/docs/start/concepts/capabilities).
 

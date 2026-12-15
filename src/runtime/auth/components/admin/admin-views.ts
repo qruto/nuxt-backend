@@ -26,7 +26,7 @@ export const ANALYTICS_VIEWS: readonly AdminTabView[] = [
   // The billing provider's live metrics.
   { key: 'revenue', needs: 'billing', has: 'getAdminRevenue', panel: () => import('./AdminRevenue.vue') },
   // The growth funnel, counted inside the deployment.
-  { key: 'growth', needs: 'admin', has: 'getFunnel', panel: () => import('./AdminGrowth.vue') },
+  { key: 'growth', needs: 'admin', has: 'getAdminFunnel', panel: () => import('./AdminGrowth.vue') },
 ]
 
 /**

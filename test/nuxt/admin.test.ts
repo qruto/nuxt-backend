@@ -7,12 +7,12 @@ import type { AdminUser, AdminUserDetail, AdminUserPage, AdminWorkspaceDetail, A
 import { ConvexError } from 'convex/values'
 import { withoutComments } from '../helpers/html'
 import type { AdminFlag } from 'nuxt-backend/flags'
-import type { AccessConsole } from 'nuxt-backend/access'
-import type { WaitlistConsole } from '../../src/convex/access/waitlist/index'
-import type { InboxConsole } from '../../src/convex/email/inbound/index'
-import type { AiCosts } from '../../src/convex/ai/config'
+import type { AdminAccess } from 'nuxt-backend/access'
+import type { AdminWaitlist } from '../../src/convex/access/waitlist/index'
+import type { AdminInbox } from '../../src/convex/email/inbound/index'
+import type { AdminCosts } from '../../src/convex/ai/config'
 import type { AdminRevenue, RevenueValues } from '../../src/convex/billing/types/revenue'
-import { type FunnelReport, WEEK_MS, weekOf } from '../../src/convex/events/funnel'
+import { type AdminFunnel, WEEK_MS, weekOf } from '../../src/convex/events/funnel'
 import type { AdminBilling } from 'nuxt-backend/billing'
 
 // The admin console over a stand-in for `backend/admin.ts` and the auth
@@ -131,10 +131,10 @@ const { revenueWindowStart } = await import('../../src/runtime/billing/composabl
 const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 const { BackendApiKey } = await import('../../src/runtime/core/utils/namespace')
 
-const api = { listUsers: 'admin:listUsers', getUser: 'admin:getUser', listWorkspaces: 'admin:listWorkspaces', getWorkspace: 'admin:getWorkspace' } as never
+const api = { listAdminUsers: 'admin:listAdminUsers', getAdminUser: 'admin:getAdminUser', listAdminWorkspaces: 'admin:listAdminWorkspaces', getAdminWorkspace: 'admin:getAdminWorkspace' } as never
 const provide = {
   [ConvexAuthStateKey as symbol]: { isAuthenticated: computed(() => me.value !== null), isLoading: computed(() => false) },
-  [BackendApiKey as symbol]: { admin: api, flags: { listFlags: 'flags:listFlags', setFlag: 'flags:setFlag' } },
+  [BackendApiKey as symbol]: { admin: api, flags: { listAdminFlags: 'flags:listAdminFlags', setFlag: 'flags:setFlag' } },
 }
 const AT = Date.parse('2026-10-01T10:00:00.000Z')
 
@@ -200,9 +200,9 @@ afterEach(() => {
 
 describe('useAdminDirectory', () => {
   it('reads every account a page at a time, searches, and goes back to the first page on a new search', async () => {
-    answers.set(key('admin:listUsers', firstPage(undefined, 2)), page([account('b'), account('a')], false, 'c1'))
-    answers.set(key('admin:listUsers', { paginationOpts: { numItems: 2, cursor: 'c1' } }), page([account('root')]))
-    answers.set(key('admin:listUsers', firstPage('ada', 2)), page([account('ada')]))
+    answers.set(key('admin:listAdminUsers', firstPage(undefined, 2)), page([account('b'), account('a')], false, 'c1'))
+    answers.set(key('admin:listAdminUsers', { paginationOpts: { numItems: 2, cursor: 'c1' } }), page([account('root')]))
+    answers.set(key('admin:listAdminUsers', firstPage('ada', 2)), page([account('ada')]))
     const search = ref('')
     const admin = inSetup(() => useAdminDirectory({ api, search, limit: 2 }))
     expect(admin.users.value?.map(user => user.id)).toEqual(['b', 'a'])
@@ -218,8 +218,8 @@ describe('useAdminDirectory', () => {
   })
 
   it('reads one account in full, and the workspaces list', async () => {
-    answers.set(key('admin:getUser', { userId: 'ada' }), detail(account('ada')))
-    answers.set(key('admin:listWorkspaces', firstPage()), { page: [{ id: 'w1', name: 'Acme', slug: 'acme', logo: null, createdAt: AT }], isDone: true, continueCursor: 'e' } satisfies AdminWorkspacePage)
+    answers.set(key('admin:getAdminUser', { userId: 'ada' }), detail(account('ada')))
+    answers.set(key('admin:listAdminWorkspaces', firstPage()), { page: [{ id: 'w1', name: 'Acme', slug: 'acme', logo: null, createdAt: AT }], isDone: true, continueCursor: 'e' } satisfies AdminWorkspacePage)
     const admin = inSetup(() => useAdminDirectory({ api, list: 'workspaces', userId: 'ada' }))
     expect(admin.user.value?.user.id).toBe('ada')
     expect(admin.workspaces.value?.map(workspace => workspace.name)).toEqual(['Acme'])
@@ -228,7 +228,7 @@ describe('useAdminDirectory', () => {
   })
 
   it('answers a caller who is no administrator with empty lists and forbidden in error, not ready', () => {
-    answers.set(key('admin:listUsers', firstPage()), REFUSED)
+    answers.set(key('admin:listAdminUsers', firstPage()), REFUSED)
     const admin = inSetup(() => useAdminDirectory({ api }))
     expect(admin.users.value).toEqual([])
     expect(admin.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
@@ -236,10 +236,10 @@ describe('useAdminDirectory', () => {
   })
 
   it('reads a refused account or workspace as nothing, with forbidden in error, not as loading', () => {
-    const refused = new ConvexError({ code: 'forbidden', reason: 'admin_only', message: 'getUser is for administrators.' })
-    answers.set(key('admin:listUsers', firstPage()), refused)
-    answers.set(key('admin:getUser', { userId: 'ada' }), refused)
-    answers.set(key('admin:getWorkspace', { workspaceId: 'w1' }), refused)
+    const refused = new ConvexError({ code: 'forbidden', reason: 'admin_only', message: 'getAdminUser is for administrators.' })
+    answers.set(key('admin:listAdminUsers', firstPage()), refused)
+    answers.set(key('admin:getAdminUser', { userId: 'ada' }), refused)
+    answers.set(key('admin:getAdminWorkspace', { workspaceId: 'w1' }), refused)
     const admin = inSetup(() => useAdminDirectory({ api, userId: 'ada', workspaceId: 'w1' }))
     expect([admin.user.value, admin.workspace.value]).toEqual([null, null])
     expect(admin.isLoading.value).toBe(false)
@@ -284,13 +284,13 @@ describe('useAdminDirectory', () => {
     await expect(admin.ban('ada')).rejects.toBeTruthy()
     expect(admin.error.value?.code).not.toBe('forbidden')
     // The role is taken away: the list is refused now, and that is what error says.
-    answers.set(key('admin:listUsers', firstPage()), REFUSED)
+    answers.set(key('admin:listAdminUsers', firstPage()), REFUSED)
     await nextTick()
     expect(admin.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
   })
 
   it('is never forbidden while it loads', () => {
-    answers.delete(key('admin:listUsers', firstPage()))
+    answers.delete(key('admin:listAdminUsers', firstPage()))
     const admin = inSetup(() => useAdminDirectory({ api }))
     expect(admin.isLoading.value).toBe(true)
     expect(admin.error.value).toBeNull()
@@ -299,7 +299,7 @@ describe('useAdminDirectory', () => {
 
 describe('<AdminUsers>', () => {
   beforeEach(() => {
-    answers.set(key('admin:listUsers', firstPage()), page([account('ada', { banned: true, banExpires: AT + 86_400_000 }), account('helper', { role: 'admin', administrator: true }), account('u_root', { email: 'root@example.com', name: '', role: 'admin', administrator: true })]))
+    answers.set(key('admin:listAdminUsers', firstPage()), page([account('ada', { banned: true, banExpires: AT + 86_400_000 }), account('helper', { role: 'admin', administrator: true }), account('u_root', { email: 'root@example.com', name: '', role: 'admin', administrator: true })]))
   })
 
   it('lists every account with its role and status, each named by its view button', () => {
@@ -314,14 +314,14 @@ describe('<AdminUsers>', () => {
   })
 
   it('renders nothing for a caller who is no administrator', () => {
-    answers.set(key('admin:listUsers', firstPage()), REFUSED)
+    answers.set(key('admin:listAdminUsers', firstPage()), REFUSED)
     expect(withoutComments(render(AdminUsers).html())).toBe('')
   })
 
   it('searches as the person types, after a pause', async () => {
     vi.useFakeTimers()
     try {
-      answers.set(key('admin:listUsers', firstPage('ada')), page([account('ada')]))
+      answers.set(key('admin:listAdminUsers', firstPage('ada')), page([account('ada')]))
       const wrapper = render(AdminUsers)
       await wrapper.find('[data-admin="input-search"]').setValue('ada')
       await vi.advanceTimersByTimeAsync(350)
@@ -333,7 +333,7 @@ describe('<AdminUsers>', () => {
   })
 
   it('opens an account in a drawer from the keyboard, and gives focus back on Escape', async () => {
-    answers.set(key('admin:getUser', { userId: 'ada' }), detail(account('ada', { banned: true, banReason: 'Spam' })))
+    answers.set(key('admin:getAdminUser', { userId: 'ada' }), detail(account('ada', { banned: true, banReason: 'Spam' })))
     const wrapper = render(AdminUsers)
     const view = wrapper.find<HTMLButtonElement>('[data-admin="view"]')
     view.element.focus()
@@ -352,7 +352,7 @@ describe('<AdminUsers>', () => {
   })
 
   it('opens the account a link names, whatever page of the list shows', async () => {
-    answers.set(key('admin:getUser', { userId: 'zed' }), detail(account('zed', { email: 'zed@example.com' })))
+    answers.set(key('admin:getAdminUser', { userId: 'zed' }), detail(account('zed', { email: 'zed@example.com' })))
     const wrapper = render(AdminUsers, { userId: 'zed' })
     await flushPromises()
     const drawer = wrapper.find('[data-admin="drawer"]')
@@ -362,7 +362,7 @@ describe('<AdminUsers>', () => {
   })
 
   it('gives focus back to the control focused when a new userId opened the drawer', async () => {
-    answers.set(key('admin:getUser', { userId: 'zed' }), detail(account('zed', { email: 'zed@example.com' })))
+    answers.set(key('admin:getAdminUser', { userId: 'zed' }), detail(account('zed', { email: 'zed@example.com' })))
     const wrapper = render(AdminUsers)
     await flushPromises()
     // The control that changed the page's ?user=, outside the list.
@@ -384,8 +384,8 @@ describe('<AdminUsers>', () => {
   })
 
   it('keeps the tab and the linked account when a search shows nothing and a visit is refused for its account', async () => {
-    answers.set(key('admin:getUser', { userId: 'zed' }), detail(account('zed')))
-    answers.set(key('admin:listUsers', firstPage()), page([]))
+    answers.set(key('admin:getAdminUser', { userId: 'zed' }), detail(account('zed')))
+    answers.set(key('admin:listAdminUsers', firstPage()), page([]))
     client.admin.impersonateUser.mockResolvedValueOnce({ data: null, error: { status: 403, code: 'YOU_CANNOT_IMPERSONATE_ADMINS', message: 'You cannot impersonate admins' } })
     const wrapper = render(AdminUsers, { userId: 'zed' })
     await flushPromises()
@@ -400,8 +400,8 @@ describe('<AdminUsers>', () => {
   })
 
   it('lets a linked account go that is on no page and cannot be read, and says why the list failed', async () => {
-    answers.set(key('admin:getUser', { userId: 'gone' }), null)
-    answers.set(key('admin:listUsers', firstPage()), new Error('Server unreachable'))
+    answers.set(key('admin:getAdminUser', { userId: 'gone' }), null)
+    answers.set(key('admin:listAdminUsers', firstPage()), new Error('Server unreachable'))
     const wrapper = render(AdminUsers, { userId: 'gone' })
     await flushPromises()
     expect(wrapper.find('[data-admin="drawer"]').exists()).toBe(false)
@@ -409,7 +409,7 @@ describe('<AdminUsers>', () => {
   })
 
   it('offers the app\'s own roles, and the account\'s, and says when a list holds only its first rows', async () => {
-    answers.set(key('admin:getUser', { userId: 'ada' }), detail(account('ada', { role: 'editor' }), { truncated: true }))
+    answers.set(key('admin:getAdminUser', { userId: 'ada' }), detail(account('ada', { role: 'editor' }), { truncated: true }))
     const wrapper = render(AdminUsers, { roles: ['user', 'support'] })
     await wrapper.find('[data-admin="view"]').trigger('click')
     await flushPromises()
@@ -419,8 +419,8 @@ describe('<AdminUsers>', () => {
   })
 
   it('bans after confirming it is the person, and says so', async () => {
-    answers.set(key('admin:getUser', { userId: 'grace' }), detail(account('grace')))
-    answers.set(key('admin:listUsers', firstPage()), page([account('grace')]))
+    answers.set(key('admin:getAdminUser', { userId: 'grace' }), detail(account('grace')))
+    answers.set(key('admin:listAdminUsers', firstPage()), page([account('grace')]))
     const wrapper = render(AdminUsers, { confirm: () => true })
     await wrapper.find('[data-admin="view"]').trigger('click')
     await flushPromises()
@@ -437,7 +437,7 @@ describe('<AdminUsers>', () => {
   it('keeps a pressed button focusable and says it waits', async () => {
     let finish!: (answer: Answer) => void
     client.admin.revokeUserSessions.mockImplementationOnce(() => new Promise(resolve => (finish = resolve)))
-    answers.set(key('admin:getUser', { userId: 'ada' }), detail(account('ada')))
+    answers.set(key('admin:getAdminUser', { userId: 'ada' }), detail(account('ada')))
     const wrapper = render(AdminUsers)
     await wrapper.find('[data-admin="view"]').trigger('click')
     await flushPromises()
@@ -453,7 +453,7 @@ describe('<AdminUsers>', () => {
   })
 
   it('impersonates an account and reloads the app as it, at the landing', async () => {
-    answers.set(key('admin:getUser', { userId: 'ada' }), detail(account('ada')))
+    answers.set(key('admin:getAdminUser', { userId: 'ada' }), detail(account('ada')))
     const wrapper = render(AdminUsers, { landing: '/dashboard' })
     // What the app heard by the time the reload began: the event comes first.
     let heard: unknown
@@ -472,8 +472,8 @@ describe('<AdminUsers>', () => {
   })
 
   it('offers no impersonation of an administrator, and nothing but reading on the caller\'s own account', async () => {
-    answers.set(key('admin:getUser', { userId: 'helper' }), detail(account('helper', { role: 'admin', administrator: true })))
-    answers.set(key('admin:getUser', { userId: 'u_root' }), detail(account('u_root', { role: 'admin', administrator: true })))
+    answers.set(key('admin:getAdminUser', { userId: 'helper' }), detail(account('helper', { role: 'admin', administrator: true })))
+    answers.set(key('admin:getAdminUser', { userId: 'u_root' }), detail(account('u_root', { role: 'admin', administrator: true })))
     const wrapper = render(AdminUsers)
     const views = wrapper.findAll('[data-admin="view"]')
     await views[1]!.trigger('click')
@@ -492,8 +492,8 @@ describe('<AdminUsers>', () => {
 
 describe('<AdminWorkspaces>', () => {
   it('reads a workspace and impersonates a member in it, never an administrator', async () => {
-    answers.set(key('admin:listWorkspaces', firstPage()), { page: [{ id: 'w1', name: 'Acme', slug: 'acme', logo: null, createdAt: AT }], isDone: true, continueCursor: 'e' })
-    answers.set(key('admin:getWorkspace', { workspaceId: 'w1' }), {
+    answers.set(key('admin:listAdminWorkspaces', firstPage()), { page: [{ id: 'w1', name: 'Acme', slug: 'acme', logo: null, createdAt: AT }], isDone: true, continueCursor: 'e' })
+    answers.set(key('admin:getAdminWorkspace', { workspaceId: 'w1' }), {
       workspace: { id: 'w1', name: 'Acme', slug: 'acme', logo: null, createdAt: AT },
       members: [
         { userId: 'grace', name: 'Grace', email: 'grace@example.com', role: 'owner', administrator: false, banned: false, joinedAt: AT },
@@ -526,7 +526,7 @@ describe('<AdminWorkspaces>', () => {
 
 describe('the admin console', () => {
   it('moves between tabs with the arrow keys, Home and End, and loads each panel when its tab opens', async () => {
-    answers.set(key('admin:listUsers', firstPage()), page([account('ada')]))
+    answers.set(key('admin:listAdminUsers', firstPage()), page([account('ada')]))
     const wrapper = render(AdminConsole)
     const tabs = () => wrapper.findAll<HTMLButtonElement>('[role="tab"]')
     expect(tabs().map(tab => tab.text())).toEqual(['Users', 'Workspaces', 'Activity', 'Flags', 'System'])
@@ -557,8 +557,8 @@ describe('the admin console', () => {
   })
 
   it('opens the Users tab on the account the address names (?tab=users&user=)', async () => {
-    answers.set(key('admin:listUsers', firstPage()), page([account('ada')]))
-    answers.set(key('admin:getUser', { userId: 'zed' }), detail(account('zed')))
+    answers.set(key('admin:listAdminUsers', firstPage()), page([account('ada')]))
+    answers.set(key('admin:getAdminUser', { userId: 'zed' }), detail(account('zed')))
     const wrapper = render(AdminConsole, { tab: 'users', userId: 'zed' })
     await flushPromises()
     expect(wrapper.find('[data-admin="drawer"]').text()).toContain('zed@example.com')
@@ -660,7 +660,7 @@ describe('the Flags tab', () => {
     flag('tips', { default: true }),
   ]
   const tab = (props: Record<string, unknown> = {}) => {
-    answers.set(key('flags:listFlags', {}), FLAGS)
+    answers.set(key('flags:listAdminFlags', {}), FLAGS)
     return render(AdminFlags, props)
   }
 
@@ -781,7 +781,7 @@ describe('the Flags tab', () => {
   })
 
   it('says a flag on for everyone is on, whatever targets it names, and that they wait until it is off', () => {
-    answers.set(key('flags:listFlags', {}), [
+    answers.set(key('flags:listAdminFlags', {}), [
       ...FLAGS.filter(each => each.builtIn),
       flag('tips', { default: true, override: { users: ['ada'], rollout: 10 } }),
       flag('newEditor', { override: { enabled: true, workspaces: ['acme'] } }),
@@ -795,7 +795,7 @@ describe('the Flags tab', () => {
 
   it('lists an override the code no longer declares, with a Remove button that keeps focus on the page', async () => {
     const stale = flag('oldEditor', { declared: false, description: '', override: { enabled: true }, updatedAt: AT })
-    answers.set(key('flags:listFlags', {}), [...FLAGS, stale])
+    answers.set(key('flags:listAdminFlags', {}), [...FLAGS, stale])
     const wrapper = render(AdminFlags)
     const row = wrapper.find('[data-flag="oldEditor"]')
     expect(row.find('[data-admin="flag-state"]').text()).toMatch(/^Not in code: it turns nothing on/)
@@ -805,7 +805,7 @@ describe('the Flags tab', () => {
     remove.element.focus()
     // The row goes once the override does.
     setFlagCall.mockImplementationOnce(async () => {
-      answers.set(key('flags:listFlags', {}), FLAGS)
+      answers.set(key('flags:listAdminFlags', {}), FLAGS)
       return null
     })
     await remove.trigger('click')
@@ -816,7 +816,7 @@ describe('the Flags tab', () => {
   })
 
   it('shows nothing to change to a caller who is no administrator', () => {
-    answers.set(key('flags:listFlags', {}), REFUSED)
+    answers.set(key('flags:listAdminFlags', {}), REFUSED)
     const wrapper = render(AdminFlags)
     expect(wrapper.find('[data-admin="error"][role="alert"]').text()).toBe('Only administrators see and change flags.')
     expect(wrapper.find('[data-admin="switch-toggle"]').exists()).toBe(false)
@@ -891,7 +891,7 @@ describe('<ImpersonationBanner>', () => {
 })
 
 describe('the Access tab', () => {
-  const accessConsole = (fields: Partial<AccessConsole> = {}): AccessConsole => ({
+  const accessConsole = (fields: Partial<AdminAccess> = {}): AdminAccess => ({
     phase: 'early-access',
     phases: ['early-access', 'invite-only', 'public'],
     invites: [{ id: 'i1', kind: 'code', label: 'meetup', maxUses: 30, uses: 2, status: 'valid', expiresAt: null, createdAt: AT }],
@@ -901,18 +901,18 @@ describe('the Access tab', () => {
   })
 
   function access(props: Record<string, unknown> = {}) {
-    answers.set(key('access:getAccessConsole', {}), accessConsole())
+    answers.set(key('access:getAdminAccess', {}), accessConsole())
     return mount(AdminAccess as never, {
       props: { confirm: () => true, ...props } as never,
       attachTo: document.body,
-      global: { provide: { ...provide, [BackendApiKey as symbol]: { access: { getAccessConsole: 'access:getAccessConsole', setAccessPhase: 'access:setAccessPhase', createInvite: 'access:createInvite', revokeInvite: 'access:revokeInvite', admitEmails: 'access:admitEmails' } } } },
+      global: { provide: { ...provide, [BackendApiKey as symbol]: { access: { getAdminAccess: 'access:getAdminAccess', setAccessPhase: 'access:setAccessPhase', createInvite: 'access:createInvite', revokeInvite: 'access:revokeInvite', admitEmails: 'access:admitEmails' } } } },
     }) as VueWrapper
   }
 
   it('says it is loading until the console lands', async () => {
     const wrapper = access()
-    answers.delete(key('access:getAccessConsole', {}))
-    await loadsFirst(wrapper, () => answers.set(key('access:getAccessConsole', {}), accessConsole()), '[data-admin="access-current"]')
+    answers.delete(key('access:getAdminAccess', {}))
+    await loadsFirst(wrapper, () => answers.set(key('access:getAdminAccess', {}), accessConsole()), '[data-admin="access-current"]')
     wrapper.unmount()
   })
 
@@ -944,7 +944,7 @@ describe('the Access tab', () => {
 
   it('says the tab is for administrators to anyone else', async () => {
     const wrapper = access()
-    answers.set(key('access:getAccessConsole', {}), REFUSED)
+    answers.set(key('access:getAdminAccess', {}), REFUSED)
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').exists()).toBe(true)
     wrapper.unmount()
@@ -952,7 +952,7 @@ describe('the Access tab', () => {
 })
 
 describe('the Waitlist tab', () => {
-  const waitlistConsole = (fields: Partial<WaitlistConsole> = {}): WaitlistConsole => ({
+  const waitlistConsole = (fields: Partial<AdminWaitlist> = {}): AdminWaitlist => ({
     counts: { waiting: 2, admitted: 1, declined: 0, joined: 4 },
     mirror: { pending: 0, drift: 1 },
     entries: [
@@ -963,10 +963,10 @@ describe('the Waitlist tab', () => {
     wave: null,
     ...fields,
   })
-  const apis = { getWaitlistConsole: 'waitlist:getWaitlistConsole', admitWaitlist: 'waitlist:admitWaitlist', declineWaitlist: 'waitlist:declineWaitlist', noteWaitlist: 'waitlist:noteWaitlist', planWaitlistWave: 'waitlist:planWaitlistWave' }
+  const apis = { getAdminWaitlist: 'waitlist:getAdminWaitlist', admitWaitlist: 'waitlist:admitWaitlist', declineWaitlist: 'waitlist:declineWaitlist', noteWaitlist: 'waitlist:noteWaitlist', planWaitlistWave: 'waitlist:planWaitlistWave' }
 
-  function waitlistTab(props: Record<string, unknown> = {}, filter: Record<string, unknown> = {}, fields: Partial<WaitlistConsole> = {}) {
-    answers.set(key('waitlist:getWaitlistConsole', filter), waitlistConsole(fields))
+  function waitlistTab(props: Record<string, unknown> = {}, filter: Record<string, unknown> = {}, fields: Partial<AdminWaitlist> = {}) {
+    answers.set(key('waitlist:getAdminWaitlist', filter), waitlistConsole(fields))
     return mount(AdminWaitlist as never, {
       props: { confirm: () => true, ...props } as never,
       attachTo: document.body,
@@ -976,8 +976,8 @@ describe('the Waitlist tab', () => {
 
   it('says it is loading until the console lands', async () => {
     const wrapper = waitlistTab({}, { status: 'waiting' })
-    answers.delete(key('waitlist:getWaitlistConsole', { status: 'waiting' }))
-    await loadsFirst(wrapper, () => answers.set(key('waitlist:getWaitlistConsole', { status: 'waiting' }), waitlistConsole()), '[data-admin="waitlist-table"]')
+    answers.delete(key('waitlist:getAdminWaitlist', { status: 'waiting' }))
+    await loadsFirst(wrapper, () => answers.set(key('waitlist:getAdminWaitlist', { status: 'waiting' }), waitlistConsole()), '[data-admin="waitlist-table"]')
     wrapper.unmount()
   })
 
@@ -1041,7 +1041,7 @@ describe('the Waitlist tab', () => {
     await flushPromises()
     // The wave admitted both: they leave the waiting list, and a newcomer joins it.
     const newcomer = { ...waitlistConsole().entries[1]!, id: 'e3', email: 'ida@panels.example' }
-    answers.set(key('waitlist:getWaitlistConsole', { status: 'waiting' }), waitlistConsole({ entries: [newcomer] }))
+    answers.set(key('waitlist:getAdminWaitlist', { status: 'waiting' }), waitlistConsole({ entries: [newcomer] }))
     await flushPromises()
     await wrapper.findAll('[data-admin="waitlist-table"] tbody input[type="checkbox"]')[0]!.setValue(true)
     await wrapper.find('[data-admin="waitlist-decline"]').trigger('click')
@@ -1083,7 +1083,7 @@ describe('the Waitlist tab', () => {
 
   it('narrows the list by a filter, once it is sent', async () => {
     const wrapper = waitlistTab({}, { status: 'waiting' })
-    answers.set(key('waitlist:getWaitlistConsole', { status: 'waiting', domain: 'panels.example', question: 'role', answer: 'Illustrator' }), waitlistConsole({ entries: [waitlistConsole().entries[0]!] }))
+    answers.set(key('waitlist:getAdminWaitlist', { status: 'waiting', domain: 'panels.example', question: 'role', answer: 'Illustrator' }), waitlistConsole({ entries: [waitlistConsole().entries[0]!] }))
     await flushPromises()
     await wrapper.find('[data-admin="waitlist-filter"] input[type="text"]').setValue('panels.example')
     await wrapper.findAll('[data-admin="waitlist-filter"] select')[1]!.setValue('role')
@@ -1097,7 +1097,7 @@ describe('the Waitlist tab', () => {
 
   it('says the tab is for administrators to anyone else', async () => {
     const wrapper = waitlistTab({}, { status: 'waiting' })
-    answers.set(key('waitlist:getWaitlistConsole', { status: 'waiting' }), REFUSED)
+    answers.set(key('waitlist:getAdminWaitlist', { status: 'waiting' }), REFUSED)
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').exists()).toBe(true)
     wrapper.unmount()
@@ -1105,7 +1105,7 @@ describe('the Waitlist tab', () => {
 })
 
 describe('the Inbox tab', () => {
-  const inboxConsole = (fields: Partial<InboxConsole> = {}): InboxConsole => ({
+  const inboxConsole = (fields: Partial<AdminInbox> = {}): AdminInbox => ({
     support: 'support@panels.example',
     rows: [
       { id: 'c1', kind: 'contact', at: AT + 2000, from: 'mo@example.com', name: 'Mo', account: null, subject: null, text: 'Where do I find my invoices? <img src=x onerror=alert(1)>', attachments: [], delivery: 'held', workspaceId: null, thread: null, canReply: false, repliedAt: null },
@@ -1114,10 +1114,10 @@ describe('the Inbox tab', () => {
     ],
     ...fields,
   })
-  const apis = { getInboxConsole: 'email:getInboxConsole', replyToInbox: 'email:replyToInbox' }
+  const apis = { getAdminInbox: 'email:getAdminInbox', replyToInbox: 'email:replyToInbox' }
 
-  function inboxTab(console: InboxConsole | Error = inboxConsole()) {
-    answers.set(key('email:getInboxConsole', {}), console)
+  function inboxTab(console: AdminInbox | Error = inboxConsole()) {
+    answers.set(key('email:getAdminInbox', {}), console)
     return mount(AdminInbox as never, {
       attachTo: document.body,
       global: { provide: { ...provide, [BackendApiKey as symbol]: { email: apis } } },
@@ -1126,8 +1126,8 @@ describe('the Inbox tab', () => {
 
   it('says it is loading until the inbox lands', async () => {
     const wrapper = inboxTab()
-    answers.delete(key('email:getInboxConsole', {}))
-    await loadsFirst(wrapper, () => answers.set(key('email:getInboxConsole', {}), inboxConsole()), '[data-admin="inbox-list"]')
+    answers.delete(key('email:getAdminInbox', {}))
+    await loadsFirst(wrapper, () => answers.set(key('email:getAdminInbox', {}), inboxConsole()), '[data-admin="inbox-list"]')
     wrapper.unmount()
   })
 
@@ -1202,9 +1202,9 @@ describe('the Inbox tab', () => {
     wrapper.unmount()
   })
 
-  it('shows its tab only while backend/email.ts re-exports getInboxConsole', async () => {
+  it('shows its tab only while backend/email.ts re-exports getAdminInbox', async () => {
     const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
-    expect(ADMIN_TABS.find(tab => tab.key === 'inbox')).toMatchObject({ needs: 'email', has: 'getInboxConsole' })
+    expect(ADMIN_TABS.find(tab => tab.key === 'inbox')).toMatchObject({ needs: 'email', has: 'getAdminInbox' })
   })
 })
 
@@ -1283,9 +1283,9 @@ describe('the Moderation tab', () => {
   const flag = { id: 'f1', at: Date.UTC(2026, 10, 8, 12), userId: 'u1', subject: 'comic-1', stage: 'title', categories: ['S12', 'S4'], blocked: false, escalate: true, model: 'meta-llama/llama-guard-4-12b' }
 
   it('lists what was flagged, newest first, and only the escalated flags on asking', async () => {
-    answers.set(key('ai:listModerationFlags', page(false)), { page: [flag, { ...flag, id: 'f2', userId: undefined, stage: 'job', subject: undefined, categories: ['S10'], blocked: true, escalate: false }], isDone: true, continueCursor: '' })
-    answers.set(key('ai:listModerationFlags', page(true)), { page: [], isDone: true, continueCursor: '' })
-    const wrapper = mount(AdminModeration as never, { attachTo: document.body, global: { provide: { ...provide, [BackendApiKey as symbol]: { ai: { listModerationFlags: 'ai:listModerationFlags' } } } } }) as VueWrapper
+    answers.set(key('ai:listAdminModerationFlags', page(false)), { page: [flag, { ...flag, id: 'f2', userId: undefined, stage: 'job', subject: undefined, categories: ['S10'], blocked: true, escalate: false }], isDone: true, continueCursor: '' })
+    answers.set(key('ai:listAdminModerationFlags', page(true)), { page: [], isDone: true, continueCursor: '' })
+    const wrapper = mount(AdminModeration as never, { attachTo: document.body, global: { provide: { ...provide, [BackendApiKey as symbol]: { ai: { listAdminModerationFlags: 'ai:listAdminModerationFlags' } } } } }) as VueWrapper
     await flushPromises()
     const rows = wrapper.findAll('[data-admin="moderation-flag"]')
     expect(rows.map(row => row.findAll('td').map(cell => cell.text()))).toEqual([
@@ -1302,7 +1302,7 @@ describe('the Moderation tab', () => {
 })
 
 describe('the Costs tab', () => {
-  const costs = (fields: Partial<AiCosts> = {}): AiCosts => ({
+  const costs = (fields: Partial<AdminCosts> = {}): AdminCosts => ({
     since: costWindowStart(30),
     usd: 12.5,
     runs: 9,
@@ -1316,11 +1316,11 @@ describe('the Costs tab', () => {
     ...fields,
   })
 
-  function costsTab(answer: AiCosts | Error, days = 30) {
-    answers.set(key('ai:getCosts', { since: costWindowStart(days) }), answer)
+  function costsTab(answer: AdminCosts | Error, days = 30) {
+    answers.set(key('ai:getAdminCosts', { since: costWindowStart(days) }), answer)
     return mount(AdminCosts as never, {
       attachTo: document.body,
-      global: { provide: { ...provide, [BackendApiKey as symbol]: { ai: { getCosts: 'ai:getCosts' } } } },
+      global: { provide: { ...provide, [BackendApiKey as symbol]: { ai: { getAdminCosts: 'ai:getAdminCosts' } } } },
     }) as VueWrapper
   }
 
@@ -1339,7 +1339,7 @@ describe('the Costs tab', () => {
   })
 
   it('reads another window when the administrator picks one', async () => {
-    answers.set(key('ai:getCosts', { since: costWindowStart(7) }), costs({ usd: 0, runs: 0, days: [], people: [] }))
+    answers.set(key('ai:getAdminCosts', { since: costWindowStart(7) }), costs({ usd: 0, runs: 0, days: [], people: [] }))
     const wrapper = costsTab(costs())
     await flushPromises()
     await wrapper.find('[data-admin="costs-window"] select').setValue('7')
@@ -1351,10 +1351,10 @@ describe('the Costs tab', () => {
   it('reads once, not live, and again on Refresh', async () => {
     const wrapper = costsTab(costs())
     await flushPromises()
-    const reads = () => asked.filter(read => read.query === 'ai:getCosts').length
+    const reads = () => asked.filter(read => read.query === 'ai:getAdminCosts').length
     const before = reads()
     // A run that ends changes nothing on screen until the administrator asks.
-    answers.set(key('ai:getCosts', { since: costWindowStart(30) }), costs({ usd: 13, runs: 10 }))
+    answers.set(key('ai:getAdminCosts', { since: costWindowStart(30) }), costs({ usd: 13, runs: 10 }))
     await flushPromises()
     expect(wrapper.find('[data-admin="costs-total"]').text()).toBe('$12.50 for 9 runs')
     await wrapper.find('[data-admin="refresh"]').trigger('click')
@@ -1365,11 +1365,11 @@ describe('the Costs tab', () => {
   })
 
   it('says it is loading until the first read lands, and not while Refresh reads again with the total on screen', async () => {
-    let land!: (value: AiCosts) => void
-    const wrapper = costsTab(new Promise<AiCosts>(resolve => (land = resolve)) as never)
+    let land!: (value: AdminCosts) => void
+    const wrapper = costsTab(new Promise<AdminCosts>(resolve => (land = resolve)) as never)
     await loadsFirst(wrapper, () => land(costs()), '[data-admin="costs-total"]')
-    let again!: (value: AiCosts) => void
-    answers.set(key('ai:getCosts', { since: costWindowStart(30) }), new Promise<AiCosts>(resolve => (again = resolve)))
+    let again!: (value: AdminCosts) => void
+    answers.set(key('ai:getAdminCosts', { since: costWindowStart(30) }), new Promise<AdminCosts>(resolve => (again = resolve)))
     await wrapper.find('[data-admin="refresh"]').trigger('click')
     await flushPromises()
     expect(wrapper.find('[data-admin="costs"]').attributes('aria-busy')).toBe('true')
@@ -1383,14 +1383,14 @@ describe('the Costs tab', () => {
   })
 
   it('reads a caller who is no administrator as forbidden, with no costs, not ready', async () => {
-    answers.set(key('ai:getCosts', { since: costWindowStart(30) }), REFUSED)
+    answers.set(key('ai:getAdminCosts', { since: costWindowStart(30) }), REFUSED)
     let result!: ReturnType<typeof useAiCosts>
     const wrapper = mount(defineComponent({
       setup() {
         result = useAiCosts()
         return () => h('div')
       },
-    }), { global: { provide: { ...provide, [BackendApiKey as symbol]: { ai: { getCosts: 'ai:getCosts' } } } } })
+    }), { global: { provide: { ...provide, [BackendApiKey as symbol]: { ai: { getAdminCosts: 'ai:getAdminCosts' } } } } })
     expect(result.error.value).toBeNull()
     await flushPromises()
     expect(result.error.value).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
@@ -1405,9 +1405,9 @@ describe('the Costs tab', () => {
     wrapper.unmount()
   })
 
-  it('shows its tab only while backend/ai.ts re-exports getCosts', async () => {
+  it('shows its tab only while backend/ai.ts re-exports getAdminCosts', async () => {
     const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
-    expect(ADMIN_TABS.find(tab => tab.key === 'costs')).toMatchObject({ needs: 'ai', has: 'getCosts', order: 130 })
+    expect(ADMIN_TABS.find(tab => tab.key === 'costs')).toMatchObject({ needs: 'ai', has: 'getAdminCosts', order: 130 })
   })
 })
 
@@ -1419,17 +1419,17 @@ describe('the Webhooks tab', () => {
   ]
 
   function webhooksTab(answer: unknown = log) {
-    answers.set(key('webhooks:getWebhookDeliveries', { limit: 200 }), answer)
+    answers.set(key('webhooks:listAdminWebhooks', { limit: 200 }), answer)
     return mount(AdminWebhooks as never, {
       attachTo: document.body,
-      global: { provide: { ...provide, [BackendApiKey as symbol]: { webhooks: { getWebhookDeliveries: 'webhooks:getWebhookDeliveries', replayWebhookDelivery: 'webhooks:replayWebhookDelivery' } } } },
+      global: { provide: { ...provide, [BackendApiKey as symbol]: { webhooks: { listAdminWebhooks: 'webhooks:listAdminWebhooks', replayWebhook: 'webhooks:replayWebhook' } } } },
     }) as VueWrapper
   }
 
   it('says it is loading until the log lands', async () => {
     const wrapper = webhooksTab()
-    answers.delete(key('webhooks:getWebhookDeliveries', { limit: 200 }))
-    await loadsFirst(wrapper, () => answers.set(key('webhooks:getWebhookDeliveries', { limit: 200 }), log), '[data-admin="webhook"]')
+    answers.delete(key('webhooks:listAdminWebhooks', { limit: 200 }))
+    await loadsFirst(wrapper, () => answers.set(key('webhooks:listAdminWebhooks', { limit: 200 }), log), '[data-admin="webhook"]')
     wrapper.unmount()
   })
 
@@ -1474,10 +1474,10 @@ describe('the Suppressions tab', () => {
   const page = { page: [{ email: 'bounced@example.com', origin: 'bounce', suppressedAt: AT }, { email: 'spam@example.com', origin: 'complaint', suppressedAt: AT - 1000 }], isDone: true, continueCursor: 'end' }
 
   function suppressionsTab(answer: unknown = page) {
-    answers.set(key('email:getSuppressions', { paginationOpts: { numItems: 100, cursor: null } }), answer)
+    answers.set(key('email:listAdminSuppressions', { paginationOpts: { numItems: 100, cursor: null } }), answer)
     return mount(AdminSuppressions as never, {
       attachTo: document.body,
-      global: { provide: { ...provide, [BackendApiKey as symbol]: { email: { getSuppressions: 'email:getSuppressions', liftSuppression: 'email:liftSuppression' } } } },
+      global: { provide: { ...provide, [BackendApiKey as symbol]: { email: { listAdminSuppressions: 'email:listAdminSuppressions', liftSuppression: 'email:liftSuppression' } } } },
     }) as VueWrapper
   }
 
@@ -1486,14 +1486,14 @@ describe('the Suppressions tab', () => {
   it('says it is loading until the first page lands, and not again while it reads with rows on screen', async () => {
     const wrapper = mount(AdminSuppressions as never, {
       attachTo: document.body,
-      global: { provide: { ...provide, [BackendApiKey as symbol]: { email: { getSuppressions: 'email:getSuppressions', liftSuppression: 'email:liftSuppression' } } } },
+      global: { provide: { ...provide, [BackendApiKey as symbol]: { email: { listAdminSuppressions: 'email:listAdminSuppressions', liftSuppression: 'email:liftSuppression' } } } },
     }) as VueWrapper
     await flushPromises()
     const loading = wrapper.find('[data-admin="loading"]')
     expect(loading.text()).toBe('Loading…')
     expect(loading.attributes()).toMatchObject({ 'role': 'status', 'aria-live': 'polite' })
     expect(wrapper.find('[data-admin="suppressions"]').attributes('aria-busy')).toBe('true')
-    answers.set(key('email:getSuppressions', { paginationOpts: { numItems: 100, cursor: null } }), page)
+    answers.set(key('email:listAdminSuppressions', { paginationOpts: { numItems: 100, cursor: null } }), page)
     await flushPromises()
     expect(wrapper.find('[data-admin="loading"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-admin="suppression"]')).toHaveLength(2)
@@ -1548,13 +1548,13 @@ describe('the Suppressions tab', () => {
     wrapper.unmount()
   })
 
-  it('says the tab is for administrators to anyone else, and shows only while email.ts re-exports getSuppressions', async () => {
+  it('says the tab is for administrators to anyone else, and shows only while email.ts re-exports listAdminSuppressions', async () => {
     const wrapper = suppressionsTab(REFUSED)
     await flushPromises()
     expect(wrapper.find('[data-admin="refused"]').exists()).toBe(true)
     wrapper.unmount()
     const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
-    expect(ADMIN_TABS.find(tab => tab.key === 'suppressions')).toMatchObject({ needs: 'email', has: 'getSuppressions' })
+    expect(ADMIN_TABS.find(tab => tab.key === 'suppressions')).toMatchObject({ needs: 'email', has: 'listAdminSuppressions' })
   })
 })
 
@@ -1681,7 +1681,7 @@ describe('the Analytics tab', () => {
     expect(keys.indexOf('analytics')).toBe(keys.indexOf('costs') + 1)
     expect(keys.at(-1)).toBe('system')
     expect(ADMIN_TABS.find(tab => tab.key === 'analytics')!.anyOf).toBe(ANALYTICS_VIEWS)
-    expect(ANALYTICS_VIEWS.map(view => [view.key, view.needs, view.has])).toEqual([['revenue', 'billing', 'getAdminRevenue'], ['growth', 'admin', 'getFunnel']])
+    expect(ANALYTICS_VIEWS.map(view => [view.key, view.needs, view.has])).toEqual([['revenue', 'billing', 'getAdminRevenue'], ['growth', 'admin', 'getAdminFunnel']])
     const wrapper = await analyticsTab(report(), { listOrders: 'billing:listOrders' })
     expect(wrapper.find('[data-admin="revenue"]').exists()).toBe(false)
     wrapper.unmount()
@@ -1691,7 +1691,7 @@ describe('the Analytics tab', () => {
 describe('the Analytics tab\'s growth views', () => {
   const counts = (signup: number, activation = 0, trial = 0, paid = 0) => ({ signup, activation, trial, paid })
   const week = weekOf(Date.now())
-  const funnel = (fields: Partial<FunnelReport> = {}): FunnelReport => ({
+  const funnel = (fields: Partial<AdminFunnel> = {}): AdminFunnel => ({
     weeks: 12,
     since: week - 11 * WEEK_MS,
     until: week,
@@ -1713,11 +1713,11 @@ describe('the Analytics tab\'s growth views', () => {
     ...fields,
   })
 
-  async function growthTab(answer: FunnelReport | Error) {
-    answers.set(key('admin:getFunnel', { weeks: 12, until: week }), answer)
+  async function growthTab(answer: AdminFunnel | Error) {
+    answers.set(key('admin:getAdminFunnel', { weeks: 12, until: week }), answer)
     const wrapper = mount(AdminAnalytics as never, {
       attachTo: document.body,
-      global: { provide: { ...provide, [BackendApiKey as symbol]: { admin: { getFunnel: 'admin:getFunnel' } } } },
+      global: { provide: { ...provide, [BackendApiKey as symbol]: { admin: { getAdminFunnel: 'admin:getAdminFunnel' } } } },
     }) as VueWrapper
     await vi.dynamicImportSettled()
     await flushPromises()
@@ -1746,7 +1746,7 @@ describe('the Analytics tab\'s growth views', () => {
     const empty = await growthTab(funnel({ waitlist: 0, admitted: 0, signup: 0, activation: 0, trial: 0, paid: 0 }))
     expect(empty.find('[data-admin="empty"]').text()).toContain('Nothing has been counted yet')
     empty.unmount()
-    const refused = await growthTab(new ConvexError({ code: 'forbidden', reason: 'admin_only', message: 'getFunnel is for administrators.' }))
+    const refused = await growthTab(new ConvexError({ code: 'forbidden', reason: 'admin_only', message: 'getAdminFunnel is for administrators.' }))
     expect(refused.find('[data-admin="error"]').attributes('role')).toBe('alert')
     refused.unmount()
   })

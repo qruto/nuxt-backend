@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
 import { backendError } from '#hub/errors'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import type { AdminUser, AdminWorkspace } from 'nuxt-backend/auth'
 import { useProfileSettings } from '../../src/runtime/auth/composables/use-profile-settings'
 import { useSecuritySettings } from '../../src/runtime/auth/composables/use-security-settings'
@@ -16,7 +16,7 @@ import type { Passkey } from '../../src/runtime/auth/composables/use-passkeys'
 // not run (another runs, or the person declined), and rejects when it fails,
 // keeping the reason in `error` and the sentence in `errorText`.
 
-let backend: BackendMock
+let backend: MockBackend
 
 async function setup<T>(use: () => T): Promise<T> {
   let value!: T
@@ -35,7 +35,7 @@ const refusal = { status: 403, code: 'FORBIDDEN', message: 'Not allowed' }
 
 beforeEach(() => {
   clearNuxtData()
-  backend = createBackendMock({
+  backend = mockBackend({
     user: { id: 'user-1', name: 'Ada Lovelace', email: 'ada@example.com', role: 'admin' },
     passkeys: [{ id: 'pk-1', name: 'Laptop', createdAt: new Date(0) } as unknown as Passkey],
   })
@@ -183,8 +183,8 @@ const workspace = (id: string): AdminWorkspace => ({ id, name: `Workspace ${id}`
 
 describe('useAdminUsers', () => {
   beforeEach(() => {
-    backend.state.queries['backend:listUsers'] = { page: [account('grace'), account('alan', { banned: true })], isDone: true, continueCursor: 'end' }
-    backend.state.queries['backend:getUser'] = null
+    backend.state.queries['backend:listAdminUsers'] = { page: [account('grace'), account('alan', { banned: true })], isDone: true, continueCursor: 'end' }
+    backend.state.queries['backend:getAdminUser'] = null
   })
 
   it('reads a page of accounts, and opens one with its ban fields fresh', async () => {
@@ -231,7 +231,7 @@ describe('useAdminUsers', () => {
   })
 
   it('says forbidden before an action\'s own failure, and is not ready, once the list is refused', async () => {
-    backend.fail('backend:listUsers', backendError('forbidden', { reason: 'admin_only' }))
+    backend.fail('backend:listAdminUsers', backendError('forbidden', { reason: 'admin_only' }))
     backend.fail('admin.revokeUserSessions', { status: 429, code: 'TOO_MANY_REQUESTS', message: 'Slow down' })
     const users = await setup(() => useAdminUsers())
     expect(users.isReady.value).toBe(false)
@@ -260,8 +260,8 @@ describe('useAdminUsers', () => {
 
 describe('useAdminWorkspaces', () => {
   it('reads a page of workspaces, and opens one', async () => {
-    backend.state.queries['backend:listWorkspaces'] = { page: [workspace('w1'), workspace('w2')], isDone: true, continueCursor: 'end' }
-    backend.state.queries['backend:getWorkspace'] = null
+    backend.state.queries['backend:listAdminWorkspaces'] = { page: [workspace('w1'), workspace('w2')], isDone: true, continueCursor: 'end' }
+    backend.state.queries['backend:getAdminWorkspace'] = null
     const workspaces = await setup(() => useAdminWorkspaces())
     expect(workspaces.items.value.map(row => row.id)).toEqual(['w1', 'w2'])
     workspaces.open('w2')

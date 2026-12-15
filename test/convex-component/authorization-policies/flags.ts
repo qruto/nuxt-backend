@@ -10,6 +10,6 @@ export const flagsPolicies: Record<string, Policy> = {
     access: 'public',
     byDesign: 'Each flag\'s value for the caller and the maintenance notice: what the page renders for them, never whom a flag targets.',
   },
-  'backend:listFlags': { access: 'admin', impersonation: 'refused' },
+  'backend:listAdminFlags': { access: 'admin', impersonation: 'refused' },
   'backend:setFlag': { access: 'admin', impersonation: 'refused', recentSignIn: true },
 }

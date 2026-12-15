@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { setupWorkflows } from '#hub/workflows'
-import { setupBilling } from 'nuxt-backend/billing'
+import { setupBilling } from '#hub/billing'
 import { setupEmail } from '#hub/email'
 import { search } from 'nuxt-backend/data'
 

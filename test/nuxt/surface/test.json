@@ -10,16 +10,27 @@
     "TEST_UNSAFE",
     "TEST_UNSAFE_CODE",
     "asUser",
+    "backendTest",
     "default",
-    "defineBackendTestApp",
     "drain",
     "fileExists",
     "register",
     "seedBilling",
     "seedCredits",
     "seedWorkspace",
-    "stubBillingProvider",
-    "stubStorageFetch",
+    "stubBilling",
+    "stubStorage",
     "upload"
+  ],
+  "types": [
+    "BackendTest",
+    "BackendTestOptions",
+    "DrainOptions",
+    "StubBillingOptions",
+    "StubStorageOptions",
+    "TestBilling",
+    "TestUploadOptions",
+    "TestUser",
+    "TestUserOptions"
   ]
 }

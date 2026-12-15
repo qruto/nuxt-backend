@@ -31,7 +31,7 @@ import {
  * may use (the matrix in `email/notifications/rules.ts` of the package's source), asks
  * the person's choices ({@link CHANNEL_GATES}) and hands the notification to
  * each channel: the inbox writes its row here, and email and push are each
- * a scheduled run of the app's `deliverNotification` action (a function
+ * a scheduled run of the app's `runDelivery` action (a function
  * handle the app's events domain passes), which words, renders and sends it
  * under the app's own messages, brand and sending rules. A channel only
  * enqueues in this transaction: nothing is sent before the event commits.
@@ -78,7 +78,7 @@ const inbox: ChannelHandler<MutationCtx> = {
 
 /**
  * A channel the app delivers: the notification is handed to its
- * `deliverNotification` action by a scheduled run, with ids and the kind's
+ * `runDelivery` action by a scheduled run, with ids and the kind's
  * few values only (no address, no words), and marked as gone out on it.
  */
 function scheduled(channel: 'email' | 'push', deliver: string): ChannelHandler<MutationCtx> {
@@ -100,7 +100,7 @@ function scheduled(channel: 'email' | 'push', deliver: string): ChannelHandler<M
 
 /**
  * The channels that deliver, by name: the inbox here, and email and push
- * through the app's `deliverNotification` once the events domain hands its
+ * through the app's `runDelivery` once the events domain hands its
  * handle over (`deliver`). Without one, a notification goes out in the app
  * alone.
  */
@@ -211,7 +211,7 @@ async function allowed(ctx: MutationCtx, gates: ReadonlyArray<ChannelGate<Mutati
  * Returns how many people were notified on any channel. A channel that
  * throws is logged and the others still run; the event stands.
  *
- * `deliver` is the handle of the app's `deliverNotification`, which email
+ * `deliver` is the handle of the app's `runDelivery`, which email
  * and push go through; `options` lets a test stand in for the channels and
  * the gates.
  */

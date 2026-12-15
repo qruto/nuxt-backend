@@ -7,7 +7,7 @@ import { budgetPeriod, checkQueuePolicy, DEFAULT_CONCURRENCY, DEFAULT_MODEL_LIMI
 import { logBackend } from '../../core/log.js'
 import { createAccessReads } from '../../core/policy.js'
 import { type EventTrail, setupAudit } from '../../events/index.js'
-import type { SpendReservation } from '../../billing/index.js'
+import type { Reservation } from '../../billing/types/records.js'
 import { BILLING_ACCESS } from '../../billing/context.js'
 import { requireCreditAmount } from '../../billing/credits.js'
 import type { Ai, AiModel, MeteredModel, SetupAiConfig } from '../config.js'
@@ -150,14 +150,14 @@ export interface JobModelLimit {
   max?: number
 }
 
-export interface DefineJobQueueOptions {
+export interface JobQueueOptions {
   /** The app's AI domain: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. */
   ai: Ai
   /** How many jobs run at once across the app. Default `3`; the admin console changes it without a deploy. */
   concurrency?: number
   /** Running jobs one owner may have, for a tier that sets none. Default `1`. */
   perOwner?: number
-  /** What each plan gets in the line, best first. See {@link JobTier}. */
+  /** What each plan gets in the line, best first. See `JobTier`. */
   tiers?: Record<string, JobTier>
   /** Where each model's limit starts. A model not listed starts at 6 calls a minute, between 1 and 30. */
   models?: Record<string, JobModelLimit>
@@ -350,7 +350,7 @@ export interface JobStepDefinition<Args extends PropertyValidators, Result> {
 }
 
 /** A job as `getJob` reads it, for `useJob`. */
-export interface JobView {
+export interface Job {
   id: string
   kind: string
   status: 'queued' | 'running' | 'done' | 'failed' | 'canceled'
@@ -383,7 +383,7 @@ export interface JobView {
 }
 
 /** A job as `jobs.get` reads it for your own functions: `getJob`'s view, with who owns it and its args. */
-export interface JobRecord extends Omit<JobView, 'canCancel'> {
+export interface JobRecord extends Omit<Job, 'canCancel'> {
   /** Who pays for it: a billing entity, `guest:<visitor>` or `app`. */
   owner: string
   /** Who put it in line, when somebody signed in did. */
@@ -399,13 +399,13 @@ export interface CancelOptions {
 }
 
 /** A job as the admin console lists it. */
-export interface AdminJobView {
+export interface AdminJob {
   id: string
   kind: string
   owner: string
   userId?: string
   tier?: string
-  status: JobView['status']
+  status: Job['status']
   /** A job a signed-out visitor started: `owner` is `guest:<visitor>` until a sign-up claims it. */
   guest: boolean
   attempts: number
@@ -432,7 +432,7 @@ export interface QueueChange {
 
 /** The functions behind `useJob()` and the admin console's Queue tab, to re-export from `backend/jobs.ts`. */
 export interface JobQueueApi {
-  getJob: RegisteredQuery<'public', { jobId: string }, Promise<JobView | null>>
+  getJob: RegisteredQuery<'public', { jobId: string }, Promise<Job | null>>
   cancelJob: RegisteredMutation<'public', { jobId: string, refund?: boolean }, Promise<null>>
   getQueue: RegisteredQuery<'public', Record<string, never>, Promise<unknown>>
   listJobs: RegisteredQuery<'public', { paginationOpts: { numItems: number, cursor: string | null }, deadLetters?: boolean }, Promise<unknown>>
@@ -507,11 +507,11 @@ export type JobRow = {
   owner: string
   userId?: string
   visitor?: string
-  status: JobView['status']
+  status: Job['status']
   tier?: string
   cost: number
   meter?: string
-  hold?: Omit<SpendReservation, 'entityId'>
+  hold?: Omit<Reservation, 'entityId'>
   charged: boolean
   refunded: boolean
   charging?: number
@@ -576,17 +576,17 @@ export function chargedOf(job: JobRow): number {
 }
 
 /** A hold to let go by its id: one an earlier try took and never noted is still let go, and none is a no-op. */
-export const released = (hold: SpendReservation): SpendReservation => ({ ...hold, reserved: true })
+export const released = (hold: Reservation): Reservation => ({ ...hold, reserved: true })
 /** A reservation as the job row keeps it. */
-export const holdData = (hold: SpendReservation) => defined({ externalId: hold.externalId, reserved: hold.reserved, value: hold.value, meter: hold.meter, meterId: hold.meterId })
-export const reservationOf = (job: JobRow): SpendReservation | undefined => job.hold && { ...job.hold, entityId: job.owner }
+export const holdData = (hold: Reservation) => defined({ externalId: hold.externalId, reserved: hold.reserved, value: hold.value, meter: hold.meter, meterId: hold.meterId })
+export const reservationOf = (job: JobRow): Reservation | undefined => job.hold && { ...job.hold, entityId: job.owner }
 
 /** The trail the queue records on: the app's, or the component's own for a queue built without one. */
 const trailOf = (config: SetupAiConfig, components: JobQueueComponents): EventTrail | undefined =>
   config.audit ?? ((components.backend as JobBackend).audit ? setupAudit(components as never) : undefined)
 
 /** What the queue's parts share: the app's options, its AI and billing setup, the component's handles and the queue's policy. */
-export function createQueueCore(components: JobQueueComponents, options: DefineJobQueueOptions) {
+export function createQueueCore(components: JobQueueComponents, options: JobQueueOptions) {
   const context = AI_CONTEXTS.get(options.ai)
   if (!context) throw new TypeError('[nuxt-backend] defineJobQueue: `ai` is not your backend\'s. Pass `backend.ai`, with the `ai` key set in defineBackend.')
   const { billing, rateLimiter, paused, refuseAi, config: aiConfig, routing } = context

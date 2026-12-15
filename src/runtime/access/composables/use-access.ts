@@ -2,7 +2,7 @@ import type { DefaultFunctionArgs, FunctionReference } from 'convex/server'
 import { computed, inject, ref, watch, type ComputedRef, type Ref } from 'vue'
 import { useRoute } from '#imports'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { AccessConsole, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
+import type { AdminAccess, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
 import type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
 import { normalizeShareCode } from '../../../convex/billing/referrals/rules'
 import { useActions } from '../../core/utils/actions'
@@ -17,14 +17,14 @@ import { usePageOrigin } from '../../core/utils/page-origin'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { missingFunction } from '../../core/utils/missing-function'
 
-export type { AccessConsole, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
+export type { AdminAccess, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
 export type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
 
 /** The functions `backend/backend.ts` deploys. */
 export interface AccessApiRefs {
   getAccessPhase?: FunctionReference<'query', 'public', Record<string, never>, AccessPhaseState>
   checkInvite?: FunctionReference<'mutation', 'public', { code: string }, { status: InviteStatus }>
-  getAccessConsole?: FunctionReference<'query', 'public', Record<string, never>, AccessConsole>
+  getAdminAccess?: FunctionReference<'query', 'public', Record<string, never>, AdminAccess>
   setAccessPhase?: FunctionReference<'mutation', 'public', { phase: AccessPhase }, null>
   createInvite?: FunctionReference<'mutation', 'public', { kind: InviteKind, label: string, maxUses: number, expiresAt?: number }, { id: string, code: string }>
   revokeInvite?: FunctionReference<'mutation', 'public', { id: string }, null>
@@ -267,7 +267,7 @@ export interface UseAdminAccessOptions {
 
 export interface UseAdminAccessReturn {
   /** The Access tab's data, live: the phase, the codes and links, the member tickets, the invitations by address. `null` for a caller who is no administrator, `undefined` while it is read. */
-  console: ComputedRef<AccessConsole | null | undefined>
+  console: ComputedRef<AdminAccess | null | undefined>
   /** `true` while it is first read. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
@@ -299,7 +299,7 @@ export function useAdminAccess(options: UseAdminAccessOptions = {}): UseAdminAcc
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useLiveQuery(api.getAccessConsole, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(api.getAdminAccess, () => (signedOut.value ? 'skip' : {}))
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {

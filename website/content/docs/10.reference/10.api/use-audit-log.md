@@ -56,7 +56,7 @@ The reads `backend/backend.ts` deploys.
 | ------ | ------ |
 | <a id="listactivity"></a> `listActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage) \| `null`\> |
 | <a id="listworkspaceactivity"></a> `listWorkspaceActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage) \| `null`\> |
-| <a id="listallactivity"></a> `listAllActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage)\> |
+| <a id="listadminactivity"></a> `listAdminActivity?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"public"`, [`AuditPageArgs`](#auditpageargs), [`AuditPage`](/docs/reference/api/events#auditpage)\> |
 
 ***
 

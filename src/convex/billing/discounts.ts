@@ -1,5 +1,5 @@
 import type { BillingContext } from './context.js'
-import type { BillingCatalogDiscount, PricedOffer, PricedPromotion } from './types/records.js'
+import type { Discount, PricedOffer, PricedPromotion } from './types/records.js'
 import { backendError } from '../core/errors.js'
 
 // The catalog's promotions at runtime: a discount by its catalog key, with
@@ -11,10 +11,10 @@ import { backendError } from '../core/errors.js'
 // applied, never here.
 
 /** A catalog discount with its key. */
-export type KeyedDiscount = BillingCatalogDiscount & { key: string }
+export type KeyedDiscount = Discount & { key: string }
 
 /** What one payment of `amount` in `currency` costs with a discount; `undefined` when it takes nothing off there. */
-export function offerOf(discount: BillingCatalogDiscount, amount: number, currency: string): PricedOffer | undefined {
+export function offerOf(discount: Discount, amount: number, currency: string): PricedOffer | undefined {
   const off = discount.percentOff !== undefined
     ? Math.round(amount * discount.percentOff / 100)
     : discount.amountOff?.[currency.toLowerCase()]
@@ -36,7 +36,7 @@ export function promotionOf(discount: KeyedDiscount): PricedPromotion {
   }
 }
 
-/** The catalog discounts of one `setupBilling` call. */
+/** The catalog discounts of one billing instance. */
 export function createCatalogDiscounts({ catalogIds }: Pick<BillingContext, 'catalogIds'>) {
   const discounts = catalogIds?.discounts ?? {}
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import { adapterGiftProducts, adapterProducts, syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
 import { adapterOf, catalogProductOf } from '../../src/convex/billing/adapter'
 import { deliveryCatalogOf } from '../../src/convex/billing/ledger-cycle'
@@ -9,7 +9,7 @@ import { STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe
 // `billing sync` on Stripe, Dodo and Creem, against a fake provider catalog:
 // nothing here reaches a provider.
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   currency: 'usd',
   meters: { credits: {} },
   plans: {
@@ -58,7 +58,7 @@ describe('what the catalog sells on a provider of one currency a product', () =>
 })
 
 /** The catalog with pro offered as a gift for 3 and 12 months, and the retired plan for one (never made). */
-const GIFTED: BillingCatalog = {
+const GIFTED: Catalog = {
   ...CATALOG,
   plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, gift: { months: [12, 3] } } },
 }
@@ -102,7 +102,7 @@ describe('syncAdapterCatalog', () => {
     const result = await syncAdapterCatalog(GIFTED, options('creem'), creem.client)
     expect(creem.writes.some(write => write.includes('gift'))).toBe(false)
     expect(result.ids).not.toHaveProperty('passes')
-    const reverse: BillingCatalog = { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, trial: { count: 14, pass: true } } } }
+    const reverse: Catalog = { ...CATALOG, plans: { ...CATALOG.plans, pro: { ...CATALOG.plans!.pro!, trial: { count: 14, pass: true } } } }
     const stripe = fakeProvider()
     const trial = await syncAdapterCatalog(reverse, options('stripe'), stripe.client)
     expect(stripe.writes.some(write => write.includes('pass'))).toBe(false)
@@ -111,7 +111,7 @@ describe('syncAdapterCatalog', () => {
 
   it('refuses a gift the catalog cannot sell, before anything is written', async () => {
     const { client, writes } = fakeProvider()
-    const noFree: BillingCatalog = { ...GIFTED, plans: { pro: GIFTED.plans!.pro! } }
+    const noFree: Catalog = { ...GIFTED, plans: { pro: GIFTED.plans!.pro! } }
     await expect(syncAdapterCatalog(noFree, options('dodo'), client)).rejects.toThrow('needs a free plan for a pass to return to')
     expect(writes).toEqual([])
   })

@@ -9,7 +9,7 @@ import { type BillingRoute, handleBillingDelivery } from '../../src/convex/billi
 import type { BillingDelivery, ProviderEvent, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { createCreemProvider } from '../../src/convex/billing/providers/creem/index'
-import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import { WEBHOOK_BODY_LIMIT } from '../../src/convex/core/webhook-guard'
 import { signingSecret } from '../helpers/secrets'
 
@@ -37,14 +37,14 @@ function provider(served: { subscription?: () => Promise<ProviderSubscription> }
       ? { provider: 'stripe', deliveryId: headers.get('webhook-id') ?? 'evt_1', sentAt: T0, ordering: 'refetch', events } satisfies BillingDelivery
       : null,
     getSubscription: async () => {
-      if (!served.subscription) throw new ProviderUnsupportedError('stripe', 'subscription read', 'a stand-in')
+      if (!served.subscription) throw new BillingUnsupportedError('stripe', 'subscription read', 'a stand-in')
       return served.subscription()
     },
     getOrder: async () => {
-      throw new ProviderUnsupportedError('stripe', 'order read', 'a stand-in')
+      throw new BillingUnsupportedError('stripe', 'order read', 'a stand-in')
     },
     getRefund: async () => {
-      throw new ProviderUnsupportedError('stripe', 'refund read', 'a stand-in')
+      throw new BillingUnsupportedError('stripe', 'refund read', 'a stand-in')
     },
   }
 }
@@ -144,7 +144,7 @@ describe('the billing route', () => {
   test('a read that fails in a way a retry may pass answers 503: a network failure, 408, 429, 5xx', async () => {
     for (const statusCode of [0, 408, 429, 500, 503]) {
       const answer = await handleBillingDelivery(request(), route({ subscription: async () => {
-        throw new ProviderHttpError('stripe', 'subscription read', statusCode, 'server_error')
+        throw new BillingHttpError('stripe', 'subscription read', statusCode, 'server_error')
       } }))
       expect(answer.status, String(statusCode)).toBe(503)
     }
@@ -153,7 +153,7 @@ describe('the billing route', () => {
   })
 
   test('a read that failed for good (an answer the adapter cannot read, 400, 404, 422) is logged unreadable with its object, answered 2xx, unclaimed', async () => {
-    const failures = [new ProviderAnswerError('stripe', 'subscription read', 200, 'sub_1'), ...[400, 404, 422].map(code => new ProviderHttpError('stripe', 'subscription read', code))]
+    const failures = [new ProviderAnswerError('stripe', 'subscription read', 200, 'sub_1'), ...[400, 404, 422].map(code => new BillingHttpError('stripe', 'subscription read', code))]
     for (const [index, failure] of failures.entries()) {
       const read = vi.fn(async (): Promise<ProviderSubscription> => {
         throw failure
@@ -191,7 +191,7 @@ describe('the billing route', () => {
   test('a versioned event whose read the adapter cannot make is dropped too: read once, 2xx, never a loop to 503', async () => {
     const versioned: ProviderEvent = { type: 'subscription.updated', subscription: state({ updatedAt: T0 }), version: T0, providerType: 'subscription.updated' }
     const read = vi.fn(async (): Promise<ProviderSubscription> => {
-      throw new ProviderUnsupportedError('stripe', 'subscription read', 'a stand-in')
+      throw new BillingUnsupportedError('stripe', 'subscription read', 'a stand-in')
     })
     const answer = await handleBillingDelivery(request(), route({ subscription: read }, [versioned]))
     expect([answer.status, read.mock.calls.length]).toEqual([202, 1])

@@ -3,9 +3,9 @@ import { defineComponent, h } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
-import type { PricedPlan, Pricing, Subscription } from '#hub/billing-records'
+import type { Plan, Pricing, Subscription } from '#hub/billing-records'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { useBilling, type UseBillingReturn } from '../../src/runtime/billing/composables/use-billing'
 import { stubNewTab } from '../helpers/new-tab'
 import { registerComponents } from '../helpers/register-components'
@@ -39,7 +39,7 @@ const trialing = (daysAgo: number): Partial<Subscription> & { currentPeriodEnd: 
 }
 
 const price = (productId: string, amount: number, interval: 'month' | 'year') => ({ productId, amount, currency: 'usd', monthly: interval === 'year' ? amount / 12 : amount })
-const plan = (key: string, name: string, prices: PricedPlan['prices']): PricedPlan => ({ key, name, description: null, retired: false, prices, features: [], featureKeys: [] })
+const plan = (key: string, name: string, prices: Plan['prices']): Plan => ({ key, name, description: null, retired: false, prices, features: [], featureKeys: [] })
 const PRICING: Pricing = {
   plans: [
     plan('pro', 'Pro', { month: price('prod_pro', 900, 'month'), year: price('prod_pro_year', 9000, 'year') }),
@@ -70,9 +70,9 @@ const withTrial = (key: string, days: number): Pricing => ({
 const holding = (subscription: Subscription | null) => billingRead({ subscription })
 
 /** A billing manager on `productId`, its period ending on PERIOD_END. */
-function subscribedTo(productId: string, fields: Partial<Subscription> = {}, pricing: Pricing = PRICING): BackendMock {
+function subscribedTo(productId: string, fields: Partial<Subscription> = {}, pricing: Pricing = PRICING): MockBackend {
   const [plan, interval] = productId === 'prod_pro_year' ? ['pro', 'year'] as const : [productId.replace(/^prod_/, ''), 'month'] as const
-  return createBackendMock({
+  return mockBackend({
     user: {},
     queries: {
       'backend:getBilling': holding(subscriptionRead(plan, { id: 'sub_1', interval, currentPeriodEnd: Date.parse(PERIOD_END), ...fields })),
@@ -241,7 +241,7 @@ describe('<PricingTable>\'s switch confirmation', () => {
   })
 
   it('asks a gifted plan\'s holder too, saying the switch is a checkout that ends the gift, then checks the plan out', async () => {
-    const backend = createBackendMock({
+    const backend = mockBackend({
       user: {},
       queries: {
         'backend:getBilling': holding(subscriptionRead('pro', { id: 'pass:sub_pass', interval: null, currentPeriodEnd: Date.parse(PERIOD_END), pass: { plan: 'pro', months: 3, startedAt: Date.parse('2099-01-15T00:00:00.000Z'), endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })),
@@ -418,8 +418,8 @@ describe('the plan section\'s switch and pause', () => {
 
 describe('<PricingTable> and its address', () => {
   /** A billing manager on no plan yet, with a pack on sale too. */
-  function buyer(): BackendMock {
-    const backend = createBackendMock({
+  function buyer(): MockBackend {
+    const backend = mockBackend({
       user: {},
       queries: {
         'backend:getBilling': holding(null),

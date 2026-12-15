@@ -5,7 +5,7 @@ import { createApp, eventHandler, toNodeListener } from 'h3'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BACKEND_ENV } from '../../src/convex/core/env-registry'
 import { FINDINGS } from '../../src/diagnostics/findings'
-import { RENAMES } from '../../src/guidance/renames'
+import { RENAMES, sectionUrl } from '../../src/guidance/renames'
 import { DOCS_MCP_CALLS } from '../../scripts/check-website-agents.mjs'
 import { DOCS_MCP_LOOKUPS_FILE } from '../../scripts/docs-lookups/docs-mcp.mjs'
 import LOOKUPS from '../../website/server/docs-mcp/lookups.generated.json'
@@ -199,9 +199,9 @@ describe('the lookups', () => {
     expect(none.message).toContain('/.well-known/skills/nuxt-backend/references/surface.json')
   })
 
-  it('answer from the generated rename map by default', () => {
+  it('answer from the generated rename map by default, each entry with its section, its link and its globs in full', () => {
     for (const rename of RENAMES) {
-      expect(upgradeGuide(rename.from, SITE_URL).renames, rename.from).toContainEqual(expect.objectContaining({ from: rename.from, section: rename.section }))
+      expect(upgradeGuide(rename.from, SITE_URL).renames, rename.from).toContainEqual({ ...rename, url: sectionUrl(rename.section) })
     }
     const all = upgradeGuide(undefined, SITE_URL)
     expect(all.total).toBe(RENAMES.length)

@@ -1,9 +1,9 @@
-import { type BillingCatalog, type CatalogDiscount, DISCOUNT_CODE, discountMonths, discountProductKeys, freePlanOf, packPricesByCurrency, planPricesByCurrency, pricedIntervals } from '../../convex/billing/catalog'
-import type { BillingCatalogDiscount } from '../../convex/billing/types/records'
+import { type Catalog, type CatalogDiscount, DISCOUNT_CODE, discountMonths, discountProductKeys, freePlanOf, packPricesByCurrency, planPricesByCurrency, pricedIntervals } from '../../convex/billing/catalog'
+import type { Discount } from '../../convex/billing/types/records'
 import type { DiscountTerms, HeldDiscount } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
-import { ProviderHttpError } from '../../convex/billing/providers/types'
-import type { CatalogIds, SyncLogEntry } from './provider'
+import { BillingHttpError } from '../../convex/billing/providers/types'
+import type { ProviderIds, SyncLogEntry } from './provider'
 
 // The catalog's promotions against the provider's discounts, for `billing
 // sync`. Each discount is found by its managed tag, reading the whole list
@@ -34,7 +34,7 @@ function timeOf(key: string, field: string, value: string | Date | undefined): n
 const isWhole = (value: unknown, min = 1): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= min
 
 /** A plan or pack named by a discount's scope, refused when the catalog has no such one or does not sell it. */
-function requireScope(key: string, discount: CatalogDiscount, catalog: BillingCatalog): void {
+function requireScope(key: string, discount: CatalogDiscount, catalog: Catalog): void {
   const { plans = [], packs = [], interval } = discount.products ?? {}
   if (plans.length + packs.length === 0) refuse(key, 'applies to nothing: list the `plans` or `packs` it is for in `products` — a discount never applies to every product.')
   const free = freePlanOf(catalog)?.[0]
@@ -64,7 +64,7 @@ function requireAmount(key: string, discount: CatalogDiscount): void {
 }
 
 /** Refuse a duration the provider does not take, or one that would discount a whole year. */
-function requireDuration(key: string, discount: CatalogDiscount, catalog: BillingCatalog): void {
+function requireDuration(key: string, discount: CatalogDiscount, catalog: Catalog): void {
   const { duration } = discount
   const months = discountMonths(duration)
   if (duration !== 'once' && duration !== 'forever' && !isWhole(months)) refuse(key, 'needs a `duration` of \'once\', \'forever\' or { months } (a whole number of months).')
@@ -82,7 +82,7 @@ function requireDuration(key: string, discount: CatalogDiscount, catalog: Billin
  *
  * @internal
  */
-export function refuseInvalidDiscounts(catalog: BillingCatalog): void {
+export function refuseInvalidDiscounts(catalog: Catalog): void {
   const codes = new Map<string, string>()
   for (const [key, discount] of Object.entries(catalog.discounts ?? {})) {
     if (discount.retired) continue
@@ -122,7 +122,7 @@ function requireLimits(key: string, discount: CatalogDiscount): void {
 }
 
 /** The currencies a product is priced in: a plan's or a pack's, lower-case; `currency` for one priced in the catalog's. */
-function productCurrencies(catalog: BillingCatalog, discount: CatalogDiscount, currency: string | undefined): Set<string | undefined> {
+function productCurrencies(catalog: Catalog, discount: CatalogDiscount, currency: string | undefined): Set<string | undefined> {
   const { plans = [], packs = [] } = discount.products ?? {}
   return new Set([
     ...plans.flatMap(plan => planPricesByCurrency(catalog.plans![plan]!, currency).map(([code]) => code)),
@@ -131,7 +131,7 @@ function productCurrencies(catalog: BillingCatalog, discount: CatalogDiscount, c
 }
 
 /** A fixed discount's amount per currency, refused unless it names every currency its products are priced in. */
-function fixedAmounts(key: string, catalog: BillingCatalog, discount: CatalogDiscount, currency: string | undefined): Record<string, number> {
+function fixedAmounts(key: string, catalog: Catalog, discount: CatalogDiscount, currency: string | undefined): Record<string, number> {
   const amountOff = (discount as { amountOff: number | Record<string, number> }).amountOff
   const priced = productCurrencies(catalog, discount, currency)
   if (typeof amountOff === 'number') {
@@ -155,14 +155,14 @@ function fixedAmounts(key: string, catalog: BillingCatalog, discount: CatalogDis
  *
  * @internal
  */
-export function refuseUnpricedDiscounts(catalog: BillingCatalog, currency: string | undefined): void {
+export function refuseUnpricedDiscounts(catalog: Catalog, currency: string | undefined): void {
   for (const [key, discount] of Object.entries(catalog.discounts ?? {})) {
     if (!discount.retired && (discount as { amountOff?: unknown }).amountOff !== undefined) fixedAmounts(key, catalog, discount, currency)
   }
 }
 
 /** What one catalog discount asks of the provider. */
-function wantedOf(key: string, discount: CatalogDiscount, catalog: BillingCatalog, currency: string | undefined, ids: CatalogIds): WantedDiscount {
+function wantedOf(key: string, discount: CatalogDiscount, catalog: Catalog, currency: string | undefined, ids: ProviderIds): WantedDiscount {
   const months = discountMonths(discount.duration)
   const percentOff = (discount as { percentOff?: number }).percentOff
   return {
@@ -244,7 +244,7 @@ function compare(live: HeldDiscount, wanted: WantedDiscount): { patch: Partial<D
  *
  * @internal
  */
-export function discountTerms(live: HeldDiscount): BillingCatalogDiscount {
+export function discountTerms(live: HeldDiscount): Discount {
   return {
     id: live.id,
     name: live.name,
@@ -273,7 +273,7 @@ function openEnded(discount: CatalogDiscount): string[] {
 export interface DiscountSyncContext {
   provider: Pick<PolarProvider, 'discounts'>
   /** The products' ids, written by the sync before the discounts. */
-  ids: CatalogIds
+  ids: ProviderIds
   currency: string | undefined
   dryRun: boolean
   adopt: Record<string, string>
@@ -289,13 +289,13 @@ export interface DiscountSyncContext {
  *
  * @internal
  */
-export async function syncDiscounts(catalog: BillingCatalog, context: DiscountSyncContext): Promise<void> {
+export async function syncDiscounts(catalog: Catalog, context: DiscountSyncContext): Promise<void> {
   const { provider, ids } = context
   const now = Date.now()
   const listed = await provider.discounts.list()
   const managed = listed.filter(discount => discount.managed)
   const live = (key: string) => managed.filter(discount => discount.key === key && !isRetired(discount))
-  const recorded: Record<string, BillingCatalogDiscount> = {}
+  const recorded: Record<string, Discount> = {}
   // Retired first: a retired discount frees the code a new key may take over.
   const entries = Object.entries(catalog.discounts ?? {}).sort(([, a], [, b]) => Number(Boolean(b.retired)) - Number(Boolean(a.retired)))
   for (const [key, discount] of entries) {
@@ -308,7 +308,7 @@ export async function syncDiscounts(catalog: BillingCatalog, context: DiscountSy
 }
 
 /** Record an adopted discount's terms under its key, as it is; say so when the provider has no such id. */
-function adoptDiscount(key: string, listed: HeldDiscount[], recorded: Record<string, BillingCatalogDiscount>, { adopt, log }: DiscountSyncContext): void {
+function adoptDiscount(key: string, listed: HeldDiscount[], recorded: Record<string, Discount>, { adopt, log }: DiscountSyncContext): void {
   const adopted = listed.find(item => item.id === adopt[key])
   if (adopted) recorded[key] = discountTerms(adopted)
   log.push(adopted
@@ -320,7 +320,7 @@ function adoptDiscount(key: string, listed: HeldDiscount[], recorded: Record<str
  * One catalog discount: the newest the provider has for its key kept in
  * line, or a new one, its per-customer limit set, and its terms recorded.
  */
-async function syncDiscount(key: string, discount: CatalogDiscount, found: HeldDiscount[], catalog: BillingCatalog, recorded: Record<string, BillingCatalogDiscount>, context: DiscountSyncContext, now: number): Promise<void> {
+async function syncDiscount(key: string, discount: CatalogDiscount, found: HeldDiscount[], catalog: Catalog, recorded: Record<string, Discount>, context: DiscountSyncContext, now: number): Promise<void> {
   const { ids, currency, log } = context
   const wanted = wantedOf(key, discount, catalog, currency, ids)
   if (found.length > 1) log.push({ action: 'warn', kind: 'discount', key, note: `${found.length} discounts at the provider carry this key: the newest is kept in line, the others are left as they are` })
@@ -342,7 +342,7 @@ async function syncDiscount(key: string, discount: CatalogDiscount, found: HeldD
 }
 
 /** Report each managed discount whose key left the catalog: it stays redeemable, and nothing ends it but a retirement. */
-function reportLeftKeys(catalog: BillingCatalog, managed: HeldDiscount[], log: SyncLogEntry[]): void {
+function reportLeftKeys(catalog: Catalog, managed: HeldDiscount[], log: SyncLogEntry[]): void {
   const known = new Set(Object.keys(catalog.discounts ?? {}))
   for (const discount of managed) {
     const { key } = discount
@@ -434,7 +434,7 @@ async function alignPerCustomer(key: string, id: string, wanted: number | null, 
     log.push({ action: 'updated', kind: 'discount', key, id, note: wanted === null ? 'per-customer limit lifted' : `at most ${wanted} per customer` })
   }
   catch (error) {
-    log.push({ action: 'warn', kind: 'discount', key, id, note: `the per-customer limit could not be read or set (${error instanceof ProviderHttpError && error.statusCode > 0 ? `the provider answered ${error.statusCode}` : 'the provider did not answer'}): set it in the provider's dashboard` })
+    log.push({ action: 'warn', kind: 'discount', key, id, note: `the per-customer limit could not be read or set (${error instanceof BillingHttpError && error.statusCode > 0 ? `the provider answered ${error.statusCode}` : 'the provider did not answer'}): set it in the provider's dashboard` })
   }
 }
 
@@ -445,7 +445,7 @@ async function alignPerCustomer(key: string, id: string, wanted: number | null, 
  *
  * @internal
  */
-export function scopedForeverDiscounts(catalog: BillingCatalog): string[] {
+export function scopedForeverDiscounts(catalog: Catalog): string[] {
   const sold = Object.entries(catalog.plans ?? {}).filter(([key, plan]) => !plan.retired && key !== freePlanOf(catalog)?.[0]).map(([key]) => key)
   return Object.entries(catalog.discounts ?? {})
     .filter(([, discount]) => !discount.retired && discount.duration === 'forever')

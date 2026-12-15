@@ -4,7 +4,7 @@ import type { Policy } from './types'
 export const referralsOptInPolicies: Record<string, Policy> = {
   // referrals.ts: a person's own code, claims and sharing, in person; the
   // preview of a code is anyone's; the Referrals tab is an administrator's.
-  'backend:getReferralCode': { access: 'authed', impersonation: 'refused' },
+  'backend:ensureReferralCode': { access: 'authed', impersonation: 'refused' },
   'backend:getReferrals': { access: 'authed' },
   'backend:claimReferral': { access: 'authed', impersonation: 'refused' },
   'backend:getReferralPreview': {

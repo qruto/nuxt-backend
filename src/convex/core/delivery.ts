@@ -2,7 +2,7 @@
 // auth request guard and gift fulfilment all take of the deployment's email
 // settings. Runtime-neutral, so the auth and billing integrations share it.
 
-import { backendEnvironment } from '../app.js'
+import { stage as backendEnvironment } from '../app.js'
 import { isLive, logsSignInCodes, publishesDevInbox, runsProviderAdminActions } from './environment.js'
 import { backendError } from './errors.js'
 

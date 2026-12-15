@@ -4,13 +4,13 @@ import { logBackend } from '../core/log.js'
 import { type AdapterFindOne, type Administrators, createAccessReads, isAdministratorNow } from '../core/policy.js'
 import { callerId, packagedBuilders } from '../core/packaged.js'
 import { vAiCosts, vModerationPage, vModerationStatement } from './validators.js'
-import type { AiApi, AiComponents, AiCosts } from './config.js'
+import type { AiApi, AiComponents, AdminCosts } from './config.js'
 import { type ModerationFlag, type ModerationStatement, withheldFromUploader } from './moderation.js'
 import type { ModelCall } from './models.js'
 
 // What AI costs per person: every run's model calls are recorded in the
 // backend component (`costs.ts` there) against who made it and the entity
-// that paid, as the job queue's steps are, and `getCosts` reads them back
+// that paid, as the job queue's steps are, and `getAdminCosts` reads them back
 // for the admin console's Costs tab.
 
 /**
@@ -65,7 +65,7 @@ export function costRecorder(costs: AiComponents['backend']['costs'], spendLimit
 export type RecordCost = ReturnType<typeof costRecorder>
 
 /**
- * `getCosts` and `listModerationFlags`: what AI cost per person over a
+ * `getAdminCosts` and `listAdminModerationFlags`: what AI cost per person over a
  * window and what the safety classifier flagged, for administrators now, in
  * person, whose role is read fresh; refused (`forbidden`) to anyone else,
  * an administrator acting as someone included. `getModerationStatement`:
@@ -77,14 +77,14 @@ export function costsApi(components: AiComponents, administrators: Administrator
   const fn = packagedBuilders({ components: components as never, administrators })
   let reads: ReturnType<typeof createAccessReads> | undefined
   const moderation = (components.backend as unknown as { moderation?: { list: FunctionReference<'query', 'internal'>, get: FunctionReference<'query', 'internal'> } }).moderation
-  const getCosts = fn.query('getCosts', {
+  const getAdminCosts = fn.query('getAdminCosts', {
     policy: { access: 'admin' },
     args: { since: v.number() },
     returns: vAiCosts,
-    handler: async (ctx, { since }): Promise<AiCosts> => await ctx.runQuery(components.backend.costs.summary, { since }),
+    handler: async (ctx, { since }): Promise<AdminCosts> => await ctx.runQuery(components.backend.costs.summary, { since }),
   })
   // What the safety classifier flagged: the Moderation tab's page.
-  const listModerationFlags = fn.query('listModerationFlags', {
+  const listAdminModerationFlags = fn.query('listAdminModerationFlags', {
     policy: { access: 'admin' },
     args: { paginationOpts: paginationOptsValidator, escalated: v.optional(v.boolean()) },
     returns: vModerationPage,
@@ -109,7 +109,7 @@ export function costsApi(components: AiComponents, administrators: Administrator
       return statementOf(flag)
     },
   })
-  return { getCosts, listModerationFlags, getModerationStatement } as unknown as AiApi
+  return { getAdminCosts, listAdminModerationFlags, getModerationStatement } as unknown as AiApi
 }
 
 /** A recorded decision as its statement of reasons: what was decided, on what grounds, by what means and under which policy. */

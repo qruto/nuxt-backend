@@ -4,10 +4,17 @@
   "kind": "convex",
   "exports": [
     "BACKEND_FLAGS",
-    "FLAG_TARGETS_MAX",
-    "MAINTENANCE_MESSAGE_MAX",
+    "MAX_FLAG_TARGETS",
     "ROLLOUT_BUCKETS",
     "defineFlags",
     "flagBucket"
+  ],
+  "types": [
+    "AdminFlag",
+    "BackendFlag",
+    "FlagDefinition",
+    "FlagOverride",
+    "FlagSubject",
+    "FlagValues"
   ]
 }

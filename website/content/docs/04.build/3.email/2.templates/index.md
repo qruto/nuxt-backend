@@ -60,7 +60,7 @@ export const email = setupEmail(components, {
     }),
     invite: (data, { byDefault }) => ({
       ...byDefault(data),
-      subject: `${data.inviterName} wants you on ${data.workspaceName}`,
+      subject: `${data.inviterName || data.inviterEmail} wants you on ${data.workspaceName || 'their workspace'}`,
     }),
   },
 })
@@ -68,14 +68,14 @@ export const email = setupEmail(components, {
 
 Render however you like: the layout's `blocks`, a string builder, `@vue-email`, `@react-email`, anything that returns HTML and text. An override that returns `blocks` goes into the layout; one that returns `html` is sent as it is. An override may be `async`, so a renderer that returns a promise works as it is; `byDefault` stays synchronous. The [advanced example](/docs/start/templates#example-advanced) overrides `otp`, `invite` and `gift` this way.
 
-Some fields hold text a user typed: a name, a workspace name, a gift sender's name. Escape them when you write your own HTML, or that user can put markup into an email your domain sends. `escapeHtml` from `nuxt-backend/email` is the one the packaged templates use:
+Some fields hold text a user typed: a name, a workspace name, a gift sender's name. Escape them when you write your own HTML, or that user can put markup into an email your domain sends. The `html` tag of `nuxt-backend/email` escapes every value it interpolates:
 
 ```ts [backend/email.ts]
-import { escapeHtml } from 'nuxt-backend/email'
+import { html } from 'nuxt-backend/email'
 
 gift: (data, { byDefault }) => ({
   ...byDefault(data),
-  html: `<p>From ${escapeHtml(data.purchaserName ?? 'someone')}</p>`,
+  html: html`<p>From ${data.purchaserName ?? 'someone'}</p>`,
 }),
 ```
 
@@ -193,29 +193,24 @@ npx nuxt-backend eject email:invite
 ```ts [backend/emails/invite.ts]
 // nuxt-backend eject: email:invite@0.2.0
 // Sent in place of the packaged `invite` email: ../backend.ts lists it in `defineBackend({ email: { templates } })`.
-import type { EmailMessage, EmailRenderContext, InviteEmailData } from 'nuxt-backend/email'
-import { linkBlocks, plainName } from 'nuxt-backend/email'
-
-/** The longest inviter name the email shows. */
-const INVITER_NAME_LENGTH = 40
-/** The longest workspace name the email shows. */
-const WORKSPACE_NAME_LENGTH = 60
+import type { EmailData, EmailMessage, EmailRenderContext } from 'nuxt-backend/email'
+import { linkBlocks } from 'nuxt-backend/email'
 
 /**
  * The `invite` email: who invites the person to which workspace, in which
  * role, and the link that accepts. Both names are the inviter's own text,
- * mailed from the app's domain: no link or domain they typed goes along. A
- * workspace name that was nothing else leaves the sentences that name none.
+ * mailed from the app's domain, so they come with every link and domain taken
+ * out. A workspace name that was nothing else is empty, and leaves the
+ * sentences that name none.
  */
-export function invite({ email, url, inviterName, inviterEmail, workspaceName, role }: InviteEmailData, context: EmailRenderContext): EmailMessage {
+export function invite({ email, url, inviterName, inviterEmail, workspaceName, role }: EmailData<'invite'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
-  const inviter = plainName(inviterName, INVITER_NAME_LENGTH) ?? inviterEmail
-  const workspace = plainName(workspaceName, WORKSPACE_NAME_LENGTH)
-  const intro = workspace ? t('email.invite.intro', { inviter, workspace, role }) : t('email.invite.introUnnamed', { inviter, role })
+  const inviter = inviterName || inviterEmail
+  const intro = workspaceName ? t('email.invite.intro', { inviter, workspace: workspaceName, role }) : t('email.invite.introUnnamed', { inviter, role })
   const link = context.link(url)
   return {
     to: email,
-    subject: workspace ? t('email.invite.subject', { workspace }) : t('email.invite.subjectUnnamed'),
+    subject: workspaceName ? t('email.invite.subject', { workspace: workspaceName }) : t('email.invite.subjectUnnamed'),
     blocks: [{ paragraph: intro }, ...linkBlocks(link, t('email.invite.action'), context)],
     text: `${intro}\n\n${link}`,
     preheader: intro,
@@ -223,7 +218,7 @@ export function invite({ email, url, inviterName, inviterEmail, workspaceName, r
 }
 ```
 
-Three helpers the packaged emails share come from `nuxt-backend/email`, for your own emails too: `linkBlocks(url, label, context)`, a button and the link written out (a bare path, from a deployment with no `SITE_URL`, gets its text alone); `describeOrigin(requestedFrom, context)`, the "Requested from Chrome on macOS, near Lisbon…" line of the code emails; and `plainName(name, max)`, a name someone typed with every link and bare domain taken out, so an email from your domain never carries one (the invitation reads the inviter's and the workspace's names through it).
+Two helpers the packaged emails share come from `nuxt-backend/email`, for your own emails too: `linkBlocks(url, label, context)`, a button and the link written out (a bare path, from a deployment with no `SITE_URL`, gets its text alone) and `describeOrigin(requestedFrom, context)`, the "Requested from Chrome on macOS, near Lisbon…" line of the code emails. An invitation's `inviterName` and `workspaceName` reach every template with links and domains taken out, so an email from your domain never carries one: a name that was nothing else is empty, so fall back to `inviterEmail`.
 
 From then on the copy is yours: the package never changes it. `npx nuxt-backend upgrade` compares each ejected file with the template of the new version and shows what changed, so you can carry a fix over by hand. Eject only what an override cannot reach, since every ejected email is one more file to keep in step ([Eject a part, page or email](/docs/build/ui/customize/eject)).
 
@@ -234,7 +229,7 @@ From then on the copy is yours: the package never changes it. `npx nuxt-backend 
 | Throws while it renders | The send fails before it reaches the provider, and the log names the template. A sign-in code request answers with the catalog error `unavailable`, so the person is never left waiting |
 | Returns neither `html` nor `text` | The send is refused with an error that names the template |
 | Is an `async` override that never resolves | The send times out like any other action, and is retried |
-| Puts a user's text into `html` unescaped | Nothing stops it: escape it with `escapeHtml` |
+| Puts a user's text into `html` unescaped | Nothing stops it: write it with the `html` tag |
 
 ## Test it
 

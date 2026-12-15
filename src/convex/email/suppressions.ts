@@ -28,7 +28,7 @@ export interface Suppression {
 }
 
 /** A page of suppressed addresses, newest first. */
-export interface SuppressionsPage {
+export interface SuppressionPage {
   page: Suppression[]
   isDone: boolean
   continueCursor: string
@@ -44,7 +44,7 @@ export interface SuppressionsApi {
    * person; `unavailable` (reason `unconfigured`) in a backend component that
    * keeps no suppression copy.
    */
-  getSuppressions: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<SuppressionsPage>>
+  listAdminSuppressions: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<SuppressionPage>>
   /** Lift an address's suppression through the provider, so mail reaches it again: an administrator's write, behind a recent sign-in, recorded on the activity trail. */
   liftSuppression: RegisteredAction<'public', { email: string }, Promise<{ lifted: boolean }>>
 }
@@ -54,7 +54,7 @@ export interface SuppressionRefs {
   record: FunctionReference<'mutation', 'internal', { email: string, origin: SuppressionOrigin, at: number }, boolean>
   lift: FunctionReference<'mutation', 'internal', { email: string, at: number }, SuppressionOrigin | null>
   isSuppressed: FunctionReference<'query', 'internal', { email: string }, boolean>
-  list: FunctionReference<'query', 'internal', { paginationOpts: PaginationArgs }, SuppressionsPage>
+  list: FunctionReference<'query', 'internal', { paginationOpts: PaginationArgs }, SuppressionPage>
 }
 
 /** The most addresses one `email.suppressed` event marks. */
@@ -138,12 +138,12 @@ export interface SuppressionsDeps {
 export function createSuppressions(deps: SuppressionsDeps): SuppressionsApi {
   const client = deps.client ?? (() => new Resend(readKey()))
 
-  const getSuppressions = deps.fn.query('getSuppressions', {
+  const listAdminSuppressions = deps.fn.query('listAdminSuppressions', {
     policy: { access: 'admin' },
     args: { paginationOpts: paginationOptsValidator },
     returns: paginationResultValidator(vSuppression),
-    handler: async (ctx, { paginationOpts }): Promise<SuppressionsPage> => {
-      if (!deps.refs) throw backendError('unavailable', { service: 'email', reason: 'unconfigured' }, '[nuxt-backend] getSuppressions: this backend component keeps no suppression copy; run `npx nuxt-backend upgrade` and deploy.')
+    handler: async (ctx, { paginationOpts }): Promise<SuppressionPage> => {
+      if (!deps.refs) throw backendError('unavailable', { service: 'email', reason: 'unconfigured' }, '[nuxt-backend] listAdminSuppressions: this backend component keeps no suppression copy; run `npx nuxt-backend upgrade` and deploy.')
       const result = await ctx.runQuery(deps.refs.list, { paginationOpts })
       return { page: result.page, isDone: result.isDone, continueCursor: result.continueCursor }
     },
@@ -176,7 +176,7 @@ export function createSuppressions(deps: SuppressionsDeps): SuppressionsApi {
     },
   })
 
-  return { getSuppressions, liftSuppression } as SuppressionsApi
+  return { listAdminSuppressions, liftSuppression } as SuppressionsApi
 }
 
 function readKey(): string | undefined {

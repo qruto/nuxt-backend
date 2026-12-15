@@ -5,5 +5,8 @@
   "exports": [
     "default",
     "defineAuthConfig"
+  ],
+  "types": [
+    "AuthConfigOptions"
   ]
 }

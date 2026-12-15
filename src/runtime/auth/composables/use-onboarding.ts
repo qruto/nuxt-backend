@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, ref, toValue, watch } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { OnboardingState } from '../../../convex/auth/account/index'
+import type { Onboarding } from '../../../convex/auth/account/index'
 import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -10,15 +10,15 @@ import { combineState } from '../../core/utils/state'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
-export type { OnboardingState } from '../../../convex/auth/account/index'
+export type { Onboarding } from '../../../convex/auth/account/index'
 
 /** The steps the package renders, in the order a new account sees them. */
 export const ONBOARDING_STEPS = ['profile', 'workspace', 'teammates', 'plan'] as const
 
 /** The functions the first run reads. */
 export interface OnboardingApi {
-  getOnboarding?: FunctionReference<'query', 'public', Record<string, never>, OnboardingState | null>
-  completeOnboarding?: FunctionReference<'mutation', 'public', Record<string, never>, OnboardingState>
+  getOnboarding?: FunctionReference<'query', 'public', Record<string, never>, Onboarding | null>
+  completeOnboarding?: FunctionReference<'mutation', 'public', Record<string, never>, Onboarding>
 }
 
 export interface UseOnboardingOptions {

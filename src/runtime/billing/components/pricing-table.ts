@@ -2,7 +2,7 @@ import { inject, provide, type ComputedRef, type InjectionKey } from 'vue'
 import type { UseBillingReturn } from '../composables/use-billing'
 import type { UseCreditsReturn } from '../composables/use-credits'
 import type { UseLabelsReturn } from '../../core/composables/use-labels'
-import type { PricedCredits, PricedOffer, PricedPack, PricedPlan, PricedPlanPrice, PricedPromotion, PricedTrial, PricingInterval } from '../composables/use-pricing'
+import type { PricedCredits, PricedOffer, Pack, Plan, Price, PricedPromotion, PricedTrial, PricingInterval } from '../composables/use-pricing'
 import type { UsePricingTableReturn } from '../composables/use-pricing-table'
 import type { CancelConfirm } from '../utils/cancel-confirm'
 import type { PlanChangeConfirm, PlanChangeTarget } from '../utils/plan-change-confirm'
@@ -14,13 +14,13 @@ export type PlanTrial = PricedTrial
 /** A plan card: the app's copy for it joined with its live pricing, at the interval shown. */
 export interface ResolvedPlan extends PricingPlan {
   /** The plan as `getPricing` reads it, every interval included. */
-  offer: PricedPlan
+  offer: Plan
   /** Its name at the provider. */
   name: string
   /** The interval the card shows: the one chosen, or the plan's own when it has no price at that one. */
   interval: PricingInterval
   /** The price at {@link ResolvedPlan.interval}. */
-  priceAt: PricedPlanPrice
+  priceAt: Price
   /** That price, formatted in the reader's locale. */
   price: string
   /** What the plan grants every cycle at that interval, from its live credit benefit. */
@@ -52,7 +52,7 @@ export interface ResolvedPlan extends PricingPlan {
 /** A credit pack card: the app's copy for it joined with its live pricing. */
 export interface ResolvedPack extends CreditPack {
   /** The pack as `getPricing` reads it. */
-  offer: PricedPack
+  offer: Pack
   name: string
   /** Its price, formatted. */
   price: string

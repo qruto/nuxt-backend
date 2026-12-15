@@ -8,7 +8,7 @@ import { reportError } from './monitoring/index.js'
  * {@link handleWebhookDelivery} owns the secret check, the body size cap,
  * reading the body, the outcome log and the `webhook.rejected`
  * deployment-log line; the route supplies its signature check and claim
- * ({@link WebhookDelivery.verify}) and its handlers ({@link WebhookDelivery.run}).
+ * ({@link GuardedWebhook.verify}) and its handlers ({@link GuardedWebhook.run}).
  * `/billing/events` keeps the same policy on its own route
  * (`billing/pipeline/route.ts`), where the claim and the handlers are one
  * mutation, and shares {@link readCappedBody} and {@link WEBHOOK_BODY_LIMIT}.
@@ -41,7 +41,7 @@ import { reportError } from './monitoring/index.js'
  * and the duplicates per service and outcome, so junk requests can neither
  * grow the log nor evict the claims. A row's note is one of
  * {@link WebhookNote}, never an error's message (S9). The log is
- * deployment-wide, so its reader (`getWebhookDeliveries`) is admin-only.
+ * deployment-wide, so its reader (`listAdminWebhooks`) is admin-only.
  */
 
 /**
@@ -63,7 +63,7 @@ export type WebhookOutcome
 export type { WebhookNote } from './webhook-notes.js'
 
 /** A row of the delivery log, as served to feeds. */
-export interface WebhookDeliveryRow {
+export interface WebhookDelivery {
   service: string
   deliveryId: string
   type?: string
@@ -79,7 +79,7 @@ export interface WebhookDeliveryRow {
    * row's own). It counts afresh after a day without one.
    */
   count?: number
-  /** When an administrator last had the provider send it again (`replayWebhookDelivery`). */
+  /** When an administrator last had the provider send it again (`replayWebhook`). */
   replayedAt?: number
 }
 
@@ -101,7 +101,7 @@ export interface WebhookLogRefs {
     type?: string
     note?: WebhookNote
   }, null>
-  listRecent: FunctionReference<'query', 'internal', { limit?: number }, WebhookDeliveryRow[]>
+  listRecent: FunctionReference<'query', 'internal', { limit?: number }, WebhookDelivery[]>
 }
 
 /** Payloads are KB-scale; bound memory before any verification runs. In bytes, as delivered. */
@@ -157,7 +157,7 @@ export interface ClaimedWebhook extends ParsedWebhook {
  * the edge's own checks:
  *
  * - `claimed` — verified, and claimed by this request under its signed id:
- *   the edge runs it ({@link WebhookDelivery.run}) and settles the claim.
+ *   the edge runs it ({@link GuardedWebhook.run}) and settles the claim.
  * - `duplicate` — verified, and claimed already: settled (`200`) or still
  *   running (`inFlight`, `409`, so the provider tries again later).
  * - `invalid_signature` / `missing_secret` — refused before anything ran
@@ -180,7 +180,7 @@ export type WebhookVerdict
     | { outcome: 'handler_error', note: WebhookNote, response?: Response, deliveryId?: string, lease?: number, type?: string }
 
 /** One inbound delivery and the route that verifies, claims and handles it. */
-export interface WebhookDelivery<Ctx> {
+export interface GuardedWebhook<Ctx> {
   service: WebhookService
   /**
    * The id the request's headers claim, unverified: only the label a
@@ -324,7 +324,7 @@ export async function readCappedBody(request: Request): Promise<string | null> {
 }
 
 /** The answer before any route runs: 503 without a secret, 413 over the cap — or the body to verify. */
-async function answerBeforeRoute<Ctx>(delivery: WebhookDelivery<Ctx>, logged: DeliveryRecorder): Promise<Response | string> {
+async function answerBeforeRoute<Ctx>(delivery: GuardedWebhook<Ctx>, logged: DeliveryRecorder): Promise<Response | string> {
   const { service } = delivery
   if (!delivery.secretsConfigured) {
     // This warning is the refusal's deployment-log line: no webhook.rejected beside it.
@@ -333,7 +333,7 @@ async function answerBeforeRoute<Ctx>(delivery: WebhookDelivery<Ctx>, logged: De
       logBackend(
         'warn',
         'webhook.secret_missing',
-        `/${service}/events is mounted but its webhook secret is not set — `
+        `/${service}/events got a delivery, but its webhook secret is not set on this deployment — `
         + 'rejecting all deliveries (503) until it is. Add the secret to .env.local and run `npx nuxt-backend env push`.',
       )
     }
@@ -345,7 +345,7 @@ async function answerBeforeRoute<Ctx>(delivery: WebhookDelivery<Ctx>, logged: De
 }
 
 /** Run a claimed delivery's handlers, settle its claim, and answer it. */
-async function runClaimed<Ctx>(ctx: Ctx, delivery: WebhookDelivery<Ctx>, event: ClaimedWebhook, logged: DeliveryRecorder): Promise<Response> {
+async function runClaimed<Ctx>(ctx: Ctx, delivery: GuardedWebhook<Ctx>, event: ClaimedWebhook, logged: DeliveryRecorder): Promise<Response> {
   const failed = async (error: unknown): Promise<never> => {
     await logged.settle('handler_error', { type: event.type, note: 'handler_threw' })
     await reportError(error, { function: `${delivery.service} webhook` })
@@ -409,7 +409,7 @@ async function unverified(service: WebhookService, note: WebhookNote, logged: De
 export async function handleWebhookDelivery<Ctx>(
   ctx: Ctx,
   refs: WebhookLogRefs,
-  delivery: WebhookDelivery<Ctx>,
+  delivery: GuardedWebhook<Ctx>,
 ): Promise<Response> {
   const log = ctx as unknown as GuardCtx
   const logged = deliveryRecorder(log, refs, delivery.service, delivery.claimedId ?? `none:${Date.now()}`)

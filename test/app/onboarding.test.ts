@@ -3,7 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
 import { backendError } from '#hub/errors'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import OnboardingFlow from '../../src/runtime/auth/components/account/OnboardingFlow.vue'
 import { useOnboarding } from '../../src/runtime/auth/composables/use-onboarding'
 import { registerComponents } from '../helpers/register-components'
@@ -14,7 +14,7 @@ import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('OnboardingFlow')
 
-let backend: BackendMock
+let backend: MockBackend
 
 type Wrapper = Awaited<ReturnType<typeof mountSuspended>>
 const step = (wrapper: Wrapper) => wrapper.find('[data-onboarding="step"]').attributes('data-step')
@@ -24,7 +24,7 @@ const press = async (wrapper: Wrapper, selector: string) => {
 }
 
 beforeEach(() => {
-  backend = createBackendMock({ user: { name: '', email: 'ada@example.com' }, workspaces: [{ id: 'ws-1', name: 'Personal', slug: 'personal' }] })
+  backend = mockBackend({ user: { name: '', email: 'ada@example.com' }, workspaces: [{ id: 'ws-1', name: 'Personal', slug: 'personal' }] })
   backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
   backend.stub('backend:completeOnboarding', () => ({ onboardedAt: 1_000 }))
   backend.stub('organization.listUserInvitations', () => [])

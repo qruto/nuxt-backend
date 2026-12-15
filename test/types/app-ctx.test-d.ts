@@ -1,7 +1,8 @@
 import type { FunctionReference, GenericActionCtx, GenericDataModel, GenericMutationCtx, GenericQueryCtx } from 'convex/server'
 import { describe, expectTypeOf, test } from 'vitest'
 import type { Backend } from 'nuxt-backend/server'
-import type { JobQueue, JobRecord, Knowledge } from 'nuxt-backend/ai'
+import type { JobQueue, Knowledge } from 'nuxt-backend/ai'
+import type { JobRecord } from '../../src/convex/ai/jobs/queue'
 import type { DataModel } from '../fixtures/zero-scaffold/backend/_generated/dataModel'
 
 // An app passes its own ctx to the package's helpers, and its ctx is typed by

@@ -25,7 +25,7 @@ export interface BillingLaunchInput {
   environment: 'sandbox' | 'production'
   /** `BILLING_ACCESS_TOKEN`, or whether the deployment holds one. */
   accessToken: string | boolean | undefined
-  /** The product ids in force for that environment: `billing.generated.ts`'s, or `setupBilling({ products })`. */
+  /** The product ids in force for that environment: `billing.generated.ts`'s, or `defineBackend({ billing: { products } })`. */
   products: Readonly<Record<string, string>> | undefined
 }
 

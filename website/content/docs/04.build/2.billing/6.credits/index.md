@@ -165,18 +165,18 @@ The demo's [settings page](/playground/settings) shows the balance, the packs an
 
 ## Test it
 
-`createBackendMock` from `nuxt-backend/test-utils` answers the balance read, so a page renders each state with no deployment:
+`mockBackend` from `nuxt-backend/test-utils` answers the balance read, so a page renders each state with no deployment:
 
 ```ts [test/app/credits.test.ts]
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import CreditsPage from '~/pages/credits.vue'
 
 afterEach(() => resetBackendMock())
 
 test('the page shows what is left', async () => {
-  createBackendMock({
+  mockBackend({
     queries: {
       'billing:getCredits': { meters: [{ meterId: 'meter_1', name: 'credits', consumedUnits: 480, creditedUnits: 500, balance: 20 }] },
     },

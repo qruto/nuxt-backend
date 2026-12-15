@@ -4,7 +4,7 @@ import { componentsGeneric, defineSchema, defineTable, type FunctionReference, i
 import { v } from 'convex/values'
 import { generateImage, generateText } from 'ai'
 import { MockImageModelV4 } from 'ai/test'
-import backendTest, { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
 import { sweep } from '../../src/convex/components/backend/jobs'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
@@ -245,7 +245,7 @@ const savePanel = mutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
   './jobs.js': () => Promise.resolve(jobs.api),
@@ -274,7 +274,7 @@ const backendTesting = (componentsGeneric() as unknown as { backend: { testing: 
 
 /** The app, with the component's test-only module beside its own. */
 function withTesting(t: App): App {
-  t.registerComponent('backend', backendTest.schema, { ...backendTest.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
+  t.registerComponent('backend', componentKit.schema, { ...componentKit.modules, './components/backend/testing.ts': () => Promise.resolve(testing) })
   return t
 }
 
@@ -294,7 +294,7 @@ const heard = internalActionGeneric({
     await ctx.runMutation(makeFunctionReference<'mutation'>('quick:noteEnd'), end)
   },
 })
-const actionApp = defineBackendTestApp(appSchema, {
+const actionApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
   './jobs.js': () => Promise.resolve(heardByAction.api),

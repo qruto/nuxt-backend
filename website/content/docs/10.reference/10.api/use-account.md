@@ -23,7 +23,7 @@ An export: its link, when it was made and when the link stops working (epoch ms)
 | <a id="url"></a> `url` | `string` | - |
 | <a id="createdat"></a> `createdAt` | `number` | - |
 | <a id="expiresat"></a> `expiresAt` | `number` | - |
-| <a id="parts"></a> `parts` | [`AccountExportPart`](/docs/reference/api/auth#accountexportpart)[] | The account's files as zip parts, behind links that stop working with the export's; empty without files. |
+| <a id="parts"></a> `parts` | `AccountExportPart`[] | The account's files as zip parts, behind links that stop working with the export's; empty without files. |
 
 ***
 

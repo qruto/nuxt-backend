@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { getBackendError } from '#hub/errors'
-import { type BillingComponents, setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
+import type { BillingComponents, SetupBillingConfig } from '../../src/convex/billing/types/setup'
+import { setupBilling } from '#hub/billing'
 
 // `getAdminBilling` serves every billing entity's save offers, withdrawals
 // and renewal consent proofs, so it is an `admin` function: the one

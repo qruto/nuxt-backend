@@ -4,7 +4,7 @@
  * `BILLING_*` set via `npx convex env set`) can only be *hinted at* here; the
  * CLI `doctor` command verifies them against the deployment.
  *
- * The env contract has two tiers (see `backendEnv` in `src/convex/app.ts`):
+ * The env contract has two tiers (see `env` in `src/convex/app.ts`):
  * `AUTH_SECRET` + `SITE_URL` are required (a deploy fails without them);
  * everything else is optional and degrades in a designed way — those findings
  * describe the degradation instead of claiming a deploy will fail.

@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 import { priceTokens, type CreditsBalanceEvent } from 'nuxt-backend/ai'
 import { setupAi, type AiComponents } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import type { SpendReservation } from 'nuxt-backend/billing'
+import type { Reservation } from 'nuxt-backend/billing'
 import { backendError } from '#hub/errors'
 
 const components = {
@@ -29,7 +29,7 @@ const components = {
 } as unknown as AiComponents
 
 function makeBilling(overrides: Partial<Billing> = {}): Billing {
-  const reservation: SpendReservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value: 1 }
+  const reservation: Reservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value: 1 }
   return {
     // The caller, checked as billing checks it: a member of org_1.
     requireEntity: vi.fn(async () => ({ userId: 'org_1', email: 'a@b.co' })),
@@ -82,7 +82,7 @@ describe('setupAi().meteredAction', () => {
     const billing = makeBilling({
       reserveCredits: vi.fn(async () => {
         order.push('reserve')
-        return { entityId: 'org_1', externalId: 'e', reserved: true, meterId: 'm1', value: 2 } as SpendReservation
+        return { entityId: 'org_1', externalId: 'e', reserved: true, meterId: 'm1', value: 2 } as Reservation
       }) as never,
       settleSpend: vi.fn(async () => {
         order.push('settle')
@@ -239,7 +239,7 @@ describe('setupAi().meteredAction', () => {
 })
 
 describe('setupAi() finalized cost — reserve an estimate, settle the actual', () => {
-  const reservation: SpendReservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value: 500 }
+  const reservation: Reservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value: 500 }
 
   function finalizedAi(overrides: Partial<Billing> = {}) {
     const billing = makeBilling({ reserveCredits: vi.fn(async () => reservation) as never, ...overrides })
@@ -421,7 +421,7 @@ describe('setupAi() refuses a metered cost that is not a positive amount', () =>
 
 describe('setupAi() finalized cost — the reservation is checked again at settle', () => {
   it('passes the reservation unchanged and the amount spent as finalAmount', async () => {
-    const reservation: SpendReservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value: 40 }
+    const reservation: Reservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value: 40 }
     const billing = makeBilling({ reserveCredits: vi.fn(async () => reservation) as never })
     const ai = setupAi(components, { billing })
     const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 40, finalize: () => 25 }, args: {}, returns: v.object({}), handler: async () => ({}) })
@@ -442,7 +442,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
   it('consumes the spend value from the entity window before reserving', async () => {
     const billing = makeBilling({
       reserveCredits: vi.fn(async () => (
-        { entityId: 'org_1', externalId: 'e', reserved: true, meterId: 'm1', value: 30 } as SpendReservation
+        { entityId: 'org_1', externalId: 'e', reserved: true, meterId: 'm1', value: 30 } as Reservation
       )) as never,
     })
     const limiter = { limit: vi.fn(async () => ({ ok: true })) }
@@ -502,7 +502,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
     const window = { kind: 'fixed window', rate: 100, period: 60_000 }
     const reserving = (value: number) => makeBilling({
       reserveCredits: vi.fn(async () => (
-        { entityId: 'org_1', externalId: 'e', reserved: true, meterId: 'm1', value } as SpendReservation
+        { entityId: 'org_1', externalId: 'e', reserved: true, meterId: 'm1', value } as Reservation
       )) as never,
     })
     const crediting = () => ({ limit: vi.fn(async () => ({ ok: true })), credit: vi.fn(async () => {}) })
@@ -531,7 +531,7 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
     it('credits an overage spend, which reserves nothing', async () => {
       const limiter = crediting()
       const billing = makeBilling({
-        reserveCredits: vi.fn(async () => ({ entityId: 'org_1', externalId: 'e', reserved: false, value: 30 } as SpendReservation)) as never,
+        reserveCredits: vi.fn(async () => ({ entityId: 'org_1', externalId: 'e', reserved: false, value: 30 } as Reservation)) as never,
       })
       const ai = setupAi(components, { billing, rateLimiter: limiter as never, budget })
       const action = ai.meteredAction({ meter: 'credits', cost: { estimate: 30, finalize: () => 12 }, args: {}, returns: v.string(), handler: async () => 'ok' })
@@ -812,7 +812,7 @@ describe('setupAi().stream', () => {
     const started = await invoke(ai.stream({ name: 'fragile', meter: 'credits', args: {}, handler: async () => {} }).start, ctx, {})
 
     expect(started).toEqual({ streamId: 'stream_1' })
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('falling back to the pending-spend TTL'), expect.any(Error))
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Could not schedule the reservation release'), expect.any(Error))
     warn.mockRestore()
   })
 
@@ -820,7 +820,7 @@ describe('setupAi().stream', () => {
     const ai = setupAi(components, {
       billing: makeBilling({
         reserveCredits: vi.fn(async () => (
-          { entityId: 'org_1', externalId: 'e', reserved: false, value: 1 } as SpendReservation
+          { entityId: 'org_1', externalId: 'e', reserved: false, value: 1 } as Reservation
         )) as never,
       }),
     })

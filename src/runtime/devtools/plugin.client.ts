@@ -38,13 +38,13 @@ declare global {
 // packaged functions of `backend.ts` hold them). Admin-only: the feed and a
 // replay refuse anyone else as `forbidden`.
 interface DevtoolsWebhooksNamespace {
-  getWebhookDeliveries?: FunctionReference<
+  listAdminWebhooks?: FunctionReference<
     'query',
     'public',
     { limit?: number },
     DevtoolsWebhookDeliverySnapshot[]
   >
-  replayWebhookDelivery?: FunctionReference<'action', 'public', { service: 'billing' | 'email', deliveryId: string }, { replayedAt: number }>
+  replayWebhook?: FunctionReference<'action', 'public', { service: 'billing' | 'email', deliveryId: string }, { replayedAt: number }>
 }
 
 /** The slice of the base module's bridge this plugin reads (version-checked). */
@@ -236,8 +236,8 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
     ? useQuery(namespace.getCredits)
     : computed(() => undefined)
   const webhooks = useApiNamespace<DevtoolsWebhooksNamespace>('webhooks')
-  const deliveries = webhooks?.getWebhookDeliveries
-    ? useLiveQuery(webhooks.getWebhookDeliveries, { limit: DELIVERY_LIMIT })
+  const deliveries = webhooks?.listAdminWebhooks
+    ? useLiveQuery(webhooks.listAdminWebhooks, { limit: DELIVERY_LIMIT })
     : undefined
 
   watchEffect(() => {
@@ -310,10 +310,10 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
  * for and the panel cannot.
  */
 function replayWebhook(patch: BackendDevtoolsBridgeHost['patch'], service: string, deliveryId: string): void {
-  const replay = useApiNamespace<DevtoolsWebhooksNamespace>('webhooks')?.replayWebhookDelivery
+  const replay = useApiNamespace<DevtoolsWebhooksNamespace>('webhooks')?.replayWebhook
   const settle = (state: 'pending' | 'done' | 'error', message?: string) => patch('webhookReplay', { service, deliveryId, state, ...(message ? { message } : {}) })
   if (!replay || (service !== 'billing' && service !== 'email')) {
-    settle('error', 'The app\'s api has no replayWebhookDelivery: keep `export * from \'nuxt-backend/api\'` in backend/backend.ts.')
+    settle('error', 'The app\'s api has no replayWebhook: keep `export * from \'nuxt-backend/api\'` in backend/backend.ts.')
     return
   }
   const convex = useConvex()

@@ -10,8 +10,8 @@ import { packageManagerOf, type PackageManager } from '../../src/cli/deploy/pack
 import { migrationsOutcome, productionOrigin, runDeploy, type DeployDeps, type DeployReport } from '../../src/cli/deploy/run'
 import type { DeploymentMigrations } from '../../src/cli/upgrade/data'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../src/convex/core/package-migrations'
-import { ALL_EMAIL_EVENTS } from 'nuxt-backend/email'
-import type { BackendEnvironment } from '../../src/convex/core/environment'
+import { EMAIL_EVENTS } from 'nuxt-backend/email'
+import type { Stage } from '../../src/convex/core/environment'
 import { finding } from '../../src/diagnostics/findings'
 import { ended } from '../helpers/cli-outcome'
 
@@ -48,7 +48,7 @@ function unanswered(): DeploymentMigrations {
 }
 
 /** A production deployment in memory: its env, and every call the run made. */
-function fakeProduction({ exists = true, names = [] as string[], environment = undefined as BackendEnvironment | null | undefined } = {}) {
+function fakeProduction({ exists = true, names = [] as string[], environment = undefined as Stage | null | undefined } = {}) {
   const env = new Map<string, string>(names.map(name => [name, 'kept']))
   if (environment !== undefined) env.set('BACKEND_ENVIRONMENT', environment ?? 'unreadable')
   let created = exists
@@ -60,7 +60,7 @@ function fakeProduction({ exists = true, names = [] as string[], environment = u
       envNames: async () => created ? [...env.keys()] : null,
       environment: async () => {
         const value = env.get('BACKEND_ENVIRONMENT')
-        return value === 'unreadable' ? null : (value as BackendEnvironment)
+        return value === 'unreadable' ? null : (value as Stage)
       },
       create: async () => {
         calls.create++
@@ -591,7 +591,7 @@ describe('the email webhook', () => {
   const url = 'https://happy-otter-123.convex.site/email/events'
 
   it('subscribes to the catalog the backend route accepts', () => {
-    expect([...EMAIL_WEBHOOK_EVENTS]).toEqual([...ALL_EMAIL_EVENTS])
+    expect([...EMAIL_WEBHOOK_EVENTS]).toEqual([...EMAIL_EVENTS])
   })
 
   it('finds the endpoint before it creates one', async () => {

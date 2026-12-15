@@ -3,7 +3,7 @@ import { internal } from './_generated/api.js'
 import { env, internalAction, type MutationCtx } from './_generated/server.js'
 import { logBackend } from '../../core/log.js'
 import { checkInEnvelope, parseMonitoringDsn, postEnvelope, reportingDeployment } from '../../core/monitoring/envelope.js'
-import type { BackendCronSchedule } from '../../core/monitoring/envelope.js'
+import type { CronSchedule } from '../../core/monitoring/envelope.js'
 
 /**
  * The component's cron check-ins. Each of its scheduled jobs checks in to a
@@ -35,7 +35,7 @@ function deployment() {
  * Post one check-in of `monitor`. Resolves with whether the service took
  * it; never rejects.
  */
-export async function postCheckIn(monitor: string, status: 'ok' | 'error', schedule: BackendCronSchedule): Promise<boolean> {
+export async function postCheckIn(monitor: string, status: 'ok' | 'error', schedule: CronSchedule): Promise<boolean> {
   const dsn = parseMonitoringDsn(env.MONITORING_DSN)
   const { environment, checksIn } = deployment()
   if (!dsn || !checksIn) return false
@@ -50,7 +50,7 @@ export async function postCheckIn(monitor: string, status: 'ok' | 'error', sched
  * failure of its own. Nothing is scheduled without a DSN that parses, or
  * on a deployment that does not check in.
  */
-export async function scheduleHeartbeat(ctx: MutationCtx, monitor: string, schedule: BackendCronSchedule, status: 'ok' | 'error' = 'ok'): Promise<void> {
+export async function scheduleHeartbeat(ctx: MutationCtx, monitor: string, schedule: CronSchedule, status: 'ok' | 'error' = 'ok'): Promise<void> {
   if (!parseMonitoringDsn(env.MONITORING_DSN) || !deployment().checksIn) return
   await ctx.scheduler.runAfter(0, internal.monitoring.heartbeat, { monitor, schedule, status })
 }
@@ -59,5 +59,5 @@ export async function scheduleHeartbeat(ctx: MutationCtx, monitor: string, sched
 export const heartbeat = internalAction({
   args: { monitor: v.string(), schedule: vSchedule, status: v.optional(vStatus) },
   returns: v.boolean(),
-  handler: async (_ctx, { monitor, schedule, status }) => postCheckIn(monitor, status ?? 'ok', schedule as BackendCronSchedule),
+  handler: async (_ctx, { monitor, schedule, status }) => postCheckIn(monitor, status ?? 'ok', schedule as CronSchedule),
 })

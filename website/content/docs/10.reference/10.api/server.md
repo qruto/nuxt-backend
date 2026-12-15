@@ -12,75 +12,6 @@ navigation:
 
 ## Interfaces
 
-### Account
-
-Export and complete erasure for one app: `backend.account`, from the `account` key of `defineBackend`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="api"></a> `api` | \{ `exportAccountData`: `RegisteredAction`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccountExport`](/docs/reference/api/use-account#accountexport)\>\>; `getAccountExport`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountExportStatus`](/docs/reference/api/use-account#accountexportstatus) \| `null`\>\>; `getAccountDeletion`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountDeletion`](/docs/reference/api/use-account#accountdeletion) \| `null`\>\>; `cancelAccountDeletion`: `RegisteredMutation`\<`"public"`, \{ `token?`: `string`; \}, `Promise`\<`boolean`\>\>; `eraseAccountData`: `RegisteredAction`\<`"internal"`, \{ `email?`: `string`; `failed?`: `string`[]; `left?`: `string`[]; `done?`: `string`[]; `reschedule?`: `boolean`; `deleted?`: `string`[]; `userId?`: `string`; `attempt?`: `number`; `round?`: `number`; `retryFailed?`: `boolean`; `due?`: `string`; \}, `Promise`\<`null`\>\>; `getConsents`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentsView`](/docs/reference/api/auth#consentsview) \| `null`\>\>; `getConsentTerms`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentTerms`](/docs/reference/api/auth#consentterms)\>\>; `grantConsent`: `RegisteredMutation`\<`"public"`, \{ `kind`: `string`; `age?`: `number`; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\>; `withdrawConsent`: `RegisteredMutation`\<`"public"`, \{ `kind`: `string`; \}, `Promise`\<`null`\>\>; `chooseStorage`: `RegisteredMutation`\<`"public"`, \{ `purposes`: `string`[]; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\>; `getOnboarding`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate) \| `null`\>\>; `completeOnboarding`: `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate)\>\>; \} | The functions `backend/backend.ts` deploys, behind `useAccount` and `<AccountData>`. |
-| `api.exportAccountData` | `RegisteredAction`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccountExport`](/docs/reference/api/use-account#accountexport)\>\> | Export the caller's data: everything the package keeps of the account, its billing records at the provider and your own sources, in one JSON file behind a link that expires within the hour. At most three a day (`rate_limited`, limit `accountExport`); refused to an administrator impersonating the account (`forbidden`). |
-| `api.getAccountExport` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountExportStatus`](/docs/reference/api/use-account#accountexportstatus) \| `null`\>\> | The caller's exports: the newest whose link still works, and how many more they may make today. `null` for nobody signed in and an administrator acting as the account. |
-| `api.getAccountDeletion` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountDeletion`](/docs/reference/api/use-account#accountdeletion) \| `null`\>\> | The caller's deletion waiting out its grace period, live: when it was asked for and when the account is erased. `null` for none, for nobody signed in and for an administrator acting as the account. |
-| `api.cancelAccountDeletion` | `RegisteredMutation`\<`"public"`, \{ `token?`: `string`; \}, `Promise`\<`boolean`\>\> | Cancel a scheduled deletion and keep the account; a second email confirms. With no argument it is the signed-in caller's own (refused to an administrator acting as the account). With the `token` of the "keep my account" link it needs no sign-in. Resolves with whether a deletion was cancelled: `false` when none was scheduled, or the link was used or replaced by a newer one. |
-| `api.eraseAccountData` | `RegisteredAction`\<`"internal"`, \{ `email?`: `string`; `failed?`: `string`[]; `left?`: `string`[]; `done?`: `string`[]; `reschedule?`: `boolean`; `deleted?`: `string`[]; `userId?`: `string`; `attempt?`: `number`; `round?`: `number`; `retryFailed?`: `boolean`; `due?`: `string`; \}, `Promise`\<`null`\>\> | Internal: the app's part of an erasure (the billing customers, the email contact, your own sources), retried with a growing wait, and the call scheduled for the end of a grace period, which starts the erasure unless the deletion was cancelled. Exported from `backend/backend.ts`, where an erasure finds it by name. |
-| `api.getConsents` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentsView`](/docs/reference/api/auth#consentsview) \| `null`\>\> | What the caller agreed to, against what `consents` declares now: each kind with its latest version and whether they accepted it, the required kinds they have not (`missing`), the optional storage they allowed and the minimum age. `null` for nobody signed in and an administrator acting as the account. |
-| `api.getConsentTerms` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentTerms`](/docs/reference/api/auth#consentterms)\>\> | The required kinds an app declares, with their versions and links, for the agreement line of a sign-in form. Nothing about a person, so it answers anyone, signed in or not, with `minimumAge` beside it. |
-| `api.grantConsent` | `RegisteredMutation`\<`"public"`, \{ `kind`: `string`; `age?`: `number`; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\> | The caller agrees to a declared kind at its latest version, or passes the age check (`kind: 'age'` with the `age` typed, which is never kept). Refused to an administrator acting as the account (`forbidden`, `impersonating`), for a kind `consents` doesn't declare (`invalid_input`, field `kind`) and for an age under `minimumAge` (`forbidden`, `under_age`). |
-| `api.withdrawConsent` | `RegisteredMutation`\<`"public"`, \{ `kind`: `string`; \}, `Promise`\<`null`\>\> | The caller withdraws a consent they gave. A required kind can't be withdrawn (`invalid_input`, field `kind`, reason `required`). |
-| `api.chooseStorage` | `RegisteredMutation`\<`"public"`, \{ `purposes`: `string`[]; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\> | The caller chooses which optional storage to allow: the purposes (`preferences`, `replay`, `analytics`) they allow, and none for declining all. Joins their ledger as kind `storage`. |
-| `api.getOnboarding` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate) \| `null`\>\> | Whether the caller finished or skipped the first run at `/welcome`: `{ onboardedAt }`, epoch ms, or `null` while they have not. `null` when nobody is signed in. An administrator's visit reads the account's own state. Read by `useOnboarding`, and by the one redirect that leads a new account to `/welcome`. |
-| `api.completeOnboarding` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate)\>\> | The caller finished or skipped the first run: stamps `onboardedAt` once, and keeps the first time on a second call. Refused as `forbidden` (reason `impersonating`) for an administrator's visit. |
-| <a id="forget"></a> `forget` | (`ctx`, `target`) => `Promise`\<`AccountErasurePlan`\> | Erase an account completely, or someone without one by address: the component's tables in batches, then the providers' records and your own sources, each retried, until nothing is left. The account's own deletion (`/delete-user`, `/admin/remove-user`) runs it once the auth domain gets this instance as `account`; call it yourself to delete an account from server code, which deletes the account itself too. Refuse it first for an owner whose workspaces would be left without one ([Account.soleOwnerships](#soleownerships)). **Guarantee** - Runs: in the caller's transaction (the component's start), then in transactions and actions of its own - Delivery: every participant until it is done; a failing one is retried five times with a growing wait, then logged as `account.erasure_failed` and recorded for administrators - Order: the component's participants in the registry's order; the app's after it started, in parallel to them - When it throws: only when the erasure can't start; nothing is erased then - Idempotency: safe to repeat; an erasure under way returns its plan, a stopped one resumes |
-| <a id="forgetemail"></a> `forgetEmail` | (`ctx`, `email`) => `Promise`\<`void`\> | Erase someone without an account, by address: the invitations, gifts and mail held for it, its contact at the email provider and your own sources' rows of it. Refuses an address an account holds (`invalid_input`, reason `has_account`): delete that account instead. |
-| <a id="scheduledeletion"></a> `scheduleDeletion` | (`ctx`, `userId`) => `Promise`\<[`AccountDeletion`](/docs/reference/api/use-account#accountdeletion)\> | Schedule an account's deletion, as `/delete-user` does after the person confirmed: the account works as before until `graceMs` passed, its address gets an email with the "keep my account" link, and the erasure runs at the end unless it is cancelled. Asking again keeps the date and sends a new link. It checks nothing: refuse the only owner of a workspace others belong to first ([Account.soleOwnerships](#soleownerships)). **Guarantee** - Runs: in the caller's transaction, and schedules the erasure for the end of the grace period - Delivery: the email is best effort (`account.deletion_email_unsent`); the deletion stands without it - Idempotency: safe to repeat; the date does not move |
-| <a id="canceldeletion"></a> `cancelDeletion` | (`ctx`, `userId`) => `Promise`\<`boolean`\> | Cancel an account's scheduled deletion from server code, with the confirmation email. Resolves with whether one was scheduled. |
-| <a id="soleownerships"></a> `soleOwnerships` | (`ctx`, `userId`) => `Promise`\<`string`[]\> | The workspaces the account is the only owner of while others belong to them: its deletion is refused (`forbidden`, reason `sole_owner`) while any is left. |
-| <a id="consented"></a> `consented` | (`ctx`, `input`) => `Promise`\<`boolean`\> | Whether the account agreed to the latest version of a kind: `true` only when it was granted at that version and not withdrawn since. Read it where a consent gates what your app does with someone's data. A kind `consents` doesn't declare is `invalid_input` (field `kind`), so a typo fails loudly instead of reading `false`. |
-| <a id="requireconsent"></a> `requireConsent` | (`ctx`, `input`) => `Promise`\<`void`\> | Refuse an account that has not accepted every required kind at its latest version (`forbidden`, reason `consent_required`, with the `kind` missing), or the kinds named. Call it first in a function that must not run before the terms are accepted. |
-| <a id="gate"></a> `gate` | `AccountGate` | What the auth domain reads at sign-up. |
-| <a id="keeppath"></a> `keepPath` | `string` | The page the "keep my account" link opens, as resolved from `paths` (`pages.keepAccount`). The auth domain reports it through `backend:authConfig`, so `doctor`'s `page-paths` compares the path the link really uses with nuxt.config. |
-
-***
-
-### Admin
-
-The admin console's server half: `backend.admin`, from the `admin` key of `defineBackend`.
-
-#### Extended by
-
-- [`AdminWithReports`](#adminwithreports)
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="api-1"></a> `api` | `AdminApi` | The public reads `backend/backend.ts` deploys. |
-| <a id="adminroles"></a> `adminRoles` | readonly `string`[] | The app-wide roles the reads let in. |
-| <a id="adminuserids"></a> `adminUserIds` | readonly `string`[] | The accounts the reads let in by id, whatever their role. |
-
-***
-
-### AdminWithReports
-
-The admin console with content duties on: its `api` holds the report functions too.
-
-#### Extends
-
-- [`Admin`](#admin)
-
-#### Properties
-
-| Property | Type | Description | Overrides | Inherited from |
-| ------ | ------ | ------ | ------ | ------ |
-| <a id="adminroles-1"></a> `adminRoles` | readonly `string`[] | The app-wide roles the reads let in. | - | [`Admin`](#admin).[`adminRoles`](#adminroles) |
-| <a id="adminuserids-1"></a> `adminUserIds` | readonly `string`[] | The accounts the reads let in by id, whatever their role. | - | [`Admin`](#admin).[`adminUserIds`](#adminuserids) |
-| <a id="api-2"></a> `api` | `AdminApi` & `ReportsApi` | The public reads `backend/backend.ts` deploys. | [`Admin`](#admin).[`api`](#api-1) | - |
-
-***
-
 ### FunctionUser
 
 The signed-in user, as read from identity claims.
@@ -117,19 +48,6 @@ A workspace the caller belongs to, as the `member` builder injects it as `ctx.wo
 
 ***
 
-### AuthorizationCtx
-
-Any Convex ctx that can read identity and run component queries.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="auth"></a> `auth` | `Auth` |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
-
-***
-
 ### FunctionWorkspace
 
 The workspace context the `member` builder injects as `ctx.workspace`.
@@ -151,10 +69,6 @@ What a function of the `user`, `member` or `admin` builder declares
 beside `args` and `handler`: the rest of its [Policy](#policy), the
 builder being its `access`, and the limit its writes spend.
 
-#### Extended by
-
-- [`MemberFunctionDeclaration`](#memberfunctiondeclaration)
-
 #### Properties
 
 | Property | Type | Description |
@@ -163,26 +77,6 @@ builder being its `access`, and the limit its writes spend.
 | <a id="sensitive"></a> `sensitive?` | `true` | A sensitive action: refused while an administrator impersonates the person (`forbidden`, reason `impersonating`), for a function where a person's money or access is at stake. Impersonation is no choice beyond this: every `admin` function and every `recentSignIn` one refuses a visit too, and everything else runs as the person. |
 | <a id="feature"></a> `feature?` | `string` | A feature the caller's plan must include, matched as `billing.requireFeature` matches it: anyone else is refused `feature_required`, its `plans` the plans on sale that include it. On the `user` and `member` builders; needs the `billing` key of `defineBackend`. |
 | <a id="limit"></a> `limit?` | `string` \| `false` | The rate limit the function's mutations and actions spend, keyed by the account: a name of `limits` (`DEFAULT_LIMITS` and yours), or `false` for none. A `user` or `member` write spends `write` unless it says otherwise; an `admin` write spends none. |
-
-***
-
-### MemberFunctionDeclaration
-
-What a function of the `member` builder declares: [FunctionDeclaration](#functiondeclaration), and the workspace roles that may call it.
-
-#### Extends
-
-- [`FunctionDeclaration`](#functiondeclaration)
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="recentsignin-1"></a> `recentSignIn?` | `number` \| `boolean` | A sensitive action: `true` takes a sign-in from the last ten minutes (`RECENT_SIGN_IN_TTL`), a number from the last that many milliseconds. An older one is refused as `reauthentication_required`, which `useReauthentication` answers by asking the person to sign in again; an administrator's visit never passes. The `admin` builder's mutations and actions take a recent sign-in unless they say `false`. A query cannot take one: it is not rerun as time passes, so its window would not hold, and defining one that says so throws. | [`FunctionDeclaration`](#functiondeclaration).[`recentSignIn`](#recentsignin) |
-| <a id="sensitive-1"></a> `sensitive?` | `true` | A sensitive action: refused while an administrator impersonates the person (`forbidden`, reason `impersonating`), for a function where a person's money or access is at stake. Impersonation is no choice beyond this: every `admin` function and every `recentSignIn` one refuses a visit too, and everything else runs as the person. | [`FunctionDeclaration`](#functiondeclaration).[`sensitive`](#sensitive) |
-| <a id="feature-1"></a> `feature?` | `string` | A feature the caller's plan must include, matched as `billing.requireFeature` matches it: anyone else is refused `feature_required`, its `plans` the plans on sale that include it. On the `user` and `member` builders; needs the `billing` key of `defineBackend`. | [`FunctionDeclaration`](#functiondeclaration).[`feature`](#feature) |
-| <a id="limit-1"></a> `limit?` | `string` \| `false` | The rate limit the function's mutations and actions spend, keyed by the account: a name of `limits` (`DEFAULT_LIMITS` and yours), or `false` for none. A `user` or `member` write spends `write` unless it says otherwise; an `admin` write spends none. | [`FunctionDeclaration`](#functiondeclaration).[`limit`](#limit) |
-| <a id="roles"></a> `roles?` | readonly `string`[] | The workspace roles that may call it, such as `['owner', 'admin']`; any member without it. Anyone else is refused `forbidden`, reason `workspace_role`. | - |
 
 ***
 
@@ -207,28 +101,9 @@ A check-in's status, and what keeps its monitor in step with the code.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="status"></a> `status?` | [`CheckInStatus`](#checkinstatus) | Default `ok`. `in_progress` when a long job starts, then `ok` or `error` when it ends. |
-| <a id="schedule"></a> `schedule?` | [`BackendCronSchedule`](#backendcronschedule) | The job's schedule, `every` an interval or on a `cron` expression. Given, the first check-in creates the monitor, and every later one keeps its schedule in step with the code. |
+| <a id="status"></a> `status?` | `CheckInStatus` | Default `ok`. `in_progress` when a long job starts, then `ok` or `error` when it ends. |
+| <a id="schedule"></a> `schedule?` | [`CronSchedule`](#cronschedule) | The job's schedule, `every` an interval or on a `cron` expression. Given, the first check-in creates the monitor, and every later one keeps its schedule in step with the code. |
 | <a id="durationms"></a> `durationMs?` | `number` | How long the run took, in milliseconds. |
-
-***
-
-### CallerRule
-
-How a session was opened, for the functions that refuse some kinds. An
-impersonated session may read but not spend or change billing. The rule
-a [Policy](#policy) is checked by.
-
-#### Extended by
-
-- [`BillingAccessRule`](/docs/reference/api/billing#billingaccessrule)
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="impersonation"></a> `impersonation?` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the caller: `'allowed'` unless refused. |
-| <a id="recentsignin-2"></a> `recentSignIn?` | `number` | How recent a sign-in it takes, in milliseconds since the person signed in to the session (`RECENT_SIGN_IN_TTL`, the package's ten minutes, for its own): the one unit of every window the package takes. An older one is refused as `reauthentication_required`, and so is a token that names no session or carries no `authTime`; an administrator's visit is refused as `forbidden` (reason `impersonating`): no sign-in of the person's own stands behind it. A mutation's or an action's rule only: a query is not rerun as time passes. |
 
 ***
 
@@ -255,66 +130,7 @@ The options of [defineRetention](#defineretention).
 | <a id="ttl"></a> `ttl` | `number` | How old a row may get, in milliseconds, on the index's time field. `0` deletes a row once that time has passed, for an `expiresAt` field. |
 | <a id="batch"></a> `batch?` | `number` | Rows per transaction. Lower it for large rows or a heavy `onDelete`. Defaults to 100. |
 | <a id="ondelete"></a> `onDelete?` | (`ctx`, `row`) => `void` \| `Promise`\<`void`\> | Runs before each row is deleted, in the same transaction. |
-| <a id="schedule-1"></a> `schedule?` | [`BackendCronSchedule`](#backendcronschedule) | When the rule runs: `every` an interval, or on a `cron` expression (five fields, UTC). `scheduleRetention(crons, rules)` in `backend/crons.ts` starts every rule that has one. Without it, start the rule from a cron of your own. |
-
-***
-
-### Storage
-
-The app's storage: `backend.storage`, from the `storage` key of `defineBackend`.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="store"></a> `store` | (`ctx`, `bytes`, `owner`) => `Promise`\<[`StoredFile`](/docs/reference/api/data#storedfile)\> | Check bytes a person uploaded, strip an image's metadata, and keep them with their owner record, in your mutation's transaction: a refusal stores nothing. Throws `invalid_input` on `file` (too large, a type `accept` does not list) and `quota_exceeded`. |
-| <a id="claim"></a> `claim` | (`ctx`, `storageId`, `owner`) => `Promise`\<\{ `size`: `number`; \}\> | Record an upload sent to an upload URL as the owner's: its stored size and the quotas now (`invalid_input` on `file`, `quota_exceeded`), the type check and the stripping next, in the background. `getFileUrl` reads `null` until they ran; a file of a type you do not accept is deleted then. |
-| <a id="release"></a> `release` | (`ctx`, `storageId`) => `Promise`\<`void`\> | Delete a file with its owner record and give its bytes back to the quota. `null`, `undefined` or an unknown id does nothing. It checks no owner: pass an id read from your own row. |
-| <a id="discard"></a> `discard` | (`ctx`, `storageId`) => `Promise`\<`boolean`\> | Delete an upload at once while nobody claimed it: one a person sent to an upload URL and then dropped, or one your check refused before the claim. Never a kept file, anyone's: a claimed or stored id is left as it is, and so is an id with no file. Call it from a mutation or an action, as often as you like: it answers whether bytes went, `false` the second time. Unclaimed uploads are swept after a day anyway; this frees them now. |
-| <a id="bytes"></a> `bytes` | (`ctx`, `storageId`) => `Promise`\<`Uint8Array`\<`ArrayBufferLike`\> \| `null`\> | A file's bytes in an action of yours, an upload not yet claimed included: what a check reads before the upload is kept (`ai.requireSafe` reads them so). `null` for an id no file has. It checks no owner: read only what your code decided the caller may send. |
-| <a id="acceptupload"></a> `acceptUpload` | \<`Kept`\>(`ctx`, `storageId`, `options`) => `Promise`\<`Kept`\> | Accept an upload sent to an upload URL, in an action of yours: your `check`, then the content check (`safety`, your `ai`), then your `keep`, the mutation that claims it. A refusal of the upload itself (`invalid_input` on `file` or `images`, the classifier's `content_blocked` among them, or `quota_exceeded`) discards it at once and throws, though a file kept already stays as it is; any other failure (a provider down, another workspace's row, a caption `keep` refused) keeps it, so the same id can be sent again. Returns what `keep` returned. **Example** `[backend/strips.ts] export const attachPhoto = workspace.action({ args: { id: v.id('strips'), photoId: v.string() }, handler: (ctx, { id, photoId }) => storage.acceptUpload(ctx, photoId, { check: () => ctx.runQuery(internal.strips.checkPhoto, { id, photoId, workspaceId: ctx.workspace.id }), safety: ai, about: { subject: id }, keep: () => ctx.runMutation(internal.strips.keepPhoto, { id, photoId, userId: ctx.user.id, workspaceId: ctx.workspace.id }), }), })` |
-| <a id="fileurl"></a> `fileUrl` | (`ctx`, `storageId`) => `Promise`\<`string` \| `null`\> | A file's URL once your query decided who may see it; `null` for a file that is gone or still checked. |
-| <a id="signedurl"></a> `signedUrl` | (`ctx`, `storageId`, `options?`) => `Promise`\<`string` \| `null`\> | An expiring URL on the deployment's routes: `ttl` ms, an hour by default, seven days at most; `null` for a file that is gone or still checked. Under a day, a live query that signs one runs again every half hour, so its page holds fresh URLs (with a `ttl` of an hour or more, never an expired one), and the URL changes only once a step of half its `ttl`: it works for `ttl` at least and half as long again at most, and a run in between answers the same URL, so the browser's cache holds. |
-| <a id="expire"></a> `expire` | (`ctx`, `storageId`, `at`) => `Promise`\<`boolean`\> | When a file goes: past `at` (epoch ms, or a `Date`), the component's maintenance deletes it within the hour, with its record, and gives its bytes back to the quota; `null` keeps it again. A time already past (the epoch included) is due at the next run. Returns whether the id names a kept file. It checks no owner: pass an id read from your own row. |
-| <a id="shareable"></a> `shareable` | \<`T`\>(`table`, `options`) => `void` | Mark a table's rows shareable by link: where the public page lives, who may share a row, and its preview card's image. |
-| <a id="resolvesharelink"></a> `resolveShareLink` | (`ctx`, `table`, `token`) => `Promise`\<[`ResolvedShareLink`](/docs/reference/api/data#resolvedsharelink) \| `null`\> | The row a token opens in a table, who shared it, and its preview card's URL; `null` for an unknown, rotated or revoked token. |
-| <a id="revokesharelink"></a> `revokeShareLink` | (`ctx`, `table`, `id`) => `Promise`\<`void`\> | Turn a row's link off, in the mutation that deletes the row. |
-| <a id="api-3"></a> `api` | `StorageApi` | The public functions `backend/backend.ts` deploys. |
-
-***
-
-### Notifications
-
-What the inbox needs of the app's events domain: the plan for an event of the app's own.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="plan"></a> `plan` | (`event`) => `NotificationPlan` \| `null` | What an event of your own becomes, by `notify`: the channels it may use and where it links. The events domain asks it as each event is recorded; `null` for an event `notify` does not name. |
-| <a id="deliver"></a> `deliver` | () => `Promise`\<`string` \| `undefined`\> | The handle the component schedules a notification's email and push through (`deliverNotification`); `undefined` without an `email` instance, when only the inbox delivers. The events domain passes it on. |
-| <a id="forget-1"></a> `forget` | (`ctx`, `notifications`) => `Promise`\<`ForgottenNotifications`\> | Delete the notifications of one kind of your own about one target, every recipient's, read or not, in your mutation's transaction: call it where you delete the thing they point at, so no inbox keeps a link to a page that is gone. `kind` is a type `notify` names, `target` the `targetId` the events were recorded with. The events stay on the audit trail. One call deletes up to 200: `done` is `false` while more are left, so call again, or from a scheduled function, until it is `true`. |
-| <a id="api-4"></a> `api` | `NotificationsApi` | The public reads and writes `backend/backend.ts` deploys. |
-
-***
-
-### Audit
-
-The shared event path for one app: `backend.events`, from the `events` key of `defineBackend`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="recordbackendevent"></a> `recordBackendEvent` | \<`T`\>(`ctx`, `event`) => `Promise`\<`RecordedEventResult`\> | Record one event on the audit trail, in the caller's transaction when the caller is a mutation: its row, one log line naming only its type and id, and `onEvent`, scheduled once it commits. Refuses an event the catalog does not allow (`invalid_input`, the field named). |
-| <a id="forgetsubject"></a> `forgetSubject` | (`ctx`, `userId`) => `Promise`\<`void`\> | The audit trail's part of an account's erasure: the account's own record is removed (its personal workspace's with it), and its id becomes a pseudonym in the rows that stay: a workspace's trail, what it did to someone else, and every row an administrator took part in, which no deletion removes. The auth layer runs it when an account is deleted. |
-| <a id="api-5"></a> `api` | `AuditApi` | The public reads `backend/backend.ts` deploys. |
+| <a id="schedule-1"></a> `schedule?` | [`CronSchedule`](#cronschedule) | When the rule runs: `every` an interval, or on a `cron` expression (five fields, UTC). `scheduleRetention(crons, rules)` in `backend/crons.ts` starts every rule that has one. Without it, start the rule from a cron of your own. |
 
 ***
 
@@ -328,27 +144,6 @@ declare module 'nuxt-backend/server' {
   interface Register { dataModel: DataModel }
 }
 ```
-
-***
-
-### BackendConfig
-
-What the generated `config.generated.ts` exports as `config`: the paths, the brand and the labels.
-
-#### Extended by
-
-- [`BackendOptions`](#backendoptions)
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from nuxt.config. |
-| <a id="brand"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; `address?`: `string`; \} | The brand every email carries. |
-| `brand.name?` | `string` | - |
-| `brand.logo?` | `string` | - |
-| `brand.address?` | `string` | - |
-| <a id="labels"></a> `labels?` | [`AppLabels`](/docs/reference/api/email#applabels) | The app's own labels, by locale. |
 
 ***
 
@@ -367,20 +162,6 @@ hook may return anything: what it returns is awaited and dropped.
 
 ***
 
-### BackendBuilders
-
-Query, mutation and action builders of the app's own: triggers, a custom ctx.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="query"></a> `query` | `QueryBuilder`\<`GenericDataModel`, `"public"`\> |
-| <a id="mutation"></a> `mutation` | `MutationBuilder`\<`GenericDataModel`, `"public"`\> |
-| <a id="action"></a> `action` | `ActionBuilder`\<`GenericDataModel`, `"public"`\> |
-
-***
-
 ### BackendOptions
 
 The options of [defineBackend](#definebackend): the generated config, the hooks, the
@@ -389,142 +170,34 @@ dependencies the package now hands over itself.
 
 #### Extends
 
-- [`BackendConfig`](#backendconfig)
+- `BackendConfig`
 
 #### Properties
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="paths-1"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from nuxt.config. | [`BackendConfig`](#backendconfig).[`paths`](#paths) |
-| <a id="brand-1"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; `address?`: `string`; \} | The brand every email carries. | [`BackendConfig`](#backendconfig).[`brand`](#brand) |
+| <a id="paths"></a> `paths?` | `Partial`\<`BackendPaths`\> | The app's paths, from nuxt.config. | `BackendConfig.paths` |
+| <a id="brand"></a> `brand?` | \{ `name?`: `string`; `logo?`: `string`; `address?`: `string`; \} | The brand every email carries. | `BackendConfig.brand` |
 | `brand.name?` | `string` | - | - |
 | `brand.logo?` | `string` | - | - |
 | `brand.address?` | `string` | - | - |
-| <a id="labels-1"></a> `labels?` | [`AppLabels`](/docs/reference/api/email#applabels) | The app's own labels, by locale. | [`BackendConfig`](#backendconfig).[`labels`](#labels) |
+| <a id="labels"></a> `labels?` | [`AppLabels`](/docs/reference/api/email#applabels) | The app's own labels, by locale. | `BackendConfig.labels` |
 | <a id="hooks"></a> `hooks?` | [`BackendHooks`](#backendhooks) | Every callback the package calls after something happened. | - |
 | <a id="limits"></a> `limits?` | [`LimitsOptions`](#limitsoptions) | Your limit definitions, merged over `DEFAULT_LIMITS`. Checked when `backend.ts` is evaluated: one that cannot work fails the push, naming the limit. | - |
-| <a id="auth-1"></a> `auth?` | [`AuthOptions`](/docs/reference/api/auth#authoptions) | Sign-in: methods, gates, workspaces. | - |
-| <a id="account-1"></a> `account?` | [`AccountOptions`](/docs/reference/api/auth#accountoptions) | Account data: export, erasure, consents. | - |
-| <a id="admin-1"></a> `admin?` | [`AdminOptions`](/docs/reference/api/auth#adminoptions) | The admin console. With `reports`, the content duties: the report functions exist once it is set. Its `adminRoles` and `adminUserIds` name the administrators of every domain: the console's tabs, the event trail, flags, the webhook log, AI's costs and job queue, and who passes the `admin` builder. | - |
+| <a id="auth"></a> `auth?` | [`AuthOptions`](/docs/reference/api/auth#authoptions) | Sign-in: methods, gates, workspaces. | - |
+| <a id="account"></a> `account?` | [`AccountOptions`](/docs/reference/api/auth#accountoptions) | Account data: export, erasure, consents. | - |
+| <a id="admin"></a> `admin?` | [`AdminOptions`](/docs/reference/api/auth#adminoptions) | The admin console. With `reports`, the content duties: the report functions exist once it is set. Its `adminRoles` and `adminUserIds` name the administrators of every domain: the console's tabs, the event trail, flags, the webhook log, AI's costs and job queue, and who passes the `admin` builder. | - |
 | <a id="email-1"></a> `email?` | [`EmailOptions`](/docs/reference/api/email#emailoptions) | Email: templates, topics, the theme. | - |
-| <a id="notifications-1"></a> `notifications?` | [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions) | Notifications: which events notify, and on which channels. | - |
+| <a id="notifications"></a> `notifications?` | [`NotificationsOptions`](/docs/reference/api/email#notificationsoptions) | Notifications: which events notify, and on which channels. | - |
 | <a id="events"></a> `events?` | [`AuditOptions`](/docs/reference/api/events#auditoptions) | The event trail. | - |
 | <a id="access"></a> `access?` | [`AccessOptions`](/docs/reference/api/access#accessoptions) | Launch phases, invites, the waitlist. Without it the app is open: the one phase `public`. | - |
-| <a id="flags"></a> `flags?` | [`FlagDefinitions`](/docs/reference/api/flags#flagdefinitions) | The app's flags, by key. Checked when `backend.ts` is evaluated: a key or a definition that cannot work fails the push, naming the flag. | - |
-| <a id="storage-1"></a> `storage?` | [`StorageOptions`](/docs/reference/api/data#storageoptions) | Files: accepted types, sizes, quotas. | - |
-| <a id="billing"></a> `billing?` | `Omit`\<[`SetupBillingConfig`](/docs/reference/api/billing#setupbillingconfig), \| `"email"` \| `"audit"` \| `"paths"` \| `"rateLimiter"` \| `"adminRoles"` \| `"adminUserIds"` \| `"hooks"`\> | Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. | - |
+| <a id="flags"></a> `flags?` | `FlagDefinitions` | The app's flags, by key. Checked when `backend.ts` is evaluated: a key or a definition that cannot work fails the push, naming the flag. | - |
+| <a id="storage"></a> `storage?` | [`StorageOptions`](/docs/reference/api/data#storageoptions) | Files: accepted types, sizes, quotas. | - |
+| <a id="billing"></a> `billing?` | [`BillingOptions`](/docs/reference/api/billing#billingoptions) | Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. | - |
 | <a id="ai"></a> `ai?` | [`AiOptions`](/docs/reference/api/ai#aioptions) | AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. | - |
-| <a id="referrals"></a> `referrals?` | `Omit`\<[`SetupReferralsOptions`](/docs/reference/api/billing#setupreferralsoptions), `"billing"`\> | Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. | - |
-| <a id="builders"></a> `builders?` | [`BackendBuilders`](#backendbuilders) | Only query, mutation and action builders of your own. | - |
-| <a id="routes"></a> `routes?` | [`BackendRoutes`](#backendroutes) | Where the provider webhooks and the AI stream mount, when not at their defaults (`/billing/events`, `/email/events`, `/ai/stream`). Point the provider dashboards at the paths you set. | - |
-
-***
-
-### BackendRoutes
-
-The paths of the routes an app may move: each a path on the deployment's `.convex.site` origin.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="billing-1"></a> `billing?` | `string` | The billing provider's webhook. Default `/billing/events`. |
-| <a id="email-2"></a> `email?` | `string` | The email provider's webhook. Default `/email/events`. |
-| <a id="ai-1"></a> `ai?` | `string` | The AI stream. Default `/ai/stream`. |
-
-***
-
-### BackendFunctions
-
-The app's own function builders, each named for who may call what it builds.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="user"></a> `user` | \{ `query`: [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | A signed-in person: `ctx.user`. |
-| `user.query` | [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `user.mutation` | [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `user.action` | [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| <a id="member"></a> `member` | \{ `query`: [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; `mutation`: [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; `action`: [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\>; \} | A member of the active workspace: `ctx.user` and `ctx.workspace`. |
-| `member.query` | [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
-| `member.mutation` | [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
-| `member.action` | [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"` \| `"workspace"`\> & \{ `user`: [`FunctionUser`](#functionuser); `workspace`: [`FunctionWorkspace`](#functionworkspace); \}, `"public"`, [`MemberFunctionDeclaration`](#memberfunctiondeclaration)\> | - |
-| <a id="admin-2"></a> `admin` | \{ `query`: [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `mutation`: [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; `action`: [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\>; \} | A person with the `admin` role. |
-| `admin.query` | [`FunctionBuilder`](#functionbuilder)\<`"query"`, `Omit`\<`GenericQueryCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `admin.mutation` | [`FunctionBuilder`](#functionbuilder)\<`"mutation"`, `Omit`\<`GenericMutationCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-| `admin.action` | [`FunctionBuilder`](#functionbuilder)\<`"action"`, `Omit`\<`GenericActionCtx`\<`GenericDataModel`\>, `"user"`\> & \{ `user`: [`FunctionUser`](#functionuser); \}, `"public"`, [`FunctionDeclaration`](#functiondeclaration)\> | - |
-
-***
-
-### BackendEmail
-
-The email domain, with the sequences it sends.
-
-#### Extends
-
-- [`Email`](/docs/reference/api/email#email-5)
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="api-6"></a> `api` | \{ `getEmailStatus`: `RegisteredQuery`\<`"public"`\>; `getSandboxInbox`: `RegisteredAction`\<`"public"`\>; `previewEmails`: `RegisteredQuery`\<`"internal"`\>; `sendEmailPreview`: `RegisteredMutation`\<`"internal"`\>; `syncEmail`: `RegisteredAction`\<`"internal"`\>; `submitContactMessage`: `RegisteredAction`\<`"public"`\>; `getInboxConsole`: `RegisteredQuery`\<`"public"`\>; `replyToInbox`: `RegisteredAction`\<`"public"`\>; `syncInbound`: `RegisteredAction`\<`"internal"`\>; \} & [`EmailPreferencesApi`](/docs/reference/api/email#emailpreferencesapi) & [`AnnouncementsApi`](/docs/reference/api/email#announcementsapi) & [`SuppressionsApi`](/docs/reference/api/email#suppressionsapi) | Ready-made, client-callable functions, which `backend/backend.ts` deploys: `getEmailStatus` (the reactive query behind `useEmailStatus`) and `getSandboxInbox` (behind `useSandboxInbox`). | [`Email`](/docs/reference/api/email#email-5).[`api`](/docs/reference/api/email#api) |
-| <a id="locales"></a> `locales` | readonly `string`[] | The languages the emails are written in: the default locale first, then each one `messages` has, and English. | [`Email`](/docs/reference/api/email#email-5).[`locales`](/docs/reference/api/email#locales) |
-| <a id="brand-2"></a> `brand` | () => [`EmailBrand`](/docs/reference/api/email#emailbrand-1) | The app the emails are sent for, as the deployment names it now: `brand.name`, else the display name of `EMAIL_FROM`, else the host of `SITE_URL`; and the logo. The auth domain names the app after it where Better Auth shows a name (a passkey prompt). | [`Email`](/docs/reference/api/email#email-5).[`brand`](/docs/reference/api/email#brand) |
-| <a id="send"></a> `send` | (`ctx`, `options`) => `Promise`\<`string` \| `null`\> | Send an email (call from your own gated action or mutation). Without a `topic` it is transactional and always goes. With one, it goes only to a person in the topic, under the sending rules, from the marketing sender, with the one-click unsubscribe and the postal address; else it resolves `null` and logs why (`email.skipped_unsubscribed`, `email.skipped_capped`, `email.skipped_sunset`). | [`Email`](/docs/reference/api/email#email-5).[`send`](/docs/reference/api/email#send) |
-| <a id="topics"></a> `topics` | [`EmailTopics`](/docs/reference/api/email#emailtopics-1) | The topics the email domain declares. | [`Email`](/docs/reference/api/email#email-5).[`topics`](/docs/reference/api/email#topics-2) |
-| <a id="automations"></a> `automations` | [`EmailAutomations`](/docs/reference/api/email#emailautomations-1) | Events your code sends the email provider's automations: `track(ctx, { event, userId, data })`. | [`Email`](/docs/reference/api/email#email-5).[`automations`](/docs/reference/api/email#automations) |
-| <a id="replyaddress"></a> `replyAddress` | (`ctx`, `options`) => `Promise`\<`string`\> | An address on the receiving domain (`defineBackend({ email: { inbound: { domain } } })`) that carries a person and a thread, for an email's `replyTo`. The same pair always gets the same address. A reply to it reaches `inbound.onReply`, once the sender passes DMARC and is that person's own address. | [`Email`](/docs/reference/api/email#email-5).[`replyAddress`](/docs/reference/api/email#replyaddress) |
-| <a id="render"></a> `render` | \<`Name`\>(`name`, `data`, `options?`) => `Promise`\<[`EmailMessage`](/docs/reference/api/email#emailmessage)\> | Render one of the package's emails, your override or the packaged default, without sending it: what a preview page or a test shows, in `locale` (the default locale without one). Resolves once an async override has rendered. | [`Email`](/docs/reference/api/email#email-5).[`render`](/docs/reference/api/email#render) |
-| <a id="previews"></a> `previews` | (`options?`) => `Promise`\<[`EmailPreview`](/docs/reference/api/email#emailpreview)[]\> | Every email the package sends, rendered with sample data in `locale`: one entry per template, and per purpose of the `otp` template, as the DevTools Email tab and the playground show them. Experimental, with the DevTools tab (STABILITY.md): the samples and what a preview carries may still change. | [`Email`](/docs/reference/api/email#email-5).[`previews`](/docs/reference/api/email#previews) |
-| <a id="compose"></a> `compose` | \<`Message`\>(`build`, `options?`) => `Promise`\<`Message`\> | Build an email of your own in the layout the package's emails use: the brand's header, a card, the footer, light and dark, in the `theme`. `build` gets the render context of `locale` (its `t` reads `messages`), and returns the message with its body as `blocks` (a kicker, a heading, paragraphs, a code, a button, a note: themed, escaped, with the text version written for you) or as an HTML fragment in `html` (build it with the `html` tag, which escapes what it interpolates; `text` then gets the footer's words). Send the result with `send`. A `build` that returns `null` (nothing to send) resolves with `null`. **Example** `const message = await email.compose(({ t, brand }) => ({ to: user.email, subject: t('digest.subject'), blocks: [ { heading: t('digest.subject') }, { paragraph: t('digest.intro', { name: user.name }) }, { button: { label: t('digest.open'), url: `${brand.url}/digest` } }, ], }), { locale: user.locale }) await email.send(ctx, message)` | [`Email`](/docs/reference/api/email#email-5).[`compose`](/docs/reference/api/email#compose) |
-| <a id="sendtemplate"></a> `sendTemplate` | \<`Name`\>(`ctx`, `name`, `data`, `options?`) => `Promise`\<`string` \| `null`\> | Render one of the package's emails and send it, in its recipient's language: `locale` when given, else the language of the account the address belongs to (`user.locale`), else `fallbackLocale`, else the language of the account `senderId` names (an inviter, a gift's purchaser), else the default locale. A secret email (`otp`) leaves no record: it resolves with `null` and has no status, and its body is gone once the provider answers. An override that puts the code in the subject puts it where the provider's own logs keep it. | [`Email`](/docs/reference/api/email#email-5).[`sendTemplate`](/docs/reference/api/email#sendtemplate) |
-| <a id="status-1"></a> `status` | (`ctx`, `emailId`) => `Promise`\<[`EmailStatus`](/docs/reference/api/email#emailstatus) \| `null`\> | Read an email's delivery status. | [`Email`](/docs/reference/api/email#email-5).[`status`](/docs/reference/api/email#status-3) |
-| <a id="cancel"></a> `cancel` | (`ctx`, `emailId`) => `Promise`\<`void`\> | Cancel a not-yet-sent email. | [`Email`](/docs/reference/api/email#email-5).[`cancel`](/docs/reference/api/email#cancel) |
-| <a id="cleanup"></a> `cleanup` | (`ctx`, `options?`) => `Promise`\<`void`\> | Prune finalized email records (delivered, bounced, cancelled, failed …) older than `olderThanMs` — default 7 days. Schedules the provider's batched cleanup and returns at once. The component's maintenance already runs it every hour with the default, so call it only to keep records for less time. | [`Email`](/docs/reference/api/email#email-5).[`cleanup`](/docs/reference/api/email#cleanup) |
-| <a id="cleanupabandoned"></a> `cleanupAbandoned` | (`ctx`, `options?`) => `Promise`\<`void`\> | Prune abandoned email records — created more than `olderThanMs` ago (default 30 days) and never finalized, e.g. because a delivery webhook never arrived. Scheduled like `cleanup`. | [`Email`](/docs/reference/api/email#email-5).[`cleanupAbandoned`](/docs/reference/api/email#cleanupabandoned) |
-| <a id="webhookhandler"></a> `webhookHandler` | (`ctx`, `request`) => `Promise`\<`Response`\> | Handle an email-provider event webhook from your app's `/email/events` HTTP route (inside an `httpAction`); returns the Response to send back. | [`Email`](/docs/reference/api/email#email-5).[`webhookHandler`](/docs/reference/api/email#webhookhandler) |
-| <a id="segments"></a> `segments` | \{ `create`: (`payload`) => `Promise`\<`unknown`\>; `list`: () => `Promise`\<`unknown`\>; `remove`: (`id`) => `Promise`\<`unknown`\>; `addContact`: (`payload`) => `Promise`\<`unknown`\>; `removeContact`: (`payload`) => `Promise`\<`unknown`\>; \} | Marketing segments — the groups a broadcast is sent to. A contact is one record however many segments it sits in: put it in one at creation (`contacts.add({ email, segments: [{ id }] })`) or later with `addContact`. | [`Email`](/docs/reference/api/email#email-5).[`segments`](/docs/reference/api/email#segments) |
-| `segments.create` | (`payload`) => `Promise`\<`unknown`\> | - | - |
-| `segments.list` | () => `Promise`\<`unknown`\> | - | - |
-| `segments.remove` | (`id`) => `Promise`\<`unknown`\> | - | - |
-| `segments.addContact` | (`payload`) => `Promise`\<`unknown`\> | Put an existing contact (`contactId` or `email`) in a segment. | - |
-| `segments.removeContact` | (`payload`) => `Promise`\<`unknown`\> | Take a contact out of a segment; the contact itself stays. | - |
-| <a id="contacts"></a> `contacts` | \{ `add`: (`payload`) => `Promise`\<`unknown`\>; `list`: (`payload`) => `Promise`\<`unknown`\>; `update`: (`payload`) => `Promise`\<`unknown`\>; `remove`: (`payload`) => `Promise`\<`unknown`\>; \} | Marketing contacts: add (subscribe) / list / update / remove (unsubscribe). | [`Email`](/docs/reference/api/email#email-5).[`contacts`](/docs/reference/api/email#contacts) |
-| `contacts.add` | (`payload`) => `Promise`\<`unknown`\> | - | - |
-| `contacts.list` | (`payload`) => `Promise`\<`unknown`\> | - | - |
-| `contacts.update` | (`payload`) => `Promise`\<`unknown`\> | - | - |
-| `contacts.remove` | (`payload`) => `Promise`\<`unknown`\> | - | - |
-| <a id="broadcasts"></a> `broadcasts` | \{ `create`: (`payload`) => `Promise`\<`unknown`\>; `send`: (`id`, `payload?`) => `Promise`\<`unknown`\>; \} | Marketing broadcasts: create / send (optionally scheduled). A broadcast with no `from` goes from `EMAIL_MARKETING_FROM`, else `EMAIL_FROM`, else the provider's onboarding sender: marketing mail keeps to the subdomain apart from the transactional one when the deployment names it. | [`Email`](/docs/reference/api/email#email-5).[`broadcasts`](/docs/reference/api/email#broadcasts) |
-| `broadcasts.create` | (`payload`) => `Promise`\<`unknown`\> | - | - |
-| `broadcasts.send` | (`id`, `payload?`) => `Promise`\<`unknown`\> | - | - |
-| <a id="forgetcontact"></a> `forgetContact` | (`email`) => `Promise`\<`void`\> | The email part of an account's erasure, which the account domain runs: the address's contact at the provider is removed, with the segments and topics it was in. Nothing to remove without `EMAIL_API_KEY`, and a contact already gone is fine, so it is safe to run again; any other refusal throws `unavailable` (reason `provider_refused`). | [`Email`](/docs/reference/api/email#email-5).[`forgetContact`](/docs/reference/api/email#forgetcontact) |
-| <a id="definesequence"></a> `defineSequence` | \<`Args`\>(`options`) => `RegisteredMutation`\<`"internal"`\> | A durable email drip: an internal workflow of this app. Export what it returns from `backend.ts`. | - |
-
-***
-
-### BackendAccess
-
-The access domain, with its waitlist.
-
-#### Extends
-
-- [`Access`](/docs/reference/api/access#access)
-
-#### Properties
-
-| Property | Type | Description | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="phases"></a> `phases` | readonly [`AccessPhase`](/docs/reference/api/use-access#accessphase)[] | The phases the app goes through, in order. | [`Access`](/docs/reference/api/access#access).[`phases`](/docs/reference/api/access#phases) |
-| <a id="phase"></a> `phase` | (`ctx`) => `Promise`\<[`AccessPhase`](/docs/reference/api/use-access#accessphase)\> | The phase the app is in now, read from the `backend` component. | [`Access`](/docs/reference/api/access#access).[`phase`](/docs/reference/api/access#phase) |
-| <a id="invites"></a> `invites` | \{ `create`: (`ctx`, `input`) => `Promise`\<`string`\>; \} | - | [`Access`](/docs/reference/api/access#access).[`invites`](/docs/reference/api/access#invites) |
-| `invites.create` | (`ctx`, `input`) => `Promise`\<`string`\> | Make an invite code from server code and answer it, once: the database keeps only a hash. `kind: 'link'` makes an access link's token instead, for `/invite#<token>`. Recorded as `access.invite_created`. | - |
-| <a id="admit"></a> `admit` | (`ctx`, `input`) => `Promise`\<[`AdmitResult`](/docs/reference/api/use-access#admitresult)\> | Invite addresses from server code, with no email: each signs up while the app is closed, for 30 days. Existing accounts, malformed addresses and reserved domains are skipped. Recorded as `access.admitted`. | [`Access`](/docs/reference/api/access#access).[`admit`](/docs/reference/api/access#admit) |
-| <a id="membertickets"></a> `memberTickets` | (`options?`) => [`MemberTickets`](/docs/reference/api/access#membertickets) | Member tickets: while the app is closed, every member can hold one access link that admits `uses` new addresses for `lifetime`, minted the first time they ask and read back after, to share with friends. A sign-up through one is the `member-ticket` ticket, labelled `member:<userId>`, and is checked against its member then: a banned member's link, or one while the program is off, admits nobody. Declare it once, in `backend/backend.ts`, and export the two functions of its `api` there for `useMemberTicket`. Recorded as `access.invite_created` (label `member`) on each mint. With `referrals`, each friend a ticket admits is claimed as its member's referral when their account is made. **Example** `[backend/backend.ts] export const { getMemberTicket, issueMemberTicket } = backend.access.memberTickets({ uses: 3, lifetime: 60 * DAY }).api` | [`Access`](/docs/reference/api/access#access).[`memberTickets`](/docs/reference/api/access#membertickets-1) |
-| <a id="api-7"></a> `api` | [`AccessApi`](/docs/reference/api/access#accessapi) | The public functions `backend/backend.ts` deploys. | [`Access`](/docs/reference/api/access#access).[`api`](/docs/reference/api/access#api-1) |
-| <a id="gate-1"></a> `gate` | `AccessGate` | What the auth domain asks while a new address signs up. | [`Access`](/docs/reference/api/access#access).[`gate`](/docs/reference/api/access#gate) |
-| <a id="waitlist"></a> `waitlist` | [`Waitlist`](/docs/reference/api/access#waitlist) | The waitlist of the `early-access` phase. | - |
+| <a id="referrals"></a> `referrals?` | [`ReferralsOptions`](/docs/reference/api/billing#referralsoptions) | Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. | - |
+| <a id="builders"></a> `builders?` | `BackendBuilders` | Only query, mutation and action builders of your own. | - |
+| <a id="routes"></a> `routes?` | `BackendRoutes` | Where the provider webhooks and the AI stream mount, when not at their defaults (`/billing/events`, `/email/events`, `/ai/stream`). Point the provider dashboards at the paths you set. | - |
 
 ***
 
@@ -539,40 +212,24 @@ built, and every member of it reads as a function that throws
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="functions"></a> `functions` | [`BackendFunctions`](#backendfunctions) | The app's own function builders: `user`, `member`, `admin`. |
+| <a id="functions"></a> `functions` | `BackendFunctions` | The app's own function builders: `user`, `member`, `admin`. |
 | <a id="limits-1"></a> `limits` | `RateLimiter`\<\{ `emailOtp`: \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `5`; \}; `emailOtpGlobal`: \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \}; `emailOtpAttempt`: \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \}; `emailChange`: \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `5`; \}; `billingSync`: \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \}; `ai`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \}; `aiBudget`: \{ `kind`: `"fixed window"`; `rate`: `10000`; `period`: `number`; \}; `aiGlobal`: \{ `kind`: `"fixed window"`; `rate`: `300`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \}; `admin`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \}; `invitation`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \}; `invitationGlobal`: \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \}; `workspaceCreate`: \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \}; `accountDelete`: \{ `kind`: `"token bucket"`; `rate`: `3`; `period`: `number`; `capacity`: `3`; \}; `passkeySignIn`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `30`; \}; `passkeySignInGlobal`: \{ `kind`: `"fixed window"`; `rate`: `3000`; `period`: `number`; `applyUpdates`: `"asynchronously"`; \}; `signUpOtpGlobal`: \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \}; `inviteCheck`: \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \}; `inviteCheckGlobal`: \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \}; `waitlistJoin`: \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `3`; \}; `waitlistJoinGlobal`: \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \}; `contact`: \{ `kind`: `"token bucket"`; `rate`: `5`; `period`: `number`; `capacity`: `3`; \}; `contactGlobal`: \{ `kind`: `"fixed window"`; `rate`: `500`; `period`: `number`; \}; `inboundMail`: \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \}; `inboundMailGlobal`: \{ `kind`: `"fixed window"`; `rate`: `3000`; `period`: `number`; \}; `report`: \{ `kind`: `"fixed window"`; `rate`: `10`; `period`: `number`; \}; `reportGlobal`: \{ `kind`: `"fixed window"`; `rate`: `500`; `period`: `number`; \}; `write`: \{ `kind`: `"token bucket"`; `rate`: `120`; `period`: `number`; `capacity`: `60`; \}; `upload`: \{ `kind`: `"token bucket"`; `rate`: `100`; `period`: `number`; `capacity`: `20`; \}; \} & [`LimitsOptions`](#limitsoptions)\> | The one rate limiter: the defaults and your `limits`. |
 | <a id="workflows"></a> `workflows` | `WorkflowManager` | The workflow manager durable work runs on. |
-| <a id="auth-2"></a> `auth` | [`BackendAuth`](#backendauth) | - |
-| <a id="account-2"></a> `account` | [`Account`](#account) | - |
-| <a id="admin-3"></a> `admin` | [`Admin`](#admin) | - |
-| <a id="email-3"></a> `email` | [`BackendEmail`](#backendemail) | - |
-| <a id="notifications-2"></a> `notifications` | [`Notifications`](#notifications) | - |
-| <a id="events-1"></a> `events` | [`Audit`](#audit) | - |
-| <a id="access-1"></a> `access` | [`BackendAccess`](#backendaccess) | - |
-| <a id="flags-1"></a> `flags` | [`Flags`](/docs/reference/api/flags#flags)\<[`FlagDefinitions`](/docs/reference/api/flags#flagdefinitions)\> | - |
-| <a id="storage-2"></a> `storage` | [`Storage`](#storage)\<`GenericDataModel`\> | - |
+| <a id="auth-1"></a> `auth` | `BackendAuth` | - |
+| <a id="account-1"></a> `account` | `Account` | - |
+| <a id="admin-1"></a> `admin` | `Admin` | - |
+| <a id="email-2"></a> `email` | `BackendEmail` | - |
+| <a id="notifications-1"></a> `notifications` | `Notifications` | - |
+| <a id="events-1"></a> `events` | `Audit` | - |
+| <a id="access-1"></a> `access` | `BackendAccess` | - |
+| <a id="flags-1"></a> `flags` | `Flags`\<`FlagDefinitions`\> | - |
+| <a id="storage-1"></a> `storage` | `Storage`\<`GenericDataModel`\> | - |
 | <a id="webhooks"></a> `webhooks` | `Webhooks` | - |
-| <a id="billing-2"></a> `billing` | `BillingDomain` | - |
-| <a id="ai-2"></a> `ai` | [`Ai`](/docs/reference/api/ai#ai) | - |
+| <a id="billing-1"></a> `billing` | `BillingDomain` | - |
+| <a id="ai-1"></a> `ai` | `Ai` | - |
 | <a id="referrals-1"></a> `referrals` | [`Referrals`](/docs/reference/api/billing#referrals-1) | - |
 
 ## Type Aliases
-
-### RateLimitConfig
-
-```ts
-type RateLimitConfig = 
-  | TokenBucketConfig & ShardedConfig
-  | TokenBucketConfig & AsyncConfig
-  | FixedWindowConfig & ShardedConfig
-  | FixedWindowConfig & AsyncConfig;
-```
-
-One of the supported rate limits.
-See [tokenBucketValidator](https://github.com/convex/rate-limiter#define-your-rate-limits) and [fixedWindowValidator](https://github.com/convex/rate-limiter#define-your-rate-limits) for more
-information.
-
-***
 
 ### BackendErrorCode
 
@@ -614,104 +271,10 @@ and an auth route or an older deployment may send fewer.
 
 ***
 
-### BackendErrorPayload
+### CronSchedule
 
 ```ts
-type BackendErrorPayload<C> = {
-  code: C;
-} & BackendErrorData<C> & {
-[key: string]: Value | undefined;
-};
-```
-
-What a `backendError()` carries to the client: the code and its fields, flat.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-c-1"></a> `C` *extends* [`BackendErrorCode`](#backenderrorcode) | [`BackendErrorCode`](#backenderrorcode) |
-
-#### Type Declaration
-
-| Name | Type |
-| ------ | ------ |
-| `code` | `C` |
-
-***
-
-### BackendErrorArgs
-
-```ts
-type BackendErrorArgs<C> = Record<string, never> extends BackendErrorData<C> ? [data?: BackendErrorData<C>, detail?: string] : [data: BackendErrorData<C>, detail?: string];
-```
-
-What `backendError` takes after the code: the code's data, optional for a
-code whose fields are all optional, then the English detail for the log.
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-c-2"></a> `C` *extends* [`BackendErrorCode`](#backenderrorcode) |
-
-***
-
-### FunctionBuilder
-
-```ts
-type FunctionBuilder<FuncType, Ctx, Visibility, Declared> = <ArgsValidator, ReturnsValidator, ReturnValue, OneOrZeroArgs>(definition) => Registration<FuncType, Visibility, ArgsArrayToObject<OneOrZeroArgs>, ReturnValue>;
-```
-
-A builder of `backend.functions`: `{ args, returns, handler }` and the
-declaration, `returns` required, as on the packaged builders. A function
-says what it answers, so a client reads its type from the validator, and
-Convex checks every answer against it.
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-functype"></a> `FuncType` *extends* `"query"` \| `"mutation"` \| `"action"` |
-| <a id="type-parameter-ctx"></a> `Ctx` |
-| <a id="type-parameter-visibility"></a> `Visibility` *extends* `FunctionVisibility` |
-| <a id="type-parameter-declared"></a> `Declared` |
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-__typeargsvalidator"></a> `ArgsValidator` *extends* `PropertyValidators` \| `void` \| `GenericValidator` | - |
-| <a id="type-parameter-__typereturnsvalidator"></a> `ReturnsValidator` *extends* `PropertyValidators` \| `GenericValidator` | - |
-| <a id="type-parameter-__typereturnvalue"></a> `ReturnValue` *extends* `ReturnValueForOptionalValidator`\<`ReturnsValidator`\> | `ReturnValueForOptionalValidator`\<`ReturnsValidator`\> |
-| <a id="type-parameter-__typeoneorzeroargs"></a> `OneOrZeroArgs` *extends* `ArgsArrayForOptionalValidator`\<`ArgsValidator`\> | `DefaultArgsForOptionalValidator`\<`ArgsValidator`\> |
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `definition` | \{ `args?`: `ArgsValidator`; `returns`: `ReturnsValidator`; `handler`: (`ctx`, ...`args`) => `ReturnValue`; \} & `Declared` |
-
-#### Returns
-
-`Registration`\<`FuncType`, `Visibility`, `ArgsArrayToObject`\<`OneOrZeroArgs`\>, `ReturnValue`\>
-
-***
-
-### CronInterval
-
-```ts
-type CronInterval = Parameters<Crons["interval"]>[1];
-```
-
-How often an interval check-in runs: exactly one of `seconds`, `minutes` or `hours`.
-
-***
-
-### BackendCronSchedule
-
-```ts
-type BackendCronSchedule = 
+type CronSchedule = 
   | {
   every: CronInterval;
   cron?: never;
@@ -722,18 +285,9 @@ type BackendCronSchedule =
 };
 ```
 
-When a monitored job runs, as its monitor expects it: `every` an
-interval, or on a `cron` expression (five fields, UTC).
-
-***
-
-### CheckInStatus
-
-```ts
-type CheckInStatus = "ok" | "error" | "in_progress";
-```
-
-What a check-in says: `in_progress` when a job starts, `ok` or `error` when it ends.
+When a job runs: `every` an interval (`{ hours: 24 }`), or on a `cron`
+expression (five fields, UTC). What a retention rule is scheduled by, and
+what a monitored job's monitor expects.
 
 ***
 
@@ -781,51 +335,17 @@ package's functions and an app's own, discriminated on `access`.
 
 ***
 
-### RetentionSchedule
-
-```ts
-type RetentionSchedule = BackendCronSchedule;
-```
-
-When a rule runs, for [scheduleRetention](#scheduleretention): `every` an interval (`{ hours: 24 }`), or on a `cron` expression (five fields, UTC).
-
-***
-
 ### OnBackendEvent
 
 ```ts
 type OnBackendEvent = FunctionReference<"action", "internal", {
-  event: RecordedBackendEvent;
+  event: BackendEvent;
 }>;
 ```
 
 Your internal action that hears of every event once it is recorded: an
 `internalAction` taking `{ event: vBackendEvent }`, passed by its
 reference (`internal.growth.onEvent`, from a `backend/growth.ts` of yours).
-
-***
-
-### RegisteredDataModel
-
-```ts
-type RegisteredDataModel = Register extends {
-  dataModel: infer DM;
-} ? DM : GenericDataModel;
-```
-
-The app's data model, or the generic one before `Register` names it.
-
-***
-
-### BackendHookCtx
-
-```ts
-type BackendHookCtx = 
-  | GenericMutationCtx<RegisteredDataModel>
-| GenericActionCtx<RegisteredDataModel>;
-```
-
-The ctx a hook runs with: the mutation or the action the event happened in.
 
 ***
 
@@ -836,27 +356,6 @@ type LimitsOptions = Record<string, RateLimitConfig>;
 ```
 
 Limit definitions, in the rate limiter's own shape.
-
-***
-
-### BackendAuth
-
-```ts
-type BackendAuth = Pick<ReturnType<typeof setupAuth>, "authComponent" | "createAuth">;
-```
-
-The auth instance and the factory of its Better Auth server, for an HTTP action of your own.
-
-***
-
-### PackagedApi
-
-```ts
-type PackagedApi = Omit<ReturnType<typeof setupAuth>, "authComponent" | "createAuth"> & Pick<ReturnType<typeof createFunctions>, "setUserRole"> & Account["api"] & Admin["api"] & ReportsApi & Webhooks["api"] & Email["api"] & Notifications["api"] & Audit["api"] & Access["api"] & Waitlist["api"] & Flags<FlagDefinitions>["api"] & Storage<GenericDataModel>["api"] & BillingDomain["api"] & Ai["api"] & Referrals["api"];
-```
-
-The packaged functions by name: what `nuxt-backend/api` exports, and what
-types `api.backend.*` and `internal.backend.*` in an app.
 
 ## Variables
 
@@ -1579,18 +1078,18 @@ reaches the person in production.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-c-3"></a> `C` *extends* \| `"unauthenticated"` \| `"forbidden"` \| `"reauthentication_required"` \| `"no_workspace"` \| `"rate_limited"` \| `"insufficient_credits"` \| `"feature_required"` \| `"quota_exceeded"` \| `"invalid_input"` \| `"not_ready"` \| `"unavailable"` |
+| <a id="type-parameter-c-1"></a> `C` *extends* \| `"unauthenticated"` \| `"forbidden"` \| `"reauthentication_required"` \| `"no_workspace"` \| `"rate_limited"` \| `"insufficient_credits"` \| `"feature_required"` \| `"quota_exceeded"` \| `"invalid_input"` \| `"not_ready"` \| `"unavailable"` |
 
 #### Parameters
 
 | Parameter | Type |
 | ------ | ------ |
 | `code` | `C` |
-| ...`args` | [`BackendErrorArgs`](#backenderrorargs)\<`C`\> |
+| ...`args` | `BackendErrorArgs`\<`C`\> |
 
 #### Returns
 
-`ConvexError`\<[`BackendErrorPayload`](#backenderrorpayload)\<`C`\>\>
+`ConvexError`\<`BackendErrorPayload`\<`C`\>\>
 
 #### Example
 
@@ -1850,10 +1349,10 @@ export const pruneCheckIn = internalAction({
 
 ***
 
-### reportingErrors()
+### withReporting()
 
 ```ts
-function reportingErrors<Ctx, Args, Result>(handler, options?): (ctx, ...args) => Promise<Result>;
+function withReporting<Ctx, Args, Result>(handler, options?): (ctx, ...args) => Promise<Result>;
 ```
 
 An action handler that reports what it throws ([reportError](#reporterror)), then
@@ -1863,7 +1362,7 @@ rethrows it: the caller still sees the failure.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-ctx-1"></a> `Ctx` |
+| <a id="type-parameter-ctx"></a> `Ctx` |
 | <a id="type-parameter-args"></a> `Args` *extends* `unknown`[] |
 | <a id="type-parameter-result"></a> `Result` |
 
@@ -1881,20 +1380,20 @@ rethrows it: the caller still sees the failure.
 #### Example
 
 ```ts [backend/imports.ts]
-import { reportingErrors } from 'nuxt-backend/server'
+import { withReporting } from 'nuxt-backend/server'
 
 export const run = internalAction({
   args: { url: v.string() },
-  handler: reportingErrors(async (ctx, { url }) => importFrom(url), { function: 'imports:run' }),
+  handler: withReporting(async (ctx, { url }) => importFrom(url), { function: 'imports:run' }),
 })
 ```
 
 ***
 
-### checkingIn()
+### withCheckIn()
 
 ```ts
-function checkingIn<Ctx, Args, Result>(
+function withCheckIn<Ctx, Args, Result>(
    job, 
    schedule, 
    handler
@@ -1911,7 +1410,7 @@ that never runs, or runs late, is the monitor's missed check-in.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-ctx-2"></a> `Ctx` |
+| <a id="type-parameter-ctx-1"></a> `Ctx` |
 | <a id="type-parameter-args-1"></a> `Args` *extends* `unknown`[] |
 | <a id="type-parameter-result-1"></a> `Result` |
 
@@ -1920,7 +1419,7 @@ that never runs, or runs late, is the monitor's missed check-in.
 | Parameter | Type |
 | ------ | ------ |
 | `job` | `string` |
-| `schedule` | [`BackendCronSchedule`](#backendcronschedule) |
+| `schedule` | [`CronSchedule`](#cronschedule) |
 | `handler` | (`ctx`, ...`args`) => `Promise`\<`Result`\> |
 
 #### Returns
@@ -1930,11 +1429,11 @@ that never runs, or runs late, is the monitor's missed check-in.
 #### Example
 
 ```ts [backend/digest.ts]
-import { checkingIn } from 'nuxt-backend/server'
+import { withCheckIn } from 'nuxt-backend/server'
 
 export const send = internalAction({
   args: {},
-  handler: checkingIn('send weekly digest', { cron: '15 8 * * 1' }, async (ctx) => {
+  handler: withCheckIn('send weekly digest', { cron: '15 8 * * 1' }, async (ctx) => {
     await deliverDigests(ctx)
   }),
 })

@@ -4,7 +4,7 @@ import type { ProviderCall } from '../http.js'
 import { everyPage } from '../listing.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { Refund, ProviderSubscription } from '../records.js'
-import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { creemEvents, creemOrder, creemProduct, creemRefundStatus, readCreemSubscription, creemTransactionKept } from './read.js'
 import { verifyCreemDelivery } from './webhook.js'
 
@@ -72,7 +72,7 @@ function creemProductBody(product: ProductWrite, write: 'create' | 'update'): Ra
  * The refusal of a catalog key another Creem product holds as its
  * `external_id` (409): both products named, and how to settle it.
  */
-function keyTakenError(key: string | null, productId: string | undefined, holder: string | undefined, cause: ProviderHttpError): Error {
+function keyTakenError(key: string | null, productId: string | undefined, holder: string | undefined, cause: BillingHttpError): Error {
   const what = productId ? `product ${productId}` : 'a new product'
   const by = holder ? `product ${holder}` : 'another product'
   return new Error(`[nuxt-backend] billing sync: Creem refused the catalog key '${key}' as the \`external_id\` of ${what}: ${by} holds it. Archive ${by} in Creem or take its external id off${holder ? `, or adopt it instead with --adopt ${key}=${holder}` : ''}.`, { cause })
@@ -144,7 +144,7 @@ async function redirectSigned(search: string | URLSearchParams, apiKey: string):
 
 /** A call Creem's API does not offer. */
 function unsupported(operation: string, hint: string): never {
-  throw new ProviderUnsupportedError('creem', operation, hint)
+  throw new BillingUnsupportedError('creem', operation, hint)
 }
 
 /** The Creem adapter. */
@@ -165,7 +165,7 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
 
   const listProducts = () => everyPage('creem', 'product list', cursor => searched(call, 'product list', 'products/search', {}, cursor, creemProduct))
   /** The 409 of a key another product holds, with that product looked up by the key; a listing that fails leaves it unnamed. */
-  const keyTaken = async (key: string | null, productId: string | undefined, cause: ProviderHttpError): Promise<Error> =>
+  const keyTaken = async (key: string | null, productId: string | undefined, cause: BillingHttpError): Promise<Error> =>
     keyTakenError(key, productId, await listProducts().then(products => products.find(each => each.key === key && each.id !== productId)?.id, () => undefined), cause)
 
   return {
@@ -217,7 +217,7 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
           return { id: readAs('customer read', str(found?.id)) }
         }
         catch (error) {
-          if (error instanceof ProviderHttpError && error.statusCode === 404) return null
+          if (error instanceof BillingHttpError && error.statusCode === 404) return null
           throw error
         }
       },
@@ -274,7 +274,7 @@ export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, tim
             : await call('product write', { method: 'POST', path: 'products', body })))
         }
         catch (error) {
-          if (error instanceof ProviderHttpError && error.statusCode === 409) throw await keyTaken(product.key, productId, error)
+          if (error instanceof BillingHttpError && error.statusCode === 409) throw await keyTaken(product.key, productId, error)
           throw error
         }
       },

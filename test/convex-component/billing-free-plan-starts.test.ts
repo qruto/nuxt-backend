@@ -6,10 +6,10 @@ import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { registrationBackend, REGISTRATION_BACKEND } from '../helpers/registration-backend'
 
@@ -34,7 +34,7 @@ const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
     free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 5 } },
     pro: { name: 'Pro', prices: { month: 2900 } },
   },
-} as BillingCatalog }))
+} as Catalog }))
 
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
@@ -45,8 +45,8 @@ const built = vi.hoisted(() => ({ instances: {} as Record<'billing' | 'noFree' |
 // sources' here, so every line this suite runs counts against src/. Beside
 // the scaffold's own billing, its setupBilling builds one whose catalog has
 // no free plan, one with no access token, and one passed no workpool.
-vi.mock('#dist/billing', async () => {
-  const source = await import('nuxt-backend/billing')
+vi.mock('#hub/built-billing', async () => {
+  const source = await import('#hub/billing')
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
@@ -92,7 +92,7 @@ const instances = async () => {
 }
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   [`${SCAFFOLD}variants.ts`]: async () => {

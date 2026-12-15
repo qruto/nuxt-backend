@@ -49,7 +49,7 @@ const CATALOG: BackendAppConfigInput = {
 const stub = await startConvexStub({
   handlers: {
     'backend:getAuthUser': () => USER,
-    'backend:listWorkspaces': () => [{ id: WORKSPACE.id, name: WORKSPACE.name, slug: WORKSPACE.slug, role: 'owner', active: true }, { id: SIDE.id, name: SIDE.name, slug: SIDE.slug, role: 'member', active: false }],
+    'backend:listAdminWorkspaces': () => [{ id: WORKSPACE.id, name: WORKSPACE.name, slug: WORKSPACE.slug, role: 'owner', active: true }, { id: SIDE.id, name: SIDE.name, slug: SIDE.slug, role: 'member', active: false }],
     'backend:listWorkspaceMembers': () => WORKSPACE.members,
     'backend:listSessions': () => [{ id: SESSION.id, userAgent: SESSION.userAgent, createdAt: Date.parse(SESSION.createdAt), updatedAt: Date.parse(SESSION.updatedAt), expiresAt: Date.parse(SESSION.expiresAt), current: true }],
     'backend:getPricing': () => ({
@@ -65,7 +65,7 @@ const stub = await startConvexStub({
     // The workspace's owner: the pages show the buttons a billing manager gets.
     'backend:getBilling': () => billingRead(),
     // The admin console's accounts: the administrator and one other.
-    'backend:listUsers': () => ({
+    'backend:listAdminUsers': () => ({
       page: [
         { id: 'user_grace', email: 'grace@example.com', name: 'Grace Hopper', image: null, role: 'user', administrator: false, banned: false, banReason: null, banExpires: null, emailVerified: true, lastSignInMethod: 'passkey', createdAt: Date.parse('2026-02-01') },
         { id: USER.id, email: USER.email, name: USER.name, image: null, role: 'admin', administrator: true, banned: false, banReason: null, banExpires: null, emailVerified: true, lastSignInMethod: 'email-otp', createdAt: Date.parse(USER.createdAt) },

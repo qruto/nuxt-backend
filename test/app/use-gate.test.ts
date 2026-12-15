@@ -4,14 +4,14 @@ import { flushPromises } from '@vue/test-utils'
 import { getFunctionName } from 'convex/server'
 import { defineComponent, h, ref } from 'vue'
 import { ConvexError } from 'convex/values'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { mockClient } from '../../src/runtime/test-utils/install'
 import { useGate, type UseGateOptions, type UseGateReturn } from '../../src/runtime/shell/composables/use-gate'
 
 // useGate over the backend mock: the real useFeatures reads
 // `backend:getFeatures` from the mock's queries.
 
-let backend: BackendMock
+let backend: MockBackend
 
 const features = {
   plans: ['prod_pro'],
@@ -31,7 +31,7 @@ async function gateOf(options: UseGateOptions): Promise<UseGateReturn> {
 }
 
 beforeEach(() => {
-  backend = createBackendMock({ user: {} })
+  backend = mockBackend({ user: {} })
 })
 afterEach(() => {
   vi.restoreAllMocks()
@@ -93,7 +93,7 @@ describe('useGate', () => {
   })
 
   it('keeps a signed-out visitor loading until the feature is known, then shows the fallback', async () => {
-    backend = createBackendMock({ user: null })
+    backend = mockBackend({ user: null })
     const item = ref<{ feature: string }>()
     const gate = await gateOf({ feature: () => item.value?.feature })
     expect(gate.state.value).toEqual({ kind: 'loading', reading: 'plan' })

@@ -3,7 +3,7 @@ import { shallowRef, type ShallowRef } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 
 // The onboarding-redirect plugin file on the test's own Nuxt app, over the
 // backend mock: when it starts the redirect (on the first page that asks for
@@ -65,7 +65,7 @@ async function navigate(standIn: StandIn, to: Route, from: Route, failure?: unkn
 beforeEach(() => {
   original = config().backend
   // A new account, a minute old, that has not been through the first run.
-  const backend = createBackendMock({ user: { createdAt: new Date(Date.now() - 60_000) } })
+  const backend = mockBackend({ user: { createdAt: new Date(Date.now() - 60_000) } })
   backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
   backend.state.queries['backend:getConsents'] = { consents: [], missing: [], storage: null, minimumAge: null }
 })

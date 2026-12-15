@@ -5,7 +5,7 @@ import { benefitsOf, type ProductView } from './adapter.js'
 import type { BillingContext } from './context.js'
 import { type CatalogDiscounts, type KeyedDiscount, offerOf, promotionOf } from './discounts.js'
 import type { RunQueryCtx } from './types/base.js'
-import type { CatalogPassIds, PricedCredits, PricedGiftLength, PricedPack, PricedPlan, PricedPlanPrice, PricedTrial, Pricing } from './types/records.js'
+import type { CatalogPassIds, PricedCredits, PricedGiftLength, Pack, Plan, Price, PricedTrial, Pricing } from './types/records.js'
 
 // The catalog as a pricing page shows it: one public query over the products
 // the catalog in code sells on this deployment, so `/pricing` renders on the
@@ -70,7 +70,7 @@ function promotionOn(row: ProductView, price: { amount: number, currency: string
 }
 
 /** One price of a plan, from its product at `interval`; marked `archived` when that product sells to nobody new. */
-function planPrice(row: ProductView, interval: CatalogInterval, { meterNames, meterUnits, currencies, promotion }: Pick<PricingSources, 'meterNames' | 'meterUnits' | 'currencies' | 'promotion'>, archived: boolean): PricedPlanPrice | undefined {
+function planPrice(row: ProductView, interval: CatalogInterval, { meterNames, meterUnits, currencies, promotion }: Pick<PricingSources, 'meterNames' | 'meterUnits' | 'currencies' | 'promotion'>, archived: boolean): Price | undefined {
   const price = priceOf(row, currencies)
   if (!price) return undefined
   const credits = creditsOf(row, { meterNames, meterUnits })
@@ -87,7 +87,7 @@ function planPrice(row: ProductView, interval: CatalogInterval, { meterNames, me
 }
 
 /** What a yearly price saves against twelve monthly ones that both still sell, in whole percent rounded down. */
-function savingsOf(plan: PricedPlan): number | undefined {
+function savingsOf(plan: Plan): number | undefined {
   const { month, year } = plan.prices
   if (!month || !year || month.archived || year.archived || month.currency !== year.currency || month.amount <= 0) return undefined
   const percent = Math.floor(((month.amount * 12 - year.amount) / (month.amount * 12)) * 100)
@@ -100,8 +100,8 @@ function savingsOf(plan: PricedPlan): number | undefined {
  * one cheapest. A pack with no single credit benefit, a $0 price or credits
  * that lapse is left out of the comparison.
  */
-function comparePacks(packs: PricedPack[]): void {
-  const groups = new Map<string, PricedPack[]>()
+function comparePacks(packs: Pack[]): void {
+  const groups = new Map<string, Pack[]>()
   for (const pack of packs) {
     if (!pack.credits || pack.credits.units <= 0 || !pack.credits.rollover || pack.amount <= 0) continue
     pack.perCredit = pack.amount / pack.credits.units
@@ -121,7 +121,7 @@ function comparePacks(packs: PricedPack[]): void {
 }
 
 /** A pack on sale, from its product row: none for an archived one or one without a price to show. */
-function packOf(productKey: string, row: ProductView, { meterNames, meterUnits, currencies, promotion }: Pick<PricingSources, 'meterNames' | 'meterUnits' | 'currencies' | 'promotion'>): PricedPack | undefined {
+function packOf(productKey: string, row: ProductView, { meterNames, meterUnits, currencies, promotion }: Pick<PricingSources, 'meterNames' | 'meterUnits' | 'currencies' | 'promotion'>): Pack | undefined {
   const price = priceOf(row, currencies)
   if (row.archived || !price) return undefined
   const credits = creditsOf(row, { meterNames, meterUnits })
@@ -132,7 +132,7 @@ function packOf(productKey: string, row: ProductView, { meterNames, meterUnits, 
  * A plan in the making: its prices so far, whether any of them still
  * sells, and how near the product it reads as is to the one it prefers.
  */
-type PlanDraft = Omit<PricedPlan, 'quotas'> & { live: boolean, rank: number, liveKeys: string[], allGrants: QuotaGrant[], liveGrants: QuotaGrant[] }
+type PlanDraft = Omit<Plan, 'quotas'> & { live: boolean, rank: number, liveKeys: string[], allGrants: QuotaGrant[], liveGrants: QuotaGrant[] }
 
 /** A benefit as a plan's quotas are read from it. */
 type QuotaGrant = Pick<ReturnType<typeof benefitsOf>[number], 'metadata'>
@@ -177,9 +177,9 @@ function addPlanProduct(plans: Map<string, PlanDraft>, productKey: string, row: 
  * grant (its quotas the most any of their benefits allows), and no draft
  * field left.
  */
-function finishPlan({ live, rank: _rank, liveKeys, allGrants, liveGrants, ...draft }: PlanDraft): PricedPlan {
+function finishPlan({ live, rank: _rank, liveKeys, allGrants, liveGrants, ...draft }: PlanDraft): Plan {
   const quotas = grantedQuotas(live ? liveGrants : allGrants)
-  const plan: PricedPlan = { ...draft, quotas: Object.fromEntries([...quotas].map(([key, limit]) => [key, quotaLimit(limit)])) }
+  const plan: Plan = { ...draft, quotas: Object.fromEntries([...quotas].map(([key, limit]) => [key, quotaLimit(limit)])) }
   const savings = savingsOf(plan)
   if (savings !== undefined) plan.prices.year!.savings = savings
   if (live) plan.featureKeys = liveKeys
@@ -187,14 +187,14 @@ function finishPlan({ live, rank: _rank, liveKeys, allGrants, liveGrants, ...dra
 }
 
 /** The catalog's free plan with its welcome credits, when it grants some; any other plan as it is. */
-function withWelcome(plan: PricedPlan, { free, welcome, meterUnits }: Pick<PricingSources, 'free' | 'welcome' | 'meterUnits'>): PricedPlan {
+function withWelcome(plan: Plan, { free, welcome, meterUnits }: Pick<PricingSources, 'free' | 'welcome' | 'meterUnits'>): Plan {
   if (!welcome || plan.key !== free || !plan.free) return plan
   const unit = meterUnits?.get(welcome.meter)
   return { ...plan, welcome: { meter: welcome.meter, ...(unit ? { unit } : {}), units: welcome.units } }
 }
 
 /** One gift length from its purchase product: its live price, per month, and what it saves against as many months; none without a price to show. */
-function giftLength(months: number, row: ProductView | undefined, monthly: PricedPlanPrice | undefined, currencies: PricingSources['currencies']): PricedGiftLength | undefined {
+function giftLength(months: number, row: ProductView | undefined, monthly: Price | undefined, currencies: PricingSources['currencies']): PricedGiftLength | undefined {
   const price = row && !row.archived && Number.isInteger(months) && months > 0 ? priceOf(row, currencies) : undefined
   if (!price) return undefined
   const full = monthly && !monthly.archived && monthly.currency === price.currency ? monthly.amount * months : 0
@@ -207,7 +207,7 @@ function giftLength(months: number, row: ProductView | undefined, monthly: Price
  * live price: a length whose product is archived, not loaded or has no
  * price to show is left out, and so is the gift of a retired plan.
  */
-function withGift(plan: PricedPlan, byId: Map<string, ProductView>, { passes, currencies }: Pick<PricingSources, 'passes' | 'currencies'>): PricedPlan {
+function withGift(plan: Plan, byId: Map<string, ProductView>, { passes, currencies }: Pick<PricingSources, 'passes' | 'currencies'>): Plan {
   const pass = passes?.[plan.key]
   if (!pass || plan.retired) return plan
   const lengths = Object.entries(pass.months)
@@ -235,7 +235,7 @@ export function buildPricing(rows: ProductView[], given: PricingSources): Pricin
     ? given
     : { ...given, currencies: [...new Set([...(given.currencies ?? []).filter(code => shared.includes(code)), ...shared])] }
   const plans = new Map<string, PlanDraft>()
-  const packs: PricedPack[] = []
+  const packs: Pack[] = []
   for (const [productKey, productId] of Object.entries(sources.products ?? {})) {
     const row = byId.get(productId)
     if (!row || sources.hidden.has(row.id)) continue
@@ -260,7 +260,7 @@ export function buildPricing(rows: ProductView[], given: PricingSources): Pricin
 
 /**
  * The currencies every product on sale is priced in (live, neither
- * retired nor a twin, and not free: a free plan is free in any currency),
+ * retired nor a gift product, and not free: a free plan is free in any currency),
  * the catalog's own first: what a currency switch
  * offers, so each choice prices the whole table. Empty when no one
  * currency prices them all.
@@ -292,7 +292,7 @@ function catalogCurrencies(rows: ProductView[], sources: PricingSources): string
   return [...new Set([...(own && codes.includes(own) ? [own] : []), ...codes])]
 }
 
-/** The `getPricing` query of one `setupBilling` call, and the read behind it. */
+/** The `getPricing` query of one billing instance, and the read behind it. */
 export function createPricing({ reads, products, retiredProductIds, catalogIds, creditMeters, meterNameById, launch, capabilities, fn }: BillingContext, { promotionNamed }: Pick<CatalogDiscounts, 'promotionNamed'>) {
   /**
    * The pricing of the catalog as this deployment sells it: what

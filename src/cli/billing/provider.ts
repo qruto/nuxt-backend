@@ -4,9 +4,9 @@
 
 import type { CatalogInterval } from '../../convex/billing/catalog'
 import { createPolarProvider, type PolarProvider } from '../../convex/billing/providers/polar/index'
-import type { ProviderHttpError } from '../../convex/billing/providers/types'
+import type { BillingHttpError } from '../../convex/billing/providers/types'
 import type { PolarTarget } from './target'
-import type { BillingCatalogDiscount, CatalogPassIds } from '../../convex/billing/types/records'
+import type { Discount, CatalogPassIds } from '../../convex/billing/types/records'
 
 export type Environment = 'sandbox' | 'production'
 
@@ -16,7 +16,7 @@ interface CreditMeterIds {
   property?: string
 }
 
-export interface CatalogIds {
+export interface ProviderIds {
   /**
    * Product key → provider id, for everything the catalog sells: packs by
    * key, a plan's prices as `<plan>` (monthly) and `<plan>:year`. A retired
@@ -43,7 +43,7 @@ export interface CatalogIds {
   /** The currency a visitor pays in when the catalog does not price their own: the catalog's, else the organization's. */
   currency?: string
   /** Discount key → the discount and its terms as the provider holds them after the sync; retired ones left out. */
-  discounts?: Record<string, BillingCatalogDiscount>
+  discounts?: Record<string, Discount>
 }
 
 export interface SyncLogEntry {
@@ -83,7 +83,7 @@ function detailOf(body: string): unknown {
  * names the field it refused. Its `detail` is kept on the error too, where
  * `billing sync` reads the reasons of a request found invalid.
  */
-function quoteRefusal(error: ProviderHttpError, body: string): void {
+function quoteRefusal(error: BillingHttpError, body: string): void {
   if (!body) return
   const text = body.length > DETAIL_LIMIT ? `${body.slice(0, DETAIL_LIMIT)}…` : body
   error.message = `${error.message.replace(/\.$/, '')}: ${text}`

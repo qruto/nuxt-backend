@@ -72,8 +72,13 @@ export function funnelValue(value: string | null | undefined): string {
   return trimmed || FUNNEL_DIRECT
 }
 
-/** The UTM parameters a campaign link carries, as `useCampaign` reads them. */
-export interface CampaignTouch {
+/**
+ * The UTM parameters a campaign link carries, as `useCampaign` reads them. A
+ * first touch is counted under them; a checkout stores them on the order or
+ * the subscription as `utm_source`, `utm_medium`, … metadata, each value
+ * trimmed and cut to 100 characters.
+ */
+export interface Campaign {
   source?: string
   medium?: string
   campaign?: string
@@ -82,7 +87,7 @@ export interface CampaignTouch {
 }
 
 /** The campaign a first touch is counted under: its `utm_campaign`, else its `utm_source`; `null` without either. */
-export function campaignOf(touch: CampaignTouch | undefined): string | null {
+export function campaignOf(touch: Campaign | undefined): string | null {
   const name = touch?.campaign?.trim() || touch?.source?.trim()
   return name ? funnelValue(name) : null
 }
@@ -129,8 +134,8 @@ export interface FunnelCohort {
   active: number[]
 }
 
-/** The growth funnel over a run of weeks, as `getFunnel` answers it. */
-export interface FunnelReport extends Record<FunnelStep, number> {
+/** The growth funnel over a run of weeks, as `getAdminFunnel` answers it. */
+export interface AdminFunnel extends Record<FunnelStep, number> {
   /** How many weeks it covers. */
   weeks: number
   /** The first week's start, epoch ms. */

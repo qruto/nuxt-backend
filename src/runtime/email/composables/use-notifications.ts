@@ -2,7 +2,7 @@ import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { useBetterAuth } from 'nuxt-convex-module/better-auth/client'
 import { ConvexAuthStateKey, useMutation, usePaginatedQuery_experimental } from 'nuxt-convex-module/client'
-import type { MarkedRead, NotificationEntry, NotificationParty, NotificationsPage, UnreadCount } from '../../../convex/email/notifications/index'
+import type { MarkedRead, NotificationEntry, NotificationParty, NotificationPage, UnreadCount } from '../../../convex/email/notifications/index'
 import { NOTIFICATION_KINDS, NOTIFICATION_PAGE_MAX, notificationLabelKey, notificationWordKeys } from '../../../convex/email/notifications/rules'
 import { useActions } from '../../core/utils/actions'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
@@ -45,7 +45,7 @@ export interface NotificationItem {
 
 /** The notification functions `backend/backend.ts` deploys. */
 export interface NotificationsApiRefs {
-  listNotifications?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationsPage>
+  listNotifications?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationPage>
   getUnreadCount?: FunctionReference<'query', 'public', Record<string, never>, UnreadCount>
   markNotificationsRead?: FunctionReference<'mutation', 'public', { ids?: string[], all?: boolean }, MarkedRead>
 }

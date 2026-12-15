@@ -6,14 +6,14 @@
 //
 // Internal: a part of the admin console's Queue tab (AdminQueueJobs.vue).
 import { computed } from 'vue'
-import { type AdminJobView, type UseJobQueueReturn, useQueueLabels } from '../../../ai/composables/use-job-queue'
+import { type AdminJob, type UseJobQueueReturn, useQueueLabels } from '../../../ai/composables/use-job-queue'
 import { DATE_AND_TIME, formatDate } from '../../../core/utils/format'
 
 const props = defineProps<{
   /** The tab's headless composable. */
   jobQueue: UseJobQueueReturn
   /** The job this row shows. */
-  job: AdminJobView
+  job: AdminJob
 }>()
 
 const { tr, locale } = useQueueLabels()

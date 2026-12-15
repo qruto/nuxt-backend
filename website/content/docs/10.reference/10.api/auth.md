@@ -108,41 +108,6 @@ static from(
 
 ## Interfaces
 
-### ConsentDeclaration
-
-One consent an app declares in `defineBackend({ account: { consents } })`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="version"></a> `version` | `string` | The document's or opt-in's version. Raise it when the text changes, and everyone is asked again. |
-| <a id="url"></a> `url?` | `string` | Where the document lives. Every prompt links to it. |
-| <a id="required"></a> `required?` | `boolean` | `true`: a person must accept it to use the app, so sign-up asks for it. Otherwise it is an opt-in. |
-| <a id="title"></a> `title?` | `string` | What the prompt calls it. Default: the `consent.kinds.<kind>` label, else the kind with spaces. |
-
-***
-
-### AccountDataRecord
-
-One participant of export and erasure: a store of personal data the package keeps.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="capability"></a> `capability` | \| `"data"` \| `"email"` \| `"auth"` \| `"ai"` \| `"billing"` \| `"flags"` \| `"analytics"` \| `"jobs"` \| `"protection"` \| `"monitoring"` \| `"notifications"` \| `"hosting"` | The app capability it belongs to (one of those `nuxt-backend doctor` lists): the data map lists it while the app uses that capability. |
-| <a id="where"></a> `where` | `"component"` \| `"provider"` | Where it lives: the backend component's own tables, or a provider's records. |
-| <a id="tables"></a> `tables` | readonly `string`[] | The component tables it covers, or the provider record it names. |
-| <a id="holds"></a> `holds` | `string` | What it holds of a person, in a sentence. |
-| <a id="keyedby"></a> `keyedBy` | readonly [`ErasureKey`](#erasurekey)[] | What its rows are found by: the account's id, the address, the billing entity. |
-| <a id="erasure"></a> `erasure` | [`ErasureAction`](#erasureaction) | What an erasure does with them. |
-| <a id="erasurenote"></a> `erasureNote` | `string` | How an erasure treats them, and why, in a sentence. |
-| <a id="retention"></a> `retention` | `string` | How long they are kept otherwise. |
-| <a id="exported"></a> `exported` | `boolean` | Whether an export includes them. |
-
-***
-
 ### AccountDataSource
 
 One of your own tables (or anything else you keep of a person), joining
@@ -179,7 +144,7 @@ export const backend = defineBackend({
 
 ***
 
-### OnboardingState
+### Onboarding
 
 Where an account is in the first run at `/welcome`.
 
@@ -191,7 +156,7 @@ Where an account is in the first run at `/welcome`.
 
 ***
 
-### ConsentView
+### Consent
 
 One kind of the app's, as the caller reads it.
 
@@ -200,10 +165,10 @@ One kind of the app's, as the caller reads it.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="kind"></a> `kind` | `string` | - |
-| <a id="version-1"></a> `version` | `string` | The latest version the app declares. |
-| <a id="url-1"></a> `url?` | `string` | - |
-| <a id="title-1"></a> `title?` | `string` | - |
-| <a id="required-1"></a> `required` | `boolean` | - |
+| <a id="version"></a> `version` | `string` | The latest version the app declares. |
+| <a id="url"></a> `url?` | `string` | - |
+| <a id="title"></a> `title?` | `string` | - |
+| <a id="required"></a> `required` | `boolean` | - |
 | <a id="grantedversion"></a> `grantedVersion` | `string` \| `null` | The version the caller agreed to, `null` when they never did or withdrew it. |
 | <a id="grantedat"></a> `grantedAt` | `number` \| `null` | - |
 | <a id="current"></a> `current` | `boolean` | `true` when they agreed to the latest version. |
@@ -224,7 +189,7 @@ The required consents of an app, as a sign-in form names them.
 
 ***
 
-### ConsentsView
+### Consents
 
 What a signed-in person has agreed to, against what the app declares now.
 
@@ -232,24 +197,10 @@ What a signed-in person has agreed to, against what the app declares now.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="consents"></a> `consents` | [`ConsentView`](#consentview)[] | - |
+| <a id="consents-1"></a> `consents` | [`Consent`](#consent)[] | - |
 | <a id="missing"></a> `missing` | `string`[] | The required kinds not yet accepted at their latest version, with `age` when the minimum age was raised or never answered. |
-| <a id="storage"></a> `storage` | [`StoragePurpose`](#storagepurpose)[] \| `null` | The purposes of optional storage the caller allowed, `null` when they never chose. |
+| <a id="storage"></a> `storage` | `StoragePurpose`[] \| `null` | The purposes of optional storage the caller allowed, `null` when they never chose. |
 | <a id="minimumage-1"></a> `minimumAge` | `number` \| `null` | The minimum age the app sets, `null` for none. |
-
-***
-
-### AccountExportPart
-
-One zip of an export's files: its link, its size in bytes and how many files it holds.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="url-2"></a> `url` | `string` |
-| <a id="bytes"></a> `bytes` | `number` |
-| <a id="files"></a> `files` | `number` |
 
 ***
 
@@ -280,22 +231,6 @@ A page of accounts, newest first.
 
 ***
 
-### AdminMembership
-
-One workspace an account belongs to.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="workspaceid"></a> `workspaceId` | `string` | - |
-| <a id="name-1"></a> `name` | `string` | - |
-| <a id="slug"></a> `slug` | `string` | - |
-| <a id="role"></a> `role` | `string` | The account's role in the workspace. |
-| <a id="joinedat"></a> `joinedAt` | `number` | When it joined, epoch ms. |
-
-***
-
 ### AdminWorkspacePage
 
 A page of workspaces, newest first.
@@ -307,21 +242,6 @@ A page of workspaces, newest first.
 | <a id="page-1"></a> `page` | [`AdminWorkspace`](/docs/reference/api/use-admin-directory#adminworkspace)[] |
 | <a id="isdone-1"></a> `isDone` | `boolean` |
 | <a id="continuecursor-1"></a> `continueCursor` | `string` |
-
-***
-
-### AdminInvitation
-
-An invitation to a workspace that nobody answered yet.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id"></a> `id` | `string` | - |
-| <a id="email-1"></a> `email` | `string` | - |
-| <a id="role-1"></a> `role` | `string` | - |
-| <a id="expiresat"></a> `expiresAt` | `number` | When it lapses, epoch ms. |
 
 ***
 
@@ -337,24 +257,6 @@ What a replay answered: the provider took it, and when the delivery was stamped.
 
 ***
 
-### AuthMutationCtx
-
-A DataModel-independent Convex context that can run mutations / queries and
-schedule work — what the auth email / rate-limit / lifecycle integrations
-receive. Auth email flows execute inside a mutation/action, so the request
-ctx is narrowed to one of these. Kept structural (rather than
-`GenericMutationCtx<DM>`) so a context for *any* data model is assignable.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="runmutation"></a> `runMutation` | \<`Mutation`\>(`mutation`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Mutation`\>\> |
-| <a id="runquery"></a> `runQuery` | \<`Query`\>(`query`, ...`args`) => `Promise`\<`FunctionReturnType`\<`Query`\>\> |
-| <a id="scheduler"></a> `scheduler` | `Scheduler` |
-
-***
-
 ### AuthCreatedUser
 
 The newly-created user passed to the `user:created` hook.
@@ -363,9 +265,9 @@ The newly-created user passed to the `user:created` hook.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="id-1"></a> `id` | `string` |
-| <a id="email-2"></a> `email` | `string` |
-| <a id="name-2"></a> `name` | `string` |
+| <a id="id"></a> `id` | `string` |
+| <a id="email-1"></a> `email` | `string` |
+| <a id="name-1"></a> `name` | `string` |
 
 ***
 
@@ -377,24 +279,9 @@ The user just deleted, passed to the `user:deleted` hook.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="id-2"></a> `id` | `string` |
-| <a id="email-3"></a> `email` | `string` |
-| <a id="name-3"></a> `name` | `string` |
-
-***
-
-### CanSignInInput
-
-What [CanSignIn](#cansignin) is asked about.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="email-4"></a> `email` | `string` | The address, as Better Auth holds it (lower-cased). |
-| <a id="isnewuser"></a> `isNewUser` | `boolean` | `true` when no account exists for the address yet. |
-| <a id="purpose"></a> `purpose` | [`CanSignInPurpose`](#cansigninpurpose) | - |
-| <a id="ticket"></a> `ticket` | [`AccessTicket`](/docs/reference/api/access#accessticket) \| `null` | At `user-create`, the ticket that admits the address while the app is closed (the `access` key): `invite-code`, `access-link`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or `administrator`. `null` in an open phase, without `access`, for an existing account and at the other purposes. |
+| <a id="id-1"></a> `id` | `string` |
+| <a id="email-2"></a> `email` | `string` |
+| <a id="name-2"></a> `name` | `string` |
 
 ***
 
@@ -406,9 +293,9 @@ A workspace as the workspace hooks receive it.
 
 | Property | Type |
 | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` |
-| <a id="name-4"></a> `name` | `string` |
-| <a id="slug-1"></a> `slug` | `string` |
+| <a id="id-2"></a> `id` | `string` |
+| <a id="name-3"></a> `name` | `string` |
+| <a id="slug"></a> `slug` | `string` |
 
 ***
 
@@ -435,22 +322,7 @@ What [WorkspaceOptions.onMemberAdded](#onmemberadded) and [WorkspaceOptions.onMe
 | ------ | ------ | ------ |
 | <a id="workspace-1"></a> `workspace` | [`WorkspaceHookWorkspace`](#workspacehookworkspace) | - |
 | <a id="userid-2"></a> `userId` | `string` | - |
-| <a id="role-2"></a> `role` | `string` | The member's role: `owner`, `admin` or `member`. |
-
-***
-
-### WorkspaceInviteInput
-
-What [WorkspaceOptions.canInvite](#caninvite) is asked about.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="email-5"></a> `email` | `string` | The address invited, lower-cased. |
-| <a id="role-3"></a> `role` | `string` | - |
-| <a id="workspaceid-1"></a> `workspaceId` | `string` | - |
-| <a id="inviterid"></a> `inviterId` | `string` | The account that invites. |
+| <a id="role"></a> `role` | `string` | The member's role: `owner`, `admin` or `member`. |
 
 ***
 
@@ -464,14 +336,14 @@ roles are the built-in `owner`, `admin` and `member`.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-4"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="invitationexpiresin"></a> `invitationExpiresIn?` | `number` | How long an invitation can be accepted, in seconds. Default 48 hours. |
-| <a id="caninvite"></a> `canInvite?` | (`ctx`, `input`) => `Promise`\<[`CanSignInVerdict`](#cansigninverdict)\> | Refuse an invitation before it is stored or emailed: `true` to allow, or `{ allowed: false, message? }`, refused as `forbidden` with reason `invitation_refused`, carrying your message. |
+| <a id="caninvite"></a> `canInvite?` | (`ctx`, `input`) => `Promise`\<`CanSignInVerdict`\> | Refuse an invitation before it is stored or emailed: `true` to allow, or `{ allowed: false, message? }`, refused as `forbidden` with reason `invitation_refused`, carrying your message. |
 | <a id="oncreate"></a> `onCreate?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceCreatedEvent`](#workspacecreatedevent), `DM`\> | After a workspace is created, a personal one included. Runs again when it throws, like every after-hook: make it safe to repeat. |
 | <a id="onmemberadded"></a> `onMemberAdded?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After an account joins a workspace: its creator, an accepted invitation, an owner or admin adding it. |
 | <a id="onmemberremoved"></a> `onMemberRemoved?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After a member is removed from a workspace. |
@@ -494,7 +366,7 @@ One of the caller's latest sign-ins from a new device, as `listSignInAlerts` ret
 
 ***
 
-### DeviceSession
+### Session
 
 One of the caller's device sessions, as `listSessions` returns it.
 
@@ -502,11 +374,11 @@ One of the caller's device sessions, as `listSessions` returns it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-4"></a> `id` | `string` | - |
+| <a id="id-3"></a> `id` | `string` | - |
 | <a id="useragent"></a> `userAgent` | `string` \| `null` | - |
 | <a id="createdat"></a> `createdAt` | `number` | - |
 | <a id="updatedat"></a> `updatedAt` | `number` | - |
-| <a id="expiresat-1"></a> `expiresAt` | `number` | Epoch ms; a session past it no longer signs anyone in. |
+| <a id="expiresat"></a> `expiresAt` | `number` | Epoch ms; a session past it no longer signs anyone in. |
 | <a id="current-1"></a> `current` | `boolean` | Whether this is the session the caller is signed in with. |
 
 ***
@@ -517,7 +389,7 @@ Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces.
 
 #### Extends
 
-- `Omit`\<`SetupAuthOptions`\<[`RegisteredDataModel`](/docs/reference/api/server#registereddatamodel)\>, 
+- `Omit`\<`SetupAuthOptions`\<`RegisteredDataModel`\>, 
   \| `"paths"`
   \| `"email"`
   \| `"rateLimiter"`
@@ -532,50 +404,11 @@ Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces.
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="cansignin-1"></a> `canSignIn?` | [`CanSignIn`](#cansignin)\<`GenericDataModel`\> | Gate sign-in / sign-up (invite-only, allow-list, closed beta). See [CanSignIn](#cansignin). **Guarantee** - Runs: in the auth request (a mutation or action ctx), before the write it guards - Delivery: every time the gate is asked: a code request, an account creation, each new session, and twice for an email change - Order: before any write, so a refusal leaves nothing behind - When it throws: the error propagates as thrown and fails the request; return `{ allowed: false }` to refuse with `forbidden`, reason `sign_in_refused` - Idempotency: a read only: it runs several times for one sign-in | `Omit.canSignIn` |
+| <a id="cansignin"></a> `canSignIn?` | `CanSignIn`\<`GenericDataModel`\> | Gate sign-in / sign-up (invite-only, allow-list, closed beta). See `CanSignIn`. **Guarantee** - Runs: in the auth request (a mutation or action ctx), before the write it guards - Delivery: every time the gate is asked: a code request, an account creation, each new session, and twice for an email change - Order: before any write, so a refusal leaves nothing behind - When it throws: the error propagates as thrown and fails the request; return `{ allowed: false }` to refuse with `forbidden`, reason `sign_in_refused` - Idempotency: a read only: it runs several times for one sign-in | `Omit.canSignIn` |
 | <a id="authconfig"></a> `authConfig?` | `AuthConfig` | Override the default auth config (e.g. to add custom providers) | `Omit.authConfig` |
 | <a id="authoptions-1"></a> `authOptions?` | `BetterAuthOptions` | Override Better Auth options (merged with defaults) | `Omit.authOptions` |
 | <a id="workspaces"></a> `workspaces?` | [`WorkspaceOptions`](#workspaceoptions)\<`GenericDataModel`\> | Workspace options: where invitation emails link, how long an invitation lasts, and the workspace hooks. | `Omit.workspaces` |
 | <a id="admin"></a> `admin?` | `Omit`\<`AdminOptions`, `"adminRoles"` \| `"adminUserIds"`\> | Better Auth's admin plugin: ban, impersonation, access control. Its administrators are the `admin` key's `adminRoles` and `adminUserIds`. | - |
-
-***
-
-### BackendPaths
-
-The app paths the backend links to or serves on, as nuxt.config declares
-them (`backend.pages`). The Nuxt module writes them
-to `config.generated.ts` in the functions directory on every `nuxt prepare`, `dev` and `build`, and `defineBackend` and `defineAuthConfig` read that file's `config`: nuxt.config stays the one place an app writes a path.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="auth"></a> `auth` | `string` | The auth routes' base path: the same-origin proxy (`backend.pages.auth`), Better Auth's `basePath` and the Convex auth config's JWKS route. |
-| <a id="acceptinvitation"></a> `acceptInvitation` | `string` | The page a workspace invitation email links to (`pages.acceptInvitation`): `{SITE_URL}{path}?id=<invitationId>`. |
-| <a id="keepaccount"></a> `keepAccount` | `string` | The page the "keep my account" link of a scheduled deletion opens (`pages.keepAccount`): `{SITE_URL}{path}?token=…`. |
-| <a id="security"></a> `security` | `string` | The page the `passkeyRecovered` email links to (`pages.security`). |
-| <a id="waitlist"></a> `waitlist` | `string` | The page a waitlist confirmation's status link opens (`pages.waitlist`): `{SITE_URL}{path}#<token>`. |
-| <a id="login"></a> `login` | `string` | The sign-in page (`pages.login`): where the waitlist's "You're in" email sends an admitted person. |
-| <a id="unsubscribe"></a> `unsubscribe` | `string` | The page a topic email's unsubscribe link and a double opt-in's confirmation link open (`pages.unsubscribe`). |
-| <a id="report"></a> `report` | `string` | The public notice form (`pages.report`): where a statement of reasons' appeal link lands, `{SITE_URL}{path}#appeal=<token>`. |
-| <a id="settings"></a> `settings` | `string` | The workspace, plan and credit settings (`pages.settings`): where the billing emails' manage links open. |
-| <a id="privacy"></a> `privacy` | `string` | The privacy policy (`pages.privacy`, the packaged legal page): where an access invitation email ("Email them") links. |
-
-***
-
-### SensitiveLimit
-
-Where a limit's bucket is keyed, one per kind of key.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="caller"></a> `caller?` | \| `"passkeySignIn"` \| `"admin"` \| `"invitation"` \| `"contact"` \| `"emailOtp"` \| `"report"` \| `"ai"` \| `"upload"` \| `"emailChange"` \| `"write"` \| `"emailOtpGlobal"` \| `"emailOtpAttempt"` \| `"billingSync"` \| `"aiBudget"` \| `"aiGlobal"` \| `"invitationGlobal"` \| `"workspaceCreate"` \| `"accountDelete"` \| `"passkeySignInGlobal"` \| `"signUpOtpGlobal"` \| `"inviteCheck"` \| `"inviteCheckGlobal"` \| `"waitlistJoin"` \| `"waitlistJoinGlobal"` \| `"contactGlobal"` \| `"inboundMail"` \| `"inboundMailGlobal"` \| `"reportGlobal"` \| readonly ( \| `"passkeySignIn"` \| `"admin"` \| `"invitation"` \| `"contact"` \| `"emailOtp"` \| `"report"` \| `"ai"` \| `"upload"` \| `"emailChange"` \| `"write"` \| `"emailOtpGlobal"` \| `"emailOtpAttempt"` \| `"billingSync"` \| `"aiBudget"` \| `"aiGlobal"` \| `"invitationGlobal"` \| `"workspaceCreate"` \| `"accountDelete"` \| `"passkeySignInGlobal"` \| `"signUpOtpGlobal"` \| `"inviteCheck"` \| `"inviteCheckGlobal"` \| `"waitlistJoin"` \| `"waitlistJoinGlobal"` \| `"contactGlobal"` \| `"inboundMail"` \| `"inboundMailGlobal"` \| `"reportGlobal"`)[] | Per signed-in caller, by user id: opening more sessions does not multiply it. `write` is the shared limit every `user` and `member` write of the package spends, unless it opts out (`limit: false` in core/packaged.ts). `billingSync` is billing's, for a person's own call at the provider. A list names each limit the caller spends, in the order they are spent. On a write anyone may call, a signed-in caller's: a signed-out one spends `address` or `client`. |
-| <a id="address"></a> `address?` | \| `"passkeySignIn"` \| `"admin"` \| `"invitation"` \| `"contact"` \| `"emailOtp"` \| `"report"` \| `"ai"` \| `"upload"` \| `"emailChange"` \| `"write"` \| `"emailOtpGlobal"` \| `"emailOtpAttempt"` \| `"billingSync"` \| `"aiBudget"` \| `"aiGlobal"` \| `"invitationGlobal"` \| `"workspaceCreate"` \| `"accountDelete"` \| `"passkeySignInGlobal"` \| `"signUpOtpGlobal"` \| `"inviteCheck"` \| `"inviteCheckGlobal"` \| `"waitlistJoin"` \| `"waitlistJoinGlobal"` \| `"contactGlobal"` \| `"inboundMail"` \| `"inboundMailGlobal"` \| `"reportGlobal"` | Per address the request names, by a digest of it. |
-| <a id="client"></a> `client?` | \| `"passkeySignIn"` \| `"admin"` \| `"invitation"` \| `"contact"` \| `"emailOtp"` \| `"report"` \| `"ai"` \| `"upload"` \| `"emailChange"` \| `"write"` \| `"emailOtpGlobal"` \| `"emailOtpAttempt"` \| `"billingSync"` \| `"aiBudget"` \| `"aiGlobal"` \| `"invitationGlobal"` \| `"workspaceCreate"` \| `"accountDelete"` \| `"passkeySignInGlobal"` \| `"signUpOtpGlobal"` \| `"inviteCheck"` \| `"inviteCheckGlobal"` \| `"waitlistJoin"` \| `"waitlistJoinGlobal"` \| `"contactGlobal"` \| `"inboundMail"` \| `"inboundMailGlobal"` \| `"reportGlobal"` | Per client network address, by an HMAC of it under the auth secret. |
-| <a id="entity"></a> `entity?` | `string` | Per billing entity (the workspace, or the account with `billTo: 'user'`). |
-| <a id="global"></a> `global?` | \| `"passkeySignIn"` \| `"admin"` \| `"invitation"` \| `"contact"` \| `"emailOtp"` \| `"report"` \| `"ai"` \| `"upload"` \| `"emailChange"` \| `"write"` \| `"emailOtpGlobal"` \| `"emailOtpAttempt"` \| `"billingSync"` \| `"aiBudget"` \| `"aiGlobal"` \| `"invitationGlobal"` \| `"workspaceCreate"` \| `"accountDelete"` \| `"passkeySignInGlobal"` \| `"signUpOtpGlobal"` \| `"inviteCheck"` \| `"inviteCheckGlobal"` \| `"waitlistJoin"` \| `"waitlistJoinGlobal"` \| `"contactGlobal"` \| `"inboundMail"` \| `"inboundMailGlobal"` \| `"reportGlobal"` | One ceiling for the whole deployment, spent after every keyed bucket allowed the request. |
 
 ***
 
@@ -589,11 +422,11 @@ One row: what a write takes.
 | ------ | ------ | ------ |
 | <a id="recentsignin"></a> `recentSignIn` | `number` \| `null` | How recent a sign-in it takes, in milliseconds since the person signed in to the session (`RECENT_SIGN_IN_TTL`, ten minutes, on every row of the package's); `null` for none. An older sign-in is refused as `reauthentication_required`. An impersonated session never passes, since no sign-in of the person's own stands behind it: `forbidden`, reason `impersonating`. |
 | <a id="impersonation"></a> `impersonation` | `"refused"` \| `"allowed"` | A session an administrator opened by impersonating the account: `'refused'` as `forbidden`, reason `impersonating`. |
-| <a id="limit"></a> `limit` | [`SensitiveLimit`](#sensitivelimit) \| `null` | The limits it spends, each keyed as its field says; `null` for none. |
+| <a id="limit"></a> `limit` | `SensitiveLimit` \| `null` | The limits it spends, each keyed as its field says; `null` for none. |
 
 ***
 
-### WebhookDeliveryRow
+### WebhookDelivery
 
 A row of the delivery log, as served to feeds.
 
@@ -604,294 +437,22 @@ A row of the delivery log, as served to feeds.
 | <a id="service"></a> `service` | `string` | - |
 | <a id="deliveryid"></a> `deliveryId` | `string` | - |
 | <a id="type"></a> `type?` | `string` | - |
-| <a id="outcome"></a> `outcome` | [`WebhookOutcome`](#webhookoutcome) | - |
+| <a id="outcome"></a> `outcome` | `WebhookOutcome` | - |
 | <a id="note"></a> `note?` | `string` | Why it did not run whole: a code such as `handler_threw`, or free text on a row written before 0.7. |
 | <a id="objects"></a> `objects?` | `string` | The objects an `unreadable` billing delivery named, as `<type> <id>`, comma-separated. |
 | <a id="receivedat"></a> `receivedAt` | `number` | - |
 | <a id="count"></a> `count?` | `number` | Set on a tally of requests answered before their signature verified: how many it stands for (the latest one's id, type, note and time are the row's own). It counts afresh after a day without one. |
-| <a id="replayedat-1"></a> `replayedAt?` | `number` | When an administrator last had the provider send it again (`replayWebhookDelivery`). |
+| <a id="replayedat-1"></a> `replayedAt?` | `number` | When an administrator last had the provider send it again (`replayWebhook`). |
 
 ## Type Aliases
 
-### ConsentDeclarations
+### CookieChoice
 
 ```ts
-type ConsentDeclarations = Readonly<Record<string, ConsentDeclaration>>;
-```
-
-The consents an app declares, by kind.
-
-***
-
-### StoragePurpose
-
-```ts
-type StoragePurpose = "preferences" | "replay" | "analytics";
-```
-
-A purpose of optional storage: the last-sign-in-method cookie (`preferences`), session replay (`replay`) or an analytics tool of yours (`analytics`).
-
-***
-
-### StorageChoice
-
-```ts
-type StorageChoice = Partial<Record<StoragePurpose, boolean>>;
+type CookieChoice = Partial<Record<StoragePurpose, boolean>>;
 ```
 
 A person's choice, by purpose: `true` allowed, `false` declined.
-
-***
-
-### ErasureAction
-
-```ts
-type ErasureAction = "deleted" | "pseudonymized" | "anonymized" | "expires" | "kept";
-```
-
-How an erasure treats a participant's rows.
-
-***
-
-### ErasureKey
-
-```ts
-type ErasureKey = "account" | "email" | "entity";
-```
-
-What a participant's rows are found by.
-
-***
-
-### AccountDataSourceKey
-
-```ts
-type AccountDataSourceKey = keyof typeof ACCOUNT_DATA_SOURCES;
-```
-
-A participant of the package's own, by key.
-
-***
-
-### AccountConsentCtx
-
-```ts
-type AccountConsentCtx = Pick<GenericMutationCtx<GenericDataModel>, "runQuery" | "runMutation">;
-```
-
-The context an account's consent functions run in: a mutation's or an action's.
-
-***
-
-### AccountWriteCtx
-
-```ts
-type AccountWriteCtx = Pick<GenericActionCtx<GenericDataModel>, "runQuery" | "runMutation"> & {
-  scheduler: Scheduler;
-};
-```
-
-The context an erasure starts from: a mutation's or an action's.
-
-#### Type Declaration
-
-| Name | Type |
-| ------ | ------ |
-| `scheduler` | `Scheduler` |
-
-***
-
-### AccountReadCtx
-
-```ts
-type AccountReadCtx = Pick<GenericQueryCtx<GenericDataModel>, "runQuery">;
-```
-
-The context a read takes: any function's.
-
-***
-
-### AuthRateLimitName
-
-```ts
-type AuthRateLimitName = 
-  | "emailOtp"
-  | "emailOtpGlobal"
-  | "signUpOtpGlobal"
-  | "emailOtpAttempt"
-  | "emailChange"
-  | "admin"
-  | "invitation"
-  | "invitationGlobal"
-  | "workspaceCreate"
-  | "accountDelete"
-  | "passkeySignIn"
-  | "passkeySignInGlobal";
-```
-
-The named rate limits the auth flows consult (a subset of the defaults):
-code sends — per email (`emailOtp`, keyed by a SHA-256 of the address) and
-deployment-wide (`emailOtpGlobal`, the backstop against mass probing;
-`signUpOtpGlobal` in its place for an address with no account, while
-`access` is wired) —
-code checks per address (`emailOtpAttempt`, keyed the same way), the
-privileged routes throttled per caller (`admin`, `invitation`,
-`workspaceCreate` for a new workspace, `accountDelete` for an account's
-own deletion, and `emailChange` for the code an email change sends to
-the new address) with
-a deployment-wide ceiling behind the last two (`invitationGlobal`,
-`emailOtpGlobal`), and the routes anyone may call without a session: the passkey sign-in
-challenge, per client address (`passkeySignIn`) and deployment-wide
-(`passkeySignInGlobal`).
-
-***
-
-### OnUserCreated
-
-```ts
-type OnUserCreated<DM> = (ctx, user) => Promise<void>;
-```
-
-Fired after a user is created — e.g. to kick off a welcome workflow.
-Receives the full request ctx (a mutation or action ctx for your data model),
-so it can `runMutation`, schedule work, or start a Workflow. Better Auth
-runs an after-hook a second time when it throws, so make it safe to repeat.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `GenericMutationCtx`\<`DM`\> \| `GenericActionCtx`\<`DM`\> |
-| `user` | [`AuthCreatedUser`](#authcreateduser) |
-
-#### Returns
-
-`Promise`\<`void`\>
-
-***
-
-### OnUserDeleted
-
-```ts
-type OnUserDeleted<DM> = (ctx, user) => Promise<void>;
-```
-
-Fired once after a user account is deleted (`/delete-user`, immediate
-after a recent sign-in and the account's address typed to confirm) — a
-side effect of yours: tell a team channel, stop a workflow. Erasing your
-own tables belongs in `defineBackend({ account: { sources } })`, which retries and
-also runs for a deletion from server code. Runs after a consumer-supplied
-`user.deleteUser.afterDelete`.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `GenericMutationCtx`\<`DM`\> \| `GenericActionCtx`\<`DM`\> |
-| `user` | [`AuthDeletedUser`](#authdeleteduser) |
-
-#### Returns
-
-`Promise`\<`void`\>
-
-***
-
-### CanSignInPurpose
-
-```ts
-type CanSignInPurpose = "sign-in" | "user-create" | "session" | "email-change";
-```
-
-Where a [CanSignIn](#cansignin) verdict is being asked for:
-
-- `'sign-in'` — an OTP sign-in code was requested for the address, before
-  anything is sent. `isNewUser` says whether the address has an account.
-- `'user-create'` — an account is about to be created (any path).
-  `isNewUser` is always `true`.
-- `'session'` — a session is about to be created for an existing account
-  (OTP verification, passkey sign-in, …). `isNewUser` is always `false`.
-- `'email-change'` — a signed-in account asks to move to `email`, its new
-  address: before a code goes to it, and again before the account moves.
-  `isNewUser` is always `false`: the person already has an account.
-
-***
-
-### CanSignInVerdict
-
-```ts
-type CanSignInVerdict = 
-  | true
-  | {
-  allowed: false;
-  message?: string;
-};
-```
-
-A [CanSignIn](#cansignin) verdict: `true` to allow, or a refusal with an optional
-message shown to the user as written. Without one, the person reads the
-`errors.forbidden_sign_in_refused` label, in their language (in English,
-"Sign-in is by invitation right now.").
-
-***
-
-### CanSignIn
-
-```ts
-type CanSignIn<DM> = (ctx, input) => Promise<CanSignInVerdict>;
-```
-
-Gate sign-in and account creation — e.g. an invite-only launch, an
-allow-list, or a closed beta. Consulted (with the full request ctx, so it
-can query the app's own tables) before an OTP is sent for a sign-in
-request, before any account is created, before a session is created for an
-existing account, and before an account moves to a new address (see
-[CanSignInPurpose](#cansigninpurpose)). A refusal surfaces as a `FORBIDDEN` `APIError`
-with the verdict's message — `useLoginFlow().error` shows it.
-
-A refusal at `'sign-in'` answers whoever typed the address, so a gate that
-refuses new addresses there tells anyone which addresses have an account.
-To keep that private, allow every `'sign-in'` and refuse at
-`'user-create'`: only the person holding the mailbox, who has the code,
-reads that refusal.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `GenericMutationCtx`\<`DM`\> \| `GenericActionCtx`\<`DM`\> |
-| `input` | [`CanSignInInput`](#cansignininput) |
-
-#### Returns
-
-`Promise`\<[`CanSignInVerdict`](#cansigninverdict)\>
-
-***
-
-### AdminPluginOptions
-
-```ts
-type AdminPluginOptions = Parameters<typeof admin>[0];
-```
-
-Options for the bundled admin plugin (roles, permissions, ban, impersonation).
 
 ***
 
@@ -908,7 +469,7 @@ A workspace hook: the request's Convex ctx (a mutation or action ctx), and the e
 | Type Parameter | Default type |
 | ------ | ------ |
 | <a id="type-parameter-e"></a> `E` | - |
-| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Parameters
 
@@ -940,47 +501,6 @@ type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, "audit" | "emai
 ```
 
 The admin console, the `admin` key of `defineBackend`. With `reports`, the content duties: the report functions exist once it is set.
-
-***
-
-### WebhookOutcome
-
-```ts
-type WebhookOutcome = 
-  | "ok"
-  | "invalid_signature"
-  | "unknown_type"
-  | "handler_error"
-  | "duplicate"
-  | "oversized"
-  | "missing_secret"
-  | "unreadable"
-  | "refused"
-  | "stale"
-  | "unverified";
-```
-
-How a webhook route answered a request, as its row of the delivery log
-says: `ok` handled, `duplicate` a redelivery of one handled already (or
-still running), `unknown_type` verified but of a type the route does not
-parse, `handler_error` a handler threw (the provider retries), and
-`invalid_signature`, `oversized` and `missing_secret` refused before
-any signature verified. A billing delivery is also `unreadable` (an
-event the adapter could not read, logged with its object) or `refused`
-(its entity is not its customer's, S15): logged, never a claim; or
-`stale`, signed but outside the provider's time window, tallied. An
-email delivery the route could not verify at all, its check having failed
-to run, is `unverified`: tallied, as nothing about it is known.
-
-***
-
-### WebhookService
-
-```ts
-type WebhookService = "billing" | "email";
-```
-
-The routes behind the edge, each the service its deliveries are logged under.
 
 ## Variables
 
@@ -1838,33 +1358,6 @@ packaged function (`backend:<name>`, as `backend.ts` deploys it). Reads appear
 where their impersonation rule or limit says something: an impersonated
 session may use only the routes whose row allows it.
 
-## Functions
-
-### storesLastSignInCookie()
-
-```ts
-function storesLastSignInCookie(ctx): boolean;
-```
-
-Whether the browser that signs in allowed the `preferences` purpose of
-optional storage: its choice rides in a first-party cookie of the consent
-manager (`backend.storage`), which the request carries. Without that
-cookie, nothing was allowed. The `beforeStoreCookie` of the package's
-`lastLoginMethod`; pass it to one of your own to tie the cookie to the
-same choice.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | \{ `headers?`: `Headers` \| `null`; `request?`: \| \{ `headers`: `Headers`; \} \| `null`; \} |
-| `ctx.headers?` | `Headers` \| `null` |
-| `ctx.request?` | \| \{ `headers`: `Headers`; \} \| `null` |
-
-#### Returns
-
-`boolean`
-
 ## References
 
 ### AccountDeletion
@@ -1882,12 +1375,6 @@ Re-exports [AccountExport](/docs/reference/api/use-account#accountexport)
 ### AccountExportStatus
 
 Re-exports [AccountExportStatus](/docs/reference/api/use-account#accountexportstatus)
-
-***
-
-### AdminSession
-
-Re-exports [AdminSession](/docs/reference/api/use-admin-directory#adminsession)
 
 ***
 
@@ -1912,9 +1399,3 @@ Re-exports [AdminWorkspace](/docs/reference/api/use-admin-directory#adminworkspa
 ### AdminWorkspaceDetail
 
 Re-exports [AdminWorkspaceDetail](/docs/reference/api/use-admin-directory#adminworkspacedetail)
-
-***
-
-### AdminWorkspaceMember
-
-Re-exports [AdminWorkspaceMember](/docs/reference/api/use-admin-directory#adminworkspacemember)

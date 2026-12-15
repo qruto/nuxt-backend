@@ -13,8 +13,8 @@ import { BACKEND_EVENTS, type BackendEventType, type EventChannel, IN_APP_ONLY_A
 
 /**
  * The channels a notification may take. `app` is the inbox; `email` and
- * `push` arrive with the preferences, behind {@link ChannelGate} and
- * {@link ChannelHandler}.
+ * `push` arrive with the preferences, behind `ChannelGate` and
+ * `ChannelHandler`.
  */
 export type NotificationChannel = 'app' | 'email' | 'push'
 
@@ -54,7 +54,7 @@ export interface NotificationKind {
   page: NotificationDestination
   /** Nobody hears of what they did themselves (a role they changed, a plan they switched). */
   skipSelf?: true
-  /** News about the account's own safety or money: its email and push skip the weekly cap and the quiet hours ({@link NotifyKind.transactional}). */
+  /** News about the account's own safety or money: its email and push skip the weekly cap and the quiet hours (`NotifyKind.transactional`). */
   transactional?: true
   /** The billing feature that records it: the channel list leaves the kind out while the deployment has never used it. */
   feature?: NotificationFeature
@@ -350,7 +350,7 @@ export interface ChannelHandler<Ctx> {
 export const vEventData = v.record(v.string(), v.union(v.string(), v.number(), v.boolean(), v.array(v.string())))
 
 /**
- * What the component hands the app's `deliverNotification` for one channel
+ * What the component hands the app's `runDelivery` for one channel
  * of one notification: ids and the kind's few values, never an address or
  * words, which the app reads and writes as it sends. `attempt` and
  * `deviceId` are a push retried on one device.

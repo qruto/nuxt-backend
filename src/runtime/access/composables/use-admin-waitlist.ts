@@ -7,11 +7,11 @@ import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import type { WaitlistApiRefs, WaitlistCaps, WaitlistConsole } from './use-waitlist'
+import type { WaitlistApiRefs, WaitlistCaps, AdminWaitlist } from './use-waitlist'
 import type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
 import { missingFunction } from '../../core/utils/missing-function'
 
-export type { WaitlistCaps, WaitlistConsole, WaitlistEntryRow } from './use-waitlist'
+export type { WaitlistCaps, AdminWaitlist, WaitlistEntry } from './use-waitlist'
 export type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
 
 /** What the Waitlist tab narrows its list by; an empty field narrows nothing. */
@@ -34,7 +34,7 @@ export interface UseAdminWaitlistOptions {
 
 export interface UseAdminWaitlistReturn {
   /** The Waitlist tab's data, live. `null` for a caller who is no administrator, `undefined` while it is read. */
-  console: ComputedRef<WaitlistConsole | null | undefined>
+  console: ComputedRef<AdminWaitlist | null | undefined>
   /** `true` while it is first read. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
@@ -69,7 +69,7 @@ export function useAdminWaitlist(options: UseAdminWaitlistOptions = {}): UseAdmi
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
   const filter = computed(() => Object.fromEntries(Object.entries(toValue(options.filter) ?? {}).filter(([, value]) => typeof value === 'string' && value.trim())) as WaitlistFilter)
-  const read = useLiveQuery(api.getWaitlistConsole, () => (signedOut.value ? 'skip' : filter.value))
+  const read = useLiveQuery(api.getAdminWaitlist, () => (signedOut.value ? 'skip' : filter.value))
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {
@@ -84,7 +84,7 @@ export function useAdminWaitlist(options: UseAdminWaitlistOptions = {}): UseAdmi
   const decline = call(api.declineWaitlist, 'declineWaitlist')
   const note = call(api.noteWaitlist, 'noteWaitlist')
   const planWave = call(api.planWaitlistWave, 'planWaitlistWave')
-  const readCaps = api.getWaitlistCaps ? useAction(api.getWaitlistCaps) : null
+  const readCaps = api.getAdminWaitlistCaps ? useAction(api.getAdminWaitlistCaps) : null
 
   const state = combineState({ reads: [read], session: { isLoading: authLoading }, actions: actions, refusalFirst: true })
   return {

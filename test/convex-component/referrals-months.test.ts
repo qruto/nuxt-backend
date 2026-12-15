@@ -4,11 +4,11 @@ import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionRe
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import type { ReferralsView } from '../../src/convex/billing/referrals/index'
+import type { ReferralsView } from '#hub/referrals'
 import { addMonths } from '../../src/convex/billing/passes'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { catalogItem } from '../helpers/catalog-item'
 
@@ -35,7 +35,7 @@ const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
     team: { name: 'Team', prices: { month: 3000 }, credits: { meter: 'credits', units: 2000 } },
   },
   packs: { credits500: { name: '500 credits', price: 2000, credits: { meter: 'credits', units: 500 } } },
-} as BillingCatalog }))
+} as Catalog }))
 
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
@@ -68,7 +68,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'referrals-months-secret-0123456789abcdefghijklmn')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })
@@ -118,7 +118,7 @@ afterEach(async () => {
 
 type Caller = Awaited<ReturnType<typeof asUser>>
 
-const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:getReferralCode'), {}) as { code: string }).code
+const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:ensureReferralCode'), {}) as { code: string }).code
 const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<ReferralsView | null>
 const sweep = () => t.action(internalFn('backend:runReferralSweep'), { op: 'sweep' })
 const checkoutAt = (url: string) => Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!

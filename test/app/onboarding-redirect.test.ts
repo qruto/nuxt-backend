@@ -4,14 +4,14 @@ import { flushPromises } from '@vue/test-utils'
 import { useNuxtApp } from '#imports'
 import { defineComponent, h, ref } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { leavesAlone, ONBOARDING_REDIRECT_WINDOW_MS, watchOnboarding } from '../../src/runtime/auth/utils/onboarding-redirect'
 
 // The one redirect that leads a new account to /welcome: right after
 // sign-up, after the required consents, never during an administrator's
 // visit, never in the middle of an invitation or a sign-in, and only once.
 
-let backend: BackendMock
+let backend: MockBackend
 const route = ref({ path: '/studio', fullPath: '/studio' })
 const goTo = (path: string, fullPath = path) => {
   route.value = { path, fullPath }
@@ -42,7 +42,7 @@ async function start(): Promise<void> {
 beforeEach(() => {
   push.mockClear()
   goTo('/studio')
-  backend = createBackendMock({ user: { createdAt: new Date(Date.now() - 60_000) } })
+  backend = mockBackend({ user: { createdAt: new Date(Date.now() - 60_000) } })
   backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
   backend.state.queries['backend:getConsents'] = consents()
 })
@@ -131,7 +131,7 @@ describe('the redirect to the first run', () => {
   })
 
   it('never sends anyone while an administrator visits the account', async () => {
-    backend = createBackendMock({ user: { createdAt: new Date() }, session: { impersonatedBy: 'admin-1' } })
+    backend = mockBackend({ user: { createdAt: new Date() }, session: { impersonatedBy: 'admin-1' } })
     backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
     backend.state.queries['backend:getConsents'] = consents()
     await start()
@@ -139,7 +139,7 @@ describe('the redirect to the first run', () => {
   })
 
   it('never sends an account created more than a day ago', async () => {
-    backend = createBackendMock({ user: { createdAt: new Date(Date.now() - ONBOARDING_REDIRECT_WINDOW_MS - 1_000) } })
+    backend = mockBackend({ user: { createdAt: new Date(Date.now() - ONBOARDING_REDIRECT_WINDOW_MS - 1_000) } })
     backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
     backend.state.queries['backend:getConsents'] = consents()
     await start()

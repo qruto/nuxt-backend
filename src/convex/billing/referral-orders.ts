@@ -16,7 +16,7 @@ export interface ReferralOrder {
  * Hand the referral program the orders it counts: a paid order of the
  * person a referral brought starts its hold, and a refund of the order a
  * referral holds voids it. The program lives in the component's tables, so
- * the billing module needs no knowledge of the app's `setupReferrals`
+ * the billing module needs no knowledge of the referral program's
  * options: the terms each referral was claimed under travel with it.
  *
  * Only a real purchase counts: a free order, a gift's purchase or claim, and

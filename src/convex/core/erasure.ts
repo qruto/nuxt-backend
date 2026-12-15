@@ -1,5 +1,5 @@
 // What the halves of an erasure agree on about the calls it waits on: the
-// component that keeps the rows, the app's `eraseAccountData` that
+// component that keeps the rows, the app's `runErasure` that
 // schedules them, and the CLI that counts them (`upgrade`, `doctor`).
 
 /** How long past its date a scheduled deletion still waits on its call, before the call counts as lost: a day. */

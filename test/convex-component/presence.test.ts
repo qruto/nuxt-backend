@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import presenceTest from '@convex-dev/presence/test'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { setupPresence } from '#hub/presence'
 
 // Who is here, behind the backend's sign-in: a heartbeat counts the signed-in
@@ -17,7 +17,7 @@ const guarded = setupPresence(components, {
 
 const small = setupPresence(components, { limit: 1 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './presence.js': () => Promise.resolve({ list: open.list, heartbeat: open.heartbeat, disconnect: open.disconnect }),
   './guarded.js': () => Promise.resolve({ heartbeat: guarded.heartbeat }),
@@ -45,7 +45,7 @@ const refs = {
 }
 
 /** The same functions in an app that never mounted the component. */
-const unmountedApp = defineBackendTestApp(defineSchema({}), {
+const unmountedApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './presence.js': () => Promise.resolve({ list: open.list, heartbeat: open.heartbeat }),
 })

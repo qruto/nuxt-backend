@@ -5,7 +5,7 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData } from '#app'
 import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { billingRead, pricingRead } from '../helpers/billing-reads'
-import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // The `/settings` page by what the app serves and what the person may read:
@@ -23,7 +23,7 @@ const NONE = { page: [], isDone: true, continueCursor: '' }
 const MANAGERS = ['backend:listWorkspaceActivity', 'backend:listOrders']
 
 function person(role: 'owner' | 'member'): { asked: Set<string> } {
-  const backend = createBackendMock({ user: {}, workspaces: [{ id: 'ws-1', name: 'Acme', slug: 'acme', role }], activeWorkspace: 'ws-1' })
+  const backend = mockBackend({ user: {}, workspaces: [{ id: 'ws-1', name: 'Acme', slug: 'acme', role }], activeWorkspace: 'ws-1' })
   const asked = new Set<string>()
   const answers = {
     'backend:getPricing': pricingRead([], []),

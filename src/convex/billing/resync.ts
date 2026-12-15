@@ -8,11 +8,13 @@ import { pageBillingEntities } from './free-plan.js'
 import { providerRateLimit } from './rate-limit.js'
 import type { RunWriteCtx } from './types/base.js'
 
-// `nuxt-backend billing resync`: every billing entity's entitlements read
-// again from the provider into the component's cache, the way one entity's
-// are by `syncEntitlements`. What heals a cache that missed webhooks (an
-// endpoint that was off, a secret that changed, a deployment restored from a
-// backup), or that a catalog change left stale. It pages the entities as the
+// `nuxt-backend billing resync`: every billing entity's subscriptions read
+// back from the provider into the backend's records, and its entitlements
+// worked out from them again, the way one entity's are by
+// `syncEntitlements`. What heals records that missed webhooks (an endpoint
+// that was off, a secret that changed, a deployment restored from a
+// backup), or entitlements a catalog change left stale. Credits are the
+// ledger's, which no resync touches. It pages the entities as the
 // free plan's backfill does, and reads them in turn, paced under the
 // provider's rate limit (the sandbox's is 100 requests a minute, shared with
 // the app's own): a refused read waits as long as the provider's
@@ -23,11 +25,7 @@ import type { RunWriteCtx } from './types/base.js'
 // a second sweep beside a running one: the CLI says to wait for that line.
 // An app that bills entities of its own (`billTo: 'user'` with its own
 // `resolveEntity`, a team in its own tables) has none the backend can page:
-// the sweep says so, and each entity is read again by its id. Where the
-// backend keeps the records (every provider), the entity's
-// subscriptions are read back from the provider into them first, so an
-// entity whose rows are missing (0.6's adapter data, which 0.7 does not
-// carry) keeps its plan instead of dropping to the free one.
+// the sweep says so, and each entity is read again by its id.
 
 /**
  * What one run answers: a page queued (and whether more follow), one
@@ -84,13 +82,13 @@ function gaveUp(entityId: string, attempt: number, rateLimited: boolean, outlast
   return 'failed'
 }
 
-/** The entitlement resync of one `setupBilling` call. */
+/** The entitlement resync of one billing instance. */
 export function createResync(
   { components, config, billTo, entityDeleting, requireProviderAccess, fn }: BillingContext,
   { refreshEntitlements }: Pick<BillingEntitlements, 'refreshEntitlements'>,
   rebuildSubscriptions?: (ctx: RunWriteCtx, entityId: string) => Promise<void>,
 ) {
-  // The scaffold's `resyncEntitlements`, by its module name: what each run of a sweep schedules next.
+  // `resyncEntitlements`, by the name the app deploys it under: what each run of a sweep schedules next.
   const reference = makeFunctionReference<'action', ResyncArgs>(RESYNC_ENTITLEMENTS_FUNCTION) as unknown as FunctionReference<'action', 'internal', ResyncArgs>
 
   /** One read of an entity's state: left alone while an erasure deletes it. */
@@ -167,7 +165,7 @@ export function createResync(
   }
 
   // Internal, as `startFreePlan` is: without `entityId` it starts a sweep of
-  // every existing billing entity (`npx convex run billing:resyncEntitlements
+  // every existing billing entity (`npx convex run backend:resyncEntitlements
   // '{}'`), answering how many the first page holds, and each later run reads
   // a page in turn and schedules the next; with one, it reads that entity's
   // state again. With `billTo: 'workspace'` a resolver of the app's own

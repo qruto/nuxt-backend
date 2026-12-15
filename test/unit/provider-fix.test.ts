@@ -3,7 +3,7 @@ import { applyProviderChanges, billingEndpointFindings, planEndpointChanges, pla
 import { polarProvider } from '../../src/cli/billing/provider'
 import { PROVIDER_EMAILS, type ProviderAccount, type ProviderEmail } from '../../src/convex/billing/providers/objects'
 import { changeConfirmation, fixProviderSettings, syncEmailOnFix } from '../../src/cli/provider-fix'
-import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '#hub/catalog'
+import { BILLING_WEBHOOK_PROVISION_EVENTS, type Catalog } from '#hub/catalog'
 import type { EmailSyncReport } from '../../src/convex/email/sync'
 import type { InboundSyncReport } from '../../src/convex/email/inbound/index'
 
@@ -16,8 +16,8 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-const TRIAL_CATALOG = { plans: { pro: { name: 'Pro', price: { month: 900 }, trial: { days: 14 } } } } as unknown as BillingCatalog
-const NO_TRIAL = { plans: { pro: { name: 'Pro', price: { month: 900 } } } } as unknown as BillingCatalog
+const TRIAL_CATALOG = { plans: { pro: { name: 'Pro', price: { month: 900 }, trial: { days: 14 } } } } as unknown as Catalog
+const NO_TRIAL = { plans: { pro: { name: 'Pro', price: { month: 900 } } } } as unknown as Catalog
 
 /** An account with every email and protection on, but what `overrides` says. */
 function account({ oneTrialPerCustomer = true, emails = {} }: { oneTrialPerCustomer?: boolean, emails?: Partial<Record<ProviderEmail, boolean>> } = {}): ProviderAccount {

@@ -3,7 +3,7 @@ import { ENTITY_METADATA_KEY, INVOICE_MAX_BYTES, loggableId, pathSegment, provid
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { Order, Refund, ProviderSubscription } from '../records.js'
-import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { dodoCardUpdate, dodoEvent, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
 import { verifyDodoSignature } from './webhook.js'
 
@@ -154,9 +154,9 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
   const partOf = async (paymentId: string, amount: number): Promise<Raw> => {
     const payment = await getPayment('payment read', paymentId)
     const lines = await getLines(paymentId, str(payment.currency) ?? undefined)
-    if (lines?.partial_refund_allowed === false) throw new ProviderUnsupportedError('dodo', 'refund part of this payment', 'its payment method refunds in full only: refund the whole order.')
+    if (lines?.partial_refund_allowed === false) throw new BillingUnsupportedError('dodo', 'refund part of this payment', 'its payment method refunds in full only: refund the whole order.')
     const itemId = str(refundableLine(lines)?.items_id)
-    if (!itemId) throw new ProviderUnsupportedError('dodo', 'refund part of this payment', 'it has no line item to refund part of: refund the whole order.')
+    if (!itemId) throw new BillingUnsupportedError('dodo', 'refund part of this payment', 'it has no line item to refund part of: refund the whole order.')
     return { items: [{ item_id: itemId, amount }], currency: str(lines?.currency) ?? str(payment.currency) }
   }
 
@@ -205,7 +205,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       return { url: providerUrl('dodo', 'portal session', session?.link) }
     },
     verifyRedirect: async () => {
-      throw new ProviderUnsupportedError('dodo', 'verify a checkout redirect', 'Dodo signs nothing on the return URL: read the checkout back by its id.')
+      throw new BillingUnsupportedError('dodo', 'verify a checkout redirect', 'Dodo signs nothing on the return URL: read the checkout back by its id.')
     },
     customers: {
       // Dodo filters customers by email alone, and the API cannot search metadata: the one of the entity is the match that carries its id.
@@ -226,7 +226,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         return { id: readAs('customer creation', str(created?.customer_id)) }
       },
       delete: async () => {
-        throw new ProviderUnsupportedError('dodo', 'delete a customer', 'Dodo has no endpoint that deletes one: record that its copy stays, or ask Dodo\'s support.')
+        throw new BillingUnsupportedError('dodo', 'delete a customer', 'Dodo has no endpoint that deletes one: record that its copy stays, or ask Dodo\'s support.')
       },
     },
     getSubscription: subscriptionId => getSubscription('subscription read', subscriptionId),
@@ -272,7 +272,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       }
       catch (error) {
         // 404: no change is scheduled, which is what was asked for. A subscription that is not there fails the read below.
-        if (!(error instanceof ProviderHttpError) || error.statusCode !== 404) throw error
+        if (!(error instanceof BillingHttpError) || error.statusCode !== 404) throw error
       }
       return getSubscription('plan change cancellation', subscriptionId)
     },
@@ -284,7 +284,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     uncancelSubscription: subscriptionId => patchSubscription('uncancellation', subscriptionId, { cancel_at_next_billing_date: false }),
     // `paused` and `active` are sent alone, or Dodo answers 422. A pause has no end date.
     pauseSubscription: async (subscriptionId, options) => {
-      if (options?.until !== undefined) throw new ProviderUnsupportedError('dodo', 'pause a subscription until a date', 'a pause on Dodo lasts until it is resumed: leave `until` out.')
+      if (options?.until !== undefined) throw new BillingUnsupportedError('dodo', 'pause a subscription until a date', 'a pause on Dodo lasts until it is resumed: leave `until` out.')
       return patchSubscription('pause', subscriptionId, { status: 'paused' })
     },
     resumeSubscription: subscriptionId => patchSubscription('resume', subscriptionId, { status: 'active' }),
@@ -293,7 +293,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
       const part = amount === undefined ? undefined : await partOf(orderId, amount)
       const refund = await call('refund', { method: 'POST', path: 'refunds', headers: keyed(idempotencyKey), body: { payment_id: orderId, ...part, reason: refundReason(reason) } }).catch((error: unknown) => {
         // An earlier refund made in the settlement currency (in the dashboard) leaves the payment refundable in that currency only.
-        if (part && error instanceof ProviderHttpError && error.code === 'REFUND_CURRENCY_NOT_SUPPORTED') throw new ProviderUnsupportedError('dodo', 'refund part of this payment in the currency the customer paid', 'an earlier refund was made in the settlement currency: refund the rest in the Dodo dashboard.')
+        if (part && error instanceof BillingHttpError && error.code === 'REFUND_CURRENCY_NOT_SUPPORTED') throw new BillingUnsupportedError('dodo', 'refund part of this payment in the currency the customer paid', 'an earlier refund was made in the settlement currency: refund the rest in the Dodo dashboard.')
         throw error
       })
       return readAs<Refund>('refund', readDodoRefund(refund))
@@ -304,7 +304,7 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
         return readAs('refund read', readDodoRefund(await call('refund read', { method: 'GET', path: `refunds/${id(refundId)}` })))
       }
       catch (error) {
-        if (!(error instanceof ProviderHttpError) || error.statusCode !== 404) throw error
+        if (!(error instanceof BillingHttpError) || error.statusCode !== 404) throw error
       }
       return readAs('dispute read', readDodoDispute(await call('dispute read', { method: 'GET', path: `disputes/${id(refundId)}` })))
     },

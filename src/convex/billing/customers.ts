@@ -107,5 +107,5 @@ export function createCustomers(
   return { mappedCustomer, profileOf, trialAllowed, recordTrial, portal }
 }
 
-/** The customer functions of one `setupBilling` call. */
+/** The customer functions of one billing instance. */
 export type BillingCustomers = ReturnType<typeof createCustomers>

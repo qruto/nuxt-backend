@@ -8,11 +8,11 @@ import { createModels } from '../fixtures/polar-fake/models'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { newId, stableId } from '../fixtures/polar-fake/state'
 import { toWire, type WireInput } from '../fixtures/polar-fake/wire'
-import type { BillingCatalog } from '#hub/catalog'
-import { setupBilling } from 'nuxt-backend/billing'
-import type { BillingCatalogIds } from '#hub/billing-records'
+import type { Catalog } from '#hub/catalog'
+import { setupBilling } from '#hub/billing'
+import type { CatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { catalogItem } from '../helpers/catalog-item'
 
@@ -27,14 +27,14 @@ const FAKE = 'https://127.0.0.1:4794'
 const ENDPOINT = 'https://provider-records.convex.site/billing/events'
 const SECRET = signingSecret()
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: { pro: { name: 'Pro', prices: { month: 1200 }, credits: { meter: 'credits', units: 500 } } },
 }
 
 const PRO = stableId('product', 'pro')
-const GENERATED: BillingCatalogIds = {
+const GENERATED: CatalogIds = {
   products: { pro: PRO },
   plans: { pro: { month: PRO } },
   meters: { credits: { meterId: stableId('meter', 'credits'), eventName: 'credits', property: 'amount' } },
@@ -51,7 +51,7 @@ const billing = setupBilling(components as never, { email: setupEmail(components
 const http = httpRouter()
 http.route({ path: '/billing/events', method: 'POST', handler: httpActionGeneric((ctx, request) => billing.webhookHandler(ctx as never, request)) })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve(billing.api),
   './http.js': () => Promise.resolve({ default: http }),

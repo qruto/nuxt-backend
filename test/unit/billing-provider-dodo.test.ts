@@ -4,7 +4,7 @@ import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { createDodoProvider, DODO_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/dodo/index'
 import type { ProviderEvent, Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
-import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, refundState, subscriptionState } from './billing-provider-suite'
 import type { EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
@@ -829,9 +829,9 @@ describe('dodo, on the wire', () => {
 
   it('refuses a part of a payment that has no line, or whose method refunds in full only, before any refund is sent', async () => {
     const whole = host((route, request) => route === 'GET payments/:id/line-items' ? { ...payments.lineItems[segments(request)[1]!], partial_refund_allowed: false } : undefined)
-    expect(await rejection(whole.adapter.refundOrder({ orderId: text(pay.renewal.payment_id), amount: 100, idempotencyKey: 'refund:a' }))).toBeInstanceOf(ProviderUnsupportedError)
+    expect(await rejection(whole.adapter.refundOrder({ orderId: text(pay.renewal.payment_id), amount: 100, idempotencyKey: 'refund:a' }))).toBeInstanceOf(BillingUnsupportedError)
     const lineless = host()
-    expect(await rejection(lineless.adapter.refundOrder({ orderId: text(pay.cardSaved.payment_id), amount: 100, idempotencyKey: 'refund:b' }))).toBeInstanceOf(ProviderUnsupportedError)
+    expect(await rejection(lineless.adapter.refundOrder({ orderId: text(pay.cardSaved.payment_id), amount: 100, idempotencyKey: 'refund:b' }))).toBeInstanceOf(BillingUnsupportedError)
     expect([...whole.sent, ...lineless.sent].every(request => request.method === 'GET')).toBe(true)
   })
 
@@ -839,14 +839,14 @@ describe('dodo, on the wire', () => {
     const settled = host(route => route === 'POST refunds' ? refused(400, 'REFUND_CURRENCY_NOT_SUPPORTED') : undefined)
     const part = { orderId: text(pay.renewal.payment_id), amount: 100, idempotencyKey: 'refund:c' }
     const error = await rejection(settled.adapter.refundOrder(part))
-    expect(error).toBeInstanceOf(ProviderUnsupportedError)
+    expect(error).toBeInstanceOf(BillingUnsupportedError)
     expect((error as Error).message).toContain('Dodo dashboard')
     // The same code on a whole refund is Dodo's own refusal.
     expect(await rejection(settled.adapter.refundOrder({ orderId: part.orderId, idempotencyKey: 'refund:d' }))).toMatchObject({ statusCode: 400, code: 'REFUND_CURRENCY_NOT_SUPPORTED' })
     const gone = dodo(() => refused(404, 'PAYMENT_NOT_FOUND'))
     const missing = await rejection(gone.adapter.refundOrder({ orderId: 'pay_gone', idempotencyKey: 'refund:e' }))
-    expect(missing).toBeInstanceOf(ProviderHttpError)
-    expect(missing).not.toBeInstanceOf(ProviderUnsupportedError)
+    expect(missing).toBeInstanceOf(BillingHttpError)
+    expect(missing).not.toBeInstanceOf(BillingUnsupportedError)
     expect(missing).toMatchObject({ statusCode: 404, code: 'PAYMENT_NOT_FOUND', retryable: false })
   })
 

@@ -107,7 +107,7 @@ describe('a deployment without the support inbox', () => {
     const { runInboundSync } = await import('../../src/cli/email')
     const { ConvexCliError } = await vi.importActual<typeof import('#hub/convex-cli')>('#hub/convex-cli')
     // What `convex run` prints for a function it has not: the reason first, then the list, whose tail the message quotes.
-    const missing = new ConvexCliError('convex run exited with code 1: • strips:writeCaptions • webhooks:replayWebhookDelivery', { code: 1, signal: null, timedOut: false, stderrTail: '• strips:writeCaptions • webhooks:replayWebhookDelivery', missingFunction: true })
+    const missing = new ConvexCliError('convex run exited with code 1: • strips:writeCaptions • webhooks:replayWebhook', { code: 1, signal: null, timedOut: false, stderrTail: '• strips:writeCaptions • webhooks:replayWebhook', missingFunction: true })
     const throwing = (error: Error) => (async () => {
       throw error
     }) as never

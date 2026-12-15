@@ -4,7 +4,8 @@ import { readEnv, backendEnvironment } from '../core/delivery.js'
 import { noCatalog, outsideCatalog } from './catalog-keys.js'
 import { passProductOf } from './passes.js'
 import type { RunQueryCtx } from './types/base.js'
-import type { CampaignAttribution, CheckoutTrial } from './types/options.js'
+import type { Campaign } from '../events/funnel.js'
+import type { CheckoutTrial } from './types/options.js'
 import { backendError } from '../core/errors.js'
 import { trustsLocalOrigins } from '../core/environment.js'
 import { isLocalOrigin } from '../core/local-origins.js'
@@ -26,7 +27,7 @@ import { logBackend } from '../core/log.js'
  * `referralId`, which marks a referral reward's own checkout and keeps its
  * order out of the referral program's count. The keys
  * earlier releases wrote stay reserved, and the `utm_` prefix is too: the
- * package writes it from {@link CampaignAttribution}.
+ * package writes it from {@link Campaign}.
  */
 export const RESERVED_METADATA_KEYS = ['userId', 'gift', 'giftId', 'phase', 'recipientEmail', 'purchaserUserId', 'giftRecipient', 'openedBy', 'emailOptOut', 'referralId'] as const
 
@@ -81,13 +82,13 @@ function originOf(value: string | undefined): string | null {
   }
 }
 
-/** The rules every purchase goes through, bound to one `setupBilling` call. */
+/** The rules every purchase goes through, bound to one billing instance. */
 export function createPurchaseRules({ config, catalogIds: generated, products, retiredProductIds, freePlan, reads }: BillingContext) {
   // An entry without a scheme (`app.example.com`) is no origin and never
   // matches: say so when billing is set up, not on a refused checkout.
   for (const entry of config.trustedOrigins ?? []) {
     if (originOf(entry) === null) {
-      logBackend('warn', 'billing.trusted_origin_invalid', 'A setupBilling trustedOrigins entry is no http(s) origin, so it trusts nothing: write it with its scheme, as https://app.example.com.')
+      logBackend('warn', 'billing.trusted_origin_invalid', 'A `billing.trustedOrigins` entry is no http(s) origin, so it trusts nothing: write it with its scheme, as https://app.example.com.')
     }
   }
   // The catalog keys `billing sync` wrote as packs, when the generated catalog has them.
@@ -95,7 +96,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
 
   /**
    * The origins a buyer may return to: `SITE_URL`'s, then
-   * `setupBilling({ trustedOrigins })`, read per call so an env change
+   * `defineBackend({ billing: { trustedOrigins } })`, read per call so an env change
    * applies without a redeploy of the code. On a `development`
    * `BACKEND_ENVIRONMENT` (the same switch auth reads) any local origin too:
    * loopback on any port, or a `.localhost` name over https.
@@ -118,12 +119,12 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
     throw backendError(
       'invalid_input',
       { field },
-      `[nuxt-backend] Billing: \`${field}\` must be on the site's own origin (SITE_URL) or one of setupBilling's \`trustedOrigins\`.`,
+      `[nuxt-backend] Billing: \`${field}\` must be on the site's own origin (SITE_URL) or one of \`billing.trustedOrigins\`.`,
     )
   }
 
   /**
-   * The provider product ids of the app's catalog: `setupBilling({ products })`,
+   * The provider product ids of the app's catalog: `defineBackend({ billing: { products } })`,
    * else the generated catalog's. An app with none sells nothing yet, which
    * is `not_ready`, not the buyer's mistake.
    */
@@ -168,7 +169,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
   /**
    * The provider product of a catalog pack, by its catalog key. With the
    * generated catalog's `packs` (written by `billing sync`), the key must
-   * be one of them; with `setupBilling({ products })` alone, the product
+   * be one of them; with `defineBackend({ billing: { products } })` alone, the product
    * must be one the provider sells once. Either way the product must be
    * synced and one-time, never a plan. The key is not repeated back: it is
    * the client's.
@@ -280,7 +281,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
  * empty ones dropped: attribution comes from a URL anyone can edit, so a
  * long one is shortened rather than turned into a failed checkout.
  */
-export function campaignMetadata(utm: CampaignAttribution | undefined): Record<string, string> {
+export function campaignMetadata(utm: Campaign | undefined): Record<string, string> {
   const flat: Record<string, string> = {}
   for (const field of CAMPAIGN_FIELDS) {
     const value = utm?.[field]?.trim().slice(0, CAMPAIGN_VALUE_LENGTH)
@@ -322,5 +323,5 @@ export function trialPayload(trial: CheckoutTrial | false | undefined): { allowT
   return { allowTrial: true, trialInterval: shape.interval, trialIntervalCount: count }
 }
 
-/** The purchase rules of one `setupBilling` call. */
+/** The purchase rules of one billing instance. */
 export type PurchaseRules = ReturnType<typeof createPurchaseRules>

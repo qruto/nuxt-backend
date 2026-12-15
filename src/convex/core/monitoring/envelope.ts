@@ -15,10 +15,11 @@ import { isLoopbackUrl } from '../loopback.js'
 export type CronInterval = Parameters<Crons['interval']>[1]
 
 /**
- * When a monitored job runs, as its monitor expects it: `every` an
- * interval, or on a `cron` expression (five fields, UTC).
+ * When a job runs: `every` an interval (`{ hours: 24 }`), or on a `cron`
+ * expression (five fields, UTC). What a retention rule is scheduled by, and
+ * what a monitored job's monitor expects.
  */
-export type BackendCronSchedule
+export type CronSchedule
   = | { every: CronInterval, cron?: never }
     | { cron: string, every?: never }
 
@@ -417,7 +418,7 @@ export interface CheckInInput {
    * The job's schedule. Given, the check-in creates the monitor when it is
    * missing and keeps its schedule in step with the code.
    */
-  schedule?: BackendCronSchedule
+  schedule?: CronSchedule
   /** How long the run took. */
   durationMs?: number
   environment?: string
@@ -433,7 +434,7 @@ export function monitorSlug(name: string): string {
 }
 
 /** A schedule as the monitor's config takes it. Intervals count whole minutes, the shortest a monitor knows. */
-function monitorScheduleConfig(schedule: BackendCronSchedule): Record<string, unknown> {
+function monitorScheduleConfig(schedule: CronSchedule): Record<string, unknown> {
   if (schedule.cron !== undefined) return { type: 'crontab', value: schedule.cron }
   // One unit is set, as Convex's `crons.interval` takes it; the others read as 0.
   const { seconds = 0, minutes = 0, hours = 0 } = schedule.every as { seconds?: number, minutes?: number, hours?: number }

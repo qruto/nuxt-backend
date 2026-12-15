@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { AdminJobView, QueueChange } from '../../../convex/ai/jobs/api'
+import type { AdminJob, QueueChange } from '../../../convex/ai/jobs/api'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { type CursorPages, useCursorPages } from '../../core/utils/cursor-pages'
@@ -11,7 +11,7 @@ import { type BackendLabels, type LabelKey, useLabels } from '../../core/composa
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useReauthentication } from '../../auth/composables/use-reauthentication'
 
-export type { AdminJobView, QueueChange } from '../../../convex/ai/jobs/api'
+export type { AdminJob, QueueChange } from '../../../convex/ai/jobs/api'
 
 /** A tier as the Queue tab shows it. */
 export interface QueueTier {
@@ -58,7 +58,7 @@ export interface QueueOverview {
 /** The queue functions re-exported from your `backend/jobs.ts`. */
 export interface JobQueueApiRefs {
   getQueue?: FunctionReference<'query', 'public', Record<string, never>, QueueOverview>
-  listJobs?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null }, deadLetters?: boolean }, { page: AdminJobView[], isDone: boolean, continueCursor: string }>
+  listJobs?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null }, deadLetters?: boolean }, { page: AdminJob[], isDone: boolean, continueCursor: string }>
   setQueue?: FunctionReference<'mutation', 'public', QueueChange & Record<string, unknown>, null>
   cancelJob?: FunctionReference<'mutation', 'public', { jobId: string, refund?: boolean }, null>
   retryJob?: FunctionReference<'mutation', 'public', { jobId: string }, null>
@@ -76,7 +76,7 @@ export interface UseJobQueueReturn {
   /** The queue, its tiers and its models; `undefined` while it loads, and for anyone but an administrator, whose refusal (`forbidden`) is in `error`. */
   queue: ComputedRef<QueueOverview | undefined>
   /** The page of jobs in view, newest first. */
-  jobs: ComputedRef<AdminJobView[]>
+  jobs: ComputedRef<AdminJob[]>
   /** Show the dead letters only. */
   deadLetters: Ref<boolean>
   /** Paging through the jobs. */

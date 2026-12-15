@@ -18,7 +18,7 @@ export const DEFAULT_ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp'] 
 export const UNCLAIMED_FILE_MS = 24 * 60 * 60 * 1000
 
 /** How long a signed URL works by default: an hour. */
-export const SIGNED_URL_TTL_MS = 60 * 60 * 1000
+export const SIGNED_URL_TTL = 60 * 60 * 1000
 
 /**
  * How often the component's URL clock ticks. A query that signs a URL
@@ -36,7 +36,7 @@ export const SIGNED_URL_REFRESH_MS = 30 * 60 * 1000
 export const SIGNED_URL_CLOCK_MAX_MS = 24 * 60 * 60 * 1000
 
 /** The longest a signed URL works: seven days. */
-export const SIGNED_URL_TTL_MAX_MS = 7 * 24 * 60 * 60 * 1000
+export const MAX_SIGNED_URL_TTL = 7 * 24 * 60 * 60 * 1000
 
 /** Where a signed URL is served, on the deployment's HTTP routes: `<site>/storage/<id>?expires=…&signature=…`. */
 export const SIGNED_URL_PATH = '/storage/'
@@ -424,9 +424,9 @@ export async function verifyFileUrl(secret: string, storageId: string, expires: 
   return difference === 0
 }
 
-/** A signed URL's life: `ttl` clamped to {@link SIGNED_URL_TTL_MAX_MS}, an hour when it is not a positive number. */
+/** A signed URL's life: `ttl` clamped to {@link MAX_SIGNED_URL_TTL}, an hour when it is not a positive number. */
 function signedUrlSpan(ttl: number | undefined): number {
-  return ttl !== undefined && Number.isFinite(ttl) && ttl > 0 ? Math.min(ttl, SIGNED_URL_TTL_MAX_MS) : SIGNED_URL_TTL_MS
+  return ttl !== undefined && Number.isFinite(ttl) && ttl > 0 ? Math.min(ttl, MAX_SIGNED_URL_TTL) : SIGNED_URL_TTL
 }
 
 /** Whether a signed URL working `ttl` reads the URL clock: one shorter than {@link SIGNED_URL_CLOCK_MAX_MS}. */
@@ -437,7 +437,7 @@ export function readsUrlClock(ttl?: number): boolean {
 const HOUR_MS = 60 * 60 * 1000
 
 /**
- * When a signed URL working `ttl` (clamped to {@link SIGNED_URL_TTL_MAX_MS})
+ * When a signed URL working `ttl` (clamped to {@link MAX_SIGNED_URL_TTL})
  * expires, on a grid, so the same query run again answers the same URL and
  * the browser's cache of the file holds.
  *

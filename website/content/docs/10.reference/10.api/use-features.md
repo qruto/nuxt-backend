@@ -12,7 +12,7 @@ navigation:
 
 ## Interfaces
 
-### QuotaUsage
+### Quota
 
 **`Experimental`**
 
@@ -47,14 +47,14 @@ quota, so a quota fails closed — or `'unlimited'`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="plans"></a> `plans` | `ComputedRef`\<`string`[] \| `undefined`\> | Active product ids the user is subscribed to, or `undefined` while loading. |
-| <a id="benefits"></a> `benefits` | `ComputedRef`\< \| [`EntitlementBenefit`](/docs/reference/api/billing#entitlementbenefit)[] \| `undefined`\> | Granted benefits (entitlements), or `undefined` while loading. |
-| <a id="quotas"></a> `quotas` | `ComputedRef`\<`Record`\<`string`, [`QuotaUsage`](#quotausage)\> \| `undefined`\> | **`Experimental`** Every quota the catalog declares or a grant names, by key, or `undefined` while loading. |
+| <a id="benefits"></a> `benefits` | `ComputedRef`\<`EntitlementBenefit`[] \| `undefined`\> | Granted benefits (entitlements), or `undefined` while loading. |
+| <a id="quotas"></a> `quotas` | `ComputedRef`\<`Record`\<`string`, [`Quota`](#quota)\> \| `undefined`\> | **`Experimental`** Every quota the catalog declares or a grant names, by key, or `undefined` while loading. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until features have loaded (`false` once the read failed). |
 | <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the first read has landed without an error, telling "nothing yet" from "nothing". |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the features could not be read, else `null`. While it is set, `has` and `hasPlan` say no. |
 | <a id="has"></a> `has` | (`feature`) => `boolean` | Whether a granted benefit is `feature`: by its catalog key (the `key` in its metadata), or by its benefit id when it has no key. The match `billing.requireFeature` and a function's `feature` make on the server. |
 | <a id="hasplan"></a> `hasPlan` | (`productId`) => `boolean` | Whether the user has an active subscription to the given product id. |
-| <a id="quota"></a> `quota` | (`quota`) => [`QuotaUsage`](#quotausage) \| `undefined` | **`Experimental`** How many of `quota` the plan allows and how many are held, as `billing.getQuota` reads them on the server: `{ limit: 0, used: 0 }` for a quota no grant names, so it fails closed; `undefined` while loading or when the features could not be read. |
+| <a id="quota-1"></a> `quota` | (`quota`) => [`Quota`](#quota) \| `undefined` | **`Experimental`** How many of `quota` the plan allows and how many are held, as `billing.getQuota` reads them on the server: `{ limit: 0, used: 0 }` for a quota no grant names, so it fails closed; `undefined` while loading or when the features could not be read. |
 | <a id="remaining"></a> `remaining` | (`quota`) => `number` | **`Experimental`** How many more of `quota` fit: `Infinity` when the plan allows any number, and `0` while loading, when the features could not be read, or when none is left, so a gate fails closed. `billing.requireQuota` enforces it in the mutation. |
 
 ## Functions

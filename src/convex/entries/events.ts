@@ -3,7 +3,7 @@
  *
  * @module
  */
-export type { FunnelBreakdownRow, FunnelCohort, FunnelDimension, FunnelReport, FunnelStep, PersonStep } from '../auth/admin/index.js'
+export type { AdminFunnel, FunnelStep } from '../auth/admin/index.js'
 export { BACKEND_EVENTS, defineActivation, vBackendEvent } from '../events/index.js'
-export type { Activation, ActivationScope, ActivationTask, ActivationTaskView, ActivationView, AppEventType, AuditCtx, AuditEntry, AuditPage, AuditParty, BackendEventActor, BackendEventData, BackendEventDefinition, BackendEventInput, BackendEventType, CampaignTouch, EventChannel, EventDataValue, EventDeliveries, EventFieldsOf, EventFieldType, EventFieldValue, EventReader, EventScope, RecordedBackendEvent, SourceView } from '../events/index.js'
+export type { Activation, ActivationTask, ActivationView, AppEventType, AuditEntry, AuditPage, BackendEventData, BackendEventInput, BackendEventType, Campaign, BackendEvent, Source } from '../events/index.js'
 export type { AuditOptions } from '../core/options.js'

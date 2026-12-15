@@ -1,9 +1,9 @@
-import { type BillingCatalog, CATALOG_INTERVALS, type CatalogPlan, isSeatLikeQuota, planProductKey, planQuotasKey, QUOTA_KEY, QUOTA_METADATA_PREFIX } from '../../convex/billing/catalog'
+import { type Catalog, CATALOG_INTERVALS, type CatalogPlan, isSeatLikeQuota, planProductKey, planQuotasKey, QUOTA_KEY, QUOTA_METADATA_PREFIX } from '../../convex/billing/catalog'
 import type { ProviderFeature, ProviderMetadata } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProviderProduct } from '../../convex/billing/providers/provider'
 import { findPlanProduct } from './plans'
-import { type CatalogIds, FLAG_REFUSED, isManaged, type SyncLogEntry } from './provider'
+import { type ProviderIds, FLAG_REFUSED, isManaged, type SyncLogEntry } from './provider'
 
 // A plan's quotas in `billing sync`: refused before anything is written when
 // they are malformed or count people, carried by one feature-flag benefit
@@ -52,7 +52,7 @@ function refusePlanQuota(plan: string, key: string, limit: unknown, declared: st
  * number nor `'unlimited'`, or more quotas on one plan than the
  * provider's metadata holds.
  */
-export function refuseInvalidQuotas(catalog: BillingCatalog): void {
+export function refuseInvalidQuotas(catalog: Catalog): void {
   const declared = Object.keys(catalog.quotas ?? {})
   declared.forEach(refuseQuotaKey)
   for (const [plan, { quotas }] of Object.entries(catalog.plans ?? {})) {
@@ -70,12 +70,12 @@ function hasQuotas(plan: CatalogPlan): boolean {
 }
 
 /** The keys of the quotas features the catalog's plans keep: drift once a plan drops its quotas. */
-export function planQuotasKeys(catalog: BillingCatalog): string[] {
+export function planQuotasKeys(catalog: Catalog): string[] {
   return Object.entries(catalog.plans ?? {}).filter(([, plan]) => hasQuotas(plan)).map(([key]) => planQuotasKey(key))
 }
 
 /** The quotas features of the catalog's plans that set no quotas: emptied by the sync, still attached to their products. */
-export function droppedQuotasKeys(catalog: BillingCatalog): string[] {
+export function droppedQuotasKeys(catalog: Catalog): string[] {
   return Object.entries(catalog.plans ?? {}).filter(([, plan]) => !hasQuotas(plan)).map(([key]) => planQuotasKey(key))
 }
 
@@ -83,7 +83,7 @@ export function droppedQuotasKeys(catalog: BillingCatalog): string[] {
  * Write the catalog's quotas to the generated map, each key with what it
  * counts: `getFeatures` reports every one, granted or not, by that name.
  */
-export function recordQuotaKeys(ids: CatalogIds, catalog: BillingCatalog): void {
+export function recordQuotaKeys(ids: ProviderIds, catalog: Catalog): void {
   const quotas = Object.entries(catalog.quotas ?? {})
   if (quotas.length > 0) ids.quotas = Object.fromEntries(quotas.map(([key, { description }]) => [key, description]))
 }

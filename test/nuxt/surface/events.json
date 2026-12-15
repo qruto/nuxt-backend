@@ -6,5 +6,22 @@
     "BACKEND_EVENTS",
     "defineActivation",
     "vBackendEvent"
+  ],
+  "types": [
+    "Activation",
+    "ActivationTask",
+    "ActivationView",
+    "AdminFunnel",
+    "AppEventType",
+    "AuditEntry",
+    "AuditOptions",
+    "AuditPage",
+    "BackendEvent",
+    "BackendEventData",
+    "BackendEventInput",
+    "BackendEventType",
+    "Campaign",
+    "FunnelStep",
+    "Source"
   ]
 }

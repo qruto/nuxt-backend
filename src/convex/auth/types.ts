@@ -119,7 +119,7 @@ export type OnUserDeleted<DM extends GenericDataModel = GenericDataModel>
   = (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, user: AuthDeletedUser) => Promise<void>
 
 /**
- * Where a {@link CanSignIn} verdict is being asked for:
+ * Where a `CanSignIn` verdict is being asked for:
  *
  * - `'sign-in'` — an OTP sign-in code was requested for the address, before
  *   anything is sent. `isNewUser` says whether the address has an account.
@@ -133,7 +133,7 @@ export type OnUserDeleted<DM extends GenericDataModel = GenericDataModel>
  */
 export type CanSignInPurpose = 'sign-in' | 'user-create' | 'session' | 'email-change'
 
-/** What {@link CanSignIn} is asked about. */
+/** What `CanSignIn` is asked about. */
 export interface CanSignInInput {
   /** The address, as Better Auth holds it (lower-cased). */
   email: string
@@ -151,7 +151,7 @@ export interface CanSignInInput {
 }
 
 /**
- * A {@link CanSignIn} verdict: `true` to allow, or a refusal with an optional
+ * A `CanSignIn` verdict: `true` to allow, or a refusal with an optional
  * message shown to the user as written. Without one, the person reads the
  * `errors.forbidden_sign_in_refused` label, in their language (in English,
  * "Sign-in is by invitation right now.").
@@ -203,7 +203,7 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
    */
   onUserCreated?: OnUserCreated<DM>
   /**
-   * Gate sign-in / sign-up (invite-only, allow-list, closed beta). See {@link CanSignIn}.
+   * Gate sign-in / sign-up (invite-only, allow-list, closed beta). See `CanSignIn`.
    *
    * @guarantee
    * - Runs: in the auth request (a mutation or action ctx), before the write it guards
@@ -375,7 +375,7 @@ export interface SignInAlert {
 }
 
 /** One of the caller's device sessions, as `listSessions` returns it. */
-export interface DeviceSession {
+export interface Session {
   id: string
   userAgent: string | null
   createdAt: number

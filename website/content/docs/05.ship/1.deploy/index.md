@@ -132,7 +132,7 @@ The app derives the deployment's HTTP-actions origin, `https://<slug>.convex.sit
 
 ### On the Convex deployment
 
-`backendEnv` reads this contract. The push fails until the required pair is set. Each other group degrades as its row says until you set it:
+`env` reads this contract. The push fails until the required pair is set. Each other group degrades as its row says until you set it:
 
 | Group | Variables | While absent |
 |---|---|---|

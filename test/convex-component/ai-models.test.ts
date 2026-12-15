@@ -5,7 +5,7 @@ import { installTestModels } from '../../src/convex/ai/test-models'
 // with the AI SDK in the edge runtime. A Vitest run has no deployment URL and
 // no gateway key, so the package answers each id with the AI SDK's mock
 // instead, and a metered model call is testable without a key or a network
-// call: defineBackendTestApp installs it, as here.
+// call: backendTest installs it, as here.
 installTestModels()
 
 test('the mock streams and reports its cost in the edge runtime, as on a deployment', async () => {

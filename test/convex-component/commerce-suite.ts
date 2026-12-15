@@ -3,13 +3,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, onTestFin
 import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionReference } from 'convex/server'
 import type { TestConvex } from 'convex-test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { BillingEvent } from '../../src/convex/billing/types/setup'
 import type { BillingDomain } from '../../src/convex/billing/types/surface'
 import type { Billing } from '#hub/billing-records'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { registrationBackend } from '../helpers/registration-backend'
 
 // The flows every adapter provider must carry the same way, through the
@@ -25,7 +25,7 @@ import { registrationBackend } from '../helpers/registration-backend'
 
 export const SITE = 'http://localhost:3000'
 
-export const CATALOG: BillingCatalog = {
+export const CATALOG: Catalog = {
   currency: 'usd',
   meters: { credits: {} },
   plans: {
@@ -113,7 +113,7 @@ const internalFn = (path: string) => makeFunctionReference<'action'>(path) as un
 
 const SCAFFOLD = '../fixtures/registration/backend/'
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), { ...scaffold, [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}) })
+const testApp = backendTest(defineSchema({}), { ...scaffold, [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}) })
 
 /**
  * The steps a paid order runs through (`consent`, `referral`, `gift`) and

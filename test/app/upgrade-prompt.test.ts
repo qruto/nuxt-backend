@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { clearNuxtData } from '#app'
-import type { PricedPlan } from '#hub/billing-records'
-import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import type { Plan } from '#hub/billing-records'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { billingRead } from '../helpers/billing-reads'
 import UpgradePrompt from '../../src/runtime/billing/components/UpgradePrompt.vue'
 import { registerComponents } from '../helpers/register-components'
@@ -16,11 +16,11 @@ await registerComponents('UpgradePrompt')
 // The plans it offers are the catalog's, by each plan's featureKeys: what
 // `requireFeature` names on the server.
 
-let backend: BackendMock
+let backend: MockBackend
 
 const price = (productId: string, amount: number) => ({ month: { productId, amount, currency: 'usd', monthly: amount } })
 /** The live pricing: Starter has nothing, Pro and Ultra grant `reports`, Ultra alone `audit`, a retired plan `reports` too. */
-const PLANS: PricedPlan[] = [
+const PLANS: Plan[] = [
   { key: 'starter', name: 'Starter', description: null, retired: false, features: [], featureKeys: ['starter-credits'], prices: price('p_starter', 500) },
   { key: 'pro', name: 'Pro', description: null, retired: false, features: ['Reports'], featureKeys: ['reports', 'pro-credits'], prices: price('p_pro', 900) },
   { key: 'legacy', name: 'Legacy', description: null, retired: true, features: ['Reports'], featureKeys: ['reports'], prices: price('p_legacy', 700) },
@@ -39,7 +39,7 @@ const action = (wrapper: Awaited<ReturnType<typeof mountPrompt>>) => wrapper.fin
 beforeEach(() => {
   // Each test reads the pricing afresh: the browser-only read keeps its payload entry.
   clearNuxtData()
-  backend = createBackendMock({
+  backend = mockBackend({
     user: {},
     queries: {
       'backend:getPricing': { plans: PLANS, packs: [] },

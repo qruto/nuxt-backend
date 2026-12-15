@@ -124,7 +124,7 @@ function componentAudit(components: AuthSetupComponents): AuthAudit {
  * app's.
  */
 function componentAccount(components: AuthSetupComponents): AuthAccount {
-  // No grace period without the app's own instance: the scheduled erasure runs the app's `eraseAccountData`, which only `backend/backend.ts` exports.
+  // No grace period without the app's own instance: the scheduled erasure runs the app's `runErasure`, which only `backend/backend.ts` exports.
   const { scheduleDeletion: _scheduleDeletion, ...immediate } = setupAccount(components)
   return immediate
 }

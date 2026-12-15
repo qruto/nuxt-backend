@@ -149,7 +149,7 @@ export interface InboxRow {
 }
 
 /** Everything the Inbox tab shows. */
-export interface InboxConsole {
+export interface AdminInbox {
   /** The support address; `null` without a support inbox. */
   support: string | null
   /** Newest first, at most 100. */
@@ -626,12 +626,12 @@ export function createInbound(deps: InboundDeps) {
 
   // --- The Inbox tab -------------------------------------------------------
 
-  const getInboxConsole = fn.query('getInboxConsole', {
+  const getAdminInbox = fn.query('getAdminInbox', {
     policy: { access: 'admin' },
     args: {},
     // Refused (`forbidden`) to anyone but an administrator now, in person.
     returns: vInboxConsole,
-    handler: async (ctx): Promise<InboxConsole> => {
+    handler: async (ctx): Promise<AdminInbox> => {
       const rows = await ctx.runQuery(component().consoleRows, {})
       const accounts = new Map<string, { id: string, name: string, email: string } | null>()
       for (const id of new Set(rows.map(row => row.userId).filter((id): id is string => id !== null))) {
@@ -735,5 +735,5 @@ export function createInbound(deps: InboundDeps) {
     },
   })
 
-  return { replyAddress, receive, api: { submitContactMessage, getInboxConsole, replyToInbox, syncInbound } }
+  return { replyAddress, receive, api: { submitContactMessage, getAdminInbox, replyToInbox, syncInbound } }
 }

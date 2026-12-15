@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import type { AccessConsole } from 'nuxt-backend/access'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import type { AdminAccess } from 'nuxt-backend/access'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminAccess')
@@ -28,13 +28,13 @@ afterEach(() => {
 const DAY = 86_400_000
 const AT = Date.parse('2026-10-01T10:00:00.000Z')
 
-function consoleOf(fields: Partial<AccessConsole> = {}): AccessConsole {
+function consoleOf(fields: Partial<AdminAccess> = {}): AdminAccess {
   return { phase: 'invite-only', phases: ['early-access', 'invite-only', 'public'], invites: [], memberTickets: [], admissions: [], ...fields }
 }
 
 /** An administrator, the console answering `fields`, and every change answered. */
-function administrator(fields: Partial<AccessConsole> = {}): BackendMock {
-  const backend = createBackendMock({ user: { role: 'admin' }, queries: { 'backend:getAccessConsole': consoleOf(fields) } })
+function administrator(fields: Partial<AdminAccess> = {}): MockBackend {
+  const backend = mockBackend({ user: { role: 'admin' }, queries: { 'backend:getAdminAccess': consoleOf(fields) } })
   backend.stub('backend:createInvite', () => ({ id: 'i-new', code: '7KQ2M-XW9PA' }))
   for (const name of ['backend:setAccessPhase', 'backend:revokeInvite'] as const) backend.stub(name, () => null)
   backend.stub('backend:admitEmails', () => ({ admitted: [], skipped: [] }))
@@ -251,7 +251,7 @@ describe('the Access tab', () => {
       admissions: [
         { id: 'a1', email: 'grace@example.org', source: 'invitation', label: 'beta-1', expiresAt: AT + DAY, usedAt: null, createdAt: AT },
         { id: 'a2', email: 'ada@example.org', source: 'invitation', label: null, expiresAt: AT + DAY, usedAt: AT, createdAt: AT },
-      ] as AccessConsole['admissions'],
+      ] as AdminAccess['admissions'],
     })
     const wrapper = await tab()
     const rows = wrapper.findAll('[data-admin="access-admissions-table"] tbody tr')

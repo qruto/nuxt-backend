@@ -3,10 +3,10 @@ import { afterAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, type FunctionReference, internalActionGeneric, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import type { Backend } from 'nuxt-backend/server'
-import { asUser, defineBackendTestApp, seedBilling } from 'nuxt-backend/test'
+import { asUser, backendTest, seedBilling } from 'nuxt-backend/test'
 import { registrationBackend } from '../helpers/registration-backend'
 
 // The credit ledger is the package's own: an app that gives credits away
@@ -22,7 +22,7 @@ vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: {
     free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 8, once: true } },
     pro: { name: 'Pro', prices: { month: 1200 }, credits: { meter: 'credits', units: 500 } },
   },
-} satisfies BillingCatalog }))
+} satisfies Catalog }))
 
 // AI on, as the app's backend.ts turns it on.
 vi.mock('../fixtures/registration/backend/config.generated', async (original) => {
@@ -55,7 +55,7 @@ const own = async () => {
   }
 }
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts']),
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   [`${SCAFFOLD}strips.ts`]: own,

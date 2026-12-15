@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
-import type { BillingCatalog } from '#hub/catalog'
-import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
+import type { Catalog } from '#hub/catalog'
+import { setupBilling } from '#hub/billing'
+import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
 
 // The checkout's discount-code limit end to end: the billing integration's
 // checkout against the real component (run as the root app, see
@@ -44,7 +45,7 @@ async function polar(input: RequestInfo | URL, init?: RequestInit): Promise<Resp
 }
 
 /** One pack the provider sells as `prod_a`. */
-const catalog: BillingCatalog = {
+const catalog: Catalog = {
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   packs: { a: { name: 'Pack A', price: 500, credits: { meter: 'credits', units: 10 } } },

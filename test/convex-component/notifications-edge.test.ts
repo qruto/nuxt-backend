@@ -2,11 +2,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { setupAudit } from '#hub/audit'
 import { setupEmail } from '#hub/email'
-import type { NotificationsPage } from 'nuxt-backend/email'
+import type { NotificationPage } from 'nuxt-backend/email'
 import { getBackendError } from '#hub/errors'
 import { setupNotifications } from '#hub/notifications'
 import { setupRateLimiter } from '#hub/rate-limit'
@@ -72,7 +72,7 @@ const record = mutationGeneric({
   handler: async (ctx, { event }) => audit.recordBackendEvent(ctx, event),
 })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './audit.js': () => Promise.resolve({ record }),
   './notifications.js': () => Promise.resolve({ ...notifications.api }),
@@ -80,7 +80,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 type App = ReturnType<typeof testApp>
 
 const recordRef = makeFunctionReference<'mutation'>('audit:record')
-const listRef = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationsPage>('notifications:listNotifications')
+const listRef = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationPage>('notifications:listNotifications')
 const chooseRef = makeFunctionReference<'mutation', { type: string, channel: string, enabled: boolean }, null>('notifications:setNotificationChannel')
 const subscribeRef = makeFunctionReference<'mutation', { endpoint: string, p256dh: string, auth: string }, null>('notifications:subscribePush')
 

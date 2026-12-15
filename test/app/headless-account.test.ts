@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
 import { ConvexError } from 'convex/values'
-import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 import { useAccountData } from '../../src/runtime/auth/composables/use-account-data'
 import { useAcceptInvitation } from '../../src/runtime/auth/composables/use-accept-invitation'
@@ -17,7 +17,7 @@ import { useReauthenticateDialog } from '../../src/runtime/auth/composables/use-
 // mock: each one's reads, and how its actions end. A step machine never
 // rejects; every other action rejects when it fails, and keeps the reason.
 
-let backend: BackendMock
+let backend: MockBackend
 const DAY = 86_400_000
 
 async function setup<T>(use: () => T): Promise<T> {
@@ -34,7 +34,7 @@ async function setup<T>(use: () => T): Promise<T> {
 
 beforeEach(() => {
   clearNuxtData()
-  backend = createBackendMock({ user: { email: 'ada@example.com' } })
+  backend = mockBackend({ user: { email: 'ada@example.com' } })
 })
 afterEach(() => resetBackendMock())
 
@@ -83,7 +83,7 @@ describe('useAccountData', () => {
 })
 
 describe('useAcceptInvitation', () => {
-  const invited = (email = 'ada@example.com') => createBackendMock({
+  const invited = (email = 'ada@example.com') => mockBackend({
     user: { email: 'ada@example.com' },
     invitations: [{ id: 'inv-1', email, role: 'member', status: 'pending', workspaceId: 'ws9', workspaceName: 'Acme', inviterId: 'u9', expiresAt: Date.now() + DAY }],
   })
@@ -223,7 +223,7 @@ describe('useOnboardingFlow', () => {
 
 describe('useAuthForm', () => {
   it('heads the form, and words a refused step without rejecting', async () => {
-    createBackendMock({ user: null })
+    mockBackend({ user: null })
     const form = await setup(() => useAuthForm({ title: 'Welcome back' }))
     expect(form.title.value).toBe('Welcome back')
     form.email.value = 'not an address'

@@ -23,7 +23,7 @@ import {
   isAcceptedType,
   isRasterImage,
   SIGNED_URL_PATH,
-  SIGNED_URL_TTL_MAX_MS,
+  MAX_SIGNED_URL_TTL,
   readsUrlClock,
   signedUrlExpiry,
   signFileUrl,
@@ -73,7 +73,7 @@ export interface ResolvedShareLink {
 }
 
 /** A row's share link as its page reads it. */
-export interface ShareLinkState {
+export interface ShareLink {
   /** When the link was turned on, epoch ms. */
   sharedAt: number
 }
@@ -94,7 +94,7 @@ export interface StorageApi {
    */
   getFileUrl: RegisteredQuery<'public', { storageId: GenericId<'_storage'> }, Promise<string | null>>
   /** Whether a row has a live share link, and since when; `null` without one, or for a caller who may not share it. */
-  getShareLink: RegisteredQuery<'public', { table: string, id: string }, Promise<ShareLinkState | null>>
+  getShareLink: RegisteredQuery<'public', { table: string, id: string }, Promise<ShareLink | null>>
   /** Turn a row's link on, replacing any earlier one: the token and the URL, shown once. Refused (`forbidden`, `impersonating`) to an administrator acting as the person. */
   enableShareLink: RegisteredMutation<'public', { table: string, id: string }, Promise<MintedShareLink>>
   /** Turn a row's link off. */
@@ -131,7 +131,7 @@ export interface EnabledShareLink {
   rotated: boolean
 }
 
-/** How a table's rows are shared, for {@link Storage.shareable}. */
+/** How a table's rows are shared, for `backend.storage.shareable`. */
 export interface ShareableOptions<DM extends GenericDataModel, T extends TableNamesInDataModel<DM>> {
   /** Where the public page lives: a link reads `SITE_URL` + `path` + `/` + the token. */
   path: string
@@ -175,13 +175,13 @@ export interface ShareableOptions<DM extends GenericDataModel, T extends TableNa
   onEnable?: (ctx: ShareMutationCtx<DM>, row: DocumentByName<DM, T>, link: EnabledShareLink) => void | Promise<void>
 }
 
-/** The content check {@link Storage.acceptUpload} runs: the app's `ai`, from the AI domain. */
+/** The content check `backend.storage.acceptUpload` runs: the app's `ai`, from the AI domain. */
 export interface UploadSafety {
   /** `ai.requireSafe`: refuses an image the moderation policy blocks, `invalid_input` with reason `content_blocked`. */
   requireSafe: (ctx: ModerationCtx, input: ModerationInput, about?: ModerationSubject) => Promise<void>
 }
 
-/** What {@link Storage.acceptUpload} runs around the content check: your check first, your keep last. */
+/** What `backend.storage.acceptUpload` runs around the content check: your check first, your keep last. */
 export interface AcceptUploadOptions<Kept> {
   /**
    * Your check that the upload may go where it is headed, before the
@@ -373,7 +373,7 @@ interface StorageRefs {
 }
 
 /** How long a preview card's URL works: seven days, minted again on each read. */
-const PREVIEW_TTL_MS = SIGNED_URL_TTL_MAX_MS
+const PREVIEW_TTL_MS = MAX_SIGNED_URL_TTL
 
 /** The fields an `invalid_input` names when it refuses the upload itself: the claim's and your check's `file`, the content check's `images`. */
 const UPLOAD_FIELDS: ReadonlySet<unknown> = new Set(['file', 'images'])
@@ -731,7 +731,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
     const expires = Number(url.searchParams.get('expires'))
     const signature = url.searchParams.get('signature') ?? ''
     const gone = () => new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } })
-    if (!storageId || !Number.isSafeInteger(expires) || expires <= Date.now() || expires - Date.now() > SIGNED_URL_TTL_MAX_MS + 60_000) return gone()
+    if (!storageId || !Number.isSafeInteger(expires) || expires <= Date.now() || expires - Date.now() > MAX_SIGNED_URL_TTL + 60_000) return gone()
     if (!await firstVerified(urlSecrets(), secret => verifyFileUrl(secret, storageId, expires, signature))) return gone()
     const file = await ctx.runQuery(refs.storage.served, { storageId })
     if (!file) return gone()
@@ -785,4 +785,4 @@ async function rowOf<DM extends GenericDataModel>(ctx: GenericQueryCtx<DM>, tabl
   return normalized ? await ctx.db.get(table as TableNamesInDataModel<DM>, normalized) as DocumentByName<DM, TableNamesInDataModel<DM>> | null : null
 }
 
-export { DEFAULT_ACCEPTED_TYPES, DEFAULT_MAX_FILE_SIZE, SIGNED_URL_TTL_MAX_MS, SIGNED_URL_TTL_MS, sniffContentType, stripImageMetadata } from './files.js'
+export { DEFAULT_ACCEPTED_TYPES, DEFAULT_MAX_FILE_SIZE, MAX_SIGNED_URL_TTL, SIGNED_URL_TTL, sniffContentType, stripImageMetadata } from './files.js'

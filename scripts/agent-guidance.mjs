@@ -46,6 +46,7 @@ import { BACKEND_ENV } from '../src/convex/core/env-registry.ts'
 import { FINDINGS } from '../src/diagnostics/findings/index.ts'
 import { CAPABILITY_NAMES, capabilityOfEnv, CAPABILITIES } from '../src/convex/core/capabilities/index.ts'
 import { ARCHIVED_UPGRADE_PAGE, headingAnchor, PREVIEW_UPGRADE_PAGE, RENAMES, sectionUrl } from '../src/guidance/renames/index.ts'
+import { packRenames } from '../src/guidance/renames/map.ts'
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../src/guidance/skills.ts'
 import { WRONG_NAMES } from '../src/guidance/wrong-names.ts'
 import { BACKEND_PAGE_DEFS } from '../src/pages/registry.ts'
@@ -238,16 +239,25 @@ export function surfaceManifest(data) {
 export { headingAnchor }
 
 /**
- * The rename map, as renames.json holds it: each entry with its Upgrade
- * page link.
+ * The rename map as JSON with one entry, one section and one scope per line:
+ * a search for an old name prints the whole entry, and a search for the
+ * section or the scope it names prints what that stands for.
  */
+function rowPerLine({ $comment, sections, scopes, renames }) {
+  const keyed = named => `{\n${Object.entries(named).map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(',\n')}\n  }`
+  return `{
+  "$comment": ${JSON.stringify($comment)},
+  "sections": ${keyed(sections)},
+  "scopes": ${keyed(scopes)},
+  "renames": [\n${renames.map(row => `    ${JSON.stringify(row)}`).join(',\n')}\n  ]
+}\n`
+}
+
+/** The rename map, as renames.json holds it ({@link packRenames}). */
 function renameMap() {
   return {
-    $comment: `Every public name a release since 0.7.0 renamed, reshaped or removed, with the Upgrade page section that explains it; the releases before are on the Upgrade page as 0.6.0 published it (${ARCHIVED_UPGRADE_PAGE}). \`npx nuxt-backend upgrade\` rewrites none of an app's code: the edit is yours. ${GENERATED_BY}`,
-    renames: RENAMES.map(item => ({
-      ...item,
-      url: sectionUrl(item.section),
-    })),
+    $comment: `Every public name a release since 0.7.0 renamed, reshaped or removed, with the Upgrade page section that explains it; the releases before are on the Upgrade page as 0.6.0 published it (${ARCHIVED_UPGRADE_PAGE}). \`npx nuxt-backend upgrade\` rewrites none of an app's code: the edit is yours. In an entry, \`section\` is a key of \`sections\`, which has that section's title and link, and each item of \`scope\` is a key of \`scopes\`, which has the globs it stands for, or else a glob itself. ${GENERATED_BY}`,
+    ...packRenames(RENAMES),
   }
 }
 
@@ -708,7 +718,7 @@ export function outputs(data = collect()) {
     })]),
     [`${CORE_DIR}/references/api.md`]: apiReference(data),
     [`${CORE_DIR}/references/surface.json`]: `${JSON.stringify(surfaceManifest(data), null, 2)}\n`,
-    [`${CORE_DIR}/references/renames.json`]: `${JSON.stringify(renameMap(), null, 2)}\n`,
+    [`${CORE_DIR}/references/renames.json`]: rowPerLine(renameMap()),
     ...Object.fromEntries(TASK_SKILLS.flatMap(skill => [
       skillFile(skill.name, { tasks: tasksBlock(tasks.get(skill.name)) }),
       ...ownsNames(skill) ? [[`${skillDir(skill.name)}/references/api.md`, skillApiReference(skill, data)]] : [],

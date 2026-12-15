@@ -10,7 +10,7 @@ export type RunWriteCtx = Pick<GenericActionCtx<GenericDataModel>, 'runQuery' | 
 
 /**
  * A structural rate limiter for throttling `syncEntitlements` — satisfied by
- * `setupRateLimiter(...)` from `nuxt-backend/rate-limit`, which seeds the
+ * `backend.rateLimiter`, which seeds the
  * `billingSync` limit by default. Kept structural (rather than importing the
  * rate-limiter's own type) so any compatible limiter is assignable.
  */
@@ -54,10 +54,10 @@ export interface ProviderDiscount {
  * product mid-period (`proration_behavior`). Omit to use the organization's
  * configured default.
  */
-export type ProrationBehavior = 'invoice' | 'prorate' | 'next_period' | 'reset'
+export type Proration = 'invoice' | 'prorate' | 'next_period' | 'reset'
 
 /**
- * The subset of {@link ProrationBehavior} a **client** may choose. `invoice`
+ * The subset of {@link Proration} a **client** may choose. `invoice`
  * and `prorate` both settle the difference now; `next_period` and `reset`
  * hand over the new plan's credits and features immediately while deferring
  * (or waiving) the charge, so letting a caller pick one is letting them

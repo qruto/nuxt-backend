@@ -24,105 +24,8 @@ import type { BillingComponents, SetupBillingConfig } from './types/setup.js'
 import type { BillingDomain } from './types/surface.js'
 import { createWelcomeCredits } from './welcome.js'
 
-// The public types live in billing/types/, one file per concern, and are
-// re-exported in declaration order. TypeDoc lists a page's symbols by
-// declaring file, then position, so those files are named to sort in the
-// order the API reference has always listed them in.
-export type { BillingRateLimiter, ProrationBehavior, ClientProrationBehavior, CancellationReason, ProviderDiscount, UpdatedSubscription, RefundReason } from './types/base.js'
-export type {
-  SubscriptionTarget,
-  UpdateSubscriptionOptions,
-  CancelSubscriptionOptions,
-  PauseSubscriptionOptions,
-  OrdersOptions,
-  BillingOrder,
-  BillingPage,
-  UsageHistoryOptions,
-  UsageEvent,
-  RefundOrderOptions,
-  RefundRecord,
-  DiscountListOptions,
-  BillingDiscounts,
-  ApplyDiscountOptions,
-  CheckoutPrefill,
-  CampaignAttribution,
-  CheckoutTrial,
-  CheckoutOptions,
-  ServerCheckoutOptions,
-  FeatureCheckOptions,
-} from './types/options.js'
-export type {
-  BenefitKind,
-  EntitlementBenefit,
-  EntitlementMeter,
-  CustomerEntitlements,
-  CreditMeterConfig,
-  BillingCatalogIds,
-  CatalogPassIds,
-  BillingCatalogDiscount,
-  SpendCreditsEvent,
-  SpendReservation,
-  RefundCreditsEvent,
-  GiftRecord,
-  GiftTask,
-  PricedCredits,
-  PricedTrial,
-  PricedPlanPrice,
-  PricedPlan,
-  PricedPlanGift,
-  PricedGiftLength,
-  PricedPack,
-  PricedOffer,
-  PricedPromotion,
-  Pricing,
-  QuotaUsage,
-  Billing,
-  Subscription,
-  PlanChange,
-  PlanPass,
-  CreditBalance,
-  OpenCheckout,
-} from './types/records.js'
-export type { SaveOfferTerms, BillingComponents, BillingEmail, BillingEntity, BillingAccessRule, BillingEntityCtx, BillingEventHook, BillingEvent, EntityProfile, SetupBillingConfig } from './types/setup.js'
-export type { AccountBillingErasure, AccountBillingErasureInput, AccountBillingExport, AccountBillingRecord } from './types/surface.js'
-export type { BillingAudit } from './activity.js'
-export type { BillingLifecycle, CancelFlowState, CancelOutcome, AdminBilling, SaveOffer, SaveOfferRule, WithdrawalPeriod } from './types/lifecycle.js'
-export type { MeterUsage, RevenueCancellations, RevenueInterval, RevenueMetric, RevenueOptions, RevenuePeriod, AdminRevenue, RevenueValues } from './types/revenue.js'
-
-// Catalog-as-code authoring surface (billing.catalog.ts / `billing sync`).
-export { type BillingCatalog, type CatalogCreditGrant, type CatalogCurrencyPrices, type CatalogDiscount, type CatalogDiscountDuration, type CatalogDiscountProducts, type CatalogDiscountTerms, type CatalogFeature, type CatalogInterval, type CatalogMeter, type CatalogPack, type CatalogPackPrices, type CatalogPlan, type CatalogPlanCreditGrant, type CatalogPlanGift, type CatalogPlanPrices, type CatalogQuota, defineCatalog, type MeterUnit } from './catalog.js'
-export { ALL_BILLING_EVENTS } from './events.js'
-
-// The merchants of record billing sells through, and the digital-content
-// consent a checkout records.
-export {
-  BILLING_CAPABILITIES,
-  billingProviderName,
-  consentFromMetadata,
-  consentMetadata,
-  DIGITAL_CONTENT_CONSENT_TEXT,
-  DIGITAL_CONTENT_CONSENT_VERSION,
-  ProviderHttpError,
-  ProviderUnsupportedError,
-  recordDigitalContentConsent,
-} from './providers/index.js'
-export type {
-  BillingCapabilities,
-  BillingProviderName,
-  DigitalContentConsent,
-  ProviderEnvironment,
-} from './providers/index.js'
-// The records the billing pipeline keeps on every provider, as the `billing:event` hook hears them.
-export type { Order, OrderReason, PendingChange, ProviderSubscription, Refund, SubscriptionStatus } from './providers/records.js'
-export type { BillingLaunch, BillingLaunchReason } from './launch.js'
-
-// The referral program, set up in its own backend file beside billing.
-export { setupReferrals } from './referrals/index.js'
-export type { ClaimRefusal, DueReferral, ReferralCodeView, ReferralComponents, ReferralRefs, ReferralConsole, ReferralConsoleRow, ReferralConsoleRows, ReferralEntry, ReferralPreview, ReferralProgram, Referrals, ReferralsApi, ReferralsView, ReferredOffer, ReferrerOffer, SetupReferralsOptions, StoredTerms } from './referrals/index.js'
-export type { ReferralCaps, ReferralRewards, ReferralState, ReferralTerms, ReferredReward, ReferrerReward } from './referrals/rules.js'
-
 /**
- * Configure billing for subscriptions, discounts, prepaid credits, and gift
+ * The `billing` key of `defineBackend`: subscriptions, discounts, prepaid credits, and gift
  * purchases — linked to your auth users and cached reactively inside the
  * `backend` component (so consumers add nothing to their own schema).
  *
@@ -139,17 +42,8 @@ export type { ReferralCaps, ReferralRewards, ReferralState, ReferralTerms, Refer
  *
  * @example
  * ```ts
- * import { setupBilling } from 'nuxt-backend/billing'
- * import { components } from './_generated/api'
- * import { email } from './email'
- *
- * const billing = setupBilling(components, { email })
- *
- * export const {
- *   getBilling, getPricing, createCheckout, createPortal, createGiftCheckout,
- *   getFeatures, getCredits, syncEntitlements,
- *   startFreePlan, resyncEntitlements, listGifts, claimGift,
- * } = billing.api
+ * // backend/backend.ts
+ * export const backend = defineBackend({ billing: { catalog, products } })
  * ```
  */
 export function setupBilling(
@@ -157,14 +51,11 @@ export function setupBilling(
   config: SetupBillingConfig,
 ): BillingDomain {
   // The type makes `email` required, but an import cycle hands it over as
-  // `undefined` all the same: when `email.ts` is still evaluating as this
-  // module reads it, its export is not set yet. Left unchecked, that
-  // surfaces only when a paid gift tries to send.
+  // `undefined` all the same. Left unchecked, that surfaces only when a paid
+  // gift tries to send.
   if (typeof (config.email as Partial<SetupBillingConfig['email']> | undefined)?.sendTemplate !== 'function') {
     throw new TypeError(
-      '[nuxt-backend] setupBilling: `email` is not a setupEmail instance. Pass the app\'s, from email.ts: '
-      + '`setupBilling(components, { email })`. If you already do, it was still undefined when billing.ts loaded — '
-      + 'an import cycle runs through email.ts (say email.ts imports functions.ts, which imports billing.ts). Break the cycle so email.ts finishes loading first.',
+      '[nuxt-backend] Billing sends its email through the backend\'s own email, and was given none. Build billing with `defineBackend({ billing })` in backend/backend.ts, which passes it.',
     )
   }
   const context = createBillingContext(components, config)

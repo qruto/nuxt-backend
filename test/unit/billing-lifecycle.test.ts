@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
-import type { BillingCatalog } from '#hub/catalog'
+import { setupBilling } from '#hub/billing'
+import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
+import type { Catalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { isIpAddress } from '../../src/convex/billing/checkout'
 import { type BillingLifecycleOps, refuseInvalidLifecycle, remindsItself, WITHDRAWAL_PERIOD_MS } from '../../src/convex/billing/lifecycle'
@@ -50,7 +51,7 @@ const email = {
 }
 
 /** Pro and Starter by the month, in euros, and a pack. */
-const catalog: BillingCatalog = {
+const catalog: Catalog = {
   currency: 'eur',
   meters: { credits: {} },
   plans: { pro: { name: 'Pro', prices: { month: 2900 } }, starter: { name: 'Starter', prices: { month: 900 } } },

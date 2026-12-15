@@ -1,19 +1,19 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, toValue, type ComputedRef, type MaybeRefOrGetter } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { JobProgress, JobView } from '../../../convex/ai/jobs/api'
+import type { JobProgress, Job } from '../../../convex/ai/jobs/api'
 import type { JobProvenance } from '../../../convex/ai/provenance/index'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { combineState } from '../../core/utils/state'
 
-export type { JobProgress, JobView } from '../../../convex/ai/jobs/api'
+export type { JobProgress, Job } from '../../../convex/ai/jobs/api'
 export type { JobProvenance } from '../../../convex/ai/provenance/index'
 
 /** The job functions re-exported from your `backend/jobs.ts`. */
 export interface JobApiRefs {
-  getJob?: FunctionReference<'query', 'public', { jobId: string }, JobView | null>
+  getJob?: FunctionReference<'query', 'public', { jobId: string }, Job | null>
   cancelJob?: FunctionReference<'mutation', 'public', { jobId: string, refund?: boolean }, null>
 }
 
@@ -24,7 +24,7 @@ export interface UseJobOptions {
 
 export interface UseJobReturn {
   /** Where the job is; `undefined` while it loads, and for a job the caller may not read. */
-  status: ComputedRef<JobView['status'] | undefined>
+  status: ComputedRef<Job['status'] | undefined>
   /** What holds a waiting job: a slot (`'line'`), its owner's other jobs (`'owner'`) or a paused queue (`'paused'`); `undefined` once it runs. */
   waitingOn: ComputedRef<'line' | 'owner' | 'paused' | undefined>
   /** About its place in line while it waits, `1` starts next; `null` past 100 jobs ahead, while `'owner'` or `'paused'`, and once it runs. */

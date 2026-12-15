@@ -3,7 +3,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { defineAsyncComponent, defineComponent, h, nextTick, ref } from 'vue'
 import { backendError, getBackendError } from '#hub/errors'
-import { createBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { useReauthentication } from '../../src/runtime/auth/composables/use-reauthentication'
 import ReauthenticateDialog from '../../src/runtime/auth/components/ReauthenticateDialog.vue'
 import SecuritySettings from '../../src/runtime/auth/components/account/SecuritySettings.vue'
@@ -22,7 +22,7 @@ type Mounted = Awaited<ReturnType<typeof mountSuspended>>
 let shell: Mounted | undefined
 
 beforeEach(() => {
-  createBackendMock({ user: { role: 'admin' }, queries: { 'backend:listUsers': { page: [], isDone: true, continueCursor: '' } } })
+  mockBackend({ user: { role: 'admin' }, queries: { 'backend:listAdminUsers': { page: [], isDone: true, continueCursor: '' } } })
 })
 afterEach(() => {
   shell?.unmount()

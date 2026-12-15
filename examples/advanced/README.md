@@ -8,7 +8,7 @@ zero-config defaults; each file here changes exactly one thing from them.
 
 | Customization | Where |
 |---|---|
-| **Customized app definition** — the scaffolded explicit `defineApp` with the `backendEnv` contract extended by an extra env var and `aggregate` left unmounted | `backend/convex.config.ts` |
+| **Customized app definition** — the scaffolded explicit `defineApp` with the `env` contract extended by an extra env var and `aggregate` left unmounted | `backend/convex.config.ts` |
 | **Custom email templates** (OTP, invitation and gift) without replacing the transport | `backend/backend.ts` → `email.templates` |
 | **Custom invitation path** — emails link to `/join`, where the app's own page replaces the built-in one | `nuxt.config.ts` (`pages: { acceptInvitation: '/join' }`, carried to `backend/config.generated.ts`), `app/pages/join.vue` |
 | **Explicit billing config** instead of env-var defaults | `backend/backend.ts` → `billing` (`accessToken` / `webhookSecret`) |

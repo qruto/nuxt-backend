@@ -4,7 +4,7 @@ import { syncBillingCatalog } from '#hub/billing-sync'
 import { deletionGuardsOf, entityListenersOf, type EntityCreatedListener } from '../../src/convex/auth/entities'
 import { registerBackendRoutes } from '#hub/routes'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
-import { freePlanOf, isFreePlan, type BillingCatalog } from '#hub/catalog'
+import { freePlanOf, isFreePlan, type Catalog } from '#hub/catalog'
 import { buildPricing, type PricingSources } from '../../src/convex/billing/pricing'
 import { currencyOfCountry, visitorCurrency } from '../../src/runtime/billing/utils/currency'
 import { authFlow } from '../helpers/auth-flow'
@@ -17,12 +17,12 @@ import { authFlow } from '../helpers/auth-flow'
 
 const BASE = 'http://127.0.0.1:4791'
 
-const sync = (catalog: BillingCatalog, dryRun = false) =>
+const sync = (catalog: Catalog, dryRun = false) =>
   syncBillingCatalog(catalog, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun, adopt: {} })
 
 describe('the free plan in the catalog', () => {
   it('is the one plan priced at nothing, never a retired one', () => {
-    const catalog: BillingCatalog = {
+    const catalog: Catalog = {
       plans: {
         legacy: { name: 'Old free', prices: { month: 0 }, retired: true },
         free: { name: 'Free', prices: { month: 0 } },
@@ -49,7 +49,7 @@ describe('billing sync of a free plan and of prices in several currencies', () =
     vi.unstubAllGlobals()
   })
 
-  it.each<[string, BillingCatalog, string]>([
+  it.each<[string, Catalog, string]>([
     ['two free plans', { plans: { free: { name: 'Free', prices: { month: 0 } }, hobby: { name: 'Hobby', prices: { month: 0 } } } }, 'are all free plans'],
     ['a yearly free price', { plans: { free: { name: 'Free', prices: { month: 0, year: 0 } } } }, 'priced once, by the month'],
     ['a free plan in several currencies', { plans: { free: { name: 'Free', prices: { usd: { month: 0 }, eur: { month: 0 } } } } }, 'priced once, by the month'],
@@ -91,13 +91,13 @@ describe('billing sync of a free plan and of prices in several currencies', () =
   })
 
   it('prices each product in every currency, and adds a currency to products that exist', async () => {
-    const single: BillingCatalog = {
+    const single: Catalog = {
       meters: { credits: {} },
       plans: { pro: { name: 'Pro', prices: { month: 2900, year: 29000 } } },
       packs: { credits500: { name: '500 credits', price: 4000, credits: { meter: 'credits', units: 500 } } },
     }
     await sync(single)
-    const both: BillingCatalog = {
+    const both: Catalog = {
       ...single,
       plans: { pro: { name: 'Pro', prices: { usd: { month: 2900, year: 29000 }, eur: { month: 2700, year: 27000 } } } },
       packs: { credits500: { ...single.packs!.credits500!, price: { usd: 4000, eur: 3600 } } },

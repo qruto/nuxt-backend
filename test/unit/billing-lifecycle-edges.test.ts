@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
-import type { BillingCatalog } from '#hub/catalog'
+import { setupBilling } from '#hub/billing'
+import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
+import type { Catalog } from '#hub/catalog'
 import { type BillingLifecycleOps, remindsItself } from '../../src/convex/billing/lifecycle'
 
 // The lifecycle's edges, against a mocked component and a fake of Polar's
@@ -49,7 +50,7 @@ const recorded: Array<{ type: string, data?: unknown, actor?: unknown, subjectId
 const audit = { recordBackendEvent: vi.fn(async (_ctx: unknown, event: { type: string }) => void recorded.push(event)) }
 
 /** Free, Pro by the month and the year, Starter by the month, a retired plan, and a pack. */
-const catalog: BillingCatalog = {
+const catalog: Catalog = {
   meters: { credits: {} },
   plans: {
     free: { name: 'Free', prices: { month: 0 } },

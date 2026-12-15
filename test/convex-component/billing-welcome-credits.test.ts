@@ -5,10 +5,10 @@ import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { Pricing, Billing, Subscription } from '#hub/billing-records'
 import type { BillingDomain } from '../../src/convex/billing/types/surface'
-import { asUser, defineBackendTestApp, seedBilling, seedWorkspace } from 'nuxt-backend/test'
+import { asUser, backendTest, seedBilling, seedWorkspace } from 'nuxt-backend/test'
 import { registrationBackend } from '../helpers/registration-backend'
 import { signingSecret } from '../helpers/secrets'
 
@@ -41,7 +41,7 @@ const { CATALOG } = vi.hoisted(() => ({ CATALOG: {
       gift: { months: [1, 3, 12] },
     },
   },
-} as BillingCatalog }))
+} as Catalog }))
 
 vi.mock('../fixtures/registration/backend/billing.catalog', () => ({ default: CATALOG }))
 
@@ -69,7 +69,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'welcome-credits-suite-secret-0123456789abcdefgh')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
   // A workspace as the auth layer makes it: the app's `onCreate` first, crediting it here, then billing hears of it.

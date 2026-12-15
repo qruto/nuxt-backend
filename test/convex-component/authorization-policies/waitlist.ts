@@ -12,7 +12,7 @@ export const waitlistOptInPolicies: Record<string, Policy> = {
     access: 'public',
     byDesign: 'Joining is for people without an account: the bot check and the per-address and deployment-wide limits gate it, and an entry counts only once its emailed code is checked.',
   },
-  'backend:waitlistStatus': {
+  'backend:getWaitlistStatus': {
     access: 'public',
     byDesign: 'The status link is the authorization: a token signed under the auth secret, naming one entry. The answer is its place in line, never an address.',
   },
@@ -20,8 +20,8 @@ export const waitlistOptInPolicies: Record<string, Policy> = {
     access: 'public',
     byDesign: 'The same signed status link takes its entry out of line, without a sign-in.',
   },
-  'backend:getWaitlistConsole': { access: 'admin', impersonation: 'refused' },
-  'backend:getWaitlistCaps': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminWaitlist': { access: 'admin', impersonation: 'refused' },
+  'backend:getAdminWaitlistCaps': { access: 'admin', impersonation: 'refused' },
   'backend:admitWaitlist': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:declineWaitlist': { access: 'admin', impersonation: 'refused', recentSignIn: true },
   'backend:noteWaitlist': { access: 'admin', impersonation: 'refused', recentSignIn: true },

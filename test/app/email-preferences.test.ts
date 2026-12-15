@@ -4,10 +4,10 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
-import { createBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import EmailUnsubscribe from '../../src/runtime/email/components/EmailUnsubscribe.vue'
 import ProfileSettings from '../../src/runtime/auth/components/account/ProfileSettings.vue'
-import type { EmailLinkView, EmailTopicPreference } from '../../src/convex/email/preferences/index'
+import type { EmailLink, EmailTopicPreference } from '../../src/convex/email/preferences/index'
 import type { NotificationKindChoice } from 'nuxt-backend/email'
 import { useEmailLink, type UseEmailLinkReturn } from '../../src/runtime/email/composables/use-email-link'
 import { useEmailPreferences } from '../../src/runtime/email/composables/use-email-preferences'
@@ -22,14 +22,14 @@ await registerComponents('ProfileSettings')
 // time zone once.
 
 const topics = ref<EmailTopicPreference[]>([])
-let backend: ReturnType<typeof createBackendMock>
+let backend: ReturnType<typeof mockBackend>
 
 beforeEach(() => {
   topics.value = [
     { key: 'productNews', name: 'Product news', description: 'Monthly.', subscribed: false, pending: false },
     { key: 'stripTips', name: 'Strip tips', description: 'Ideas.', subscribed: true, pending: false },
   ]
-  backend = createBackendMock({ user: { name: 'Ada' } })
+  backend = mockBackend({ user: { name: 'Ada' } })
   backend.stub('backend:getEmailPreferences', () => topics.value)
   backend.stub('backend:setEmailTopic', ({ topic, subscribed }: { topic: string, subscribed: boolean }) => {
     const pending = topic === 'productNews' && subscribed
@@ -136,7 +136,7 @@ describe('the notification channels', () => {
 
 describe('the unsubscribe page', () => {
   it('names the topic, changes nothing on opening, and leaves it on one press', async () => {
-    const view = ref<EmailLinkView | null>({ kind: 'unsubscribe', topic: { key: 'stripTips', name: 'Strip tips', description: 'Ideas.' }, subscribed: true })
+    const view = ref<EmailLink | null>({ kind: 'unsubscribe', topic: { key: 'stripTips', name: 'Strip tips', description: 'Ideas.' }, subscribed: true })
     const leave = vi.fn(() => true)
     backend.stub('backend:getEmailLink', () => view.value)
     backend.stub('backend:unsubscribeByLink', leave)
@@ -194,7 +194,7 @@ describe('the unsubscribe page', () => {
 })
 
 describe('useEmailLink', () => {
-  const VIEW: EmailLinkView = { kind: 'unsubscribe', topic: { key: 'stripTips', name: 'Strip tips', description: 'Ideas.' }, subscribed: true }
+  const VIEW: EmailLink = { kind: 'unsubscribe', topic: { key: 'stripTips', name: 'Strip tips', description: 'Ideas.' }, subscribed: true }
 
   /** The composable as an app's own page calls it. */
   async function withLink(...args: Parameters<typeof useEmailLink>): Promise<UseEmailLinkReturn> {

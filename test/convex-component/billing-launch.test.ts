@@ -4,7 +4,7 @@ import { defineSchema, makeFunctionReference, type FunctionReference } from 'con
 import { getBackendError } from '#hub/errors'
 import type { Pricing } from '#hub/billing-records'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { registrationBackend } from '../helpers/registration-backend'
 
 // Billing not launched yet: a production deployment with no provider token
@@ -30,7 +30,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'billing-launch-suite-secret-0123456789abcdefghij')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
 })

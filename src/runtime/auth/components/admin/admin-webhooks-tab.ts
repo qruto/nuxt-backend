@@ -1,6 +1,6 @@
 import { computed, ref, useId } from 'vue'
 import { formatDate } from '../../../core/utils/format'
-import { useWebhookLog, type WebhookDeliveryRow } from '../../composables/use-webhook-log'
+import { useWebhookLog, type WebhookDelivery } from '../../composables/use-webhook-log'
 import { useAdminChanges } from '../../utils/admin-changes'
 
 // The Webhooks tab's state and actions, headless: `AdminWebhooks.vue`
@@ -13,7 +13,7 @@ import { useAdminChanges } from '../../utils/admin-changes'
 export const WEBHOOK_SERVICES = ['billing', 'email'] as const
 
 /** A key that tells one row of the log from every other. */
-export function deliveryKey(row: Pick<WebhookDeliveryRow, 'service' | 'deliveryId' | 'outcome' | 'receivedAt'>): string {
+export function deliveryKey(row: Pick<WebhookDelivery, 'service' | 'deliveryId' | 'outcome' | 'receivedAt'>): string {
   return `${row.service}:${row.outcome}:${row.deliveryId}:${row.receivedAt}`
 }
 
@@ -29,7 +29,7 @@ export function useWebhooksTab() {
   const id = useId()
   const service = ref<'all' | typeof WEBHOOK_SERVICES[number]>('all')
 
-  const rows = computed<WebhookDeliveryRow[]>(() => (log.deliveries.value ?? []).filter(row => service.value === 'all' || row.service === service.value))
+  const rows = computed<WebhookDelivery[]>(() => (log.deliveries.value ?? []).filter(row => service.value === 'all' || row.service === service.value))
   const date = (at: number) => formatDate(at, { dateStyle: 'medium', timeStyle: 'medium' }, locale.value)
 
   return {
@@ -46,8 +46,8 @@ export function useWebhooksTab() {
     date,
     key: deliveryKey,
     /** A tally stands for requests refused before any signature verified: there is nothing to replay. */
-    replayable: (row: WebhookDeliveryRow) => row.count === undefined,
+    replayable: (row: WebhookDelivery) => row.count === undefined,
     serviceName: (value: string) => (value === 'billing' || value === 'email' ? t(`webhooks.services.${value}`) : value),
-    replay: (row: WebhookDeliveryRow) => change(`replay:${deliveryKey(row)}`, () => log.replay(row), () => t('webhooks.replaySent')),
+    replay: (row: WebhookDelivery) => change(`replay:${deliveryKey(row)}`, () => log.replay(row), () => t('webhooks.replaySent')),
   }
 }

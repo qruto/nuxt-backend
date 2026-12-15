@@ -20,6 +20,7 @@ import { hooksSections } from './hooks.mjs'
 import { capabilitiesPage } from './capabilities.mjs'
 import { baseComposablesList, bindingsTable, composablesTable, conventionsTable, entrypointsTable, importTree, readmeComponents, readmeComposables } from './nuxt.mjs'
 import { writeRegion } from './regions.mjs'
+import { RENAME_REGIONS, renamesTable, UPGRADE_PAGE_FILE } from './renames.mjs'
 import { sectionsOf } from './sections.mjs'
 import { sensitiveActionsTable } from './sensitive-actions.mjs'
 import { root } from './source.mjs'
@@ -89,6 +90,7 @@ const ALL = [
   { file: `${BACKEND}/7.limits.md`, region: 'rate-limits', source: 'src/convex/core/rate-limit.ts', render: limitsTable },
   { file: `${BACKEND}/7.limits.md`, region: 'retention', source: 'the constants it names', render: retentionTable },
   // Ship
+  ...RENAME_REGIONS.map(([region, section]) => ({ file: UPGRADE_PAGE_FILE, region, source: 'src/guidance/renames/', render: () => renamesTable(section), next: true })),
   { file: 'website/content/docs/05.ship/3.security/6.invariants.md', region: 'invariants', source: 'src/guidance/invariants.ts', render: invariantsTable, next: true },
   { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'data-inventory', source: 'src/convex/auth/account/data.ts', render: dataInventoryTable },
   { file: 'website/content/docs/05.ship/4.compliance/1.privacy.md', region: 'no-personal-data', source: 'src/convex/auth/account/data.ts', render: noPersonalDataTable },

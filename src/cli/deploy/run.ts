@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type { CapabilityName } from '../../convex/core/capabilities/types'
-import type { BackendEnvironment } from '../../convex/core/environment'
+import type { Stage } from '../../convex/core/environment'
 import { isLoopbackUrl } from '../../convex/core/loopback'
 import { siteFromCloudUrl } from '../../convex/core/urls'
 import type { PreflightFinding } from '../../diagnostics/findings'
@@ -50,7 +50,7 @@ export interface DeployBackend {
   /** Production's env names; null when it cannot be reached. */
   envNames: () => Promise<string[] | null>
   /** Production's `BACKEND_ENVIRONMENT`; null when unreadable or none of the four kinds. */
-  environment: () => Promise<BackendEnvironment | null>
+  environment: () => Promise<Stage | null>
   /** Create the project's default production deployment. */
   create: () => Promise<void>
   /** Set one name on production, the value on stdin. */

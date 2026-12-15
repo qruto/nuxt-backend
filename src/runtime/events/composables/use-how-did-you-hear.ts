@@ -1,8 +1,8 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toValue } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { SourceView } from '../../../convex/events/index'
-import { type CampaignTouch, SOURCE_ANSWERS, SOURCE_DETAIL_MAX } from '../../../convex/events/funnel'
+import type { Source } from '../../../convex/events/index'
+import { type Campaign, SOURCE_ANSWERS, SOURCE_DETAIL_MAX } from '../../../convex/events/funnel'
 import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -12,8 +12,8 @@ import { useCampaign } from '../../billing/composables/use-campaign'
 
 /** The functions `backend/backend.ts` deploys for the question. */
 export interface HowDidYouHearApi {
-  getSource?: FunctionReference<'query', 'public', Record<string, never>, SourceView | null>
-  recordSource?: FunctionReference<'mutation', 'public', { answer?: string | null, detail?: string, touch?: CampaignTouch }, SourceView>
+  getSource?: FunctionReference<'query', 'public', Record<string, never>, Source | null>
+  recordSource?: FunctionReference<'mutation', 'public', { answer?: string | null, detail?: string, touch?: Campaign }, Source>
 }
 
 export interface UseHowDidYouHearOptions {

@@ -20,7 +20,7 @@ Where the backend's tokens come from.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes: `auth`, where the token signer's JWKS is served, is the one read here. Default `/api/auth`. |
+| <a id="paths"></a> `paths?` | `Partial`\<`BackendPaths`\> | The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes: `auth`, where the token signer's JWKS is served, is the one read here. Default `/api/auth`. |
 | <a id="jwks"></a> `jwks?` | `string` | A static JWKS, for a deployment that sets its signing keys itself instead of storing them. |
 
 ## Variables
@@ -63,9 +63,3 @@ import { config } from './config.generated'
 
 export default defineAuthConfig(config)
 ```
-
-## References
-
-### BackendPaths
-
-Re-exports [BackendPaths](/docs/reference/api/auth#backendpaths)

@@ -1,4 +1,4 @@
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { expect, test } from 'vitest'
 import { api } from './_generated/api'
 import schema from './schema'
@@ -7,7 +7,7 @@ import schema from './schema'
 // mounts and a real session for each caller. No provider is called, and no
 // queued work runs: a new workspace's free plan has not started yet, so a
 // strip waits for its credits.
-const testApp = defineBackendTestApp(schema, import.meta.glob('./**/*.ts'))
+const testApp = backendTest(schema, import.meta.glob('./**/*.ts'))
 
 test('a strip belongs to the workspace it was made in', async () => {
   const t = testApp()

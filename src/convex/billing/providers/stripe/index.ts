@@ -4,7 +4,7 @@ import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, pr
 import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type CheckoutInput, type ProviderPage, solePrice } from '../provider.js'
 import type { Invoice, Order, Refund, ProviderSubscription } from '../records.js'
-import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
+import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from './forms.js'
 import { stripeEvent } from './events.js'
 import { stripeDisputeOf, stripeInvoiceOfSubscription, stripeInvoicePayment, stripeListed, stripeObject, stripeOrderOfInvoice, stripeOrderOfSession, stripeProductOf, stripeRefundOf, stripeSubscriptionOf } from './read.js'
@@ -138,7 +138,7 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
     const found = await get('promotion code lookup', 'promotion_codes', { code: input.discountCode, active: true, limit: 1 })
     const promotion = str(stripeListed(found)[0]?.id)
     // A code Stripe does not hold is a refusal of the checkout, and no retry changes it.
-    if (!promotion) throw new ProviderHttpError('stripe', 'promotion code lookup', 404, 'promotion_code_not_found')
+    if (!promotion) throw new BillingHttpError('stripe', 'promotion code lookup', 404, 'promotion_code_not_found')
     return { promotion_code: promotion }
   }
 
@@ -177,16 +177,16 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
    * a list that cannot be read, stays as Stripe answered.
    */
   const refundRefusal = async (error: unknown, paymentIntent: string): Promise<unknown> => {
-    if (!(error instanceof ProviderHttpError) || error.statusCode !== 400 || error.code !== 'invalid_request_error') return error
+    if (!(error instanceof BillingHttpError) || error.statusCode !== 400 || error.code !== 'invalid_request_error') return error
     const refunds = await get('refund list', 'refunds', { payment_intent: paymentIntent, limit: 100 }).catch(() => null)
-    return stripeListed(refunds).some(refund => refund.status === 'failed') ? new ProviderHttpError('stripe', 'refund', 400, 'refund_failed_before') : error
+    return stripeListed(refunds).some(refund => refund.status === 'failed') ? new BillingHttpError('stripe', 'refund', 400, 'refund_failed_before') : error
   }
 
   const getOrder = async (orderId: string): Promise<Order> => {
     if (orderId.startsWith('pi_')) {
       // A one-time order is read from its session, which holds the entity, the product and the checkout.
       const session = stripeListed(await get('order read', 'checkout/sessions', { payment_intent: orderId, limit: 1, expand: ['data.line_items'] }))[0]
-      if (!session) throw new ProviderHttpError('stripe', 'order read', 404)
+      if (!session) throw new BillingHttpError('stripe', 'order read', 404)
       return readAs('order read', stripeOrderOfSession(session))
     }
     if (orderId.startsWith('cs_')) return readAs('order read', stripeOrderOfSession(await get('order read', `checkout/sessions/${id(orderId)}`, { expand: ['line_items'] })))
@@ -219,7 +219,7 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       return { url: providerUrl('stripe', 'portal session', session?.url) }
     },
     verifyRedirect: async () => {
-      throw new ProviderUnsupportedError('stripe', 'verify a checkout redirect', 'Stripe signs nothing on the success URL: read the checkout back by its id.')
+      throw new BillingUnsupportedError('stripe', 'verify a checkout redirect', 'Stripe signs nothing on the success URL: read the checkout back by its id.')
     },
     customers: {
       // Stripe's search lags a write by up to a minute: a customer just made may not be found yet.
@@ -238,7 +238,7 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
         }
         catch (error) {
           // Already gone is what was asked for.
-          if (!(error instanceof ProviderHttpError) || error.statusCode !== 404) throw error
+          if (!(error instanceof BillingHttpError) || error.statusCode !== 404) throw error
         }
       },
     },
@@ -292,15 +292,15 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       return subscriptionOf('uncancellation', await updateSubscription('uncancellation', subscriptionId, { cancel_at_period_end: false }))
     },
     pauseSubscription: async () => {
-      throw new ProviderUnsupportedError('stripe', 'pause a Managed Payments subscription', 'cancel it at the period\'s end, or send the customer to the portal.')
+      throw new BillingUnsupportedError('stripe', 'pause a Managed Payments subscription', 'cancel it at the period\'s end, or send the customer to the portal.')
     },
     resumeSubscription: async () => {
-      throw new ProviderUnsupportedError('stripe', 'resume a Managed Payments subscription', 'one that ended is bought again through a checkout.')
+      throw new BillingUnsupportedError('stripe', 'resume a Managed Payments subscription', 'one that ended is bought again through a checkout.')
     },
     refundOrder: async ({ orderId, amount, reason, idempotencyKey }) => {
       const paymentIntent = await paymentOfOrder(orderId)
       // Nothing was charged: a refusal of the refund itself, which no retry changes.
-      if (!paymentIntent) throw new ProviderHttpError('stripe', 'refund', 400, 'order_not_charged')
+      if (!paymentIntent) throw new BillingHttpError('stripe', 'refund', 400, 'order_not_charged')
       try {
         const refund = await post('refund', 'refunds', { payment_intent: paymentIntent, amount, reason: 'requested_by_customer', metadata: reason ? { reason: reason.slice(0, 500) } : undefined }, idempotencyKey)
         return { ...readAs<Refund>('refund', stripeRefundOf(refund)), orderId }

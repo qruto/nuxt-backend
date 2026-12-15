@@ -6,14 +6,15 @@ import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
-import type { BillingCatalog } from '#hub/catalog'
+import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import { setupBilling, setupReferrals } from 'nuxt-backend/billing'
-import type { BillingCatalogIds } from '#hub/billing-records'
+import { setupBilling } from '#hub/billing'
+import { setupReferrals } from '#hub/referrals'
+import type { CatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
-import type { ReferralConsole, ReferralProgram, ReferralsView } from '../../src/convex/billing/referrals/index'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import type { AdminReferrals, ReferralProgram, ReferralsView } from '#hub/referrals'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { catalogItem } from '../helpers/catalog-item'
 
@@ -34,7 +35,7 @@ const SECRET = signingSecret()
 const DAY = 24 * 60 * 60 * 1000
 const HOUR = 60 * 60 * 1000
 
-const CATALOG: BillingCatalog = {
+const CATALOG: Catalog = {
   currency: 'usd',
   meters: { credits: { eventName: 'credits', property: 'amount' } },
   plans: { pro: { name: 'Pro', prices: { month: 1200 }, credits: { meter: 'credits', units: 500 } } },
@@ -47,7 +48,7 @@ const CATALOG: BillingCatalog = {
 
 const product = (key: string) => stableId('product', key)
 /** What `billing sync` writes for the catalog on the fake provider (checked against the real sync in `beforeEach`). */
-const GENERATED: BillingCatalogIds = {
+const GENERATED: CatalogIds = {
   products: { pro: product('pro'), credits500: product('credits500') },
   plans: { pro: { month: product('pro') } },
   packs: ['credits500'],
@@ -99,7 +100,7 @@ const badgeMade = mutationGeneric({ args: { userId: v.string() }, handler: (ctx,
 const http = httpRouter()
 http.route({ path: '/billing/events', method: 'POST', handler: httpActionGeneric((ctx, request) => billing.webhookHandler(ctx as never, request)) })
 
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './billing.js': () => Promise.resolve(billing.api),
   './referrals.js': () => Promise.resolve({ ...referrals.api, badgeRead, badgeMade }),
@@ -155,11 +156,11 @@ type Caller = Awaited<ReturnType<typeof asUser>>
 type Claim = { claimed: true } | { claimed: false, reason: string }
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
-const codeOf = async (caller: Caller, program = 'referrals') => (await caller.mutation(fn<'mutation'>(`${program}:getReferralCode`), {}) as { code: string }).code
+const codeOf = async (caller: Caller, program = 'referrals') => (await caller.mutation(fn<'mutation'>(`${program}:ensureReferralCode`), {}) as { code: string }).code
 const claim = (caller: Caller, code: string, program = 'referrals') => caller.mutation(fn<'mutation'>(`${program}:claimReferral`), { code }) as Promise<Claim>
 const mine = (caller: Caller) => caller.query(fn<'query'>('referrals:getReferrals'), {}) as Promise<ReferralsView>
 const sweep = (program = 'referrals', args: Record<string, unknown> = { op: 'sweep' }) => t.action(internalFn(`${program}:runReferralSweep`), args)
-const consoleOf = async (args: Record<string, unknown> = {}) => (await asUser(t, { role: 'admin', workspace: false })).query(fn<'query'>('referrals:getAdminReferrals'), args) as Promise<ReferralConsole>
+const consoleOf = async (args: Record<string, unknown> = {}) => (await asUser(t, { role: 'admin', workspace: false })).query(fn<'query'>('referrals:getAdminReferrals'), args) as Promise<AdminReferrals>
 
 /** Let the fake provider's deliveries land, then run the outbox they filled, as the deployment's scheduler would. */
 async function settle(): Promise<void> {
@@ -353,7 +354,7 @@ describe('the grant', () => {
 describe('a program without a reward to give', () => {
   test('shows no offer the catalog can\'t back, records the claim, and holds the reward a day at a time until it can', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const view = await ada.mutation(fn<'mutation'>('unbacked:getReferralCode'), {}) as { code: string, program: ReferralProgram }
+    const view = await ada.mutation(fn<'mutation'>('unbacked:ensureReferralCode'), {}) as { code: string, program: ReferralProgram }
     expect(view.program).toEqual({ referred: null, referrer: null, holdDays: 20, caps: { perReferrer: null, perMonth: null } })
     expect(await t.query(fn<'query'>('unbacked:getReferralPreview'), { code: view.code })).toMatchObject({ program: { referred: null, referrer: null } })
     const friend = await friendOf(view.code, 'grace@example.com', 'unbacked')
@@ -374,7 +375,7 @@ describe('a program without a reward to give', () => {
 
   test('that only attributes sign-ups closes the referral at the end of the hold, rewarding nobody', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const view = await ada.mutation(fn<'mutation'>('attribution:getReferralCode'), {}) as { code: string, program: ReferralProgram }
+    const view = await ada.mutation(fn<'mutation'>('attribution:ensureReferralCode'), {}) as { code: string, program: ReferralProgram }
     expect(view.program).toEqual({ referred: null, referrer: null, holdDays: 30, caps: { perReferrer: null, perMonth: null } })
     await payPro(await friendOf(view.code, 'grace@example.com', 'attribution'))
     vi.setSystemTime(Date.now() + 31 * DAY)
@@ -386,7 +387,7 @@ describe('a program without a reward to give', () => {
 
   test('beside an app\'s own entity resolver refuses a referrer\'s reward at setup, which would have no entity of theirs to go to, and still attributes sign-ups', async () => {
     for (const referrer of [{ pack: 'credits500' }, { months: 1 }]) {
-      expect(() => setupReferrals(components as never, { billing: ownResolver, rewards: { referrer } })).toThrow(/setupReferrals: rewards\.referrer .*`resolveEntity`/)
+      expect(() => setupReferrals(components as never, { billing: ownResolver, rewards: { referrer } })).toThrow(/referrals\.rewards\.referrer .*`billing\.resolveEntity`/)
     }
     const ada = await asUser(t, { email: 'ada@example.com' })
     const friend = await friendOf(await codeOf(ada, 'resolved'), 'grace@example.com', 'resolved')
@@ -429,13 +430,13 @@ describe('the console and a share page\'s badge', () => {
     // A claim on a code five others claimed within the hour is flagged.
     for (const name of ['a', 'b', 'c', 'd', 'e', 'f']) await friendOf(code, `${name}@example.com`)
     const admin = await asUser(t, { email: 'root@example.com', role: 'admin', workspace: false })
-    const [flagged] = (await admin.query(fn<'query'>('referrals:getAdminReferrals'), {}) as ReferralConsole).flagged
+    const [flagged] = (await admin.query(fn<'query'>('referrals:getAdminReferrals'), {}) as AdminReferrals).flagged
     expect(flagged).toMatchObject({ flags: ['burst'], state: 'claimed' })
     expect(await refusal(ada.query(fn<'query'>('referrals:getAdminReferrals'), {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(await refusal(ada.mutation(fn<'mutation'>('referrals:resolveReferral'), { id: flagged!.id, resolution: 'void' }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(await admin.mutation(fn<'mutation'>('referrals:resolveReferral'), { id: flagged!.id, resolution: 'void' })).toEqual({ resolved: true })
     expect(await admin.mutation(fn<'mutation'>('referrals:resolveReferral'), { id: flagged!.id, resolution: 'release' })).toEqual({ resolved: false })
-    const view = await admin.query(fn<'query'>('referrals:getAdminReferrals'), { referrerId: ada.userId }) as ReferralConsole
+    const view = await admin.query(fn<'query'>('referrals:getAdminReferrals'), { referrerId: ada.userId }) as AdminReferrals
     expect(view.flagged).toEqual([])
     expect(view.history.find(row => row.id === flagged!.id)).toMatchObject({ state: 'voided', voidedFor: 'administrator' })
     expect(view.totals).toMatchObject({ claimed: 5, voided: 1, flagged: 0 })

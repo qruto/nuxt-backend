@@ -5,5 +5,8 @@
   "exports": [
     "BACKEND_ESLINT_RULES",
     "backendEslint"
+  ],
+  "types": [
+    "BackendEslintOptions"
   ]
 }

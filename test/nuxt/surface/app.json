@@ -3,10 +3,11 @@
   "source": "src/convex/app.ts",
   "kind": "convex",
   "exports": [
-    "backendEnv",
-    "backendEnvironment",
     "env",
     "forwardEnv",
     "stage"
+  ],
+  "types": [
+    "Stage"
   ]
 }

@@ -1,5 +1,5 @@
 import type { BackendError } from '../../core/utils/backend-error'
-import type { PricedPlan } from '../../billing/composables/use-pricing'
+import type { Plan } from '../../billing/composables/use-pricing'
 import type { ActiveWorkspace } from '../../auth/composables/use-workspace'
 
 /** What the content of `<Gate>` receives: the active workspace with `workspace`, the quota as it stands with `quota`. */
@@ -24,9 +24,9 @@ export interface GateQuotaContext {
   /** How many the content needs. */
   amount: number
   /** The plans on sale that allow enough, in pricing order: empty while the pricing loads, and when none does. */
-  plans: PricedPlan[]
+  plans: Plan[]
   /** The plan the action opens: the first of {@link GateQuotaContext.plans}. */
-  plan: PricedPlan | undefined
+  plan: Plan | undefined
   /** Where the action goes: the pricing page, on that plan (`?plan=<key>`) when there is one. */
   href: string
   /** Whether the person may buy a plan; a member who manages no billing is asked to ask one who does. */

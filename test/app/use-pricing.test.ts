@@ -4,8 +4,8 @@ import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData, useNuxtApp, useState } from '#app'
 import { backendError } from '#hub/errors'
-import type { PricedPack, PricedPlan, Pricing } from '#hub/billing-records'
-import { createBackendMock, resetBackendMock, type BackendMock, unawaited } from 'nuxt-backend/test-utils'
+import type { Pack, Plan, Pricing } from '#hub/billing-records'
+import { mockBackend, resetBackendMock, type MockBackend, unawaited } from 'nuxt-backend/test-utils'
 import { billingRead } from '../helpers/billing-reads'
 import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 import { usePageClock } from '../../src/runtime/billing/utils/pricing-bindings'
@@ -28,10 +28,10 @@ afterEach(() => {
 })
 
 const price = (productId: string, amount: number, fields: Record<string, unknown> = {}) => ({ productId, amount, currency: 'usd', monthly: amount, ...fields })
-function plan(key: string, prices: PricedPlan['prices'], fields: Partial<PricedPlan> = {}): PricedPlan {
+function plan(key: string, prices: Plan['prices'], fields: Partial<Plan> = {}): Plan {
   return { key, name: key.toUpperCase(), description: null, retired: false, prices, features: [], featureKeys: [], ...fields }
 }
-function pack(key: string, units: number | null, amount: number, meter = 'credits'): PricedPack {
+function pack(key: string, units: number | null, amount: number, meter = 'credits'): Pack {
   return { key, productId: `prod_${key}`, name: key, description: null, amount, currency: 'usd', isBestValue: false, ...(units === null ? {} : { credits: { meter, units, rollover: true } }) }
 }
 
@@ -47,8 +47,8 @@ const PRICING: Pricing = {
 }
 
 /** The pricing read, answered with `pricing`, for whoever `user` says (a visitor without one). */
-function backendWith(user?: Record<string, unknown>, pricing: Pricing = PRICING, queries: Record<string, unknown> = {}): BackendMock {
-  return createBackendMock({ ...(user ? { user } : {}), queries: { 'backend:getPricing': pricing, ...queries } })
+function backendWith(user?: Record<string, unknown>, pricing: Pricing = PRICING, queries: Record<string, unknown> = {}): MockBackend {
+  return mockBackend({ ...(user ? { user } : {}), queries: { 'backend:getPricing': pricing, ...queries } })
 }
 
 /** A component reading the pricing at `route`, and what usePricing returned. */
@@ -98,7 +98,7 @@ describe('usePricing', () => {
     backendWith(undefined, { ...PRICING, capabilities })
     expect((await read()).capabilities.value).toEqual(capabilities)
     clearNuxtData()
-    createBackendMock()
+    mockBackend()
     expect((await read()).capabilities.value).toBeUndefined()
   })
 
@@ -169,7 +169,7 @@ describe('usePricing', () => {
   })
 
   it('is loading, with no error, until the pricing is read', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     const pricing = await read()
     expect([pricing.plans.value, pricing.isLoading.value, pricing.error.value]).toEqual([undefined, true, null])
 
@@ -303,7 +303,7 @@ describe('usePricing: the address and the offer window', () => {
 
 describe('usePricing().structuredData', () => {
   it('describes the plans and packs on sale as schema.org products once the pricing loads', async () => {
-    const backend = createBackendMock()
+    const backend = mockBackend()
     const pricing = await read()
     expect(pricing.structuredData.value).toBeUndefined()
     backend.state.queries['backend:getPricing'] = {

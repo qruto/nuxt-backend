@@ -48,8 +48,8 @@ vi.mock('../../src/convex/billing/gifts', async (original) => {
   } }
 })
 
-vi.mock('#dist/billing', async () => {
-  const source = await import('nuxt-backend/billing')
+vi.mock('#hub/built-billing', async () => {
+  const source = await import('#hub/billing')
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()

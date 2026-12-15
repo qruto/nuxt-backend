@@ -1,4 +1,4 @@
-import { backendEnvironment } from 'nuxt-backend/app'
+import { stage } from 'nuxt-backend/app'
 import { APIError } from 'nuxt-backend/auth'
 import { defineBackend } from 'nuxt-backend/server'
 import { v } from 'convex/values'
@@ -23,7 +23,7 @@ const MB = 1024 * 1024
 // the dev inbox. Anywhere else, any address signs in.
 
 /** Whether this deployment is the public demo. */
-const isDemo = () => backendEnvironment() === 'sandbox'
+const isDemo = () => stage() === 'sandbox'
 
 /** A sandbox identity: the delivered test inbox with a random label of 16+ characters. */
 const SANDBOX_IDENTITY = /^delivered\+[a-z0-9]{16,}@resend\.dev$/

@@ -1,4 +1,4 @@
-import { BILLING_WEBHOOK_PROVISION_EVENTS, type BillingCatalog } from '../../convex/billing/catalog'
+import { BILLING_WEBHOOK_PROVISION_EVENTS, type Catalog } from '../../convex/billing/catalog'
 import { finding, type FindingId, type PreflightFinding } from '../../diagnostics/findings'
 import type { ProviderAccount, ProviderAccountSettings, ProviderEmail } from '../../convex/billing/providers/objects'
 import type { BillingProvider, WebhookEndpoint } from '../../convex/billing/providers/provider'
@@ -39,7 +39,7 @@ export interface ProviderEndpoint extends Pick<WebhookEndpoint, 'id' | 'enabled'
 }
 
 /** The plans that offer a trial of their own (a plan pass's trial is the pass). */
-function trialPlans(catalog: BillingCatalog): string[] {
+function trialPlans(catalog: Catalog): string[] {
   return Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired && plan.trial && !plan.trial.pass).map(([key]) => key)
 }
 
@@ -53,7 +53,7 @@ export function emailWords(name: string): string {
  * the trial reminder when a plan has a trial, and every customer email the
  * inbox leans on back on. Nothing is ever turned off.
  */
-export function planSettingChanges(catalog: BillingCatalog, { settings }: Pick<ProviderAccount, 'settings'>): ProviderChange[] {
+export function planSettingChanges(catalog: Catalog, { settings }: Pick<ProviderAccount, 'settings'>): ProviderChange[] {
   const changes: ProviderChange[] = []
   const trials = trialPlans(catalog).length > 0
   if (trials && !settings.oneTrialPerCustomer) {

@@ -189,7 +189,7 @@ export function projectTree() {
 const CATALOG = 'src/convex/billing/catalog.ts'
 
 /** The catalog's types, in the order a catalog file nests them. */
-const CATALOG_TYPES = ['BillingCatalog', 'CatalogMeter', 'CatalogPlan', 'CatalogPack', 'CatalogCreditGrant', 'CatalogTrial', 'CatalogUsagePrice', 'CatalogFeature', 'CatalogQuota', 'CatalogCustomField']
+const CATALOG_TYPES = ['Catalog', 'CatalogMeter', 'CatalogPlan', 'CatalogPack', 'CatalogCreditGrant', 'CatalogTrial', 'CatalogUsagePrice', 'CatalogFeature', 'CatalogQuota', 'CatalogCustomField']
 
 /** A field table for one interface. */
 function fieldTable(file, name) {
@@ -215,7 +215,7 @@ export function catalogTypes() {
 
 /** The id map `billing sync` writes to `billing.generated.ts`, per environment. */
 export function catalogIds() {
-  return fieldTable('src/convex/billing/types/records.ts', 'BillingCatalogIds')
+  return fieldTable('src/convex/billing/types/records.ts', 'CatalogIds')
 }
 
 // --- Agent skills ------------------------------------------------------------

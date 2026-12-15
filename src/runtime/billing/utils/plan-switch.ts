@@ -1,6 +1,6 @@
 import { computed, ref, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { CATALOG_INTERVALS } from '../../../convex/billing/catalog.js'
-import type { PricedPlan, PricedPlanPrice } from '../../../convex/billing/types/records.js'
+import type { Plan, Price } from '../../../convex/billing/types/records.js'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { formatMoney, formatDate } from '../../core/utils/format'
@@ -126,7 +126,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
   const plans = computed(() => (shown ?? own).plans.value)
 
   /** The price of plan `key` at `interval` a switch moves to: `null` while it is read, `undefined` when there is none in the subscription's currency. */
-  function priceAt(key: string, interval: PricingInterval): PricedPlanPrice | null | undefined {
+  function priceAt(key: string, interval: PricingInterval): Price | null | undefined {
     const page = shown?.plans.value
     if (shown && page === undefined) return null
     const offered = page?.find(plan => plan.key === key)?.prices[interval]
@@ -145,7 +145,7 @@ export function usePlanSwitch(options: PlanSwitchOptions = {}): PlanSwitch {
 
   const pending = computed(() => billing.pendingChange.value)
   /** The target for `plan`'s price at `interval`, `undefined` for one no switch moves to. */
-  function targetOf(plan: PricedPlan, interval: PricingInterval, price: PricedPlanPrice): PlanSwitchTarget | undefined {
+  function targetOf(plan: Plan, interval: PricingInterval, price: Price): PlanSwitchTarget | undefined {
     if (price.archived) return undefined
     const at = { plan: plan.key, interval }
     if ((!gifted.value && samePrice(at, held.value ?? null)) || samePrice(at, pending.value)) return undefined

@@ -1,4 +1,5 @@
-import type { CancellationReason, ProrationBehavior, ProviderDiscount, RefundReason } from './base.js'
+import type { Campaign } from '../../events/funnel.js'
+import type { CancellationReason, Proration, ProviderDiscount, RefundReason } from './base.js'
 import type { CatalogInterval, MeterUnit } from '../catalog.js'
 
 // What the subscription, order, usage, refund, discount and checkout
@@ -8,7 +9,7 @@ import type { CatalogInterval, MeterUnit } from '../catalog.js'
 export interface SubscriptionTarget {
   /**
    * Which subscription to act on. Omit for the account's single live
-   * subscription — required once `multipleSubscriptions` ({@link SetupBillingConfig})
+   * subscription — required once `multipleSubscriptions` (the `billing` key)
    * is on and an entity can hold several at once.
    */
   subscriptionId?: string
@@ -19,7 +20,7 @@ export interface UpdateSubscriptionOptions extends SubscriptionTarget {
   /** The product to switch to. */
   productId?: string
   /** How to settle the mid-period money difference. */
-  proration?: ProrationBehavior
+  proration?: Proration
 }
 
 /** Options for `billing.cancelSubscription`. */
@@ -91,7 +92,7 @@ export interface BillingPage<Item> {
 }
 
 /** Options for `billing.getUsageHistory`. */
-export interface UsageHistoryOptions {
+export interface UsageOptions {
   /**
    * Which meter's consumption to read: a configured credit-meter name
    * (`'credits'`) or a raw meter id. Omit for every spend on the account.
@@ -155,7 +156,7 @@ export interface RefundRecord {
   revokeBenefits: boolean
 }
 
-/** Filters for {@link BillingDiscounts.list}. */
+/** Filters for `backend.billing.discounts.list`. */
 export interface DiscountListOptions {
   /**
    * Match part of the discount's catalog key or its code, letter case aside.
@@ -210,20 +211,6 @@ export interface CheckoutPrefill {
 }
 
 /**
- * Campaign attribution a checkout carries, as a campaign link's UTM
- * parameters. Stored on the order or subscription as flat `utm_source`,
- * `utm_medium`, … metadata, the way the provider's own checkout links store
- * it; each value is trimmed and cut to 100 characters.
- */
-export interface CampaignAttribution {
-  source?: string
-  medium?: string
-  campaign?: string
-  term?: string
-  content?: string
-}
-
-/**
  * A trial the server grants at checkout in place of the product's own: 1 to
  * 30 days, in days or weeks. No months: the provider counts a month as a
  * calendar month, up to 31 days.
@@ -261,9 +248,8 @@ export type CheckoutOptions = {
   /** Where the buyer lands after paying. */
   successUrl: string
   /**
-   * Upgrade one of the entity's own free subscriptions instead of starting
-   * a new one. A plan's checkout upgrades the entity's free plan without
-   * it: the server names it.
+   * Refused: a checkout starts a subscription, and `changePlan` switches
+   * one.
    */
   subscriptionId?: string
   /** The app's own keys: none the package reads back (see `RESERVED_METADATA_KEYS`). */
@@ -309,10 +295,10 @@ export type CheckoutOptions = {
    */
   discount?: string
   /** Campaign attribution, stored as `utm_*` metadata. */
-  utm?: CampaignAttribution
+  utm?: Campaign
   /**
-   * The EU soft opt-in's box, where the checkout showed one (a topic of
-   * `setupEmail` has `softOptIn`): `true` when the person ticked "Don't
+   * The EU soft opt-in's box, where the checkout showed one (when
+   * `email.topics` has a `softOptIn` topic): `true` when the person ticked "Don't
    * email me", `false` when they left it. Paid, a checkout with `false`
    * joins the person who opened it to those topics, recorded on the consent
    * ledger with the checkout. Omit it where no box was shown: the order then

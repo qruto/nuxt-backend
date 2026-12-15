@@ -4,7 +4,7 @@ import { createCustomers } from '../../src/convex/billing/customers'
 import { createGifts, giftSenderName } from '../../src/convex/billing/gifts'
 import type { GiftOrder } from '../../src/convex/billing/ledger-gifts'
 import { createPurchaseRules } from '../../src/convex/billing/purchase'
-import type { SetupBillingConfig } from 'nuxt-backend/billing'
+import type { SetupBillingConfig } from '../../src/convex/billing/types/setup'
 import { setupEmail } from '#hub/email'
 import { backendError } from '#hub/errors'
 

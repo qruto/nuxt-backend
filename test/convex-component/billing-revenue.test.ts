@@ -6,7 +6,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import type { AdminRevenue } from '../../src/convex/billing/types/revenue'
 import schema from '#hub/component-schema'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import { seedOrder, seedRecordCustomer, seedSubscription } from '../helpers/billing-records'
 import { signingSecret } from '../helpers/secrets'
 
@@ -31,7 +31,7 @@ vi.stubEnv('SITE_URL', SITE)
 vi.stubEnv('AUTH_SECRET', 'revenue-suite-secret-0123456789abcdefghijklmnop')
 
 const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**/convex.config.ts', '!**/auth.config.ts'])
-const testApp = defineBackendTestApp(defineSchema({}), {
+const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   '../fixtures/registration/backend/_generated/api.js': () => Promise.resolve({}),
 })

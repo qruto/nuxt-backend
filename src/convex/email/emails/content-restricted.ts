@@ -1,4 +1,4 @@
-import type { ContentRestrictedEmailData, EmailMessage, EmailRenderContext } from '../templates.js'
+import type { EmailData, EmailMessage, EmailRenderContext } from '../templates.js'
 import { linkBlocks } from '../helpers.js'
 
 /**
@@ -7,7 +7,7 @@ import { linkBlocks } from '../helpers.js'
  * whether a notice led to it, that a person decided it, the ground, and how
  * to challenge it, with the appeal link.
  */
-export function contentRestricted({ email, title, reason, ground, notice, appealUrl, appealUntil }: ContentRestrictedEmailData, context: EmailRenderContext): EmailMessage {
+export function contentRestricted({ email, title, reason, ground, notice, appealUrl, appealUntil }: EmailData<'contentRestricted'>, context: EmailRenderContext): EmailMessage {
   const { t } = context
   const intro = t('email.contentRestricted.intro', { title })
   const why = t('email.contentRestricted.reason', { reason })

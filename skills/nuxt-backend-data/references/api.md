@@ -42,10 +42,10 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `search()` | A fluent, type-safe builder over Convex's native full-text search. |
 | `DEFAULT_ACCEPTED_TYPES` | The types the storage domain keeps by default: raster images whose metadata it strips. |
 | `DEFAULT_MAX_FILE_SIZE` | The largest file the storage domain keeps by default: 10 MB. |
-| `SIGNED_URL_TTL_MAX_MS` | The longest a signed URL works: seven days. |
-| `SIGNED_URL_TTL_MS` | How long a signed URL works by default: an hour. |
+| `MAX_SIGNED_URL_TTL` | The longest a signed URL works: seven days. |
+| `SIGNED_URL_TTL` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
 | `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
 | `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
 
-Types: `PresenceComponents`, `PresenceRoomCheck`, `PresenceSetup`, `RoomMember`, `SetupPresenceOptions`, `SearchConfig`, `AcceptUploadOptions`, `EnabledShareLink`, `FileOwner`, `MintedShareLink`, `ResolvedShareLink`, `ShareableOptions`, `ShareCtx`, `ShareLinkState`, `ShareMutationCtx`, `StorageQuota`, `StorageReadCtx`, `StorageWriteCtx`, `StoredFile`, `UploadSafety`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
+Types: `PresenceComponents`, `PresenceSetup`, `RoomMember`, `PresenceOptions`, `SearchConfig`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.

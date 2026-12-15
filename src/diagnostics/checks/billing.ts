@@ -3,7 +3,7 @@ import type { DoctorContext } from '../context'
 import { billingEnvironment, parseBackendEnvironment } from '../../convex/core/environment'
 import { finding, type PreflightFinding } from '../findings'
 import type { ReadIngested } from '../../api-doctor'
-import type { BillingCatalog } from '../../convex/billing/catalog'
+import type { Catalog } from '../../convex/billing/catalog'
 import { productionCatalogFindings } from '../../cli/billing/doctor'
 import { effectsCounted, readFailedEffects } from '../../cli/billing/effects'
 import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, polarIdFindings } from '../../cli/billing/adapter-doctor'
@@ -37,7 +37,7 @@ async function catalogMissing(env: Record<string, string | undefined>, deployed:
  * @internal
  */
 export async function billingCatalogFindings(rootDir: string, env: Record<string, string | undefined>, { deployed, deployedProvider = async () => 'unset', prod = false }: { deployed?: Promise<readonly string[] | null>, deployedProvider?: () => Promise<DeployedProvider>, prod?: boolean } = {}): Promise<PreflightFinding[]> {
-  let catalog: BillingCatalog | null
+  let catalog: Catalog | null
   try {
     catalog = (await loadCatalog(rootDir))?.catalog ?? null
   }

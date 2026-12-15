@@ -1,4 +1,5 @@
 import { ARCHIVED_UPGRADE_PAGE, type Rename as SourceRename } from '../../../src/guidance/renames'
+import { type RenameMap, unpackRenames } from '../../../src/guidance/renames/map'
 import RENAME_MAP from '../../../skills/nuxt-backend/references/renames.json'
 import LOOKUPS from './lookups.generated.json'
 
@@ -113,11 +114,13 @@ export function lookUp<K extends LookupKind>(kind: K, raw: string, site: string)
 }
 
 /**
- * One entry of the rename map, as renames.json holds it: the entry and its
- * section's link. Spelled out rather than read off the JSON, which types an
- * empty map's entries as `never`.
+ * One entry of the rename map, as a tool answers it: its section's title and
+ * link, and its globs in full, where renames.json names both by a key.
  */
 export type Rename = SourceRename & { url: string }
+
+/** The generated map's entries. */
+const RENAMES = unpackRenames(RENAME_MAP as unknown as RenameMap)
 
 /**
  * The upgrade guide: with a name, every rename it is the old or the new
@@ -125,7 +128,7 @@ export type Rename = SourceRename & { url: string }
  * one, the Upgrade page's sections with how many names each one moves.
  * `renames` is the generated map; a test passes entries of its own.
  */
-export function upgradeGuide(raw: string | undefined, site: string, renames: readonly Rename[] = RENAME_MAP.renames as readonly Rename[]) {
+export function upgradeGuide(raw: string | undefined, site: string, renames: readonly Rename[] = RENAMES) {
   const guide = absolute(site, UPGRADE_PAGE)
   const name = raw?.trim().replace(/^`|`$/g, '')
   if (!name) {

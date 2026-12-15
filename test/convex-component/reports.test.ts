@@ -2,10 +2,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, makeFunctionReference, mutationGeneric } from 'convex/server'
 import { v } from 'convex/values'
-import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import type { AppealView, ReportsConsole } from 'nuxt-backend/ai'
+import type { Appeal, AdminReports } from 'nuxt-backend/ai'
 import { setupAdmin } from '#hub/admin'
 import { setupStorage } from '#hub/storage'
 import { REPORTS_CONSOLE_ROWS } from '../../src/convex/components/backend/reports'
@@ -74,7 +74,7 @@ const uploadCopy = mutationGeneric({
   },
 })
 
-const testApp = defineBackendTestApp(appSchema, {
+const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './admin.js': () => Promise.resolve(admin.api),
   './strips.js': () => Promise.resolve({ createStrip, uploadCopy }),
@@ -85,10 +85,10 @@ type Subject = { table: string, id: string }
 const ref = {
   reportContent: makeFunctionReference<'mutation', { subject: Subject, reason: string, details?: string, website?: string }, null>('admin:reportContent'),
   sendNotice: makeFunctionReference<'action', Record<string, unknown>, null>('admin:sendNotice'),
-  getReports: makeFunctionReference<'query', Record<string, never>, ReportsConsole | null>('admin:getReports'),
+  getAdminReports: makeFunctionReference<'query', Record<string, never>, AdminReports | null>('admin:getAdminReports'),
   decideReport: makeFunctionReference<'mutation', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, null>('admin:decideReport'),
   flagCrime: makeFunctionReference<'mutation', { subject?: Subject, notice?: string, note?: string }, null>('admin:flagCrime'),
-  getAppeal: makeFunctionReference<'query', { token: string }, AppealView | null>('admin:getAppeal'),
+  getAppeal: makeFunctionReference<'query', { token: string }, Appeal | null>('admin:getAppeal'),
   appealDecision: makeFunctionReference<'mutation', { token: string, text: string }, null>('admin:appealDecision'),
   decideAppeal: makeFunctionReference<'mutation', { appealId: string, outcome: 'uphold' | 'reverse', reason: string }, null>('admin:decideAppeal'),
   createStrip: makeFunctionReference<'mutation', { idea: string, photo?: boolean }, string>('strips:createStrip'),
@@ -137,7 +137,7 @@ describe('reportContent', () => {
     const id = await author.mutation(ref.createStrip, { idea: 'A fox who wants to fly' })
     await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'abuse' })
     await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'spam' })
-    const reports = await root.query(ref.getReports, {})
+    const reports = await root.query(ref.getAdminReports, {})
     expect(reports?.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 1, reasons: { spam: 1 }, notices: [], described: { title: 'A fox who wants to fly', url: `/strips/${id}`, authorId: author.userId } })])
     expect(await refusal(ada.mutation(ref.reportContent, { subject: { table: 'users', id }, reason: 'abuse' }))).toMatchObject({ code: 'invalid_input', data: { field: 'subject' } })
     expect(await refusal(ada.mutation(ref.reportContent, { subject: { table: 'strips', id: 'nope' }, reason: 'abuse' }))).toMatchObject({ code: 'invalid_input', data: { field: 'subject' } })
@@ -151,7 +151,7 @@ describe('reportContent', () => {
     const root = await asUser(t, { role: 'admin' })
     const id = await author.mutation(ref.createStrip, { idea: 'A fox who wants to fly' })
     expect(await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'spam', website: 'https://spam.example' })).toBeNull()
-    expect((await root.query(ref.getReports, {}))?.subjects).toEqual([])
+    expect((await root.query(ref.getAdminReports, {}))?.subjects).toEqual([])
   })
 
   test('caps each person at 10 reports an hour', async () => {
@@ -172,7 +172,7 @@ describe('the notice form', () => {
     const id = await author.mutation(ref.createStrip, { idea: 'A fox' })
     await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id } }))
     expect(sent).toEqual([{ name: 'noticeReceived', data: { email: 'grace@example.com', url: 'https://app.example.com/strips/unknown', intimate: false } }])
-    const reports = (await root.query(ref.getReports, {}))!
+    const reports = (await root.query(ref.getAdminReports, {}))!
     expect(reports.subjects[0]).toMatchObject({ open: 1, reasons: { illegal: 1 }, deadline: null, notices: [expect.objectContaining({ reason: 'illegal', notifier: { name: 'Grace Hopper', email: 'grace@example.com' } })] })
   })
 
@@ -181,7 +181,7 @@ describe('the notice form', () => {
     const root = await asUser(t, { role: 'admin' })
     expect(await t.action(ref.sendNotice, notice({ website: 'https://spam.example' }))).toBeNull()
     expect(sent).toEqual([])
-    expect((await root.query(ref.getReports, {}))?.subjects).toEqual([])
+    expect((await root.query(ref.getAdminReports, {}))?.subjects).toEqual([])
   })
 
   test('refuses a notice without the fields the law asks for', async () => {
@@ -204,7 +204,7 @@ describe('the notice form', () => {
     const root = await asUser(t, { role: 'admin' })
     // The form's subject comes from anyone: any table, any id.
     await t.action(ref.sendNotice, notice({ reason: 'intimate', signature: 'Grace Hopper', subject: { table: 'x', id: 'fake1' } }))
-    const reports = (await root.query(ref.getReports, {}))!
+    const reports = (await root.query(ref.getAdminReports, {}))!
     expect(reports.subjects).toEqual([])
     expect(reports.notices).toEqual([expect.objectContaining({ reason: 'intimate' })])
     expect(reports.notices[0]).not.toHaveProperty('hint')
@@ -214,14 +214,14 @@ describe('the notice form', () => {
     const id = await author.mutation(ref.createStrip, { idea: 'A fox' })
     await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id } }))
     await root.mutation(ref.flagCrime, { subject: { table: 'strips', id }, note: 'A threat.' })
-    expect((await root.query(ref.getReports, {}))!.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 1, notices: [expect.objectContaining({ crime: expect.objectContaining({ note: 'A threat.' }) })] })])
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 1, notices: [expect.objectContaining({ crime: expect.objectContaining({ note: 'A threat.' }) })] })])
 
     // Once the thing is gone it is dismissed, never hidden.
     await ada.mutation(ref.reportContent, { subject: { table: 'strips', id }, reason: 'abuse' })
     await t.run(ctx => ctx.db.delete(id as never))
     expect(await refusal(root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'Gone.' }))).toMatchObject({ code: 'invalid_input', data: { field: 'subject' } })
     await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'dismiss', reason: 'It was deleted.' })
-    expect((await root.query(ref.getReports, {}))!.subjects).toEqual([])
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([])
   })
 
   test('limits notices per mailbox, never anonymous ones as one, and mails no link outside the app', async () => {
@@ -242,14 +242,14 @@ describe('the notice form', () => {
     const id = await author.mutation(ref.createStrip, { idea: 'A fox' })
     await t.action(ref.sendNotice, notice({ url: `https://app.example.com/strips/${id}`, reason: 'intimate', signature: 'Grace Hopper' }))
     await t.action(ref.sendNotice, notice({ url: 'https://elsewhere.example.com/page' }))
-    const reports = (await root.query(ref.getReports, {}))!
+    const reports = (await root.query(ref.getAdminReports, {}))!
     expect(reports.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 1, reasons: { intimate: 1 }, deadline: expect.any(Number) })])
     expect(reports.notices).toEqual([expect.objectContaining({ url: 'https://elsewhere.example.com/page' })])
     expect(sent[0]).toMatchObject({ name: 'noticeReceived', data: { intimate: true } })
 
     // Deciding the thing closes the notice placed on it.
     await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'Shared without consent.' })
-    expect((await root.query(ref.getReports, {}))!.subjects).toEqual([])
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([])
     expect(sent.filter(mail => mail.name === 'noticeDecided')).toEqual([expect.objectContaining({ data: expect.objectContaining({ email: 'grace@example.com', outcome: 'removed' }) })])
   })
 })
@@ -258,7 +258,7 @@ describe('the Reports tab', () => {
   test('is for administrators only', async () => {
     const t = testApp()
     const ada = await asUser(t)
-    expect(await refusal(ada.query(ref.getReports, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
+    expect(await refusal(ada.query(ref.getAdminReports, {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(await refusal(ada.mutation(ref.decideReport, { notice: 'x', action: 'dismiss', reason: 'Fine.' }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const stale = await asUser(t, { role: 'admin', signedInAt: Date.now() - 60 * 60 * 1000 })
     expect(await refusal(stale.mutation(ref.decideReport, { notice: 'x', action: 'dismiss', reason: 'Fine.' }))).toMatchObject({ code: 'reauthentication_required' })
@@ -279,7 +279,7 @@ describe('the Reports tab', () => {
     expect(sent.map(mail => mail.name)).toEqual(['noticeDecided', 'contentRestricted'])
     expect(sent[0]!.data).toEqual({ email: 'grace@example.com', url: 'https://app.example.com/strips/unknown', outcome: 'removed', reason: 'It shows a home address, which section 4 of our terms forbids.' })
     expect(sent[1]!.data).toMatchObject({ email: 'ada@example.com', title: 'A fox', ground: 'terms', notice: true, appealUrl: expect.stringMatching(/^https:\/\/app\.example\.com\/help\/report#appeal=/), appealUntil: expect.any(Number) })
-    expect((await root.query(ref.getReports, {}))!.subjects).toEqual([])
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([])
   })
 
   test('dismissing tells the notifier the content stays, and the author nothing', async () => {
@@ -298,12 +298,12 @@ describe('the Reports tab', () => {
     const t = testApp()
     const root = await asUser(t, { role: 'admin' })
     await t.action(ref.sendNotice, notice({ url: 'https://elsewhere.example.com/page' }))
-    const [open] = (await root.query(ref.getReports, {}))!.notices
+    const [open] = (await root.query(ref.getAdminReports, {}))!.notices
     await root.mutation(ref.flagCrime, { notice: open!.id, note: 'A threat against a named person.' })
-    expect((await root.query(ref.getReports, {}))!.notices[0]).toMatchObject({ crime: { by: root.userId, note: 'A threat against a named person.' } })
+    expect((await root.query(ref.getAdminReports, {}))!.notices[0]).toMatchObject({ crime: { by: root.userId, note: 'A threat against a named person.' } })
     sent.length = 0
     await root.mutation(ref.decideReport, { notice: open!.id, action: 'hide', reason: 'Removed by hand.' })
-    expect((await root.query(ref.getReports, {}))!.notices).toEqual([])
+    expect((await root.query(ref.getAdminReports, {}))!.notices).toEqual([])
     // Nothing of the app's was hidden or matched for it: the sender hears it was acted on.
     expect(sent.filter(mail => mail.name === 'noticeDecided')).toEqual([{ name: 'noticeDecided', data: expect.objectContaining({ outcome: 'handled' }) }])
     expect(await refusal(root.mutation(ref.decideReport, { notice: open!.id, action: 'hide', reason: 'Again.' }))).toMatchObject({ code: 'invalid_input', data: { field: 'notice' } })
@@ -314,7 +314,7 @@ describe('the Reports tab', () => {
     const root = await asUser(t, { role: 'admin' })
     await t.action(ref.sendNotice, notice({ url: 'https://elsewhere.example.com/photo', reason: 'intimate', signature: 'Grace Hopper' }))
     for (let index = 0; index < REPORTS_CONSOLE_ROWS; index++) await t.action(ref.sendNotice, notice({ url: `https://elsewhere.example.com/${index}`, email: `notifier-${index}@example.com` }))
-    const { notices } = (await root.query(ref.getReports, {}))!
+    const { notices } = (await root.query(ref.getAdminReports, {}))!
     expect(notices).toHaveLength(REPORTS_CONSOLE_ROWS + 1)
     expect(notices[0]).toMatchObject({ reason: 'intimate', deadline: notices[0]!.createdAt + 48 * 60 * 60 * 1000 })
     expect(notices[1]).toMatchObject({ url: `https://elsewhere.example.com/${REPORTS_CONSOLE_ROWS - 1}`, deadline: null })
@@ -353,7 +353,7 @@ describe('appeals', () => {
     expect(await refusal(t.mutation(ref.appealDecision, { token, text: 'Again.' }))).toMatchObject({ code: 'invalid_input', data: { field: 'token', reason: 'appealed_already' } })
     expect(await t.query(ref.getAppeal, { token })).toMatchObject({ appeal: { status: 'open' } })
 
-    const [appeal] = (await root.query(ref.getReports, {}))!.appeals
+    const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
     expect(appeal).toMatchObject({ text: 'The fox is my own character.', subject: { table: 'strips', id }, described: { title: 'A fox' } })
     sent.length = 0
     await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })
@@ -361,7 +361,7 @@ describe('appeals', () => {
     expect(await strip(t, id)).toMatchObject({ hidden: false })
     expect(sent).toEqual([{ name: 'appealDecided', data: { email: 'ada@example.com', title: 'A fox', outcome: 'reversed', reason: 'It is the author\'s own character.' } }])
     expect(await t.query(ref.getAppeal, { token })).toMatchObject({ appeal: { status: 'reversed', reason: 'It is the author\'s own character.' } })
-    expect((await root.query(ref.getReports, {}))!.appeals).toEqual([])
+    expect((await root.query(ref.getAdminReports, {}))!.appeals).toEqual([])
   })
 
   test('reversing a decision leaves a subject reported again since open, its clock running and its content hidden', async () => {
@@ -375,11 +375,11 @@ describe('appeals', () => {
     await t.mutation(ref.appealDecision, { token: appealToken(), text: 'It is my own character.' })
     await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id }, reason: 'intimate', signature: 'Grace Hopper' }))
 
-    const [appeal] = (await root.query(ref.getReports, {}))!.appeals
+    const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
     await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'It is the author\'s own character.' })
     expect(restored).toEqual([])
     expect(await strip(t, id)).toMatchObject({ hidden: true })
-    expect((await root.query(ref.getReports, {}))!.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 1, reasons: { intimate: 1 }, deadline: expect.any(Number) })])
+    expect((await root.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ subject: { table: 'strips', id }, open: 1, reasons: { intimate: 1 }, deadline: expect.any(Number) })])
   })
 
   test('reversing an intimate-image removal lets the same bytes be uploaded again', async () => {
@@ -391,7 +391,7 @@ describe('appeals', () => {
     await root.mutation(ref.decideReport, { subject: { table: 'strips', id }, action: 'hide', reason: 'An intimate image shared without consent.', ground: 'illegal' })
     expect(await refusal(author.mutation(ref.uploadCopy, {}))).toMatchObject({ code: 'invalid_input', data: { reason: 'removed_copy' } })
     await t.mutation(ref.appealDecision, { token: appealToken(), text: 'It is a photo of me, shared by me.' })
-    const [appeal] = (await root.query(ref.getReports, {}))!.appeals
+    const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
     await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'reverse', reason: 'The author showed it is their own.' })
     expect(restored).toEqual([id])
     expect(await author.mutation(ref.uploadCopy, {})).toEqual(expect.any(String))
@@ -442,7 +442,7 @@ describe('an erasure', () => {
     await forget(t, { email: 'grace@example.com' })
 
     // Both still count, the 48-hour clock still runs, and the notice no longer says who sent it.
-    const [subject] = (await root.query(ref.getReports, {}))!.subjects
+    const [subject] = (await root.query(ref.getAdminReports, {}))!.subjects
     expect(subject).toMatchObject({ open: 2, reasons: { abuse: 1, intimate: 1 }, deadline: expect.any(Number) })
     expect(subject!.notices).toEqual([expect.objectContaining({ reason: 'intimate', details: 'It shows my home address.', notifier: { name: null, email: null }, signature: null })])
     sent.length = 0
@@ -463,7 +463,7 @@ describe('an erasure', () => {
     await t.mutation(ref.appealDecision, { token, text: 'The fox is my own character.' })
     await forget(t, { userId: author.userId })
 
-    const [appeal] = (await root.query(ref.getReports, {}))!.appeals
+    const [appeal] = (await root.query(ref.getAdminReports, {}))!.appeals
     expect(appeal).toMatchObject({ text: '', decision: { action: 'hidden', reason: 'Looks like harassment.' } })
     sent.length = 0
     await root.mutation(ref.decideAppeal, { appealId: appeal!.id, outcome: 'uphold', reason: 'Section 4 of the terms forbids it.' })
@@ -480,6 +480,6 @@ describe('an erasure', () => {
     await t.action(ref.sendNotice, notice({ subject: { table: 'strips', id } }))
     await root.mutation(ref.flagCrime, { subject: { table: 'strips', id }, note: 'A threat.' })
     await forget(t, { userId: root.userId })
-    expect((await other.query(ref.getReports, {}))!.subjects).toEqual([expect.objectContaining({ notices: [expect.objectContaining({ crime: { at: expect.any(Number), by: expect.stringMatching(/^erased:/), note: 'A threat.' } })] })])
+    expect((await other.query(ref.getAdminReports, {}))!.subjects).toEqual([expect.objectContaining({ notices: [expect.objectContaining({ crime: { at: expect.any(Number), by: expect.stringMatching(/^erased:/), note: 'A threat.' } })] })])
   })
 })

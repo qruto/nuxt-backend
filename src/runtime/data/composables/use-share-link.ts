@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, inject, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
-import type { MintedShareLink, ShareLinkState } from '../../../convex/data/storage'
+import type { MintedShareLink, ShareLink } from '../../../convex/data/storage'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
@@ -9,11 +9,11 @@ import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
-export type { MintedShareLink, ShareLinkState } from '../../../convex/data/storage'
+export type { MintedShareLink, ShareLink } from '../../../convex/data/storage'
 
 /** The share-link functions `backend/backend.ts` deploys. */
 export interface ShareLinkApiRefs {
-  getShareLink?: FunctionReference<'query', 'public', { table: string, id: string }, ShareLinkState | null>
+  getShareLink?: FunctionReference<'query', 'public', { table: string, id: string }, ShareLink | null>
   enableShareLink?: FunctionReference<'mutation', 'public', { table: string, id: string }, MintedShareLink>
   revokeShareLink?: FunctionReference<'mutation', 'public', { table: string, id: string }, null>
 }
