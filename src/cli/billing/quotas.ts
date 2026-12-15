@@ -1,8 +1,9 @@
 import { type BillingCatalog, CATALOG_INTERVALS, type CatalogPlan, isSeatLikeQuota, planProductKey, planQuotasKey, QUOTA_KEY, QUOTA_METADATA_PREFIX } from '../../convex/billing/catalog'
-import { findPlanProduct, type ListedProduct } from './plans'
-import { benefitsCreate, benefitsUpdate, productsUpdateBenefits, type PolarClient } from './polar-api'
-import { MANAGED_BY } from '../../convex/billing/providers/provider'
-import { type CatalogIds, isManaged, type SyncLogEntry } from './provider'
+import type { ProviderFeature, ProviderMetadata } from '../../convex/billing/providers/objects'
+import type { PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { ProviderProduct } from '../../convex/billing/providers/provider'
+import { findPlanProduct } from './plans'
+import { type CatalogIds, FLAG_REFUSED, isManaged, type SyncLogEntry } from './provider'
 
 // A plan's quotas in `billing sync`: refused before anything is written when
 // they are malformed or count people, carried by one feature-flag benefit
@@ -14,12 +15,12 @@ import { type CatalogIds, isManaged, type SyncLogEntry } from './provider'
 // subscriber's limit moves at once. A plan that drops every quota keeps
 // the benefit, its limits cleared, the way a dropped key's limit is.
 
-type Metadata = Record<string, string | number | boolean>
+type Features = Pick<PolarProvider, 'features'>
 
 /** The provider caps a benefit's description at 42 characters. */
 const DESCRIPTION_LIMIT = 42
 
-/** The provider caps an object's metadata at 50 keys; the quotas benefit carries `managedBy` and `key` beside its quotas. */
+/** The provider caps an object's metadata at 50 keys; the quotas feature carries `managedBy` and `key` beside its quotas. */
 const METADATA_KEY_LIMIT = 50
 const QUOTAS_PER_PLAN = METADATA_KEY_LIMIT - 2
 
@@ -57,7 +58,7 @@ export function refuseInvalidQuotas(catalog: BillingCatalog): void {
   for (const [plan, { quotas }] of Object.entries(catalog.plans ?? {})) {
     const entries = Object.entries(quotas ?? {})
     if (entries.length > QUOTAS_PER_PLAN) {
-      throw new Error(`[nuxt-backend] billing sync: plans.${plan} sets ${entries.length} quotas, and its <plan>-quotas benefit holds at most ${QUOTAS_PER_PLAN} (the provider keeps ${METADATA_KEY_LIMIT} metadata keys).`)
+      throw new Error(`[nuxt-backend] billing sync: plans.${plan} sets ${entries.length} quotas, and its <plan>-quotas feature holds at most ${QUOTAS_PER_PLAN} (the provider keeps ${METADATA_KEY_LIMIT} metadata keys).`)
     }
     for (const [key, limit] of entries) refusePlanQuota(plan, key, limit, declared)
   }
@@ -68,12 +69,12 @@ function hasQuotas(plan: CatalogPlan): boolean {
   return Object.keys(plan.quotas ?? {}).length > 0
 }
 
-/** The keys of the quotas benefits the catalog's plans keep: drift once a plan drops its quotas. */
+/** The keys of the quotas features the catalog's plans keep: drift once a plan drops its quotas. */
 export function planQuotasKeys(catalog: BillingCatalog): string[] {
   return Object.entries(catalog.plans ?? {}).filter(([, plan]) => hasQuotas(plan)).map(([key]) => planQuotasKey(key))
 }
 
-/** The quotas benefits of the catalog's plans that set no quotas: emptied by the sync, still attached to their products. */
+/** The quotas features of the catalog's plans that set no quotas: emptied by the sync, still attached to their products. */
 export function droppedQuotasKeys(catalog: BillingCatalog): string[] {
   return Object.entries(catalog.plans ?? {}).filter(([, plan]) => !hasQuotas(plan)).map(([key]) => planQuotasKey(key))
 }
@@ -88,12 +89,12 @@ export function recordQuotaKeys(ids: CatalogIds, catalog: BillingCatalog): void 
 }
 
 /** A plan's quotas as the benefit's metadata carries them. */
-function quotaEntries(plan: CatalogPlan): Metadata {
+function quotaEntries(plan: CatalogPlan): ProviderMetadata {
   return Object.fromEntries(Object.entries(plan.quotas ?? {}).map(([key, limit]) => [`${QUOTA_METADATA_PREFIX}${key}`, limit]))
 }
 
 /** A benefit's metadata split in two: its quota entries, and the rest. */
-function splitEntries(metadata: Metadata | undefined): { quotas: Metadata, rest: Metadata } {
+function splitEntries(metadata: ProviderMetadata | undefined): { quotas: ProviderMetadata, rest: ProviderMetadata } {
   const entries = Object.entries(metadata ?? {})
   return {
     quotas: Object.fromEntries(entries.filter(([name]) => name.startsWith(QUOTA_METADATA_PREFIX))),
@@ -102,20 +103,13 @@ function splitEntries(metadata: Metadata | undefined): { quotas: Metadata, rest:
 }
 
 /** What changed between the live quotas and the catalog's, in the log's words; `undefined` when nothing did. */
-function describeQuotaChange(live: Metadata, wanted: Metadata): string | undefined {
+function describeQuotaChange(live: ProviderMetadata, wanted: ProviderMetadata): string | undefined {
   const names = [...new Set([...Object.keys(live), ...Object.keys(wanted)])].sort()
-  const show = (value: Metadata[string] | undefined) => value === undefined ? 'none' : String(value)
+  const show = (value: ProviderMetadata[string] | undefined) => value === undefined ? 'none' : String(value)
   const changed = names
     .filter(name => live[name] !== wanted[name])
     .map(name => `${name.slice(QUOTA_METADATA_PREFIX.length)} ${show(live[name])} → ${show(wanted[name])}`)
   return changed.length > 0 ? changed.join(', ') : undefined
-}
-
-/** A managed benefit as the provider lists it, with the fields the quota sync reads. */
-interface ListedBenefit {
-  id: string
-  type?: string
-  metadata?: Metadata
 }
 
 interface QuotaSyncOptions {
@@ -124,17 +118,16 @@ interface QuotaSyncOptions {
 }
 
 /** Push the catalog's quotas to the benefit carrying them, unless they are already its own. */
-async function pushPlanQuotas(client: PolarClient, existing: ListedBenefit, key: string, wanted: Metadata, { dryRun, log }: QuotaSyncOptions): Promise<string> {
+async function pushPlanQuotas(provider: Features, existing: ProviderFeature, key: string, wanted: ProviderMetadata, { dryRun, log }: QuotaSyncOptions): Promise<string> {
   const { quotas, rest } = splitEntries(existing.metadata)
   const change = describeQuotaChange(quotas, wanted)
   if (!change || dryRun) {
-    log.push(change ? { action: 'would-update', kind: 'benefit', key, id: existing.id, note: change } : { action: 'exists', kind: 'benefit', key, id: existing.id })
+    log.push(change ? { action: 'would-update', kind: 'feature', key, id: existing.id, note: change } : { action: 'exists', kind: 'feature', key, id: existing.id })
     return existing.id
   }
   const metadata = { ...rest, ...wanted }
-  const updated = await benefitsUpdate(client, { id: existing.id, requestBody: existing.type === 'custom' ? { type: 'custom', metadata } : { type: 'feature_flag', metadata } })
-  if (!updated.ok) throw updated.error
-  log.push({ action: 'updated', kind: 'benefit', key, id: existing.id, note: `${change}: every subscriber's limit follows` })
+  await provider.features.upsert({ id: existing.id, key, kind: existing.kind === 'note' ? 'note' : 'flag', metadata })
+  log.push({ action: 'updated', kind: 'feature', key, id: existing.id, note: `${change}: every subscriber's limit follows` })
   return existing.id
 }
 
@@ -143,19 +136,16 @@ async function pushPlanQuotas(client: PolarClient, existing: ListedBenefit, key:
  * benefit, or the generic one where the organization lacks that type, as
  * for features. `null` on a dry run.
  */
-async function createPlanQuotas(client: PolarClient, key: string, plan: CatalogPlan, wanted: Metadata, { dryRun, log }: QuotaSyncOptions): Promise<string | null> {
+async function createPlanQuotas(provider: Features, key: string, plan: CatalogPlan, wanted: ProviderMetadata, { dryRun, log }: QuotaSyncOptions): Promise<string | null> {
   if (dryRun) {
-    log.push({ action: 'would-create', kind: 'benefit', key })
+    log.push({ action: 'would-create', kind: 'feature', key })
     return null
   }
   const description = `${plan.name} limits`.slice(0, DESCRIPTION_LIMIT)
-  const metadata = { managedBy: MANAGED_BY, key, ...wanted }
-  const native = await benefitsCreate(client, { type: 'feature_flag', description, properties: {}, metadata })
-  const created = native.ok ? native : await benefitsCreate(client, { type: 'custom', description, properties: { note: null }, metadata })
-  if (!created.ok) throw native.ok ? created.error : native.error
-  if (!native.ok) log.push({ action: 'warn', kind: 'benefit', key, note: 'the provider rejected the native feature-flag benefit — created a custom benefit instead' })
-  log.push({ action: 'created', kind: 'benefit', key, id: created.value.id })
-  return created.value.id
+  const created = await provider.features.upsert({ key, description, metadata: wanted })
+  if (created.kind === 'note') log.push({ action: 'warn', kind: 'feature', key, note: FLAG_REFUSED })
+  log.push({ action: 'created', kind: 'feature', key, id: created.id })
+  return created.id
 }
 
 /**
@@ -167,62 +157,56 @@ async function createPlanQuotas(client: PolarClient, key: string, plan: CatalogP
  * a dropped key's do; it is drift from then on.
  */
 export async function ensurePlanQuotas(
-  client: PolarClient,
-  benefits: ListedBenefit[],
+  provider: Features,
+  features: ProviderFeature[],
   planKey: string,
   plan: CatalogPlan,
   options: QuotaSyncOptions,
 ): Promise<string | null | undefined> {
   const key = planQuotasKey(planKey)
-  const existing = benefits.find(benefit => isManaged(benefit.metadata, key))
+  const existing = features.find(feature => isManaged(feature, key))
   if (!hasQuotas(plan)) {
-    if (existing && Object.keys(splitEntries(existing.metadata).quotas).length > 0) await pushPlanQuotas(client, existing, key, {}, options)
+    if (existing && Object.keys(splitEntries(existing.metadata).quotas).length > 0) await pushPlanQuotas(provider, existing, key, {}, options)
     return undefined
   }
   const wanted = quotaEntries(plan)
-  return existing ? pushPlanQuotas(client, existing, key, wanted, options) : createPlanQuotas(client, key, plan, wanted, options)
+  return existing ? pushPlanQuotas(provider, existing, key, wanted, options) : createPlanQuotas(provider, key, plan, wanted, options)
 }
 
 /**
- * The quotas benefit a new product of the plan is created with: none for a
+ * The quotas feature a new product of the plan is created with: none for a
  * plan without quotas. An adopted product keeps its benefits as they are,
  * so the log says where to attach it instead.
  */
-export function planQuotasBenefits(planKey: string, productKey: string, quotasId: string | null | undefined, { adopt, log }: { adopt: Record<string, string>, log: SyncLogEntry[] }): Array<string | null> {
+export function planQuotasFeatures(planKey: string, productKey: string, quotasId: string | null | undefined, { adopt, log }: { adopt: Record<string, string>, log: SyncLogEntry[] }): Array<string | null> {
   if (quotasId === undefined) return []
   const adopted = adopt[productKey]
-  if (adopted) log.push({ action: 'warn', kind: 'product', key: productKey, id: adopted, note: `adopted: its benefits are left as they are, so attach ${planQuotasKey(planKey)} in the provider dashboard for its quotas to count` })
+  if (adopted) log.push({ action: 'warn', kind: 'product', key: productKey, id: adopted, note: `adopted: its features are left as they are, so attach ${planQuotasKey(planKey)} in the provider dashboard for its quotas to count` })
   return [quotasId]
 }
 
-/** The benefit ids a listed product carries. */
-function benefitIdsOf(product: { benefits?: unknown[] }): string[] {
-  return (product.benefits ?? []).flatMap(benefit => typeof (benefit as { id?: unknown }).id === 'string' ? [(benefit as { id: string }).id] : [])
-}
-
 /**
- * Attach a plan's quotas benefit to one of its products that exists already
+ * Attach a plan's quotas feature to one of its products that exists already
  * and lacks it, keeping every benefit it carries. The provider grants a
  * benefit attached to a product to the product's current subscribers as
  * well, which is how the quotas reach them without a new checkout. `quotasId` is `null` on a dry run that would
  * create the benefit, and `undefined` for a plan that sets no quota.
  */
 export async function attachPlanQuotas(
-  client: PolarClient,
-  product: { id: string, benefits?: unknown[] },
+  provider: Features,
+  product: Pick<ProviderProduct, 'id' | 'features'>,
   productKey: string,
   quotasId: string | null | undefined,
   { dryRun, log }: QuotaSyncOptions,
 ): Promise<void> {
-  const carried = benefitIdsOf(product)
+  const carried = (product.features ?? []).map(feature => feature.id)
   if (quotasId === undefined || (quotasId !== null && carried.includes(quotasId))) return
   const note = 'attached its plan\'s quotas, which the provider grants its current subscribers too: check one in DevTools (Billing → Quotas)'
   if (dryRun || quotasId === null) {
     log.push({ action: 'would-update', kind: 'product', key: productKey, id: product.id, note })
     return
   }
-  const updated = await productsUpdateBenefits(client, { id: product.id, productBenefitsUpdate: { benefits: [...carried, quotasId] } })
-  if (!updated.ok) throw updated.error
+  await provider.features.attach(product.id, [...carried, quotasId])
   log.push({ action: 'updated', kind: 'product', key: productKey, id: product.id, note })
 }
 
@@ -232,8 +216,8 @@ export async function attachPlanQuotas(
  * it. An adopted product is left as it is.
  */
 export async function attachRetiredPlanQuotas(
-  client: PolarClient,
-  products: ListedProduct[],
+  provider: Features,
+  products: ProviderProduct[],
   planKey: string,
   quotasId: string | null | undefined,
   options: QuotaSyncOptions & { adopt: Record<string, string> },
@@ -241,6 +225,6 @@ export async function attachRetiredPlanQuotas(
   for (const interval of CATALOG_INTERVALS) {
     const productKey = planProductKey(planKey, interval)
     const product = options.adopt[productKey] ? undefined : findPlanProduct(products, planKey, interval)
-    if (product) await attachPlanQuotas(client, product, productKey, quotasId, options)
+    if (product) await attachPlanQuotas(provider, product, productKey, quotasId, options)
   }
 }

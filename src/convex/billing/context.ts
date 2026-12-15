@@ -3,7 +3,7 @@ import { type BillingLaunch, billingLaunch } from './launch.js'
 import { BILLING_MANAGER_ROLES, DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { packagedBuilders, type PackagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { type AdapterFindOne, type Administrators, callerRefusal, createAccessReads, hasAnyRole, requireAdministratorInPerson, requireAdministratorNow } from '../core/policy.js'
-import { createBillingActivity, type RecordBillingEvent } from './activity.js'
+import { createBillingActivity, type RecordBillingEffect } from './activity.js'
 import { adapterOf, type BillingAdapter } from './adapter.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import type { BillingCapabilities } from './providers/provider.js'
@@ -67,12 +67,6 @@ export function resolvePage(options: { cursor?: string, page?: number }): number
   // A malformed cursor or page reads as "the first page" rather than an error:
   // pagination tokens are opaque, so a stale one should not break the view.
   return Number.isFinite(page) ? Math.max(1, Math.trunc(page!)) : 1
-}
-
-/** Whether a refused provider request means the object is not there: the SDK's 404 or its `ResourceNotFound`. */
-export function isProviderNotFound(error: unknown): boolean {
-  const fields = (typeof error === 'object' && error !== null ? error : {}) as { statusCode?: unknown, error?: unknown }
-  return fields.statusCode === 404 || fields.error === 'ResourceNotFound'
 }
 
 /** Clamp a page size to the provider's accepted 1–100 window. */
@@ -159,7 +153,7 @@ export interface BillingContext {
    */
   requireAdministrator: (ctx: RunQueryCtx & { auth?: Auth }, what: string, options?: { recentSignIn?: true }) => Promise<string>
   /** Record a billing event for one entity on the shared event path, never failing the caller. */
-  recordEvent: RecordBillingEvent
+  recordEvent: RecordBillingEffect
   /**
    * Whether an account's erasure is deleting a billing entity (`account.forget`
    * marks it before any provider call): no free plan starts for it, and the

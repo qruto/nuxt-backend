@@ -761,6 +761,17 @@ export interface EventRow {
   data?: Record<string, EventDataValue>
 }
 
+/**
+ * An event recorded after the fact, as billing's outbox records one whose
+ * effects ran late: `at`, when it happened, which its entry shows, and
+ * whether it was `overtaken` since, so that its entry is kept and nobody is
+ * told. The package's own: no part of `recordBackendEvent`'s public signature.
+ */
+export interface LateRecord {
+  at: number
+  overtaken: boolean
+}
+
 /** Whether a value has the field type's shape. */
 function fits(value: unknown, type: EventFieldType): boolean {
   const base = type.replace('?', '')

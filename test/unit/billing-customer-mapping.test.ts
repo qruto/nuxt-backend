@@ -22,21 +22,25 @@ vi.mock('#hub/convex-cli', () => ({
 
 /** What the provider answers per customer id: the customer, "not found", or a refusal. */
 const provider = vi.hoisted(() => ({ answers: {} as Record<string, 'known' | 'unknown' | 'refused'>, asked: [] as string[] }))
-vi.mock('../../src/cli/billing/polar-api', async importOriginal => ({
-  ...await importOriginal<typeof import('../../src/cli/billing/polar-api')>(),
-  customersGet: vi.fn(async (_client: unknown, { id }: { id: string }) => {
-    provider.asked.push(id)
-    const answer = provider.answers[id] ?? 'unknown'
-    if (answer === 'known') return { ok: true, value: { id } }
-    return { ok: false, error: { statusCode: answer === 'unknown' ? 404 : 401 } }
-  }),
+const adapter = vi.hoisted(() => ({
+  customers: {
+    known: async (id: string) => {
+      provider.asked.push(id)
+      const answer = provider.answers[id] ?? 'unknown'
+      if (answer === 'refused') throw new Error('refused: 401')
+      return answer === 'known'
+    },
+  },
+}) as unknown as import('../../src/convex/billing/providers/polar/index').PolarProvider)
+vi.mock('../../src/cli/billing/provider', async importOriginal => ({
+  ...await importOriginal<typeof import('../../src/cli/billing/provider')>(),
+  polarProvider: () => adapter,
 }))
 
 const { checkMappedCustomers, customerMappingFindings, MAPPED_CUSTOMERS_QUERY, readMappedCustomers } = await import('../../src/cli/billing/mappings')
 const { runDoctorChecks } = await import('../../src/diagnostics/engine')
 const { applyProductionPosture } = await import('../../src/diagnostics/findings')
 
-const client = {} as never
 let rootDir: string
 
 beforeEach(() => {
@@ -102,11 +106,11 @@ describe('the mapped customers', () => {
 
   it('counts the customers the provider does not know, and tells nothing when it refuses to answer', async () => {
     provider.answers = { cus_1: 'known', cus_2: 'unknown', cus_3: 'unknown' }
-    expect(await checkMappedCustomers(client, ['cus_1', 'cus_2', 'cus_3'])).toEqual({ sampled: 3, unknown: 2 })
+    expect(await checkMappedCustomers(adapter, ['cus_1', 'cus_2', 'cus_3'])).toEqual({ sampled: 3, unknown: 2 })
     expect(provider.asked).toEqual(['cus_1', 'cus_2', 'cus_3'])
     // A refused token is billing-organization's to report, not a stale mapping.
     provider.answers.cus_2 = 'refused'
-    expect(await checkMappedCustomers(client, ['cus_1', 'cus_2', 'cus_3'])).toBeNull()
+    expect(await checkMappedCustomers(adapter, ['cus_1', 'cus_2', 'cus_3'])).toBeNull()
   })
 })
 

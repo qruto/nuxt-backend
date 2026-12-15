@@ -7,7 +7,7 @@ import type { SyncDeployment } from '../../src/cli/billing/deployment'
 import type { BackendEnvironment } from '../../src/convex/core/environment'
 import type { BillingSyncOptions, BillingSyncResult } from '#hub/billing-sync'
 import { syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
-import { polarClient, productsCreate } from '../../src/cli/billing/polar-api'
+import { polarProvider } from '../../src/cli/billing/provider'
 import type { BillingProvider, ProviderProduct } from '../../src/convex/billing/providers/provider'
 import { COMMAND_CONTRACTS } from '../../src/cli/contract'
 import { signingSecret } from '../helpers/secrets'
@@ -27,7 +27,7 @@ let lines: string[]
 
 // Everything billing sync reads from the process env: start from none, so a
 // value set on the runner cannot stand in for the one under test.
-const ENV_VARS = ['BACKEND_ENVIRONMENT', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_DEPLOYMENT', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL']
+const ENV_VARS = ['BACKEND_ENVIRONMENT', 'BILLING_PROVIDER', 'CONVEX_DEPLOY_KEY', 'CONVEX_DEPLOYMENT_TOKEN', 'CONVEX_DEPLOYMENT', 'NUXT_PUBLIC_BACKEND_SITE_URL', 'NUXT_PUBLIC_BACKEND_URL', 'NUXT_PUBLIC_CONVEX_URL']
 
 beforeEach(() => {
   rootDir = mkdtempSync(join(tmpdir(), 'billing-sync-command-'))
@@ -49,7 +49,7 @@ afterEach(() => {
 
 /** A deployment that can take the secret. */
 function deploymentState(overrides: Partial<SyncDeployment> = {}): SyncDeployment {
-  return { url: DEV_URL, envNames: ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN'], billingEnvironment: 'sandbox', ...overrides }
+  return { url: DEV_URL, envNames: ['AUTH_SECRET', 'SITE_URL', 'BILLING_ACCESS_TOKEN'], billingEnvironment: 'sandbox', billingProvider: 'unset', ...overrides }
 }
 
 /** The provider side: creates the endpoint it is given, unless creating is blocked. */
@@ -193,8 +193,8 @@ describe('billing sync — a run the provider stops', () => {
   it('reads those reasons from the provider client\'s own refusal, as the provider wrote them', async () => {
     const reason = 'The organization\'s default presentment currency must be present in the prices.'
     vi.stubGlobal('fetch', async () => Response.json({ detail: [{ loc: ['body', 'prices'], msg: reason, type: 'value_error' }] }, { status: 422 }))
-    const created = await productsCreate(polarClient({ accessToken: 'polar_oat_test', environment: 'sandbox' }), { name: 'Pro', recurringInterval: 'month', prices: [], metadata: {} })
-    const result = await runBillingSync(rootDir, {}, deps({ sync: vi.fn(() => Promise.reject(created.error)) }))
+    const refused = await polarProvider({ provider: 'polar', accessToken: 'polar_oat_test', environment: 'sandbox' }).catalog.upsert({ key: 'pro', name: 'Pro', interval: 'month', prices: [] }).catch((error: unknown) => error)
+    const result = await runBillingSync(rootDir, {}, deps({ sync: vi.fn(() => Promise.reject(refused)) }))
 
     expect(result.exitCode).toBe(1)
     expect(lines).toContain(`[nuxt-backend] billing sync: the provider refused a request as invalid: ${reason}`)

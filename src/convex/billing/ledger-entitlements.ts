@@ -1,4 +1,4 @@
-import type { BillingAdapter } from './adapter.js'
+import { type BillingAdapter, benefitsOf, type ProductBenefit } from './adapter.js'
 import type { BillingContext } from './context.js'
 import { heldPass } from './passes.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
@@ -14,8 +14,6 @@ import type { BillingDomain } from './types/surface.js'
 
 /** The statuses a subscription grants its plan in. */
 const LIVE_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
-
-interface ProductBenefit { id: string, type: string, description: string, metadata?: Record<string, string | number | boolean> }
 
 export function createLedgerEntitlements(context: BillingContext, adapter: BillingAdapter) {
   const { cache, freePlan, reads, components } = context
@@ -43,11 +41,11 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
   }
 
   /** The benefits the catalog's products carry, each once. */
-  const benefitsOf = (productIds: string[]): ProductBenefit[] => {
+  const grantedBy = (productIds: string[]): ProductBenefit[] => {
     const seen = new Map<string, ProductBenefit>()
     for (const productId of productIds) {
       const product = adapter.products.find(row => row.id === productId)
-      for (const benefit of (product?.benefits ?? []) as ProductBenefit[]) if (!seen.has(benefit.id)) seen.set(benefit.id, benefit)
+      for (const benefit of product ? benefitsOf(product) : []) if (!seen.has(benefit.id)) seen.set(benefit.id, benefit)
     }
     return [...seen.values()]
   }
@@ -59,14 +57,14 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
     return {
       customerId,
       activeProductIds,
-      benefits: benefitsOf(activeProductIds).map(benefit => ({
+      benefits: grantedBy(activeProductIds).map(benefit => ({
         id: benefit.id,
         benefitId: benefit.id,
         type: benefit.type,
         // The catalog's benefits are features and credit grants only.
         kind: benefit.type === 'meter_credit' ? 'credits' as const : 'feature' as const,
-        name: benefit.description,
-        metadata: benefit.metadata ?? {},
+        name: benefit.name,
+        metadata: benefit.metadata,
       })),
       meters,
     }
@@ -80,7 +78,7 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
       userId,
       ...(customerId ? { customerId } : {}),
       activeProductIds,
-      benefits: benefitsOf(activeProductIds).map(benefit => ({ id: benefit.id, benefitId: benefit.id, type: benefit.type, metadata: benefit.metadata ?? {} })),
+      benefits: grantedBy(activeProductIds).map(benefit => ({ id: benefit.id, benefitId: benefit.id, type: benefit.type, metadata: benefit.metadata })),
     })
   }
 

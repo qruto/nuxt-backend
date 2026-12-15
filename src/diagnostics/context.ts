@@ -16,6 +16,7 @@ import { BACKEND_PATH_KEYS, type BackendPaths } from '../convex/core/paths'
 import { pathsSourceOf } from '../paths-file'
 import type { InstallableOptions } from '../installable'
 import { readProductionPosture, type ProductionPosture } from '../cli/posture'
+import { readDeployedProvider, type DeployedProvider } from '../cli/billing/target'
 
 /** What doctor reads of the app's nuxt.config: the module's pages, and whether it serves docs for agents. */
 export interface AppConfig {
@@ -108,6 +109,8 @@ export interface DoctorContext {
   deployed: () => Promise<string[] | null>
   /** Under `--prod`, what production's names alone cannot say; `null` otherwise. */
   posture: () => Promise<ProductionPosture | null>
+  /** The billing provider the deployment names, read when the env here names none. */
+  deployedProvider: () => Promise<DeployedProvider>
   /** The functions the deployment serves, by identifier; `null` when unread. */
   identifiers: () => Promise<ReadonlySet<string> | null>
   /** The paths the deployment links to and serves on; `null` when unread. */
@@ -155,6 +158,12 @@ export function createDoctorContext(rootDir: string, { prod, only, deployedNames
   const deployed = () => once('deployed', () => deployedNames !== undefined ? Promise.resolve(deployedNames) : deploymentEnvNames(rootDir, { prod }))
   const reached = async () => await deployed() !== null
   const spec = () => once('spec', async () => await reached() ? deploymentFunctionSpec(rootDir, { prod }) : null)
+  // The names first, so production's values are read only once they are known.
+  const posture = () => once('posture', async () => {
+    if (given) return given
+    const names = await deployed()
+    return prod && names ? readProductionPosture(rootDir, names, wants) : null
+  })
   return {
     rootDir,
     prod,
@@ -165,12 +174,8 @@ export function createDoctorContext(rootDir: string, { prod, only, deployedNames
     route: deploymentRoute(kind, prod),
     wants,
     deployed,
-    // The names first, so production's values are read only once they are known.
-    posture: () => once('posture', async () => {
-      if (given) return given
-      const names = await deployed()
-      return prod && names ? readProductionPosture(rootDir, names, wants) : null
-    }),
+    posture,
+    deployedProvider: () => once('deployedProvider', async () => prod ? (await posture())?.billingProvider ?? 'unset' : readDeployedProvider(rootDir, await deployed(), false)),
     identifiers: async () => (await spec())?.identifiers ?? null,
     authConfig: () => once('authConfig', async () => await reached() ? deployedAuthConfig(rootDir, prod) : null),
     // An explicit site URL in the process env (a custom domain) still wins under --prod; .env.local's points at dev.

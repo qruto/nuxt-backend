@@ -1,5 +1,4 @@
 import { loggableId, millis, num, str, stringMetadata } from '../http.js'
-import { MANAGED_BY, type ProviderProduct } from '../provider.js'
 import type { ProviderEvent, Order, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Polar's payloads read into the package's records. The same readers serve
@@ -212,29 +211,6 @@ export function polarRefund(value: unknown): Refund | null {
   if (!data) return null
   if (data.dispute !== null && data.dispute !== undefined) return polarDispute(data.dispute)
   return polarReversal(data, 'refund', REFUND_STATUSES)
-}
-
-/** A product, as far as `billing sync` compares it with the catalog. */
-export function polarProduct(value: unknown): ProviderProduct | null {
-  const data = raw(value)
-  const id = str(data?.id)
-  const name = str(data?.name)
-  if (!data || !id || !name) return null
-  const prices = (Array.isArray(data.prices) ? data.prices.map(raw) : []).flatMap((price) => {
-    const amount = num(price?.price_amount)
-    const currency = str(price?.price_currency)
-    return price && price.is_archived !== true && amount !== null && currency ? [{ currency: currency.toLowerCase(), amount }] : []
-  })
-  return {
-    id,
-    key: stringMetadata(data.metadata).key ?? null,
-    managed: stringMetadata(data.metadata).managedBy === MANAGED_BY,
-    name,
-    archived: data.is_archived === true,
-    interval: data.recurring_interval === 'month' || data.recurring_interval === 'year' ? data.recurring_interval : null,
-    prices,
-    trialDays: data.trial_interval === 'day' ? num(data.trial_interval_count) : null,
-  }
 }
 
 /** A billing event before it is named: each member of the union without the provider's name for it. */

@@ -105,7 +105,7 @@ Types: `Access`, `AccessAdmission`, `AccessApi`, `AccessConsole`, `AccessCtx`, `
 |---|---|
 | `BACKEND_EVENTS` | The package's event kinds, by type. |
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
-| `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it was recorded (epoch ms). |
+| `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it happened (epoch ms). |
 
 Types: `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, `FunnelStep`, `PersonStep`, `Activation`, `ActivationScope`, `ActivationTask`, `ActivationTaskView`, `ActivationView`, `AppEventType`, `AuditCtx`, `AuditEntry`, `AuditPage`, `AuditParty`, `BackendEventActor`, `BackendEventData`, `BackendEventDefinition`, `BackendEventInput`, `BackendEventType`, `CampaignTouch`, `EventChannel`, `EventDataValue`, `EventDeliveries`, `EventFieldsOf`, `EventFieldType`, `EventFieldValue`, `EventReader`, `EventScope`, `RecordedBackendEvent`, `SourceView`, `AuditOptions`.
 

@@ -7,10 +7,10 @@ import { BILLING_ACCESS, type BillingContext } from './context.js'
 import { readEnv } from '../core/delivery.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
-import { addMonths } from './catalog.js'
+import { addMonths, type CatalogInterval } from './catalog.js'
 import type { BillingPasses } from './passes.js'
 import { EMAIL_OPT_OUT_METADATA } from './purchase.js'
-import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX, epochOf } from './subscriptions.js'
+import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX } from './subscriptions.js'
 import type { BillingSubscription } from './reads.js'
 import type { CancellationReason, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingLifecycle, CancelFlowState, CancelOutcome, AdminBilling, SaveOffer, SaveOfferRule, WithdrawalPeriod } from './types/lifecycle.js'
@@ -229,8 +229,8 @@ export function createLifecycle(
         return { offer: toOffer(id, cancellation.reason!, subscription, terms) }
       }
     }
-    const updated = await subscriptions.cancelSubscription(ctx, cancellation) as { endsAt?: unknown, currentPeriodEnd?: unknown }
-    return { canceled: true, endsAt: epochOf(updated.endsAt) ?? epochOf(updated.currentPeriodEnd) }
+    const updated = await subscriptions.cancelSubscription(ctx, cancellation)
+    return { canceled: true, endsAt: updated.endsAt ?? updated.currentPeriodEnd }
   }
 
   /**
@@ -342,8 +342,8 @@ export function createLifecycle(
    * subscription it starts, or the free plan's it upgrades, confirms it.
    * Never fails the checkout: a lost proof is logged.
    */
-  const recordConsent = async (ctx: RunWriteCtx & { auth?: Auth }, entityId: string, checkout: { id: string, amount?: number | null, currency?: string | null, productId?: string | null, product?: { recurringInterval?: string | null, recurringIntervalCount?: number | null } | null }): Promise<void> => {
-    const interval = checkout.product?.recurringInterval
+  const recordConsent = async (ctx: RunWriteCtx & { auth?: Auth }, entityId: string, checkout: { id: string, amount?: number | null, currency?: string | null, productId?: string | null, interval?: CatalogInterval | null }): Promise<void> => {
+    const { interval } = checkout
     if (!interval || !checkout.productId) return
     try {
       const userId = (await ctx.auth?.getUserIdentity())?.subject
@@ -356,7 +356,7 @@ export function createLifecycle(
         amount: checkout.amount ?? 0,
         currency: checkout.currency ?? '',
         interval,
-        intervalCount: checkout.product?.recurringIntervalCount ?? 1,
+        intervalCount: 1,
         ...(terms?.granted ? { termsVersion: terms.version } : {}),
       })
     }
@@ -371,9 +371,9 @@ export function createLifecycle(
    * was given. A plan bought from the free plan upgrades the free plan's
    * subscription in place, which no `subscription.created` announces.
    */
-  const confirmConsent = async (ctx: RunWriteCtx, { subscriptionId, checkoutId, at }: { subscriptionId?: unknown, checkoutId?: unknown, at?: unknown }): Promise<void> => {
+  const confirmConsent = async (ctx: RunWriteCtx, { subscriptionId, checkoutId, at }: { subscriptionId?: unknown, checkoutId?: unknown, at: number }): Promise<void> => {
     if (typeof subscriptionId !== 'string' || typeof checkoutId !== 'string') return
-    await ctx.runMutation(records.confirmConsent, { checkoutId, subscriptionId, at: epochOf(at) ?? Date.now(), provider: adapter.name })
+    await ctx.runMutation(records.confirmConsent, { checkoutId, subscriptionId, at, provider: adapter.name })
   }
 
   /**
@@ -384,7 +384,7 @@ export function createLifecycle(
    */
   const remindRenewal = async (ctx: RunWriteCtx, entityId: string, subscription: BillingSubscription): Promise<void> => {
     if (!lifecycle.renewalReminders || subscription.status !== 'active' || subscription.cancelAtPeriodEnd || !subscription.amount) return
-    const interval = subscription.product?.recurringInterval ?? null
+    const interval = subscription.product?.interval ?? null
     if (remindsItself(interval, 1)) return
     const start = await purchaseOf(ctx, subscription)
     const site = readEnv('SITE_URL')

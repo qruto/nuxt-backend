@@ -36,7 +36,7 @@ One entry of a page of activity.
 | ------ | ------ | ------ |
 | <a id="id-1"></a> `id` | `string` | - |
 | <a id="type"></a> `type` | `string` | - |
-| <a id="at"></a> `at` | `number` | When it was recorded, epoch ms. |
+| <a id="at"></a> `at` | `number` | When it happened, epoch ms: when it was recorded, or, for a billing change whose effects ran late, when the change was. |
 | <a id="actor"></a> `actor` | [`AuditParty`](#auditparty) | Who acted. |
 | <a id="subject"></a> `subject` | [`AuditParty`](#auditparty) \| `null` | The account it is about. |
 | <a id="workspace"></a> `workspace` | \| \{ `id`: `string`; `name`: `string` \| `null`; \} \| `null` | The workspace it happened in, by its name now. |

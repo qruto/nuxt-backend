@@ -1,10 +1,9 @@
 import { type BillingCatalog, type CatalogPlan, freePlanOf, PASS_LENGTHS, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, TRIAL_PASS_MAX_DAYS, trialPassDays } from '../../convex/billing/catalog'
-import type { Product, ProductCreate } from './polar-api'
-import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import type { ProductPriceWrite, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
 import { isManaged, type CatalogIds } from './provider'
 
 // A plan's gift in `billing sync`: one private purchase product per length,
-// a one-time product at the months' price with none of the plan's benefits.
+// a one-time product at the months' price with none of the plan's features.
 // The pass it buys is the backend's own record, so it needs no product, and
 // neither does a reverse trial. The keys are derived from the plan's, so a
 // catalog entry may not take one.
@@ -72,16 +71,16 @@ function giftProblem(key: string, plan: CatalogPlan, gift: NonNullable<CatalogPl
 /** What a gift sync needs from the sync run it belongs to: its id map and its find-or-create helpers. */
 export interface PassSyncContext {
   ids: CatalogIds
-  managedProducts: Product[]
-  ensureProduct: (key: string, benefits: Array<string | null>, create: () => ProductCreate, existing: Product | undefined, record?: (id: string) => void) => Promise<Product | undefined>
-  /** A plan's fixed prices, one per currency, as a create payload takes them. */
-  price: (amounts: Array<[string | undefined, number]>, plan: CatalogPlan) => ProductCreate['prices']
+  managedProducts: ProviderProduct[]
+  ensureProduct: (key: string, features: Array<string | null>, create: () => ProductWrite, existing: ProviderProduct | undefined, record?: (id: string) => void) => Promise<ProviderProduct | undefined>
+  /** A plan's fixed prices, one per currency, as a product's write takes them. */
+  price: (amounts: Array<[string | undefined, number]>, plan: CatalogPlan) => ProductPriceWrite[]
   currency: string | undefined
 }
 
 /**
  * A plan's gift: one private purchase product per length, a one-time
- * product with none of the plan's benefits at the months' price. Never sold
+ * product with none of the plan's features at the months' price. Never sold
  * on its own: private and outside `products`, and the generated map lists
  * them under `passes`.
  */
@@ -92,13 +91,14 @@ export async function syncPassProducts(catalog: BillingCatalog, context: PassSyn
     for (const months of lengths) {
       const purchaseKey = passPurchaseKey(key, months)
       await ensureProduct(purchaseKey, [], () => ({
+        key: purchaseKey,
         name: `${plan.name} (${months} ${months === 1 ? 'month' : 'months'}, gift)`,
         description: plan.description,
-        recurringInterval: null,
+        interval: null,
         prices: price(passPurchaseAmounts(plan, months, currency), plan),
-        visibility: 'private',
-        metadata: { managedBy: MANAGED_BY, key: purchaseKey, giftOf: key, giftMonths: months },
-      }), managedProducts.find(item => isManaged(item.metadata as Record<string, unknown>, purchaseKey)), (id) => { entry.months[String(months)] = id })
+        private: true,
+        metadata: { giftOf: key, giftMonths: months },
+      }), managedProducts.find(item => isManaged(item, purchaseKey)), (id) => { entry.months[String(months)] = id })
     }
     if (Object.keys(entry.months).length > 0) (ids.passes ??= {})[key] = entry
   }

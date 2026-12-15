@@ -2,7 +2,7 @@ import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
 import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs, stripeForm } from '../http.js'
 import type { ProviderCall } from '../http.js'
-import type { BillingProvider, BillingProviderOptions, CheckoutInput, ProviderPage } from '../provider.js'
+import { type BillingProvider, type BillingProviderOptions, type CheckoutInput, type ProviderPage, solePrice } from '../provider.js'
 import type { Invoice, Order, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
 import { stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from './forms.js'
@@ -76,8 +76,8 @@ const everyStripePage = <T>(call: ProviderCall, listing: Listing<T, Raw>): Promi
 const searchValue = (value: string): string => `'${value.replace(/[\\']/g, '\\$&')}'`
 
 /** The Stripe Managed Payments adapter. */
-export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS }: BillingProviderOptions): BillingProvider {
-  const call = providerClient('stripe', BASE_URL, { 'authorization': `Bearer ${apiKey}`, 'stripe-version': API_VERSION }, fetchImpl, { timeoutMs })
+export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS, onRefusal }: BillingProviderOptions): BillingProvider {
+  const call = providerClient('stripe', BASE_URL, { 'authorization': `Bearer ${apiKey}`, 'stripe-version': API_VERSION }, fetchImpl, { timeoutMs, onRefusal })
   const id = pathSegment
   const get = (operation: string, path: string, query?: Raw) => call<Raw | undefined>(operation, { method: 'GET', path, query: query && queryOf(query) })
   const post = (operation: string, path: string, body: Raw, idempotencyKey?: string) =>
@@ -330,8 +330,7 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       list: () => everyStripePage(call, { operation: 'price list', path: 'prices', query: { expand: ['data.product', 'data.currency_options'] }, read: stripeProductOf }),
       // A product and its price, the catalog key as the price's lookup key. A price cannot change its amount: a new one takes the key over and the old one is archived.
       upsert: async (product) => {
-        const [price] = product.prices
-        if (!price) throw new TypeError(`[nuxt-backend] billing sync: ${product.key} has no price to sell on Stripe.`)
+        const price = solePrice('Stripe', product)
         const read = product.id ? await get('price read', `prices/${id(product.id)}`, { expand: ['product'] }) : undefined
         const held = read ? stripeProductOf(read) : null
         const productId = await catalogProduct(product, str((read?.product as Raw | undefined)?.id) ?? undefined)
@@ -370,6 +369,9 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
           ? await post('webhook endpoint update', `webhook_endpoints/${id(existing)}`, { enabled_events: [...events], disabled: false })
           : await post('webhook endpoint creation', 'webhook_endpoints', { url, enabled_events: [...events], api_version: API_VERSION })
         return { id: readAs('webhook endpoint write', str(endpoint?.id)), secret: existing ? null : str(endpoint?.secret) }
+      },
+      update: async (endpointId, { events, enabled }) => {
+        await post('webhook endpoint update', `webhook_endpoints/${id(endpointId)}`, { ...(events ? { enabled_events: [...events] } : {}), ...(enabled ? { disabled: false } : {}) })
       },
     },
     verifyWebhook: async (body, headers, secrets, now = Date.now()) => {

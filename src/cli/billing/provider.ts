@@ -1,9 +1,11 @@
 // What the billing CLI's modules share: the tag every managed provider object
 // carries, the environment and id-map shapes, the sync log entry, and the
-// drain over the provider's paginated list endpoints.
+// Polar adapter as the CLI builds it.
 
 import type { CatalogInterval } from '../../convex/billing/catalog'
-import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import { createPolarProvider, type PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { ProviderHttpError } from '../../convex/billing/providers/types'
+import type { PolarTarget } from './target'
 import type { BillingCatalogDiscount, CatalogPassIds } from '../../convex/billing/types/records'
 
 export type Environment = 'sandbox' | 'production'
@@ -46,37 +48,54 @@ export interface CatalogIds {
 
 export interface SyncLogEntry {
   action: 'created' | 'exists' | 'adopted' | 'would-create' | 'updated' | 'would-update' | 'attached' | 'would-attach' | 'detached' | 'would-detach' | 'archived' | 'would-archive' | 'drift' | 'warn'
-  kind: 'meter' | 'benefit' | 'product' | 'webhook' | 'custom-field' | 'currency' | 'discount'
+  kind: 'meter' | 'feature' | 'product' | 'webhook' | 'checkout-field' | 'currency' | 'discount'
   key: string
   id?: string
   note?: string
 }
 
-export function isManaged(metadata: Record<string, unknown> | undefined | null, key: string): boolean {
-  return metadata?.managedBy === MANAGED_BY && metadata?.key === key
+/** The log's note where the provider has no feature flags, so a feature was made as the generic kind (`features.upsert`). */
+export const FLAG_REFUSED = 'the provider refused a feature flag: made as its generic kind instead'
+
+/** Whether a provider object is the one `billing sync` made for a catalog key. */
+export function isManaged(item: { key: string | null, managed?: boolean }, key: string): boolean {
+  return item.managed === true && item.key === key
+}
+
+/** The most of a refusal's body an error quotes. */
+const DETAIL_LIMIT = 600
+
+/** How long one of the CLI's requests may take: nobody's webhook waits on it, and a product's change reaches its subscribers within it. */
+const TIMEOUT_MS = 60_000
+
+/** The `detail` a refusal's JSON body gives: the provider's reasons, per field for a 422. */
+function detailOf(body: string): unknown {
+  try {
+    return (JSON.parse(body) as { detail?: unknown } | null)?.detail
+  }
+  catch {
+    return undefined
+  }
 }
 
 /**
- * The SDK hands back its error as a value, not always an `Error`: wrap it so
- * the CLI prints a message and a stack, and keep the original as `cause`.
+ * Put what the provider said on its refusal: the CLI's own run, so the body
+ * names the field it refused. Its `detail` is kept on the error too, where
+ * `billing sync` reads the reasons of a request found invalid.
  */
-function asError(value: unknown, message: string): Error {
-  if (value instanceof Error) return value
-  if (value === undefined) return new Error(message)
-  const detail = typeof value === 'string' ? value : JSON.stringify(value)
-  return new Error(`${message}: ${detail}`, { cause: value })
+function quoteRefusal(error: ProviderHttpError, body: string): void {
+  if (!body) return
+  const text = body.length > DETAIL_LIMIT ? `${body.slice(0, DETAIL_LIMIT)}…` : body
+  error.message = `${error.message.replace(/\.$/, '')}: ${text}`
+  Object.assign(error, { detail: detailOf(body) })
 }
 
-/** Drain a paginated list endpoint (`{ result: { items, pagination } }`). */
-export async function listAllPages<T extends { id: string, metadata?: unknown }>(
-  fetchPage: (page: number) => Promise<{ ok: boolean, error?: unknown, value?: { result: { items: T[], pagination: { maxPage: number } } } }>,
-): Promise<T[]> {
-  const items: T[] = []
-  for (let page = 1; ; page++) {
-    const result = await fetchPage(page)
-    if (!result.ok || !result.value) throw asError(result.error, '[nuxt-backend] billing sync: list request failed')
-    items.push(...result.value.result.items)
-    if (page >= result.value.result.pagination.maxPage) break
-  }
-  return items
+/**
+ * The Polar adapter for the CLI's own calls: its refusals quote the
+ * provider. `fetch` is the global one, read at each request. The one place
+ * the CLI builds a Polar client, and only for a key named Polar's.
+ */
+export function polarProvider({ provider, accessToken, environment }: PolarTarget): PolarProvider {
+  if ((provider as string) !== 'polar') throw new Error(`[nuxt-backend] BILLING_ACCESS_TOKEN is ${provider}'s key: it is never sent to Polar.`)
+  return createPolarProvider({ apiKey: accessToken, environment, timeoutMs: TIMEOUT_MS, onRefusal: quoteRefusal, fetch: (input, init) => globalThis.fetch(input, init) })
 }

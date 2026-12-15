@@ -1000,6 +1000,66 @@
     {
       "release": "0.7.0",
       "kind": "cli",
+      "from": "npx nuxt-backend billing sync --json (kind: benefit)",
+      "to": "npx nuxt-backend billing sync --json (kind: feature)",
+      "change": "renamed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "an entry of the report's `log` names what the catalog calls it, whatever the provider does: a plan's feature, or the feature carrying its quotas",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "npx nuxt-backend billing sync --json (kind: custom-field)",
+      "to": "npx nuxt-backend billing sync --json (kind: checkout-field)",
+      "change": "renamed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "an entry of the report's `log` for a field the checkout asks the buyer",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "billing-benefit-grace",
+      "to": "billing-feature-grace",
+      "change": "renamed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the `doctor` finding, by this id in `--json` too",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "billing-plan-benefits",
+      "to": "billing-plan-features",
+      "change": "renamed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the `doctor` finding, by this id in `--json` too",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
+      "from": "billing-feature-benefits",
+      "to": "billing-feature-flags",
+      "change": "renamed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the `doctor` finding, by this id in `--json` too",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "the answer of a subscription change",
+      "to": "UpdatedSubscription",
+      "change": "reshaped",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "what `billing.updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription`, `resumeSubscription` and `applyDiscount` answer on the server: its times are epoch ms, not `Date`s, `pendingUpdate` is `pendingChange`, `modifiedAt` is `updatedAt`, `createdAt` is gone, and a subscription that is over has the status `ended`, not `canceled`",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "cli",
       "from": "analytics-metrics",
       "to": null,
       "change": "removed",
@@ -1054,7 +1114,7 @@
       "to": null,
       "change": "removed",
       "section": "Billing keeps its own records, and every provider runs one pipeline",
-      "note": "the next `npx nuxt-backend billing sync` detaches them from each product, so the provider credits nothing on its meter: balances come from the credit ledger, which grants a plan's and a pack's credits and keeps the balance the app spends. Run it with `--dry-run` first to see each one. Until then `doctor` warns `billing-credit-benefits`, and `billing-meter-mirror` compares the overage each provider meter ingested with the ledger's, never a balance",
+      "note": "the next `npx nuxt-backend billing sync` detaches them from each product, so the provider credits nothing on its meter: balances come from the credit ledger, which grants a plan's and a pack's credits and keeps the balance the app spends. Run it with `--dry-run` first to see each one. Until then `doctor` warns `billing-credit-features`, and `billing-meter-mirror` compares the overage each provider meter ingested with the ledger's, never a balance",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
     },
     {

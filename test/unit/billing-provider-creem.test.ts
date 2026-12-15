@@ -339,7 +339,7 @@ const entity = { id: 'entity_1', kind: 'workspace' as const, email: 'delivered+c
 
 /** An adapter over the fake store's API, holding `products`. */
 function storeOf(products: World['products']) {
-  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products, discounts: [], endpoints: [], rotatedSecret: '' }
+  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products, objects: {}, endpoints: [], rotatedSecret: '' }
   return { ...wire(request => api(request, world)), world }
 }
 const checkout = { productId: 'prod_a', kind: 'one_time' as const, entity, successUrl: 'https://app.example/thanks', idempotencyKey: 'checkout-key-9' }

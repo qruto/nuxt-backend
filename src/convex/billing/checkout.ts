@@ -155,7 +155,7 @@ export function createCheckoutFunctions(
   /** Whether a checkout sells a plan: one of its products is recurring. */
   const sellsPlan = async (ctx: RunWriteCtx, options: ServerCheckoutOptions): Promise<boolean> => {
     for (const productId of options.productIds) {
-      if ((await reads.product(ctx, productId))?.isRecurring) return true
+      if ((await reads.product(ctx, productId))?.interval) return true
     }
     return false
   }
@@ -379,7 +379,7 @@ export function createCheckoutFunctions(
   const consentOf = (checkoutId: string, productId: string, product: NonNullable<CatalogProduct>): Parameters<typeof recordConsent>[2] => {
     if (product.kind !== 'plan') return { id: checkoutId }
     const [currency, prices] = planPricesByCurrency(product.plan, adapter.catalog.currency)[0] ?? []
-    return { id: checkoutId, productId, amount: prices?.[product.interval] ?? null, currency: currency ?? null, product: { recurringInterval: product.interval, recurringIntervalCount: 1 } }
+    return { id: checkoutId, productId, amount: prices?.[product.interval] ?? null, currency: currency ?? null, interval: product.interval }
   }
 
   /**

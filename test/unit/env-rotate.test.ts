@@ -128,7 +128,7 @@ describe('env rotate BILLING_WEBHOOK_SECRET', () => {
     const d = deployment({ BILLING_WEBHOOK_SECRET: 'whsec_old' })
     let resets = 0
     d.deps.resetBillingSecret = async () => (resets++, { secret: 'whsec_new' })
-    d.deps.billingProvider = () => provider
+    d.deps.billingProvider = async () => provider
     const { exitCode, output } = await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)
     expect(exitCode).toBe(3)
     expect(resets).toBe(0)

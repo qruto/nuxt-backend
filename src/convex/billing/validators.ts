@@ -41,6 +41,7 @@ export const vBillingCapabilities = v.object({
   trials: v.boolean(),
   discounts: v.union(v.literal('none'), v.literal('codes'), v.literal('catalog')),
   meters: v.boolean(),
+  features: v.boolean(),
   catalog: v.boolean(),
   currencies: v.boolean(),
   prefillName: v.boolean(),

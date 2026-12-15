@@ -1,4 +1,4 @@
-import type { BillingAdapter } from './adapter.js'
+import type { BillingAdapter, ProductView } from './adapter.js'
 import type { SubscriptionStatus } from './providers/records.js'
 import type { RunQueryCtx } from './types/base.js'
 import type { BillingComponents } from './types/setup.js'
@@ -8,9 +8,6 @@ import type { BillingComponents } from './types/setup.js'
 // the catalog and its customer id. They are `billingSubscriptions` and
 // `billingCustomers`, which the billing pipeline writes, and the catalog in
 // code, each read in one shape on every provider.
-
-/** A product of the catalog, as the code serves it (`catalogProductRows`). */
-export type ProductView = BillingAdapter['products'][number]
 
 /**
  * A subscription as the records hold it, whichever provider sells it: times
@@ -120,7 +117,7 @@ export function createBillingReads(adapter: BillingAdapter, components: BillingC
       return { ...subscription, productKey, product }
     },
     product: async (_ctx, productId) => byId.get(productId) ?? null,
-    products: async (_ctx, options) => [...byId.values()].filter(row => options?.includeArchived || !row.isArchived),
+    products: async (_ctx, options) => [...byId.values()].filter(row => options?.includeArchived || !row.archived),
     customerId: (ctx, entityId) => ctx.runQuery(records.customerOf, { entityId, provider: adapter.name }),
   }
 }

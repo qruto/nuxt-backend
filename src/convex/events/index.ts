@@ -4,7 +4,7 @@ import { vCampaignTouch, vRecordedEvent, vSourceView } from '../components/backe
 import type { Activation, ActivationLookup, ActivationView } from './activation.js'
 import { DEFAULT_ADMIN_ROLES, IMPERSONATED_BY_CLAIM } from '../core/constants.js'
 import { backendError } from '../core/errors.js'
-import { type AppEventType, type BackendEventData, type BackendEventType, type EventDeliveries, eventProblem, type EventRow } from './catalog.js'
+import { type AppEventType, type BackendEventData, type BackendEventType, type EventDeliveries, eventProblem, type EventRow, type LateRecord } from './catalog.js'
 import { type CampaignTouch, isEventKind, SOURCE_DETAIL_MAX } from './funnel.js'
 import { logBackend } from '../core/log.js'
 import type { NotificationPlan, NotifyEvent } from '../email/notifications/rules.js'
@@ -40,7 +40,7 @@ export type {
 
 /**
  * The event `onEvent` receives: the row as recorded, with its id and when it
- * was recorded (epoch ms). Use it as your action's `args`:
+ * happened (epoch ms). Use it as your action's `args`:
  * `internalAction({ args: { event: vBackendEvent }, handler })`.
  */
 export const vBackendEvent = vRecordedEvent
@@ -112,7 +112,7 @@ export interface AuditParty {
 export interface AuditEntry {
   id: string
   type: string
-  /** When it was recorded, epoch ms. */
+  /** When it happened, epoch ms: when it was recorded, or, for a billing change whose effects ran late, when the change was. */
   at: number
   /** Who acted. */
   actor: AuditParty
@@ -261,7 +261,7 @@ export interface AuditComponents {
 
 interface AuditRefs {
   audit: {
-    record: FunctionReference<'mutation', 'internal', { event: EventRow, forward?: string, notify?: NotificationPlan, deliver?: string }, RecordedEventResult>
+    record: FunctionReference<'mutation', 'internal', { event: EventRow, forward?: string, notify?: NotificationPlan, deliver?: string, late?: LateRecord }, RecordedEventResult>
     list: FunctionReference<'query', 'internal', { view: unknown, paginationOpts: PaginationArgs }, AuditPage>
     forgetSubject: FunctionReference<'mutation', 'internal', { userId: string }, null>
     firstEvents: FunctionReference<'query', 'internal', { userId: string, workspaceId?: string, tasks: ActivationLookup[] }, Array<{ key: string, at: number | null }>>
@@ -354,7 +354,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
     }
   }
 
-  const recordBackendEvent: Audit['recordBackendEvent'] = async (ctx, event) => {
+  const recordBackendEvent: Audit['recordBackendEvent'] = async (ctx, event, late?: LateRecord) => {
     const actor = event.actor === undefined ? await actorOf(ctx) : event.actor
     const row = rowOf(event as BackendEventInput<BackendEventType | AppEventType>, actor)
     const problem = eventProblem(row)
@@ -363,7 +363,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
     const notify = options.notifications?.plan(row)
     // Email and push notifications go through the app's deliverNotification, by its handle.
     const deliver = await options.notifications?.deliver?.()
-    return ctx.runMutation(refs.audit.record, { event: row, ...(forwardTo ? { forward: forwardTo } : {}), ...(notify ? { notify } : {}), ...(deliver ? { deliver } : {}), ...(activation ? { activation } : {}) })
+    return ctx.runMutation(refs.audit.record, { event: row, ...(forwardTo ? { forward: forwardTo } : {}), ...(notify ? { notify } : {}), ...(deliver ? { deliver } : {}), ...(activation ? { activation } : {}), ...(late ? { late } : {}) })
   }
 
   /** The caller's token claims: the policy let a signed-in caller through. */

@@ -3,6 +3,7 @@ import { billingEnvironment } from '../../convex/core/environment'
 import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec } from '../../env-push'
 import { isHttpUrl } from '../../diagnostics/preflight'
 import type { Environment } from './provider'
+import { type DeployedProvider, readDeployedProvider } from './target'
 
 // Where `billing sync` writes: the deployment the Convex CLI acts on, read
 // before anything is written, and the webhook endpoint that belongs to it.
@@ -25,6 +26,8 @@ export interface SyncDeployment {
    * name is set.
    */
   billingEnvironment: Environment | null
+  /** The provider its `BILLING_PROVIDER` names: whose key `BILLING_ACCESS_TOKEN` is when the env here names none. */
+  billingProvider: DeployedProvider
 }
 
 /** Read {@link SyncDeployment}: the function spec and the env names side by side. */
@@ -33,11 +36,11 @@ export async function readSyncDeployment(rootDir: string, prod: boolean): Promis
     deploymentFunctionSpec(rootDir, { prod }),
     deploymentEnvNames(rootDir, { prod }),
   ])
-  return {
-    url: spec?.url ?? null,
-    envNames,
-    billingEnvironment: envNames === null ? null : await deployedBillingEnvironment(rootDir, prod, envNames),
-  }
+  const [environment, billingProvider] = await Promise.all([
+    envNames === null ? null : deployedBillingEnvironment(rootDir, prod, envNames),
+    readDeployedProvider(rootDir, envNames, prod),
+  ])
+  return { url: spec?.url ?? null, envNames, billingEnvironment: environment, billingProvider }
 }
 
 async function deployedBillingEnvironment(rootDir: string, prod: boolean, envNames: string[]): Promise<Environment | null> {

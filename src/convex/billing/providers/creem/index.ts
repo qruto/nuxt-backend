@@ -2,7 +2,7 @@ import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { constantTimeEqual, ENTITY_METADATA_KEY, idOf, loggableId, num, pathSegment, providerClient, providerUrl, sha256Hex, str, stringMetadata } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import { everyPage } from '../listing.js'
-import type { BillingProvider, BillingProviderOptions, ProviderPage } from '../provider.js'
+import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
 import { creemEvents, creemOrder, creemProduct, creemRefundStatus, readCreemSubscription, creemTransactionKept } from './read.js'
@@ -50,9 +50,8 @@ type Search = { items?: unknown, pagination?: { next_page?: unknown } } | undefi
  * off (the field's minimum is 1, and a create leaves it out). The tax
  * category is set once, at creation.
  */
-function creemProductBody(product: Parameters<BillingProvider['catalog']['upsert']>[0], write: 'create' | 'update'): Raw {
-  const [price] = product.prices
-  if (!price) throw new TypeError(`[nuxt-backend] billing sync: ${product.key} has no price to sell on Creem.`)
+function creemProductBody(product: ProductWrite, write: 'create' | 'update'): Raw {
+  const price = solePrice('Creem', product)
   const trial = product.interval && product.trialDays ? { trial_period_days: product.trialDays } : product.interval && write === 'update' ? { trial_period_days: null } : {}
   return {
     name: product.name,
@@ -149,8 +148,8 @@ function unsupported(operation: string, hint: string): never {
 }
 
 /** The Creem adapter. */
-export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS }: BillingProviderOptions): BillingProvider {
-  const call = providerClient('creem', BASE_URLS[environment], { 'x-api-key': apiKey }, fetchImpl, { timeoutMs })
+export function createCreemProvider({ apiKey, environment, fetch: fetchImpl, timeoutMs = TIMEOUT_MS, onRefusal }: BillingProviderOptions): BillingProvider {
+  const call = providerClient('creem', BASE_URLS[environment], { 'x-api-key': apiKey }, fetchImpl, { timeoutMs, onRefusal })
   const get = (operation: string, path: string, query: Record<string, string>): Promise<Raw | undefined> => call<Raw | undefined>(operation, { method: 'GET', path, query })
   const subscriptionOf = (operation: string, subscriptionId: string): Promise<Raw | undefined> => get(operation, 'subscriptions', { subscription_id: queryId(subscriptionId) })
   const transactionOf = (operation: string, orderId: string): Promise<Raw | undefined> => get(operation, 'transactions', { transaction_id: queryId(orderId) })

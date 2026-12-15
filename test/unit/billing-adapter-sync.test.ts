@@ -3,7 +3,7 @@ import type { BillingCatalog } from '#hub/catalog'
 import { adapterGiftProducts, adapterProducts, syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
 import { adapterOf, catalogProductOf } from '../../src/convex/billing/adapter'
 import { deliveryCatalogOf } from '../../src/convex/billing/ledger-cycle'
-import type { BillingProvider, ProviderProduct, WebhookEndpoint } from '../../src/convex/billing/providers/provider'
+import type { BillingProvider, ProductWrite, ProviderProduct, WebhookEndpoint } from '../../src/convex/billing/providers/provider'
 import { STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe/index'
 
 // `billing sync` on Stripe, Dodo and Creem, against a fake provider catalog:
@@ -194,25 +194,26 @@ describe('syncAdapterCatalog', () => {
     expect(second.ids.products.legacy).toBe('price_legacy')
     const adapter = adapterOf({ catalog: CATALOG, products: { sandbox: { stripe: second.ids } } }, 'stripe', 'sandbox', 'k')!
     expect(catalogProductOf(adapter.catalog, adapter.ids, 'price_legacy')).toMatchObject({ kind: 'plan', key: 'legacy', interval: 'month' })
-    expect(adapter.products.find(row => row.id === 'price_legacy')).toMatchObject({ isArchived: true, metadata: { key: 'legacy' } })
+    expect(adapter.products.find(row => row.id === 'price_legacy')).toMatchObject({ archived: true, key: 'legacy' })
   })
 
   it('keeps the id a Stripe price change replaced as superseded, read as the same plan, with its credits, never sold (review of A3b1)', async () => {
     const pro: ProviderProduct = { id: 'price_old', key: 'pro', name: 'Pro', archived: false, interval: 'month', prices: [{ currency: 'usd', amount: 1000 }], trialDays: null }
     const { client } = fakeProvider([pro])
     // Stripe answers a new price for a changed amount.
-    const stripe = { ...client, catalog: { ...client.catalog, upsert: async (product: ProviderProduct) => ({ ...product, id: product.id === 'price_old' ? 'price_new' : `price_${product.key}`, archived: false }) } } as BillingProvider
+    const stripe = { ...client, catalog: { ...client.catalog, upsert: async (product: ProductWrite & { id?: string }) => ({ ...product, id: product.id === 'price_old' ? 'price_new' : `price_${product.key}`, archived: false }) } } as BillingProvider
     const first = await syncAdapterCatalog(CATALOG, options('stripe'), stripe)
     expect(first.ids.products.pro).toBe('price_new')
     expect(first.ids.superseded).toEqual({ price_old: 'pro' })
     // The next run lists the new price only, and carries the old one forward from the map.
-    const second = await syncAdapterCatalog(CATALOG, { ...options('stripe'), previous: first.ids }, fakeProvider(adapterProducts(CATALOG).map(product => ({ ...product, id: first.ids.products[product.key]!, archived: false }))).client)
+    const second = await syncAdapterCatalog(CATALOG, { ...options('stripe'), previous: first.ids }, fakeProvider(adapterProducts(CATALOG).map(product => ({ ...product, prices: product.prices as ProviderProduct['prices'], id: first.ids.products[product.key]!, archived: false }))).client)
     expect(second.ids.superseded).toEqual({ price_old: 'pro' })
     const adapter = adapterOf({ catalog: CATALOG, products: { sandbox: { stripe: second.ids } } }, 'stripe', 'sandbox', 'k')!
     expect(catalogProductOf(adapter.catalog, adapter.ids, 'price_old')).toMatchObject({ kind: 'plan', key: 'pro', interval: 'month' })
     const old = adapter.products.find(row => row.id === 'price_old')
-    expect(old).toMatchObject({ isArchived: true, metadata: { key: 'pro' } })
-    expect(old!.benefits).toEqual(adapter.products.find(row => row.id === 'price_new')!.benefits)
+    expect(old).toMatchObject({ archived: true, key: 'pro' })
+    const { features, quotas, credits } = adapter.products.find(row => row.id === 'price_new')!
+    expect(old).toMatchObject({ features, quotas, credits })
     expect(deliveryCatalogOf(adapter, undefined).credits.filter(grant => grant.productId === 'price_old' || grant.productId === 'price_new').map(grant => grant.units)).toEqual([400, 400])
     // Not for sale: only the new price is the key's.
     expect(adapter.ids.products?.pro).toBe('price_new')

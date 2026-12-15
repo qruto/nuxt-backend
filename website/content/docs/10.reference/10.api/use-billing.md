@@ -28,7 +28,8 @@ runtime, the CLI's doctor and the docs read it from.
 | <a id="redirect"></a> `redirect` | `"plain"` \| `"signed"` | `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. |
 | <a id="trials"></a> `trials` | `boolean` | Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. |
 | <a id="discounts"></a> `discounts` | `"none"` \| `"catalog"` \| `"codes"` | `'codes'` where a buyer's code can be passed to, or typed at, the checkout; `'catalog'` where, beside that, `billing sync` makes the catalog's discounts at the provider, so a checkout and a subscription can apply one by its key; `'none'` for neither. |
-| <a id="meters"></a> `meters` | `boolean` | Whether the provider keeps usage meters the credit ledger can mirror its spends to (`usage.ingest`). |
+| <a id="meters"></a> `meters` | `boolean` | Whether the adapter keeps usage meters at the provider: `billing sync` makes them (`meters`) and the credit ledger mirrors its spends to them (`usage.ingest`). |
+| <a id="features"></a> `features` | `boolean` | Whether the adapter keeps the catalog's features at the provider, attached to its products (`features`), so its own customer portal lists them. |
 | <a id="catalog"></a> `catalog` | `boolean` | Whether `catalog.upsert` and `catalog.archive` are implemented, so `billing sync` writes the catalog instead of checking it. |
 | <a id="currencies"></a> `currencies` | `boolean` | Whether one product can be priced in several currencies and the checkout can pick one. |
 | <a id="prefillname"></a> `prefillName` | `boolean` | Whether the checkout takes the buyer's name to prefill beside the email (`CheckoutInput.name`): Polar `customer_name`, Dodo `customer.name`. Stripe's and Creem's checkouts take an email only. |
@@ -287,7 +288,7 @@ pass `options.api` to override.
 | <a id="listorders"></a> `listOrders?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`OrdersArgs`](#ordersargs), \| [`BillingPage`](#billingpage)\<[`BillingOrder`](#billingorder)\> \| [`BillingOrder`](#billingorder)[] \| `null`\> |
 | <a id="getinvoiceurl"></a> `getInvoiceUrl?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `orderId`: `string`; \}, \| \{ `url`: `string`; \} \| `null`\> |
 | <a id="listusageevents"></a> `listUsageEvents?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`UsageArgs`](#usageargs), \| [`BillingPage`](#billingpage)\<[`UsageEvent`](#usageevent)\> \| [`UsageEvent`](#usageevent)[] \| `null`\> |
-| <a id="getfeatures"></a> `getFeatures?` | `Query`\<[`Features`](#features) \| `null`\> |
+| <a id="getfeatures"></a> `getFeatures?` | `Query`\<[`Features`](#features-1) \| `null`\> |
 | <a id="getcredits"></a> `getCredits?` | `Query`\<[`Credits`](#credits-1) \| `null`\> |
 | <a id="syncentitlements"></a> `syncEntitlements?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, \{ `checkoutId?`: `string`; \}, `null`\> |
 | <a id="creategiftcheckout"></a> `createGiftCheckout?` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"action"`, `"public"`, [`GiftCheckoutArgs`](#giftcheckoutargs), \{ `url`: `string`; \}\> |

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectBillingFindings, syncBillingCatalog, type BillingOrganizationState } from '../../src/cli/billing'
-import { DISCOUNT_LIMIT_API_VERSION } from '../../src/cli/billing/discount-limit'
+import { DISCOUNT_LIMIT_API_VERSION } from '../../src/convex/billing/providers/polar/catalog'
 import { syncDiscounts } from '../../src/cli/billing/discounts'
 import { missingProductionIds } from '../../src/cli/billing/doctor'
-import { fakePolar, polarCall } from '../fixtures/polar-fake/client'
+import { polarProvider } from '../../src/cli/billing/provider'
+import { polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
 import { type BillingCatalog, type CatalogDiscount, discountProductKeys } from '#hub/catalog'
@@ -63,7 +64,7 @@ afterEach(async () => {
 })
 
 const sync = (shape: BillingCatalog, options: { dryRun?: boolean } = {}) =>
-  syncBillingCatalog(shape, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: {} })
+  syncBillingCatalog(shape, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: options.dryRun ?? false, adopt: {} })
 
 /** The fake provider's discount by its catalog key. */
 const discountOf = (key: string) => Object.values(fake.state.discounts).find(discount => discount.metadata.key === key)
@@ -160,8 +161,8 @@ describe('billing sync — promotions', () => {
 
   it('never pushes a discount for a product it has no id for: the provider would read none as every product', async () => {
     const ids = { products: {}, meters: {} }
-    const client = fakePolar()
-    await expect(syncDiscounts(catalog({ launch }), { client, limitTarget: { environment: 'sandbox', accessToken: 'polar_oat_fake' }, ids, currency: 'usd', dryRun: false, adopt: {}, log: [] }))
+    const provider = polarProvider({ provider: 'polar', accessToken: 'polar_oat_fake', environment: 'sandbox' })
+    await expect(syncDiscounts(catalog({ launch }), { provider, ids, currency: 'usd', dryRun: false, adopt: {}, log: [] }))
       .rejects.toThrow(/applies to pro, which the sync has no product id for/)
     expect(fake.state.discounts).toEqual({})
   })
@@ -256,7 +257,7 @@ describe('doctor — promotions', () => {
     preventTrialAbuse: true,
     customerEmailsOff: [],
     portal: { updatePlan: true, pause: false },
-    benefitTypeByKey: {},
+    featureKindByKey: {},
     productByKey: {},
   }
   const finding = (shape: BillingCatalog, id: string, organization: BillingOrganizationState | null = state) =>

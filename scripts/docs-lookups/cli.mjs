@@ -196,15 +196,20 @@ export const FINDING_DOCS = {
     why: 'Balances stay right, but the provider\'s usage reports and any usage-based price lag behind the ledger until the mirror catches up, and count the provider\'s total where it took usage the ledger never sent.',
     fix: 'A lag: read the `billing.meter_mirror_failed` lines in the deployment\'s logs (`npx convex logs`) for the provider\'s answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own. Other totals: look for events your own code ingests under the meter\'s event name, which the meter counts too. An erased account\'s spends stay at the provider and leave the ledger, so a small surplus there is expected.',
   },
+  'billing-effects': {
+    checks: 'Whether the backend component\'s `billingEffects` table holds a `failed` row: what a billing delivery owed the rest of the app (the activity trail, an email, a gift, a referral, your `billing:event` hook) that failed all five tries. On dev it lists each kind with its `errorCode` and how many; under `--prod`, only how many. It never names an account, an order or a subscription. No finding when the deployment cannot be read.',
+    why: 'The delivery itself, its records and its credits are kept, but somebody never got that email or gift, or your hook never heard of the change, until it runs again.',
+    fix: 'Read the `billing.effect_failed` warnings in the deployment\'s logs (`npx convex logs`) for the error of each try, and fix its cause first. Then run `npx nuxt-backend doctor --fix` (with `--prod` for production): once you confirm, it puts them all back, and each goes on at the step that failed, so nothing it already did is done twice. The emails, gifts and hooks they still owe go out then. Of one more than two hours old, what time has overtaken is left out: an abandoned checkout\'s email, the soft opt-in\'s topics, and the notifications and emails about a failed payment, a cancellation, a start or an end of a plan that is no longer so. The activity trail still gets its entry, dated when the change was. Your hook hears of every change, so compare `event.subscription` or `event.order`, which are read as they are now. One that fails again is tried five times more, then listed again.',
+  },
   'billing-sweep-handle': {
     checks: 'Whether the backend component still holds the gift or referral sweep\'s handle after `backend.ts` dropped the `billing` or `referrals` key, read with one query of the component\'s tables. No finding when the deployment cannot be read or the options cannot be read from the source.',
     why: 'The component wakes the handle\'s function every hour it has work, and that function now refuses with `unavailable`: the sweep fails every hour, and the gifts or rewards it would deliver wait.',
     fix: 'Put the key back in `defineBackend`, or, to drop the domain for good, delete the table\'s one row in the backend component\'s data (`npx convex dashboard`). Nothing removes it for you.',
   },
   'billing-organization': {
-    checks: '`BILLING_ACCESS_TOKEN` is visible locally and the provider answers with it for the billing environment `BACKEND_ENVIRONMENT` names (the provider\'s sandbox unless it is `production`). It also warns when the deployment holds `BILLING_ACCESS_TOKEN` and the env doctor reads here does not: the provider checks were skipped then, and it says how to run them.',
+    checks: '`BILLING_ACCESS_TOKEN` is visible locally and the provider answers with it for the billing environment `BACKEND_ENVIRONMENT` names (the provider\'s sandbox unless it is `production`). It also warns when the deployment holds `BILLING_ACCESS_TOKEN` and the env doctor reads here does not (the process env alone under `--prod`): the provider checks were skipped then, and it says how to run them. It warns too when the provider the token is for is not settled, since doctor sends it to none: `BILLING_PROVIDER` is a name the package does not know, the deployment\'s cannot be read, or only `.env.local` names one for a production token.',
     why: 'The cross-checks of the provider\'s settings below need it; they are skipped without it.',
-    fix: 'Create a token for the environment you sync (an expired one, or one from the other environment, is refused). For a token kept on the deployment only, run doctor with it in the env: `BILLING_ACCESS_TOKEN=<the deployment\'s token> npx nuxt-backend doctor --only billing`.',
+    fix: 'Create a token for the environment you sync (an expired one, or one from the other environment, is refused). For a token kept on the deployment only, run doctor with it in the env: `BILLING_ACCESS_TOKEN=<the deployment\'s token> npx nuxt-backend doctor --only billing`. For a provider that is not settled, set `BILLING_PROVIDER` beside the token.',
   },
   'billing-customer-mapping': {
     checks: 'The billing provider knows the customers the deployment maps billing entities onto: the first ten Polar customers the backend links, asked for one by one with the `BILLING_ACCESS_TOKEN` doctor reaches the provider with (the process env alone under `--prod`). No finding without a token, or when the deployment or the provider cannot be read.',
@@ -221,8 +226,8 @@ export const FINDING_DOCS = {
     why: 'It decides what a customer pays the moment they switch plans.',
     fix: 'Pick the proration behaviour you mean in the provider\'s organization settings.',
   },
-  'billing-benefit-grace': {
-    checks: 'The benefit revocation grace period, when the catalog has features.',
+  'billing-feature-grace': {
+    checks: 'The grace period the provider keeps a plan\'s features for after its subscription ends (Polar\'s benefit revocation grace period), when the catalog has features.',
     why: 'With a grace period, the provider\'s customer portal keeps listing a plan\'s features after its subscription ends.',
     fix: 'Set the grace period to zero, or keep it on purpose.',
   },
@@ -251,7 +256,7 @@ export const FINDING_DOCS = {
     why: 'The provider makes no product without a price in that currency, so `billing sync` refuses the catalog before it creates anything, and a plan or pack added later is never made.',
     fix: 'Add the currency to those prices in `billing.catalog.ts` (`prices: { usd: …, eur: … }`) and run `npx nuxt-backend billing sync`, or make the catalog\'s currency the organization\'s default in the provider\'s dashboard.',
   },
-  'billing-plan-benefits': {
+  'billing-plan-features': {
     checks: 'Every plan product that exists carries the plan\'s features. Credits are no benefit: the credit ledger grants them. A product not made yet is left to the sync.',
     why: 'The sync finds a product by its key and keeps what it was made with: a feature added to the catalog since, or one another app\'s catalog on the same organization left off, reaches none of its subscribers until it is attached.',
     fix: 'Run `npx nuxt-backend billing sync`: it attaches a missing feature to the plan\'s product, and the provider grants it to its current subscribers too.',
@@ -261,7 +266,7 @@ export const FINDING_DOCS = {
     why: 'The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount it made, since an order references its price: a price changed since, in the catalog or in the provider\'s dashboard, means customers pay what the provider has, while the pricing page shows the catalog\'s.',
     fix: 'Put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog\'s price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). `npx nuxt-backend billing sync --dry-run` lists the same drift.',
   },
-  'billing-credit-benefits': {
+  'billing-credit-features': {
     checks: 'On Polar, no product the package made still carries a `meter_credit` benefit the package attached (`managedBy` in its metadata) before the credit ledger granted credits. A benefit of your own is never counted.',
     why: 'The credit ledger grants a plan\'s and a pack\'s credits, and the app spends the ledger\'s balance. A package credit benefit left on a product has the provider grant the same credits a second time on its meter, a balance nothing in the app reads.',
     fix: 'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from its products, each listed (`--dry-run` lists them first and changes nothing), and never a benefit of your own.',
@@ -276,10 +281,10 @@ export const FINDING_DOCS = {
     why: 'A purchaser buys a plan\'s gift as its gift product for the length; the pass it buys is the backend\'s own record, so no other product is needed. A missing one refuses that gift, a public one shows the plan where nobody should buy it, and one with benefits grants its purchaser what was meant for someone else.',
     fix: 'Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private, and detach a benefit, in the provider\'s dashboard.',
   },
-  'billing-feature-benefits': {
-    checks: 'Every catalog feature is the provider\'s native feature-flag benefit.',
-    why: '`useFeatures().has(key)` matches the feature benefit\'s metadata; another benefit type never matches.',
-    fix: 'Run `npx nuxt-backend billing sync` to create the feature benefits.',
+  'billing-feature-flags': {
+    checks: 'Every catalog feature is the provider\'s native feature flag.',
+    why: 'The customer portal lists one of another type as a note, not as a feature. `useFeatures().has(key)` works either way: it reads the catalog.',
+    fix: 'Delete it in the provider\'s dashboard, then run `npx nuxt-backend billing sync`, which makes it a feature flag.',
   },
   'billing-promotion-limits': {
     checks: 'Every catalog discount with a `code` (a public promotion) has a `perCustomer` limit, a `maxRedemptions` cap and an `endsAt`. No finding when the catalog has no discounts.',

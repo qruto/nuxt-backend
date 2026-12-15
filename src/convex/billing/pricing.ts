@@ -1,30 +1,15 @@
 import { v } from 'convex/values'
 import { vPricing } from './validators.js'
-import { type CatalogInterval, featureKeyOf, grantedQuotas, type MeterUnit, planQuotasKey, quotaLimit } from './catalog.js'
+import { type CatalogInterval, grantedQuotas, type MeterUnit, quotaLimit } from './catalog.js'
+import { benefitsOf, type ProductView } from './adapter.js'
 import type { BillingContext } from './context.js'
 import { type CatalogDiscounts, type KeyedDiscount, offerOf, promotionOf } from './discounts.js'
 import type { RunQueryCtx } from './types/base.js'
 import type { CatalogPassIds, PricedCredits, PricedGiftLength, PricedPack, PricedPlan, PricedPlanPrice, PricedTrial, Pricing } from './types/records.js'
 
 // The catalog as a pricing page shows it: one public query over the products
-// table `billing sync` loads, so `/pricing` renders on the server for anyone,
-// signed in or not. Every figure is the live product's — its price, its
-// trial and the units of its credit benefit — never the catalog file's.
-
-/** A product row as the billing component keeps it, with the fields pricing reads. */
-interface ProductRow {
-  id: string
-  name: string
-  description?: string | null
-  isRecurring: boolean
-  isArchived: boolean
-  recurringInterval?: string | null
-  trialInterval?: string | null
-  trialIntervalCount?: number | null
-  metadata?: Record<string, unknown>
-  prices: Array<{ amountType?: string, isArchived: boolean, priceAmount?: number, priceCurrency?: string }>
-  benefits?: Array<{ id?: string, type: string, description: string, metadata?: Record<string, unknown>, properties?: unknown }>
-}
+// the catalog in code sells on this deployment, so `/pricing` renders on the
+// server for anyone, signed in or not.
 
 /** What the pricing reads beside the rows. */
 export interface PricingSources {
@@ -38,13 +23,6 @@ export interface PricingSources {
   meterNames: Map<string, string>
   /** The catalog's meter name → the unit it names for the meter. */
   meterUnits?: ReadonlyMap<string, MeterUnit>
-  /**
-   * Benefit id → its live metadata, where the entitlement cache holds a
-   * snapshot (the `benefit.updated` webhook patches it): what a feature
-   * gate matches, so it wins over the row's own copy, which changes only
-   * when the products are synced again.
-   */
-  benefitMetadata?: ReadonlyMap<string, Readonly<Record<string, unknown>>>
   /** The free plan's key, when the catalog has one. */
   free?: string
   /** Plan key → its gift as a pass: the purchase product per length in months. */
@@ -63,91 +41,36 @@ export interface PricingSources {
 }
 
 /**
- * A synced price's currency, lower-case: the provider's default when a row
- * names none. What `getPricing` shows a price in and what a checkout's
- * currency is checked against, read the same way.
+ * The product's price in the first of `currencies` it is priced in, else
+ * its first: one per currency. `undefined` without one, or with two in one
+ * currency (a catalog that names it twice): no one figure to show.
  */
-export function currencyOf(price: { priceCurrency?: string | null }): string {
-  return (price.priceCurrency ?? 'usd').toLowerCase()
+function priceOf({ prices }: ProductView, currencies: readonly string[] = []): { amount: number, currency: string } | undefined {
+  if (prices.length === 0 || new Set(prices.map(price => price.currency)).size !== prices.length) return undefined
+  const { amount, currency } = currencies.map(code => prices.find(price => price.currency === code)).find(Boolean) ?? prices[0]!
+  return { amount, currency }
 }
 
-/** A product's live prices with a figure to show: fixed and free ones. */
-function shownPrices(row: ProductRow): ProductRow['prices'] {
-  return row.prices.filter(price => !price.isArchived && (price.amountType === 'fixed' || price.amountType === 'free'))
-}
-
-/**
- * The product's live fixed price (or a free one) in the first of
- * `currencies` it is priced in, else its first: one per currency, the
- * provider's native presentment prices. `undefined` without one, or with
- * two in one currency: a custom price shape has no figure to show.
- */
-function priceOf(row: ProductRow, currencies: readonly string[] = []): { amount: number, currency: string } | undefined {
-  const live = shownPrices(row)
-  if (live.length === 0 || new Set(live.map(currencyOf)).size !== live.length) return undefined
-  const price = currencies.map(code => live.find(entry => currencyOf(entry) === code)).find(Boolean) ?? live[0]!
-  const amount = price.amountType === 'free' ? 0 : price.priceAmount
-  return typeof amount === 'number' ? { amount, currency: currencyOf(price) } : undefined
-}
-
-/** The credits of the product's one meter-credit benefit; none with zero or several. */
-function creditsOf(row: ProductRow, { meterNames, meterUnits }: Pick<PricingSources, 'meterNames' | 'meterUnits'>): PricedCredits | undefined {
-  const grants = (row.benefits ?? []).filter(benefit => benefit.type === 'meter_credit')
-  if (grants.length !== 1) return undefined
-  const { units, rollover, meterId } = (grants[0]!.properties ?? {}) as { units?: unknown, rollover?: unknown, meterId?: unknown }
-  if (typeof units !== 'number') return undefined
-  const meter = typeof meterId === 'string' ? meterNames.get(meterId) : undefined
+/** The credits the product grants, its meter by the catalog's name. */
+function creditsOf({ credits }: ProductView, { meterNames, meterUnits }: Pick<PricingSources, 'meterNames' | 'meterUnits'>): PricedCredits | undefined {
+  if (!credits) return undefined
+  const meter = meterNames.get(credits.meter)
   const unit = meter === undefined ? undefined : meterUnits?.get(meter)
-  return { ...(meter === undefined ? {} : { meter }), ...(unit ? { unit } : {}), units, rollover: rollover === true }
+  return { ...(meter === undefined ? {} : { meter }), ...(unit ? { unit } : {}), units: credits.units, rollover: credits.rollover }
 }
 
-function trialOf(row: ProductRow): PricedTrial | undefined {
-  const count = row.trialIntervalCount ?? 1
-  return row.trialInterval && count > 0 ? { interval: row.trialInterval, count } : undefined
-}
-
-/** A product's benefits, each with its metadata as the gate reads it: live where the cache has it, else the row's. */
-function liveBenefits(row: ProductRow, live: PricingSources['benefitMetadata']): Array<{ benefit: NonNullable<ProductRow['benefits']>[number], metadata: Readonly<Record<string, unknown>> | undefined }> {
-  return (row.benefits ?? []).map(benefit => ({ benefit, metadata: live?.get(benefit.id ?? '') ?? benefit.metadata }))
-}
-
-/**
- * The names of what a plan unlocks: its feature and custom benefits, but
- * one that carries quotas, which {@link PricedPlan.quotas} lists instead,
- * and the plan's own quotas benefit once its quotas are dropped.
- */
-function featuresOf(row: ProductRow, plan: string, live: PricingSources['benefitMetadata']): string[] {
-  return liveBenefits(row, live)
-    .filter(({ benefit, metadata }) => (benefit.type === 'feature_flag' || benefit.type === 'custom')
-      && grantedQuotas([{ metadata }]).size === 0 && metadata?.key !== planQuotasKey(plan))
-    .map(({ benefit }) => benefit.description)
-}
-
-/**
- * The name a feature gate knows each of the product's benefits by, credits
- * and every other kind included: by its live metadata where the cache has
- * it, as `requireFeature` reads it, else the row's.
- */
-function featureKeysOf(row: ProductRow, live: PricingSources['benefitMetadata']): string[] {
-  return liveBenefits(row, live).flatMap(({ benefit, metadata }) => {
-    const key = featureKeyOf({ benefitId: benefit.id ?? '', metadata })
-    return key === '' ? [] : [key]
-  })
-}
-
-/** A row that is no catalog plan or pack: a gift product, or one of 0.6's pass products. */
-function isTwin(row: ProductRow, hidden: Set<string>): boolean {
-  return hidden.has(row.id) || row.metadata?.giftOf !== undefined || row.metadata?.passOf !== undefined
+function trialOf({ trial }: ProductView): PricedTrial | undefined {
+  return trial && trial.count > 0 ? trial : undefined
 }
 
 /** The promotion's offer on a product that sells, at its price: none where it does not apply. */
-function promotionOn(row: ProductRow, price: { amount: number, currency: string }, promotion: KeyedDiscount | undefined, archived: boolean) {
+function promotionOn(row: ProductView, price: { amount: number, currency: string }, promotion: KeyedDiscount | undefined, archived: boolean) {
   const offer = promotion && !archived && promotion.productIds.includes(row.id) ? offerOf(promotion, price.amount, price.currency) : undefined
   return offer ? { promotion: offer } : {}
 }
 
 /** One price of a plan, from its product at `interval`; marked `archived` when that product sells to nobody new. */
-function planPrice(row: ProductRow, interval: CatalogInterval, { meterNames, meterUnits, currencies, promotion }: Pick<PricingSources, 'meterNames' | 'meterUnits' | 'currencies' | 'promotion'>, archived: boolean): PricedPlanPrice | undefined {
+function planPrice(row: ProductView, interval: CatalogInterval, { meterNames, meterUnits, currencies, promotion }: Pick<PricingSources, 'meterNames' | 'meterUnits' | 'currencies' | 'promotion'>, archived: boolean): PricedPlanPrice | undefined {
   const price = priceOf(row, currencies)
   if (!price) return undefined
   const credits = creditsOf(row, { meterNames, meterUnits })
@@ -198,11 +121,11 @@ function comparePacks(packs: PricedPack[]): void {
 }
 
 /** A pack on sale, from its product row: none for an archived one or one without a price to show. */
-function packOf(productKey: string, row: ProductRow, { meterNames, meterUnits, currencies, promotion }: Pick<PricingSources, 'meterNames' | 'meterUnits' | 'currencies' | 'promotion'>): PricedPack | undefined {
+function packOf(productKey: string, row: ProductView, { meterNames, meterUnits, currencies, promotion }: Pick<PricingSources, 'meterNames' | 'meterUnits' | 'currencies' | 'promotion'>): PricedPack | undefined {
   const price = priceOf(row, currencies)
-  if (row.isArchived || !price) return undefined
+  if (row.archived || !price) return undefined
   const credits = creditsOf(row, { meterNames, meterUnits })
-  return { key: productKey, productId: row.id, name: row.name, description: row.description ?? null, ...price, ...(credits ? { credits } : {}), isBestValue: false, ...promotionOn(row, price, promotion, false) }
+  return { key: productKey, productId: row.id, name: row.name, description: row.description, ...price, ...(credits ? { credits } : {}), isBestValue: false, ...promotionOn(row, price, promotion, false) }
 }
 
 /**
@@ -211,8 +134,8 @@ function packOf(productKey: string, row: ProductRow, { meterNames, meterUnits, c
  */
 type PlanDraft = Omit<PricedPlan, 'quotas'> & { live: boolean, rank: number, liveKeys: string[], allGrants: QuotaGrant[], liveGrants: QuotaGrant[] }
 
-/** A benefit as a plan's quotas are read from it: its metadata, live where the cache has it. */
-type QuotaGrant = { metadata: Readonly<Record<string, unknown>> | undefined }
+/** A benefit as a plan's quotas are read from it. */
+type QuotaGrant = Pick<ReturnType<typeof benefitsOf>[number], 'metadata'>
 
 /**
  * Add one interval product to its plan: the plan key is the product key
@@ -222,22 +145,22 @@ type QuotaGrant = { metadata: Readonly<Record<string, unknown>> | undefined }
  * (in the dashboard, or as a retired plan's) stays listed, marked, for the
  * people on it; a plan none of whose prices sells is retired.
  */
-function addPlanProduct(plans: Map<string, PlanDraft>, productKey: string, row: ProductRow, { retired, meterNames, meterUnits, benefitMetadata, currencies, free, promotion }: Pick<PricingSources, 'retired' | 'meterNames' | 'meterUnits' | 'benefitMetadata' | 'currencies' | 'free' | 'promotion'>): void {
-  const interval = row.recurringInterval
-  if (interval !== 'month' && interval !== 'year') return
-  const archived = row.isArchived || retired.has(row.id)
+function addPlanProduct(plans: Map<string, PlanDraft>, productKey: string, row: ProductView, { retired, meterNames, meterUnits, currencies, free, promotion }: Pick<PricingSources, 'retired' | 'meterNames' | 'meterUnits' | 'currencies' | 'free' | 'promotion'>): void {
+  const { interval } = row
+  if (!interval) return
+  const archived = row.archived || retired.has(row.id)
   const price = planPrice(row, interval, { meterNames, meterUnits, currencies, promotion }, archived)
   if (!price) return
   const key = productKey.endsWith(`:${interval}`) ? productKey.slice(0, -interval.length - 1) : productKey
   const rank = (archived ? 2 : 0) + (interval === 'year' ? 1 : 0)
-  const plan: PlanDraft = plans.get(key) ?? { key, name: row.name, description: row.description ?? null, retired: true, prices: {}, features: featuresOf(row, key, benefitMetadata), featureKeys: [], live: false, rank, liveKeys: [], allGrants: [], liveGrants: [] }
-  if (rank < plan.rank) Object.assign(plan, { name: row.name, description: row.description ?? null, features: featuresOf(row, key, benefitMetadata), rank })
+  const plan: PlanDraft = plans.get(key) ?? { key, name: row.name, description: row.description, retired: true, prices: {}, features: row.features.map(feature => feature.name), featureKeys: [], live: false, rank, liveKeys: [], allGrants: [], liveGrants: [] }
+  if (rank < plan.rank) Object.assign(plan, { name: row.name, description: row.description, features: row.features.map(feature => feature.name), rank })
   // What its prices grant, any of them: what a price that still sells
   // grants, once one does, since buying an archived one is not possible.
-  const keys = featureKeysOf(row, benefitMetadata)
+  const grants = benefitsOf(row)
+  const keys = grants.map(benefit => benefit.metadata.key)
   plan.featureKeys = [...new Set([...plan.featureKeys, ...keys])]
   if (!archived) plan.liveKeys = [...new Set([...plan.liveKeys, ...keys])]
-  const grants = liveBenefits(row, benefitMetadata).map(({ metadata }) => ({ metadata }))
   plan.allGrants.push(...grants)
   if (!archived) plan.liveGrants.push(...grants)
   plan.prices[interval] = price
@@ -271,8 +194,8 @@ function withWelcome(plan: PricedPlan, { free, welcome, meterUnits }: Pick<Prici
 }
 
 /** One gift length from its purchase product: its live price, per month, and what it saves against as many months; none without a price to show. */
-function giftLength(months: number, row: ProductRow | undefined, monthly: PricedPlanPrice | undefined, currencies: PricingSources['currencies']): PricedGiftLength | undefined {
-  const price = row && !row.isArchived && Number.isInteger(months) && months > 0 ? priceOf(row, currencies) : undefined
+function giftLength(months: number, row: ProductView | undefined, monthly: PricedPlanPrice | undefined, currencies: PricingSources['currencies']): PricedGiftLength | undefined {
+  const price = row && !row.archived && Number.isInteger(months) && months > 0 ? priceOf(row, currencies) : undefined
   if (!price) return undefined
   const full = monthly && !monthly.archived && monthly.currency === price.currency ? monthly.amount * months : 0
   const savings = full > 0 ? Math.floor(((full - price.amount) / full) * 100) : 0
@@ -284,7 +207,7 @@ function giftLength(months: number, row: ProductRow | undefined, monthly: Priced
  * live price: a length whose product is archived, not loaded or has no
  * price to show is left out, and so is the gift of a retired plan.
  */
-function withGift(plan: PricedPlan, byId: Map<string, ProductRow>, { passes, currencies }: Pick<PricingSources, 'passes' | 'currencies'>): PricedPlan {
+function withGift(plan: PricedPlan, byId: Map<string, ProductView>, { passes, currencies }: Pick<PricingSources, 'passes' | 'currencies'>): PricedPlan {
   const pass = passes?.[plan.key]
   if (!pass || plan.retired) return plan
   const lengths = Object.entries(pass.months)
@@ -302,7 +225,7 @@ function withGift(plan: PricedPlan, byId: Map<string, ProductRow>, { passes, cur
  *
  * @internal
  */
-export function buildPricing(rows: ProductRow[], given: PricingSources): Pricing {
+export function buildPricing(rows: ProductView[], given: PricingSources): Pricing {
   const byId = new Map(rows.map(row => [row.id, row]))
   // One table, one currency: a currency every product on sale is priced in
   // wins over one only some are, so a plan priced in no currency asked for
@@ -315,8 +238,8 @@ export function buildPricing(rows: ProductRow[], given: PricingSources): Pricing
   const packs: PricedPack[] = []
   for (const [productKey, productId] of Object.entries(sources.products ?? {})) {
     const row = byId.get(productId)
-    if (!row || isTwin(row, sources.hidden)) continue
-    if (row.isRecurring) {
+    if (!row || sources.hidden.has(row.id)) continue
+    if (row.interval) {
       addPlanProduct(plans, productKey, row, sources)
       continue
     }
@@ -342,13 +265,13 @@ export function buildPricing(rows: ProductRow[], given: PricingSources): Pricing
  * offers, so each choice prices the whole table. Empty when no one
  * currency prices them all.
  */
-function sharedCurrencies(rows: ProductRow[], sources: PricingSources): string[] {
+function sharedCurrencies(rows: ProductView[], sources: PricingSources): string[] {
   const onSale = new Set(Object.values(sources.products ?? {}))
   const sets = rows
-    .filter(row => onSale.has(row.id) && !row.isArchived && !sources.retired.has(row.id) && !isTwin(row, sources.hidden))
-    .map(row => shownPrices(row).filter(price => price.amountType !== 'free' && price.priceAmount !== 0))
+    .filter(row => onSale.has(row.id) && !row.archived && !sources.retired.has(row.id) && !sources.hidden.has(row.id))
+    .map(row => row.prices.filter(price => price.amount !== 0))
     .filter(prices => prices.length > 0)
-    .map(prices => new Set(prices.map(currencyOf)))
+    .map(prices => new Set(prices.map(price => price.currency)))
   if (sets.length === 0) return []
   const common = [...sets[0]!].filter(code => sets.every(codes => codes.has(code)))
   const own = sources.catalogCurrency?.toLowerCase()
@@ -360,39 +283,33 @@ function sharedCurrencies(rows: ProductRow[], sources: PricingSources): string[]
  * own first: what a currency switch offers, in the same order whichever
  * one is shown. Twins and archived products count for nothing.
  */
-function catalogCurrencies(rows: ProductRow[], sources: PricingSources): string[] {
+function catalogCurrencies(rows: ProductView[], sources: PricingSources): string[] {
   const catalog = new Set(Object.values(sources.products ?? {}))
   const codes = rows
-    .filter(row => catalog.has(row.id) && !row.isArchived && !isTwin(row, sources.hidden))
-    .flatMap(row => shownPrices(row).map(currencyOf))
+    .filter(row => catalog.has(row.id) && !row.archived && !sources.hidden.has(row.id))
+    .flatMap(row => row.prices.map(price => price.currency))
   const own = sources.catalogCurrency?.toLowerCase()
   return [...new Set([...(own && codes.includes(own) ? [own] : []), ...codes])]
 }
 
 /** The `getPricing` query of one `setupBilling` call, and the read behind it. */
-export function createPricing({ reads, cache, products, retiredProductIds, catalogIds, creditMeters, meterNameById, launch, capabilities, fn }: BillingContext, { promotionNamed }: Pick<CatalogDiscounts, 'promotionNamed'>) {
+export function createPricing({ reads, products, retiredProductIds, catalogIds, creditMeters, meterNameById, launch, capabilities, fn }: BillingContext, { promotionNamed }: Pick<CatalogDiscounts, 'promotionNamed'>) {
   /**
-   * The pricing as the products table holds it now: what `getPricing`
-   * answers, and where a refusal finds the plans to offer. Each catalog
-   * product's benefits are named by their live metadata, as the gate reads
-   * it, so a key re-set in the dashboard is offered as soon as it counts.
+   * The pricing of the catalog as this deployment sells it: what
+   * `getPricing` answers, and where a refusal finds the plans to offer.
    * Prices are in `currency` where the catalog prices it, else in its own.
    * `discount` names a public promotion, by its key or its code, whose
    * offer each price it applies to carries.
    */
   const readPricing = async (ctx: RunQueryCtx, currency?: string, discount?: string): Promise<Pricing> => {
     const promotion = discount ? promotionNamed(discount) : undefined
-    const rows = await reads.products(ctx, { includeArchived: true }) as ProductRow[]
-    const catalog = new Set(Object.values(products ?? {}))
-    const benefitIds = [...new Set(rows.filter(row => catalog.has(row.id)).flatMap(row => (row.benefits ?? []).flatMap(benefit => benefit.id ? [benefit.id] : [])))]
-    const snapshots = benefitIds.length > 0 ? await ctx.runQuery(cache.getBenefitMetadata, { benefitIds }) : []
+    const rows = await reads.products(ctx, { includeArchived: true })
     const pricing = buildPricing(rows, {
       products,
       retired: retiredProductIds,
       hidden: new Set(Object.values(catalogIds?.passes ?? {}).flatMap(pass => Object.values(pass.months))),
       meterNames: meterNameById,
       meterUnits: new Map(Object.entries(creditMeters).flatMap(([key, meter]) => meter.unit ? [[key, meter.unit]] : [])),
-      benefitMetadata: new Map(snapshots.map(snapshot => [snapshot.benefitId, snapshot.metadata])),
       ...(catalogIds?.free ? { free: catalogIds.free } : {}),
       ...(catalogIds?.welcome ? { welcome: catalogIds.welcome } : {}),
       ...(catalogIds?.passes ? { passes: catalogIds.passes } : {}),

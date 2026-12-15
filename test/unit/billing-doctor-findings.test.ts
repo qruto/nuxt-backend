@@ -1,14 +1,18 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { runConvex } from '#hub/convex-cli'
+import { failedEffectFindings } from '../../src/diagnostics/checks/billing'
 import { collectBillingFindings, productionCatalogFindings, type BillingOrganizationState } from '../../src/cli/billing/doctor'
 import type { BillingCatalog } from '#hub/catalog'
 
-// Two of `doctor`'s billing findings, from what a person reads in them:
-// the plan gift products the provider holds, and whether production has an
-// id for everything the catalog sells. The id map is a real file in a
+// Three of `doctor`'s billing findings, from what a person reads in them:
+// the plan gift products the provider holds, whether production has an
+// id for everything the catalog sells, and the effects that ran out of tries. The id map is a real file in a
 // throwaway project.
+
+vi.mock('#hub/convex-cli', async original => ({ ...await original<typeof import('#hub/convex-cli')>(), runConvex: vi.fn() }))
 
 let root: string
 beforeEach(() => {
@@ -29,7 +33,7 @@ function organization(productByKey: BillingOrganizationState['productByKey']): B
     preventTrialAbuse: true,
     customerEmailsOff: [],
     portal: { updatePlan: true, pause: false },
-    benefitTypeByKey: {},
+    featureKindByKey: {},
     productByKey,
   }
 }
@@ -111,5 +115,55 @@ describe('doctor\'s production catalog check', () => {
     expect(await productionCatalogFindings(root, 'production')).toEqual([])
     rmSync(join(root, 'backend/billing.catalog.ts'))
     expect(await productionCatalogFindings(root, 'production')).toEqual([])
+  })
+})
+
+describe('doctor\'s failed billing effects', () => {
+  const effect = (kind: string, errorCode?: string) => ({ effectId: 'order:ord_secret', kind, entityId: 'user_secret', orderId: 'ord_secret', data: { email: 'ada@resend.dev' }, status: 'failed', ...(errorCode ? { errorCode } : {}) })
+  const answers: string[] = []
+  /** A deployment whose outbox holds these failed effects: the doctor's own query runs over them. */
+  function outbox(rows: Array<ReturnType<typeof effect>>) {
+    answers.length = 0
+    const read = { withIndex: (_name: string, range: (q: unknown) => unknown) => {
+      const eq = vi.fn()
+      range({ eq })
+      expect(eq).toHaveBeenCalledWith('status', 'failed')
+      return { take: async (count: number) => rows.slice(0, count) }
+    } }
+    vi.mocked(runConvex).mockImplementation((async (_root: string, args: string[]) => {
+      const query = args[args.indexOf('--inline-query') + 1]!
+      const run = new Function('ctx', `return (async () => { ${query} })()`) as (ctx: unknown) => Promise<unknown>
+      answers.push(JSON.stringify(await run({ db: { query: (table: string) => table === 'billingEffects' ? read : undefined } })))
+      return { stdout: answers.at(-1)!, stderr: '' }
+    }) as never)
+  }
+
+  it('lists each kind with its error code and how many on dev, and names nobody', async () => {
+    outbox([effect('order.paid', 'unavailable/provider_refused'), effect('gift.paid'), effect('order.paid', 'unavailable/provider_refused')])
+    const [found] = await failedEffectFindings(root, { prod: false })
+    expect(found).toMatchObject({ id: 'billing-effects', status: 'warn', message: expect.stringContaining('3 billing effects ran out of tries: 2 order.paid (unavailable/provider_refused), 1 gift.paid (unexpected).') })
+    expect(found!.fixHint).toMatch(/^Fix the cause first: .*npx convex logs\).*Then run npx nuxt-backend doctor --fix, /)
+    expect(found!.fixHint).not.toContain('delete')
+    expect(JSON.stringify([found, answers])).not.toMatch(/secret|resend\.dev/)
+  })
+
+  it('counts them alone on production: no kind or code leaves the deployment', async () => {
+    outbox([effect('order.paid', 'unavailable/provider_refused')])
+    const [found] = await failedEffectFindings(root, { prod: true })
+    expect(answers).toEqual(['{"count":1}'])
+    expect(found!.message).toMatch(/^1 billing effect ran out of tries\. /)
+    expect(found!.fixHint).toMatch(/npx convex logs --prod\).*npx nuxt-backend doctor --fix --prod, /)
+    expect(vi.mocked(runConvex).mock.lastCall![1]).toContain('--prod')
+  })
+
+  it('says "or more" past what it reads, passes with none, and says nothing when the deployment cannot be read', async () => {
+    outbox(Array.from({ length: 1200 }, () => effect('order.paid')))
+    expect((await failedEffectFindings(root, { prod: true }))[0]!.message).toMatch(/^1,000 or more billing effects/)
+    outbox([])
+    expect((await failedEffectFindings(root, { prod: false }))[0]).toMatchObject({ id: 'billing-effects', status: 'pass' })
+    vi.mocked(runConvex).mockResolvedValue({ stdout: '{}', stderr: '' } as never)
+    expect(await failedEffectFindings(root, { prod: false })).toEqual([])
+    vi.mocked(runConvex).mockRejectedValue(new Error('offline'))
+    expect(await failedEffectFindings(root, { prod: false })).toEqual([])
   })
 })
