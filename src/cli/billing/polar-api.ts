@@ -201,7 +201,7 @@ export interface Organization {
   customerPortalSettings: { subscription: { updatePlan: boolean, pause?: boolean } } & Record<string, unknown>
 }
 
-export interface WebhookEndpoint {
+export interface PolarWebhookEndpoint {
   id: string
   url: string
   enabled?: boolean
@@ -330,10 +330,6 @@ export const productsUpdate = (client: PolarClient, { id: productId, productUpda
 export const productsUpdateBenefits = (client: PolarClient, { id: productId, productBenefitsUpdate }: { id: string, productBenefitsUpdate: { benefits: string[] } }) =>
   polarRequest<Product>(client, 'product benefits update', { method: 'POST', path: `products/${id(productId)}/benefits`, body: productBenefitsUpdate })
 
-export const webhooksListWebhookEndpoints = lister<WebhookEndpoint>('webhook endpoint list', 'webhooks/endpoints')
-export const webhooksCreateWebhookEndpoint = (client: PolarClient, body: { url: string, format: 'raw', events: string[] }) =>
-  polarRequest<WebhookEndpoint>(client, 'webhook endpoint create', { method: 'POST', path: 'webhooks/endpoints', body })
+export const webhooksListWebhookEndpoints = lister<PolarWebhookEndpoint>('webhook endpoint list', 'webhooks/endpoints')
 export const webhooksUpdateWebhookEndpoint = (client: PolarClient, { id: endpointId, webhookEndpointUpdate }: { id: string, webhookEndpointUpdate: Record<string, unknown> }) =>
-  polarRequest<WebhookEndpoint>(client, 'webhook endpoint update', { method: 'PATCH', path: `webhooks/endpoints/${id(endpointId)}`, body: webhookEndpointUpdate })
-export const webhooksResetWebhookEndpointSecret = (client: PolarClient, { id: endpointId }: { id: string }) =>
-  polarRequest<WebhookEndpoint>(client, 'webhook secret reset', { method: 'PATCH', path: `webhooks/endpoints/${id(endpointId)}/secret` })
+  polarRequest<PolarWebhookEndpoint>(client, 'webhook endpoint update', { method: 'PATCH', path: `webhooks/endpoints/${id(endpointId)}`, body: webhookEndpointUpdate })

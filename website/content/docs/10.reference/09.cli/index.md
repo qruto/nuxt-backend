@@ -228,7 +228,7 @@ Sync the backend's env from `.env` and `.env.local` onto the deployment. On a de
 
 ## `env rotate`
 
-Rotate a secret, `<name>`, with no sign-out and no refused webhook: the new value goes in beside the old, both are accepted for a window, then the old one is retired. A webhook secret is rotated at the provider too; where a provider takes one only in its dashboard, the command exits `3`. `--retire` (`AUTH_SECRET` only) retires the old value now.
+Rotate a secret, `<name>`, with no sign-out and no refused webhook: the new value goes in beside the old, both are accepted for a window, then the old one is retired. A webhook secret is rotated at the provider too, through the adapter's `rotateSecret` for `BILLING_WEBHOOK_SECRET`. Where a provider makes one only in its dashboard (Stripe, Dodo, Creem), the command changes nothing, reports a `manual` step and exits `3`. `--retire` (`AUTH_SECRET` only) retires the old value now.
 
 ## `billing sync`
 
@@ -247,7 +247,14 @@ Push `billing.catalog.ts` to the provider, archive what the catalog dropped, and
 
 ## `billing check`
 
-Compare the provider's catalog and webhook with `billing.catalog.ts` and `billing.generated.ts`: a missing or changed product, an id the provider does not have, a webhook that misses an event, a capability the provider lacks. It reads only, and exits `1` when anything differs.
+Compare the provider's catalog and webhook with `billing.catalog.ts` and `billing.generated.ts`: a missing or changed product, an id the provider does not have, a webhook that misses an event, a capability the provider lacks. It runs doctor's billing checks and `billing sync --dry-run` on whichever provider `BILLING_PROVIDER` names, reads only, and exits `1` when anything differs.
+
+| Flag | Effect |
+|---|---|
+| `--prod` | Check production's provider environment, deployment and webhook endpoint |
+| `--json` | The envelope: `data` holds `environment`, `findings`, `differences` and `webhook` |
+
+A failing finding is an error under its own id, any difference one `billing-differs` whose `fix` is the `billing sync` to run, and a plan that could not be made one `billing-unplanned`. The developer MCP server's `billing_check` tool answers the same envelope.
 
 ## `billing reset`
 

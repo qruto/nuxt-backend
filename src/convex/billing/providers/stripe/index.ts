@@ -1,6 +1,6 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { everyPage, type Listing, listedItems } from '../listing.js'
-import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, str, stripeForm } from '../http.js'
+import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs, stripeForm } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, CheckoutInput, ProviderPage } from '../provider.js'
 import type { Invoice, Order, Refund, ProviderSubscription } from '../records.js'
@@ -82,6 +82,10 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
   const get = (operation: string, path: string, query?: Raw) => call<Raw | undefined>(operation, { method: 'GET', path, query: query && queryOf(query) })
   const post = (operation: string, path: string, body: Raw, idempotencyKey?: string) =>
     call<Raw | undefined>(operation, { method: 'POST', path, body: stripeForm(body), ...(idempotencyKey ? { headers: { 'idempotency-key': idempotencyKey } } : {}) })
+  const endpointAt = async (url: string): Promise<Raw | undefined> => {
+    const endpoints = await everyStripePage(call, { operation: 'webhook endpoint list', path: 'webhook_endpoints', read: stripeObject })
+    return endpoints.find(endpoint => sameUrl(endpoint.url, url))
+  }
 
   /**
    * The Stripe product a catalog product's price goes on, by its key: the
@@ -354,9 +358,13 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
       },
     },
     webhooks: {
+      find: async (url) => {
+        const endpoint = await endpointAt(url)
+        // Stripe reveals the secret once, when the endpoint is made.
+        return endpoint ? { id: readAs('webhook endpoint list', str(endpoint.id)), enabled: endpoint.status !== 'disabled', events: strs(endpoint.enabled_events), secret: null } : null
+      },
       ensure: async (url, events) => {
-        const endpoints = await everyStripePage(call, { operation: 'webhook endpoint list', path: 'webhook_endpoints', read: stripeObject })
-        const existing = str(endpoints.find(endpoint => endpoint.url === url)?.id)
+        const existing = str((await endpointAt(url))?.id)
         // Stripe reveals the signing secret once, when the endpoint is made; an endpoint keeps the API version it was made with.
         const endpoint = existing
           ? await post('webhook endpoint update', `webhook_endpoints/${id(existing)}`, { enabled_events: [...events], disabled: false })

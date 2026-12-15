@@ -1209,6 +1209,16 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(world.endpoints[0]!.events).toEqual([])
       })
 
+      it('webhooks.find reads the endpoint at the URL, a trailing slash aside, and writes nothing', async () => {
+        if (!adapter.webhooks) return expect(name).toBe('creem')
+        const url = 'https://app.example/billing/events'
+        world.endpoints = [{ id: 'endpoint_other', url: 'https://other.example/events', events: [] }, { id: 'endpoint_9', url: `${url}/`, events: fixtures.subscribed.slice(0, 1) }]
+        expect(await adapter.webhooks.find(url)).toMatchObject({ id: 'endpoint_9', enabled: true, events: fixtures.subscribed.slice(0, 1) })
+        expect(await adapter.webhooks.find('https://missing.example/billing/events')).toBeNull()
+        expect(sent.length).toBeGreaterThan(0)
+        expect(sent.filter(request => request.method !== 'GET')).toEqual([])
+      })
+
       it('rotateSecret answers the endpoint\'s new secret, where the provider\'s API makes one', async () => {
         const rotate = adapter.rotateSecret
         if (!rotate) return expect(name).not.toBe('polar')

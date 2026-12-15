@@ -6,8 +6,10 @@
  * `BILLING_PROVIDER` names. The developer MCP server's `billing_check` tool
  * answers it.
  */
+import { defineCommand } from 'citty'
 import { diagnose, reportedFinding, type Finding } from '../../diagnostics/engine'
-import { envelope, type Envelope, type EnvelopeError } from '../contract'
+import { cwdArg, envelope, projectRoot, withContract, type Envelope, type EnvelopeError } from '../contract'
+import { refuseNonProductionKey } from '../target'
 import { runBillingSync, type BillingSyncReport } from '../billing'
 import type { SyncLogEntry } from './provider'
 
@@ -63,3 +65,44 @@ export async function billingCheck(rootDir: string, { prod }: { prod: boolean })
     ],
   })
 }
+
+/**
+ * The lines `billing check` prints at a terminal: each billing finding,
+ * each difference, then what to run next, or that billing matches.
+ */
+export function formatBillingCheck({ ok, data, errors, next }: Envelope<BillingCheckData>): string[] {
+  const icon = { pass: '✓', warn: '⚠', fail: '✗' } as const
+  const unplanned = errors.find(error => error.code === 'billing-unplanned')
+  return [
+    `billing check → ${data.environment ?? 'no plan'}`,
+    ...data.findings.map(finding => `${icon[finding.status]} ${finding.title}: ${finding.message}`),
+    ...data.differences.map(entry => `  ${entry.action.padEnd(12)} ${entry.kind.padEnd(8)} ${entry.key}${entry.note ? ` — ${entry.note}` : ''}`),
+    ...unplanned ? [`✗ ${unplanned.message}`] : [],
+    '',
+    ok ? 'Billing matches the catalog.' : `Billing differs: ${errors.length} ${errors.length === 1 ? 'problem' : 'problems'}.`,
+    ...next.map(command => `  → ${command}`),
+  ]
+}
+
+export const billingCheckCommand = withContract('billing check', {
+  sideEffects: ['reads only'],
+  json: '`{ schema, ok, command, version, dryRun, deployment, data: { environment, findings, differences, webhook }, errors: [{ code, message, fix, docs }], next }`: `findings` are doctor\'s billing findings, `differences` the entries of `billing sync --dry-run` that would change the provider (`would-*`) or that it reports and leaves (`drift`), `webhook` the endpoint as the sync would leave it; a failing finding is an error under its own id, any difference one `billing-differs`, and a plan that could not be made one `billing-unplanned`',
+  exitCodes: {
+    0: 'the provider matches the catalog and no billing finding failed (warnings allowed)',
+    1: 'a billing finding failed, the provider differs from the catalog, or the plan could not be made (no token, no catalog, a provider error); or refused: `--prod` with a deploy key for another deployment',
+  },
+}, defineCommand({
+  meta: { name: 'check', description: 'Compare the provider BILLING_PROVIDER names with billing.catalog.ts and billing.generated.ts: doctor\'s billing findings, and each product, price and webhook endpoint billing sync would create, change or archive, or reports as drift. Reads only, on every provider' },
+  args: {
+    ...cwdArg,
+    prod: { type: 'boolean', description: 'Check production: its provider environment, deployment and webhook endpoint', default: false },
+    json: { type: 'boolean', description: 'Print one JSON document: the envelope, with the check as `data`', default: false },
+  },
+  async run({ args }) {
+    const rootDir = projectRoot(args)
+    if (refuseNonProductionKey(args.prod, rootDir)) return
+    const report = await billingCheck(rootDir, { prod: args.prod })
+    console.log(args.json ? JSON.stringify(report, null, 2) : formatBillingCheck(report).join('\n'))
+    if (!report.ok) process.exitCode = 1
+  },
+}))

@@ -3,7 +3,8 @@ import { collectBillingFindings, readBillingOrganizationState, syncBillingCatalo
 import { BILLING_WEBHOOK_PROVISION_EVENTS } from '#hub/catalog'
 import { POLAR_READ_EVENTS } from '../../src/convex/billing/providers/polar/read'
 import type { BillingCatalog } from '#hub/catalog'
-import { benefitsCreate, benefitsList, checkoutLinksList, customFieldsCreate, customFieldsList, metersCreate, metersList, organizationsListOrganizations, productsCreate, productsList, productsUpdate, productsUpdateBenefits, webhooksCreateWebhookEndpoint, webhooksListWebhookEndpoints } from '../../src/cli/billing/polar-api'
+import { benefitsCreate, benefitsList, checkoutLinksList, customFieldsCreate, customFieldsList, metersCreate, metersList, organizationsListOrganizations, productsCreate, productsList, productsUpdate, productsUpdateBenefits } from '../../src/cli/billing/polar-api'
+import type { BillingProvider, WebhookEndpoint } from '../../src/convex/billing/providers/provider'
 
 vi.mock('../../src/cli/billing/polar-api', async importOriginal => ({
   ...await importOriginal<typeof import('../../src/cli/billing/polar-api')>(),
@@ -19,8 +20,6 @@ vi.mock('../../src/cli/billing/polar-api', async importOriginal => ({
   productsList: vi.fn(),
   productsUpdate: vi.fn(),
   productsUpdateBenefits: vi.fn(),
-  webhooksCreateWebhookEndpoint: vi.fn(),
-  webhooksListWebhookEndpoints: vi.fn(),
 }))
 
 const emptyPage = { ok: true, value: { result: { items: [], pagination: { maxPage: 1 } } } }
@@ -40,6 +39,13 @@ const catalog: BillingCatalog = {
 const options = { rootDir: '/tmp/x', environment: 'sandbox' as const, accessToken: 'tok', dryRun: false, adopt: {} }
 const fakeClient = {} as never
 
+/** The Polar adapter's webhook side, holding `held` (none by default); `ensure` makes `wh_1`, whose secret Polar reports. */
+function polarWebhooks(held: WebhookEndpoint | null = null) {
+  const find = vi.fn(async () => held)
+  const ensure = vi.fn(async () => ({ id: held?.id ?? 'wh_1', secret: 'whsec_new' }))
+  return { find, ensure, provider: { webhooks: { find, ensure } } as unknown as BillingProvider }
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(organizationsListOrganizations).mockResolvedValue(page([{ defaultPresentmentCurrency: 'usd' }]) as never)
@@ -48,7 +54,6 @@ beforeEach(() => {
   vi.mocked(customFieldsList).mockResolvedValue(emptyPage as never)
   vi.mocked(productsList).mockResolvedValue(emptyPage as never)
   vi.mocked(checkoutLinksList).mockResolvedValue(emptyPage as never)
-  vi.mocked(webhooksListWebhookEndpoints).mockResolvedValue(emptyPage as never)
 })
 
 describe('syncBillingCatalog', () => {
@@ -347,12 +352,13 @@ describe('syncBillingCatalog', () => {
   })
 
   it('dry run plans without creating and skips id recording', async () => {
-    const result = await syncBillingCatalog(catalog, { ...options, dryRun: true, webhookUrl: 'https://x.convex.site/billing/events' }, fakeClient)
+    const webhooks = polarWebhooks()
+    const result = await syncBillingCatalog(catalog, { ...options, dryRun: true, webhookUrl: 'https://x.convex.site/billing/events' }, fakeClient, webhooks.provider)
 
     expect(metersCreate).not.toHaveBeenCalled()
     expect(benefitsCreate).not.toHaveBeenCalled()
     expect(productsCreate).not.toHaveBeenCalled()
-    expect(webhooksCreateWebhookEndpoint).not.toHaveBeenCalled()
+    expect(webhooks.ensure).not.toHaveBeenCalled()
     expect(result.log.filter(entry => entry.action === 'would-create').length).toBeGreaterThanOrEqual(5)
   })
 
@@ -375,34 +381,43 @@ describe('syncBillingCatalog', () => {
     vi.mocked(benefitsCreate).mockResolvedValue({ ok: true, value: { id: 'ben_x' } } as never)
     vi.mocked(productsCreate).mockResolvedValue({ ok: true, value: { id: 'prod_x' } } as never)
     vi.mocked(productsUpdateBenefits).mockResolvedValue({ ok: true, value: {} } as never)
-    vi.mocked(webhooksCreateWebhookEndpoint).mockResolvedValue({ ok: true, value: { id: 'wh_1', secret: 'whsec_new' } } as never)
     const url = 'https://x.convex.site/billing/events'
 
-    const first = await syncBillingCatalog(catalog, { ...options, webhookUrl: url }, fakeClient)
-    expect(webhooksCreateWebhookEndpoint).toHaveBeenCalledWith(fakeClient, expect.objectContaining({
-      url,
-      format: 'raw',
-      events: [...BILLING_WEBHOOK_PROVISION_EVENTS],
-    }))
+    const none = polarWebhooks()
+    const first = await syncBillingCatalog(catalog, { ...options, webhookUrl: url }, fakeClient, none.provider)
+    expect(none.ensure).toHaveBeenCalledWith(url, BILLING_WEBHOOK_PROVISION_EVENTS)
     expect(first.webhook).toEqual({ id: 'wh_1', secret: 'whsec_new', created: true })
 
     // Found by URL the next time — with the secret the provider reports on
-    // every read, so a secret the first run could not store is not lost.
-    vi.mocked(webhooksListWebhookEndpoints).mockResolvedValue(page([{ id: 'wh_1', url, secret: 'whsec_new', enabled: true }]) as never)
-    const second = await syncBillingCatalog(catalog, { ...options, webhookUrl: url }, fakeClient)
-    expect(second.webhook).toEqual({ id: 'wh_1', secret: 'whsec_new', created: false })
+    // every read, so a secret the first run could not store is not lost —
+    // and left alone, as it is what the sync wants.
+    const held = polarWebhooks({ id: 'wh_1', enabled: true, events: [...BILLING_WEBHOOK_PROVISION_EVENTS], secret: 'whsec_held' })
+    const second = await syncBillingCatalog(catalog, { ...options, webhookUrl: url }, fakeClient, held.provider)
+    expect(second.webhook).toEqual({ id: 'wh_1', secret: 'whsec_held', created: false })
     expect(second.log).toContainEqual({ action: 'exists', kind: 'webhook', key: url, id: 'wh_1' })
-    expect(webhooksCreateWebhookEndpoint).toHaveBeenCalledTimes(1)
+    expect(held.ensure).not.toHaveBeenCalled()
   })
 
-  it('says when the endpoint it found is disabled, and holds no secret on a dry run', async () => {
+  it('says a dry run would turn a disabled endpoint back on, and holds no secret then', async () => {
     const url = 'https://x.convex.site/billing/events'
-    vi.mocked(webhooksListWebhookEndpoints).mockResolvedValue(page([{ id: 'wh_1', url, secret: 'whsec_1', enabled: false }]) as never)
+    const webhooks = polarWebhooks({ id: 'wh_1', enabled: false, events: [...BILLING_WEBHOOK_PROVISION_EVENTS], secret: 'whsec_1' })
 
-    const result = await syncBillingCatalog(catalog, { ...options, dryRun: true, webhookUrl: url }, fakeClient)
+    const result = await syncBillingCatalog(catalog, { ...options, dryRun: true, webhookUrl: url }, fakeClient, webhooks.provider)
 
-    expect(result.log).toContainEqual(expect.objectContaining({ action: 'exists', kind: 'webhook', note: expect.stringContaining('disabled') }))
+    expect(result.log).toContainEqual(expect.objectContaining({ action: 'would-update', kind: 'webhook', note: expect.stringContaining('turned off') }))
     expect(result.webhook).toBeUndefined()
+    expect(webhooks.ensure).not.toHaveBeenCalled()
+  })
+
+  it('turns a disabled endpoint back on and subscribes it to the events it misses', async () => {
+    const url = 'https://x.convex.site/billing/events'
+    const webhooks = polarWebhooks({ id: 'wh_1', enabled: false, events: ['order.paid'], secret: 'whsec_1' })
+
+    const result = await syncBillingCatalog(catalog, { ...options, webhookUrl: url }, fakeClient, webhooks.provider)
+
+    expect(webhooks.ensure).toHaveBeenCalledWith(url, BILLING_WEBHOOK_PROVISION_EVENTS)
+    expect(result.log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'webhook', id: 'wh_1', note: expect.stringContaining('not subscribed to checkout.expired') }))
+    expect(result.webhook).toEqual({ id: 'wh_1', secret: 'whsec_new', created: false })
   })
 
   it('creates no endpoint when told not to, and logs why in its place', async () => {
@@ -412,9 +427,10 @@ describe('syncBillingCatalog', () => {
     vi.mocked(productsUpdateBenefits).mockResolvedValue({ ok: true, value: {} } as never)
     const url = 'https://x.convex.site/billing/events'
 
-    const result = await syncBillingCatalog(catalog, { ...options, webhookUrl: url, webhookBlocked: 'not created: a secret is already there' }, fakeClient)
+    const webhooks = polarWebhooks()
+    const result = await syncBillingCatalog(catalog, { ...options, webhookUrl: url, webhookBlocked: 'not created: a secret is already there' }, fakeClient, webhooks.provider)
 
-    expect(webhooksCreateWebhookEndpoint).not.toHaveBeenCalled()
+    expect(webhooks.ensure).not.toHaveBeenCalled()
     expect(result.webhook).toBeUndefined()
     expect(result.log).toContainEqual({ action: 'warn', kind: 'webhook', key: url, note: 'not created: a secret is already there' })
   })

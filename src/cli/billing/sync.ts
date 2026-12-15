@@ -1,13 +1,15 @@
 import type { BillingCatalog, CatalogInterval, CatalogPack, CatalogPlan } from '../../convex/billing/catalog'
-import { BILLING_WEBHOOK_PROVISION_EVENTS, isFreePlan, providerTrialOf, packPricesByCurrency, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
+import { isFreePlan, providerTrialOf, packPricesByCurrency, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
 import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from './discounts'
 import { addCurrencyPrices } from './prices'
 import { derivedPassKeys, refuseInvalidGifts, syncPassProducts } from './passes'
-import { benefitsCreate, benefitsList, customFieldsCreate, customFieldsList, metersCreate, metersList, polarClient, productsCreate, productsList, productsUpdateBenefits, webhooksCreateWebhookEndpoint, webhooksListWebhookEndpoints, type BenefitCreate, type PolarClient, type ProductCreate } from './polar-api'
+import { benefitsCreate, benefitsList, customFieldsCreate, customFieldsList, metersCreate, metersList, polarClient, productsCreate, productsList, productsUpdateBenefits, type BenefitCreate, type PolarClient, type ProductCreate } from './polar-api'
 import { customFieldCreatePayload, describeMeterDrift, describeProductDrift, existsOrDrift, resolvePriceCurrency } from './objects'
 import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
-import { MANAGED_BY } from '../../convex/billing/providers/provider'
+import { createBillingProvider } from '../../convex/billing/providers/index'
+import { MANAGED_BY, type BillingProvider } from '../../convex/billing/providers/provider'
 import { isManaged, listAllPages, type CatalogIds, type Environment, type SyncLogEntry } from './provider'
+import { syncWebhookEndpoint, type ProvisionedWebhook } from './webhook'
 import { attachPlanQuotas, attachRetiredPlanQuotas, droppedQuotasKeys, ensurePlanQuotas, planQuotasBenefits, planQuotasKeys, recordQuotaKeys, refuseInvalidQuotas } from './quotas'
 
 // The provider reconciliation behind `nuxt-backend billing sync` — its
@@ -98,14 +100,7 @@ export interface BillingSyncOptions {
   webhookBlocked?: string
 }
 
-/** The webhook endpoint at `webhookUrl`, found or created. */
-export interface ProvisionedWebhook {
-  id: string
-  /** Its signing secret as the provider reports it — stored, never printed. */
-  secret: string | undefined
-  /** Created by this run, so the secret is new. */
-  created: boolean
-}
+export type { ProvisionedWebhook } from './webhook'
 
 export interface BillingSyncResult {
   log: SyncLogEntry[]
@@ -148,8 +143,10 @@ function orphanNote(kind: 'meter' | 'product' | 'benefit' | 'custom-field', item
 }
 
 /**
- * The whole provider reconciliation behind `nuxt-backend billing sync`.
- * Exported for tests (the provider client is injectable).
+ * The whole provider reconciliation behind `nuxt-backend billing sync`
+ * on Polar. Exported for tests (the provider client is injectable): the
+ * webhook endpoint goes through the Polar adapter, `webhooks`, as on every
+ * provider, over the same client's `fetch`.
  *
  * @internal
  */
@@ -157,6 +154,7 @@ export async function syncBillingCatalog(
   catalog: BillingCatalog,
   options: BillingSyncOptions,
   client: PolarClient = polarClient(options),
+  provider?: BillingProvider,
 ): Promise<BillingSyncResult> {
   const log: SyncLogEntry[] = []
   const ids: CatalogIds = { products: {}, meters: {} }
@@ -569,41 +567,8 @@ export async function syncBillingCatalog(
   }
 
   // --- Webhook endpoint ---
-  const webhook = options.webhookUrl ? await ensureWebhookEndpoint(client, options.webhookUrl, options, log) : undefined
+  const adapter = () => provider ?? createBillingProvider('polar', { apiKey: client.accessToken, environment: options.environment, fetch: client.fetch })
+  const webhook = options.webhookUrl ? await syncWebhookEndpoint(adapter(), 'polar', { url: options.webhookUrl, dryRun, blocked: options.webhookBlocked }, log) : undefined
 
   return { log, ids, ...(webhook ? { webhook } : {}) }
-}
-
-/**
- * The endpoint at `url`, found by URL or created. The provider reports an
- * endpoint's secret on every read, so one found here can still have its
- * secret stored — a run that created it but could not store the secret is
- * recovered by the next. Nothing is created on a dry run, or when
- * `webhookBlocked` says why not.
- */
-async function ensureWebhookEndpoint(
-  client: PolarClient,
-  url: string,
-  { dryRun, webhookBlocked }: Pick<BillingSyncOptions, 'dryRun' | 'webhookBlocked'>,
-  log: SyncLogEntry[],
-): Promise<ProvisionedWebhook | undefined> {
-  const endpoints = await listAllPages(page => webhooksListWebhookEndpoints(client, { limit: 100, page }))
-  const existing = endpoints.find(endpoint => endpoint.url === url)
-  if (existing) {
-    const disabled = existing.enabled === false ? { note: 'disabled at the provider — it receives nothing until it is enabled again' } : {}
-    log.push({ action: 'exists', kind: 'webhook', key: url, id: existing.id, ...disabled })
-    return dryRun ? undefined : { id: existing.id, secret: existing.secret || undefined, created: false }
-  }
-  if (webhookBlocked) {
-    log.push({ action: 'warn', kind: 'webhook', key: url, note: webhookBlocked })
-    return undefined
-  }
-  if (dryRun) {
-    log.push({ action: 'would-create', kind: 'webhook', key: url })
-    return undefined
-  }
-  const created = await webhooksCreateWebhookEndpoint(client, { url, format: 'raw', events: [...BILLING_WEBHOOK_PROVISION_EVENTS] })
-  if (!created.ok) throw created.error
-  log.push({ action: 'created', kind: 'webhook', key: url, id: created.value.id })
-  return { id: created.value.id, secret: created.value.secret, created: true }
 }

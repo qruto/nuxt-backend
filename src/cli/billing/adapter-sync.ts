@@ -1,13 +1,12 @@
 import { inCatalogCurrency } from '../../convex/billing/adapter'
 import { type BillingCatalog, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
-import { DODO_WEBHOOK_EVENTS } from '../../convex/billing/providers/dodo/index'
 import { createBillingProvider } from '../../convex/billing/providers/index'
-import { STRIPE_WEBHOOK_EVENTS } from '../../convex/billing/providers/stripe/index'
 import type { BillingProvider, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
 import type { CatalogIds, SyncLogEntry } from './provider'
 import { giftablePlans, refuseInvalidGifts } from './passes'
 import type { BillingSyncOptions, BillingSyncResult } from './sync'
+import { syncWebhookEndpoint } from './webhook'
 
 // `billing sync` on Stripe, Dodo and Creem: the catalog pushed through the
 // provider's own `catalog` (`upsert`, `archive`), one product a price of a
@@ -159,7 +158,7 @@ export async function syncAdapterCatalog(
   }
   await retirePlans(client, catalog, held, kept, options.dryRun, log)
   kept.close()
-  const webhook = await syncWebhook(client, options, log)
+  const webhook = options.webhookUrl ? await syncWebhookEndpoint(client, options.provider, { url: options.webhookUrl, dryRun: options.dryRun, blocked: options.webhookBlocked }, log) : undefined
   return { log, ids, ...(webhook ? { webhook } : {}) }
 }
 
@@ -217,29 +216,4 @@ async function retirePlans(client: BillingProvider, catalog: BillingCatalog, hel
     if (!dryRun) await client.catalog.archive(product.id)
     log.push({ action: dryRun ? 'would-archive' : 'archived', kind: 'product', key, id: product.id })
   }
-}
-
-/** The events the billing pipeline reads, by provider: what its endpoint is subscribed to. */
-const WEBHOOK_EVENTS: Partial<Record<AdapterName, readonly string[]>> = { stripe: STRIPE_WEBHOOK_EVENTS, dodo: DODO_WEBHOOK_EVENTS }
-
-/** The webhook endpoint at `webhookUrl`, where the provider's API makes one; Creem's is made in its dashboard. */
-async function syncWebhook(client: BillingProvider, options: BillingSyncOptions & { provider: AdapterName }, log: SyncLogEntry[]): Promise<BillingSyncResult['webhook']> {
-  const { webhookUrl, webhookBlocked, dryRun, provider } = options
-  if (!webhookUrl) return undefined
-  const events = WEBHOOK_EVENTS[provider]
-  if (!client.webhooks || !events) {
-    log.push({ action: 'warn', kind: 'webhook', key: 'billing', note: `${provider} makes webhook endpoints in its dashboard only: add ${webhookUrl} there, and put its secret in BILLING_WEBHOOK_SECRET` })
-    return undefined
-  }
-  if (webhookBlocked) {
-    log.push({ action: 'warn', kind: 'webhook', key: 'billing', note: webhookBlocked })
-    return undefined
-  }
-  if (dryRun) {
-    log.push({ action: 'would-create', kind: 'webhook', key: 'billing', note: webhookUrl })
-    return undefined
-  }
-  const { id, secret } = await client.webhooks.ensure(webhookUrl, events)
-  log.push({ action: secret ? 'created' : 'exists', kind: 'webhook', key: 'billing', id })
-  return { id, secret: secret ?? undefined, created: secret !== null }
 }

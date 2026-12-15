@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +18,7 @@ let rootDir: string
 beforeEach(() => {
   rootDir = mkdtempSync(join(tmpdir(), 'nb-rotate-'))
   vi.stubEnv('CONVEX_DEPLOY_KEY', '')
+  vi.stubEnv('BILLING_PROVIDER', undefined)
 })
 afterEach(() => {
   rmSync(rootDir, { recursive: true, force: true })
@@ -121,6 +122,29 @@ describe('env rotate BILLING_WEBHOOK_SECRET', () => {
     d.deps.resetBillingSecret = async () => ({ refusal: 'BILLING_ACCESS_TOKEN is not visible here.' })
     expect((await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)).exitCode).toBe(1)
     expect(d.writes).toEqual([])
+  })
+
+  it.each(['stripe', 'dodo', 'creem'] as const)('on %s, whose API makes no new secret, says how in its dashboard and exits 3, writing nothing', async (provider) => {
+    const d = deployment({ BILLING_WEBHOOK_SECRET: 'whsec_old' })
+    let resets = 0
+    d.deps.resetBillingSecret = async () => (resets++, { secret: 'whsec_new' })
+    d.deps.billingProvider = () => provider
+    const { exitCode, output } = await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, d.print, d.deps)
+    expect(exitCode).toBe(3)
+    expect(resets).toBe(0)
+    expect(d.writes).toEqual([])
+    expect(output).toMatchObject({ name: 'BILLING_WEBHOOK_SECRET', state: 'unchanged', steps: [{ outcome: 'manual', step: expect.stringContaining('dashboard') }] })
+    expect(d.lines.at(-1)).toMatch(/^\[nuxt-backend\] env rotate needs a person: .+ dashboard only/)
+    expect(d.lines.at(-1)).toContain('`npx convex env set BILLING_WEBHOOK_SECRET` asks for it')
+    expect(d.lines.join('\n')).not.toContain('whsec_')
+  })
+
+  it('reads the provider from BILLING_PROVIDER, and a dry run there needs a person too', async () => {
+    writeFileSync(join(rootDir, '.env.local'), 'BILLING_PROVIDER=stripe\n')
+    const d = deployment({ BILLING_WEBHOOK_SECRET: 'whsec_old' })
+    const { exitCode, output } = await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', { dryRun: true }, d.print, d.deps)
+    expect(exitCode).toBe(3)
+    expect(output?.steps).toEqual([expect.objectContaining({ outcome: 'manual', step: 'make a new signing secret for the endpoint in the Stripe dashboard' })])
   })
 })
 

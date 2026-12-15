@@ -264,6 +264,16 @@ export function idOf(value: unknown): string | null {
   return null
 }
 
+/** A field read as a list of strings; anything else in it is left out. */
+export function strs(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+}
+
+/** Whether a listed endpoint's URL is `url`, a trailing slash aside. */
+export function sameUrl(listed: unknown, url: string): boolean {
+  return typeof listed === 'string' && listed.replace(/\/+$/, '') === url.replace(/\/+$/, '')
+}
+
 /** A field read as a finite number, or `null`. */
 export function num(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null

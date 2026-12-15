@@ -1,7 +1,9 @@
+import { runCommand } from 'citty'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { BillingSyncReport } from '../../src/cli/billing'
+import { billing } from '../../src/cli/billing/command'
 import { billingCheck } from '../../src/cli/billing/check'
-import { schemaUrl } from '../../src/cli/contract'
+import { COMMAND_CONTRACTS, schemaUrl } from '../../src/cli/contract'
 import type { Diagnosis } from '../../src/diagnostics/engine'
 import { finding } from '../../src/diagnostics/findings'
 import type { PreflightFinding } from '../../src/diagnostics/preflight'
@@ -43,6 +45,8 @@ afterEach(() => {
   engine.findings = []
   engine.scopes = []
   sync.options = []
+  process.exitCode = undefined
+  vi.restoreAllMocks()
 })
 
 describe('billing check', () => {
@@ -87,5 +91,32 @@ describe('billing check', () => {
     engine.findings = []
     const refused = await billingCheck('/app', { prod: false })
     expect(refused.errors).toEqual([{ code: 'billing-unplanned', message: 'No BILLING_ACCESS_TOKEN.', fix: null, docs: 'https://nuxt-backend.dev/docs/reference/cli#billing-check' }])
+  })
+})
+
+describe('npx nuxt-backend billing check', () => {
+  /** Run the command, with stdout kept. */
+  async function run(...rawArgs: string[]): Promise<string> {
+    const out: string[] = []
+    vi.spyOn(console, 'log').mockImplementation(line => void out.push(String(line)))
+    await runCommand(billing, { rawArgs: ['check', '--cwd', '/app', ...rawArgs] })
+    return out.join('\n')
+  }
+
+  it('is a billing subcommand that reads only, and prints the envelope under --json', async () => {
+    expect(COMMAND_CONTRACTS.get('billing check')?.sideEffects).toEqual(['reads only'])
+    sync.result = planned([{ action: 'exists', kind: 'product', key: 'pro', id: 'prod_1' }])
+    const printed = JSON.parse(await run('--json'))
+    expect(printed).toMatchObject({ command: 'billing check', ok: true, data: { environment: 'sandbox', differences: [] } })
+    expect(process.exitCode).toBeUndefined()
+  })
+
+  it('exits 1 when the provider differs, and at a terminal names each difference and what to run', async () => {
+    sync.result = planned([{ action: 'would-update', kind: 'webhook', key: 'https://happy-otter-123.convex.site/billing/events', id: 'we_1', note: 'turned off at the provider, so it receives nothing' }])
+    const printed = await run()
+    expect(process.exitCode).toBe(1)
+    expect(printed).toContain('would-update webhook  https://happy-otter-123.convex.site/billing/events — turned off at the provider')
+    expect(printed).toContain('→ npx nuxt-backend billing sync')
+    expect(sync.options).toEqual([{ dryRun: true }])
   })
 })

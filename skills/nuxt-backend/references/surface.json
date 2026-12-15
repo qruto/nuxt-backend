@@ -1305,6 +1305,11 @@
       "--adopt",
       "--json"
     ],
+    "billing check": [
+      "--cwd",
+      "--prod",
+      "--json"
+    ],
     "billing reset": [
       "--cwd",
       "--json"

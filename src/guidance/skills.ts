@@ -78,7 +78,7 @@ export const TASK_SKILLS = [
     entrypoints: ['nuxt-backend/billing'],
     composables: ['useBilling', 'useFeatures', 'useCredits', 'usePricing', 'usePlanChange', 'useBillingSection', 'useOrders', 'useUsage', 'useWithdrawal', 'formatMoney', 'useBillingCheckoutLink', 'useBillingPortalLink', 'useUpgradePrompt', 'useCancelFlow', 'useWithdrawalButton'],
     components: ['PricingTable', 'BillingCheckoutLink', 'BillingPortalLink', 'BillingHistory', 'UsageHistory', 'UpgradePrompt', 'CancelFlow', 'WithdrawalButton'],
-    commands: ['billing sync', 'billing reset', 'billing resync'],
+    commands: ['billing sync', 'billing check', 'billing reset', 'billing resync'],
     findings: ['billing'],
     functions: ['billing'],
   },

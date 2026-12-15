@@ -3,7 +3,8 @@ import type { BillingCatalog } from '#hub/catalog'
 import { adapterGiftProducts, adapterProducts, syncAdapterCatalog } from '../../src/cli/billing/adapter-sync'
 import { adapterOf, catalogProductOf } from '../../src/convex/billing/adapter'
 import { deliveryCatalogOf } from '../../src/convex/billing/ledger-cycle'
-import type { BillingProvider, ProviderProduct } from '../../src/convex/billing/providers/provider'
+import type { BillingProvider, ProviderProduct, WebhookEndpoint } from '../../src/convex/billing/providers/provider'
+import { STRIPE_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/stripe/index'
 
 // `billing sync` on Stripe, Dodo and Creem, against a fake provider catalog:
 // nothing here reaches a provider.
@@ -20,7 +21,7 @@ const CATALOG: BillingCatalog = {
 }
 
 /** A provider catalog in memory: what it holds, and each write it took. */
-function fakeProvider(held: ProviderProduct[] = [], webhooks = true) {
+function fakeProvider(held: ProviderProduct[] = [], webhooks = true, endpoint: WebhookEndpoint | null = null) {
   const writes: string[] = []
   let next = 0
   const client = {
@@ -33,7 +34,12 @@ function fakeProvider(held: ProviderProduct[] = [], webhooks = true) {
       },
       archive: async (id: string) => void writes.push(`archive ${id}`),
     },
-    ...(webhooks ? { webhooks: { ensure: async (url: string) => (writes.push(`webhook ${url}`), { id: 'we_1', secret: 'whsec_made_up' }) } } : {}),
+    ...(webhooks
+      ? { webhooks: {
+          find: async () => endpoint,
+          ensure: async (url: string) => (writes.push(`webhook ${url}`), { id: endpoint?.id ?? 'we_1', secret: endpoint ? null : 'whsec_made_up' }),
+        } }
+      : {}),
   } as unknown as BillingProvider
   return { client, writes }
 }
@@ -157,6 +163,26 @@ describe('syncAdapterCatalog', () => {
     const creem = await syncAdapterCatalog(CATALOG, options('creem', { webhookUrl: url }), fakeProvider([], false).client)
     expect(creem.webhook).toBeUndefined()
     expect(creem.log.at(-1)).toMatchObject({ action: 'warn', kind: 'webhook', note: expect.stringContaining('dashboard') })
+  })
+
+  it('reads the endpoint the provider holds on a dry run, so billing check finds no difference in it', async () => {
+    const url = 'https://app.example.com/billing/events'
+    const held: WebhookEndpoint = { id: 'we_9', enabled: true, events: [...STRIPE_WEBHOOK_EVENTS], secret: null }
+    const { client, writes } = fakeProvider([], true, held)
+    const dry = await syncAdapterCatalog(CATALOG, options('stripe', { dryRun: true, webhookUrl: url }), client)
+    expect(dry.log.at(-1)).toEqual({ action: 'exists', kind: 'webhook', key: url, id: 'we_9' })
+    expect(writes).toEqual([])
+    const off = await syncAdapterCatalog(CATALOG, options('stripe', { dryRun: true, webhookUrl: url }), fakeProvider([], true, { ...held, enabled: false, events: STRIPE_WEBHOOK_EVENTS.slice(1) }).client)
+    expect(off.log.at(-1)).toMatchObject({ action: 'would-update', kind: 'webhook', id: 'we_9', note: expect.stringContaining(`turned off at the provider, so it receives nothing; not subscribed to ${STRIPE_WEBHOOK_EVENTS[0]}`) })
+  })
+
+  it('keeps an endpoint it found, and reports its secret only where the provider reveals it', async () => {
+    const url = 'https://app.example.com/billing/events'
+    const { client, writes } = fakeProvider([], true, { id: 'we_9', enabled: true, events: [...STRIPE_WEBHOOK_EVENTS], secret: null })
+    const result = await syncAdapterCatalog(CATALOG, options('stripe', { webhookUrl: url }), client)
+    expect(result.webhook).toEqual({ id: 'we_9', secret: undefined, created: false })
+    expect(result.log.at(-1)).toEqual({ action: 'exists', kind: 'webhook', key: url, id: 'we_9' })
+    expect(writes).toContain(`webhook ${url}`)
   })
 
   it('keeps a retired plan\'s ids, a sync later too, so its subscribers keep their plan, its features and credits (review of A3b1)', async () => {

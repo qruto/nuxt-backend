@@ -96,8 +96,8 @@ export interface BillingSyncReport {
   webhook: {
     /** The endpoint; null when the step was left out before one was known. */
     url: string | null
-    /** What the provider side did; `skipped` when the step did not run or created nothing (see `note`). */
-    action: 'created' | 'exists' | 'would-create' | 'skipped'
+    /** What the provider side did: `updated` turned it back on or subscribed it to the events it missed; `skipped` when the step did not run or created nothing (see `note`). */
+    action: 'created' | 'exists' | 'updated' | 'would-create' | 'would-update' | 'skipped'
     /**
      * `stored`: put on the deployment by this run; `kept`: the deployment's
      * own was left alone (`--force` replaces it); `not-stored`: it belongs
@@ -316,9 +316,9 @@ async function settleWebhook(rootDir: string, plan: GoingAhead, { result, dryRun
   const entry = result.log.find(item => item.kind === 'webhook')
   // Not created (see webhookSyncOptions): the deployment keeps its own.
   if (entry?.action === 'warn') return { url: plan.url, action: 'skipped', secret: 'kept', note: entry.note ?? '' }
-  if (dryRun) return { url: plan.url, action: entry?.action === 'exists' ? 'exists' : 'would-create', secret: 'none' }
+  if (dryRun) return { url: plan.url, action: entry?.action === 'exists' || entry?.action === 'would-update' ? entry.action : 'would-create', secret: 'none' }
   if (!result.webhook) return { url: plan.url, action: 'skipped', secret: 'none', note: 'the provider sync reported no endpoint' }
-  return storeEndpointSecret(rootDir, plan, result.webhook, context, deps, print)
+  return storeEndpointSecret(rootDir, plan, result.webhook, { ...context, updated: entry?.action === 'updated' }, deps, print)
 }
 
 /**
@@ -327,9 +327,9 @@ async function settleWebhook(rootDir: string, plan: GoingAhead, { result, dryRun
  * unless `--force` says otherwise. A secret that cannot be stored is not
  * lost: the provider reports it on every read, so the next run stores it.
  */
-async function storeEndpointSecret(rootDir: string, plan: { url: string, secretSet: boolean }, endpoint: ProvisionedWebhook, { force, prod, where }: SecretContext, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['webhook']> {
+async function storeEndpointSecret(rootDir: string, plan: { url: string, secretSet: boolean }, endpoint: ProvisionedWebhook, { force, prod, where, updated }: SecretContext & { updated: boolean }, deps: BillingSyncDeps, print: Print): Promise<BillingSyncReport['webhook']> {
   const { url } = plan
-  const action = endpoint.created ? 'created' : 'exists'
+  const action = endpoint.created ? 'created' : updated ? 'updated' : 'exists'
   if (!endpoint.created && plan.secretSet && !force) {
     const note = `kept the BILLING_WEBHOOK_SECRET already on ${where} (--force replaces it with this endpoint's)`
     print(`[nuxt-backend] Webhook endpoint exists; ${note}.`)
@@ -441,7 +441,7 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
 
 export const billingSync = withContract('billing sync', {
   sideEffects: ['writes provider accounts', 'writes project files', 'writes the dev deployment', 'writes production'],
-  json: '{ environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "would-create" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? } }',
+  json: '{ environment, dryRun, deployment, log: [{ action, kind, key, id?, note? }], generated, webhook: { url, action: "created" | "exists" | "updated" | "would-create" | "would-update" | "skipped", secret: "stored" | "kept" | "not-stored" | "none", note? } }',
   exitCodes: {
     0: 'Synced, or a dry run. A webhook endpoint the sync skipped, or whose secret it kept, is reported, not fatal',
     1: 'Refused or failed: unknown environment, no access token or catalog, a catalog plan priced at no interval, an id map (`billing.generated.ts`) that does not load, a deploy key for the other kind of deployment, a production webhook URL that cannot be derived, a webhook URL on a deployment other than the one written, a provider error, or a webhook secret that belongs on the deployment and could not be stored',
@@ -513,8 +513,3 @@ export const billingResync = withContract('billing resync', {
     finish(args.json, { exitCode: report.status === 'queued' || report.status === 'synced' ? 0 : 1, output: report })
   },
 }))
-
-export const billing = defineCommand({
-  meta: { name: 'billing', description: 'Billing catalog helpers' },
-  subCommands: { sync: billingSync, reset: billingReset, resync: billingResync },
-})

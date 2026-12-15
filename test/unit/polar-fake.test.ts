@@ -10,6 +10,7 @@ import { newWebhookSecret, stableId } from '../fixtures/polar-fake/state'
 import type { BillingCatalog } from '#hub/catalog'
 import { verifyWebhookSignature } from '../../src/convex/core/webhook-signatures'
 import { polarEvent } from '../../src/convex/billing/providers/polar/read'
+import { createBillingProvider } from '../../src/convex/billing/providers/index'
 
 // The drift check: every provider call the package makes — the CLI's
 // through its fetch client (src/cli/billing/polar-api.ts), the backend's
@@ -182,7 +183,7 @@ describe('the fake provider through the fetch client', () => {
       { key: 'webhook-events', finding: 'billing-webhook-events', description: '' },
     ])
     expect((await readProviderOrganization(fixing))!.customerEmailSettings).toMatchObject({ subscriptionPastDue: true, subscriptionTrialConversionReminder: true })
-    const reset = ok('secret reset', await polarApi.webhooksResetWebhookEndpointSecret(fixing, { id: endpoint.id }))
+    const reset = await createBillingProvider('polar', { apiKey: 'polar_oat_fake', environment: 'sandbox', fetch: (input, init) => globalThis.fetch(input, init) }).rotateSecret!(endpoint.id)
     expect(reset.secret).not.toBe(synced.webhook!.secret)
     const pack = synced.ids.products.credits500!
     ok('product update', await polarApi.productsUpdate(cli, { id: pack, productUpdate: { prices: [{ amountType: 'fixed', priceAmount: 2000 }] } }))
@@ -344,7 +345,7 @@ describe('the fake provider through the fetch client', () => {
 
     // Every provider call the CLI imports was made, and answered.
     expect([...called].sort()).toEqual(expect.arrayContaining(providerCalls()))
-    expect(providerCalls().length).toBeGreaterThanOrEqual(23)
+    expect(providerCalls().length).toBeGreaterThanOrEqual(21)
   })
 
   it('posts every event signed for the endpoint, in the shape the deployment\'s webhook route verifies and parses', async () => {
