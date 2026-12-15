@@ -128,7 +128,9 @@ describe('the tests', () => {
     // In the convex-component project the scaffold's backends load the
     // package's build: a mock of `nuxt-backend/<subpath>` replaces the
     // source, which they never import, and silently leaves them alone.
-    const sourceMocks = mentioning(/nuxt-backend/).filter(file => file.startsWith('test/convex-component/')).flatMap(file => specifiers(file, texts.get(file)!)
+    // Most files here import the package; only one that mocks it is parsed.
+    const mocksPackage = /mock\s*(?:<[^;{]*>\s*)?\([^'"`]*['"`]nuxt-backend/i
+    const sourceMocks = mentioning(mocksPackage).filter(file => file.startsWith('test/convex-component/')).flatMap(file => specifiers(file, texts.get(file)!)
       .filter(({ text, mock }) => mock && /^nuxt-backend(?:\/|$)/.test(text))
       .map(({ text, line }) => `${file}:${line} mocks '${text}'`))
     expect(sourceMocks).toEqual([])

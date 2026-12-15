@@ -10,6 +10,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { endWithProcess } from '../child-processes'
 import { packageDir } from '../dirs'
 import { formatSize } from './sizes'
 import type { BundleInsight, BundlePackage, BundleReport, BundleShare } from './types'
@@ -199,7 +200,7 @@ export const runNuxtBuild: RunNuxtBuild = async (rootDir) => {
   try {
     writeLayer(workDir)
     await new Promise<void>((resolve, reject) => {
-      execFile(process.execPath, [cli, 'analyze', '--no-serve', '--cwd', rootDir, '--extends', join(workDir, 'layer')], {
+      endWithProcess(execFile(process.execPath, [cli, 'analyze', '--no-serve', '--cwd', rootDir, '--extends', join(workDir, 'layer')], {
         cwd: rootDir,
         maxBuffer: 256 * 1024 * 1024,
         timeout: 900_000,
@@ -211,7 +212,7 @@ export const runNuxtBuild: RunNuxtBuild = async (rootDir) => {
         }
         const tail = stripVTControlCharacters(`${stdout}\n${stderr}`).split('\n').map(line => line.trim()).filter(Boolean).slice(-6).join(' | ')
         reject(new Error(`the Nuxt build failed: ${tail.slice(0, 800) || error.message}`))
-      })
+      }))
     })
     return { client: readRaw(join(workDir, 'client.json')), server: readRaw(join(workDir, 'nitro.json')) }
   }

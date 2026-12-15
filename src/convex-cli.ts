@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { endWithProcess, stopChild } from './child-processes'
 
 /**
  * The project's `convex` CLI entry, resolved from the project root — then from
@@ -32,7 +33,7 @@ export function resolveConvexCli(rootDir: string): string | undefined {
 }
 
 export interface RunConvexOptions {
-  /** Milliseconds before the child is killed. */
+  /** Milliseconds before the child is stopped. */
   timeout?: number
   /**
    * Written to the child's stdin, which is then closed: how a value reaches
@@ -53,7 +54,7 @@ export interface RunConvexOptions {
 export class ConvexCliError extends Error {
   /** The exit code; null when a signal ended the child, or it never started. */
   readonly code: number | null
-  /** The signal that ended the child — SIGTERM after a timeout. */
+  /** The signal that ended the child: SIGTERM after a timeout, SIGKILL when that did not end it. */
   readonly signal: NodeJS.Signals | null
   /** Whether the timeout ended it. */
   readonly timedOut: boolean
@@ -194,7 +195,8 @@ export function spawnConvex(rootDir: string, args: string[], options: { env?: No
  * arguments reach the CLI verbatim on every platform. `input`, when given, is
  * the child's stdin; otherwise stdin is closed at once. Rejects when the CLI
  * is not installed, and with a {@link ConvexCliError} when it fails, times out
- * or cannot start.
+ * or cannot start. The child never outlives this process, nor its timeout by
+ * more than a few seconds (src/child-processes.ts).
  */
 export function runConvex(rootDir: string, args: string[], options: RunConvexOptions = {}): Promise<{ stdout: string, stderr: string }> {
   const cli = resolveConvexCli(rootDir)
@@ -203,7 +205,7 @@ export function runConvex(rootDir: string, args: string[], options: RunConvexOpt
   const timeout = options.timeout ?? 30_000
   return new Promise((resolve, reject) => {
     // fallow-ignore-next-line security-sink -- the command is this Node binary running the project's own convex CLI, no shell; the arguments are fixed subcommands and env names, and values travel on stdin; verified 2026-10-16
-    const child = spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: 'pipe', windowsHide: true })
+    const child = endWithProcess(spawn(process.execPath, [cli, ...args], { cwd: rootDir, stdio: 'pipe', windowsHide: true }))
     let stdout = ''
     let stderr = ''
     let timedOut = false
@@ -215,7 +217,7 @@ export function runConvex(rootDir: string, args: string[], options: RunConvexOpt
     })
     const timer = setTimeout(() => {
       timedOut = true
-      child.kill()
+      stopChild(child)
     }, timeout)
     const fail = (how: string, code: number | null, signal: NodeJS.Signals | null) => {
       const tail = stderrTail(stderr, options.input)

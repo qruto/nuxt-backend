@@ -83,6 +83,8 @@ export default defineConfig({
           name: 'unit',
           include: ['test/unit/**/*.{test,spec}.ts'],
           environment: 'node',
+          // The real Convex CLI is out of reach: it acts on a real deployment.
+          setupFiles: ['./test/setup/convex-cli.ts'],
           // nuxt-security's Nitro plugins through Vite, so a test can run one
           // with its `nitropack/runtime` mocked (the real one needs a built server).
           server: { deps: { inline: ['nuxt-security'] } },
