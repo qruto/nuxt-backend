@@ -11,6 +11,7 @@ import { ConvexCliError, runConvex } from '../../convex-cli'
 import { PACKAGE_MIGRATIONS, type PackageMigrationStatus } from '../../convex/core/package-migrations'
 import { configuredDeployment, deployKeyType, deploymentFlags } from '../../env-push'
 import { readEnvFiles } from '../../deployment'
+import { type ErasuresReport, erasuresUnread, rescheduleErasures } from '../erasures'
 import { backfillPools, type PoolsReport } from './pools'
 
 /**
@@ -133,22 +134,28 @@ export async function migrateData(rootDir: string, options: DataOptions): Promis
   return { deployment, state: state === 'pending' ? 'running' : state, migrations }
 }
 
-/** What {@link migrateDeployment} did on the deployment: the data migrations, then the workpool backfill. */
+/** What {@link migrateDeployment} did on the deployment: the data migrations, the workpool backfill, then the calls an earlier release scheduled. */
 export interface DeploymentMigrations {
   data: DataReport
   pools: PoolsReport
+  erasures: ErasuresReport
 }
 
 /**
  * The package's data migrations, then the workpool backfill on the same
- * deployment: what `upgrade` runs after its repairs, and `deploy` and
- * `deploy --build` after their push. A deployment that did not answer the
- * migrations is not asked for its pools either.
+ * deployment, then the account deletions and sweeps an earlier release
+ * scheduled under names this one moved: what `upgrade` runs after its
+ * repairs, and `deploy` and `deploy --build` after their push. A
+ * deployment that did not answer the migrations is asked for neither; a
+ * migration that failed holds no deletion back.
  */
 export async function migrateDeployment(rootDir: string, options: DataOptions): Promise<DeploymentMigrations> {
   const data = await migrateData(rootDir, options)
   const pools: PoolsReport = data.state === 'skipped'
     ? { state: 'skipped', pools: [], failed: [], ...(data.reason ? { reason: data.reason } : {}) }
     : await backfillPools(rootDir, { prod: options.prod, dryRun: options.dryRun })
-  return { data, pools }
+  const erasures = data.state === 'skipped'
+    ? erasuresUnread('skipped', data.reason ?? 'the deployment was not reached')
+    : await rescheduleErasures(rootDir, { prod: options.prod, dryRun: options.dryRun, command: options.command, print: options.print })
+  return { data, pools, erasures }
 }

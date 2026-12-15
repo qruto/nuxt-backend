@@ -2,8 +2,9 @@
  * Auth › Access › Require a recent sign-in: the sensitive-action table
  * (SENSITIVE_ACTIONS in src/convex/core/sensitive-actions.ts) as two tables, the
  * auth routes and the packaged functions, every row that asks for a
- * recent sign-in, refuses an administrator's visit or spends a limit. A row that does none of those (a read a visit may use) is
- * left out: it asks nothing of anyone.
+ * recent sign-in or refuses an administrator's visit, the functions that ask
+ * first. The rest, which a visit may use at any age, is left out: the page is
+ * about who is stopped, and every public write has a row.
  */
 import { SENSITIVE_ACTIONS } from '../../src/convex/core/sensitive-actions.ts'
 import { blocks, code, table } from './markdown.mjs'
@@ -21,8 +22,8 @@ function limits(limit) {
   return Object.entries(limit).flatMap(([key, names]) => [names].flat().map(name => `${code(name)} (${key})`)).join(', ')
 }
 
-/** Whether a row asks anything of anyone. */
-const asks = row => row.recentSignIn !== null || row.impersonation === 'refused' || row.limit !== null
+/** Whether a row stops anyone: an old sign-in, or a visit. */
+const stops = row => row.recentSignIn !== null || row.impersonation === 'refused'
 
 /** One table of rows. */
 function rowsTable(first, entries) {
@@ -36,9 +37,10 @@ function rowsTable(first, entries) {
 
 /** The routes, then the functions. */
 export function sensitiveActionsTable() {
-  const entries = Object.entries(SENSITIVE_ACTIONS).filter(([, row]) => asks(row))
+  const entries = Object.entries(SENSITIVE_ACTIONS).filter(([, row]) => stops(row))
+  const functions = entries.filter(([key]) => !key.startsWith('/'))
   return blocks(
     rowsTable('Auth route', entries.filter(([key]) => key.startsWith('/'))),
-    rowsTable('Function', entries.filter(([key]) => !key.startsWith('/'))),
+    rowsTable('Function', [...functions.filter(([, row]) => row.recentSignIn !== null), ...functions.filter(([, row]) => row.recentSignIn === null)]),
   )
 }

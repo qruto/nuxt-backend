@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import type { TestConvex } from 'convex-test'
+import { RateLimiter } from '@convex-dev/rate-limiter'
 import { asUser, defineBackendTestApp, type TestUser, type TestUserOptions } from 'nuxt-backend/test'
 import { RECENT_SIGN_IN_TTL } from '#hub/constants'
 import { type BackendErrorCode, getBackendError } from '#hub/errors'
@@ -245,7 +246,7 @@ async function probeWorld(policy: Policy, probe: Probe | 'principal', surface: S
   const owned = surface.seed ? await surface.seed(t, principal, seeded) : seeded
   switch (probe) {
     case 'anonymous':
-      return { caller: t, owned }
+      return { caller: t.withRequestMetadata({ ip: '203.0.113.7' }), owned }
     case 'otherUser':
       return { caller: await withPersonalWorkspace(t, await withDeletion(t, await asUser(t, { workspace: principal.workspaceId, workspaceRole: 'member' }))), owned }
     case 'otherWorkspace':
@@ -335,7 +336,7 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:getAdminRevenue': () => ({ since: Date.now() - 7 * 24 * 60 * 60 * 1000 }),
   'backend:getEmailStatus': owned => ({ emailId: owned.emailId }),
   // The scaffold declares no topics: one it doesn't know is refused past every gate.
-  'backend:setEmailTopic': () => ({ topic: 'probe', subscribed: false }),
+  'backend:setEmailTopic': () => ({ topic: 'probe', subscribed: true }),
   'backend:recordTimeZone': () => ({ timeZone: 'Europe/Dublin' }),
   'backend:getEmailLink': () => ({ token: LINK_TOKEN }),
   'backend:unsubscribeByLink': () => ({ token: LINK_TOKEN }),
@@ -383,11 +384,19 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:revokeShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
   'backend:claimReferral': () => ({ code: 'NOPE' }),
   'backend:getReferralPreview': owned => ({ code: owned.optIn!.referralCode }),
-  'backend:setReferralSharing': () => ({ share: false }),
+  'backend:setReferralSharing': () => ({ share: true }),
   'backend:resolveReferral': () => ({ id: 'referral_probe', resolution: 'void' }),
   'backend:submitContactMessage': () => ({ name: 'Probe', email: 'sender@example.com', message: 'A probe of the contact form.' }),
   'backend:getSandboxInbox': () => ({ address: 'delivered@resend.dev' }),
   'backend:replyToInbox': () => ({ kind: 'contact', id: 'contact_probe', text: 'Probe.' }),
+}
+
+/** The limits a write spends only past the point its probe is answered at: what it is asked about is checked first. */
+const SPENDS_LATER: Record<string, readonly string[]> = {
+  'backend:claimGift': ['billingSync'],
+  'backend:acceptSaveOffer': ['billingSync'],
+  'backend:withdraw': ['billingSync'],
+  'backend:replyToInbox': ['admin'],
 }
 
 /** The codes that refuse a caller: who they are, not what they sent. */
@@ -531,11 +540,12 @@ describe('the authorization policy registry', () => {
   test('gives every public mutation and action a row of the sensitive-action table, which its policy agrees with', async () => {
     const functions = await publicFunctions()
     const rows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/'))
-    // The table holds the package's writes, not the fixture's own (`ai:transform`); those of the setups beyond it (OPT_IN_POLICIES) keep their gates without a row.
-    const writes = [...functions].filter(([path, kind]) => kind !== 'query' && path.startsWith('backend:') && Object.hasOwn(POLICIES, path)).map(([path]) => path)
+    const policies = { ...POLICIES, ...OPT_IN_POLICIES }
+    // The table holds the package's writes, not the fixture's own (`ai:transform`).
+    const writes = [...functions].filter(([path, kind]) => kind !== 'query' && path.startsWith('backend:')).map(([path]) => path)
     expect(writes.filter(path => !rows.some(([row]) => row === path)), 'a public write without a row').toEqual([])
     for (const [path, row] of rows) {
-      const policy = POLICIES[path]
+      const policy = policies[path]
       expect(policy, `${path} has a row, and no policy`).toBeDefined()
       expect(writes, `${path} is a row, and no public write of the scaffold`).toContain(path)
       expect(row.recentSignIn !== null, `${path}: recent sign-in`).toBe(policy!.recentSignIn === true)
@@ -580,8 +590,17 @@ function probeFunction(path: string, policy: Policy, surface: Surface) {
   }
 
   test(policy.access === 'public' ? 'lets anyone through' : 'lets its principal through', async () => {
+    const limit = vi.spyOn(RateLimiter.prototype, 'limit')
     const outcome = await call(policy.access === 'public' ? 'anonymous' : 'principal')
+    const spent = [...new Set(limit.mock.calls.map(([, name]) => String(name)))].sort()
+    limit.mockRestore()
     expect(outcome.through, `refused its own principal: ${outcome.detail}`).toBe(true)
+    const row = SENSITIVE_ACTIONS[path]
+    if (!row) return
+    const named = [...new Set(Object.values(row.limit ?? {}).flat())].sort()
+    const later = SPENDS_LATER[path] ?? []
+    expect(later.filter(name => !(named as string[]).includes(name)), `SPENDS_LATER names a limit ${path} does not have`).toEqual([])
+    expect(spent, `the limits ${path} spends (${outcome.detail})`).toEqual(named.filter(name => !later.includes(name)))
   })
 
   test.each(probesOf(policy))('as %s', async (probe) => {

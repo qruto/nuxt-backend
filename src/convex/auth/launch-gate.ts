@@ -4,8 +4,9 @@ import type { AccessGate, AccessPhase, AccessTicket, WaitlistRecord } from '../a
 import { readEnv } from '../core/delivery.js'
 import { DEFAULT_WAITLIST_PATH } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
+import type { SensitiveLimit } from '../core/sensitive-actions.js'
 import { requestLocale } from './request-origin.js'
-import type { AuthMutationCtx, AuthRateLimitName } from './types.js'
+import type { AuthMutationCtx } from './types.js'
 import { keyedCodeHash } from './codes.js'
 import type { AuthHookCtx } from './request-session.js'
 import { authRefusal } from './refusals.js'
@@ -76,7 +77,7 @@ function ticketRequired(phase: AccessPhase, invite: string | null, waitlist?: Wa
  */
 async function tellSharer<DM extends GenericDataModel>(runtime: AuthRuntime<DM> | undefined, ctx: AuthMutationCtx, sharer: NonNullable<WaitlistRecord['sharer']>, site: string | undefined): Promise<void> {
   try {
-    if (!runtime?.email || !site) throw new Error(site ? 'the auth domain has no email domain to send through' : 'SITE_URL is not set')
+    if (!runtime?.email || !site) throw new Error(site ? 'no email instance' : 'SITE_URL is not set')
     const day = Math.floor(Date.now() / DAY_MS)
     const entry = sharer.token.slice(0, sharer.token.indexOf('.'))
     await runtime.email.sendTemplate(ctx, 'waitlistFriendJoined', {
@@ -112,7 +113,7 @@ async function recordWaitlistEntry<DM extends GenericDataModel>(runtime: AuthRun
   const site = readEnv('SITE_URL')?.replace(/\/+$/, '')
   if (entry.sharer?.notify) await tellSharer(runtime, ctx, entry.sharer, site)
   try {
-    if (!runtime?.email || !site) throw new Error(site ? 'the auth domain has no email domain to send through' : 'SITE_URL is not set')
+    if (!runtime?.email || !site) throw new Error(site ? 'no email instance' : 'SITE_URL is not set')
     await runtime.email.sendTemplate(ctx, 'waitlistConfirmation', {
       email,
       statusUrl: `${site}${runtime?.paths?.waitlist ?? DEFAULT_WAITLIST_PATH}#${entry.token}`,
@@ -149,7 +150,7 @@ export async function codeMatches(request: AuthHookCtx, address: string, otp: un
  * joins never holds up existing people's codes; else the route's own
  * (`fallback`). Says whether the address is new, when it was read.
  */
-export async function codeRequestBudget<DM extends GenericDataModel>(runtime: AuthRuntime<DM>, ctx: AuthMutationCtx, type: unknown, email: string, fallback: AuthRateLimitName | undefined): Promise<{ newAddress?: boolean, global: AuthRateLimitName | undefined }> {
+export async function codeRequestBudget<DM extends GenericDataModel>(runtime: AuthRuntime<DM>, ctx: AuthMutationCtx, type: unknown, email: string, fallback: SensitiveLimit['global']): Promise<{ newAddress?: boolean, global: SensitiveLimit['global'] }> {
   if (!runtime.access || type !== 'sign-in' || !runtime.userExists) return { global: fallback }
   const newAddress = !(await runtime.userExists(ctx, email))
   return { newAddress, global: newAddress ? 'signUpOtpGlobal' : fallback }

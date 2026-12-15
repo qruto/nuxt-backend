@@ -341,6 +341,24 @@ async function heldSweeps(rootDir: string, prod: boolean): Promise<string[] | nu
   }
 }
 
+/** One of the component's sweeps, by what it delivers. */
+export type SweepName = typeof SWEEPS[number]['what']
+
+/**
+ * The sweeps whose handle the component holds, each with the app's function
+ * it wakes: what `upgrade` registers again, since the handle kept may name
+ * a function an earlier release deployed. One whose domain `backend.ts`
+ * leaves out is `billing-sweep-handle`'s to report, and not among them.
+ */
+export async function liveSweeps(rootDir: string, prod: boolean): Promise<Array<{ name: SweepName, fn: string }>> {
+  const held = await heldSweeps(rootDir, prod) ?? []
+  if (held.length === 0) return []
+  const read = await readBackendFile(rootDir)
+  const file = read && !('unreadable' in read) ? read : null
+  return SWEEPS.filter(sweep => held.includes(sweep.table) && setsOption(file, sweep.needs) !== false)
+    .map(sweep => ({ name: sweep.what, fn: `${BACKEND_MODULE}:${sweep.wakes.slice(sweep.wakes.indexOf(':') + 1)}` }))
+}
+
 /**
  * `billing-sweep-handle`: the backend component keeps the handle of the
  * gift sweep and of the referral sweep once the app registers one, and

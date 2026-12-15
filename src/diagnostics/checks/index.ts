@@ -11,8 +11,8 @@ import { configuredDeployment } from '../../env-push'
 import { monitoringFindings, readUsageLimits, usageAlertsFinding } from '../../monitoring'
 import { chosenGateways, chosenRoutes } from '../../named-models'
 import { deploymentRoute } from '../context'
-import { FIRST_ADMINISTRATOR, PROVIDER_SETTINGS, PUSH_DEPLOYMENT_ENV, REPAIR_FILES, RETRY_BILLING_EFFECTS, SYNC_EMAIL } from '../repairs'
-import { pagePathFindings } from './auth'
+import { FIRST_ADMINISTRATOR, PROVIDER_SETTINGS, PUSH_DEPLOYMENT_ENV, REPAIR_FILES, RESCHEDULE_ACCOUNT_DELETIONS, RETRY_BILLING_EFFECTS, SYNC_EMAIL } from '../repairs'
+import { overdueDeletionFindings, pagePathFindings } from './auth'
 import { billingCatalogFindings, failedEffectFindings, readBillingLaunch, billingProviderFindings, meterUsageReader, productionAdapter, productionBillsIn, productionCatalogCheck } from './billing'
 import { envDefaultsFindings, functionContractFindings, scaffoldFindings } from './data'
 import { emailSetupFindings } from './email'
@@ -42,6 +42,8 @@ export const CHECKS: Readonly<Record<CapabilityName, readonly DoctorCheck[]>> = 
     { id: 'auth.admin', capability: 'auth', fix: FIRST_ADMINISTRATOR, run: async context => await context.deployed() === null
       ? []
       : adminBootstrapFindings(await deploymentHasAdmin(context.rootDir, { prod: context.prod }), { prod: context.prod, rootDir: context.rootDir }) },
+    // The accounts people asked to delete that are still there a day past their date.
+    { id: 'auth.deletions', capability: 'auth', fix: RESCHEDULE_ACCOUNT_DELETIONS, run: async context => await context.deployed() === null ? [] : overdueDeletionFindings(context.rootDir, { prod: context.prod }) },
     { id: 'auth.consents', capability: 'auth', run: context => consentFindings(context.rootDir, { prod: context.prod }) },
     // Under --prod, the origin production's SITE_URL names, compared and never printed.
     { id: 'auth.site-origin', capability: 'auth', run: async (context) => {

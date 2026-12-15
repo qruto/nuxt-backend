@@ -169,7 +169,7 @@ npx nuxt-backend upgrade                 # files, dev data
 npx nuxt-backend upgrade --prod --yes    # production's data
 ```
 
-`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `pools`). A real `upgrade` prints the same `data`, with what it did. `--diff [name]` only prints the upstream changes to each ejected file, or to the one named, as `data.ejected`.
+`--dry-run` writes nothing and reports what `upgrade` will do (`scaffold`, `api`, `migrations`, `pools`, `erasures`). A real `upgrade` prints the same `data`, with what it did. `--diff [name]` only prints the upstream changes to each ejected file, or to the one named, as `data.ejected`.
 
 ```json
 {
@@ -180,13 +180,17 @@ npx nuxt-backend upgrade --prod --yes    # production's data
   "api": { "added": [{ "name": "createCheckout", "kind": "action", "domain": "billing" }], "removed": [], "changed": [] },
   "ejected": [],
   "migrations": { "deployment": "dev", "state": "done", "migrations": [] },
-  "pools": { "state": "started", "pools": ["workpool"], "failed": [] }
+  "pools": { "state": "started", "pools": ["workpool"], "failed": [] },
+  "erasures": { "state": "rescheduled", "deletions": 3, "due": 1, "retries": 0, "sweeps": ["gift"] }
 }
 ```
 
 - **`from`** is the version your `AGENTS.md` section names, `null` when it names none; **`to`** the one installed.
 - **`scaffold`** lists the files written and a line per change, with `diffs` under `--dry-run`; **`layout`** the move from 0.6's file per domain to `backend.ts`, which deletes nothing; **`api`** the functions added to the lock, removed from it and changed; **`ejected`** the ejected files stamped with an older version.
-- **`migrations`** is the data migrations, and **`pools`** the workpool backfill. [Its JSON Schema](https://nuxt-backend.dev/schemas/upgrade.json) describes the envelope:
+- **`migrations`** is the data migrations, and **`pools`** the workpool backfill.
+- **`erasures`** is the account deletions an earlier release scheduled under a function name this one moved, scheduled again: how many (`deletions`), how many of them are past their date and so erased at once (`due`), how many erasures a provider refused are tried again (`retries`), and the gift and referral `sweeps` registered again. It counts accounts and names none. A cancelled deletion stays cancelled, and running `upgrade` again schedules nothing twice.
+
+[Its JSON Schema](https://nuxt-backend.dev/schemas/upgrade.json) describes the envelope:
 
 | `migrations.state` | Means |
 |---|---|
@@ -206,7 +210,16 @@ npx nuxt-backend upgrade --prod --yes    # production's data
 | `skipped` | The deployment was not reached (`reason`). |
 | `failed` | A pool refused it (`failed[]`); the others still started. |
 
-**Side effects:** writes project files and the dev deployment; `--prod --yes` writes production. **Exit codes:** `0` moved; `1` a migration or a backfill failed, or production was left unmigrated.
+| `erasures.state` | Means |
+|---|---|
+| `rescheduled` | Every deletion that had lost its call has one again. |
+| `none` | None had lost it. |
+| `pending` | A dry run: the counts of what it will schedule. |
+| `skipped` | The deployment was not reached (`reason`). |
+| `needs-push` | The deployment's backend is older than this version, and still carries them out. |
+| `failed` | The deployment refused, or production could not be read (`reason`). |
+
+**Side effects:** writes project files and the dev deployment; `--prod --yes` writes production. **Exit codes:** `0` moved; `1` a migration or a backfill failed, an account deletion could not be scheduled again, or production was left unmigrated.
 
 ## `env push`
 

@@ -197,7 +197,7 @@ interface WaitlistRefs {
     stage: FunctionReference<'mutation', 'internal', { email: string, key: string, answers?: Record<string, string>, launchNews?: { text: string }, source: string, ref?: string, locale?: string }, null>
     place: FunctionReference<'query', 'internal', { id: string, rank?: boolean, perFriend?: number | null }, { status: WaitlistStatus, position: number | null, total: number, boost: number, credit: number, shareCode: string, launchNews: boolean, verifiedAt: number, wave: WaitlistWaveStanding | null } | null>
     planWave: FunctionReference<'mutation', 'internal', { wave: { size: number, opensAt?: number } | null }, null>
-    leave: FunctionReference<'mutation', 'internal', { id: string }, null>
+    leave: FunctionReference<'mutation', 'internal', { id: string }, boolean>
     queue: FunctionReference<'query', 'internal', { limit: number }, string[]>
     admit: FunctionReference<'mutation', 'internal', { ids: string[], max?: number, label?: string, createdBy?: string }, Array<{ id: string, email: string, locale: string | null }>>
     decline: FunctionReference<'mutation', 'internal', { ids: string[], abuse?: boolean }, number>
@@ -370,7 +370,8 @@ export function setupWaitlist(components: AccessComponents, options: SetupWaitli
     handler: async (ctx, { token }) => {
       const id = await entryOf(token)
       if (!id) return null
-      await ctx.runMutation(refs.waitlist.leave, { id })
+      // A link works once: used again, it finds no entry and records nothing.
+      if (!await ctx.runMutation(refs.waitlist.leave, { id })) return null
       await audit.recordBackendEvent(ctx, { type: 'waitlist.left', actor: null })
       return null
     },

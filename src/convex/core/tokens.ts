@@ -42,6 +42,19 @@ export function toHex(bytes: ArrayBuffer | Uint8Array): string {
 }
 
 /**
+ * HMAC-SHA-256 of a client's network address under the auth secret, hex. An
+ * address has too few values for a plain digest to hide it (every IPv4
+ * address hashes in minutes), so the limiter's rows hold a key only the
+ * deployment can compute; the prefix keeps it apart from anything else the
+ * secret signs.
+ */
+export async function clientAddressKey(secret: string, address: string): Promise<string> {
+  const encoder = new TextEncoder()
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  return toHex(await crypto.subtle.sign('HMAC', key, encoder.encode(`client-address:${address.trim().toLowerCase()}`)))
+}
+
+/**
  * A random token from the platform's secure random source: 32 bytes by
  * default, written as 43 URL-safe characters (`A-Z a-z 0-9 - _`), so it
  * goes into a path or a query as it is. Hand it out once and keep only

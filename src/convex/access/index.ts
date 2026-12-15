@@ -1,5 +1,5 @@
 import { RateLimiter } from '@convex-dev/rate-limiter'
-import { type Auth, type FunctionReference, type GenericActionCtx, type GenericDataModel, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import { type Auth, type FunctionReference, type GenericActionCtx, type GenericDataModel, makeFunctionReference, type MutationMeta, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import {
   ACCESS_PHASES,
@@ -37,6 +37,7 @@ import { type AdapterFindOne, type Administrators, createAccessReads } from '../
 import { callerId, type PackagedBuilders, packagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { vAccessConsole, vAccessPhase, vAccessPhaseState, vAdmitResult, vInviteStatus, vMemberTicket } from './validators.js'
 import { DEFAULT_LIMITS } from '../core/rate-limit.js'
+import { clientAddressKey } from '../core/tokens.js'
 
 // Launch phases, invite codes, access links and invitations by address:
 // what `backend.access` holds, and what the auth domain
@@ -433,6 +434,17 @@ function secret(): string {
   return secrets()[0]!
 }
 
+/**
+ * What a signed-out caller's bucket is keyed by: its network address as the
+ * platform saw it, hashed under the auth secret. `null` where there is none
+ * (a call no client made, or a backend too old to say): the ceiling alone
+ * limits such a call.
+ */
+async function clientKey(ctx: { meta: Pick<MutationMeta, 'getRequestMetadata'> }): Promise<string | null> {
+  const request = await ctx.meta.getRequestMetadata().catch(() => null)
+  return request?.ip ? clientAddressKey(secret(), request.ip) : null
+}
+
 /** A label, trimmed; refused when empty or too long. */
 function checkLabel(label: string, what: string): string {
   const trimmed = label.trim()
@@ -722,8 +734,10 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     returns: v.object({ status: vInviteStatus }),
     handler: async (ctx, { code }): Promise<{ status: InviteStatus }> => {
       if (limiter) {
-        const identity = await ctx.auth.getUserIdentity()
-        if (identity) await limiter.limit(ctx, 'inviteCheck', { key: identity.subject, throws: true })
+        // Per account, else per client address, then the ceiling: without a bucket of its own, one
+        // signed-out script could spend the ceiling and refuse everyone else's code.
+        const key = (await ctx.auth.getUserIdentity())?.subject ?? await clientKey(ctx)
+        if (key) await limiter.limit(ctx, 'inviteCheck', { key, throws: true })
         await limiter.limit(ctx, 'inviteCheckGlobal', { throws: true })
       }
       const tokenHash = await lookupHash(ctx, code)

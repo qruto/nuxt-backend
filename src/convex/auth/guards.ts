@@ -23,6 +23,7 @@ import { pausedData } from '../flags/pauses.js'
 import { deploymentAudience, PROOF_HEADER, PROTECTED_AUTH_ROUTES, requestSubject, verifyProof } from '../core/proof.js'
 import { REAUTHENTICATE_HEADER } from '../core/constants.js'
 import { type SensitiveAction, type SensitiveLimit, sensitiveRoute } from '../core/sensitive-actions.js'
+import { clientAddressKey } from '../core/tokens.js'
 
 // The request-level guards: the routes the package turns off, the sign-in
 // gate, the bot check's proof, re-authentication, and every route's row of
@@ -182,10 +183,12 @@ function routeLimit(path: string): SensitiveLimit {
  */
 async function spend<DM extends GenericDataModel>(
   { runtime, ctx }: Pick<Guarded<DM>, 'runtime' | 'ctx'>,
-  limit: AuthRateLimitName | undefined,
+  row: SensitiveLimit['global'],
   key?: string,
 ): Promise<void> {
-  if (!runtime.rateLimiter || !limit) return
+  if (!runtime.rateLimiter || !row) return
+  // A route's row names auth limits: only a function's row names another (test/unit/sensitive-actions.test.ts).
+  const limit = row as AuthRateLimitName
   // The client spreads the refusal's body into the result's `error`, so
   // `retryAfter` is how `useLoginFlow` can say when to retry.
   const { ok, retryAfter } = key ? await runtime.rateLimiter.limit(ctx, limit, { key }) : await runtime.rateLimiter.limit(ctx, limit)
@@ -620,7 +623,7 @@ function assertSessionMay(request: AuthHookCtx, session: RequestSession, row: Se
 async function spendAnonymous<DM extends GenericDataModel>(guarded: Guarded<DM>, limit: SensitiveLimit): Promise<void> {
   if (limit.address) return
   const address = limit.client ? clientAddress(guarded.request) : null
-  if (limit.client && address) await spend(guarded, limit.client, await addressKey(guarded.request.context.secret, address))
+  if (limit.client && address) await spend(guarded, limit.client, await clientAddressKey(guarded.request.context.secret, address))
   await spend(guarded, limit.global)
 }
 
@@ -628,8 +631,7 @@ async function spendAnonymous<DM extends GenericDataModel>(guarded: Guarded<DM>,
 async function spendForCaller<DM extends GenericDataModel>(guarded: Guarded<DM>, session: RequestSession, limit: SensitiveLimit): Promise<void> {
   const check = ROUTE_CHECKS[guarded.request.path]
   if (await check?.accepts?.(guarded, session) === false) return
-  // A route's row names auth limits: only a function's row names `write` or `billingSync` (test/unit/sensitive-actions.test.ts).
-  for (const name of [limit.caller ?? []].flat()) await spend(guarded, name as AuthRateLimitName, session.user.id)
+  for (const name of [limit.caller ?? []].flat()) await spend(guarded, name, session.user.id)
   await check?.then?.(guarded, session)
   // The caller's own budget allowed this one, so it may spend the shared
   // ceiling — never the other way round.
@@ -944,17 +946,4 @@ function hex(bytes: ArrayBuffer): string {
  */
 async function hashKey(value: string): Promise<string> {
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value.trim().toLowerCase())))
-}
-
-/**
- * HMAC-SHA-256 of a client's network address under the auth secret, hex. An
- * address has too few values for a plain digest to hide it (every IPv4
- * address hashes in minutes), so the limiter's rows hold a key only the
- * deployment can compute; the prefix keeps it apart from anything else the
- * secret signs.
- */
-async function addressKey(secret: string, address: string): Promise<string> {
-  const encoder = new TextEncoder()
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  return hex(await crypto.subtle.sign('HMAC', key, encoder.encode(`client-address:${address.trim().toLowerCase()}`)))
 }

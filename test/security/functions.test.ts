@@ -42,7 +42,7 @@ const POLICY_KEYS = new Set(['access', 'entity', 'feature', 'recentSignIn', 'rol
  * The `user` and `member` writes that spend no `write`, each by its
  * `limit: false` and why: the account's defence and its ways out, which a
  * stolen session that drains the bucket must not block, and a metered call
- * that spends its own limit. A new one is a reviewed line here.
+ * and a report, which spend their own limit. A new one is a reviewed line here.
  */
 const SPENDS_NO_WRITE: Record<string, string> = {
   'backend:revokeSession': 'signs a device out: the account\'s defence',
@@ -54,6 +54,7 @@ const SPENDS_NO_WRITE: Record<string, string> = {
   'backend:revokeShareLink': 'a way out: takes a shared link back',
   'backend:cancelSubscription': 'a way out: ends the plan',
   'backend:withdraw': 'a way out: the EU withdrawal right',
+  'backend:reportContent': 'spends its own `report`, ten an hour, far under `write`',
   'ai:transform': 'a metered AI call: spends the meter\'s own limit',
 }
 

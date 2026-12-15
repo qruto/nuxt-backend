@@ -455,6 +455,11 @@ export const FINDING_DOCS = {
     why: 'The proxy forwards to the HTTP routes\' origin the build baked in, derived from the backend URL the build knew. A build that knew none (`NUXT_PUBLIC_BACKEND_URL` set for the runtime only) leaves it empty, and every sign-in request fails.',
     fix: 'Set `NUXT_PUBLIC_BACKEND_URL` where the app builds, or set `NUXT_PUBLIC_BACKEND_SITE_URL` on the app\'s host to the deployment\'s `https://<name>.convex.site` URL, then redeploy ([Deploy to Vercel](/docs/ship/deploy/vercel#the-backends-url-at-build)).',
   },
+  'account-deletions': {
+    checks: 'The accounts people asked to delete that are still there more than a day past their date: one or more warns. They are counted on the deployment (`convex run --component backend --inline-query`, which answers the count and reads out no account). A deletion put off because the account is the only owner of a workspace others belong to has a new date, and is not counted. No finding when the deployment cannot be read.',
+    why: 'The call that erases an account was scheduled when the deletion was asked for, under the function name of that release. 0.7 moved every function, so a deletion 0.6 scheduled never runs unless `upgrade` scheduled it again: the account and its data stay, though its owner was told they would go.',
+    fix: '`npx nuxt-backend doctor --fix`, confirmed first, or `npx nuxt-backend upgrade` (`--prod --yes` for production): both schedule them again, and an account past its date is erased at once, for good. A cancelled deletion stays cancelled.',
+  },
   'admin-bootstrap': {
     checks: 'Whether an account on the deployment holds the `admin` role, read off the auth tables of the `backend` component (`convex run --component backend --inline-query`, which answers `true` or `false` and reads no address). An account whose roles include `admin` passes (`admin,support` too); none warns. Only the `admin` role itself is looked for: administrators who hold only a role of the app\'s own read as none, so give them `admin` as well. No finding when the deployment cannot be read, or when it holds more than 8,000 accounts and none of the first 8,000 is an administrator.',
     why: 'Until an account holds the role, nobody can open the admin console at `/admin`, ban an account, sign its devices out or act as it to help.',

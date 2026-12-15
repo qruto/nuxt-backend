@@ -99,6 +99,9 @@ const statuses = (state: PackageMigrationStatus['state'], extra: Partial<Package
 /** The probe that has the deployment list its component paths. */
 const LISTING = ['run', '--component', '__nuxt_backend_component_listing__', '--inline-query', 'return null']
 
+/** The count of the account deletions and retries that lost their call. */
+const LOST = ['run', '--component', 'backend', 'erasures:lost', '{"timer":"backend:eraseAccountData"}']
+
 /** The Convex CLI's refusal of an unknown component path, which lists the ones mounted. */
 const listed = (components: string[]) => new ConvexCliError('convex run exited with code 1', { code: 1, signal: null, timedOut: false, stderrTail: 'Omit `--component` to target the app root.', components })
 
@@ -123,7 +126,7 @@ describe('a 0.6 starter, which upgrade moves to backend.ts', () => {
     const before = snapshot()
     const envelope = await upgradeEnvelope()
     expect(envelope).toMatchObject({ schema: 'https://nuxt-backend.dev/schemas/upgrade.json', ok: true, command: 'upgrade', dryRun: false, deployment: { kind: 'none' }, errors: [] })
-    expect(Object.keys(envelope.data).sort()).toEqual(['api', 'ejected', 'from', 'layout', 'migrations', 'pools', 'scaffold', 'to'])
+    expect(Object.keys(envelope.data).sort()).toEqual(['api', 'ejected', 'erasures', 'from', 'layout', 'migrations', 'pools', 'scaffold', 'to'])
     const report = { ...envelope.data, dryRun: envelope.dryRun, next: envelope.next }
     // No dev deployment: the workpools are not asked either.
     expect(report.pools).toMatchObject({ state: 'skipped', pools: [] })
@@ -338,6 +341,7 @@ describe('the data migrations', () => {
       ['run', '--component', 'backend', 'migrations:status', '{}'],
       ['run', '--component', 'backend', 'migrations:run', '{}'],
       LISTING,
+      LOST,
     ])
     expect(report.migrations).toEqual({ deployment: 'dev', state: 'done', migrations: statuses('done') })
     expect(process.exitCode).toBeUndefined()
@@ -349,7 +353,7 @@ describe('the data migrations', () => {
     deployment(statuses('done'))
     expect((await upgradeJson()).migrations.state).toBe('done')
     // A dry run lists no component: the backfill is pending.
-    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'migrations:status', '--inline-query'])
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'erasures:lost', 'migrations:status', '--inline-query', 'erasures:lost'])
   })
 
   it('name billing resync next for an app that bills, once the deployment is migrated, and never run it', async () => {
@@ -386,7 +390,7 @@ describe('the data migrations', () => {
   it('start one that failed again, and fail the command when it fails again', async () => {
     deployment(statuses('failed', { error: 'boom' }), statuses('failed', { error: 'boom' }))
     expect((await upgradeJson()).migrations.state).toBe('failed')
-    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'migrations:run', '--inline-query'])
+    expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args.at(-2))).toEqual(['migrations:status', 'migrations:run', '--inline-query', 'erasures:lost'])
     expect(process.exitCode).toBe(1)
   })
 
@@ -406,7 +410,51 @@ describe('the data migrations', () => {
       ['run', '--component', 'backend', '--prod', 'migrations:status', '{}'],
       ['run', '--component', 'backend', '--prod', 'migrations:run', '{}'],
       ['run', '--prod', ...LISTING.slice(1)],
+      ['run', '--prod', ...LOST.slice(1)],
     ])
+  })
+
+  /** A deployment migrated already, which answers the count of its lost erasures, and what it was asked to run. */
+  function losing(lost: object | Error) {
+    const ran: string[] = []
+    deployment()
+    vi.mocked(runConvex).mockImplementation(async (_root, args) => {
+      if (args.includes('migrations:status')) return { stdout: JSON.stringify(statuses('done')), stderr: '' }
+      if (args.includes('__nuxt_backend_component_listing__')) throw listed([])
+      if (args.includes('erasures:lost')) {
+        if (lost instanceof Error) throw lost
+        return { stdout: JSON.stringify(ran.length > 0 ? { deletions: 0, due: 0, retries: 0 } : lost), stderr: '' }
+      }
+      if (args.includes('--inline-query')) return { stdout: '[]', stderr: '' }
+      ran.push(args.slice(-2).join(' '))
+      return { stdout: 'null', stderr: '' }
+    })
+    return ran
+  }
+
+  it('are followed by the account deletions 0.6 scheduled, counted on a dry run and then scheduled again', async () => {
+    const ran = losing({ deletions: 3, due: 1, retries: 0 })
+    expect((await upgradeJson('--dry-run')).erasures).toEqual({ state: 'pending', deletions: 3, due: 1, retries: 0, sweeps: [] })
+    expect(ran).toEqual([])
+    expect((await upgradeJson()).erasures).toEqual({ state: 'rescheduled', deletions: 3, due: 1, retries: 0, sweeps: [] })
+    expect(ran).toEqual(['backend:eraseAccountData {"reschedule":true}'])
+  })
+
+  it('wait for a push when the deployment cannot count those deletions, and fail --prod then', async () => {
+    losing(absent())
+    const report = await upgradeJson()
+    expect(report.erasures.state).toBe('needs-push')
+    expect(report.next.slice(0, 2)).toEqual(['npx nuxt-backend dev', 'npx nuxt-backend upgrade'])
+    expect(process.exitCode).toBeUndefined()
+    vi.stubEnv('CONVEX_DEPLOY_KEY', deployKey('prod'))
+    expect((await upgradeEnvelope('--prod', '--yes')).errors).toEqual([expect.objectContaining({ code: 'production-unmigrated', fix: PRODUCTION_DEPLOY })])
+    expect(process.exitCode).toBe(1)
+  })
+
+  it('fail the command when production\'s deletions cannot be read', async () => {
+    losing(new Error('network down'))
+    vi.stubEnv('CONVEX_DEPLOY_KEY', deployKey('prod'))
+    expect((await upgradeEnvelope('--prod', '--yes')).errors).toEqual([expect.objectContaining({ code: 'erasures-failed', fix: 'npx nuxt-backend upgrade --prod --yes' })])
   })
 
   it('fail --prod when production runs an older backend', async () => {
@@ -452,6 +500,7 @@ describe('the workpool backfill', () => {
       ['run', '--component', 'backend', POOL_BACKFILL, '{}'],
       ['run', '--component', 'backend/resend/emailWorkpool', POOL_BACKFILL, '{}'],
       ['run', '--component', 'workpool', POOL_BACKFILL, '{}'],
+      LOST,
     ])
     expect(process.exitCode).toBeUndefined()
   })
@@ -500,7 +549,7 @@ describe('what it refuses, before it reads or writes anything', () => {
   })
 
   it.each([
-    [['--prod'], [], '--prod migrates the production data: add --yes to confirm, or --dry-run to see where it stands.'],
+    [['--prod'], [], '--prod migrates the production data, and erases the accounts whose deletion an earlier release left past its date: add --yes to confirm, or --dry-run to see where it stands.'],
     [['--prod', '--yes'], ['dev'], 'CONVEX_DEPLOY_KEY is a dev deploy key, and the Convex CLI would migrate that deployment instead of production. Use the production deploy key.'],
     [[], ['prod'], 'CONVEX_DEPLOY_KEY is a prod deploy key, and the Convex CLI follows it whatever the flags say, so the dev data migrations would run on that deployment. Unset it to migrate the dev deployment, or run with --prod --yes for production.'],
   ])('%j with a %j deploy key', async (args, key, message) => {
