@@ -16,8 +16,9 @@ let ingest: ReturnType<typeof vi.fn>
 let pending: Array<{ externalId: string, customerId: string, meterId: string, name: string, amount: number, at: number }>
 let calls: Array<[string, Record<string, unknown>]>
 
-const contextOf = (meters: boolean) => ({
-  adapter: { name: 'stripe', capabilities: { meters }, client: () => ({ usage: { ingest } }) },
+const contextOf = (meters: boolean, { client = () => ({ usage: { ingest } }), accessToken = 'polar_oat_fake' as string | undefined } = {}) => ({
+  accessToken,
+  adapter: { name: 'polar', capabilities: { meters }, client },
   components: { backend: { records } },
   // The meter sums its own property, which the mirror sends with each record.
   creditMeters: { credits: { meterId: 'mtr_credits', eventName: 'ai_tokens', property: 'amount' } },
@@ -116,6 +117,20 @@ describe('the meter mirror', () => {
     expect(marked.filter(each => !each.refused).flatMap(each => each.externalIds).sort()).toEqual(['s0', 's1', 's2', 's3', 's4', 's6', 's7'])
     // Halves down to the one: never more sends than twice the depth past the first.
     expect(ingest.mock.calls.length).toBeLessThanOrEqual(1 + 2 * Math.ceil(Math.log2(8)))
+  })
+
+  test('asks nothing of the provider while a spend settles: one that cannot even be built leaves the spend queued, and the runner tries again', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const mirror = createLedgerMirror(contextOf(true, { client: () => {
+      throw new Error('no client')
+    } }))
+    await mirror.recordSpend(ctx, spend('w1'))
+    expect(calls.filter(([reference]) => reference === 'recordUsage').map(([, args]) => args.mirror)).toEqual([{ customerId: 'cus_1', runner: 'function://runner' }])
+    pending = [row(1)]
+    expect(await mirror.mirrorBatch(ctx)).toBe(NOW + MIRROR_RETRY_MS)
+    expect(calls.filter(([reference]) => reference === 'markMirrored')).toHaveLength(0)
+    expect(error).toHaveBeenCalledOnce()
+    error.mockRestore()
   })
 
   test('does nothing where the provider has no meters, or nothing waits', async () => {

@@ -35,15 +35,14 @@ type StartArgs = { entityId?: string, kind?: CreatedEntityKind, cursor?: string,
 export type WelcomeRun = true | 'check'
 
 /**
- * What one welcome grant did: `granted`, `granted_before` (the provider
- * held the event already: a retry, or a second start), `none` (the catalog
- * grants no welcome credits), `gone` (the entity or its customer no longer
- * exists) or `not_configured` (no provider token).
+ * What one welcome grant did: `granted`, `granted_before` (the ledger
+ * held the grant already: a retry, or a second start), `none` (the catalog
+ * grants no welcome credits) or `gone` (the entity no longer exists).
  */
-export type WelcomeGrant = 'granted' | 'granted_before' | 'none' | 'gone' | 'not_configured'
+export type WelcomeGrant = 'granted' | 'granted_before' | 'none' | 'gone'
 
 /** What one start did, as the internal action answers it. */
-export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | 'no_plan' | 'not_configured'
+export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | 'no_plan'
 
 /** The kind of billing entity the auth layer made: one billing does not bill is no entity of it. */
 export type CreatedEntityKind = 'workspace' | 'user'

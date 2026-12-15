@@ -309,7 +309,7 @@ export async function meterMirrorFindings(rootDir: string, { prod, now = Date.no
       'billing-meter-mirror',
       'warn',
       `${drift.pending >= 1000 ? '1,000 or more' : drift.pending} ${drift.pending === 1 ? 'spend' : 'spends'} the credit ledger recorded over an hour ago ${drift.pending === 1 ? 'has' : 'have'} not reached the provider's meter${since}. Balances stay right (the ledger keeps them); the provider's usage reports and any usage-based price lag behind.`,
-      `Read the \`billing.meter_mirror_failed\` lines in the deployment's logs (npx convex logs${flag}) for the provider's answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own.`,
+      `Read the \`billing.meter_mirror_failed\` lines in the deployment's logs (npx convex logs${flag}) for the provider's answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own. With no BILLING_ACCESS_TOKEN at all it waits, and the first billing delivery or overage after you set one sends it.`,
     )]
   }
   const totals = readIngested ? await meterTotalProblems(rootDir, prod, now, readIngested) : []

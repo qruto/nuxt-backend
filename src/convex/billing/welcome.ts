@@ -16,11 +16,11 @@ import type { RunWriteCtx } from './types/base.js'
 // the reverse trial begins, not when it ends. The person is their address,
 // tags and dots taken out, kept as a hash, as the reverse trial keys it: a
 // second workspace of the same owner, or an account made again, gets none.
-// The grant is a refund-shaped usage event keyed `welcome:<entityId>`: the
-// provider drops a second event under the same key, so a retried grant, or a
-// second start that raced the first, gives nothing more. It runs on the free
-// plan's workpool, apart from the start, so a provider that refuses it
-// retries the grant alone.
+// The grant is the credit ledger's, keyed `welcome:<entityId>`, and the
+// ledger takes a key once: a retried grant, or a second start that raced the
+// first, gives nothing more. No billing provider is asked, so an app with
+// none connected grants them too. It runs on the free plan's workpool, apart
+// from the start, so one that fails is retried alone.
 
 /**
  * The plus tag and the dots taken out of an address's local part, lower-cased:
@@ -49,7 +49,7 @@ export function welcomeKey(entityId: string): string {
 
 /** The welcome credits of one `setupBilling` call: claimed per person, queued after the first start, granted on the workpool. */
 export function createWelcomeCredits(
-  { catalogIds, accessToken, entityDeleting, cache }: Pick<BillingContext, 'catalogIds' | 'accessToken' | 'entityDeleting' | 'cache'>,
+  { catalogIds, entityDeleting, cache }: Pick<BillingContext, 'catalogIds' | 'entityDeleting' | 'cache'>,
   { refund }: Pick<BillingCredits, 'refund'>,
   { refreshEntitlements }: Pick<BillingEntitlements, 'refreshEntitlements'>,
   freePlan: Pick<BillingFreePlan, 'queueWelcome' | 'checkWelcome'>,
@@ -86,7 +86,6 @@ export function createWelcomeCredits(
    */
   const run = async (ctx: RunWriteCtx, entityId: string, mode: WelcomeRun = true): Promise<WelcomeGrant> => {
     if (!grant) return 'none'
-    if (!accessToken) return 'not_configured'
     if (await entityDeleting(ctx, entityId)) return 'gone'
     if (mode === 'check') {
       try {
