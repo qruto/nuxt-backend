@@ -157,6 +157,7 @@
     "check:budgets": "node scripts/budgets.mjs --check",
     "check:manifest": "installed-check -d --no-workspaces",
     "check:rulesets": "node scripts/check-rulesets.mjs",
+    "check:convex-runtime": "node scripts/check-convex-runtime.mjs",
     "check:consumer-types": "node scripts/check-consumer-types.mjs",
     "generate": "pnpm run pages:registry && pnpm run api:generate && pnpm run starter:generate && pnpm run labels:messages && pnpm run design:gamut && pnpm run docs:reference && pnpm run docs:includes && pnpm run docs:lookups && pnpm run docs:style && pnpm run design:contrast && pnpm run panels:sync && pnpm run agents:generate",
     "docs:includes": "node scripts/docs-includes.mjs",

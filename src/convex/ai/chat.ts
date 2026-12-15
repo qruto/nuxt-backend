@@ -6,7 +6,9 @@ import {
   type GenericMutationCtx,
   type GenericQueryCtx,
   makeFunctionReference,
+  type PaginationOptions,
   paginationOptsValidator,
+  type PaginationResult,
   type RegisteredAction,
   type RegisteredMutation,
   type RegisteredQuery,
@@ -24,14 +26,17 @@ import { vChatMessagePage, vChatThread } from './validators.js'
 import type { Knowledge } from './knowledge.js'
 import { KNOWLEDGE_SEARCH } from './knowledge.js'
 import { backendError } from '../core/errors.js'
+import { fromMounted } from '../core/mounted.js'
 import { logBackend } from '../core/log.js'
 
 // Chat threads on Convex's Agent component (`ai.chat`): the component keeps
 // the threads and messages, builds each reply's context and saves the reply
 // as it streams; the package adds who owns a thread (a row in the backend
 // component), the metering of each reply, the workspace scoping, export and
-// erasure. The Agent component is the app's own mount (`app.use(agent)`), an
-// optional peer loaded only when a chat runs.
+// erasure. The Agent component is the app's own mount (`app.use(agent)`) and
+// its package an optional peer, which Convex can load with `import()` in an
+// action only: the reply loads its client, and the queries and mutations call
+// the component's functions directly.
 
 /** One thread in a person's list. */
 export interface ChatThread {
@@ -141,12 +146,42 @@ interface ThreadRefs {
 /** The Agent component's functions the chat calls directly. */
 interface AgentRefs {
   threads: {
+    createThread: FunctionReference<'mutation', 'internal', { userId: string, title: string }, { _id: string }>
     deleteAllForThreadIdAsync: FunctionReference<'mutation', 'internal', { threadId: string }, unknown>
   }
   messages: {
-    listMessagesByThreadId: FunctionReference<'query', 'internal', Record<string, unknown>, unknown>
+    addMessages: FunctionReference<'mutation', 'internal', { threadId: string, userId: string, agentName: string, promptMessageId?: string, messages: SavedMessage[] }, { messages: Array<{ _id: string }> }>
+    listMessagesByThreadId: FunctionReference<'query', 'internal', { threadId: string, order: 'desc', paginationOpts: PaginationOptions }, PaginationResult<AgentMessage>>
     updateMessage: FunctionReference<'mutation', 'internal', { messageId: string, patch: { status?: 'pending' | 'success' | 'failed', error?: string } }, unknown>
   }
+  streams: {
+    list: FunctionReference<'query', 'internal', { threadId: string, statuses: ['streaming'] }, Array<{ streamId: string, order: number, stepOrder: number }>>
+    listDeltas: FunctionReference<'query', 'internal', { threadId: string, cursors: Array<{ streamId: string, cursor: number }> }, StreamDelta[]>
+  }
+}
+
+/** A message as the Agent component stores it, by the little of it the chat reads. */
+interface AgentMessage {
+  threadId: string
+  order: number
+  stepOrder: number
+  status: 'pending' | 'success' | 'failed'
+  message?: { role: string, content: string | Array<{ type: string, text?: string }> }
+  text?: string
+}
+
+/** A message the chat saves: a person's text, or a reply that could not be written. */
+interface SavedMessage {
+  message: { role: 'user' | 'assistant', content: string }
+  status?: 'failed'
+  error?: string
+}
+
+/** A piece of a reply being written. */
+interface StreamDelta {
+  streamId: string
+  start: number
+  parts: unknown[]
 }
 
 type AgentModule = typeof import('@convex-dev/agent')
@@ -156,17 +191,20 @@ interface ReplyingAgent {
   streamText: (ctx: unknown, thread: { threadId: string, userId: string }, args: Record<string, unknown>, options: { saveStreamDeltas: boolean }) => Promise<{ consumeStream: () => Promise<void>, text: PromiseLike<string> }>
 }
 
-/** The Agent component's client, or the refusal that says to install it. */
-export async function loadAgent(): Promise<AgentModule> {
+/** The refusal of a chat whose Agent component is not installed or not mounted. */
+const noAgent = (why: string) => backendError(
+  'unavailable',
+  { service: 'ai', reason: 'not_configured' },
+  `[nuxt-backend] ai.chat needs Convex's Agent component: \`pnpm add @convex-dev/agent\`, then mount it in backend/convex.config.ts: delete the file's first line (the marker, so the file is yours) and add its import and \`app.use(agent)\`. (${why})`,
+)
+
+/** The Agent component's client, or the refusal that says to install it. In an action only: Convex runs `import()` nowhere else. */
+async function loadAgent(): Promise<AgentModule> {
   try {
     return await import('@convex-dev/agent')
   }
   catch (error) {
-    throw backendError(
-      'unavailable',
-      { service: 'ai', reason: 'not_configured' },
-      `[nuxt-backend] ai.chat needs Convex's Agent component: \`pnpm add @convex-dev/agent\`, then mount it in backend/convex.config.ts: delete the file's first line (the marker, so the file is yours) and add its import and \`app.use(agent)\`. (${error instanceof Error ? error.message : String(error)})`,
-    )
+    throw noAgent(error instanceof Error ? error.message : String(error))
   }
 }
 
@@ -185,13 +223,34 @@ function requireText(text: string): string {
 }
 
 /** A reply's status as the page reads it. */
-function statusOf(status: string): ChatMessage['status'] {
+function statusOf(status: AgentMessage['status']): ChatMessage['status'] {
   if (status === 'failed') return 'failed'
   return status === 'success' ? 'done' : 'streaming'
 }
 
+/** A stored message's text: its content, or its text parts, joined as the Agent component's own client joins them. */
+function textOf({ message, text }: AgentMessage): string {
+  const content = message?.content
+  if (typeof content === 'string') return content || text || ''
+  return content?.flatMap(part => part.type === 'text' && part.text ? [part.text] : []).join(' ') || text || ''
+}
+
+/** A thread's message and where it stands in the thread. */
+type PlacedMessage = ChatMessage & { order: number, stepOrder: number }
+
+/**
+ * A stored message as the page reads it, or nothing for one the page does
+ * not show: a message the safety check flagged, hidden with the reply it
+ * never got. A chat gives its model no tools, so each row is one message.
+ */
+function shownMessage(row: AgentMessage): PlacedMessage[] {
+  const role = row.message?.role
+  if (role !== 'assistant' && (role !== 'user' || row.status === 'failed')) return []
+  return [{ id: `${row.threadId}-${row.order}-${row.stepOrder}`, role, text: textOf(row), status: statusOf(row.status), order: row.order, stepOrder: row.stepOrder }]
+}
+
 /** The text a stream's saved deltas spell so far: each text part's delta, in order. */
-function streamedText(deltas: ReadonlyArray<{ streamId: string, start: number, parts: unknown[] }>, streamId: string): string {
+function streamedText(deltas: readonly StreamDelta[], streamId: string): string {
   return deltas
     .filter(delta => delta.streamId === streamId)
     .sort((a, b) => a.start - b.start)
@@ -297,20 +356,14 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
         const empty = { page: [] as ChatMessage[], isDone: true, continueCursor: '' }
         const caller = await ownerFor(ctx, 'read')
         if (!caller || !await ownThread(ctx, threadId, caller)) return empty
-        const agent = await loadAgent()
-        const component = agentComponent as Parameters<AgentModule['listUIMessages']>[1]
-        const listed = await agent.listUIMessages(ctx as never, component, { threadId, paginationOpts })
-        const page: Array<ChatMessage & { order: number, stepOrder: number }> = listed.page
-          // A message the safety check flagged is hidden, with the reply it never got.
-          .filter(message => (message.role === 'user' || message.role === 'assistant') && !(message.role === 'user' && message.status === 'failed'))
-          .map(message => ({ id: message.key, role: message.role as ChatMessage['role'], text: message.text, status: statusOf(message.status), order: message.order, stepOrder: message.stepOrder }))
+        const listed = await fromMounted(ctx.runQuery(agentRefs.messages.listMessagesByThreadId, { threadId, order: 'desc', paginationOpts }), noAgent)
+        const page = listed.page.flatMap(shownMessage)
         // The reply being written: its saved deltas, merged into its pending message.
-        const streams = await agent.listStreams(ctx as never, component, { threadId, includeStatuses: ['streaming'] })
+        const streams = await ctx.runQuery(agentRefs.streams.list, { threadId, statuses: ['streaming'] })
         if (streams.length > 0) {
-          const synced = await agent.syncStreams(ctx as never, component, { threadId, streamArgs: { kind: 'deltas', cursors: streams.map(stream => ({ streamId: stream.streamId, cursor: 0 })) } })
-          const deltas = synced?.kind === 'deltas' ? synced.deltas : []
+          const deltas = await ctx.runQuery(agentRefs.streams.listDeltas, { threadId, cursors: streams.map(stream => ({ streamId: stream.streamId, cursor: 0 })) })
           for (const stream of streams) {
-            const text = streamedText(deltas as never, stream.streamId)
+            const text = streamedText(deltas, stream.streamId)
             const pending = page.find(message => message.role === 'assistant' && message.order === stream.order && message.status === 'streaming')
             if (pending) {
               if (text.length > pending.text.length) pending.text = text
@@ -343,11 +396,10 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
           ? await prepareAppReply(ctx, caller.userId)
           : await prepare(ctx as unknown as RunCtx, { meter: meter as string | false, limit: definition.limit, cost, allowOverage: definition.allowOverage, model: model ?? undefined, allowRefresh: false })
         if (definition.knowledge && !definition.knowledge.reachable()) throw modelRefusal(refusalRouting(definition.knowledge.modelId, routing))
-        const agent = await loadAgent()
-        const component = agentComponent as Parameters<AgentModule['saveMessage']>[1]
         let threadId = existing?.threadId
         if (!threadId) {
-          threadId = await agent.createThread(ctx as never, component, { userId: caller.userId, title: titleOf(text) })
+          const thread = await fromMounted(ctx.runMutation(agentRefs.threads.createThread, { userId: caller.userId, title: titleOf(text) }), noAgent)
+          threadId = thread._id
           await ctx.runMutation(rows.createThread, {
             threadId,
             chat: name,
@@ -361,11 +413,11 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
         else {
           await ctx.runMutation(rows.touchThread, { threadId })
         }
-        const { messageId } = await agent.saveMessage(ctx as never, component, { threadId, userId: caller.userId, prompt: text, agentName: name })
+        const { messages: saved } = await ctx.runMutation(agentRefs.messages.addMessages, { threadId, userId: caller.userId, agentName: name, messages: [{ message: { role: 'user', content: text } }] })
         // The reply runs next to this function, by its exported name.
         const { name: self } = await ctx.meta.getFunctionMetadata()
         const replyRef = makeFunctionReference<'action'>(`${self.slice(0, self.lastIndexOf(':'))}:reply`)
-        await ctx.scheduler.runAfter(0, replyRef, { threadId, promptMessageId: messageId, text, owner: caller.owner, userId: caller.userId, reservation, usage })
+        await ctx.scheduler.runAfter(0, replyRef, { threadId, promptMessageId: saved[0]!._id, text, owner: caller.owner, userId: caller.userId, reservation, usage })
         await armRelease(ctx as never, reservation)
         return threadId
       },
@@ -492,14 +544,12 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
     /** A failed reply in the thread, for a reply refused before it started streaming. */
     const markReplyFailed = async (ctx: ActionCtx, args: { threadId: string, promptMessageId: string, userId: string }, error: unknown): Promise<void> => {
       try {
-        const agent = await loadAgent()
-        await agent.saveMessage(ctx as never, agentComponent as never, {
+        await ctx.runMutation(agentRefs.messages.addMessages, {
           threadId: args.threadId,
           userId: args.userId,
-          promptMessageId: args.promptMessageId,
-          message: { role: 'assistant', content: '' },
-          metadata: { status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'refused' },
           agentName: name,
+          promptMessageId: args.promptMessageId,
+          messages: [{ message: { role: 'assistant', content: '' }, status: 'failed', error: error instanceof Error ? error.message.slice(0, 500) : 'refused' }],
         })
       }
       catch (marking) {

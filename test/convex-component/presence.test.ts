@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { beforeEach, describe, expect, test } from 'vitest'
-import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric } from 'convex/server'
+import { componentsGeneric, defineSchema, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import presenceTest from '@convex-dev/presence/test'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
@@ -22,7 +22,13 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   './presence.js': () => Promise.resolve({ list: open.list, heartbeat: open.heartbeat, disconnect: open.disconnect }),
   './guarded.js': () => Promise.resolve({ heartbeat: guarded.heartbeat }),
   './small.js': () => Promise.resolve({ list: small.list }),
-  './rooms.js': () => Promise.resolve({ remove: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.presence.removeRoomUser(ctx, roomId, userId) }) }),
+  './rooms.js': () => Promise.resolve({
+    clear: mutationGeneric({ args: { roomId: v.string() }, handler: (ctx, { roomId }) => open.presence.removeRoom(ctx, roomId) }),
+    note: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.presence.updateRoomUser(ctx, roomId, userId, { cursor: 3 }) }),
+    people: queryGeneric({ args: { roomId: v.string(), onlineOnly: v.optional(v.boolean()) }, handler: (ctx, { roomId, onlineOnly }) => open.presence.listRoom(ctx, roomId, onlineOnly) }),
+    rooms: queryGeneric({ args: { userId: v.string() }, handler: (ctx, { userId }) => open.presence.listUser(ctx, userId) }),
+    remove: mutationGeneric({ args: { roomId: v.string(), userId: v.string() }, handler: (ctx, { roomId, userId }) => open.presence.removeRoomUser(ctx, roomId, userId) }),
+  }),
 }, { mounts: { presence: presenceTest } })
 
 const refs = {
@@ -31,8 +37,18 @@ const refs = {
   disconnect: makeFunctionReference<'mutation', { sessionToken: string }>('presence:disconnect'),
   small: makeFunctionReference<'query', { roomToken: string }, Array<{ userId: string }>>('small:list'),
   remove: makeFunctionReference<'mutation', { roomId: string, userId: string }>('rooms:remove'),
+  clear: makeFunctionReference<'mutation', { roomId: string }>('rooms:clear'),
+  note: makeFunctionReference<'mutation', { roomId: string, userId: string }>('rooms:note'),
+  people: makeFunctionReference<'query', { roomId: string, onlineOnly?: boolean }, Array<{ userId: string, online: boolean }>>('rooms:people'),
+  rooms: makeFunctionReference<'query', { userId: string }, Array<{ roomId: string }>>('rooms:rooms'),
   guarded: makeFunctionReference<'mutation', { roomId: string, userId: string, sessionId: string, interval: number }, { roomToken: string, sessionToken: string }>('guarded:heartbeat'),
 }
+
+/** The same functions in an app that never mounted the component. */
+const unmountedApp = defineBackendTestApp(defineSchema({}), {
+  './_generated/api.js': () => Promise.resolve({}),
+  './presence.js': () => Promise.resolve({ list: open.list, heartbeat: open.heartbeat }),
+})
 
 let t: ReturnType<typeof testApp>
 beforeEach(() => {
@@ -119,6 +135,28 @@ describe('presence behind the sign-in', () => {
     expect(people.find(person => person.userId === grace.userId)).toMatchObject({ online: false, name: 'Grace' })
     // Someone who left still reads the room they were in.
     expect(await grace.query(refs.list, { roomToken: theirs.roomToken })).toHaveLength(2)
+  })
+
+  test('hands out the component\'s client, for rooms of the app\'s own', async () => {
+    const ada = await asUser(t)
+    const grace = await asUser(t)
+    const beat = (person: typeof ada, sessionId: string) => person.mutation(refs.heartbeat, { roomId: 'doc:3', userId: person.userId, sessionId, interval: 10_000 })
+    const { roomToken } = await beat(ada, 'a')
+    const { sessionToken } = await beat(grace, 'g')
+    await t.mutation(refs.disconnect, { sessionToken })
+    expect(await t.query(refs.people, { roomId: 'doc:3' })).toHaveLength(2)
+    expect((await t.query(refs.people, { roomId: 'doc:3', onlineOnly: true })).map(person => person.userId)).toEqual([ada.userId])
+    expect((await t.query(refs.rooms, { userId: grace.userId })).map(room => room.roomId)).toEqual(['doc:3'])
+    await t.mutation(refs.note, { roomId: 'doc:3', userId: ada.userId })
+    await t.mutation(refs.clear, { roomId: 'doc:3' })
+    expect(await t.query(refs.people, { roomId: 'doc:3' })).toEqual([])
+    await expect(ada.query(refs.list, { roomToken })).rejects.toThrow(/not in this room/)
+  })
+
+  test('says what to install and mount when the component is not mounted', async () => {
+    const ada = await asUser(unmountedApp())
+    await expect(ada.mutation(refs.heartbeat, { roomId: 'doc:1', userId: ada.userId, sessionId: 's', interval: 10_000 })).rejects.toThrow(/pnpm add @convex-dev\/presence.*mount it in convex\.config\.ts/)
+    await expect(ada.query(refs.list, { roomToken: 'any' })).rejects.toThrow(/pnpm add @convex-dev\/presence/)
   })
 
   test('hands out its presence client as a plain object, which awaiting does not hold up', async () => {
