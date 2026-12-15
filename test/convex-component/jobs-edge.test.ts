@@ -59,10 +59,10 @@ const billing = {
   releaseSpend: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, reservation: { entityId: string, externalId: string }) => {
     await ctx.runMutation(backend.billing.release, { userId: reservation.entityId, externalId: reservation.externalId })
   },
-  refundCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, event: { userId: string, value: number }) => {
+  refundCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<unknown> }, event: { userId: string, value: number, externalId: string }) => {
     if (misbehave.refund) throw new Error('The billing provider answered 503.')
     provider.refunds.push({ userId: event.userId, value: event.value })
-    await ctx.runMutation(backend.billing.credit, { userId: event.userId, meterId: METER_ID, amount: event.value })
+    await ctx.runMutation(backend.ledger.grantCredits, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: `refund:${event.externalId}`, source: 'grant', rollover: true })
   },
   requireFeature: async (_ctx: unknown, feature: string) => {
     if (misbehave.plans === 'down') throw backendError('unavailable', { service: 'billing', reason: 'provider_refused' })

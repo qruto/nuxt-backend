@@ -3753,18 +3753,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         Name
       >;
       clear: FunctionReference<"mutation", "internal", {}, null, Name>;
-      credit: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          amount: number;
-          externalId?: string;
-          meterId: string;
-          userId: string;
-        },
-        null,
-        Name
-      >;
       debit: FunctionReference<
         "mutation",
         "internal",
@@ -3954,19 +3942,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             rollover?: boolean;
           }>;
           userId: string;
-        },
-        null,
-        Name
-      >;
-      upsertBenefitMetadata: FunctionReference<
-        "mutation",
-        "internal",
-        {
-          entries: Array<{
-            benefitId: string;
-            description?: string;
-            metadata: Record<string, string | number | boolean>;
-          }>;
         },
         null,
         Name
@@ -4973,13 +4948,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { deliverAt: number; giftId: string },
-        boolean,
-        Name
-      >;
-      setDiscount: FunctionReference<
-        "mutation",
-        "internal",
-        { discountId: string; giftId: string },
         boolean,
         Name
       >;
@@ -7841,13 +7809,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           reason: string;
           subscriptionId: string;
         } | null,
-        Name
-      >;
-      unmark: FunctionReference<
-        "mutation",
-        "internal",
-        { key: string },
-        null,
         Name
       >;
       withdrawalOf: FunctionReference<

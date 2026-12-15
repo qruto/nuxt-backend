@@ -105,7 +105,7 @@ export const PACKAGE_MIGRATIONS = [
     name: 'creditHolds',
     table: 'billingEntitlements',
     since: '0.7.0',
-    does: 'hands back the credits an AI run held when it died before it settled, and dates the holds still running so the hourly maintenance hands back any other',
+    does: 'hands back the credits an AI run held when it died before it settled, dates the holds still running so the hourly maintenance hands back any other, and removes 0.6\'s note of credits added ahead of the provider, which nothing reads since 0.7',
   },
   // 0.7.0: the plan quotas count in the backend component; storage's quota
   // keys move into the same table.

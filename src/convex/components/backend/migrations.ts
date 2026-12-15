@@ -196,11 +196,17 @@ export const jobHolds = migrations.define({
 /**
  * 0.7.0: the hourly maintenance finds a hold that lapsed by the row's
  * `holdsLapseAt`, which 0.6 wrote on none. A hold that lapsed already goes
- * back to the balance here, and a row still holding credits is dated.
+ * back to the balance here, and a row still holding credits is dated. The
+ * credits 0.6 noted ahead of the provider (`pendingCredits`) are on the
+ * balance already, so only the note goes.
  */
 export const creditHolds = migrations.define({
   table: 'billingEntitlements',
-  migrateOne: (_ctx, row) => row.pendingSpends?.length && row.holdsLapseAt === undefined ? datedHolds(row, Date.now()) : undefined,
+  migrateOne: (_ctx, row) => {
+    const undated = Boolean(row.pendingSpends?.length) && row.holdsLapseAt === undefined
+    if (!undated && row.pendingCredits === undefined) return undefined
+    return { ...(undated ? datedHolds(row, Date.now()) : {}), pendingCredits: undefined }
+  },
 })
 
 /**

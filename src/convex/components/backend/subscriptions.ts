@@ -174,17 +174,6 @@ export const markOnce = mutation({
   },
 })
 
-/** Give a mark back: the step it stood for failed after it was taken. */
-export const unmark = mutation({
-  args: { key: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { key }) => {
-    const row = await ctx.db.query('billingLifecycleMarks').withIndex('key', q => q.eq('key', key)).first()
-    if (row) await ctx.db.delete('billingLifecycleMarks', row._id)
-    return null
-  },
-})
-
 /** Record a withdrawal, once per subscription. Answers whether this call recorded it. */
 export const recordWithdrawal = mutation({
   args: { entityId: v.string(), subscriptionId: v.string(), userId: v.string(), productId: v.string(), at: v.number() },

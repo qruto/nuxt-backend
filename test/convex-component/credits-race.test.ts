@@ -148,33 +148,6 @@ describe('settle / release are idempotent per externalId', () => {
   })
 })
 
-describe('credit restores balance', () => {
-  test('re-credits a settled spend (refund) and clamps consumedUnits at zero', async () => {
-    await seed(3)
-    await debit('c1', 2)
-    await t.mutation(api.billing.finalize, { userId: USER, externalId: 'c1' })
-    expect(await meter()).toMatchObject({ balance: 1, consumedUnits: 2 })
-
-    await t.mutation(api.billing.credit, { userId: USER, meterId: METER, amount: 2 })
-    expect(await meter()).toMatchObject({ balance: 3, consumedUnits: 0 })
-
-    // A grant beyond what was consumed adds balance without going negative.
-    await t.mutation(api.billing.credit, { userId: USER, meterId: METER, amount: 5 })
-    expect(await meter()).toMatchObject({ balance: 8, consumedUnits: 0 })
-  })
-
-  test('only the named meter changes; unknown users / meters are no-ops', async () => {
-    await refresh(providerMeter(1), { meterId: 'm2', consumedUnits: 0, creditedUnits: 1, balance: 1 })
-
-    await t.mutation(api.billing.credit, { userId: USER, meterId: 'm2', amount: 4 })
-    await t.mutation(api.billing.credit, { userId: USER, meterId: 'missing', amount: 4 })
-    expect(await t.mutation(api.billing.credit, { userId: 'nobody', meterId: METER, amount: 4 })).toBeNull()
-
-    expect(await meter()).toMatchObject({ balance: 1 })
-    expect(await meter('m2')).toMatchObject({ balance: 5 })
-  })
-})
-
 describe('upsert re-subtracts active reservations (cache = provider − reservations)', () => {
   test('a provider refresh landing mid-spend does not resurrect reserved balance', async () => {
     await seed(5)

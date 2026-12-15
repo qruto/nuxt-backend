@@ -23,7 +23,7 @@ const components = {
     flags: { get: ref('flags.get') },
     quotas: { usage: ref('quotas.usage'), claim: ref('quotas.claim'), release: ref('quotas.release') },
     referrals: { offerFor: ref('referrals.offerFor'), orderPaid: ref('referrals.orderPaid'), orderRefunded: ref('referrals.orderRefunded') },
-    billing: Object.fromEntries(['getByUser', 'getBenefitMetadata', 'deleteByUser', 'debit', 'settle', 'finalize', 'release', 'credit'].map(name => [name, ref(name)])),
+    billing: Object.fromEntries(['getByUser', 'getBenefitMetadata', 'deleteByUser', 'debit', 'finalize', 'release'].map(name => [name, ref(name)])),
     ledger: { forgetEntity: ref('ledger.forgetEntity'), grantCredits: ref('ledger.grantCredits') },
     records: { invoiceFilesOf: ref('records.invoiceFilesOf') },
   },

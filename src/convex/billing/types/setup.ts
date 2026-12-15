@@ -97,7 +97,6 @@ export interface BillingComponents {
       /** Close a spend once: its hold's rest handed back and its usage recorded, in one transaction. */
       finalize: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, finalAmount?: number, spend?: { meterId: string, name: string, amount: number, mirror?: { provider: BillingProviderName, runner: string } } }, SettleOutcome>
       release: FunctionReference<'mutation', 'internal', { userId: string, externalId: string, keep?: number }, null>
-      credit: FunctionReference<'mutation', 'internal', { userId: string, meterId: string, amount: number, externalId?: string }, null>
       /** Delete one entity's entitlement cache row (account erasure). */
       deleteByUser: FunctionReference<'mutation', 'internal', { userId: string }, null>
       getBenefitMetadata: FunctionReference<'query', 'internal', { benefitIds: string[] }, Array<{
@@ -107,9 +106,6 @@ export interface BillingComponents {
         description?: string
         updatedAt: number
       }>>
-      upsertBenefitMetadata: FunctionReference<'mutation', 'internal', {
-        entries: Array<{ benefitId: string, metadata: Record<string, string | number | boolean>, description?: string }>
-      }, null>
       /** Record a subscription's scheduled plan change and resume date (epoch ms), unless a newer state is stored. */
       recordSubscriptionChange: FunctionReference<'mutation', 'internal', {
         subscriptionId: string
@@ -148,7 +144,6 @@ export interface BillingComponents {
         message?: string
       }, string>
       markPaid: FunctionReference<'mutation', 'internal', { giftId: string, billingOrderId?: string, amount?: number, currency?: string, provider?: BillingProviderName }, null>
-      setDiscount: FunctionReference<'mutation', 'internal', { giftId: string, discountId: string }, boolean>
       markNotified: FunctionReference<'mutation', 'internal', { giftId: string }, boolean>
       startClaim: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string }, boolean>
       reservePass: FunctionReference<'mutation', 'internal', { giftId: string, userId: string, entityId: string, until: number }, 'reserved' | 'busy' | 'taken' | 'closed'>

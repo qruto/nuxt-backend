@@ -5,7 +5,6 @@ import { convexTest } from 'convex-test'
 import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
-import { PENDING_CREDIT_TTL_MS } from '#hub/constants'
 
 // Run the backend component as the root app: its schema (which owns the
 // `billingEntitlements` table) plus its own module glob. `convex-test` strips
@@ -311,58 +310,9 @@ describe('amounts the cache refuses', () => {
     expect(await t.mutation(api.billing.finalize, { userId: 'u1', externalId: 'free', finalAmount: 0 }))
       .toMatchObject({ settled: true, released: 4, balance: 10 })
   })
-
-  test.each([
-    ['negative', -5],
-    ['zero', 0],
-    ['NaN', Number.NaN],
-    ['infinite', Number.POSITIVE_INFINITY],
-  ])('credit refuses a %s amount and writes nothing', async (_label, amount) => {
-    await seed()
-
-    await expect(t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount }))
-      .rejects.toThrow(/billing\.credit: `amount` must be a finite number above zero/)
-    expect(await meter()).toMatchObject({ balance: 10, consumedUnits: 0 })
-  })
 })
 
-describe('credits ahead of the provider (component)', () => {
-  const synced = (meters: Array<{ meterId: string, consumedUnits: number, creditedUnits: number, balance: number }>) =>
-    t.mutation(api.billing.upsert, { userId: 'u1', activeProductIds: [], benefits: [], meters })
-  const meters = async () => (await t.query(api.billing.getByUser, { userId: 'u1' }))?.meters
-
-  afterEach(() => vi.useRealTimers())
-
-  test('a credit under a key lands once, and adds a meter the cache does not list yet', async () => {
-    await synced([])
-    await t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount: 8, externalId: 'welcome:u1' })
-    await t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount: 8, externalId: 'welcome:u1' })
-    expect(await meters()).toEqual([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 0, balance: 8 }])
-  })
-
-  test('a provider read that does not count it yet takes nothing back, until its window has passed', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] })
-    await synced([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 500, balance: 500 }])
-    await t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount: 8, externalId: 'welcome:u1' })
-    // The provider has not applied the event: the read still says 500.
-    await synced([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 500, balance: 500 }])
-    expect((await meters())![0]).toMatchObject({ balance: 508, consumedUnits: 0 })
-    // A read that counts it, and more, wins.
-    await synced([{ meterId: 'm1', consumedUnits: -8, creditedUnits: 530, balance: 538 }])
-    expect((await meters())![0]).toMatchObject({ balance: 538 })
-    // Once the window has passed, the provider's word is the balance again.
-    vi.setSystemTime(Date.now() + PENDING_CREDIT_TTL_MS + 1)
-    await synced([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 500, balance: 500 }])
-    expect((await meters())![0]).toMatchObject({ balance: 500 })
-  })
-
-  test('a meter the provider does not list yet stays while its credit is pending', async () => {
-    await synced([])
-    await t.mutation(api.billing.credit, { userId: 'u1', meterId: 'm1', amount: 8, externalId: 'welcome:u1' })
-    await synced([])
-    expect(await meters()).toEqual([{ meterId: 'm1', consumedUnits: 0, creditedUnits: 0, balance: 8 }])
-  })
-
+describe('welcome grants (component)', () => {
   test('a person\'s welcome grant is claimed once: again by the same entity, never by another', async () => {
     expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-ada', entityId: 'ws_1' })).toBe(true)
     expect(await t.mutation(api.billing.claimWelcome, { address: 'hash-ada', entityId: 'ws_1' })).toBe(true)
@@ -378,16 +328,11 @@ describe('credits ahead of the provider (component)', () => {
 })
 
 describe('benefit metadata snapshots', () => {
-  test('upsert + read round trip, patched in place', async () => {
-    await t.mutation(api.billing.upsertBenefitMetadata, {
-      entries: [{ benefitId: 'ben_1', metadata: { key: 'premium' } }],
-    })
-    await t.mutation(api.billing.upsertBenefitMetadata, {
-      entries: [{ benefitId: 'ben_1', metadata: { key: 'premium-renamed' } }],
-    })
+  test('reads the ones 0.6 stored, by benefit id', async () => {
+    await t.run(ctx => ctx.db.insert('billingBenefitMetadata', { benefitId: 'ben_1', metadata: { key: 'premium' }, updatedAt: 0 }))
     const rows = await t.query(api.billing.getBenefitMetadata, { benefitIds: ['ben_1', 'missing'] })
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ benefitId: 'ben_1', metadata: { key: 'premium-renamed' } })
+    expect(rows[0]).toMatchObject({ benefitId: 'ben_1', metadata: { key: 'premium' } })
   })
 })
 

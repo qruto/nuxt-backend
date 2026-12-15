@@ -98,7 +98,7 @@ const billing = {
     }
     provider.refunds.push({ userId: event.userId, value: event.value })
     provider.refundIds.push(event.externalId)
-    await ctx.runMutation(backend.billing.credit, { userId: event.userId, meterId: METER_ID, amount: event.value })
+    await ctx.runMutation(backend.ledger.grantCredits, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: `refund:${event.externalId}`, source: 'grant', rollover: true })
   },
   requireFeature: async (_ctx: unknown, feature: string, { userId }: { userId: string }) => {
     if (feature === 'priority_queue' && priority.has(userId)) return
