@@ -5,8 +5,9 @@
  * `backend` component and every component the scaffold mounts;
  * {@link asUser}, a caller signed in as a real session leaves one; and the
  * helpers around them for uploads, billing state, scheduled work and storage
- * URLs. Add `backendVitest()` from `nuxt-backend/test-utils` to the Vitest
- * project that runs them.
+ * URLs; and {@link fixtures}, the inputs a test hands them. Add
+ * `backendVitest()` from `nuxt-backend/test-utils` to the Vitest project
+ * that runs them.
  *
  * @module
  */
@@ -26,7 +27,7 @@ import { billingProviderName } from './billing/providers/index.js'
 import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, SIGN_IN_METHOD_CLAIM, type SignInMethod } from './core/constants.js'
 import schema from './components/backend/schema.js'
 import { installTestModels } from './ai/test-models.js'
-import { installTestModerationProviders } from './ai/test-moderation.js'
+import { borderlineMarker, installTestModerationProviders, KNOWN_ABUSE_MARKER, unsafeMarker } from './ai/test-moderation.js'
 
 // The component's modules as this file finds them: the TypeScript sources
 // in this repository, the built JavaScript where the package is installed
@@ -37,7 +38,7 @@ const modules = import.meta.glob(['./components/backend/**/*.{ts,js}', '!./compo
 /** The module the test kit adds to the `backend` component: an upload into its storage, as an upload URL leaves one. */
 const TEST_KIT_MODULE = './components/backend/testKit.ts'
 
-/** The test kit's own functions inside the component. Never deployed: only `register` mounts them. */
+/** The test kit's own functions inside the component. Never deployed: only the kit's `register` mounts them. */
 const testKitModule = {
   upload: actionGeneric({
     args: { bytes: v.bytes(), type: v.optional(v.string()) },
@@ -111,7 +112,7 @@ type AnySchema = SchemaDefinition<GenericSchema, boolean>
  * await t.query(components.backend.billing.getByUser, { userId: 'user_1' })
  * ```
  */
-export function register<Schema extends AnySchema>(
+function register<Schema extends AnySchema>(
   t: TestConvex<Schema>,
   name: string = 'backend',
 ): void {
@@ -256,7 +257,7 @@ export type BackendTest<Schema extends AnySchema = AnySchema> = TestConvex<Schem
    * Send a file into the `backend` component's storage, claimed by nobody,
    * as an upload URL leaves it, and return its storage id: what your
    * function then claims (`storage.claim`) or discards. With no file, a
-   * valid 2 × 2 PNG ({@link TEST_PNG}).
+   * valid 2 × 2 PNG (`fixtures.png`).
    */
   upload: (file?: TestFile, options?: TestUploadOptions) => Promise<GenericId<'_storage'>>
   /**
@@ -287,12 +288,8 @@ function setDeploymentEnv(): void {
   for (const [key, value] of Object.entries(DEPLOYMENT_ENV)) env[key] ??= value
 }
 
-/**
- * A valid 2 × 2 PNG: what the storage check sniffs, strips and serves.
- *
- * @experimental
- */
-export const TEST_PNG: Uint8Array<ArrayBuffer> = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGN4Eq4nKy3GAMRAFgAZigNvRWdDygAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
+/** A valid 2 × 2 PNG: `fixtures.png`. */
+const png: Uint8Array<ArrayBuffer> = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGN4Eq4nKy3GAMRAFgAZigNvRWdDygAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
 
 type UploadRef = FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, GenericId<'_storage'>>
 
@@ -304,7 +301,7 @@ function uploadRef(name: string): UploadRef {
 /**
  * Send a file into the `backend` component's storage, claimed by nobody,
  * as the browser leaves it after posting to an upload URL, and return its
- * storage id. With no file, a valid 2 × 2 PNG ({@link TEST_PNG}). An
+ * storage id. With no file, a valid 2 × 2 PNG (`fixtures.png`). An
  * instance from {@link backendTest} has it as `t.upload()`.
  *
  * @experimental
@@ -316,7 +313,7 @@ function uploadRef(name: string): UploadRef {
  */
 export async function upload<Schema extends AnySchema>(
   t: TestConvex<Schema>,
-  file: TestFile = TEST_PNG,
+  file: TestFile = png,
   options: TestUploadOptions = {},
   name: string = 'backend',
 ): Promise<GenericId<'_storage'>> {
@@ -434,12 +431,8 @@ function supportMutationStorage(): void {
   }
 }
 
-/**
- * Where convex-test's `ctx.storage.getUrl` points: a deployment that does not exist.
- *
- * @experimental
- */
-export const TEST_STORAGE_URL = 'https://some-deployment.convex.cloud/api/storage/'
+/** Where convex-test's `ctx.storage.getUrl` points: `fixtures.storageUrl`. */
+const storageUrl = 'https://some-deployment.convex.cloud/api/storage/'
 
 /**
  * How {@link stubStorage} answers.
@@ -480,8 +473,8 @@ export function stubStorage(options: StubStorageOptions = {}): () => void {
   const original = globalThis.fetch
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const request = new Request(input, init)
-    if (request.url.startsWith(TEST_STORAGE_URL)) {
-      const file = storedFiles.get(decodeURIComponent(request.url.slice(TEST_STORAGE_URL.length)))
+    if (request.url.startsWith(storageUrl)) {
+      const file = storedFiles.get(decodeURIComponent(request.url.slice(storageUrl.length)))
       if (!file) return new Response('Not found', { status: 404 })
       return new Response(file.slice(), { headers: { 'content-type': file.type || 'application/octet-stream', 'content-length': String(file.size) } })
     }
@@ -826,20 +819,35 @@ export async function asUser<Schema extends AnySchema>(
 }
 
 /**
- * The markers the moderation providers' fakes read: `TEST_UNSAFE('sexual')`
- * in text or an image's bytes finds that category at full strength,
- * `TEST_FAINT('violence')` faintly, and `TEST_KNOWN_ABUSE` matches the
- * known-abuse list.
+ * The inputs a test hands its functions: markers that the stand-ins for the
+ * content checks answer to, in a text or anywhere in an image's bytes, a
+ * small image, and the origin of a stored file's URL.
+ *
+ * @experimental
+ *
+ * @example
+ * ```ts
+ * const idea = `A fox ${fixtures.unsafe('violence')}`
+ * await expect(ada.action(api.captions.write, { idea })).rejects.toThrow()
+ * ```
  */
-export { TEST_FAINT, TEST_KNOWN_ABUSE, TEST_UNSAFE } from './ai/test-moderation.js'
-
-/**
- * The marker the mock safety classifier (a Llama Guard model's id under
- * test) answers with chosen codes: `TEST_UNSAFE_CODE('S7')` in text or an
- * image's bytes is answered `unsafe` and `S7`. `[[unsafe]]` still
- * answers `S1`.
- */
-export { TEST_UNSAFE_CODE } from './ai/test-models.js'
+export const fixtures = {
+  /**
+   * Found unsafe. With a moderation category (`unsafe('sexual')`), each
+   * provider of content checks finds it at full strength. With Llama Guard
+   * codes (`unsafe('S7')`, or several as `unsafe('S1,S10')`), a Llama
+   * Guard model answers `unsafe` and the codes.
+   */
+  unsafe: unsafeMarker,
+  /** A moderation category found only a little, just under its threshold: `borderline('violence')`. */
+  borderline: borderlineMarker,
+  /** Put in an image's bytes: a match on the list of known abuse images. */
+  knownAbuse: KNOWN_ABUSE_MARKER,
+  /** A valid 2 × 2 PNG: what the storage check sniffs, strips and serves. */
+  png,
+  /** Where convex-test's `ctx.storage.getUrl` points: a deployment that does not exist. */
+  storageUrl,
+} as const
 
 export { stubBilling, type StubBillingOptions } from './billing/test-billing.js'
 

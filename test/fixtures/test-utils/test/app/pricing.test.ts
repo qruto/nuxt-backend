@@ -3,12 +3,12 @@
 // CI's `pack` job in a starter app installed from the packed package.
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import { PricingTable } from '#components'
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 test('a subscriber cancels the plan they are on', async () => {
   const backend = mockBackend({

@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { makeFunctionReference } from 'convex/server'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { type ChatApiRefs, useChat } from '../../src/runtime/ai/composables/use-chat'
 
 // What useChat says about its reads: loading until the threads and the open
@@ -12,7 +12,7 @@ import { type ChatApiRefs, useChat } from '../../src/runtime/ai/composables/use-
 // Sending and the reply are in test/nuxt/use-chat.test.ts.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const api = {
   threads: makeFunctionReference<'query'>('chat:threads'),
@@ -59,7 +59,7 @@ describe('useChat', () => {
       expect(view.error.value?.code, failing).toBe('unavailable')
       // The last message is not what failed.
       expect(view.status.value, failing).toBe('idle')
-      resetBackendMock()
+      mockBackend().reset()
     }
   })
 })

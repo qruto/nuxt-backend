@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { SaveOffer } from '../../src/convex/billing/types/lifecycle'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { planRead, pricingRead } from '../helpers/billing-reads'
 import { registerComponents } from '../helpers/register-components'
 
@@ -16,7 +16,7 @@ const { default: CancelFlow } = await import('../../src/runtime/billing/componen
 // step sends is the scaffolded billing action the app's backend receives.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const PERIOD_END = Date.UTC(2026, 11, 1)
 const long = (at: number) => new Intl.DateTimeFormat('en', { dateStyle: 'long' }).format(at)

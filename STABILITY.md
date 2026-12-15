@@ -109,9 +109,9 @@ These are tagged `@experimental` in the source and the API reference. A minor re
 - `BILLING_CAPABILITIES`, `BillingHttpError`, `BillingUnsupportedError` — selling through Stripe, Dodo or Creem (`BILLING_PROVIDER`), products written by `billing sync` included. They follow the three providers' APIs. A call a provider can't make is refused as `unavailable`, reason `provider_unsupported`.
 - `DIGITAL_CONSENT`, with the `digitalConsent` option of a checkout — a buyer's consent to get digital content at once. The text, its version and the record kept with the order may change.
 - `nuxt-backend/test-utils` — the backend mock and `renderEmail`, which answer the way the auth and billing flows answer today.
-- `backendTest`, `asUser`, `seedWorkspace` — the test app of `nuxt-backend/test`, with the rest of that path but `register`:
+- `backendTest`, `asUser`, `seedWorkspace` — the test app of `nuxt-backend/test`, with the rest of that path but its default export, the `backend` component's own `register`, `schema` and `modules`:
   - helpers: `upload`, `fileExists`, `drain`, `stubStorage`, `stubBilling`, `seedBilling`, `seedCredits`
-  - fixtures: `TEST_PNG`, `TEST_STORAGE_URL`, `TEST_UNSAFE`, `TEST_UNSAFE_CODE`, `TEST_FAINT`, `TEST_KNOWN_ABUSE`
+  - test inputs: `fixtures`
   - types: `BackendTest`, `BackendTestOptions`, `DrainOptions`, `StubBillingOptions`, `StubStorageOptions`, `TestBilling`, `TestUploadOptions`, `TestUser`, `TestUserOptions`
 
 ## Deprecation

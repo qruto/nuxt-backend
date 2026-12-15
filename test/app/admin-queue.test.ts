@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminQueue')
@@ -15,7 +15,7 @@ const { default: AdminQueue } = await import('../../src/runtime/auth/components/
 // for an old one.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const queue = {
   paused: false,

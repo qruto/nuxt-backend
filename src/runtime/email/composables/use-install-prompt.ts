@@ -16,6 +16,13 @@ export type InstallPromptOutcome = 'accepted' | 'dismissed' | 'unavailable'
 
 export interface UseInstallPromptReturn {
   /**
+   * The browser has an install dialog a page can open: Chrome, Edge and the
+   * other Chromium browsers. `canInstall` says whether it offers it now.
+   * `false` on the server, while the page hydrates, and in Safari and
+   * Firefox, where no button of the app's can install it.
+   */
+  isSupported: ComputedRef<boolean>
+  /**
    * The browser handed over its install dialog, so a button of the app's
    * can open it: Chrome and Edge, on desktop and Android, once the app is
    * installable and not installed. `false` on the server, while the page
@@ -138,6 +145,7 @@ export function useInstallPrompt(): UseInstallPromptReturn {
   }
 
   return {
+    isSupported: computed(() => hydrated.value && 'onbeforeinstallprompt' in window),
     canInstall: computed(() => hydrated.value && deferred.value !== null && !installed.value),
     installed,
     needsShareMenu: computed(() => hydrated.value && appleMobile.value && !installed.value),

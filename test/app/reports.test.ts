@@ -3,7 +3,7 @@ import { computed, defineComponent, h, ref } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 // The app's proof route is the server's; here the deployment checks nobody.
@@ -20,7 +20,7 @@ const { default: ReportAppeal } = await import('../../src/runtime/ai/components/
 // backend/admin.ts; the report page's notice form and the author's appeal.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const HOUR = 60 * 60 * 1000
 const notice = { id: 'n1', kind: 'notice', reason: 'intimate', details: 'This is me, shared without my consent.', url: 'https://app.example.com/strips/s1', notifier: { name: 'Grace Hopper', email: 'grace@example.com' }, signature: 'Grace Hopper', crime: null, createdAt: Date.now() - HOUR }

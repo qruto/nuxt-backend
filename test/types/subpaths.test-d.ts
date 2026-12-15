@@ -54,9 +54,9 @@ import type { ImageStoreContext } from '../../src/convex/ai/provenance'
 import type { ReportedCost } from '../../src/convex/ai/config'
 import backendComponent from 'nuxt-backend/convex.config'
 import authConfig, { defineAuthConfig } from 'nuxt-backend/auth.config'
-import componentKit, { asUser, type BackendTest, backendTest, drain, register, seedBilling, seedCredits, seedWorkspace, stubStorage, upload } from 'nuxt-backend/test'
+import componentKit, { asUser, type BackendTest, backendTest, drain, fixtures, seedBilling, seedCredits, seedWorkspace, stubStorage, upload } from 'nuxt-backend/test'
 import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
-import { backendMockProvides, backendVitest, type MockBackend, mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { backendVitest, type MockBackend, mockBackend } from 'nuxt-backend/test-utils'
 import type { BackendMockUser } from '../../src/runtime/test-utils/mock'
 import type { Linter } from 'eslint'
 import { useCredits } from '../../src/runtime/billing/composables/use-credits'
@@ -468,8 +468,7 @@ describe('integrations', () => {
   })
 
   test('nuxt-backend/test', () => {
-    expectTypeOf(register).returns.toBeVoid()
-    expectTypeOf(componentKit).toHaveProperty('register')
+    expectTypeOf(componentKit.register).returns.toBeVoid()
     expectTypeOf(componentKit).toHaveProperty('schema')
     expectTypeOf(componentKit).toHaveProperty('modules')
     // A test app per call, and callers that carry a session's claims.
@@ -485,6 +484,12 @@ describe('integrations', () => {
     expectTypeOf(seedBilling).returns.resolves.toBeVoid()
     expectTypeOf(seedCredits).returns.resolves.toBeVoid()
     expectTypeOf(stubStorage).returns.toEqualTypeOf<() => void>()
+    // One object holds the test inputs: two markers that name what is found, one that does not, an image and a URL.
+    expectTypeOf(fixtures.unsafe).toEqualTypeOf<(found: string) => string>()
+    expectTypeOf(fixtures.borderline).toEqualTypeOf<(category: string) => string>()
+    expectTypeOf(fixtures.knownAbuse).toExtend<string>()
+    expectTypeOf(fixtures.png).toExtend<Parameters<BackendTest['upload']>[0]>()
+    expectTypeOf(fixtures.storageUrl).toExtend<string>()
   })
 })
 
@@ -502,9 +507,9 @@ test('nuxt-backend/test-utils', () => {
   expectTypeOf(backend.state.user).toEqualTypeOf<BackendMockUser | null>()
   expectTypeOf(backend.signIn).returns.toEqualTypeOf<BackendMockUser>()
   expectTypeOf(backend.stub).returns.toEqualTypeOf<MockBackend>()
-  expectTypeOf(resetBackendMock).returns.toBeVoid()
+  expectTypeOf(backend.reset).returns.toBeVoid()
   // What `mount(…, { global: { provide } })` takes.
-  expectTypeOf(backendMockProvides).returns.toExtend<Record<symbol, unknown>>()
+  expectTypeOf(backend.provides).returns.toExtend<Record<symbol, unknown>>()
   // A function by its name or its reference.
   expectTypeOf<string | FunctionReference<'action'>>().toExtend<Parameters<typeof backend.callsTo>[0]>()
 })

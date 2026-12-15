@@ -5,7 +5,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData, useNuxtApp, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { Pack, Plan, Pricing } from '#hub/billing-records'
-import { mockBackend, resetBackendMock, type MockBackend, unawaited } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend, unawaited } from 'nuxt-backend/test-utils'
 import { billingRead } from '../helpers/billing-reads'
 import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 import { usePageClock } from '../../src/runtime/billing/utils/pricing-bindings'
@@ -22,7 +22,7 @@ beforeEach(() => {
   useState('backend:pricing:currency').value = null
 })
 afterEach(() => {
-  resetBackendMock()
+  mockBackend().reset()
   diagnostics.enabled = false
   vi.restoreAllMocks()
 })

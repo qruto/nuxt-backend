@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { type ComputedRef, defineComponent, h, nextTick, ref } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { useManagedWorkspaces } from '../../src/runtime/auth/utils/managed-workspaces'
 import type { Workspace } from '../../src/runtime/auth/composables/use-workspace'
 import type { ReceivedGift } from '../../src/runtime/billing/composables/use-billing'
@@ -15,7 +15,7 @@ await registerComponents('GiftList')
 const { default: GiftList } = await import('../../src/runtime/billing/components/GiftList.vue')
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const workspace = (id: string, role: string) => ({ id, name: id, slug: id, role })
 const WORKSPACES = [workspace('Personal', 'owner'), workspace('Studio', 'admin'), workspace('Client', 'member')]

@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/test-utils"
-description: "The exports of nuxt-backend/test-utils, as TypeScript: renderEmail, mockBackend, resetBackendMock and 6 more."
+description: "The exports of nuxt-backend/test-utils, as TypeScript: renderEmail, mockBackend, unawaited and 4 more."
 kind: reference
 navigation:
   title: "nuxt-backend/test-utils"
@@ -27,18 +27,6 @@ function mockBackend(init?: MockBackendOptions): MockBackend
 ```
 
 Uses [`MockBackend`](#mockbackend-1), [`MockBackendOptions`](#mockbackendoptions).
-
-### resetBackendMock()
-
-```ts
-function resetBackendMock(): void
-```
-
-### backendMockProvides()
-
-```ts
-function backendMockProvides(): Record<symbol, unknown>
-```
 
 ### unawaited()
 
@@ -125,5 +113,9 @@ interface MockBackend {
   // Sign in, as the account the mock started with or a default one, with `fields` over it
   signIn: (fields?: Partial<BackendMockUser>) => BackendMockUser
   signOut: () => void // Sign out
+  reset: () => void // Forget every mock
+  // The mock's client and auth state under the base module's keys and its function tree under
+  // this package's
+  provides: () => Record<symbol, unknown>
 }
 ```

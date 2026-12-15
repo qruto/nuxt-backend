@@ -7,7 +7,7 @@ import axe from 'axe-core'
 import { ConvexError } from 'convex/values'
 import { anyApi, getFunctionName, makeFunctionReference } from 'convex/server'
 import { Authenticated, ConvexAuthStateKey, provideConvexWithAuth, Unauthenticated, usePaginatedQuery, useQuery } from 'nuxt-convex-module/client'
-import { backendMockProvides, mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { useAuth as usePublicAuth } from '../../src/runtime/auth/composables/use-auth'
 import { useAuthSession as useAuth } from '#hub/auth-session'
 import { useWorkspace } from '../../src/runtime/auth/composables/use-workspace'
@@ -35,7 +35,7 @@ await registerComponents('PricingTable')
 // here; no module is mocked.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 /** Run a composable inside a mounted component, as a page would. */
 function inSetup<T>(composable: () => T): T {
@@ -413,13 +413,13 @@ describe('a plain mount()', () => {
     render: () => h(Authenticated, null, { default: () => 'signed in' }),
   })
 
-  it('reaches the mock everywhere through backendMockProvides()', async () => {
+  it('reaches the mock everywhere through its provides()', async () => {
     const backend = mockBackend({
       user: {},
       queries: { 'backend:listGifts': [{ id: 'g1', status: 'paid' }], 'backend:listSessions': [{ id: 's1', current: true, expiresAt: Date.now() + 60_000 }] },
     })
     backend.stub('backend:listOrders', () => ({ items: [], total: 0 }))
-    const probe = mount(Probe, { global: { provide: backendMockProvides() } })
+    const probe = mount(Probe, { global: { provide: backend.provides() } })
     await flushPromises()
     expect(probe.text()).toBe('signed in')
     expect(probe.vm.sessions.sessions.value?.map(session => session.id)).toEqual(['s1'])
@@ -561,10 +561,18 @@ describe('a component rendered over the mock', () => {
   })
 })
 
-describe('resetBackendMock', () => {
+describe('reset()', () => {
   it('forgets the mock: reads answer from a fresh signed-out one', () => {
+    const backend = mockBackend({ user: {} })
+    expect(inSetup(() => useAuth()).isAuthenticated.value).toBe(true)
+    backend.reset()
+    expect(inSetup(() => useAuth()).isAuthenticated.value).toBe(false)
+  })
+
+  it('forgets a mock made after it too, so one afterEach serves a whole file', () => {
+    const first = mockBackend()
     mockBackend({ user: {} })
-    resetBackendMock()
+    first.reset()
     expect(inSetup(() => useAuth()).isAuthenticated.value).toBe(false)
   })
 })

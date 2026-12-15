@@ -1,4 +1,4 @@
-import type { Addition, Rename } from '../index'
+import type { Rename } from '../index'
 import { BILLING_PIPELINE, FUNCTION_NAMES, NAMES, WIRING } from './sections'
 
 /** 0.7.0's renames of billing: plans, credits, checkout, the provider adapters and their webhooks. */
@@ -234,21 +234,4 @@ export const BILLING_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'option', from: 'BillingEntity.userId', to: 'BillingEntity.id', change: 'reshaped', section: BILLING_PIPELINE, note: 'the entity says which kind it is: `{ id, kind: \'user\' | \'workspace\', email }`, from `resolveEntity` and in what `requireEntity` answers', scope: ['backend/**/*.ts', 'convex/**/*.ts'], match: '\\b(?:resolveEntity|requireEntity)\\b' },
   { release: '0.7.0', kind: 'function', from: 'billing.updateSubscription', to: 'backend.billing.changePlan', change: 'renamed', section: BILLING_PIPELINE, note: 'takes `{ plan, interval }`, the catalog\'s keys, where it took `productId`', scope: ['backend/**/*.ts', 'convex/**/*.ts'], match: '\\bbilling\\.updateSubscription\\b' },
   { release: '0.7.0', kind: 'option', from: 'refundOrder({ revokeBenefits, metadata })', to: 'refundOrder({ orderId, amount, reason })', change: 'removed', section: BILLING_PIPELINE, note: 'a refund always takes back the credits its order granted, in proportion to what was refunded', scope: ['backend/**/*.ts', 'convex/**/*.ts'], match: '\\brevokeBenefits\\b' },
-]
-
-/** The draft of 0.7.0's billing renames, ahead of the code: see {@link DRAFT_RENAMES}. */
-export const BILLING_DRAFT: readonly Rename[] = [
-]
-
-/** The names the draft adds with nothing before them: see {@link DRAFT_ADDITIONS}. */
-export const BILLING_ADDED: readonly Addition[] = [
-  { release: '0.7.0', kind: 'table', name: 'billingCheckouts', section: BILLING_PIPELINE, note: 'the open checkout of an entity and plan, which a second `createCheckout` returns' },
-  { release: '0.7.0', kind: 'function', name: 'api.backend.finishCheckout', section: BILLING_PIPELINE, note: 'verifies a checkout\'s return against its open checkout, and the provider\'s signature where `signedRedirect`' },
-  { release: '0.7.0', kind: 'function', name: 'applyDelivery', section: BILLING_PIPELINE, note: 'internal: the one mutation that claims a webhook delivery and applies it' },
-  { release: '0.7.0', kind: 'function', name: 'runEffects', section: BILLING_PIPELINE, note: 'internal: runs the effects a delivery put in the outbox, each once' },
-  { release: '0.7.0', kind: 'table', name: 'billingEffects', section: BILLING_PIPELINE, note: 'the outbox: what a change of a billing row owes the rest of the app, written with the change and run once' },
-  { release: '0.7.0', kind: 'function', name: 'runBillingEffects', section: BILLING_PIPELINE, note: 'internal: the outbox\'s runner on Stripe, Dodo and Creem, scheduled by each delivery; it arrives through `export * from \'nuxt-backend/api\'` beside `runGiftSweep`, once `backend.ts` sets `billing`' },
-  { release: '0.7.0', kind: 'option', name: 'hooks[\'billing:event\']', section: BILLING_PIPELINE, note: 'the app\'s hook for each change of the billing records on Stripe, Dodo and Creem: `subscription.updated`, `order.paid`, `order.refunded`, `order.disputed`, with the object as the records hold it' },
-  { release: '0.7.0', kind: 'table', name: 'billingUsage', section: BILLING_PIPELINE, note: 'each spend of credits on Stripe, Dodo and Creem, which the usage history reads' },
-  { release: '0.7.0', kind: 'table', name: 'billingEffectRunners', section: BILLING_PIPELINE, note: 'the outbox runner\'s next run, one row: whoever schedules the runner goes through it, so one run waits at a time' },
 ]

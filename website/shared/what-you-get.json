@@ -1744,7 +1744,12 @@
         {
           "name": "backend/backend.ts",
           "to": "/docs/reference/configuration/project-files#every-file"
-        },
+        }
+      ]
+    },
+    {
+      "kind": "Managed and generated files",
+      "items": [
         {
           "name": "backend/convex.config.ts",
           "to": "/docs/reference/configuration/project-files#every-file"
@@ -1764,12 +1769,7 @@
         {
           "name": "backend/api.lock.json",
           "to": "/docs/reference/configuration/project-files#every-file"
-        }
-      ]
-    },
-    {
-      "kind": "Regenerated files",
-      "items": [
+        },
         {
           "name": "backend/_generated/",
           "to": "/docs/reference/configuration/project-files#every-file"

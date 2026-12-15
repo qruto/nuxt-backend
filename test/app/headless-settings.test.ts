@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import type { AdminUser, AdminWorkspace } from 'nuxt-backend/auth'
 import { useProfileSettings } from '../../src/runtime/auth/composables/use-profile-settings'
 import { useSecuritySettings } from '../../src/runtime/auth/composables/use-security-settings'
@@ -40,7 +40,7 @@ beforeEach(() => {
     passkeys: [{ id: 'pk-1', name: 'Laptop', createdAt: new Date(0) } as unknown as Passkey],
   })
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 describe('useProfileSettings', () => {
   it('starts from the account, saves the name and says so', async () => {

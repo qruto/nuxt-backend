@@ -773,6 +773,15 @@ agent files and skills.
 | `WorkspaceHook` | `BackendHooks` | removed | the workspace callbacks are hooks |
 | `WorkspaceMemberEvent` | `BackendHooks` | removed | what a workspace hook receives: read it from the hook's parameters |
 | `OnBackendEvent` | `BackendHooks` | removed | the callback is a hook, a function rather than a reference to an internal action |
+| `TEST_FAINT` | `fixtures.borderline` | removed | one `fixtures` object holds the test inputs |
+| `TEST_KNOWN_ABUSE` | `fixtures.knownAbuse` | removed | one `fixtures` object holds the test inputs |
+| `TEST_PNG` | `fixtures.png` | removed | one `fixtures` object holds the test inputs |
+| `TEST_STORAGE_URL` | `fixtures.storageUrl` | removed | one `fixtures` object holds the test inputs |
+| `TEST_UNSAFE` | `fixtures.unsafe` | removed | one `fixtures` object holds the test inputs |
+| `TEST_UNSAFE_CODE` | `fixtures.unsafe` | removed | the same marker as `TEST_UNSAFE`: `fixtures.unsafe` takes a category or Llama Guard codes |
+| `register` | `backendTest` | removed | `backendTest(schema, modules, options?)` registers the component itself |
+| `backendMockProvides` | `mockBackend().provides` | removed | one call returns the mock with its `reset` and `provides` |
+| `resetBackendMock` | `mockBackend().reset` | removed | one call returns the mock with its `reset` and `provides` |
 
 ## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/operate/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
 

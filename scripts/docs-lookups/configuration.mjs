@@ -2,12 +2,11 @@
  * Reference › Configuration: the environment variables (src/convex/core/env-registry.ts
  * and the `.env.example` `init` writes), the app config keys
  * (BACKEND_APP_CONFIG_KEYS), every label (LABELS), the project files the
- * scaffold writes (BACKEND_FILE_TEMPLATES and the function contract), and the
- * billing catalog's fields (src/convex/billing/catalog.ts). Also the agent skills
+ * scaffold writes (BACKEND_FILE_TEMPLATES), and the billing catalog's fields
+ * (src/convex/billing/catalog.ts). Also the agent skills
  * `init` copies into a project (AGENT_SKILLS), for the Agents tab.
  */
 import { ENV_EXAMPLE } from '../../src/setup.ts'
-import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract.ts'
 import { LABELS } from '../../src/convex/labels/index.ts'
 import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
 import { AGENT_SKILLS } from '../../src/guidance/skills.ts'
@@ -150,38 +149,45 @@ export function labelGroups() {
 
 // --- Project files -----------------------------------------------------------
 
-/** Who writes a scaffolded file after the first time. */
-export const REGENERATED = { 'billing.generated.ts': '`npx nuxt-backend billing sync` rewrites it' }
+/** Who writes a managed file: the CLI, while the marker line is there. */
+const MANAGED = 'Managed: the CLI keeps its text current until you delete its first line'
 
-/** The project files outside the functions directory, and the one the platform writes inside it. */
-const OTHER_FILES = [
-  ['`backend/_generated/`', 'The platform\'s codegen: `npx convex dev` (and `nuxt-backend dev`) rewrites it', 'none', '`convex-codegen` checks it exists'],
-  ['`.env.example`', 'Yours: `init` writes it once, `--force` rewrites it', 'none', 'none'],
-  ['`AGENTS.md`', 'Yours, but for the `nuxt-backend` section between its markers, which `init` keeps current', 'none', 'none'],
-  ['`.mcp.json`', 'Yours: `init` adds the developer MCP server (`nuxt-backend`) once', 'none', 'none'],
-  ['`.agents/skills/nuxt-backend*/`', 'The package\'s: `init` copies the agent skills of the installed version, `init --agents` (or `--force`) refreshes them; one the project\'s `skills-lock.json` lists is the skills CLI\'s', 'none', `${diagnosticsLink('agent-files')} checks they match the installed version`],
-]
-
-/** One row per scaffolded file: who owns it, what it exports, and which exports `doctor` holds it to. */
-export function projectFilesTable() {
-  const rows = Object.entries(BACKEND_FILE_TEMPLATES).map(([file, text]) => {
-    const module = file.replace(/\.ts$/, '')
-    const contract = REQUIRED_FUNCTION_EXPORTS[module] ?? []
-    return [
-      code(`backend/${file}`),
-      REGENERATED[file] ? `Regenerated: ${REGENERATED[file]}` : 'Yours: written once, never overwritten without `--force`',
-      codes(textExports(text)),
-      contract.length ? `${diagnosticsLink('function-contract')}: ${codes(contract)}` : 'none',
-    ]
-  })
-  return table(['File', 'Who writes it', 'Exports', 'Held to'], [...rows, ...OTHER_FILES])
+/**
+ * Each scaffolded file: who writes it after the first time, whether that is
+ * the app (`yours`), and the finding that checks it. A file added to the
+ * scaffold needs its line here: the lookup throws without one.
+ */
+const SCAFFOLDED = {
+  'backend.ts': { owner: 'Yours: written once, never overwritten without `--force`', yours: true, finding: 'backend-file' },
+  'convex.config.ts': { owner: MANAGED, finding: 'managed-files' },
+  'auth.config.ts': { owner: MANAGED, finding: 'managed-files' },
+  'http.ts': { owner: MANAGED, finding: 'managed-files' },
+  'config.generated.ts': { owner: 'Generated: the Nuxt module rewrites it from `nuxt.config` and app config', finding: 'config-file' },
+  'api.lock.json': { owner: 'Generated: `npx nuxt-backend upgrade` rewrites it', finding: 'api-lock' },
 }
 
-/** The scaffold as a tree, in the order `init` writes it. */
-export function projectTree() {
-  const files = Object.keys(BACKEND_FILE_TEMPLATES)
-  const lines = ['backend/', ...files.map((file, index) => `${index === files.length - 1 ? '└─' : '├─'} ${file}`)]
-  return `\`\`\`text\n${lines.join('\n')}\n\`\`\``
+/** Each file the scaffold writes into the functions directory, with its line of {@link SCAFFOLDED}. */
+export function scaffoldedFiles() {
+  return Object.entries(BACKEND_FILE_TEMPLATES).map(([file, text]) => {
+    const facts = SCAFFOLDED[file]
+    if (!facts) throw new Error(`the scaffold's ${file} has no line in SCAFFOLDED (scripts/docs-lookups/configuration.mjs)`)
+    return { file, text, ...facts }
+  })
+}
+
+/** The project files outside, and the one the platform writes inside it. */
+const OTHER_FILES = [
+  ['`backend/_generated/`', 'The platform\'s codegen: `npx convex dev` (and `nuxt-backend dev`) rewrites it', 'none', diagnosticsLink('convex-codegen')],
+  ['`.env.example`', 'Yours: `init` writes it once, `--force` rewrites it', 'none', diagnosticsLink('env-example')],
+  ['`AGENTS.md`', 'Yours, but for the `nuxt-backend` section between its markers, which `init` keeps current', 'none', diagnosticsLink('agent-files')],
+  ['`.mcp.json`', 'Yours: `init` adds the developer MCP server (`nuxt-backend`) once', 'none', diagnosticsLink('agent-files')],
+  ['`.agents/skills/nuxt-backend*/`', 'The package\'s: `init` copies the agent skills of the installed version, `init --agents` (or `--force`) refreshes them; one the project\'s `skills-lock.json` lists is the skills CLI\'s', 'none', diagnosticsLink('agent-files')],
+]
+
+/** One row per scaffolded file: who writes it, what it exports, and the finding that checks it. */
+export function projectFilesTable() {
+  const rows = scaffoldedFiles().map(({ file, text, owner, finding }) => [code(`backend/${file}`), owner, codes(textExports(text)), diagnosticsLink(finding)])
+  return table(['File', 'Who writes it', 'Exports', 'Checked by'], [...rows, ...OTHER_FILES])
 }
 
 // --- Catalog files -----------------------------------------------------------

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, inject, provide } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { BackendApiKey } from '../../src/runtime/core/utils/namespace'
 import { registerComponents } from '../helpers/register-components'
 
@@ -14,7 +14,7 @@ const { default: ReferralCard } = await import('../../src/runtime/billing/compon
 
 enableAutoUnmount(afterEach)
 afterEach(() => {
-  resetBackendMock()
+  mockBackend().reset()
   vi.unstubAllGlobals()
 })
 

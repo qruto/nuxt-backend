@@ -88,10 +88,10 @@ describe('What a first run leaves', () => {
     expect(section(quickstart, '## What you got')).toContain('::what-you-get{area="first-run"}')
   })
 
-  it('lists every file the scaffold writes, and says which are regenerated', () => {
-    const files = [...names('Your files'), ...names('Regenerated files')]
+  it('lists every file the scaffold writes, and says which are yours', () => {
+    const files = [...names('Your files'), ...names('Managed and generated files')]
     expect(files.sort()).toEqual([...Object.keys(BACKEND_FILE_TEMPLATES).map(file => `backend/${file}`), 'backend/_generated/'].sort())
-    expect(names('Regenerated files')).toContain('backend/_generated/')
+    expect(names('Your files')).toEqual(['backend/backend.ts'])
   })
 
   it('lists every page, the env the first run sets and the maintenance it starts', () => {

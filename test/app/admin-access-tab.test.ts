@@ -3,7 +3,7 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { AdminAccess } from 'nuxt-backend/access'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('AdminAccess')
@@ -21,7 +21,7 @@ mockNuxtImport('useRequestURL', original => (opts?: Parameters<typeof requestURL
 enableAutoUnmount(afterEach)
 afterEach(() => {
   serverRequest.current = null
-  resetBackendMock()
+  mockBackend().reset()
   vi.restoreAllMocks()
 })
 

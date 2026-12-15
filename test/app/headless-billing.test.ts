@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { billingRead } from '../helpers/billing-reads'
 import { useBillingCheckoutLink, useBillingPortalLink } from '../../src/runtime/billing/composables/use-billing-links'
 import { useUpgradePrompt } from '../../src/runtime/billing/composables/use-upgrade-prompt'
@@ -43,7 +43,7 @@ beforeEach(() => {
     },
   })
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 describe('useBillingCheckoutLink', () => {
   it('rejects when the session cannot be created, with the failure in error, and pends while it runs', async () => {

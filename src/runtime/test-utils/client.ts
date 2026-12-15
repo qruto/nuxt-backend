@@ -10,7 +10,7 @@ import { provideMockOnCurrentApp } from './install.js'
 // first providing the mock on the calling component's app. The composables
 // themselves are the real ones over the mock's client (install.ts). A
 // plain `mount()` whose tree calls one of these gets the mock this way;
-// `mountSuspended` gets it from the Nuxt app, and `backendMockProvides()`
+// `mountSuspended` gets it from the Nuxt app, and the mock's `provides()`
 // covers any other plain mount. Typed against the public entry, so the
 // declarations an app sees resolve.
 

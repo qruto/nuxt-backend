@@ -30,17 +30,7 @@ function lastUserText(prompt: Parameters<MeteredModel['doGenerate']>[0]['prompt'
 /** What text carries for the mock safety classifier to flag it: `unsafe` and `S1`. Anything else is `safe`. */
 export const TEST_UNSAFE_MARKER = '[[unsafe]]'
 
-/**
- * The marker that has the mock safety classifier answer chosen Llama Guard
- * codes: `TEST_UNSAFE_CODE('S7')` is `[[unsafe:S7]]`, answered
- * `unsafe\nS7`; several codes join with a comma (`'S1,S10'`). In text,
- * or anywhere in an image's bytes.
- *
- * @experimental
- */
-export const TEST_UNSAFE_CODE = (codes: string): string => `[[unsafe:${codes}]]`
-
-/** The markers the mock classifier reads: `[[unsafe]]`, or `[[unsafe:S7]]` with its codes. */
+/** The markers the mock classifier reads: `[[unsafe]]`, or `[[unsafe:S7]]` with its codes (`fixtures.unsafe('S7')`). */
 const CLASSIFIER_MARKER = /\[\[unsafe(?::(S\d{1,2}(?:,S\d{1,2})*))?\]\]/
 
 /** Bytes as text, so a marker inside an image is found. */
@@ -104,7 +94,7 @@ const usage = {
  * The mock for a model id: it answers with the prompt it was given, and a
  * fixed cost. A safety classifier's id answers as Llama Guard does: `safe`,
  * or `unsafe` and `S1` for content that carries {@link TEST_UNSAFE_MARKER},
- * or the codes {@link TEST_UNSAFE_CODE} names, in its text or an image's
+ * or the codes `fixtures.unsafe('S7')` names, in its text or an image's
  * bytes. An image model's id adds {@link TEST_IMAGE_PNG} as a generated file.
  */
 export function testModel(modelId: string): MeteredModel {

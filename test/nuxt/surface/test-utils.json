@@ -3,11 +3,9 @@
   "source": "src/runtime/test-utils/index.ts",
   "kind": "runtime",
   "exports": [
-    "backendMockProvides",
     "backendVitest",
     "mockBackend",
     "renderEmail",
-    "resetBackendMock",
     "unawaited"
   ],
   "types": [

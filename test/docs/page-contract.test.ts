@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { sentenceCase, styled, styledFiles } from '../../scripts/docs-style.mjs'
 import { LABELS } from '#hub/labels'
-import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk } from './helpers'
+import { aheadOfCode, at, contentFile, contentRoute, frontmatter, GENERATED_REFERENCE, read, readModuleSources, walk, withoutOldNames } from './helpers'
 
 // The page contract: what every docs page owes a reader whatever it covers —
 // the house style, a kind, a stability chip where the surface is experimental,
@@ -109,8 +109,8 @@ describe('the sidebar', () => {
  * Names the docs may use beyond this package's own registry: Nuxt's, and the
  * Vue generic type parameters the signatures show.
  */
-// `NuxtImg` and `NuxtPicture` are @nuxt/image's, which the `backend` image provider serves.
-const NUXT_NAMES = new Set(['NuxtPage', 'NuxtLayout', 'NuxtLink', 'NuxtWelcome', 'ClientOnly', 'NuxtImg', 'NuxtPicture', 'useNuxtApp', 'useHead', 'useRoute', 'useRouter', 'useRuntimeConfig', 'useAppConfig', 'useState', 'useFetch', 'useAsyncData', 'useCookie', 'useRequestEvent', 'useRequestURL', 'useSeoMeta'])
+// `NuxtImg` and `NuxtPicture` are @nuxt/image's, which the `backend` image provider serves. `useStorage` is VueUse's.
+const NUXT_NAMES = new Set(['NuxtPage', 'NuxtLayout', 'NuxtLink', 'NuxtWelcome', 'ClientOnly', 'NuxtImg', 'NuxtPicture', 'useNuxtApp', 'useHead', 'useRoute', 'useRouter', 'useRuntimeConfig', 'useAppConfig', 'useState', 'useFetch', 'useAsyncData', 'useCookie', 'useRequestEvent', 'useRequestURL', 'useSeoMeta', 'useStorage'])
 
 /**
  * The auth client's workspace hooks (`useAuth().client.useActiveOrganization()`):
@@ -125,9 +125,10 @@ const NAME_EXEMPT = ['/docs/operate/releases/upgrade', '/docs/operate/releases/c
 /**
  * A page's text as the name pins read it: the Feature map's generated rows
  * left out, since each repeats another page's description, and that page is
- * held to the code where it is written (or skipped, while ahead of it).
+ * held to the code where it is written (or skipped, while ahead of it). So are
+ * the old names of a "0.6 | 0.7" table.
  */
-const pinnedText = (file: string) => read(file).replace(/<!-- generated:feature-map [\s\S]*?<!-- \/generated:feature-map -->/, '')
+const pinnedText = (file: string) => withoutOldNames(read(file)).replace(/<!-- generated:feature-map [\s\S]*?<!-- \/generated:feature-map -->/, '')
 
 /** The members of the `defineBackend` instance under a name that is a label group too. */
 const INSTANCE_MEMBERS = new Set(['ai.defineQueue', 'ai.meteredAction'])
@@ -152,7 +153,8 @@ describe('API names', () => {
   it.each(checked)('%s names only composables and components that exist', (file) => {
     const unknown = new Set<string>()
     for (const [, span] of pinnedText(file).matchAll(/`([^`\n]+)`/g)) {
-      for (const [, name] of span!.matchAll(/\b(use[A-Z]\w*)\b/g)) if (!known(name!)) unknown.add(name!)
+      // `useAdmin<Noun>` is a pattern, not a name.
+      for (const [, name] of span!.matchAll(/\b(use[A-Z]\w*)\b(?!<Noun>)/g)) if (!known(name!)) unknown.add(name!)
       const component = span!.match(/^<([A-Z]\w*)[\s/>]/)?.[1]
       if (component && !known(component)) unknown.add(component)
     }

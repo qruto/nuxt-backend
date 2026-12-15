@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { DRAFT_RENAMES, RENAMES, UPGRADE_PAGE, headingAnchor, sectionUrl } from '../../src/guidance/renames'
+import { RENAMES, UPGRADE_PAGE, headingAnchor, sectionUrl } from '../../src/guidance/renames'
 import { packRenames, type RenameMap, SCOPES, SECTION_TITLES, unpackRenames } from '../../src/guidance/renames/map'
 import { LABELS, type LabelTree } from '#hub/labels'
 import oldLabelKeys from '../fixtures/upgrade/0.6.0/labels.json'
@@ -39,7 +39,7 @@ describe('the rename map', () => {
   // `to` is what replaces the matched text and no more: a function's name
   // alone, since a call's arguments stay where the app wrote them, and a
   // row says in its note when they change.
-  it.each([...RENAMES, ...DRAFT_RENAMES].filter(entry => entry.auto).map(entry => [entry.from, entry] as const))('`%s` writes no call where it is made for you', (_from, entry) => {
+  it.each(RENAMES.filter(entry => entry.auto).map(entry => [entry.from, entry] as const))('`%s` writes no call where it is made for you', (_from, entry) => {
     expect(entry.to).not.toMatch(/\(/)
     if (entry.kind === 'composable' || entry.kind === 'export') expect(entry.to).toMatch(/^[A-Z_$][\w$]*$/i)
   })

@@ -4,7 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { clearNuxtData } from '#imports'
 import { defineComponent, h } from 'vue'
 import { ConvexError } from 'convex/values'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { registerComponents } from '../helpers/register-components'
 import { useAccountData } from '../../src/runtime/auth/composables/use-account-data'
 import { useAcceptInvitation } from '../../src/runtime/auth/composables/use-accept-invitation'
@@ -36,7 +36,7 @@ beforeEach(() => {
   clearNuxtData()
   backend = mockBackend({ user: { email: 'ada@example.com' } })
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 describe('useAccountData', () => {
   it('makes an export, and says so', async () => {

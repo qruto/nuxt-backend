@@ -16,11 +16,10 @@ import { BACKEND_ENV } from '../../src/convex/core/env-registry.ts'
 import { planEnvPush } from '../../src/env-push.ts'
 import { FINDINGS } from '../../src/diagnostics/findings/index.ts'
 import { BACKEND_PAGE_DEFS } from '../../src/pages/registry.ts'
-import { BACKEND_FILE_TEMPLATES } from '../../src/templates.ts'
 import { setupHelpers } from './backend.mjs'
 import { COMPONENT_AREAS, COMPOSABLE_AREAS, deadTags, envArea, HELPER_AREAS, PAGE_AREAS, ROUTE_AREAS, SERVER_AREAS, FINDING_GROUP_AREAS, tagOf } from './areas.mjs'
 import { findingIds } from './cli.mjs'
-import { REGENERATED } from './configuration.mjs'
+import { scaffoldedFiles } from './configuration.mjs'
 import { familyPageOf } from './components.mjs'
 import { PAGES } from './paths.mjs'
 import { readText } from './source.mjs'
@@ -87,12 +86,12 @@ function maintenanceTasks() {
 
 /**
  * Everything the first run gives an app, by kind: the scaffold's files
- * (yours, then the regenerated ones), every page, route, composable and
+ * (yours, then the ones the CLI, the module and Convex write), every page, route, composable and
  * component, the env a new local deployment is given, and the maintenance
  * the component starts running.
  */
 function firstRun(all) {
-  const files = Object.keys(BACKEND_FILE_TEMPLATES)
+  const files = scaffoldedFiles()
   const file = name => ({ name: `backend/${name}`, to: FIRST_RUN.files })
   const ofKind = kind => all.filter(item => item.kind === kind).map(({ name, to }) => ({ name, to }))
   const provisioned = planEnvPush({ deployedNames: [], localEnv: {}, dev: true })
@@ -100,8 +99,8 @@ function firstRun(all) {
     .map(action => action.name)
   const env = [...new Set(provisioned)].map(name => ({ name, to: KINDS['Environment variables'] }))
   return [
-    { kind: 'Your files', items: files.filter(name => !REGENERATED[name]).map(file) },
-    { kind: 'Regenerated files', items: [...files.filter(name => REGENERATED[name]), '_generated/'].map(file) },
+    { kind: 'Your files', items: files.filter(entry => entry.yours).map(entry => file(entry.file)) },
+    { kind: 'Managed and generated files', items: [...files.filter(entry => !entry.yours).map(entry => entry.file), '_generated/'].map(file) },
     { kind: 'Pages', items: ofKind('Pages') },
     { kind: 'Routes', items: ofKind('Routes') },
     { kind: 'Composables', items: ofKind('Composables') },

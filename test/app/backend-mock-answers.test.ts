@@ -3,7 +3,7 @@ import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { makeFunctionReference } from 'convex/server'
 import { useConvex } from 'nuxt-convex-module/client'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { useAuthSession as useAuth } from '#hub/auth-session'
 import { useWorkspace } from '../../src/runtime/auth/composables/use-workspace'
 import { useSessions } from '../../src/runtime/auth/composables/use-sessions'
@@ -18,7 +18,7 @@ import { useAdminDirectory } from '../../src/runtime/auth/composables/use-admin-
 // in the browser) with no answer yet, which waits as a live read loads.
 
 enableAutoUnmount(afterEach)
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const DAY = 86_400_000
 
@@ -223,7 +223,7 @@ describe('the mock\'s one-shot queries', () => {
 
     const second = mockBackend()
     const again = askOnce()
-    resetBackendMock()
+    second.reset()
     await expect(again.answer).rejects.toThrow('reset before the query backend:getAccessPhase answered')
     second.state.queries['backend:getAccessPhase'] = { phase: 'public' }
     await flushPromises()

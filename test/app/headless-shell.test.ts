@@ -6,7 +6,7 @@ import { type Component, defineComponent, h, isReadonly, nextTick, provide } fro
 import { createError } from 'h3'
 import { backendError } from '#hub/errors'
 import { HEALTH_ROUTE } from '#hub/constants'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { useAccessDenied } from '../../src/runtime/shell/composables/use-access-denied'
 import { useBackendNotices } from '../../src/runtime/shell/composables/use-backend-notices'
 import { useLegalProcessors, useLegalStorage, useLegalVersion } from '../../src/runtime/shell/composables/use-legal'
@@ -36,7 +36,7 @@ beforeEach(() => {
   health = () => ({ status: 'ok', capabilities: {} })
   backend = mockBackend({ user: { email: 'ada@example.com' } })
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 describe('useAccessDenied', () => {
   it('rejects when the sign-out fails, with the failure in error, and keeps isPending read-only', async () => {

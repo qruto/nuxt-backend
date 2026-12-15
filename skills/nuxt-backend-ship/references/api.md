@@ -57,22 +57,16 @@ Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubjec
 
 | Export | What it is |
 |---|---|
-| `register()` | Register the nuxt-backend all-in-one `backend` component with a test Convex instance, the way the app mounts it: under its name, with its real schema (indexes and document validation included), and with its children registered beneath it: the email provider at `<name>/resend`, the package's migrations at `<name>/migrations`, the waitlist's queue and mirror at `<name>/waitlistRank` and `<name>/waitlistMirror`, and the growth funnel's counts at `<name>/funnelCounts` — convex-test resolves a component's own child calls to those paths. |
 | `backendTest()` | Your app under test: a fresh convex-test instance per call, with the `backend` component and every component the scaffolded `convex.config.ts` mounts (the action cache, aggregate, migrations, persistent text streaming, the billing provider, the rate limiter, workflows and the workpool) registered under the names it mounts them by, and the Agent and RAG components (`agent`, `rag`) when the app installs them. |
-| `TEST_PNG` | A valid 2 × 2 PNG: what the storage check sniffs, strips and serves. |
 | `upload()` | Send a file into the `backend` component's storage, claimed by nobody, as the browser leaves it after posting to an upload URL, and return its storage id. |
 | `fileExists()` | Whether a file is in the `backend` component's storage, by its storage id: what a test of a deletion, a sweep or an erasure checks. |
-| `TEST_STORAGE_URL` | Where convex-test's `ctx.storage.getUrl` points: a deployment that does not exist. |
 | `stubStorage()` | Answer `fetch` for the files your functions stored, with their bytes and type, as the deployment's storage would: a model handed a photo by URL, or a signed URL's route reading the file, gets the real file under test. |
 | `drain()` | Run every scheduled function to the end, one at a time: storage checks, the job queue and its steps, workflows, deliveries and retries. |
 | `seedBilling()` | Give a billing entity the plans, features and credits a sync from the provider would leave it: the entitlement cache every gate, `hasFeature`, quota and credit spend reads. |
 | `seedCredits()` | Set one meter's credit balance for a billing entity, as a sync from the provider leaves it, keeping its plans, features and other meters. |
 | `seedWorkspace()` | Create a workspace with no members yet, for several `asUser` callers to join: `asUser(t, { workspace: id, workspaceRole: 'admin' })`. |
 | `asUser()` | Create an account in the `backend` component's auth tables and return the instance signed in as it, the way a real sign-in leaves it: the account with the role `'user'`, a personal workspace it owns and has active, and the claims a real token carries. |
-| `TEST_FAINT()` | The marker that finds a category faintly, just under its threshold. |
-| `TEST_KNOWN_ABUSE` | The marker the known-abuse fake matches. |
-| `TEST_UNSAFE()` | The marker that finds a category at full strength. |
-| `TEST_UNSAFE_CODE()` | The marker that has the mock safety classifier answer chosen Llama Guard codes: `TEST_UNSAFE_CODE('S7')` is `[[unsafe:S7]]`, answered `unsafe\nS7`; several codes join with a comma (`'S1,S10'`). |
+| `fixtures` | The inputs a test hands its functions: markers that the stand-ins for the content checks answer to, in a text or anywhere in an image's bytes, a small image, and the origin of a stored file's URL. |
 | `stubBilling()` | Answer the billing provider's usage-event ingest in `fetch`, as its API would: every spend the ledger's mirror sends is taken and kept once by its idempotency key, and reported back in `events` and `charges`. |
 | `default` | The default export. |
 
@@ -84,9 +78,7 @@ Types: `BackendTestOptions`, `TestUploadOptions`, `BackendTest`, `StubStorageOpt
 |---|---|
 | `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `mockBackend`. |
 | `renderEmail()` | Render one of the emails the package sends, as your backend would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
-| `backendMockProvides()` | The mock's client and auth state under the base module's keys and its function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the Nuxt app, where each new mock is provided, but `mount()` starts an app of its own. |
 | `mockBackend()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
-| `resetBackendMock()` | Forget every mock: the active one, the signed-out fallback and the session token the auth layer cached. |
 | `unawaited()` | A composable's return without its `then`, for an `async` test helper that hands one back. |
 
 Types: `RenderEmailOptions`, `MockBackend`, `MockBackendOptions`.

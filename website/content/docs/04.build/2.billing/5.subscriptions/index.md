@@ -198,11 +198,11 @@ A trial is set in the [catalog](/docs/build/billing/catalog#declare). The provid
 
 ```ts [test/app/plan-state.test.ts]
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { mockBackend, resetBackendMock } from 'nuxt-backend/test-utils'
+import { mockBackend } from 'nuxt-backend/test-utils'
 import { afterEach, expect, test } from 'vitest'
 import { WorkspaceSettings } from '#components'
 
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 test('a failed payment asks for a new card', async () => {
   mockBackend({

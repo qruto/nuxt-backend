@@ -6,7 +6,7 @@ import { clearNuxtData, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { Pack, Plan, Pricing, Subscription } from '#hub/billing-records'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { usePricingTable, type UsePricingTableOptions, type UsePricingTableReturn } from '../../src/runtime/billing/composables/use-pricing-table'
 
 // Where the provider's page opens: nowhere, here.
@@ -24,7 +24,7 @@ beforeEach(() => {
   clearNuxtData()
   useState('backend:pricing:currency').value = null
 })
-afterEach(() => resetBackendMock())
+afterEach(() => mockBackend().reset())
 
 const price = (productId: string, amount: number, fields: Record<string, unknown> = {}) => ({ productId, amount, currency: 'usd', monthly: amount, ...fields })
 const plan = (key: string, prices: Plan['prices'], fields: Partial<Plan> = {}): Plan => ({ key, name: key.toUpperCase(), description: null, retired: false, prices, features: [], featureKeys: [], ...fields })

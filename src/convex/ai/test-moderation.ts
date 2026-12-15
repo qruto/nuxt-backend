@@ -16,24 +16,12 @@ import { installTestDoubles } from './doubles.js'
 // A category a provider cannot judge stays unjudged, as the real one leaves
 // it: OpenAI reads no `sexual/minors` in an image.
 
-/**
- * The marker that finds a category at full strength.
- *
- * @experimental
- */
-export const TEST_UNSAFE = (category: string): string => `[[unsafe:${category}]]`
-/**
- * The marker that finds a category faintly, just under its threshold.
- *
- * @experimental
- */
-export const TEST_FAINT = (category: string): string => `[[faint:${category}]]`
-/**
- * The marker the known-abuse fake matches.
- *
- * @experimental
- */
-export const TEST_KNOWN_ABUSE = '[[known-abuse]]'
+/** The marker that finds a category at full strength, or has the mock safety classifier (./test-models.ts) answer Llama Guard codes: `fixtures.unsafe`. */
+export const unsafeMarker = (found: string): string => `[[unsafe:${found}]]`
+/** The marker that finds a category faintly, just under its threshold: `fixtures.borderline`. */
+export const borderlineMarker = (category: string): string => `[[faint:${category}]]`
+/** The marker the known-abuse fake matches: `fixtures.knownAbuse`. */
+export const KNOWN_ABUSE_MARKER = '[[known-abuse]]'
 
 /** What a marker in some content asks for: the categories found, at full strength or faintly. */
 function markersIn(content: string): { full: Set<string>, faint: Set<string> } {
@@ -99,7 +87,7 @@ function openai(request: ProviderRequest) {
 
 /** Project Arachnid Shield's answer: a known match, or none. */
 function arachnid(request: ProviderRequest) {
-  const matched = latin1(request.body as Uint8Array).includes(TEST_KNOWN_ABUSE)
+  const matched = latin1(request.body as Uint8Array).includes(KNOWN_ABUSE_MARKER)
   return { classification: matched ? 'csam' : 'no-known-match', sha256_hex: '0'.repeat(64), match_type: matched ? 'exact' : null }
 }
 

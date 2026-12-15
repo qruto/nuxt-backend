@@ -3,7 +3,7 @@ import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
-import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
+import { mockBackend, type MockBackend } from 'nuxt-backend/test-utils'
 import { planRead, pricingRead } from '../helpers/billing-reads'
 import { useWithdrawal, type UseWithdrawalReturn } from '../../src/runtime/billing/composables/use-withdrawal'
 import { registerComponents } from '../helpers/register-components'
@@ -19,7 +19,7 @@ const { default: WithdrawalButton } = await import('../../src/runtime/billing/co
 
 enableAutoUnmount(afterEach)
 afterEach(() => {
-  resetBackendMock()
+  mockBackend().reset()
   vi.useRealTimers()
 })
 

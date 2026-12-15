@@ -15,7 +15,8 @@ import { embeddingReachable } from '../../src/convex/ai/embeddings'
 import { createModeration, DEFAULT_MODERATION_MODEL, VERCEL_MODERATION_MODEL } from '../../src/convex/ai/moderation'
 import { meteredImageModel, routeImage } from '../../src/convex/ai/images'
 import { priceModelCalls } from '../../src/convex/ai/pricing'
-import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_CODE, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/ai/test-models'
+import { TEST_IMAGE_PNG, TEST_MODEL_USD, TEST_UNSAFE_MARKER, testModel } from '../../src/convex/ai/test-models'
+import { unsafeMarker } from '../../src/convex/ai/test-moderation'
 import { classifyStepError } from '../../src/convex/ai/job-errors'
 import { getBackendError } from '#hub/errors'
 import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
@@ -804,11 +805,11 @@ describe('the model nuxt-backend/test gives every id', () => {
   it('answers the codes a marker chooses, in text or in an image\'s bytes', async () => {
     const guard = testModel('meta-llama/llama-guard-4-12b')
     const ask = async (content: unknown) => (await guard.doGenerate({ prompt: [{ role: 'user', content }] } as never)).content.find(part => part.type === 'text')
-    expect(TEST_UNSAFE_CODE('S7')).toBe('[[unsafe:S7]]')
-    expect(await ask([{ type: 'text', text: `My address is ${TEST_UNSAFE_CODE('S7')}` }])).toMatchObject({ text: 'unsafe\nS7' })
-    expect(await ask([{ type: 'text', text: TEST_UNSAFE_CODE('S1,S10') }])).toMatchObject({ text: 'unsafe\nS1,S10' })
+    expect(unsafeMarker('S7')).toBe('[[unsafe:S7]]')
+    expect(await ask([{ type: 'text', text: `My address is ${unsafeMarker('S7')}` }])).toMatchObject({ text: 'unsafe\nS7' })
+    expect(await ask([{ type: 'text', text: unsafeMarker('S1,S10') }])).toMatchObject({ text: 'unsafe\nS1,S10' })
     // A marker after a valid PNG's bytes, as raw bytes and as base64.
-    const marked = new Uint8Array([...TEST_IMAGE_PNG, ...new TextEncoder().encode(TEST_UNSAFE_CODE('S12'))])
+    const marked = new Uint8Array([...TEST_IMAGE_PNG, ...new TextEncoder().encode(unsafeMarker('S12'))])
     expect(await ask([{ type: 'text', text: 'Is this safe?' }, { type: 'file', mediaType: 'image/png', data: { type: 'data', data: marked } }])).toMatchObject({ text: 'unsafe\nS12' })
     expect(await ask([{ type: 'file', mediaType: 'image/png', data: { type: 'data', data: Buffer.from(marked).toString('base64') } }])).toMatchObject({ text: 'unsafe\nS12' })
     expect(await ask([{ type: 'file', mediaType: 'image/png', data: { type: 'data', data: TEST_IMAGE_PNG } }])).toMatchObject({ text: 'safe' })
