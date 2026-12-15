@@ -113,10 +113,10 @@
   },
   "security-sink": {
     "measured": {
-      "suppressions": 41
+      "suppressions": 42
     },
     "ceiling": {
-      "suppressions": 41
+      "suppressions": 42
     }
   }
 }

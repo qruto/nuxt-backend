@@ -48,9 +48,7 @@
 // page with `Accept: text/markdown`, which only the deploy's edge answers:
 // a built Nitro server serves a prerendered page before any middleware.
 
-import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { AGENT_SKILLS, CORE_SKILL } from '../src/guidance/skills.ts'
 import { ASSISTANT_API_PATH, assistantEnabled } from '../website/shared/assistant.ts'
@@ -61,6 +59,7 @@ import { DOCS_VERSION } from '../website/shared/docs-version.ts'
 import { markedDescription } from '../website/shared/planned.ts'
 import { docsFiles } from './lib/docs-pages.mjs'
 import { frontmatter } from './lib/frontmatter.mjs'
+import { serveBuild } from './lib/serve-website.mjs'
 
 /** llms.txt's doc sections, as shared/agent-surfaces.ts LLMS_SECTIONS builds them: a tab each, Build one per group too. */
 const LLMS_SECTIONS = DOCS_TABS.flatMap(tab => tab.path === '/docs/build'
@@ -629,45 +628,6 @@ export async function checkSurfaces(origin, { live = false, root = process.cwd()
   await checkAssistant(context)
   if (live) await checkNegotiation(context)
   return failures
-}
-
-/** A free port on the loopback interface. */
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = createServer().once('error', reject).listen(0, '127.0.0.1', () => {
-      const { port } = server.address()
-      server.close(() => resolve(port))
-    })
-  })
-}
-
-/** Serve the built site (website/.output) until `run` settles. */
-async function serveBuild(run) {
-  const port = await freePort()
-  const origin = `http://127.0.0.1:${port}`
-  // fallow-ignore-next-line security-sink -- this Node binary running the site this repository just built, no shell, fixed arguments; verified 2026-10-19
-  const server = spawn(process.execPath, ['website/.output/server/index.mjs'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', NITRO_PORT: String(port), NITRO_HOST: '127.0.0.1' }, stdio: ['ignore', 'ignore', 'pipe'] })
-  // The playground's SSR logs that the build names no deployment: noise, unless the server never starts.
-  let log = ''
-  server.stderr.on('data', (chunk) => {
-    log = `${log}${chunk}`.slice(-4000)
-  })
-  try {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await askSite(origin, '/llms.txt')
-        break
-      }
-      catch (error) {
-        if (attempt > 100 || server.exitCode !== null) throw new Error(`the built site never answered at ${origin}\n${log}`, { cause: error })
-        await new Promise(resolve => setTimeout(resolve, 100))
-      }
-    }
-    return await run(origin)
-  }
-  finally {
-    server.kill()
-  }
 }
 
 async function main() {

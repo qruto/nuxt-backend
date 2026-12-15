@@ -101,6 +101,8 @@ jobs:
               - 'scripts/check-website-css.mjs'
               - 'scripts/check-website-bundle.mjs'
               - 'scripts/check-website-agents.mjs'
+              - 'scripts/check-website-browser.mjs'
+              - 'scripts/lib/serve-website.mjs'
             src:
               - *shared
               # The DevTools panel ships with the package: `build` generates
@@ -990,6 +992,20 @@ jobs:
         if: ${{ !cancelled() }}
         env: *production-shape
         run: node scripts/check-website-agents.mjs
+
+      # Opens that build in a real browser: the homepage, the docs and the
+      # playground have to start, their links have to open in the running app,
+      # and the Content Security Policy may block no script. The checks above
+      # read files and responses, so they pass a page that a browser refuses
+      # to start. The same headless shell as the e2e job.
+      - name: Install Chromium
+        if: ${{ !cancelled() }}
+        run: pnpm exec playwright-core install --with-deps --only-shell chromium
+
+      - name: Check the website in a browser
+        if: ${{ !cancelled() }}
+        env: *production-shape
+        run: node scripts/check-website-browser.mjs
 
   # Looks at the dependencies a pull request adds or changes, and fails on a
   # known CVE or a package GitHub has flagged as malicious. pnpm's cooldown only

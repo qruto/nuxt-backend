@@ -563,6 +563,8 @@ export default defineNuxtConfig({
   // client-side content queries). The bundled nuxt-security CSP must allow
   // WebAssembly compilation — extend `script-src` with `'wasm-unsafe-eval'`
   // (these mirror nuxt-security's defaults plus that one addition).
+  // A page rendered at build time gets a `script-src` without
+  // `'strict-dynamic'` from the module (src/runtime/server/security-policy.ts).
   security: {
     // The bundled rate limiter is OFF site-wide, and deliberately so. Its
     // bucket key is `ip + resolveSecurityRoute(event)`, and that route is the

@@ -63,6 +63,20 @@ The auth proxy (`/api/auth/**`) carries its own rules, merged over the global co
 
 The policy is nonce-based: `nuxt-security` puts a fresh nonce on every script and style the server renders, and `script-src` trusts what those load (`'strict-dynamic'`). A production build also requires [Trusted Types](https://developer.mozilla.org/en-US/docs/Web/API/Trusted_Types_API) (`require-trusted-types-for 'script'`), so no string reaches a DOM sink that runs script unless a policy passed it. The policy names three: `vue`, Vue's own; `nuxt-backend`, the package's (the bot check's script); and a narrow `default`, for code that knows nothing of Trusted Types, such as the head manager writing a JSON-LD block. It passes HTML without markup, script text that is JSON, and script URLs on the page's own origin, and refuses the rest, so the sink throws. Development leaves Trusted Types off, because Vite's error overlay writes markup no policy passes.
 
+A page rendered at build time (a `prerender: true` rule, or `nuxt generate`) answers no request, so it has no nonce. Its policy lists the hashes of its scripts. It also trusts the app's own files (`'self'`, and the origin of `app.cdnURL`) and every host your `script-src` names. The package takes out `'strict-dynamic'`, because Chrome can then refuse what a hashed script imports, and the bare `https:`, which would let in a script from any site. So a third-party script on such a page needs its host in the policy. A visitor keeps the policy of the page they came in on, so list the host even when only a later page loads the script. Your list replaces the default one, so write all of it:
+
+```ts [nuxt.config.ts]
+export default defineNuxtConfig({
+  security: {
+    headers: {
+      contentSecurityPolicy: {
+        'script-src': ['\'self\'', 'https:', '\'unsafe-inline\'', '\'strict-dynamic\'', '\'nonce-{{nonce}}\'', 'https://js.example.com'],
+      },
+    },
+  },
+})
+```
+
 One inline script of the package's runs under this policy: a production build puts the chunk-load recovery first in each page's head ([`chunkRecovery`](/docs/reference/configuration/module-options#options)). It carries the request's nonce once, the one `nuxt-security` puts on every script in the head, a prerendered page has `nuxt-security` hash it instead, and it writes no sink, so Trusted Types has nothing to refuse. When a module script or stylesheet of the app fails before the page has loaded, or a dynamic import before the first page has rendered in full, hydration included, it reloads the page once, under a guard of its own in `sessionStorage`. A client plugin tells it when the app has started; from then on a failure is Nuxt's to handle.
 
 Code of yours, or a library's, that writes such a sink needs a policy of its own: list its name in `trusted-types`, or turn the requirement off.
