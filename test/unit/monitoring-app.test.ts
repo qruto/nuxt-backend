@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join, matchesGlob, relative } from 'node:path'
 import { createApp, eventHandler, toWebHandler } from 'h3'
 import { makeFunctionReference } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -128,6 +128,14 @@ describe('wiring the SDK', () => {
     const configDir = dependency['@sentry/nuxt/module']!.defaults.configDir
     // The names the SDK's module looks for, beside each other in one directory.
     expect(readdirSync(configDir).filter(file => file.startsWith('sentry.')).sort()).toEqual(['sentry.client.config.ts', 'sentry.server.config.ts'])
+  })
+
+  it('keeps the SDK\'s config files in a build, which import them for their effect alone', () => {
+    // The package declares its files free of side effects, and a bundler drops
+    // an import no binding of which is used: the server's SDK never started.
+    const { sideEffects } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { sideEffects: string[] }
+    for (const file of ['sentry.client.config.js', 'sentry.server.config.js'])
+      expect(sideEffects.some(pattern => matchesGlob(`dist/runtime/monitoring/sdk/${file}`, pattern)), file).toBe(true)
   })
 
   it('never imports the SDK outside the files only a wired app loads', () => {

@@ -41,7 +41,8 @@
   ],
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "**/monitoring/sdk/sentry.*.config.*"
   ],
   "exports": {
     "./package.json": "./package.json",
