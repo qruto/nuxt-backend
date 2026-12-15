@@ -67,7 +67,8 @@ const ADMISSION_TTL_MS = 30 * DAY_MS
 const SEGMENT_NAME = 'Waitlist'
 const TOPIC_NAME = 'Launch news'
 
-const rank = new DirectAggregate<{ Key: number, Id: string }>(components.waitlistRank)
+// Unnamed, as it was made: a name given now would start an empty ranking.
+const rank = new DirectAggregate<{ Key: number, Id: string }>(components.waitlistRank, { name: undefined })
 
 const pool = new Workpool(components.waitlistMirror, {
   // The provider allows ten requests a second across the team: two at a time stays far under it.

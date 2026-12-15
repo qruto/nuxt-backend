@@ -47,7 +47,9 @@ import {
 /** A count's key: the dimension (`all` for the whole step), its value, and the week. */
 type CountKey = [string, string, number]
 
-const counts = new DirectAggregate<{ Key: CountKey, Id: string, Namespace: string }>(components.funnelCounts)
+// Unnamed, as it was made: the aggregate keeps each name's counts apart, so a
+// name given now would start from nothing.
+const counts = new DirectAggregate<{ Key: CountKey, Id: string, Namespace: string }>(components.funnelCounts, { name: undefined })
 
 /** The namespace a cohort's weeks of activity live in. */
 const RETENTION = 'retention'
