@@ -7,27 +7,65 @@ import { vDeliveryOutcome, vWebhookDeliveryRow } from './schema.js'
 /**
  * Webhook delivery log — never a source of truth. Every request on
  * `/billing/events` and `/email/events` is recorded with its outcome, which
- * powers redelivery dedupe (`find`), the DevTools Webhooks page and the
- * playground's webhook feed (`listRecent`). How depends on whether the request
- * proved who sent it:
+ * holds each delivery's claim (S7), the DevTools Webhooks page and the
+ * playground's webhook feed (`listRecent`). How depends on whether the
+ * request proved who sent it:
  *
  * - A delivery whose signature verified (`ok`, `unknown_type`,
- *   `handler_error`, `unreadable`, `refused`) gets a row of its own,
- *   kept {@link RETENTION_MS}: an `ok` row is the delivery's claim, so a
- *   provider's redelivery within those 30 days finds it (Stripe resends
- *   for up to three days, Polar's and Dodo's retries span about a day).
- *   Recording one is an insert and reads nothing, so concurrent deliveries
- *   do not contend. A cron (`webhook log prune`) deletes what is older.
+ *   `handler_error`, `unreadable`, `refused`) gets a row of its own, kept
+ *   past its provider's redelivery horizon ({@link MIN_RETENTION_MS}, S8): an
+ *   `ok` row is the delivery's claim, so a redelivery of its id within that
+ *   time is answered as a duplicate, however many deliveries came between.
+ *   A billing delivery is claimed in the transaction that applies it
+ *   (`pipeline.applyDelivery`); an email delivery by {@link claim}, under a
+ *   lease while its handlers run, settled by {@link settle}. Recording any
+ *   other row is an insert and reads nothing, so concurrent deliveries do
+ *   not contend. A cron (`webhook log prune`) deletes what has expired.
  * - A request answered before any signature verified — refused for a missing
  *   secret, an oversized body or a bad signature, or answered as a
  *   `duplicate` of a processed id — is counted per service and outcome
  *   instead, keeping the latest one's id. Anyone can send one, so a flood of
  *   them neither grows the log nor holds a row a verified delivery would need
  *   (and with it the dedupe of its redelivery).
+ *
+ * A note is one of the package's codes, never an error's message (S9).
  */
 
-/** How long a verified delivery's row, and with it a claim, is kept. */
-const RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * How many days each sender sends a delivery again, by hand or on its
+ * own, so its claim must outlive that (S8). Read 2026-12-15:
+ *
+ * - Polar redelivers an event for 90 days, with its `webhook-id`, whether
+ *   it was delivered or not (polar.sh/docs/integrate/webhooks/delivery).
+ * - Stripe retries for three days, and its CLI resends an event up to 30
+ *   days after it was created (docs.stripe.com/webhooks).
+ * - Dodo and Resend deliver through Svix, which retries for about 27
+ *   hours; neither says how late a delivery can be replayed by hand,
+ *   which {@link MIN_RETENTION_MS} covers.
+ * - Creem's deliveries are refused 24 hours after their signed time
+ *   (`providers/creem/webhook.ts`), and a resend carries a new id.
+ */
+export const RETENTION_DAYS = { polar: 90, stripe: 30, dodo: 2, creem: 1, resend: 2 } as const
+
+/** Who sends a service's deliveries: a billing provider, or the email provider. */
+export type DeliverySender = keyof typeof RETENTION_DAYS
+
+/**
+ * The shortest a verified delivery's row, and with it its claim, is kept
+ * after it was received: longer where its provider redelivers for longer
+ * ({@link RETENTION_DAYS}, Polar's 90 days), and pruned by age alone, never
+ * by a row count, so no burst pushes a claim out. Also how long a row
+ * written before 0.7, with no expiry, is kept.
+ */
+const MIN_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
+
+/**
+ * How long an email delivery's claim holds while its handlers run: longer
+ * than an action may run (10 minutes), so a live run is never taken over.
+ */
+const LEASE_MS = 15 * 60 * 1000
 
 /** Rows one prune deletes before it hands the rest to a fresh transaction. */
 const TRIM_BATCH = 500
@@ -61,6 +99,16 @@ function clip(value: string, limit: number): string {
   if (value.length <= limit) return value
   const last = value.charCodeAt(limit - 1)
   return value.slice(0, last >= 0xD800 && last <= 0xDBFF ? limit - 1 : limit)
+}
+
+/**
+ * When a row that arrives `now` expires: its sender's horizon. A row of a
+ * service whose sender is not named (a billing row recorded outside the
+ * pipeline) gets the longest, so no claim expires early.
+ */
+function expiryOf(service: string, sender: DeliverySender | undefined, now: number): number {
+  const days = sender ? RETENTION_DAYS[sender] : service === 'email' ? RETENTION_DAYS.resend : Math.max(...Object.values(RETENTION_DAYS))
+  return now + Math.max(days * DAY_MS, MIN_RETENTION_MS)
 }
 
 interface Entry {
@@ -100,9 +148,9 @@ function clipped({ service, deliveryId, type, note }: Entry): Entry {
 }
 
 /** Log one verified delivery in the caller's transaction: an `ok` row is its claim (the billing pipeline's `applyDelivery`). */
-export async function logDelivery(ctx: MutationCtx, entry: Entry & { outcome: Exclude<DeliveryOutcome, TalliedOutcome> }, now: number): Promise<void> {
-  const { outcome, ...rest } = entry
-  await ctx.db.insert('webhookDeliveries', { ...clipped(rest), outcome, receivedAt: now })
+export async function logDelivery(ctx: MutationCtx, entry: Entry & { outcome: Exclude<DeliveryOutcome, TalliedOutcome>, sender: DeliverySender }, now: number): Promise<void> {
+  const { outcome, sender, ...rest } = entry
+  await ctx.db.insert('webhookDeliveries', { ...clipped(rest), outcome, receivedAt: now, expiresAt: expiryOf(rest.service, sender, now) })
 }
 
 /** The claim of a delivery: its `ok` row, matched the way `record` stores the id, or `null`. */
@@ -131,17 +179,79 @@ export const record = mutation({
       await tally(ctx, entry, outcome, now)
       return null
     }
-    await ctx.db.insert('webhookDeliveries', { ...entry, outcome, receivedAt: now })
+    await ctx.db.insert('webhookDeliveries', { ...entry, outcome, receivedAt: now, expiresAt: expiryOf(service, undefined, now) })
+    return null
+  },
+})
+
+/** A delivery's sender, as {@link RETENTION_DAYS} names it. */
+const vSender = v.union(v.literal('polar'), v.literal('stripe'), v.literal('dodo'), v.literal('creem'), v.literal('resend'))
+
+/** What {@link claim} answers: the delivery is the caller's to run, was run already, or is running now. */
+const vClaim = v.union(v.literal('claimed'), v.literal('duplicate'), v.literal('in_flight'))
+
+/**
+ * Claim a verified delivery by its signed id, in one transaction, before
+ * any of it runs (S7): an `ok` row under a lease. A delivery settled `ok`
+ * is a `duplicate`; one whose lease holds is `in_flight`, so a second
+ * delivery of a running id never runs beside it. A lapsed lease (its run
+ * died) is taken over. The email route claims here; a billing delivery is
+ * claimed by the transaction that applies it.
+ */
+export const claim = internalMutation({
+  args: { service: v.string(), deliveryId: v.string(), type: v.optional(v.string()), sender: vSender },
+  returns: vClaim,
+  handler: async (ctx, { service, deliveryId, type, sender }) => {
+    const now = Date.now()
+    const held = await claimOf(ctx, service, deliveryId)
+    if (held) {
+      if (held.leaseUntil === undefined) return 'duplicate'
+      if (held.leaseUntil > now) return 'in_flight'
+      await ctx.db.patch('webhookDeliveries', held._id, { leaseUntil: now + LEASE_MS })
+      return 'claimed'
+    }
+    await ctx.db.insert('webhookDeliveries', {
+      ...clipped({ service, deliveryId, type }),
+      outcome: 'ok',
+      receivedAt: now,
+      expiresAt: expiryOf(service, sender, now),
+      leaseUntil: now + LEASE_MS,
+    })
+    return 'claimed'
+  },
+})
+
+/**
+ * Settle a delivery {@link claim} leased: `ok` keeps the claim, anything
+ * else gives it up, so the provider's retry runs the delivery again. Its
+ * type and note are the run's. Nothing for an id no lease holds.
+ */
+export const settle = mutation({
+  args: {
+    service: v.string(),
+    deliveryId: v.string(),
+    outcome: v.union(v.literal('ok'), v.literal('unknown_type'), v.literal('handler_error')),
+    type: v.optional(v.string()),
+    note: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, { service, deliveryId, outcome, type, note }): Promise<null> => {
+    const held = await claimOf(ctx, service, deliveryId)
+    if (!held || held.leaseUntil === undefined) return null
+    const entry = clipped({ service, deliveryId, type, note })
+    await ctx.db.patch('webhookDeliveries', held._id, { outcome, type: entry.type ?? held.type, note: entry.note, leaseUntil: undefined })
     return null
   },
 })
 
 /**
- * Delete the rows older than {@link RETENTION_MS}, oldest first, a batch
- * per transaction: it reads only rows far older than any delivery being
- * recorded, so it never conflicts with one. The cron runs it hourly; a
- * backlog carries on in a fresh transaction. Also clears the schedule row
- * the 0.6 ring trim left (`webhookTrims`).
+ * Delete the rows whose time is up, oldest expiry first, a batch per
+ * transaction: a row expires its provider's horizon after it arrived,
+ * and a row written before 0.7, with no expiry, 30 days after. It reads
+ * only rows far older than any delivery being recorded, so it never
+ * conflicts with one. The cron runs it hourly; a backlog carries on in a
+ * fresh transaction. Also clears the schedule row the 0.6 ring trim left
+ * (`webhookTrims`).
  */
 export const trim = internalMutation({
   args: {},
@@ -149,31 +259,21 @@ export const trim = internalMutation({
   // Annotated: the body schedules this same function, which TypeScript
   // cannot infer through.
   handler: async (ctx): Promise<null> => {
-    const stale = await ctx.db
+    const now = Date.now()
+    const expired = await ctx.db
       .query('webhookDeliveries')
-      .withIndex('receivedAt', q => q.lt('receivedAt', Date.now() - RETENTION_MS))
+      .withIndex('expiresAt', q => q.gte('expiresAt', 0).lt('expiresAt', now))
       .take(TRIM_BATCH)
-    for (const row of stale) await ctx.db.delete('webhookDeliveries', row._id)
+    const legacy = expired.length < TRIM_BATCH
+      ? await ctx.db
+          .query('webhookDeliveries')
+          .withIndex('expiresAt', q => q.eq('expiresAt', undefined).lt('receivedAt', now - MIN_RETENTION_MS))
+          .take(TRIM_BATCH - expired.length)
+      : []
+    for (const row of [...expired, ...legacy]) await ctx.db.delete('webhookDeliveries', row._id)
     for (const left of await ctx.db.query('webhookTrims').take(10)) await ctx.db.delete('webhookTrims', left._id)
-    if (stale.length === TRIM_BATCH) await ctx.scheduler.runAfter(0, internal.webhooks.trim, {})
+    if (expired.length + legacy.length === TRIM_BATCH) await ctx.scheduler.runAfter(0, internal.webhooks.trim, {})
     return null
-  },
-})
-
-/** Was this delivery id already fully processed? (Dedupe peek — `ok` only.) */
-export const find = query({
-  args: { service: v.string(), deliveryId: v.string() },
-  returns: v.union(v.object({ outcome: vDeliveryOutcome, receivedAt: v.number() }), v.null()),
-  handler: async (ctx, { service, deliveryId }) => {
-    // Matched the way `record` stores it.
-    const id = clip(deliveryId, DELIVERY_ID_LIMIT)
-    const row = await claimOf(ctx, service, deliveryId)
-      ?? await ctx.db
-        .query('webhookDeliveries')
-        .withIndex('service_deliveryId', q => q.eq('service', service).eq('deliveryId', id))
-        .order('desc')
-        .first()
-    return row ? { outcome: row.outcome, receivedAt: row.receivedAt } : null
   },
 })
 

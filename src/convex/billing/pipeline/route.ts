@@ -1,4 +1,4 @@
-import { WEBHOOK_BODY_LIMIT } from '../../core/webhook-guard.js'
+import { readCappedBody, type WebhookNote } from '../../core/webhook-guard.js'
 import type { BillingProvider } from '../providers/provider.js'
 import { StaleDelivery } from '../providers/http.js'
 import type { BillingDelivery } from '../providers/records.js'
@@ -37,7 +37,7 @@ export interface BillingRoute {
   /** The component's `pipeline.applyDelivery`, with the outbox runner's handle. */
   apply: (args: Omit<ApplyDeliveryArgs, 'service'> & { type?: string, catalog: DeliveryCatalog }) => Promise<ApplyDeliveryResult>
   /** The component's `webhooks.record`, for a request refused before its signature verified. */
-  refuse: (outcome: Refusal, deliveryId: string, note?: string) => Promise<void>
+  refuse: (outcome: Refusal, deliveryId: string, note?: WebhookNote) => Promise<void>
   /** How long the reads may take, from the request's arrival. 8 s by default: Polar gives a delivery 10, Stripe and Dodo more. */
   deadlineMs?: number
   now?: () => number
@@ -67,13 +67,6 @@ async function within<T>(work: Promise<T>, until: number, now: () => number): Pr
   }
 }
 
-/** The raw body, or `null` past {@link WEBHOOK_BODY_LIMIT}: on its declared length before it is read, else on the bytes read. */
-async function bodyOf(request: Request): Promise<string | null> {
-  if (Number(request.headers.get('content-length') ?? 0) > WEBHOOK_BODY_LIMIT) return null
-  const body = await request.text()
-  return new TextEncoder().encode(body).byteLength > WEBHOOK_BODY_LIMIT ? null : body
-}
-
 /** The id a refused request is tallied under: the delivery id its headers claim, unverified. */
 const claimedId = (headers: Headers): string => headers.get('webhook-id') ?? headers.get('svix-id') ?? `none:${Date.now()}`
 
@@ -100,7 +93,7 @@ async function verified(request: Request, route: BillingRoute, receivedAt: numbe
     await route.refuse('missing_secret', claimedId(request.headers))
     return new Response('Billing webhook secret is not set', { status: 503 })
   }
-  const body = await bodyOf(request)
+  const body = await readCappedBody(request)
   if (body === null) {
     await route.refuse('oversized', claimedId(request.headers))
     return new Response('Payload too large', { status: 413 })
@@ -111,7 +104,8 @@ async function verified(request: Request, route: BillingRoute, receivedAt: numbe
   }
   catch (error) {
     if (!(error instanceof StaleDelivery)) throw error
-    await route.refuse('stale', error.deliveryId, error.message)
+    // A code, not the error's message: the log is read in a browser (S9).
+    await route.refuse('stale', error.deliveryId, 'outside_window')
     return new Response('Delivery outside the time window', { status: 403 })
   }
   await route.refuse('invalid_signature', claimedId(request.headers))

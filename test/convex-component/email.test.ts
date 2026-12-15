@@ -338,7 +338,7 @@ describe('handleWebhook (component, the one verifier, nested status tracking)', 
     const body = providerEvent('email.delivered', 're_1')
 
     expect(await t.action(api.email.handleWebhook, { body, headers: sign(SECRET, body) }))
-      .toStrictEqual({ status: 202, body: '', type: 'email.delivered' })
+      .toStrictEqual({ status: 202, body: '', type: 'email.delivered', deliveryId: 'msg_1' })
     expect(await t.query(api.email.status, { emailId })).toMatchObject({ status: 'delivered' })
   })
 
@@ -381,7 +381,7 @@ describe('handleWebhook (component, the one verifier, nested status tracking)', 
     const body = providerEvent('email.scheduled', 're_1')
 
     expect(await t.action(api.email.handleWebhook, { body, headers: sign(SECRET, body) }))
-      .toStrictEqual({ status: 202, body: '', type: 'email.scheduled' })
+      .toStrictEqual({ status: 202, body: '', type: 'email.scheduled', deliveryId: 'msg_1' })
     expect(await t.query(api.email.status, { emailId })).toMatchObject({ status: 'sent' })
   })
 })
@@ -450,7 +450,7 @@ describe('/email/events route: guard → component → delivery log (end to end)
     const headers = sign(SECRET, body, { id: 'msg_once' })
 
     const first = await post(body, headers)
-    expect(first.status).toBe(202)
+    expect(first.status).toBe(200)
     expect(await t.query(api.email.status, { emailId })).toMatchObject({ status: 'delivered' })
     expect(delivered).toHaveBeenCalledTimes(1)
     expect(delivered.mock.calls[0]![1]).toMatchObject({ type: 'email.delivered', data: { email_id: 're_1' } })
@@ -495,9 +495,9 @@ describe('/email/events route: guard → component → delivery log (end to end)
     await expect(post(body, headers)).rejects.toThrow('boom')
     expect(await outcomes()).toStrictEqual([['handler_error', 'email.delivered']])
 
-    // Only a fully successful (`ok`) outcome short-circuits — the retry runs.
+    // The throw gave the claim up: the retry runs.
     const retry = await post(body, headers)
-    expect(retry.status).toBe(202)
+    expect(retry.status).toBe(200)
     expect(attempts).toBe(2)
     expect(await outcomes()).toStrictEqual([['ok', 'email.delivered'], ['handler_error', 'email.delivered']])
   })

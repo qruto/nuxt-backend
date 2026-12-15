@@ -32,8 +32,9 @@ export const vWebhookDeliveryRow = v.object({
 /**
  * The webhook delivery log (see `webhooks.ts`) — powers redelivery dedupe and
  * the DevTools Webhooks page, never a source of truth. A delivery whose
- * signature verified gets a row in `webhookDeliveries`, kept 30 days (an `ok`
- * row is the delivery's claim, keyed `(service, deliveryId)`); a request
+ * signature verified gets a row in `webhookDeliveries`, kept for its
+ * provider's redelivery horizon (`expiresAt`; an `ok` row is the delivery's
+ * claim, keyed `(service, deliveryId)`); a request
  * answered before any signature verified is counted in `webhookTallies`, one
  * row per service and outcome. `webhookTrims` held the 0.6 ring's next trim:
  * no longer written, its row deleted by the prune, the table dropped with
@@ -52,8 +53,22 @@ export const webhookTables = {
     receivedAt: v.number(),
     /** When an administrator last asked the provider to send this delivery again (`replayWebhookDelivery`). */
     replayedAt: v.optional(v.number()),
+    /**
+     * When the prune deletes the row: its arrival plus its provider's
+     * redelivery horizon. Absent on a row written before 0.7, which the
+     * prune ages out 30 days after it arrived.
+     */
+    expiresAt: v.optional(v.number()),
+    /**
+     * Set while the claim's handlers run (an email delivery): until then a
+     * second delivery of the id is answered `409`, and past it the claim
+     * lapses and the next delivery takes it over. Cleared when it settles.
+     */
+    leaseUntil: v.optional(v.number()),
   })
     .index('receivedAt', ['receivedAt'])
+    // The prune's order: expired rows by their expiry, and rows with none by arrival.
+    .index('expiresAt', ['expiresAt', 'receivedAt'])
     .index('service_deliveryId', ['service', 'deliveryId'])
     // Dedupe's lookup: the delivery's `ok` row, whatever else it holds.
     .index('service_deliveryId_outcome', ['service', 'deliveryId', 'outcome'])

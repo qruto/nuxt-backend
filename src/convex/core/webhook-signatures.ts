@@ -52,9 +52,10 @@ export function signatureHeaders(headers: HeaderSource): WebhookSignatureHeaders
 }
 
 /**
- * A delivery's id, as the delivery log keys it: the spec's `webhook-id`, else
- * Svix's `svix-id`. Read before anything is verified, for the redelivery
- * dedupe and the log row; `null` when there is none.
+ * The id a delivery's headers claim: the spec's `webhook-id`, else Svix's
+ * `svix-id`. Unverified: only the label a refused request is counted
+ * under. A delivery is claimed by the id {@link verifiedWebhookId} answers.
+ * `null` when there is none.
  */
 export function deliveryIdOf(headers: HeaderSource): string | null {
   return headerOf(headers, 'webhook-id') || headerOf(headers, 'svix-id') || null
@@ -134,9 +135,21 @@ export function timestampFresh(timestamp: string, now = Date.now()): boolean {
  * @internal
  */
 export function verifyWebhookSignature(secrets: readonly string[], body: string, headers: HeaderSource): boolean {
+  return verifiedWebhookId(secrets, body, headers) !== null
+}
+
+/**
+ * The id of a delivery that verifies under one of `secrets`
+ * ({@link verifyWebhookSignature}), from the header family the signature
+ * covers (the spec signs `id.timestamp.body`); `null` when it does not
+ * verify. The one id a delivery is claimed by (S7).
+ *
+ * @internal
+ */
+export function verifiedWebhookId(secrets: readonly string[], body: string, headers: HeaderSource): string | null {
   const signed = signatureHeaders(headers)
-  if (!signed || !timestampFresh(signed['webhook-timestamp'])) return false
-  return secrets.some((secret) => {
+  if (!signed || !timestampFresh(signed['webhook-timestamp'])) return null
+  const verified = secrets.some((secret) => {
     const verifier = verifierOf(secret)
     if (!verifier) return false
     try {
@@ -148,4 +161,5 @@ export function verifyWebhookSignature(secrets: readonly string[], body: string,
       return false
     }
   })
+  return verified ? signed['webhook-id'] : null
 }

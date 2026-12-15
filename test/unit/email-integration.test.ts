@@ -321,7 +321,7 @@ describe('email event hooks', () => {
     const onBounced = vi.fn()
     const email = setupEmail(component, { events: { 'email.bounced': onBounced } })
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.bounced' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.bounced', deliveryId: 'msg_1' })
 
     await email.webhookHandler(ctx as never, webhookRequest({
       type: 'email.bounced',
@@ -338,7 +338,7 @@ describe('email event hooks', () => {
     const onContact = vi.fn()
     const email = setupEmail(component, { events: { 'contact.created': onContact } })
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'contact.created' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'contact.created', deliveryId: 'msg_1' })
 
     await email.webhookHandler(ctx as never, webhookRequest({
       type: 'contact.created',
@@ -352,7 +352,7 @@ describe('email event hooks', () => {
     const onUnknownEvent = vi.fn()
     const email = setupEmail(component, { onUnknownEvent })
     const ctx = makeCtx()
-    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.some_future_thing' })
+    ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.some_future_thing', deliveryId: 'msg_1' })
 
     const res = await email.webhookHandler(ctx as never, webhookRequest({ type: 'email.some_future_thing' }))
 

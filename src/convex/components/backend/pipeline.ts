@@ -449,7 +449,7 @@ export const applyDelivery = mutation({
     if (!quiet && writes.effects.length + noticed > 0 && runEffects) await scheduleRunner(ctx, runEffects, now)
     // A subscription that changes on its own later (a trial's end) is read then: the runner waits for it.
     if (wake !== null && runEffects) await scheduleRunner(ctx, runEffects, wake)
-    await logDelivery(ctx, { service: 'billing', deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...deliveryNote(result.outcomes, writes) }, now)
+    await logDelivery(ctx, { service: 'billing', sender: provider, deliveryId: delivery.deliveryId, ...(type === undefined ? {} : { type }), ...deliveryNote(result.outcomes, writes) }, now)
     return result
   },
 })

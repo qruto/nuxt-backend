@@ -4,15 +4,21 @@ import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { parseSecretList, parseWebhookJson } from '../../../src/convex/core/webhook-guard'
 import { signatureHeaders, timestampFresh, verifyWebhookSignature, WEBHOOK_TOLERANCE_SECONDS } from '../../../src/convex/core/webhook-signatures'
+import { createStripeProvider } from '../../../src/convex/billing/providers/stripe/index'
+import { verifyDodoSignature } from '../../../src/convex/billing/providers/dodo/webhook'
+import { verifyCreemDelivery } from '../../../src/convex/billing/providers/creem/webhook'
+import stripePurchase from '../../fixtures/billing/stripe/purchase.json'
+import dodoPayments from '../../fixtures/billing/dodo/payments.json'
+import creemSubscriptions from '../../fixtures/billing/creem/subscriptions.json'
 
-// Property tests (fast-check) for the one verifier every webhook delivery
-// runs through (`verifyWebhookSignature`): Standard Webhooks signatures under
-// the `webhook-*` headers (billing) or Svix's `svix-*` (email), checked
-// against the rotation accept-list, and, for billing alone, Polar's legacy
-// key reading (the whole secret's UTF-8 bytes). Every secret, body, id and
-// time is generated: a genuine delivery verifies under any accepted secret in
-// any position, and a changed body, a foreign secret, a stale timestamp or a
-// legacy signature on the email route never does.
+// Property tests (fast-check) for every webhook verifier (S6). First the
+// Standard Webhooks one (`verifyWebhookSignature`, Polar and Resend):
+// signatures under the `webhook-*` headers or Svix's `svix-*`, checked
+// against the rotation accept-list, and Polar's legacy key reading (the
+// whole secret's UTF-8 bytes) refused. Then Stripe's, Dodo's and Creem's own,
+// further down. Every secret, id and time is generated: a genuine delivery
+// verifies under any accepted secret in any position, and a changed body, a
+// foreign secret, a stale timestamp or a legacy signature never does.
 
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 
@@ -194,5 +200,193 @@ describe('the edge\'s parsing of what it has not verified yet', () => {
       const type = typeof json === 'object' && json !== null ? (json as { type?: unknown }).type : undefined
       expect(parsed.type).toBe(typeof type === 'string' ? type : undefined)
     }))
+  })
+})
+
+// The three billing providers that sign with a scheme of their own, or
+// verify Standard Webhooks with their own code (S6, S7): Stripe (`t=` and a
+// hex HMAC of `t.body`, keyed with the secret's text), Dodo (Standard
+// Webhooks over `id.timestamp.body`) and Creem (a hex HMAC of the body
+// alone; its id and time are in the body). Each signs a delivery recorded
+// on the provider's sandbox, or one built from objects recorded there, with
+// a generated test secret: no secret of a provider is in a fixture.
+
+/** The time every delivery below is received at. */
+const NOW = Date.UTC(2026, 11, 15, 12)
+
+/** The characters a provider's secret text is made of. */
+const secretCharacter = fc.constantFrom(...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789')
+
+/** A secret whose text is its key (Stripe, Creem): `whsec_` and 22 to 40 characters, 16 to 30 bytes of key. */
+const textSecret = fc.string({ unit: secretCharacter, minLength: 22, maxLength: 40 }).map(key => `whsec_${key}`)
+
+/** A text secret too short to be a key: under 22 characters after the prefix, under 16 bytes. */
+const shortTextSecret = fc.string({ unit: secretCharacter, maxLength: 21 }).map(key => `whsec_${key}`)
+
+const hexHmac = (key: string | Uint8Array, message: string) => createHmac('sha256', key).update(message).digest('hex')
+
+/** A recorded Stripe event: its whole body, as Stripe delivers it, with the id `id`. */
+const stripeBody = (id: string) => JSON.stringify({ ...(stripePurchase.events[0] as Record<string, unknown>), id })
+
+/** A Dodo delivery built around a payment recorded on Dodo's test mode. */
+const dodoBody = (at: number) => JSON.stringify({ business_id: 'bus_recorded', type: 'payment.succeeded', timestamp: new Date(at).toISOString(), data: { payload_type: 'Payment', ...(dodoPayments.read[0] as Record<string, unknown>) } })
+
+/** A Creem delivery built around a subscription recorded on Creem's test store. */
+const creemBody = (id: string, at: number) => JSON.stringify({ id, eventType: 'subscription.update', created_at: at, object: creemSubscriptions.items[0] })
+
+/** A verified delivery, as each verifier answers it. */
+type Verified = { deliveryId: string, sentAt: number } | null
+
+interface Scheme {
+  name: string
+  secret: fc.Arbitrary<string>
+  shortSecret: fc.Arbitrary<string>
+  /** A delivery signed under `secret` with id `id` at `at`, and its id headers. */
+  signed: (secret: string, id: string, at: number) => { body: string, headers: Record<string, string> }
+  verify: (body: string, headers: Record<string, string>, secrets: string[]) => Promise<Verified>
+  /** Whether the id is in the signed body (Stripe, Creem), or in the signed header (Dodo). */
+  idInBody: boolean
+  /** The signed time as the verifier answers it, from the time a delivery was signed at. */
+  sentAt: (at: number) => number
+}
+
+const stripe = createStripeProvider({ apiKey: 'key-of-the-property-test', environment: 'sandbox', fetch: async () => {
+  throw new Error('verification sends no request')
+} })
+
+const SCHEMES: Scheme[] = [
+  {
+    name: 'Stripe',
+    secret: textSecret,
+    shortSecret: shortTextSecret,
+    signed: (secret, id, at) => {
+      const body = stripeBody(id)
+      const t = Math.floor(at / 1000)
+      return { body, headers: { 'stripe-signature': `t=${t},v1=${hexHmac(secret, `${t}.${body}`)}` } }
+    },
+    verify: async (body, headers, secrets) => {
+      const delivery = await stripe.verifyWebhook(body, new Headers(headers), secrets, NOW)
+      return delivery && { deliveryId: delivery.deliveryId, sentAt: delivery.sentAt }
+    },
+    idInBody: true,
+    sentAt: at => Math.floor(at / 1000) * 1000,
+  },
+  {
+    name: 'Dodo',
+    secret: signingSecret,
+    shortSecret,
+    signed: (secret, id, at) => {
+      const body = dodoBody(at)
+      return { body, headers: headersOf('webhook', id, new Date(at), signed(secret, id, new Date(at), body)) }
+    },
+    verify: (body, headers, secrets) => verifyDodoSignature(body, new Headers(headers), secrets, NOW),
+    idInBody: false,
+    sentAt: at => Math.floor(at / 1000) * 1000,
+  },
+  {
+    name: 'Creem',
+    secret: textSecret,
+    shortSecret: shortTextSecret,
+    signed: (secret, id, at) => {
+      const body = creemBody(id, at)
+      return { body, headers: { 'creem-signature': hexHmac(secret, body) } }
+    },
+    verify: async (body, headers, secrets) => {
+      const delivery = await verifyCreemDelivery(body, new Headers(headers), secrets, NOW)
+      return delivery && { deliveryId: delivery.deliveryId, sentAt: delivery.sentAt }
+    },
+    idInBody: true,
+    sentAt: at => at,
+  },
+]
+
+/** A delivery id as the providers write them. */
+const eventId = fc.stringMatching(/^evt_[A-Za-z0-9]{8,24}$/)
+
+/** A time within every scheme's window of {@link NOW}: four minutes either way. */
+const inWindow = fc.integer({ min: -240_000, max: 240_000 }).map(offset => NOW + offset)
+
+/** A signed time past every scheme's window: Creem's is the widest, 24 hours back and five minutes ahead. */
+const pastWindow = fc.oneof(fc.integer({ min: 25 * 3_600_000, max: 30 * 86_400_000 }).map(age => NOW - age), fc.integer({ min: 330_000, max: 86_400_000 }).map(ahead => NOW + ahead))
+
+/** Another secret list that holds `signing` at a generated position. */
+const listAround = (signing: fc.Arbitrary<string>, others: fc.Arbitrary<string>) => fc.tuple(signing, fc.array(others, { maxLength: 3 }), fc.nat()).map(([secret, rest, at]) => {
+  const list = [...rest]
+  list.splice(at % (rest.length + 1), 0, secret)
+  return { secret, list }
+})
+
+/** `body` with the character at `index` (wrapped) replaced by another. */
+const tampered = (body: string, index: number) => {
+  const at = index % body.length
+  return `${body.slice(0, at)}${body[at] === 'x' ? 'y' : 'x'}${body.slice(at + 1)}`
+}
+
+describe.each(SCHEMES)('the $name verifier, over a delivery recorded on its sandbox', (scheme) => {
+  it('a delivery signed with any accepted secret verifies, wherever the secret sits, and answers the signed id and time', async () => {
+    await fc.assert(fc.asyncProperty(listAround(scheme.secret, scheme.secret), eventId, inWindow, async ({ secret, list }, id, at) => {
+      const { body, headers } = scheme.signed(secret, id, at)
+      expect(await scheme.verify(body, headers, list)).toEqual({ deliveryId: id, sentAt: scheme.sentAt(at) })
+    }), { numRuns: 60 })
+  })
+
+  it('a body changed by one character after signing never verifies', async () => {
+    await fc.assert(fc.asyncProperty(scheme.secret, eventId, inWindow, fc.nat(), async (secret, id, at, index) => {
+      const { body, headers } = scheme.signed(secret, id, at)
+      expect(await scheme.verify(tampered(body, index), headers, [secret])).toBeNull()
+    }), { numRuns: 60 })
+  })
+
+  it('a delivery signed with a secret off the list never verifies', async () => {
+    await fc.assert(fc.asyncProperty(scheme.secret, fc.array(scheme.secret, { minLength: 1, maxLength: 3 }), eventId, inWindow, async (secret, others, id, at) => {
+      fc.pre(!others.includes(secret))
+      const { body, headers } = scheme.signed(secret, id, at)
+      expect(await scheme.verify(body, headers, others)).toBeNull()
+    }), { numRuns: 40 })
+  })
+
+  it('a secret with under 16 bytes of key verifies nothing, even a delivery signed with it', async () => {
+    await fc.assert(fc.asyncProperty(scheme.shortSecret, eventId, inWindow, async (secret, id, at) => {
+      const key = secret.slice('whsec_'.length)
+      const { body, headers } = scheme.name === 'Dodo'
+        ? (() => {
+            const dodo = dodoBody(at)
+            const bytes = Uint8Array.from(atob(key), character => character.charCodeAt(0))
+            return { body: dodo, headers: headersOf('webhook', id, new Date(at), signedWithKey(bytes, id, new Date(at), dodo)) }
+          })()
+        : scheme.signed(secret, id, at)
+      expect(await scheme.verify(body, headers, [secret])).toBeNull()
+    }), { numRuns: 40 })
+  })
+
+  it('a delivery signed outside the window never verifies: refused, or stale under its signed id (Creem)', async () => {
+    await fc.assert(fc.asyncProperty(scheme.secret, eventId, pastWindow, async (secret, id, at) => {
+      const { body, headers } = scheme.signed(secret, id, at)
+      const answer = scheme.verify(body, headers, [secret])
+      if (scheme.name === 'Creem') await expect(answer).rejects.toEqual(expect.objectContaining({ name: 'StaleDelivery', deliveryId: id }))
+      else expect(await answer).toBeNull()
+    }), { numRuns: 40 })
+  })
+
+  // S7: the id a delivery is claimed by is one its signature covers.
+  it('the delivery id is the signed one: an id header beside it changes nothing, and an id moved off its signature breaks it', async () => {
+    await fc.assert(fc.asyncProperty(scheme.secret, eventId, eventId, inWindow, async (secret, id, forged, at) => {
+      fc.pre(forged !== id)
+      const { body, headers } = scheme.signed(secret, id, at)
+      if (scheme.idInBody) {
+        const decoys = { ...headers, 'webhook-id': forged, 'svix-id': forged, 'idempotency-key': forged }
+        expect(await scheme.verify(body, decoys, [secret])).toEqual({ deliveryId: id, sentAt: scheme.sentAt(at) })
+      }
+      else {
+        expect(await scheme.verify(body, { ...headers, 'webhook-id': forged }, [secret])).toBeNull()
+      }
+    }), { numRuns: 40 })
+  })
+
+  it('arbitrary headers, bodies and secrets never make it throw, and never verify', async () => {
+    const anyHeaders = fc.dictionary(fc.constantFrom('stripe-signature', 'creem-signature', 'webhook-id', 'webhook-timestamp', 'webhook-signature'), fc.string({ maxLength: 80 }))
+    await fc.assert(fc.asyncProperty(anyHeaders, fc.string({ maxLength: 200 }), fc.array(fc.string({ maxLength: 40 }), { maxLength: 3 }), async (headers, payload, secrets) => {
+      expect(await scheme.verify(payload, headers, secrets)).toBeNull()
+    }), { numRuns: 60 })
   })
 })

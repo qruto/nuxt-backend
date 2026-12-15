@@ -10,6 +10,7 @@ import type { BillingDelivery, ProviderEvent, Refund, ProviderSubscription } fro
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { createCreemProvider } from '../../src/convex/billing/providers/creem/index'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
+import { WEBHOOK_BODY_LIMIT } from '../../src/convex/core/webhook-guard'
 import { signingSecret } from '../helpers/secrets'
 
 // The one billing webhook route over the real component: the signature
@@ -56,8 +57,8 @@ function route(served: Parameters<typeof provider>[0], events: ProviderEvent[] =
     secrets: [signingSecret()],
     catalog: { free: [], credits: [] },
     apply: args => t.mutation(api.pipeline.applyDelivery, args),
-    refuse: async (outcome, deliveryId) => {
-      await t.mutation(api.webhooks.record, { service: 'billing', deliveryId, outcome })
+    refuse: async (outcome, deliveryId, note) => {
+      await t.mutation(api.webhooks.record, { service: 'billing', deliveryId, outcome, ...(note === undefined ? {} : { note }) })
     },
     ...patch,
   }
@@ -96,7 +97,29 @@ describe('the billing route', () => {
     const answer = await handleBillingDelivery(request(), stale)
     expect(answer.status).toBe(403)
     expect(read).not.toHaveBeenCalled()
-    expect(await log()).toEqual([expect.objectContaining({ outcome: 'stale', deliveryId: 'evt_old' })])
+    // A code, never the error's message with its times (S9).
+    expect(await log()).toEqual([expect.objectContaining({ outcome: 'stale', deliveryId: 'evt_old', note: 'outside_window' })])
+  })
+
+  // S6: before 0.7 the route read the whole body and measured it after, so
+  // an endless one was never answered.
+  test('a streamed body with no length stops being read at the cap: 413, tallied, nothing verified', async () => {
+    const chunk = new Uint8Array(64 * 1024)
+    let pulled = 0
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++
+        controller.enqueue(chunk)
+      },
+    })
+    const verify = vi.fn(async () => null)
+    const streamed = route({})
+    streamed.provider = { ...streamed.provider, verifyWebhook: verify }
+    const answer = await handleBillingDelivery(new Request('https://app.test/billing/webhook', { method: 'POST', body: endless, duplex: 'half', headers: { 'webhook-id': 'evt_big' } } as RequestInit), streamed)
+    expect(answer.status).toBe(413)
+    expect(pulled * chunk.byteLength).toBeLessThanOrEqual(WEBHOOK_BODY_LIMIT + 2 * chunk.byteLength)
+    expect(verify).not.toHaveBeenCalled()
+    expect(await log()).toEqual([expect.objectContaining({ outcome: 'oversized', deliveryId: 'evt_big' })])
   })
 
   test('a refetch provider\'s delivery is read and applied in the same request, claimed, and its resend answered as a duplicate', async () => {

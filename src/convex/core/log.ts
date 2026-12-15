@@ -53,6 +53,7 @@ export const LOG_CODES = {
   'retention.batch_failed': 'A defineRetention batch threw (in onDelete or the delete) and rolled back: its pass ends, and the next one retries from the same oldest rows.',
   'webhook.secret_missing': 'A webhook route is mounted but its secret is not set, so every delivery is refused with 503.',
   'webhook.log_write_failed': 'A webhook delivery was handled but its row in the delivery log could not be written.',
+  'webhook.tracking_failed': 'A verified email delivery event could not update its email\'s status: the route answered 500 and gave up the delivery\'s claim, so the provider sends it again.',
   'webhook.rejected': 'A webhook route refused a delivery before running anything: over the size cap (413), a bad signature (403) or no secret on the backend component (503). Once per isolate for each route and outcome.',
   'billing.provider_failed': 'The billing provider refused a request; the caller sees "Billing is temporarily unavailable".',
   'billing.customer_kept': 'An account\'s erasure left its customer at Dodo or Creem, which have no API to delete one and keep it for their books; the line names the customer.',

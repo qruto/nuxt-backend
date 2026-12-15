@@ -958,9 +958,9 @@ type WebhookOutcome =
 ```
 
 How a webhook route answered a request, as its row of the delivery log
-says: `ok` handled, `duplicate` a redelivery of one handled already,
-`unknown_type` verified but of a type the route does not parse,
-`handler_error` a handler threw (the provider retries), and
+says: `ok` handled, `duplicate` a redelivery of one handled already (or
+still running), `unknown_type` verified but of a type the route does not
+parse, `handler_error` a handler threw (the provider retries), and
 `invalid_signature`, `oversized` and `missing_secret` refused before
 any signature verified. A billing delivery is also `unreadable` (an
 event the adapter could not read, logged with its object) or `refused`

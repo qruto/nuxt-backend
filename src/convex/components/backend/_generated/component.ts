@@ -4227,7 +4227,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "action",
         "internal",
         { body: string; headers: Record<string, string> },
-        { body: string; status: number; type?: string },
+        { body: string; deliveryId?: string; status: number; type?: string },
         Name
       >;
       inbox: FunctionReference<
@@ -8034,26 +8034,6 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         } | null,
         Name
       >;
-      find: FunctionReference<
-        "query",
-        "internal",
-        { deliveryId: string; service: string },
-        {
-          outcome:
-            | "ok"
-            | "invalid_signature"
-            | "unknown_type"
-            | "handler_error"
-            | "duplicate"
-            | "oversized"
-            | "missing_secret"
-            | "unreadable"
-            | "refused"
-            | "stale";
-          receivedAt: number;
-        } | null,
-        Name
-      >;
       listRecent: FunctionReference<
         "query",
         "internal",
@@ -8104,6 +8084,19 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             | "unreadable"
             | "refused"
             | "stale";
+          service: string;
+          type?: string;
+        },
+        null,
+        Name
+      >;
+      settle: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          deliveryId: string;
+          note?: string;
+          outcome: "ok" | "unknown_type" | "handler_error";
           service: string;
           type?: string;
         },
