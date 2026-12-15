@@ -1,6 +1,6 @@
 import type { Auth } from 'convex/server'
 import { adapterCall, applyAdapterUpdate, type LifecycleUpdate, notOffered } from './adapter.js'
-import { heldChangeOf } from './reads.js'
+import type { BillingSubscription } from './reads.js'
 import { BILLING_ACCESS, type BillingContext, resolveLimit, resolvePage } from './context.js'
 import { logBackend } from '../core/log.js'
 import type { CatalogDiscounts } from './discounts.js'
@@ -12,15 +12,6 @@ import type { BillingDomain } from './types/surface.js'
 import { backendError } from '../core/errors.js'
 import { pauseCheck, refusePaused } from '../flags/pauses.js'
 
-/**
- * Subscription statuses the provider considers finished. Everything else —
- * including `past_due` and `paused` — is still manageable, so lifecycle
- * operations stay available on it. Deliberately a deny-list: the provider owns
- * the status vocabulary and adds to it, and refusing an unknown status here
- * would lock customers out of cancelling.
- */
-const ENDED_SUBSCRIPTION_STATUSES = new Set(['canceled', 'incomplete_expired'])
-
 /** A provider timestamp as epoch ms: the SDK hands over a `Date`, a stored row an ISO string. */
 export function epochOf(value: unknown): number | null {
   if (value instanceof Date || typeof value === 'string' || typeof value === 'number') {
@@ -30,31 +21,12 @@ export function epochOf(value: unknown): number | null {
   return null
 }
 
-/** What a client reads off a subscription row besides the synced columns. */
+/** The plan change and resume date a subscription holds now, past dates dropped, epoch ms. */
 export interface SubscriptionChange {
-  /** The plan the subscription switches to at `appliesAt` (ISO), `null` when none is scheduled. */
-  pendingChange: { productId: string, appliesAt: string } | null
-  /** When a paused subscription resumes by itself (ISO), `null` when nothing is scheduled. */
-  resumesAt: string | null
-}
-
-/** A subscription row as the synced table keeps it: what a lifecycle operation reads off it. */
-export interface SyncedSubscription {
-  id: string
-  status: string
-  productId: string
-  /** Set to cancel at the end of the period: the provider refuses a second cancellation. */
-  cancelAtPeriodEnd?: boolean
-  modifiedAt?: string | null
-  createdAt?: string
-  startedAt?: string | null
-  currentPeriodEnd?: string | null
-  endsAt?: string | null
-  endedAt?: string | null
-  amount?: number | null
-  currency?: string | null
-  recurringInterval?: string | null
-  recurringIntervalCount?: number
+  /** The plan the subscription switches to at `appliesAt`, `null` when none is scheduled. */
+  pendingChange: { productId: string, appliesAt: number } | null
+  /** When a paused subscription resumes by itself, `null` when nothing is scheduled. */
+  resumesAt: number | null
 }
 
 /**
@@ -168,23 +140,20 @@ export function createSubscriptions(
    * plan change and resume date, as of the provider's time: a lifecycle
    * answer recorded since stands over them, else they do.
    */
-  const withChanges = async <Row extends { id: string, modifiedAt?: unknown, createdAt?: unknown }>(ctx: RunQueryCtx, rows: Row[]): Promise<Array<Row & SubscriptionChange>> => {
+  const withChanges = async <Row extends Pick<BillingSubscription, 'id' | 'updatedAt' | 'pendingChange' | 'resumesAt'>>(ctx: RunQueryCtx, rows: Row[]): Promise<Array<Row & SubscriptionChange>> => {
     if (rows.length === 0) return []
     const recorded = new Map((await ctx.runQuery(cache.subscriptionChanges, { subscriptionIds: rows.map(row => row.id) })).map(change => [change.subscriptionId, change]))
     const now = Date.now()
     return rows.map((row) => {
-      const synced = epochOf(row.modifiedAt) ?? epochOf(row.createdAt) ?? 0
       const change = recorded.get(row.id)
-      const current = change && change.modifiedAt >= synced ? change : undefined
-      const held = heldChangeOf(row)
-      const wanted = current ? current.pendingChange : held?.pendingChange
-      const resuming = current ? current.resumesAt : held?.resumesAt
+      const current = change && change.modifiedAt >= row.updatedAt ? change : undefined
+      const wanted = current ? current.pendingChange : row.pendingChange
+      const resuming = current ? current.resumesAt : row.resumesAt
       const pending = wanted && wanted.appliesAt > now ? wanted : null
-      const resumesAt = resuming != null && resuming > now ? resuming : null
       return {
         ...row,
-        pendingChange: pending ? { productId: pending.productId, appliesAt: new Date(pending.appliesAt).toISOString() } : null,
-        resumesAt: resumesAt === null ? null : new Date(resumesAt).toISOString(),
+        pendingChange: pending ? { productId: pending.productId, appliesAt: pending.appliesAt } : null,
+        resumesAt: resuming != null && resuming > now ? resuming : null,
       }
     })
   }
@@ -201,7 +170,7 @@ export function createSubscriptions(
     ctx: RunQueryCtx,
     userId: string,
     subscriptionId?: string,
-  ): Promise<SyncedSubscription> => {
+  ): Promise<BillingSubscription> => {
     const all = await reads.subscriptions(ctx, userId)
     if (subscriptionId) {
       const found = all.find(subscription => subscription.id === subscriptionId)
@@ -211,7 +180,7 @@ export function createSubscriptions(
       return found
     }
     const live = all.filter(subscription =>
-      subscription.endedAt == null && !ENDED_SUBSCRIPTION_STATUSES.has(subscription.status))
+      subscription.endedAt == null && subscription.status !== 'ended')
     if (live.length === 0) {
       throw backendError('invalid_input', { field: 'subscriptionId' }, '[nuxt-backend] No subscription to change — this billing account has none running.')
     }
@@ -231,7 +200,7 @@ export function createSubscriptions(
    * message of its own: the `errors.invalid_input_free_plan` label says
    * it, in the app's words.
    */
-  const refuseFreePlan = async (ctx: RunQueryCtx, operation: string, subscription: SyncedSubscription): Promise<void> => {
+  const refuseFreePlan = async (ctx: RunQueryCtx, operation: string, subscription: BillingSubscription): Promise<void> => {
     if (!await isFreeProduct(ctx, subscription.productId)) return
     throw backendError('invalid_input', { field: 'subscriptionId', reason: 'free_plan' }, `[nuxt-backend] ${operation}: this is the free plan — upgrade it through checkout; it returns by itself when a paid plan ends.`)
   }
@@ -249,15 +218,15 @@ export function createSubscriptions(
    * caller's check.
    */
   /** The provider's change, and its read back: what the provider holds now, a scheduled plan change included. */
-  const adapterUpdated = async (subscription: SyncedSubscription, payload: LifecycleUpdate, operation: string): Promise<UpdatedSubscription> =>
+  const adapterUpdated = async (subscription: BillingSubscription, payload: LifecycleUpdate, operation: string): Promise<UpdatedSubscription> =>
     await applyAdapterUpdate(adapter, subscription.id, payload, operation, subscription.currentPeriodEnd)
 
   const applySubscriptionUpdate = async (
     ctx: RunWriteCtx & { auth?: Auth },
     operation: string,
     options: SubscriptionTarget,
-    update: LifecycleUpdate | ((subscription: SyncedSubscription) => LifecycleUpdate),
-    refuse?: (subscription: SyncedSubscription) => void | Promise<void>,
+    update: LifecycleUpdate | ((subscription: BillingSubscription) => LifecycleUpdate),
+    refuse?: (subscription: BillingSubscription) => void | Promise<void>,
     purchase = false,
   ): Promise<UpdatedSubscription> => {
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.change)
@@ -301,7 +270,7 @@ export function createSubscriptions(
    * {@link applySubscriptionUpdate} does. The cancel flow reads it to decide
    * on an offer, and the withdrawal to check its period.
    */
-  const subscriptionToChange = async (ctx: RunWriteCtx & { auth?: Auth }, operation: string, options: SubscriptionTarget): Promise<{ userId: string, subscription: SyncedSubscription }> => {
+  const subscriptionToChange = async (ctx: RunWriteCtx & { auth?: Auth }, operation: string, options: SubscriptionTarget): Promise<{ userId: string, subscription: BillingSubscription }> => {
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.change)
     requireProviderAccess(operation)
     const subscription = await resolveSubscription(ctx, userId, options.subscriptionId)

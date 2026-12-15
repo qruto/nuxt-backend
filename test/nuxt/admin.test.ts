@@ -11,9 +11,9 @@ import type { AccessConsole } from 'nuxt-backend/access'
 import type { WaitlistConsole } from '../../src/convex/access/waitlist/index'
 import type { InboxConsole } from '../../src/convex/email/inbound/index'
 import type { AiCosts } from '../../src/convex/ai/config'
-import type { RevenueReport, RevenueValues } from '../../src/convex/billing/types/revenue'
+import type { AdminRevenue, RevenueValues } from '../../src/convex/billing/types/revenue'
 import { type FunnelReport, WEEK_MS, weekOf } from '../../src/convex/events/funnel'
-import type { BillingConsole } from 'nuxt-backend/billing'
+import type { AdminBilling } from 'nuxt-backend/billing'
 
 // The admin console over a stand-in for `backend/admin.ts` and the auth
 // client: useAdminDirectory's pages, search and actions; <AdminUsers> and its drawer,
@@ -1209,7 +1209,7 @@ describe('the Inbox tab', () => {
 })
 
 describe('the Billing tab', () => {
-  const records: BillingConsole = {
+  const records: AdminBilling = {
     saveOffers: [
       { id: 'off_2', entityId: 'org_2', subscriptionId: 'sub_2', reason: 'too_expensive', kind: 'discount', months: null, plan: null, discount: 'stay30', madeAt: AT + 2000, acceptedAt: AT + 3000 },
       { id: 'off_1', entityId: 'org_1', subscriptionId: 'sub_1', reason: 'unused', kind: 'pause', months: 2, plan: null, discount: null, madeAt: AT, acceptedAt: null },
@@ -1565,7 +1565,7 @@ describe('the Analytics tab', () => {
     churnedSubscriptions: 0, canceledSubscriptions: 0, churnRate: 0, checkouts: 0, succeededCheckouts: 0, checkoutsConversion: 0, lifetimeValue: 0,
     costs: 0, costPerUser: 0, grossMargin: 0, grossMarginPercentage: 0, ...fields,
   })
-  const report = (fields: Partial<RevenueReport> = {}): RevenueReport => {
+  const report = (fields: Partial<AdminRevenue> = {}): AdminRevenue => {
     const since = revenueWindowStart(30)
     return {
       since,
@@ -1586,7 +1586,7 @@ describe('the Analytics tab', () => {
     }
   }
 
-  async function analyticsTab(answer: RevenueReport | Error, billing: Record<string, unknown> = { getAdminRevenue: 'billing:getAdminRevenue' }) {
+  async function analyticsTab(answer: AdminRevenue | Error, billing: Record<string, unknown> = { getAdminRevenue: 'billing:getAdminRevenue' }) {
     answers.set(key('billing:getAdminRevenue', { since: revenueWindowStart(30), interval: 'day' }), answer)
     const wrapper = mount(AdminAnalytics as never, {
       attachTo: document.body,

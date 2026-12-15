@@ -1,6 +1,6 @@
 import { computed, useId } from 'vue'
 import { minorUnitDigits, toMajorUnits } from '../../../../convex/core/money.js'
-import { REVENUE_INTERVALS, type RevenueMetric, type RevenueReport } from '../../../../convex/billing/types/revenue'
+import { REVENUE_INTERVALS, type RevenueMetric, type AdminRevenue } from '../../../../convex/billing/types/revenue'
 import { REVENUE_WINDOWS, useRevenue } from '../../../billing/composables/use-revenue'
 import { useLabels } from '../../../core/composables/use-labels'
 import { formatDate, formatNumber, formatPercent } from '../../../core/utils/format'
@@ -52,7 +52,7 @@ export function useRevenueTab() {
   const day = (at: number) => formatDate(at, revenue.interval.value === 'month' ? { month: 'short', year: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }, locale.value)
 
   /** A metric's points over the periods, formatted as `format` says. */
-  const series = (data: RevenueReport, metric: RevenueMetric, format: (value: number | null) => string): ChartSeries => {
+  const series = (data: AdminRevenue, metric: RevenueMetric, format: (value: number | null) => string): ChartSeries => {
     const points = data.periods.map(period => ({ at: period.at, value: period[metric] ?? 0, label: t('revenue.point', { at: day(period.at), value: format(period[metric]) }) }))
     return { points, max: Math.max(0, ...points.map(point => point.value)), total: t('revenue.total', { value: format(data.totals[metric]) }) }
   }

@@ -31,6 +31,8 @@ agent files and skills.
 | `defineBillingCatalog` | `defineCatalog` |
 | `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` |
 | `NeutralSubscription` | `ProviderSubscription` |
+| `BillingConsole` | `AdminBilling` |
+| `RevenueReport` | `AdminRevenue` |
 | `formatBillingAmount()` | `formatMoney` |
 | `useBackendPagePath()` | `usePagePath` |
 | `useAdmin()` | `useAdminDirectory()` |
@@ -113,6 +115,8 @@ agent files and skills.
 | `defineBillingCatalog` | `defineCatalog` | renamed |  |
 | `Billing` | `Billing` | reshaped | names what `getBilling` reads; the domain object, 0.6's `Billing`, is `Backend['billing']` |
 | `CurrentSubscriptions` | `Billing` | removed | folded into what `getBilling` reads |
+| `BillingConsole` | `AdminBilling` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminBilling` |
+| `RevenueReport` | `AdminRevenue` | renamed | an administrator's read is `Admin<Noun>`, as `getAdminRevenue` |
 
 ## [Billing keeps its own records, and every provider runs one pipeline](https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline)
 

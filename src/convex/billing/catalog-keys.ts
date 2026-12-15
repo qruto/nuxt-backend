@@ -1,6 +1,7 @@
 import { backendError } from '../core/errors.js'
 import type { CatalogInterval } from './catalog.js'
 import type { BillingCatalogIds, PlanChange, Subscription } from './types/records.js'
+import type { BillingSubscription } from './reads.js'
 
 // A provider's product ids and the catalog's keys, both ways: what the
 // public functions take and answer is the key, what the provider is asked
@@ -83,46 +84,31 @@ function planProduct(ids: BillingCatalogIds | undefined, plan: string | undefine
   return id
 }
 
-/** A subscription row as the billing reads hold one: its product, dates as ISO strings, the plan change and pass joined on. */
-export interface HeldSubscription {
-  id: string
-  productId: string
-  status: string
-  cancelAtPeriodEnd: boolean
-  createdAt: string
-  currentPeriodStart: string
-  currentPeriodEnd: string | null
-  trialEnd: string | null
-  endedAt: string | null
-  amount: number | null
-  currency: string | null
-  pendingChange?: { productId: string, appliesAt: string } | null
-  resumesAt?: string | null
+/** A subscription as the billing reads hold one, epoch ms, the plan change in force and a plan pass joined on. */
+export interface HeldSubscription extends Pick<BillingSubscription, 'id' | 'productId' | 'status' | 'cancelAtPeriodEnd' | 'createdAt' | 'currentPeriodStart' | 'currentPeriodEnd' | 'trialEnd' | 'endedAt' | 'amount' | 'currency' | 'pendingChange' | 'resumesAt'> {
   free?: true
   pass?: Subscription['pass']
 }
 
-const ms = (at: string | null | undefined): number | null => (at == null ? null : Date.parse(at))
-
-/** A held subscription in the package's own words: its plan by catalog key, times in epoch ms, `ended` for over. */
+/** A held subscription in the package's own words: its plan by catalog key. */
 export function subscriptionOf(ids: BillingCatalogIds | undefined, row: HeldSubscription): Subscription {
   const key = planOfProduct(ids, row.productId)
   const change = row.pendingChange ? planOfProduct(ids, row.pendingChange.productId) : null
   const pendingChange: PlanChange | null = row.pendingChange
-    ? { plan: change?.plan ?? row.pendingChange.productId, interval: change?.interval ?? null, appliesAt: Date.parse(row.pendingChange.appliesAt) }
+    ? { plan: change?.plan ?? row.pendingChange.productId, interval: change?.interval ?? null, appliesAt: row.pendingChange.appliesAt }
     : null
   return {
     id: row.id,
     plan: key?.plan ?? row.pass?.plan ?? row.productId,
     interval: row.free ? null : key?.interval ?? null,
-    status: row.status === 'canceled' ? 'ended' : row.status as Subscription['status'],
+    status: row.status,
     cancelAtPeriodEnd: row.cancelAtPeriodEnd,
-    startedAt: Date.parse(row.createdAt),
-    currentPeriodStart: Date.parse(row.currentPeriodStart),
-    currentPeriodEnd: ms(row.currentPeriodEnd),
-    trialEnd: ms(row.trialEnd),
-    endedAt: ms(row.endedAt),
-    resumesAt: ms(row.resumesAt),
+    startedAt: row.createdAt,
+    currentPeriodStart: row.currentPeriodStart,
+    currentPeriodEnd: row.currentPeriodEnd,
+    trialEnd: row.trialEnd,
+    endedAt: row.endedAt,
+    resumesAt: row.resumesAt,
     amount: row.amount,
     currency: row.currency,
     pendingChange,

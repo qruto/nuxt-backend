@@ -536,27 +536,27 @@ export const leaseEffects = mutation({
 
 /**
  * Settle one run of a leased effect: `done`, or one more attempt counted
- * and the next one due after {@link BACKOFF_MS}, and `failed` once
+ * with why it failed, the next one due after {@link BACKOFF_MS}, and `failed` once
  * {@link EFFECT_ATTEMPTS} ran. Answers whether it is still pending. An
  * effect no longer held under `leaseUntil` (settled, or taken by another
  * runner once the lease ran out) is left as it is.
  */
 export const settleEffect = mutation({
-  args: { effectId: v.string(), leaseUntil: v.number(), error: v.optional(v.string()) },
+  args: { effectId: v.string(), leaseUntil: v.number(), errorCode: v.optional(v.string()) },
   returns: v.boolean(),
-  handler: async (ctx, { effectId, leaseUntil, error }) => {
+  handler: async (ctx, { effectId, leaseUntil, errorCode }) => {
     const row = await ctx.db.query('billingEffects').withIndex('effectId', q => q.eq('effectId', effectId)).first()
     if (!row || row.status !== 'pending' || row.leaseUntil !== leaseUntil) return false
     const now = Date.now()
     const attempts = row.attempts + 1
-    if (error === undefined) {
-      await ctx.db.patch('billingEffects', row._id, { status: 'done', attempts, leaseUntil: undefined, doneAt: now })
+    if (errorCode === undefined) {
+      await ctx.db.patch('billingEffects', row._id, { status: 'done', attempts, leaseUntil: undefined, errorCode: undefined, doneAt: now })
       return false
     }
     const failed = attempts >= EFFECT_ATTEMPTS
     await ctx.db.patch('billingEffects', row._id, failed
-      ? { status: 'failed', attempts, leaseUntil: undefined }
-      : { attempts, leaseUntil: undefined, nextAttemptAt: now + BACKOFF_MS[attempts - 1]! })
+      ? { status: 'failed', attempts, leaseUntil: undefined, errorCode }
+      : { attempts, leaseUntil: undefined, errorCode, nextAttemptAt: now + BACKOFF_MS[attempts - 1]! })
     return !failed
   },
 })

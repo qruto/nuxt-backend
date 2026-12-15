@@ -10,9 +10,10 @@ import type { BillingFreePlan } from './free-plan.js'
 import { addMonths } from './catalog.js'
 import type { BillingPasses } from './passes.js'
 import { EMAIL_OPT_OUT_METADATA } from './purchase.js'
-import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX, epochOf, type SyncedSubscription } from './subscriptions.js'
+import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX, epochOf } from './subscriptions.js'
+import type { BillingSubscription } from './reads.js'
 import type { CancellationReason, RunQueryCtx, RunWriteCtx } from './types/base.js'
-import type { BillingLifecycle, CancelFlowState, CancelOutcome, BillingConsole, SaveOffer, SaveOfferRule, WithdrawalPeriod } from './types/lifecycle.js'
+import type { BillingLifecycle, CancelFlowState, CancelOutcome, AdminBilling, SaveOffer, SaveOfferRule, WithdrawalPeriod } from './types/lifecycle.js'
 import type { CancelSubscriptionOptions, SubscriptionTarget } from './types/options.js'
 
 // The billing lifecycle: what the package does around a
@@ -107,7 +108,7 @@ export function createLifecycle(
   }
 
   /** When a subscription started, epoch ms. */
-  const startOf = (subscription: SyncedSubscription): number | null => epochOf(subscription.startedAt) ?? epochOf(subscription.createdAt)
+  const startOf = (subscription: BillingSubscription): number => subscription.createdAt
 
   /**
    * When a subscription's plan was bought, epoch ms: its renewing checkout's
@@ -116,11 +117,11 @@ export function createLifecycle(
    * the free plan's start; the withdrawal period and a renewal reminder's age
    * run from the purchase.
    */
-  const purchaseOf = async (ctx: RunQueryCtx, subscription: SyncedSubscription): Promise<number | null> =>
+  const purchaseOf = async (ctx: RunQueryCtx, subscription: BillingSubscription): Promise<number | null> =>
     await ctx.runQuery(records.purchasedAt, { subscriptionId: subscription.id }) ?? startOf(subscription)
 
   /** Whether a subscription is inside its withdrawal period at `now`, while the withdrawal button is on. */
-  const inWithdrawalPeriod = async (ctx: RunQueryCtx, subscription: SyncedSubscription, now: number): Promise<boolean> => {
+  const inWithdrawalPeriod = async (ctx: RunQueryCtx, subscription: BillingSubscription, now: number): Promise<boolean> => {
     const purchase = lifecycle.withdrawal ? await purchaseOf(ctx, subscription) : null
     return purchase !== null && now < purchase + WITHDRAWAL_PERIOD_MS
   }
@@ -133,8 +134,8 @@ export function createLifecycle(
    * downgrade a cheaper plan of the catalog at the same interval, and a
    * discount one of the catalog without a code that applies to the plan.
    */
-  const termsOf = async (ctx: RunQueryCtx, subscription: SyncedSubscription, rule: SaveOfferRule) => {
-    const periodEnd = epochOf(subscription.currentPeriodEnd)
+  const termsOf = async (ctx: RunQueryCtx, subscription: BillingSubscription, rule: SaveOfferRule) => {
+    const periodEnd = subscription.currentPeriodEnd
     if ('pause' in rule) {
       // A provider that pauses with no resume date makes no pause offer.
       if (capabilities.pause !== 'until-date' || periodEnd === null || subscription.status !== 'active') return null
@@ -155,9 +156,9 @@ export function createLifecycle(
   }
 
   /** An offer as the browser reads it, from what the server made. */
-  const toOffer = (id: string, reason: CancellationReason, subscription: Pick<SyncedSubscription, 'productId' | 'currentPeriodEnd'>, terms: { kind: 'pause' | 'downgrade' | 'discount', months?: number, resumesAt?: number, plan?: string, discount?: string }): SaveOffer => {
+  const toOffer = (id: string, reason: CancellationReason, subscription: Pick<BillingSubscription, 'productId' | 'currentPeriodEnd'>, terms: { kind: 'pause' | 'downgrade' | 'discount', months?: number, resumesAt?: number, plan?: string, discount?: string }): SaveOffer => {
     if (terms.kind === 'pause') return { id, reason, kind: 'pause', months: terms.months!, resumesAt: terms.resumesAt!, plan: planOf(subscription.productId)?.plan ?? null }
-    if (terms.kind === 'downgrade') return { id, reason, kind: 'downgrade', plan: terms.plan!, appliesAt: epochOf(subscription.currentPeriodEnd) }
+    if (terms.kind === 'downgrade') return { id, reason, kind: 'downgrade', plan: terms.plan!, appliesAt: subscription.currentPeriodEnd }
     const discount = discounts.discountOf(terms.discount!)!
     return {
       id,
@@ -178,7 +179,7 @@ export function createLifecycle(
    * trial, a past-due plan, inside the withdrawal period, or when the entity
    * had one in the last 12 months.
    */
-  const offerBarred = async (ctx: RunQueryCtx, entityId: string, subscription: SyncedSubscription): Promise<boolean> => {
+  const offerBarred = async (ctx: RunQueryCtx, entityId: string, subscription: BillingSubscription): Promise<boolean> => {
     if (subscription.cancelAtPeriodEnd || subscription.status !== 'active' || await inWithdrawalPeriod(ctx, subscription, Date.now())) return true
     return await ctx.runQuery(records.lastOffer, { entityId, since: Date.now() - SAVE_OFFER_WINDOW_MS }) !== null
   }
@@ -195,7 +196,7 @@ export function createLifecycle(
     const none: CancelFlowState = { offers: false, reasons: [] }
     const rules = Object.entries(lifecycle.saveOffers ?? {}).filter((entry): entry is [CancellationReason, SaveOfferRule] => Boolean(entry[1]))
     if (rules.length === 0) return none
-    let subscription: SyncedSubscription
+    let subscription: BillingSubscription
     try {
       subscription = await subscriptions.resolveSubscription(ctx, entity.userId, options.subscriptionId)
     }
@@ -263,10 +264,10 @@ export function createLifecycle(
    * given. A query passes none, since it can't read the clock and stay
    * fresh: the period's `endsAt` says when it closes.
    */
-  const openWithdrawal = async (ctx: RunQueryCtx, entityId: string, { subscriptionId, now }: { subscriptionId?: string, now?: number } = {}): Promise<{ period: WithdrawalPeriod, subscription: SyncedSubscription } | null> => {
+  const openWithdrawal = async (ctx: RunQueryCtx, entityId: string, { subscriptionId, now }: { subscriptionId?: string, now?: number } = {}): Promise<{ period: WithdrawalPeriod, subscription: BillingSubscription } | null> => {
     if (!lifecycle.withdrawal) return null
-    const all = await reads.subscriptions(ctx, entityId) as SyncedSubscription[]
-    let latest: { period: WithdrawalPeriod, subscription: SyncedSubscription } | null = null
+    const all = await reads.subscriptions(ctx, entityId)
+    let latest: { period: WithdrawalPeriod, subscription: BillingSubscription } | null = null
     for (const subscription of all) {
       if (subscriptionId !== undefined && subscription.id !== subscriptionId) continue
       const period = await periodOf(ctx, subscription, now)
@@ -276,7 +277,7 @@ export function createLifecycle(
   }
 
   /** A held, paid subscription's withdrawal period, not withdrawn from: open at `now` when given. `null` otherwise. */
-  const periodOf = async (ctx: RunQueryCtx, subscription: SyncedSubscription, now: number | undefined): Promise<WithdrawalPeriod | null> => {
+  const periodOf = async (ctx: RunQueryCtx, subscription: BillingSubscription, now: number | undefined): Promise<WithdrawalPeriod | null> => {
     if (subscription.endedAt != null || !HELD_STATUSES.has(subscription.status)) return null
     const startedAt = await purchaseOf(ctx, subscription)
     if (startedAt === null || (now !== undefined && now >= startedAt + WITHDRAWAL_PERIOD_MS)) return null
@@ -381,9 +382,10 @@ export function createLifecycle(
    * its terms California's automatic renewal law asks for. Nothing for a
    * free plan, one set to end, or a purchase younger than eleven months.
    */
-  const remindRenewal = async (ctx: RunWriteCtx, entityId: string, subscription: SyncedSubscription): Promise<void> => {
+  const remindRenewal = async (ctx: RunWriteCtx, entityId: string, subscription: BillingSubscription): Promise<void> => {
     if (!lifecycle.renewalReminders || subscription.status !== 'active' || subscription.cancelAtPeriodEnd || !subscription.amount) return
-    if (remindsItself(subscription.recurringInterval, subscription.recurringIntervalCount ?? 1)) return
+    const interval = subscription.product?.recurringInterval ?? null
+    if (remindsItself(interval, 1)) return
     const start = await purchaseOf(ctx, subscription)
     const site = readEnv('SITE_URL')
     if (start === null || Date.now() - start < RENEWAL_REMINDER_EVERY_MS || !site) return
@@ -396,9 +398,9 @@ export function createLifecycle(
         plan: name,
         amount: subscription.amount,
         currency: subscription.currency ?? '',
-        interval: subscription.recurringInterval ?? 'month',
-        intervalCount: subscription.recurringIntervalCount ?? 1,
-        renewsAt: epochOf(subscription.currentPeriodEnd) ?? Date.now(),
+        interval: interval ?? 'month',
+        intervalCount: 1,
+        renewsAt: subscription.currentPeriodEnd ?? Date.now(),
         manageUrl: `${site}${settingsPath}`,
       }, { senderId: manager.userId, idempotencyKey: `nuxt-backend:renewal-reminder:${subscription.id}:${year}:${manager.userId}` })
     }
@@ -433,7 +435,7 @@ export function createLifecycle(
    * product named as the app sells it. With `entityId`, one billing
    * entity's. The caller checks the administrator.
    */
-  const consoleOf = async (ctx: RunQueryCtx, entityId?: string): Promise<BillingConsole> => {
+  const consoleOf = async (ctx: RunQueryCtx, entityId?: string): Promise<AdminBilling> => {
     const rows = await ctx.runQuery(records.lifecycleConsole, entityId ? { entityId } : {})
     const names = new Map<string, Promise<string>>()
     const name = (productId: string): Promise<string> => {

@@ -1,7 +1,7 @@
 import type { BillingAdapter } from './adapter.js'
 import type { BillingContext } from './context.js'
 import type { CancellationReason, RunQueryCtx } from './types/base.js'
-import { REVENUE_METRICS, type MeterUsage, type RevenueInterval, type RevenueMetric, type RevenueReport, type RevenueValues } from './types/revenue.js'
+import { REVENUE_METRICS, type MeterUsage, type RevenueInterval, type RevenueMetric, type AdminRevenue, type RevenueValues } from './types/revenue.js'
 import { logBackend } from '../core/log.js'
 
 // The Revenue view on every provider: summed from the records the billing
@@ -56,7 +56,7 @@ const rate = (part: number, whole: number): number | null => whole > 0 ? part / 
  * and checkouts. `monthly` is what a subscription's amount is a month of:
  * a yearly plan's twelfth.
  */
-export function revenueOf(rows: RevenueRows, window: { since: number, until: number, interval: RevenueInterval }, currency: string, monthly: (productId: string, amount: number) => number): Pick<RevenueReport, 'totals' | 'periods'> {
+export function revenueOf(rows: RevenueRows, window: { since: number, until: number, interval: RevenueInterval }, currency: string, monthly: (productId: string, amount: number) => number): Pick<AdminRevenue, 'totals' | 'periods'> {
   const paid = rows.subscriptions.filter(row => !row.free && row.status !== 'incomplete')
   const live = (at: number) => paid.filter(row => row.createdAt < at && (row.endedAt === null || row.endedAt >= at))
   const recurring = (at: number) => live(at).reduce((sum, row) => sum + (row.amount !== null && row.currency?.toLowerCase() === currency ? monthly(row.productId, row.amount) : 0), 0)
@@ -83,7 +83,7 @@ export function revenueOf(rows: RevenueRows, window: { since: number, until: num
       checkoutsConversion: rate(succeeded, checkouts.length),
     }
   }
-  const periods: RevenueReport['periods'] = []
+  const periods: AdminRevenue['periods'] = []
   for (let at = periodStartOf(window.since, window.interval); at < window.until; at = nextPeriod(at, window.interval)) {
     periods.push({ at, ...values(Math.max(at, window.since), Math.min(nextPeriod(at, window.interval), window.until)) })
   }
@@ -108,7 +108,7 @@ export function createLedgerRevenue({ components, creditMeters }: BillingContext
   const currency = (adapter.catalog.currency ?? 'usd').toLowerCase()
   const yearly = new Set(adapter.products.filter(product => product.recurringInterval === 'year').map(product => product.id))
   const monthly = (productId: string, amount: number) => yearly.has(productId) ? amount / 12 : amount
-  return async (ctx: RunQueryCtx, window: { since: number, until: number, interval: RevenueInterval }): Promise<Omit<RevenueReport, 'since' | 'until' | 'interval'>> => {
+  return async (ctx: RunQueryCtx, window: { since: number, until: number, interval: RevenueInterval }): Promise<Omit<AdminRevenue, 'since' | 'until' | 'interval'>> => {
     const meters = Object.entries(creditMeters).flatMap(([meter, config]) => config.meterId ? [[meter, config.meterId] as [string, string]] : [])
     const [rows, saveOffers] = await Promise.all([
       ctx.runQuery(components.backend.records.revenueRows, { since: window.since, until: window.until, meterIds: meters.map(([, meterId]) => meterId) }),

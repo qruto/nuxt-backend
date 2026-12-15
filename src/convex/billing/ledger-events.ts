@@ -19,7 +19,7 @@ import { handleBillingDelivery, readAndApply } from './pipeline/route.js'
 import type { Order, Refund, ProviderSubscription } from './providers/records.js'
 import { ProviderHttpError } from './providers/types.js'
 import type { RewardOrders } from './referral-orders.js'
-import type { SyncedSubscription } from './subscriptions.js'
+import type { BillingSubscription } from './reads.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { BillingEvent, BillingEventHook } from './types/setup.js'
 
@@ -118,8 +118,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const recordsOf = (ctx: RunWriteCtx, effect: PendingEffect) => readEffectRecords(ctx, records.effectRecords, effect)
 
   /** The subscription an effect names, as the public reads show it. */
-  const subscriptionOf = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<SyncedSubscription | null> =>
-    (await reads.subscriptions(ctx, effect.entityId)).find(subscription => subscription.id === effect.subscriptionId) as SyncedSubscription | undefined ?? null
+  const subscriptionOf = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<BillingSubscription | null> =>
+    (await reads.subscriptions(ctx, effect.entityId)).find(subscription => subscription.id === effect.subscriptionId) ?? null
 
   /** The recurring interval of a catalog product, as an entry's data carries it (none for a pack). */
   const intervalOf = (productId: string | undefined) => {
@@ -164,8 +164,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     // A paused plan keeps its features until the period it paid for ends: its plan is written again then.
     if (effect.kind === 'subscription.paused') {
       const subscription = (await reads.subscriptions(ctx, effect.entityId)).find(row => row.id === effect.subscriptionId)
-      const periodEnd = subscription?.currentPeriodEnd ? Date.parse(subscription.currentPeriodEnd) : Number.NaN
-      if (Number.isFinite(periodEnd)) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, periodEnd + 1000)
+      const periodEnd = subscription?.currentPeriodEnd ?? null
+      if (periodEnd !== null) await cycle.wakeAt(ctx as QueueCtx, effect.entityId, periodEnd + 1000)
     }
     if (effect.kind === 'subscription.ended') {
       await kit.freePlan.restartAfterRevoke(ctx as QueueCtx, effect.entityId, effect.subscriptionId ?? '')
@@ -275,7 +275,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       await wakeSubscriptions(ctx)
       const run = await runEffects({
         lease: limit => ctx.runMutation(pipeline.leaseEffects, { limit }),
-        settle: (effectId, leaseUntil, error) => ctx.runMutation(pipeline.settleEffect, { effectId, leaseUntil, ...(error === undefined ? {} : { error }) }),
+        settle: (effectId, leaseUntil, errorCode) => ctx.runMutation(pipeline.settleEffect, { effectId, leaseUntil, ...(errorCode === undefined ? {} : { errorCode }) }),
         progress: async (effectId, leaseUntil, step) => {
           await ctx.runMutation(pipeline.markEffectStep, { effectId, leaseUntil, step })
         },
@@ -285,7 +285,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
           if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at })
         },
       }, handlersOf(ctx))
-      if (run.failed > 0) logBackend('error', 'billing.effect_failed', `${run.failed} billing effects ran out of attempts; \`nuxt-backend doctor\` lists them.`)
+      if (run.failed > 0) logBackend('error', 'billing.effect_failed', `${run.failed} billing effects ran out of attempts: the backend component's \`billingEffects\` table keeps each as \`failed\`, with its \`errorCode\`.`)
       // Then a batch of the meter mirror, where the provider has meters: the same chain of runs takes what is left.
       const again = await mirror.mirrorBatch(ctx)
       const self = again === null ? undefined : await runnerHandle()

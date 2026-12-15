@@ -284,7 +284,7 @@ export const vRefundRecord = v.object({
 
 // --- The admin console --------------------------------------------------------
 
-export const vBillingConsole = v.object({
+export const vAdminBilling = v.object({
   saveOffers: v.array(v.object({
     id: v.string(),
     entityId: v.string(),
@@ -314,7 +314,7 @@ export const vBillingConsole = v.object({
 
 const vRevenueValues = recordOf(Object.keys(REVENUE_METRICS) as Array<keyof typeof REVENUE_METRICS>, v.union(v.number(), v.null()))
 
-export const vRevenueReport = v.object({
+export const vAdminRevenue = v.object({
   since: v.number(),
   until: v.number(),
   interval: literals(REVENUE_INTERVALS),

@@ -84,10 +84,8 @@ function monthGrant(entityId: string, month: CycleMonth, keep: string[]) {
 }
 
 /** Whether a subscription grants its plan's credits at `now`: a paused one only until the period it paid for ends, when its features drop to the free plan's. */
-function grantsAt(subscription: { status: string, currentPeriodEnd?: string | null }, now: number): boolean {
-  if (subscription.status !== 'paused') return true
-  const periodEnd = subscription.currentPeriodEnd ? Date.parse(subscription.currentPeriodEnd) : Number.NaN
-  return !Number.isFinite(periodEnd) || periodEnd > now
+function grantsAt(subscription: { status: string, currentPeriodEnd: number | null }, now: number): boolean {
+  return subscription.status !== 'paused' || subscription.currentPeriodEnd === null || subscription.currentPeriodEnd > now
 }
 
 /** A yearly plan whose credits renew monthly: the cycle grants its months, its order grants none. */
@@ -173,9 +171,8 @@ export function createLedgerCycle(context: BillingContext, adapter: BillingAdapt
     if (live.length === 0) return unsubscribedMonth(ctx, entityId, now)
     return live.filter(subscription => subscription.status !== 'past_due' && monthlyCycleOf(productOf(subscription.productId))).flatMap((subscription) => {
       const month = monthOfPlan(productOf(subscription.productId))
-      const periodStart = Date.parse(subscription.currentPeriodStart)
-      const periodEnd = subscription.currentPeriodEnd ? Date.parse(subscription.currentPeriodEnd) : null
-      const window = month && Number.isFinite(periodStart) ? monthOfPeriod(periodStart, periodEnd !== null && Number.isFinite(periodEnd) ? periodEnd : null, now) : null
+      const periodStart = subscription.currentPeriodStart
+      const window = month ? monthOfPeriod(periodStart, subscription.currentPeriodEnd, now) : null
       // Keyed by the subscription, the plan and the month's start: the same month whenever the cycle runs, a new one where the period moved,
       // and one per plan of a period, so a plan change grants the new plan's month once (a price change keeps Stripe's period start).
       return month && window

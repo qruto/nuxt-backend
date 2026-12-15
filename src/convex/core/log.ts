@@ -76,7 +76,7 @@ export const LOG_CODES = {
   'billing.consent_unrecorded': 'A renewing checkout was created, but the proof of its renewal consent could not be kept.',
   'billing.reverse_trial_failed': 'A new workspace stayed on the free plan: its reverse trial could not start.',
   'billing.meter_mirror_failed': 'The provider\'s usage meter did not take spends of the credit ledger: a refusal it may lift is sent again in 10 minutes; spends it refuses for good are set aside one by one, the rest sent, and `nuxt-backend doctor` reports them. The ledger is the record, so balances stand.',
-  'billing.effect_failed': 'What a billing delivery owes the rest of the app (the activity trail, an email, a gift, the app\'s billing:event hook) failed five times, or the runner that works it is not exported; the delivery itself is kept. `nuxt-backend doctor` lists the effects.',
+  'billing.effect_failed': 'What a billing delivery owes the rest of the app (the activity trail, an email, a gift, the app\'s billing:event hook) failed a try (a warning, its error after the line), ran out of its five, or the runner that works it is not exported; the delivery itself is kept. The backend component\'s `billingEffects` table keeps the failed ones, each with its `errorCode`.',
   'billing.welcome_credits_unqueued': 'A new billing entity started on the free plan, but its welcome credits could not be queued.',
   'billing.welcome_credits_unsynced': 'Welcome credits were granted, but the balance could not be read back yet.',
   'billing.pass_cycle_failed': 'A plan pass started or ended, and the plan and credits it changes could not be written at once: they are queued to run again.',

@@ -100,7 +100,7 @@ export interface RevenueCancellations {
 }
 
 /** What `getAdminRevenue` answers: the sums of billing's records over a window, per period and in total. */
-export interface RevenueReport {
+export interface AdminRevenue {
   /** The window's first moment, in epoch milliseconds: the start of its first UTC day. */
   since: number
   /** The window's end: the end of its last UTC day. */

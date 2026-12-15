@@ -257,8 +257,8 @@ export function createPasses(
     if (active) return active.rewardId === rewardId ? 'pass' : { waitUntil: active.endsAt }
     const paid = await paidSubscription(ctx, entityId)
     if (!paid) return null
-    const periodEnd = paid.currentPeriodEnd ? Date.parse(paid.currentPeriodEnd) : Number.NaN
-    return { waitUntil: Number.isFinite(periodEnd) && periodEnd > Date.now() ? periodEnd : Date.now() + DAY_MS }
+    const periodEnd = paid.currentPeriodEnd
+    return { waitUntil: periodEnd !== null && periodEnd > Date.now() ? periodEnd : Date.now() + DAY_MS }
   }
 
   /** The plan a reward's months hold, and its product: the one the program names, else the catalog's one giftable plan. */

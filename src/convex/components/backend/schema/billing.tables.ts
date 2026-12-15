@@ -764,6 +764,8 @@ export const billingTables = {
     doneAt: v.optional(v.number()),
     /** The steps of its handlers that finished, by name: a retry resumes at the first not here, so a step runs once. */
     done: v.optional(v.array(v.string())),
+    /** Why its last run failed: a refusal's code and reason (`unavailable/provider_refused`), or `unexpected`; never the error's message. */
+    errorCode: v.optional(v.string()),
   })
     .index('effectId', ['effectId'])
     .index('status_nextAttemptAt', ['status', 'nextAttemptAt'])

@@ -1717,6 +1717,48 @@
     {
       "release": "0.7.0",
       "kind": "export",
+      "from": "BillingConsole",
+      "to": "AdminBilling",
+      "change": "renamed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "an administrator's read is `Admin<Noun>`, as `getAdminBilling`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bBillingConsole\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "RevenueReport",
+      "to": "AdminRevenue",
+      "change": "renamed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "an administrator's read is `Admin<Noun>`, as `getAdminRevenue`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bRevenueReport\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
       "from": "setupAuth",
       "to": "defineBackend({ auth })",
       "change": "removed",

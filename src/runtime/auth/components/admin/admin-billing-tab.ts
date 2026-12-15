@@ -2,7 +2,7 @@ import type { FunctionReference } from 'convex/server'
 import { computed, inject, ref, useId } from 'vue'
 import { refDebounced } from '@vueuse/core'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
-import type { BillingConsole } from '../../../../convex/billing/index'
+import type { AdminBilling } from '../../../../convex/billing/index'
 import { formatMoney, formatDate } from '../../../core/utils/format'
 import { type BackendLabels, type LabelKey, useLabels, valueLabel } from '../../../core/composables/use-labels'
 import { useLiveQuery } from '../../../core/utils/live-query'
@@ -17,11 +17,11 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 
 /** The billing function the tab reads, re-exported from `backend/billing.ts`. */
 interface BillingAdminRefs {
-  getAdminBilling?: FunctionReference<'query', 'public', { entityId?: string }, BillingConsole>
+  getAdminBilling?: FunctionReference<'query', 'public', { entityId?: string }, AdminBilling>
 }
 
-type SaveOfferRow = BillingConsole['saveOffers'][number]
-type ConsentRow = BillingConsole['consents'][number]
+type SaveOfferRow = AdminBilling['saveOffers'][number]
+type ConsentRow = AdminBilling['consents'][number]
 
 /**
  * The Billing tab, as state.

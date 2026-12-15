@@ -6,7 +6,11 @@ import type { ProviderSubscription } from './providers/records.js'
 import { ProviderAnswerError, ProviderHttpError } from './providers/types.js'
 import type { BillingContext } from './context.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
+import type { BillingSubscription } from './reads.js'
 import type { AccountBillingErasure, AccountBillingExport } from './types/surface.js'
+
+/** An epoch-ms time as an ISO date, `null` for none. */
+const iso = (at: number | null): string | null => at === null ? null : new Date(at).toISOString()
 
 // Billing's part of an account's export and erasure, in the app: the
 // provider customer of each billing entity that goes with the account. The component's
@@ -117,13 +121,28 @@ export function createBillingErasure(
     return read.page.map(order => ({ id: order.orderId, createdAt: new Date(order.paidAt).toISOString(), status: order.status, productId: order.productId, amount: order.amount, currency: order.currency, billingReason: order.reason }))
   }
 
+  /** A subscription as the export writes it: what the records keep, its times as ISO dates like its orders'. */
+  const exportedSubscription = (subscription: BillingSubscription) => ({
+    id: subscription.id,
+    productId: subscription.productId,
+    status: subscription.status,
+    cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+    amount: subscription.amount,
+    currency: subscription.currency,
+    createdAt: iso(subscription.createdAt),
+    currentPeriodStart: iso(subscription.currentPeriodStart),
+    currentPeriodEnd: iso(subscription.currentPeriodEnd),
+    trialEnd: iso(subscription.trialEnd),
+    endedAt: iso(subscription.endedAt),
+  })
+
   /**
    * What billing holds of the entities an account owns alone, for its
    * export: each one's subscriptions and its orders, as the records keep them.
    */
   const exportAccount: AccountBillingExport = async (ctx, account) => Promise.all(entitiesOf(account).map(async entityId => ({
     entityId,
-    subscriptions: await reads.subscriptions(ctx, entityId),
+    subscriptions: (await reads.subscriptions(ctx, entityId)).map(exportedSubscription),
     orders: await ordersOf(ctx, entityId),
   })))
 

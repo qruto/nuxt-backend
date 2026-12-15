@@ -102,18 +102,18 @@ describe('subscriptionOf', () => {
     productId: 'prod_pro_year',
     status: 'active',
     cancelAtPeriodEnd: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    currentPeriodStart: '2026-02-01T00:00:00.000Z',
-    currentPeriodEnd: '2027-02-01T00:00:00.000Z',
-    trialEnd: '2026-01-15T00:00:00.000Z',
+    createdAt: Date.parse('2026-01-01T00:00:00.000Z'),
+    currentPeriodStart: Date.parse('2026-02-01T00:00:00.000Z'),
+    currentPeriodEnd: Date.parse('2027-02-01T00:00:00.000Z'),
+    trialEnd: Date.parse('2026-01-15T00:00:00.000Z'),
     endedAt: null,
     amount: 29000,
     currency: 'usd',
-    pendingChange: { productId: 'prod_pro', appliesAt: '2027-02-01T00:00:00.000Z' },
-    resumesAt: '2026-06-01T00:00:00.000Z',
+    pendingChange: { productId: 'prod_pro', appliesAt: Date.parse('2027-02-01T00:00:00.000Z') },
+    resumesAt: Date.parse('2026-06-01T00:00:00.000Z'),
   }
 
-  it('reads a held subscription in catalog keys, its times in epoch ms', () => {
+  it('reads a held subscription in catalog keys, its times as the records keep them', () => {
     expect(subscriptionOf(ids, row)).toStrictEqual({
       id: 'sub_1',
       plan: 'pro',
@@ -132,17 +132,17 @@ describe('subscriptionOf', () => {
     })
   })
 
-  it('reads the provider\'s canceled as ended, and keeps every other status', () => {
-    expect(subscriptionOf(ids, { ...row, status: 'canceled', endedAt: '2026-03-01T00:00:00.000Z' })).toMatchObject({ status: 'ended', endedAt: Date.parse('2026-03-01T00:00:00.000Z') })
+  it('keeps the records\' status, ended included', () => {
+    expect(subscriptionOf(ids, { ...row, status: 'ended', endedAt: Date.parse('2026-03-01T00:00:00.000Z') })).toMatchObject({ status: 'ended', endedAt: Date.parse('2026-03-01T00:00:00.000Z') })
     for (const status of ['trialing', 'past_due', 'paused', 'incomplete'] as const) {
       expect(subscriptionOf(ids, { ...row, status }).status).toBe(status)
     }
   })
 
-  it('reads nothing scheduled as null, and a missing resume date as none', () => {
-    const { resumesAt: _resumesAt, ...unscheduled } = row
-    expect(subscriptionOf(ids, { ...unscheduled, pendingChange: null })).toMatchObject({ pendingChange: null, resumesAt: null })
-    expect(subscriptionOf(ids, { ...unscheduled, pendingChange: undefined, currentPeriodEnd: null, trialEnd: null })).toMatchObject({ pendingChange: null, currentPeriodEnd: null, trialEnd: null })
+  it('reads nothing scheduled as null', () => {
+    const unscheduled = { ...row, pendingChange: null, resumesAt: null }
+    expect(subscriptionOf(ids, unscheduled)).toMatchObject({ pendingChange: null, resumesAt: null })
+    expect(subscriptionOf(ids, { ...unscheduled, currentPeriodEnd: null, trialEnd: null })).toMatchObject({ pendingChange: null, currentPeriodEnd: null, trialEnd: null })
   })
 
   it('marks the free plan, with no interval to bill at', () => {
@@ -158,7 +158,7 @@ describe('subscriptionOf', () => {
   })
 
   it('reads a product the catalog does not name as its id, or as the pass\'s plan', () => {
-    expect(subscriptionOf(ids, { ...row, productId: 'prod_elsewhere', pendingChange: { productId: 'prod_gone', appliesAt: '2027-02-01T00:00:00.000Z' } }))
+    expect(subscriptionOf(ids, { ...row, productId: 'prod_elsewhere', pendingChange: { productId: 'prod_gone', appliesAt: Date.parse('2027-02-01T00:00:00.000Z') } }))
       .toMatchObject({ plan: 'prod_elsewhere', interval: null, pendingChange: { plan: 'prod_gone', interval: null } })
     expect(subscriptionOf(ids, { ...row, productId: 'prod_elsewhere', pendingChange: null, pass: { plan: 'pro', startedAt: 1, endsAt: 2, trial: true } }))
       .toMatchObject({ plan: 'pro', interval: null })

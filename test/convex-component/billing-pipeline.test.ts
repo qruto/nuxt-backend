@@ -7,6 +7,7 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
+import { backendError } from '#hub/errors'
 import { hookEventOf } from '../../src/convex/billing/ledger-events'
 import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { readUnreadableDeliveries, type RunComponentQuery } from '../../src/convex/billing/pipeline/unreadable'
@@ -490,10 +491,15 @@ describe('the outbox runner', () => {
   let scheduled: number[]
   beforeEach(() => {
     scheduled = []
+    // Each failed run logs its error: these tests make some fail.
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.mocked(console.warn).mockRestore()
   })
   const outbox: EffectOutbox = {
     lease: limit => t.mutation(api.pipeline.leaseEffects, { limit }),
-    settle: (effectId, leaseUntil, error) => t.mutation(api.pipeline.settleEffect, { effectId, leaseUntil, ...(error === undefined ? {} : { error }) }),
+    settle: (effectId, leaseUntil, errorCode) => t.mutation(api.pipeline.settleEffect, { effectId, leaseUntil, ...(errorCode === undefined ? {} : { errorCode }) }),
     progress: async (effectId, leaseUntil, step) => {
       await t.mutation(api.pipeline.markEffectStep, { effectId, leaseUntil, step })
     },
@@ -575,6 +581,30 @@ describe('the outbox runner', () => {
     expect((await status())['order:polar:ord_1:paid']).toEqual(['failed', 5])
     expect(calls).toBe(5)
     expect(await t.query(api.pipeline.nextEffectAt, { provider: 'polar' })).toBeNull()
+  })
+
+  test('stores why a run failed as a code, never the error\'s message, and clears it once the effect is done', async () => {
+    await known('wh_1', subscription(), T0, [paid(order(), T0)])
+    const row = () => t.run(async ctx => (await ctx.db.query('billingEffects').collect()).find(found => found.effectId === 'order:polar:ord_1:paid'))
+    const failures: unknown[] = [
+      new Error('550 mailbox ada@example.com unknown'),
+      backendError('unavailable', { service: 'billing', reason: 'provider_refused' }, '[nuxt-backend] Polar answered 500: {"detail":"secret internals"}'),
+    ]
+    const codes: Array<string | undefined> = []
+    for (const error of failures) {
+      await runEffects(outbox, { 'order.paid': { mail: async () => {
+        throw error
+      } } })
+      codes.push((await row())?.errorCode)
+      expect(JSON.stringify(await row())).not.toMatch(/ada@example\.com|internals/)
+      vi.setSystemTime(scheduled.at(-1)!)
+    }
+    expect(codes).toEqual(['unexpected', 'unavailable/provider_refused'])
+    // The deployment's log has the error itself, for whoever operates it.
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('billing.effect_failed'), failures[0])
+    await runEffects(outbox, { 'order.paid': { mail: async () => {} } })
+    expect(await row()).toMatchObject({ status: 'done' })
+    expect(await row()).not.toHaveProperty('errorCode')
   })
 
   test('a retry resumes at the step that threw: the steps before it ran once, and are noted on the effect', async () => {

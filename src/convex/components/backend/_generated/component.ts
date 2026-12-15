@@ -6352,7 +6352,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       settleEffect: FunctionReference<
         "mutation",
         "internal",
-        { effectId: string; error?: string; leaseUntil: number },
+        { effectId: string; errorCode?: string; leaseUntil: number },
         boolean,
         Name
       >;
