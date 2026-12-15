@@ -7,6 +7,7 @@ import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
 import { setupAccount } from '#hub/account'
 import { setupAudit } from '#hub/audit'
+import { setupRateLimiter } from '#hub/rate-limit'
 import { setupEmail } from '#hub/email'
 import type { AccessConsole } from 'nuxt-backend/access'
 import { setupAccess } from '#hub/access'
@@ -372,6 +373,17 @@ describe('waves', () => {
     vi.stubEnv('EMAIL_API_KEY', 're_test_key')
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ object: 'usage', emails: { daily: { used: 12, limit: 100, sent: 12, received: 0, resets_at: '2026-10-28T00:00:00Z' }, monthly: { used: 12, limit: 3000, sent: 12, received: 0, resets_at: '2026-11-01T00:00:00Z' } }, contacts: {} }), { status: 200, headers: { 'content-type': 'application/json' } })))
     expect(await admin.action(getWaitlistCaps, {})).toMatchObject({ emails: { used: 12, limit: 100 } })
+  })
+
+  test('count the sign-in codes against the limit the app set', async () => {
+    const limited = setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit })
+    const raised = setupWaitlist(components as never, { access: limited, email, rateLimiter: setupRateLimiter(components as never, { signUpOtpGlobal: { kind: 'fixed window', rate: 5000, period: 60 * 60 * 1000 } }) as never })
+    const app = defineBackendTestApp(defineSchema({}), {
+      './_generated/api.js': () => Promise.resolve({}),
+      './waitlist.js': () => Promise.resolve(raised.api),
+    })()
+    const admin = await asUser(app, { role: 'admin' })
+    expect(await admin.action(getWaitlistCaps, {})).toMatchObject({ codes: { left: 5000, limit: 5000 } })
   })
 
   test('are listed oldest first, narrowed by domain, source or answer', async () => {

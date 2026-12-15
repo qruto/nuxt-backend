@@ -1921,7 +1921,7 @@
           "kept": "So lange wie das Konto."
         },
         "billing": {
-          "holds": "Die zwischengespeicherten Tarife, Funktionen und Credit-Guthaben der Abrechnungseinheiten des Kontos, ihre geplanten Tarifwechsel und Kontingentschlüssel, die Halteangebote, die der Kündigungsablauf ihnen gemacht hat, und die Testphase, die das Konto genutzt hat.",
+          "holds": "Die Tarife, Funktionen und Credit-Guthaben der Abrechnungseinheiten des Kontos, wie viel von jedem Tarifkontingent sie belegen, und ihre geplanten Tarifwechsel; ihre Kunden-IDs beim Anbieter, Abonnements, Bezahlvorgänge, bezahlten Bestellungen und Erstattungen (Beträge, Steuern, Währung, wer sie geöffnet oder angefordert hat, nie eine Karte) und die dafür aufbewahrten Rechnungsdateien; die Halteangebote, die der Kündigungsablauf ihnen gemacht hat, und die Testphase, die das Konto genutzt hat. Bei Stripe, Dodo oder Creem auch die Credits, die diese Bestellungen gutgeschrieben haben, und die verbrauchten Credits. Bis die Datenmigrationen von 0.7.0 sie löschen, auch die Kunden-IDs und Bestellungen, die die Adapter von 0.6 gespeichert haben.",
           "kept": "So lange wie die Einheit; eine Löschmarkierung 30 Tage."
         },
         "welcomeCredits": {
@@ -1939,10 +1939,6 @@
         "billingCustomer": {
           "holds": "Der Kunde beim Anbieter für jede Abrechnungseinheit: Name, Adresse des Inhabers, Mitglieder, Zahlungsmethode, Bestellungen und Rechnungen.",
           "kept": "Nach den eigenen Fristen des Anbieters für seine Steuer- und Buchhaltungspflichten."
-        },
-        "billingSync": {
-          "holds": "Die Kunden und Abonnements des Anbieters, wie die Abrechnungskomponente der App sie synchronisiert: die ID jeder Abrechnungseinheit neben der ID ihres Kunden beim Anbieter sowie Tarif, Preis, Daten und Status jedes Abonnements, mit Grund und Kommentar einer Kündigung.",
-          "kept": "Bis diese Komponente sie löschen kann."
         },
         "rateLimits": {
           "holds": "Der eigene Limiter von Better Auth, deaktiviert, solange eine App ihn nicht einschaltet: ein Zähler pro Route und Netzwerkadresse.",

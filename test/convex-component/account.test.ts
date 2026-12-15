@@ -77,6 +77,16 @@ describe('the erasure sweep', () => {
       for (const entityId of [personal, solo, gone, shared]) {
         await ctx.db.insert('billingEntitlements', { userId: entityId, customerId: `cus-${entityId}`, activeProductIds: [], benefits: [], meters: [], updatedAt: now })
       }
+      // The records of its own workspace, and of the one that stays.
+      for (const entityId of [personal, shared]) {
+        const of = (id: string) => `${id}-${entityId}`
+        await ctx.db.insert('billingCustomers', { provider: 'polar', customerId: of('cus'), entityId, kind: 'workspace', createdAt: now })
+        await ctx.db.insert('billingSubscriptions', { provider: 'polar', subscriptionId: of('sub'), entityId, customerId: of('cus'), productId: 'p', status: 'active', cancelAtPeriodEnd: false, currentPeriodStart: now, currentPeriodEnd: null, trialEnd: null, endedAt: null, amount: 900, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: true, providerUpdatedAt: now, createdAt: now })
+        await ctx.db.insert('billingOrders', { provider: 'polar', orderId: of('ord'), entityId, customerId: of('cus'), productId: 'p', subscriptionId: of('sub'), checkoutId: null, reason: 'subscription_create', amount: 900, taxAmount: 0, currency: 'usd', periodStart: null, periodEnd: null, paidAt: now, metadata: {}, providerUpdatedAt: now, status: 'paid', refundedAmount: 0, announced: true })
+        await ctx.db.insert('billingReversals', { provider: 'polar', refundId: of('ref'), kind: 'refund', orderId: of('ord'), status: 'succeeded', amount: 100, currency: 'usd', reason: null, createdAt: now, providerUpdatedAt: now, entityId, counted: 100 })
+        await ctx.db.insert('billingCheckouts', { provider: 'polar', entityId, productId: 'p', key: 'k', fingerprint: 'f', status: 'completed', checkoutId: of('co'), createdAt: now, expiresAt: now })
+        await ctx.db.insert('billingEffects', { effectId: of('fx'), kind: 'order.paid', provider: 'polar', entityId, data: {}, status: 'done', attempts: 1, nextAttemptAt: now, createdAt: now, doneAt: now })
+      }
       await ctx.db.insert('billingSubscriptionChanges', { subscriptionId: 'sub_1', userId: personal, pendingChange: null, resumesAt: null, modifiedAt: now })
       await ctx.db.insert('billingDiscountAttempts', { userId: personal, refused: 1, windowStart: now })
       await ctx.db.insert('billingQuotaKeys', { userId: personal, key: 'projects' })
@@ -209,6 +219,9 @@ describe('the erasure sweep', () => {
     expect(tables.inboundMessages).toEqual([expect.objectContaining({ emailId: 'em_3', userId: seeded.stays })])
     expect(tables.replyAddresses).toEqual([expect.objectContaining({ token: 'bbbbbbbbbbbbbbbb', userId: seeded.stays })])
     expect(tables.billingEntitlements!.map(row => (row as { userId: string }).userId)).toEqual([seeded.shared])
+    for (const table of ['billingCustomers', 'billingSubscriptions', 'billingOrders', 'billingReversals', 'billingCheckouts', 'billingEffects']) {
+      expect(tables[table]!.map(row => (row as { entityId: string }).entityId), table).toEqual([seeded.shared])
+    }
     // A welcome grant keeps its digest, so signing up again gets none, and no longer names the workspace it went to.
     expect(tables.billingWelcomes).toEqual([expect.objectContaining({ address: 'digest-of-gone', entityId: '' }), expect.objectContaining({ address: 'digest-of-stays', entityId: seeded.shared })])
     expect(tables.notifications).toEqual([expect.objectContaining({ userId: seeded.stays, type: 'workspace.member_removed', actorId: expect.stringMatching(/^erased:/) })])

@@ -5099,6 +5099,23 @@
     {
       "release": "0.7.0",
       "kind": "label",
+      "from": "legal.data.billingSync",
+      "to": null,
+      "change": "removed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the package mounts no billing component of a provider's: its own records are the `billing` row",
+      "scope": [
+        "app/app.config.ts",
+        "app.config.ts",
+        "i18n/locales/*.json",
+        "locales/*.json"
+      ],
+      "match": "\\bbillingSync\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "label",
       "from": "errors.forbidden_provider_owner_only",
       "to": null,
       "change": "removed",

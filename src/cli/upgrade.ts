@@ -7,6 +7,7 @@ import { deployKeyType, nonProductionDeployKey } from '../env-push'
 import { computeDeployment, readEnvFiles } from '../deployment'
 import { resolveFunctionsDir } from '../functions-dir'
 import { cwdArg, envelope, type Envelope, type EnvelopeError, progress, projectRoot, withContract } from './contract'
+import { DEPLOY_COMMAND } from './deploy/host'
 import { type ProjectRepairs, repairProjectFiles } from './repair'
 import { type DataReport, migrateDeployment } from './upgrade/data'
 import { unifiedDiff } from './upgrade/diff'
@@ -52,9 +53,6 @@ interface UpgradeOptions {
   print: (line: string) => void
 }
 
-/** Production's deploy, as Ship › Deploy runs it: the backend pushed, then the app built against it. */
-export const PRODUCTION_DEPLOY = 'npx convex deploy --cmd \'npm run build\' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL'
-
 /** Whether the app bills: a catalog in its functions directory. */
 function bills(rootDir: string): boolean {
   return existsSync(join(rootDir, resolveFunctionsDir(rootDir), 'billing.catalog.ts'))
@@ -70,7 +68,7 @@ function nextCommands(rootDir: string, report: Omit<UpgradeReport, 'next'>, prod
   // Either half may be the one that says the deployment runs an older backend.
   const state = report.erasures.state === 'needs-push' ? 'needs-push' : report.migrations.state
   if (report.dryRun) next.push(`npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}`)
-  if (!report.dryRun && state === 'needs-push') next.push(...prod ? [PRODUCTION_DEPLOY, 'npx nuxt-backend upgrade --prod --yes'] : ['npx nuxt-backend dev', 'npx nuxt-backend upgrade'])
+  if (!report.dryRun && state === 'needs-push') next.push(...prod ? [DEPLOY_COMMAND, 'npx nuxt-backend upgrade --prod --yes'] : ['npx nuxt-backend dev', 'npx nuxt-backend upgrade'])
   if (!report.dryRun && ['done', 'running', 'none'].includes(state) && bills(rootDir)) next.push(`npx nuxt-backend billing resync${prod ? ' --prod' : ''}`)
   if (report.from !== report.to) next.push('npx nuxt-backend init --agents')
   next.push(`npx nuxt-backend doctor${prod ? ' --prod' : ''}`, 'npx nuxt typecheck')
@@ -139,7 +137,7 @@ const UPGRADE_DOCS = 'https://nuxt-backend.dev/docs/reference/cli#upgrade'
 /** Why account deletions are still without a call: refused, or production runs the older backend and the migrations did not say so already. */
 function erasureErrors({ erasures }: UpgradeReport, prod: boolean, unmigrated: boolean): EnvelopeError[] {
   if (erasures.state === 'failed') return [{ code: 'erasures-failed', message: erasures.reason ?? 'the account deletions were not scheduled again', fix: `npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}`, docs: UPGRADE_DOCS }]
-  if (prod && erasures.state === 'needs-push' && !unmigrated) return [{ code: 'production-unmigrated', message: erasures.reason ?? 'production runs an older backend', fix: PRODUCTION_DEPLOY, docs: UPGRADE_DOCS }]
+  if (prod && erasures.state === 'needs-push' && !unmigrated) return [{ code: 'production-unmigrated', message: erasures.reason ?? 'production runs an older backend', fix: DEPLOY_COMMAND, docs: UPGRADE_DOCS }]
   return []
 }
 
@@ -148,7 +146,7 @@ function upgradeErrors(report: UpgradeReport, prod: boolean): EnvelopeError[] {
   const { migrations, pools } = report
   const errors: EnvelopeError[] = []
   if (migrations.state === 'failed') errors.push({ code: 'migrations-failed', message: migrations.reason ?? migrations.migrations.filter(migration => migration.state === 'failed').map(migration => `${migration.name}: ${migration.error ?? 'failed'}`).join('; '), fix: `npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}`, docs: UPGRADE_DOCS })
-  else if (prod && !['done', 'none', 'running', 'pending'].includes(migrations.state)) errors.push({ code: 'production-unmigrated', message: migrations.reason ?? `production's data is ${migrations.state}`, fix: migrations.state === 'needs-push' ? PRODUCTION_DEPLOY : null, docs: UPGRADE_DOCS })
+  else if (prod && !['done', 'none', 'running', 'pending'].includes(migrations.state)) errors.push({ code: 'production-unmigrated', message: migrations.reason ?? `production's data is ${migrations.state}`, fix: migrations.state === 'needs-push' ? DEPLOY_COMMAND : null, docs: UPGRADE_DOCS })
   if (pools.state === 'failed') errors.push({ code: 'pools-failed', message: pools.failed.map(({ component, reason }) => `${component}: ${reason}`).join('; '), fix: `npx nuxt-backend upgrade${prod ? ' --prod --yes' : ''}`, docs: UPGRADE_DOCS })
   return [...errors, ...erasureErrors(report, prod, errors.some(error => error.code === 'production-unmigrated'))]
 }

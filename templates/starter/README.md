@@ -131,7 +131,7 @@ A production deploy pushes `backend/` to your production deployment and builds t
 it, in one command on your host (with a production `CONVEX_DEPLOY_KEY` in its environment):
 
 ```bash
-npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL
+npx nuxt-backend deploy --build
 ```
 
 `npx nuxt-backend deploy` takes production there from your machine in one command: it links the

@@ -1921,7 +1921,7 @@
           "kept": "Mientras exista la cuenta."
         },
         "billing": {
-          "holds": "Los planes, funciones y saldos de créditos en caché de las entidades de facturación de la cuenta, sus cambios de plan programados y claves de cuota, las ofertas de retención que les hizo el proceso de cancelación, y la prueba que usó la cuenta.",
+          "holds": "Los planes, funciones y saldos de créditos de las entidades de facturación de la cuenta, cuánto ocupan de cada cuota del plan y sus cambios de plan programados; sus identificadores de cliente en el proveedor, suscripciones, pagos iniciados, pedidos pagados y reembolsos (importes, impuestos, moneda, quién inició o pidió cada uno, nunca una tarjeta), y los archivos de factura guardados para ellos; las ofertas de retención que les hizo el proceso de cancelación, y la prueba que usó la cuenta. Con Stripe, Dodo o Creem, también los créditos que concedieron esos pedidos y los créditos gastados. Hasta que las migraciones de datos de 0.7.0 los eliminen, también los identificadores de cliente y pedidos que guardaban los adaptadores de 0.6.",
           "kept": "Mientras exista la entidad; una marca de eliminación, 30 días."
         },
         "welcomeCredits": {
@@ -1939,10 +1939,6 @@
         "billingCustomer": {
           "holds": "El cliente del proveedor de cada entidad de facturación: su nombre, la dirección del propietario, sus miembros, el método de pago, los pedidos y las facturas.",
           "kept": "El plazo del propio proveedor, por sus obligaciones fiscales y contables."
-        },
-        "billingSync": {
-          "holds": "Los clientes y las suscripciones del proveedor tal como los sincroniza el componente de facturación que monta la aplicación: el id de cada entidad de facturación junto al de su cliente en el proveedor, y el plan, el precio, las fechas y el estado de cada suscripción, con el motivo y el comentario de una cancelación.",
-          "kept": "Hasta que ese componente pueda eliminarlos."
         },
         "rateLimits": {
           "holds": "El limitador propio de Better Auth, desactivado salvo que una aplicación lo active: un contador por ruta y dirección de red.",

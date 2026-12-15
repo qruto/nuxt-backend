@@ -63,7 +63,7 @@ npx nuxt-backend env push --prod             # forwards it, and fails on a missi
 Set the host's build command to the [one below](#one-command-on-any-host), add the host's env from [the env split](#the-env-split), then deploy:
 
 ```bash
-npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL
+npx nuxt-backend deploy --build
 ```
 
 The backend goes first, and the app builds against it.
@@ -101,10 +101,10 @@ It fails on what a live product cannot run without, reads the values production'
 Set the host's build command to:
 
 ```bash
-npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL
+npx nuxt-backend deploy --build
 ```
 
-Keep a **production deploy key** in the host's environment as `CONVEX_DEPLOY_KEY`. It comes from the production deployment's settings in the Convex dashboard. `convex deploy` pushes `backend/` to production, then runs `npm run build` with `NUXT_PUBLIC_BACKEND_URL=https://<slug>.convex.cloud` set. `--cmd-url-env-var-name` writes the name you give it, so give it the one this package reads.
+Keep a **production deploy key** in the host's environment as `CONVEX_DEPLOY_KEY`. It comes from the production deployment's settings in the Convex dashboard. The command runs `convex deploy`, which pushes `backend/` to production, then your build script with `NUXT_PUBLIC_BACKEND_URL=https://<slug>.convex.cloud` set. After it, production's data migrations run. A build command that runs `convex deploy` itself still works, and leaves those to `npx nuxt-backend upgrade --prod --yes`.
 
 | Host | Build command | Env |
 |---|---|---|
@@ -112,7 +112,7 @@ Keep a **production deploy key** in the host's environment as `CONVEX_DEPLOY_KEY
 | Netlify | Site configuration, Build and deploy, Build settings | Site configuration, Environment variables |
 | Cloudflare | The Pages project's build configuration, or the Worker's build settings | Variables and Secrets |
 
-The push fails until the deployment holds `AUTH_SECRET` and `SITE_URL`. [The first deploy](#the-first-deploy) sets them first.
+The push fails until the deployment holds `AUTH_SECRET` and `SITE_URL`: the command generates the first, and takes the second from `SITE_URL` in the host's env, or from Vercel.
 
 ## The env split
 

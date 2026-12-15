@@ -190,6 +190,7 @@ agent files and skills.
 | `admin.queue.jobs.retryCharge` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
 | `admin.queue.jobs.owed` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
 | `admin.queue.jobs.owedGivenUp` | — | removed | a job's charge settles through the credit ledger, so no job owes one the admin console retries |
+| `legal.data.billingSync` | — | removed | the package mounts no billing component of a provider's: its own records are the `billing` row |
 | `errors.forbidden_provider_owner_only` | — | removed | the portal no longer checks the provider's own member list: a billing manager, the workspace's owner or an admin, opens it, and anyone else is refused as `not_billing_manager` |
 
 ## [Every function is `api.backend.<name>`, named for what it does](https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does)

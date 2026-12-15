@@ -165,7 +165,7 @@ export async function envDefaultsFindings(rootDir: string): Promise<PreflightFin
     : finding(
         'env-defaults',
         'warn',
-        `New preview deployments start without ${missing.join(' and ')}: unless the build sets them (\`nuxt-backend env push --preview\` in \`convex deploy --cmd\`), their first push fails.`,
+        `New preview deployments start without ${missing.join(' and ')}: unless the build sets them (\`nuxt-backend deploy --build\` does), their first push fails.`,
         'Run: npx nuxt-backend env push --defaults preview --site-url <the origin new previews start with>',
       )]
 }

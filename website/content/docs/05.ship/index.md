@@ -31,7 +31,7 @@ A production app has two halves. The **Convex deployment** runs your functions a
 
 1. **Test and lint the backend.** `defineBackendTestApp` and `asUser` run your functions as the deployment would ([Testing](/docs/develop/testing)), and `backendEslint` applies Convex's rules ([Linting](/docs/develop/testing/linting)).
 2. **Set production's env.** Production's own secrets and provider keys on the deployment, then `npx nuxt-backend env push --prod` for the rest. The host gets the backend URL and a production deploy key ([The env split](/docs/ship/deploy#the-env-split)).
-3. **Deploy both halves.** `npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL` pushes the backend, then builds the app against it ([Deploy to production](/docs/ship/deploy)).
+3. **Deploy both halves.** `npx nuxt-backend deploy --build` pushes the backend, then builds the app against it ([Deploy to production](/docs/ship/deploy)).
 4. **Switch the providers to production.** `billing sync --env production`, `email sync --prod` with PREFS, a verified sending domain, both webhooks registered, production's bot-check keys, a model route and the error-reporting DSN ([Service map](/docs/services)).
 5. **Gate the launch.** `npx nuxt-backend doctor --prod`, then the list of what it can't see, and the first administrator ([Prepare for launch](/docs/ship/checklist)).
 6. **Run it.** Errors and uptime, flags and kill switches, the delivery log and the activity trail, with runbooks for when something breaks ([Monitor production](/docs/ship/operate)).

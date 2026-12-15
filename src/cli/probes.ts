@@ -1,4 +1,5 @@
 import { HEALTH_ROUTE } from '../convex/core/constants'
+import { BUILD_COMMAND } from './deploy/host'
 import { finding, type FindingGroup, type FindingId, type PreflightFinding } from '../diagnostics/findings'
 
 // doctor --prod's live half: anonymous requests to production's own site,
@@ -177,7 +178,7 @@ function backendFinding(origin: string, html: string, backend: string): Prefligh
   const named = deploymentOrigins(html)
   if (named.includes(expected) || html.includes(expected)) return finding('site-backend-url', 'pass', `${origin} talks to production's deployment, ${expected}.`)
   if (named.length > 0) {
-    return finding('site-backend-url', 'fail', `${origin} talks to ${named.join(', ')}, not production's deployment ${expected}: it was built (or its NUXT_PUBLIC_BACKEND_URL set) against another deployment.`, `Build the app against production: set NUXT_PUBLIC_BACKEND_URL in the app host's production env to ${expected}, or build with npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL; then redeploy the app.`)
+    return finding('site-backend-url', 'fail', `${origin} talks to ${named.join(', ')}, not production's deployment ${expected}: it was built (or its NUXT_PUBLIC_BACKEND_URL set) against another deployment.`, `Build the app against production: set NUXT_PUBLIC_BACKEND_URL in the app host's production env to ${expected}, or build with ${BUILD_COMMAND}; then redeploy the app.`)
   }
   return finding('site-backend-url', 'warn', `${origin}'s page names no deployment URL doctor can read, so whether it talks to production's ${expected} is unknown (a custom domain for the deployment?).`, 'Open the site and check the deployment its requests go to.')
 }

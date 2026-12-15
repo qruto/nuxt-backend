@@ -5,7 +5,8 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCommand } from 'citty'
 import { main } from '../../src/cli/main'
-import { PRODUCTION_DEPLOY, type UpgradeEnvelope, type UpgradeReport } from '../../src/cli/upgrade'
+import { DEPLOY_COMMAND } from '../../src/cli/deploy/host'
+import type { UpgradeEnvelope, UpgradeReport } from '../../src/cli/upgrade'
 import { migrateData } from '../../src/cli/upgrade/data'
 import { REPLACED_FILES } from '../../src/layout'
 import { repairProjectFiles } from '../../src/cli/repair'
@@ -459,7 +460,7 @@ describe('the data migrations', () => {
     expect(report.next.slice(0, 2)).toEqual(['npx nuxt-backend dev', 'npx nuxt-backend upgrade'])
     expect(process.exitCode).toBeUndefined()
     vi.stubEnv('CONVEX_DEPLOY_KEY', deployKey('prod'))
-    expect((await upgradeEnvelope('--prod', '--yes')).errors).toEqual([expect.objectContaining({ code: 'production-unmigrated', fix: PRODUCTION_DEPLOY })])
+    expect((await upgradeEnvelope('--prod', '--yes')).errors).toEqual([expect.objectContaining({ code: 'production-unmigrated', fix: DEPLOY_COMMAND })])
     expect(process.exitCode).toBe(1)
   })
 
@@ -475,7 +476,7 @@ describe('the data migrations', () => {
     const report = await upgradeJson('--prod', '--yes')
     expect(report.migrations.state).toBe('needs-push')
     // Production's deploy first: the same command again would meet the same backend.
-    expect(report.next.slice(0, 2)).toEqual([PRODUCTION_DEPLOY, 'npx nuxt-backend upgrade --prod --yes'])
+    expect(report.next.slice(0, 2)).toEqual([DEPLOY_COMMAND, 'npx nuxt-backend upgrade --prod --yes'])
     expect(process.exitCode).toBe(1)
   })
 

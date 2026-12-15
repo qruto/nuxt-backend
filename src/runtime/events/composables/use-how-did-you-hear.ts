@@ -10,7 +10,7 @@ import { useLiveQuery } from '../../core/utils/live-query'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { useCampaign } from '../../billing/composables/use-campaign'
 
-/** The functions of `audit.api` the question reads and writes. */
+/** The functions `backend/backend.ts` deploys for the question. */
 export interface HowDidYouHearApi {
   getSource?: FunctionReference<'query', 'public', Record<string, never>, SourceView | null>
   recordSource?: FunctionReference<'mutation', 'public', { answer?: string | null, detail?: string, touch?: CampaignTouch }, SourceView>

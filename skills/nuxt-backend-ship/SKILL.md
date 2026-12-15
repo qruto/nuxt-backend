@@ -24,7 +24,7 @@ the rules every change follows. Commands that write production run only when the
 Set the host's build command to
 
 ```bash
-npx convex deploy --cmd 'npm run build' --cmd-url-env-var-name NUXT_PUBLIC_BACKEND_URL
+npx nuxt-backend deploy --build
 ```
 
 with a production deploy key, `CONVEX_DEPLOY_KEY`, in the host's environment (the user creates

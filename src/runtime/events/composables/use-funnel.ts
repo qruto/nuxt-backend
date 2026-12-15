@@ -14,7 +14,7 @@ export const FUNNEL_WINDOWS = [4, 12, 26] as const
 /** One of {@link FUNNEL_WINDOWS}. */
 export type FunnelWindow = typeof FUNNEL_WINDOWS[number]
 
-/** The function of `admin.api` the Growth view reads. */
+/** The function `backend/backend.ts` deploys for the Growth view. */
 export interface FunnelApiRefs {
   getFunnel?: FunctionReference<'query', 'public', { weeks: number, until?: number }, FunnelReport>
 }
