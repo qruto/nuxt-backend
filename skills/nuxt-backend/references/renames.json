@@ -1978,6 +1978,16 @@
     {
       "release": "0.7.0",
       "kind": "function",
+      "from": "checkInvite",
+      "to": "checkInvite",
+      "change": "reshaped",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "a signed-out caller spends `inviteCheck` by its network address, 10 a minute, where only the deployment-wide `inviteCheckGlobal` limited it",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
       "from": "cancelJob",
       "to": "cancelJob",
       "change": "reshaped",
@@ -2067,7 +2077,7 @@
       "to": "SENSITIVE_ACTIONS",
       "change": "reshaped",
       "section": "Every function is `api.backend.<name>`, named for what it does",
-      "note": "a function's row is under the name it deploys as, `backend:setFlag` where it was `flags:setFlag`; the scaffold's own `ai:transform` has none, and the auth routes keep their paths",
+      "note": "a function's row is under the name it deploys as, `backend:setFlag` where it was `flags:setFlag`; the scaffold's own `ai:transform` has none, and the auth routes keep their paths. Every packaged mutation and action has a row, those of reports, access, the waitlist, files, referrals and the inbox included",
       "scope": [
         "backend/**/*.ts",
         "convex/**/*.ts",

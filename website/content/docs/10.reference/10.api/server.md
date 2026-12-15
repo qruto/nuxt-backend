@@ -1506,12 +1506,12 @@ count per identity and are enforced before the route runs.
 | `signUpOtpGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
 | `signUpOtpGlobal.rate` | `200` | `200` | - |
 | `signUpOtpGlobal.period` | `number` | `HOUR` | - |
-| <a id="property-invitecheck"></a> `inviteCheck` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \} | - | Invite checks (`checkInvite`, behind `useInvite().check` and the `/invite` page) — 10 per minute per signed-in caller, burst 10. A code has 50 bits, so guessing one is out of reach anyway; the limit keeps a script from turning the check into a lookup. |
+| <a id="property-invitecheck"></a> `inviteCheck` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `10`; \} | - | Invite checks (`checkInvite`, behind `useInvite().check` and the `/invite` page) — 10 per minute per caller, burst 10: the signed-in account, else the client's network address, by a hash of it. A code has 50 bits, so guessing one is out of reach anyway; the limit keeps a script from turning the check into a lookup, and from spending everyone's [DEFAULT\_LIMITS.inviteCheckGlobal](#property-invitecheckglobal). |
 | `inviteCheck.kind` | `"token bucket"` | `'token bucket'` | - |
 | `inviteCheck.rate` | `10` | `10` | - |
 | `inviteCheck.period` | `number` | `MINUTE` | - |
 | `inviteCheck.capacity` | `10` | `10` | - |
-| <a id="property-invitecheckglobal"></a> `inviteCheckGlobal` | \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \} | - | Invite checks across the deployment — 1000 per hour, a fixed window: the ceiling a caller without a session meets, and the backstop behind [DEFAULT\_LIMITS.inviteCheck](#property-invitecheck). |
+| <a id="property-invitecheckglobal"></a> `inviteCheckGlobal` | \{ `kind`: `"fixed window"`; `rate`: `1000`; `period`: `number`; \} | - | Invite checks across the deployment — 1000 per hour, a fixed window: the ceiling behind [DEFAULT\_LIMITS.inviteCheck](#property-invitecheck), and the only limit on a call whose network address the platform does not give. |
 | `inviteCheckGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
 | `inviteCheckGlobal.rate` | `1000` | `1000` | - |
 | `inviteCheckGlobal.period` | `number` | `HOUR` | - |

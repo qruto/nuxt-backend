@@ -226,15 +226,17 @@ export const DEFAULT_LIMITS = {
   signUpOtpGlobal: { kind: 'fixed window', rate: 200, period: HOUR },
   /**
    * Invite checks (`checkInvite`, behind `useInvite().check` and the
-   * `/invite` page) — 10 per minute per signed-in caller, burst 10. A code
-   * has 50 bits, so guessing one is out of reach anyway; the limit keeps
-   * a script from turning the check into a lookup.
+   * `/invite` page) — 10 per minute per caller, burst 10: the signed-in
+   * account, else the client's network address, by a hash of it. A code has
+   * 50 bits, so guessing one is out of reach anyway; the limit keeps a
+   * script from turning the check into a lookup, and from spending
+   * everyone's {@link DEFAULT_LIMITS.inviteCheckGlobal}.
    */
   inviteCheck: { kind: 'token bucket', rate: 10, period: MINUTE, capacity: 10 },
   /**
    * Invite checks across the deployment — 1000 per hour, a fixed window:
-   * the ceiling a caller without a session meets, and the backstop behind
-   * {@link DEFAULT_LIMITS.inviteCheck}.
+   * the ceiling behind {@link DEFAULT_LIMITS.inviteCheck}, and the only
+   * limit on a call whose network address the platform does not give.
    */
   inviteCheckGlobal: { kind: 'fixed window', rate: 1000, period: HOUR },
   /**

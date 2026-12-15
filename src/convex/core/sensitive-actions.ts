@@ -1,5 +1,5 @@
-import type { AuthRateLimitName } from '../auth/types.js'
 import { RECENT_SIGN_IN_TTL } from './constants.js'
+import type { DEFAULT_LIMITS } from './rate-limit.js'
 
 // The sensitive-action table: every write an account can make through the
 // package — each Better Auth route the auth instance mounts, and each public
@@ -12,10 +12,13 @@ import { RECENT_SIGN_IN_TTL } from './constants.js'
 // refuses an impersonated session, and takes nothing else. The functions'
 // rows are kept by the functions themselves, through the policy each one
 // declares (core/packaged.ts); the probe suite calls every one of them as
-// each kind of caller and holds it to its row, and a unit test holds each
-// row's `write` to what the function spends. A
+// each kind of caller and holds it to its row, its limits included. A
 // feature that adds a write adds its row here: test/unit/sensitive-actions.test.ts
-// fails on a route or a public write without one.
+// fails on a route or a public write without one, and on a write anyone may
+// call that has neither its limits nor the reason it needs none.
+
+/** A limit the package defines, by its name in `DEFAULT_LIMITS`. */
+type LimitName = keyof typeof DEFAULT_LIMITS
 
 /** Where a limit's bucket is keyed, one per kind of key. */
 export interface SensitiveLimit {
@@ -24,17 +27,19 @@ export interface SensitiveLimit {
    * it. `write` is the shared limit every `user` and `member` write of the
    * package spends, unless it opts out (`limit: false` in core/packaged.ts).
    * `billingSync` is billing's, for a person's own call at the provider. A
-   * list names each limit the caller spends, in the order they are spent.
+   * list names each limit the caller spends, in the order they are spent. On
+   * a write anyone may call, a signed-in caller's: a signed-out one spends
+   * `address` or `client`.
    */
-  caller?: AuthRateLimitName | 'write' | 'billingSync' | readonly (AuthRateLimitName | 'write' | 'billingSync')[]
+  caller?: LimitName | readonly LimitName[]
   /** Per address the request names, by a digest of it. */
-  address?: AuthRateLimitName
+  address?: LimitName
   /** Per client network address, by an HMAC of it under the auth secret. */
-  client?: AuthRateLimitName
+  client?: LimitName
   /** Per billing entity (the workspace, or the account with `billTo: 'user'`). */
   entity?: string
   /** One ceiling for the whole deployment, spent after every keyed bucket allowed the request. */
-  global?: AuthRateLimitName
+  global?: LimitName
 }
 
 /** One row: what a write takes. */
@@ -290,6 +295,53 @@ const ROWS = {
   'backend:liftSuppression': STEP_UP,
   // An administrator asks a provider to send a webhook delivery again, in person: it changes state as the first did.
   'backend:replayWebhookDelivery': STEP_UP,
+  // The contact form takes anyone's message, but none from a visit: it would be words the account never wrote.
+  'backend:submitContactMessage': { ...OWN, limit: { caller: 'contact', address: 'contact', global: 'contactGlobal' } },
+  // An administrator answers a person by email, in person.
+  'backend:replyToInbox': ADMIN_STEP_UP,
+  // The mail sent to the provider's test addresses, for a signed-out page: no production deployment answers it, nor one that did not ask for it.
+  'backend:getSandboxInbox': VISIT,
+
+  // Reports and appeals. A report is the person's own, under `report` and no `write`; a notice takes no account,
+  // and one without an address, which only child sexual abuse material may be, spends the ceiling alone.
+  'backend:reportContent': { ...OWN, limit: { caller: 'report' } },
+  'backend:sendNotice': { ...VISIT, limit: { address: 'report', global: 'reportGlobal' } },
+  // The emailed link is the authorization: one appeal of one decision.
+  'backend:appealDecision': VISIT,
+  // An administrator's decision over someone's content or account, in person.
+  'backend:decideReport': STEP_UP,
+  'backend:decideAppeal': STEP_UP,
+  'backend:flagCrime': STEP_UP,
+
+  // Who may sign up: the phase, the invitations and the waitlist are an administrator's, in person.
+  'backend:checkInvite': { ...VISIT, limit: { caller: 'inviteCheck', client: 'inviteCheck', global: 'inviteCheckGlobal' } },
+  'backend:setAccessPhase': STEP_UP,
+  'backend:createInvite': STEP_UP,
+  'backend:revokeInvite': STEP_UP,
+  'backend:admitEmails': STEP_UP,
+  'backend:joinWaitlist': { ...VISIT, limit: { address: 'waitlistJoin', global: 'waitlistJoinGlobal' } },
+  // The status link is the authorization: it takes its own entry out, once.
+  'backend:leaveWaitlist': VISIT,
+  'backend:admitWaitlist': STEP_UP,
+  'backend:declineWaitlist': STEP_UP,
+  'backend:noteWaitlist': STEP_UP,
+  'backend:planWaitlistWave': STEP_UP,
+  // A read, and an action only because it asks the email provider how much it may still send.
+  'backend:getWaitlistCaps': OWN,
+
+  // A person's uploads and shared rows. Support work may upload and take a link
+  // back for them; putting a row on a public link is the person's own.
+  'backend:generateUploadUrl': { ...VISIT, limit: { caller: ['write', 'upload'] } },
+  'backend:enableShareLink': { ...OWN, limit: WRITE },
+  // Taking a link back is a way out: it spends no `write`.
+  'backend:revokeShareLink': VISIT,
+
+  // A person's referrals are theirs. `getReferralCode` writes the code the first time it is asked for.
+  'backend:getReferralCode': { ...OWN, limit: WRITE },
+  'backend:claimReferral': { ...OWN, limit: WRITE },
+  // Spends `write` turning sharing on; turning it off is a way out and spends nothing.
+  'backend:setReferralSharing': { ...OWN, limit: WRITE },
+  'backend:resolveReferral': STEP_UP,
 } as const satisfies Record<string, SensitiveAction>
 
 /**

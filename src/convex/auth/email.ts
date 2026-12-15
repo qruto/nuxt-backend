@@ -13,7 +13,8 @@ import { requestLocale, requestOrigin } from './request-origin.js'
 
 /** Why a code was not delivered, for the error that reaches the logs. */
 function undeliveredCause(hasEmail: boolean, hasCtx: boolean): string {
-  if (!hasEmail) return 'the auth domain has no email domain to send through.'
+  // `defineBackend` always gives one: an assertion, not a case an app meets.
+  if (!hasEmail) return 'no email instance.'
   if (!hasCtx) return 'the request has no mutation or action ctx to send it from.'
   return 'EMAIL_API_KEY is not set on this deployment. Set it to send email; a development deployment (BACKEND_ENVIRONMENT=development) echoes codes to the console instead.'
 }

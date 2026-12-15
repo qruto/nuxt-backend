@@ -233,8 +233,8 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
     if (definition.billTo !== undefined && definition.billTo !== 'entity' && definition.billTo !== 'app') {
       throw new Error(`[nuxt-backend] ai.chat('${name}'): \`billTo\` is 'entity' or 'app'.`)
     }
-    // No credits cap a chat the app pays for: its limits do, so they must be there.
-    if (app && !rateLimiter) throw new Error(`[nuxt-backend] ai.chat('${name}'): a chat the app pays for spends the app-wide \`aiGlobal\` limit, and this AI has no rate limiter to count it.`)
+    // No credits cap a chat the app pays for: its limits do, so they must be there. `defineBackend` always gives them: an assertion, not a case an app meets.
+    if (app && !rateLimiter) throw new Error(`[nuxt-backend] ai.chat('${name}'): no rate limiter.`)
     requireModelId(definition.model, `ai.chat('${name}')`)
     requireReportedCost(definition.cost, `ai.chat('${name}')`)
     if (definition.model === undefined && config.model === undefined) {

@@ -602,7 +602,8 @@ export function createQueueCore(components: JobQueueComponents, options: DefineJ
   const guest = options.guest
   if (guest !== undefined) {
     if (!(Number.isInteger(guest.perVisitor) && guest.perVisitor >= 1)) throw new TypeError('[nuxt-backend] defineJobQueue: `guest.perVisitor` is a whole number of 1 or more.')
-    if (!rateLimiter) throw new TypeError('[nuxt-backend] defineJobQueue({ guest }): guest jobs spend the app-wide `aiGlobal` limit, and this AI has no rate limiter to count it.')
+    // Guest jobs are the app's cost, capped by `aiGlobal`. `defineBackend` always gives the limiter: an assertion, not a case an app meets.
+    if (!rateLimiter) throw new TypeError('[nuxt-backend] defineJobQueue({ guest }): no rate limiter.')
   }
   const models = Object.entries(options.models ?? {}).map(([model, limit]) => {
     requireModelId(model, 'defineJobQueue({ models })')

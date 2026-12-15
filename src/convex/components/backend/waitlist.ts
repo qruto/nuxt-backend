@@ -525,13 +525,13 @@ async function withdrawTickets(ctx: MutationCtx, email: string): Promise<void> {
   }
 }
 
-/** Take an address off the list: the person left. Their contact is removed from the segment, and what they gave a friend is taken back. */
+/** Take an address off the list: the person left. Their contact is removed from the segment, and what they gave a friend is taken back. Answers whether there was an entry to take. */
 export const leave = mutation({
   args: { id: v.string() },
-  returns: v.null(),
+  returns: v.boolean(),
   handler: async (ctx, { id }) => {
     const entry = await entryById(ctx, id)
-    if (!entry) return null
+    if (!entry) return false
     const { email } = entry
     const news = wantsNews(entry)
     await withdrawTickets(ctx, email)
@@ -540,7 +540,7 @@ export const leave = mutation({
       await pool.enqueueAction(ctx, internal.waitlist.removeContact, { email })
       await recordForAddress(ctx, email, [{ kind: LAUNCH_NEWS_KIND, version: LAUNCH_NEWS_VERSION, granted: false, source: 'waitlist' }])
     }
-    return null
+    return true
   },
 })
 

@@ -80,6 +80,18 @@ describe('the packaged functions, through the star', () => {
     expect(await t.mutation(api.backend.checkInvite, { code: 'ABCD-EFGH-JKLM' })).toEqual({ status: 'unknown' })
   })
 
+  // With the ceiling alone, one signed-out script would spend it and refuse everyone else's code.
+  test('a signed-out caller\'s invite checks are limited by client address, so one client never spends everyone\'s', async () => {
+    const check = (client: Pick<typeof t, 'mutation'>) => client.mutation(api.backend.checkInvite, { code: 'ABCD-EFGH-JKLM' })
+    const script = t.withRequestMetadata({ ip: '203.0.113.7' })
+    for (let call = 0; call < 10; call++) expect(await check(script)).toEqual({ status: 'unknown' })
+    expect(await refusal(check(script))).toMatchObject({ code: 'rate_limited' })
+    // Another client, an account behind the same address, and a call whose address the platform does not give go through.
+    expect(await check(t.withRequestMetadata({ ip: '203.0.113.8' }))).toEqual({ status: 'unknown' })
+    expect(await check((await asUser(t)).withRequestMetadata({ ip: '203.0.113.7' }))).toEqual({ status: 'unknown' })
+    expect(await check(t)).toEqual({ status: 'unknown' })
+  })
+
   test('an action runs', async () => {
     const ada = await asUser(t)
     const started = await ada.action(api.backend.exportAccountData, {})
