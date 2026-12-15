@@ -1,34 +1,35 @@
 // Registered only once the error-reporting SDK (@sentry/nuxt) is installed
 // and a DSN is set (src/nuxt/monitoring.ts): an app without it never loads
-// this file, so nothing else imports the SDK. Replay and the feedback widget
-// are imported on demand, from ./replay.ts and ./feedback.ts: named here,
-// they would sit in every page's initial JavaScript, on in an app or not.
-// The SDK's own `getReplay` lives in the same module as the recorder, so the
+// this file. It reaches the SDK through ./handoff.ts, once the SDK may be
+// used, which a start at idle waits for. Replay and the feedback widget are
+// imported on demand, from ./replay.ts and ./feedback.ts: named here, they
+// would sit in every page's initial JavaScript, on in an app or not. The
+// SDK's own `getReplay` lives in the same module as the recorder, so the
 // running replay is read from the client instead.
-import { addIntegration, getClient } from '@sentry/nuxt'
 import { watch } from 'vue'
 import { defineNuxtPlugin, useNuxtApp } from '#imports'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { allowedBy, useStorageChoice } from '../../auth/utils/storage-choice'
 import { REPLAY } from './preset'
+import { withSdk } from './handoff'
 
 /** Session replay's integration, as `replayIntegration` returns it. */
 type Replay = ReturnType<typeof import('./replay')['replayIntegration']>
 
-/** The replay integration once added, as the SDK's `getReplay` reads it. */
-const getReplay = (): Replay | undefined => getClient()?.getIntegrationByName<Replay>('Replay')
-
 /** What {@link applyReplay} drives: the SDK's replay, and how to load its integration. */
 export interface ReplayControls {
-  getReplay: typeof getReplay
-  addIntegration: typeof addIntegration
+  getReplay: () => Replay | undefined
+  addIntegration: typeof import('@sentry/nuxt')['addIntegration']
   loadReplay: () => Promise<typeof import('./replay')['replayIntegration']>
 }
 
-const replayControls: ReplayControls = {
-  getReplay,
-  addIntegration,
-  loadReplay: () => import('./replay').then(module => module.replayIntegration),
+/** The controls over the SDK: the replay integration once added, as the SDK's `getReplay` reads it. */
+export function replayControls({ addIntegration, getClient }: typeof import('@sentry/nuxt')): ReplayControls {
+  return {
+    getReplay: () => getClient()?.getIntegrationByName<Replay>('Replay'),
+    addIntegration,
+    loadReplay: () => import('./replay').then(module => module.replayIntegration),
+  }
 }
 
 /** The visitor's latest answer, which a replay still loading reads once it arrives. */
@@ -39,7 +40,7 @@ let replayAllowed = false
  * added (and buffering) once they allowed it, stopped without sending what
  * it held when they withdraw, buffering again when they allow it again.
  */
-export async function applyReplay(allowed: boolean, sdk: ReplayControls = replayControls): Promise<void> {
+export async function applyReplay(allowed: boolean, sdk: ReplayControls): Promise<void> {
   replayAllowed = allowed
   const replay = sdk.getReplay()
   if (!allowed) {
@@ -75,11 +76,12 @@ export default defineNuxtPlugin({
     const config = useBackendConfig()
     if (config.consent?.purposes?.includes('replay')) {
       const choice = useStorageChoice()
-      watch(choice, value => void applyReplay(allowedBy(value)?.includes('replay') ?? false), { immediate: true })
+      // Each answer once the SDK may be used (it may start at idle), in the order given.
+      watch(choice, value => withSdk(sdk => void applyReplay(allowedBy(value)?.includes('replay') ?? false, replayControls(sdk))), { immediate: true })
     }
     if (config.monitoring?.feedback) {
       const nuxtApp = useNuxtApp()
-      void import('./feedback').then(({ addFeedbackWidget }) => nuxtApp.runWithContext(addFeedbackWidget))
+      withSdk(() => void import('./feedback').then(({ addFeedbackWidget }) => nuxtApp.runWithContext(addFeedbackWidget)))
     }
   },
 })

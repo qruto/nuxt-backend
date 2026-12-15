@@ -3,11 +3,10 @@
  * site ever published went.
  *
  * - `content.config.ts` builds the `docs` collection from DOCS_SOURCES.
- * - `nuxt.config.ts` turns DOCS_REDIRECTS into route rules for the HTML
- *   route, adds the aliases and short links, and
- *   server/middleware/docs-twin-redirects.ts redirects both Markdown twins
- *   (`<from>.md`, `/raw<from>.md`); shared/agent-surfaces.ts builds the llms.txt
- *   sections from DOCS_TABS.
+ * - server/middleware/docs-redirects.ts answers DOCS_REDIRECTS, the aliases
+ *   and the short links, for the HTML route and both Markdown twins
+ *   (`<from>.md`, `/raw<from>.md`), on the server alone;
+ *   shared/agent-surfaces.ts builds the llms.txt sections from DOCS_TABS.
  * - `plugins/docs-fragments.client.ts` sends the old anchors in
  *   DOCS_FRAGMENT_MOVES (shared/docs-fragment-moves.ts, a module of its own
  *   so the browser loads it only for a URL with a fragment) to the page
@@ -1012,8 +1011,6 @@ export const DOCS_SHORT_LINKS: Array<{ from: string, to: string, pending?: strin
   { from: '/e/**', to: ERRORS_PAGE },
 ]
 
-type RedirectRule = { redirect: { to: string, statusCode: 301 | 302 } }
-
 /** A route's Markdown twins: what an agent fetches instead of the HTML. */
 const twins = (route: string): [string, string] => [`${route}.md`, `/raw${route}.md`]
 
@@ -1039,21 +1036,38 @@ function docsRedirects(): { pages: Record<string, DocsRedirectTarget>, twins: Re
 }
 
 /**
- * Nitro route rules for every redirect, alias and short link of an HTML
- * route, each pointing straight at its target. Nuxt hands every route rule
- * to the browser as well, which needs only these: it never navigates to a
- * Markdown twin.
+ * Every redirect, alias and short link of an HTML route, each straight to
+ * its target, answered on the server alone (server/middleware/docs-redirects.ts).
+ * As route rules, Nuxt would compile the table into every page's
+ * JavaScript, and the browser has no use for it: the docs link only to
+ * live routes, so only a request from outside names an old one.
  */
-export function docsRedirectRules(): Record<string, RedirectRule> {
-  return Object.fromEntries(Object.entries(docsRedirects().pages).map(([from, redirect]) => [from, { redirect }]))
+export function docsPageRedirects(): Record<string, DocsRedirectTarget> {
+  return docsRedirects().pages
 }
 
 /**
  * Both Markdown twins' redirects (`<from>.md`, `/raw<from>.md`), each
  * straight to the target's twin: what an agent fetches, answered on the
- * server alone (server/middleware/docs-twin-redirects.ts), so the table
- * stays out of every page's JavaScript.
+ * server alone (server/middleware/docs-redirects.ts), as the HTML routes'
+ * are.
  */
 export function docsTwinRedirects(): Record<string, DocsRedirectTarget> {
   return docsRedirects().twins
+}
+
+let table: Record<string, DocsRedirectTarget> | undefined
+
+/**
+ * Where a request for an old route or twin goes (`url`: its path and
+ * query): its target, with the request's query, as a route rule's redirect
+ * keeps it, before the target's fragment. `undefined` for a live route.
+ */
+export function docsRedirect(url: string): DocsRedirectTarget | undefined {
+  table ??= { ...docsPageRedirects(), ...docsTwinRedirects() }
+  const [path, query] = url.split('?', 2) as [string, string?]
+  const redirect = table[path]
+  if (!redirect || !query) return redirect
+  const [to, fragment] = redirect.to.split('#', 2) as [string, string?]
+  return { ...redirect, to: `${to}?${query}${fragment ? `#${fragment}` : ''}` }
 }

@@ -36,14 +36,6 @@ updates:
     # when each of these unblocks, one watch per entry; drop the entry in the
     # pull request that adopts it.
     #
-    # @nuxt/fonts 1 (the docs site, #94) serves its faces as Vite build
-    # assets under /_nuxt/fonts/. The nuxt-og-image Docus pins (~6.10) fetches
-    # them while it prerenders the social cards and gets 404s, so every card
-    # falls back to Inter; 1.x also writes metric fallback faces of its own
-    # into the stacks app.css names its hand-made fallbacks in. Docus and Nuxt
-    # UI still take @nuxt/fonts 0.14 themselves. Drop the entry when Docus
-    # moves to nuxt-og-image 7.
-    #
     # @vercel/firewall (the docs site's edge rate limits) stays on 1.2.2, the
     # last release with npm provenance: 1.2.3 to 1.2.6 carry none, and pnpm's
     # trustPolicy refuses them at install, which would fail the whole weekly
@@ -76,8 +68,6 @@ updates:
       - dependency-name: '@nuxt/devtools-kit'
         update-types: ['version-update:semver-major']
       - dependency-name: '@nuxt/devtools-ui-kit'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@nuxt/fonts'
         update-types: ['version-update:semver-major']
       - dependency-name: '@vercel/firewall'
     # Groups apply only to the kind of update named in `applies-to`, which

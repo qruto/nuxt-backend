@@ -146,7 +146,7 @@ describe('the relief and the dial', () => {
 })
 
 describe('every part', () => {
-  const shown = new Set(['website/pages/__parts.vue', ...['Led', 'Strip', 'Key', 'Lcd', 'Console', 'EngravedTitle', 'Dial'].map(name => `website/components/${name}.vue`)]
+  const shown = new Set(['website/dev/pages/__parts.vue', ...['Led', 'Strip', 'Key', 'Lcd', 'Console', 'EngravedTitle', 'Dial'].map(name => `website/components/${name}.vue`)]
     .flatMap(file => [...classTokens(read(file))]))
   const design = read('website/design.md')
 

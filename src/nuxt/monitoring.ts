@@ -20,6 +20,9 @@ const SDK_MODULE = `${MONITORING_SDK}/module`
 /** The directory of the SDK's config files and capture plugins: its config names are the SDK's own. */
 const SDK_DIR = './runtime/monitoring/sdk'
 
+/** The SDK's config directory when the browser starts it at idle: the server's config alone ({@link MonitoringWiring.idle}). */
+const IDLE_SDK_DIR = `${SDK_DIR}/idle`
+
 /** Whether the module wires the SDK, and why. */
 export interface MonitoringWiring {
   /** The DSN the app reports to; `undefined` without one. */
@@ -34,6 +37,14 @@ export interface MonitoringWiring {
   env: Readonly<Record<string, string | undefined>>
   /** The installed SDK's version, for the build's warning. */
   version?: string
+  /**
+   * Whether the browser starts the SDK once the page is ready and idle, not
+   * with the app: it is wired, the build drops the SDK's tracing
+   * ({@link startsAtIdle}), and the app has no client config of its own.
+   * The SDK's module then gets a config directory with the server's config
+   * alone, and the package's own plugin starts it.
+   */
+  idle: boolean
 }
 
 /** The env a build reads: `.env`, `.env.local`, then the process env over them. */
@@ -49,7 +60,7 @@ export function resolveMonitoring(rootDir: string, env: Readonly<Record<string, 
   const dsn = appMonitoringDsn(env)
   const version = installed(rootDir)
   const sdk = version !== null
-  return { ...dsn ? { dsn } : {}, sdk, tunnel: sdkServesTunnel(version), wired: Boolean(dsn) && sdk, env, ...version ? { version } : {} }
+  return { ...dsn ? { dsn } : {}, sdk, tunnel: sdkServesTunnel(version), wired: Boolean(dsn) && sdk, env, ...version ? { version } : {}, idle: false }
 }
 
 /**
@@ -62,7 +73,11 @@ const wirings = new WeakMap<Nuxt, MonitoringWiring>()
 /** The wiring of this Nuxt instance: decided once, on first ask. */
 export function monitoringWiring(nuxt: Nuxt): MonitoringWiring {
   let wiring = wirings.get(nuxt)
-  if (!wiring) wirings.set(nuxt, wiring = resolveMonitoring(nuxt.options.rootDir))
+  if (!wiring) {
+    wiring = resolveMonitoring(nuxt.options.rootDir)
+    wiring.idle = wiring.wired && startsAtIdle(nuxt) && !ownSdkConfig(nuxt, 'client')
+    wirings.set(nuxt, wiring)
+  }
   return wiring
 }
 
@@ -75,7 +90,7 @@ export function monitoringWiring(nuxt: Nuxt): MonitoringWiring {
  */
 export function monitoringDependency(wiring: MonitoringWiring, resolver: Resolver): Record<string, { defaults: { configDir: string } }> {
   if (!wiring.wired) return {}
-  return { [SDK_MODULE]: { defaults: { configDir: resolver.resolve(SDK_DIR) } } }
+  return { [SDK_MODULE]: { defaults: { configDir: resolver.resolve(wiring.idle ? IDLE_SDK_DIR : SDK_DIR) } } }
 }
 
 /** The public runtime config the client reads its DSN from. */
@@ -86,6 +101,18 @@ export interface MonitoringPublicConfig {
   environment: string
   /** Whether the package's client reports through the managed tunnel: the SDK has it, and the package's server config is the one that answers it. */
   tunnel: boolean
+}
+
+/**
+ * Whether the browser may start the SDK at idle: when the build drops the
+ * SDK's tracing (`sentry.bundleSizeOptimizations.excludeTracing`),
+ * nothing needs it before the page is ready, and every page's initial
+ * JavaScript is spared it. With tracing, it starts with the app, as a page
+ * load's span needs it from the first moment.
+ */
+export function startsAtIdle(nuxt: Pick<Nuxt, 'options'>): boolean {
+  const sentry = (nuxt.options as { sentry?: { bundleSizeOptimizations?: { excludeTracing?: unknown } } }).sentry
+  return sentry?.bundleSizeOptimizations?.excludeTracing === true
 }
 
 /** The SDK's config files of one kind in the app, as the SDK's module finds them: at the root of any layer, the app's own first. */
@@ -135,7 +162,7 @@ export function reportPath(wiring: Pick<MonitoringWiring, 'tunnel'>, own: { clie
  */
 export function registerMonitoring(resolver: Resolver, nuxt: Nuxt, wiring: MonitoringWiring = monitoringWiring(nuxt)): void {
   const { env } = wiring
-  const packageDir = resolver.resolve(SDK_DIR)
+  const packageDir = resolver.resolve(wiring.idle ? IDLE_SDK_DIR : SDK_DIR)
   const own = wiring.wired ? { client: ownSdkConfig(nuxt, 'client', packageDir), server: ownSdkConfig(nuxt, 'server', packageDir) } : { client: false, server: false }
   const isStatic = staticBuild(nuxt)
   const path = reportPath(wiring, own, isStatic)
@@ -157,6 +184,10 @@ export function registerMonitoring(resolver: Resolver, nuxt: Nuxt, wiring: Monit
   addServerHandler({ route: HEALTH_ROUTE, method: 'get', handler: { nuxt: resolver.resolve('./runtime/server/monitoring/health') } })
 
   if (wiring.wired) {
+    // Hands the SDK to the package's plugins: as the app starts, or once the
+    // page is ready, when it starts the SDK there in place of the SDK
+    // module's client plugins.
+    addPlugin({ src: resolver.resolve(`${SDK_DIR}/${wiring.idle ? 'idle' : 'eager'}.client`), mode: 'client' })
     addPlugin({ src: resolver.resolve(`${SDK_DIR}/capture.client`), mode: 'client' })
     // Replay after consent and the feedback widget, each when the app config asks for it.
     addPlugin({ src: resolver.resolve(`${SDK_DIR}/observe.client`), mode: 'client' })

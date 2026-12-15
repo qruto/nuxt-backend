@@ -14,7 +14,7 @@ export const PANELS_BASE = base
 export const isPlaygroundPath = (path: string): boolean => path === PANELS_BASE || path.startsWith(`${PANELS_BASE}/`)
 
 /** The page files of the site's own (relative to pages/), which stay where their file puts them. */
-const SITE_PAGE = /^(?:\[\[lang\]\]\/|login\.vue$|__parts\.vue$|playground\/)/
+const SITE_PAGE = /^(?:\[\[lang\]\]\/|login\.vue$|playground\/)/
 
 /** The part of a page's file under pages/, or `null` for a page from elsewhere (a layer's, the module's). */
 function pageFile(file: string | undefined, pagesDir: string): string | null {

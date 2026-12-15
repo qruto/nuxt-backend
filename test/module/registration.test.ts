@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { posix, sep } from 'node:path'
+import { basename, posix, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadNuxt, nuxtCtx, runWithNuxtContext } from '@nuxt/kit'
 import type { Nuxt, NuxtHooks, NuxtPage } from '@nuxt/schema'
@@ -954,6 +954,20 @@ describe('with a DSN set and the SDK installed', () => {
     // The SDK's module found the package's client config and loads it in a plugin of its own.
     const sdkPlugins = nuxt.options.plugins.map(plugin => typeof plugin === 'string' ? plugin : plugin.src).filter(src => src.includes('sentry'))
     expect(sdkPlugins.some(src => src.includes('sentry-client-config'))).toBe(true)
+    // It starts with the app, which hands it to the package's plugins.
+    expect(ourPlugins(nuxt).filter(src => /[\\/]monitoring[\\/]sdk[\\/](?:eager|idle)\.client(?:\.ts)?$/.test(src)).map(src => basename(src, '.ts'))).toEqual(['eager.client'])
+  })
+
+  describe('in a build that drops the SDK\'s tracing', () => {
+    const getIdle = useBoot({ sentry: { bundleSizeOptimizations: { excludeTracing: true } } })
+
+    it('starts the SDK at idle from the package\'s plugin, with no client plugin of the SDK\'s module', () => {
+      const nuxt = getIdle()
+      expect(ourPlugins(nuxt).filter(src => /[\\/]monitoring[\\/]sdk[\\/](?:eager|idle)\.client(?:\.ts)?$/.test(src)).map(src => basename(src, '.ts'))).toEqual(['idle.client'])
+      const sdkPlugins = nuxt.options.plugins.map(plugin => typeof plugin === 'string' ? plugin : plugin.src).filter(src => src.includes('sentry'))
+      expect(sdkPlugins.filter(src => /sentry-client/.test(src))).toEqual([])
+      expect(ourPlugins(nuxt).filter(src => /[\\/]monitoring[\\/]sdk[\\/]capture\.client(?:\.ts)?$/.test(src))).toHaveLength(1)
+    })
   })
 })
 

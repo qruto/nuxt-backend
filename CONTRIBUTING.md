@@ -122,7 +122,7 @@ pnpm try:starter        # the packed package in a fresh templates/starter, at ht
   A feature that needs someone new adds a persona and the seed step for its
   fields, and a row to the guide; `test/unit/try-personas.test.ts` and
   `test/docs/try-guide.test.ts` fail until both are there.
-- **Review notes** are dev-only: `website/modules/try-kit` adds the overlay
+- **Review notes** are dev-only: `website/dev/modules/try-kit` adds the overlay
   (press N) and its endpoint to `nuxt dev` alone, writing
   `.review/notes.jsonl`, which git ignores.
 - `PORTLESS=0 pnpm try` serves on `http://localhost:3000` with no proxy, and

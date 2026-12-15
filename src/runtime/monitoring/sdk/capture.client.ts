@@ -1,9 +1,10 @@
 // Registered only once the error-reporting SDK (@sentry/nuxt) is installed
 // and a DSN is set (src/nuxt/monitoring.ts): an app without it never loads
-// this file, so nothing else imports the SDK.
-import * as Sentry from '@sentry/nuxt'
+// this file. It reaches the SDK through ./handoff.ts, once the SDK may be
+// used, which a start at idle waits for.
 import { defineNuxtPlugin } from '#imports'
 import type { BackendErrorContext } from '../../core/utils/error-hook'
+import { withSdk } from './handoff'
 
 /**
  * How a failure is read (../report.ts), loaded with the first one: it reads
@@ -25,10 +26,10 @@ const report = () => reading ??= import('../report')
 export default defineNuxtPlugin({
   name: 'nuxt-backend:monitoring',
   setup(nuxtApp) {
-    Sentry.addEventProcessor(async (event, hint) => (await report()).tagBackendEvent(event, hint.originalException, 'browser'))
+    withSdk(sdk => sdk.addEventProcessor(async (event, hint) => (await report()).tagBackendEvent(event, hint.originalException, 'browser')))
     nuxtApp.hook('backend:error', async ({ cause }: BackendErrorContext) => {
       const { isReportable, monitoringTags } = await report()
-      if (isReportable(cause)) Sentry.captureException(cause, { tags: monitoringTags(cause, { source: 'browser' }) })
+      if (isReportable(cause)) withSdk(sdk => sdk.captureException(cause, { tags: monitoringTags(cause, { source: 'browser' }) }))
     })
   },
 })

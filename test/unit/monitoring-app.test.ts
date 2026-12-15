@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { join, matchesGlob, relative } from 'node:path'
 import { createApp, eventHandler, toWebHandler } from 'h3'
 import { makeFunctionReference } from 'convex/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -57,9 +57,9 @@ describe('wiring the SDK', () => {
 
   it('wires it only once it is installed and a DSN is set', () => {
     const dsn = { NEXT_PUBLIC_SENTRY_DSN: 'https://b@o.test/2' }
-    expect(resolveMonitoring('/app', dsn, () => '11.11.0')).toEqual({ dsn: 'https://b@o.test/2', sdk: true, tunnel: true, wired: true, env: dsn, version: '11.11.0' })
-    expect(resolveMonitoring('/app', dsn, () => null)).toEqual({ dsn: 'https://b@o.test/2', sdk: false, tunnel: false, wired: false, env: dsn })
-    expect(resolveMonitoring('/app', {}, () => '11.11.0')).toEqual({ sdk: true, tunnel: true, wired: false, env: {}, version: '11.11.0' })
+    expect(resolveMonitoring('/app', dsn, () => '11.11.0')).toEqual({ dsn: 'https://b@o.test/2', sdk: true, tunnel: true, wired: true, env: dsn, version: '11.11.0', idle: false })
+    expect(resolveMonitoring('/app', dsn, () => null)).toEqual({ dsn: 'https://b@o.test/2', sdk: false, tunnel: false, wired: false, env: dsn, idle: false })
+    expect(resolveMonitoring('/app', {}, () => '11.11.0')).toEqual({ sdk: true, tunnel: true, wired: false, env: {}, version: '11.11.0', idle: false })
     expect(resolveMonitoring('/app', dsn, () => '11.9.2')).toMatchObject({ sdk: true, tunnel: false, wired: true })
   })
 
@@ -121,13 +121,24 @@ describe('wiring the SDK', () => {
   })
 
   it('adds the SDK\'s module, pointed at the package\'s own config files, only when wired', () => {
-    expect(monitoringDependency({ sdk: false, tunnel: false, wired: false, env: {} }, resolver)).toEqual({})
-    expect(monitoringDependency({ dsn: 'https://b@o.test/2', sdk: false, tunnel: false, wired: false, env: {} }, resolver)).toEqual({})
-    const dependency = monitoringDependency({ dsn: 'https://b@o.test/2', sdk: true, tunnel: true, wired: true, env: {} }, resolver)
+    expect(monitoringDependency({ sdk: false, tunnel: false, wired: false, env: {}, idle: false }, resolver)).toEqual({})
+    expect(monitoringDependency({ dsn: 'https://b@o.test/2', sdk: false, tunnel: false, wired: false, env: {}, idle: false }, resolver)).toEqual({})
+    const dependency = monitoringDependency({ dsn: 'https://b@o.test/2', sdk: true, tunnel: true, wired: true, env: {}, idle: false }, resolver)
     expect(Object.keys(dependency)).toEqual(['@sentry/nuxt/module'])
     const configDir = dependency['@sentry/nuxt/module']!.defaults.configDir
     // The names the SDK's module looks for, beside each other in one directory.
     expect(readdirSync(configDir).filter(file => file.startsWith('sentry.')).sort()).toEqual(['sentry.client.config.ts', 'sentry.server.config.ts'])
+    // Started at idle by the package's own plugin: the SDK's module finds the server's config alone, and adds no client plugin.
+    const idle = monitoringDependency({ dsn: 'https://b@o.test/2', sdk: true, tunnel: true, wired: true, env: {}, idle: true }, resolver)['@sentry/nuxt/module']!.defaults.configDir
+    expect(readdirSync(idle).filter(file => file.startsWith('sentry.'))).toEqual(['sentry.server.config.ts'])
+  })
+
+  it('keeps the SDK\'s config files in a build, which import them for their effect alone', () => {
+    // The package declares its files free of side effects, and a bundler drops
+    // an import no binding of which is used: the server's SDK never started.
+    const { sideEffects } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { sideEffects: string[] }
+    for (const file of ['sentry.client.config.js', 'sentry.server.config.js', 'idle/sentry.server.config.js'])
+      expect(sideEffects.some(pattern => matchesGlob(`dist/runtime/monitoring/sdk/${file}`, pattern)), file).toBe(true)
   })
 
   it('never imports the SDK outside the files only a wired app loads', () => {

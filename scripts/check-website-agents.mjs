@@ -18,7 +18,9 @@
 // - /sitemap.md lists the twin of every page under website/content, the
 //   homepage first, then a section per tab.
 // - Every route the docs moved still redirects both of its twins
-//   (`<from>.md` and `/raw<from>.md`) straight to the target's twin.
+//   (`<from>.md` and `/raw<from>.md`) straight to the target's twin, and
+//   itself, with every alias and short link, straight to its target, the
+//   query kept (server/middleware/docs-redirects.ts, no route rule).
 // - A missing twin answers 404 in Markdown, listing where to look next.
 // - The skills index lists every skill; the manifest and the rename map are
 //   the core skill's own files; the site's MCP server card describes the
@@ -54,7 +56,7 @@ import { AGENT_SKILLS, CORE_SKILL } from '../src/guidance/skills.ts'
 import { ASSISTANT_API_PATH, assistantEnabled } from '../website/shared/assistant.ts'
 import { INSTALL_COMMAND } from '../website/shared/console.ts'
 import { DOCS_MCP_NAME, DOCS_MCP_PAGE, DOCS_MCP_PATH, DOCS_MCP_RATE_LIMIT, DOCS_MCP_ROUTE, DOCS_MCP_TOOLS, docsMcpHost, docsMcpUrl, MCP_SERVER_CARD_PATH } from '../website/shared/docs-mcp.ts'
-import { BUILD_GROUPS, DOCS_REDIRECTS, DOCS_SOURCES, DOCS_TABS, REFERENCE_ROUTE } from '../website/shared/docs-routes.ts'
+import { BUILD_GROUPS, DOCS_REDIRECTS, DOCS_SOURCES, DOCS_TABS, docsPageRedirects, docsRedirect, REFERENCE_ROUTE } from '../website/shared/docs-routes.ts'
 import { DOCS_VERSION } from '../website/shared/docs-version.ts'
 import { markedDescription } from '../website/shared/planned.ts'
 import { docsFiles } from './lib/docs-pages.mjs'
@@ -188,6 +190,17 @@ export function twinRedirects() {
   })
 }
 
+/** The query each HTML redirect is asked with, which it must keep. */
+const REDIRECT_QUERY = 'ref=agents-check'
+
+/** The redirects every moved route, alias and short link must answer: each straight to its target, the query kept. */
+export function pageRedirects() {
+  return Object.keys(docsPageRedirects()).map((from) => {
+    const { to, statusCode } = docsRedirect(`${from}?${REDIRECT_QUERY}`)
+    return { from: `${from}?${REDIRECT_QUERY}`, to, status: statusCode }
+  })
+}
+
 /** Run `task` over `items`, eight at a time. */
 async function each(items, task) {
   let next = 0
@@ -313,9 +326,9 @@ async function checkSitemap({ get, local, fail, pages }) {
   if (sections.join() !== ['Home', ...DOCS_TABS.map(tab => tab.title)].join()) fail(`/sitemap.md has the sections ${sections.join(', ')}`)
 }
 
-/** Both twins of every moved route: one hop to the target's twin. */
+/** Every moved route, alias and short link, and both twins of every moved route: one hop to the target. */
 async function checkRedirects({ get, local, fail }) {
-  await each(twinRedirects(), async ({ from, to, status }) => {
+  await each([...pageRedirects(), ...twinRedirects()], async ({ from, to, status }) => {
     const response = await get(from)
     const location = response.headers.get('location') ?? ''
     const target = location.startsWith('/') ? location : local(location) ?? location
