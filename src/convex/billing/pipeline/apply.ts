@@ -1,4 +1,4 @@
-import type { Order, PendingChange, Refund, ProviderSubscription, SubscriptionStatus } from '../providers/records.js'
+import type { OrderStatus, ProviderOrder, PendingChange, Refund, ProviderSubscription, SubscriptionStatus } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 
 // What a verified delivery does to a billing row, as pure functions: the
@@ -98,10 +98,10 @@ interface Stored {
 export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
 
 /** An order's stored state: `billingOrderFields` with what was taken back of it, and whether its payment was announced. */
-export type OrderRow = Fields<Omit<Order, 'id' | 'entityId' | 'updatedAt'> & Stored & {
+export type OrderRow = Fields<Omit<ProviderOrder, 'id' | 'entityId' | 'updatedAt'> & Stored & {
   orderId: string
   entityId: string
-  status: 'paid' | 'partially_refunded' | 'refunded' | 'disputed'
+  status: OrderStatus
   refundedAmount: number
   /** Whether `order.paid` and the grant went out for it: `false` for one recorded as history. */
   announced: boolean
@@ -235,7 +235,7 @@ export interface IncomingSubscription {
 
 /** A paid order to apply. */
 export interface IncomingOrder {
-  order: Order
+  order: ProviderOrder
   entityId: string
   provider: BillingProviderName
   version: number
@@ -465,7 +465,7 @@ function orderRowOf(row: OrderRow | null, incoming: IncomingOrder): OrderRow {
 }
 
 /** The fields of an order a provider can correct after it was paid. */
-const ORDER_FACTS = ['amount', 'taxAmount', 'currency', 'productId', 'subscriptionId', 'periodStart', 'periodEnd'] as const
+const ORDER_FACTS = ['amount', 'taxAmount', 'currency', 'invoiceNumber', 'productId', 'subscriptionId', 'periodStart', 'periodEnd'] as const
 
 /** An order's facts moved by a state, with no payment to announce. `named`: an older state names what the row lacks, which it takes all the same. */
 function orderFacts(row: OrderRow | null, next: OrderRow, incoming: IncomingOrder, changed: boolean, named: boolean): Applied<OrderRow> {

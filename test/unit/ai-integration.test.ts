@@ -32,7 +32,7 @@ function makeBilling(overrides: Partial<Billing> = {}): Billing {
   const reservation: Reservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value: 1 }
   return {
     // The caller, checked as billing checks it: a member of org_1.
-    requireEntity: vi.fn(async () => ({ userId: 'org_1', email: 'a@b.co' })),
+    requireEntity: vi.fn(async () => ({ kind: 'workspace', id: 'org_1', email: 'a@b.co' })),
     reserveCredits: vi.fn(async () => reservation),
     settleSpend: vi.fn(async () => {}),
     releaseSpend: vi.fn(async () => {}),

@@ -201,10 +201,10 @@ describe('billing not launched', () => {
     expect(unlaunched.launch).toEqual({ launched: false, reason: 'no_catalog' })
     const getPricing = unlaunched.api.getPricing as unknown as { _handler: (ctx: unknown, args: object) => Promise<{ launched?: boolean }> }
     expect((await getPricing._handler(makeCtx(null), {})).launched).toBe(false)
-    const refused = await refusal(unlaunched.checkout(makeCtx() as never, { productIds: ['prod_pro'], origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/pricing' }))
+    const refused = await refusal(unlaunched.checkout(makeCtx() as never, { plan: 'pro', origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/pricing' }))
     expect(refused).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'not_launched' } })
     // A plan change to a paid plan is a sale too; nothing reaches the provider.
-    expect(await refusal(unlaunched.updateSubscription(makeCtx() as never, { productId: 'prod_pro' }))).toMatchObject({ code: 'unavailable', data: { reason: 'not_launched' } })
+    expect(await refusal(unlaunched.changePlan(makeCtx() as never, { plan: 'pro' }))).toMatchObject({ code: 'unavailable', data: { reason: 'not_launched' } })
     expect(providerFetch).not.toHaveBeenCalled()
   })
 

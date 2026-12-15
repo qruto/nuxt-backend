@@ -3,6 +3,7 @@ import { v } from 'convex/values'
 import { RUN_BILLING_EFFECTS_FUNCTION } from '../core/constants.js'
 import { logBackend } from '../core/log.js'
 import { parseSecretList } from '../core/webhook-guard.js'
+import type { BackendEventActor } from '../events/index.js'
 import type { BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingEntitlements } from './entitlements.js'
@@ -16,7 +17,7 @@ import type { BillingLifecycleOps } from './lifecycle.js'
 import { activityOf, type EffectHandler, type EffectHandlers, type PendingEffect, runEffects } from './pipeline/effects.js'
 import { resyncReads } from './pipeline/deliver.js'
 import { handleBillingDelivery, readAndApply } from './pipeline/route.js'
-import type { Order, Refund, ProviderSubscription } from './providers/records.js'
+import type { ProviderOrder, Refund, ProviderSubscription } from './providers/records.js'
 import { BillingHttpError } from './providers/types.js'
 import type { RewardOrders } from './referral-orders.js'
 import type { BillingSubscription } from './reads.js'
@@ -58,8 +59,8 @@ function subscriptionOfRecord(row: NonNullable<EffectRecords['subscription']>): 
 }
 
 /** A stored order in the provider interface's shape. */
-function orderOfRecord(row: NonNullable<EffectRecords['order']>): Order {
-  return { id: row.orderId, customerId: row.customerId, entityId: row.entityId, productId: row.productId, subscriptionId: row.subscriptionId, checkoutId: row.checkoutId, reason: row.reason, amount: row.amount, taxAmount: row.taxAmount, currency: row.currency, periodStart: row.periodStart, periodEnd: row.periodEnd, paidAt: row.paidAt, metadata: row.metadata, updatedAt: row.providerUpdatedAt }
+function orderOfRecord(row: NonNullable<EffectRecords['order']>): ProviderOrder {
+  return { id: row.orderId, customerId: row.customerId, entityId: row.entityId, productId: row.productId, subscriptionId: row.subscriptionId, checkoutId: row.checkoutId, reason: row.reason, amount: row.amount, taxAmount: row.taxAmount, currency: row.currency, invoiceNumber: row.invoiceNumber, periodStart: row.periodStart, periodEnd: row.periodEnd, paidAt: row.paidAt, metadata: row.metadata, updatedAt: row.providerUpdatedAt }
 }
 
 /** A stored refund or dispute in the provider interface's shape. */
@@ -92,7 +93,7 @@ export interface LedgerEventKit {
   customers: Pick<BillingCustomers, 'recordTrial'>
   freePlan: BillingFreePlan
   gifts: Pick<BillingGifts, 'ledgerOrderPaid' | 'ledgerOrderReversed' | 'ledgerRefundFailed' | 'passes' | 'registerSweep'>
-  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout'>
+  lifecycle: Pick<BillingLifecycleOps, 'confirmConsent' | 'confirmPurchase' | 'remindRenewal' | 'softOptIn' | 'abandonCheckout'>
   referralOrders: RewardOrders
   hook: BillingEventHook | undefined
 }
@@ -149,12 +150,12 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * The activity trail's entry of each type, from the effect and its records:
    * `null` for none (an order of nothing, a record that is gone).
    */
-  const ACTIVITY_ENTRIES: Record<string, (effect: PendingEffect, records: EffectRecords, productId: string) => { targetId: string, data: Record<string, unknown> } | null> = {
+  const ACTIVITY_ENTRIES: Record<string, (effect: PendingEffect, records: EffectRecords, productId: string) => { targetId: string, data: Record<string, unknown>, actor?: BackendEventActor } | null> = {
     'billing.order_paid': (_effect, { subscription, order }) => order && order.amount > 0
       ? { targetId: order.orderId, data: { amount: order.amount, currency: order.currency, ...intervalOf(subscription?.productId) } }
       : null,
     'billing.order_refunded': (_effect, { order, refund }) => order && refund
-      ? { targetId: order.orderId, data: { amount: order.refundedAmount, currency: order.currency } }
+      ? { targetId: order.orderId, data: { amount: order.refundedAmount, currency: order.currency }, ...(refund.requestedBy === undefined ? {} : { actor: { userId: refund.requestedBy } }) }
       : null,
     // A trial runs from its first period's start, which the provider dates: the row itself may be stored later.
     'billing.subscription_created': (effect, { subscription }, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId, ...intervalOf(productId), ...trialOf(subscription) } }),
@@ -185,7 +186,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     if (!entry) return
     const late = isLate(effect) ? { at: effect.createdAt, overtaken: await overtaken(ctx, effect, records.subscription) } : undefined
     // Each builder writes its type's own fields: the cast names one type for the call.
-    await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: null, targetId: entry.targetId, data: entry.data as { productId: string } }, late)
+    await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: entry.actor ?? null, targetId: entry.targetId, data: entry.data as { productId: string } }, late)
   }
 
   /** The plan as the records now hold it: the cache written again, a trial noted, a plan pass ended as kept by a paid plan, the yearly plan's monthly cycle started, the free plan back once a paid one ended. */
@@ -232,13 +233,15 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   }
 
   const confirmConsent = withOrder((ctx, order) => kit.lifecycle.confirmConsent(ctx, { subscriptionId: order.subscriptionId, checkoutId: order.checkoutId, at: order.paidAt }))
+  /** The digital-content consent confirmed to the buyer, late too: it is owed. */
+  const confirmPurchase = withOrder((ctx, order) => kit.lifecycle.confirmPurchase(ctx, order))
   /** The soft opt-in's topics joined. Late, none: the buyer may have left one since, and is not joined again. */
-  const joinTopics = withOrder((ctx, order) => kit.lifecycle.softOptIn(ctx, { checkoutId: order.checkoutId, billingReason: order.reason, totalAmount: order.amount, metadata: order.metadata }))
+  const joinTopics = withOrder((ctx, order) => kit.lifecycle.softOptIn(ctx, order))
   const softOptIn = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     if (!isLate(effect)) await joinTopics(ctx, effect)
   }
   /** A referral's hold started. */
-  const holdReferral = withOrder((ctx, order) => kit.referralOrders(ctx, 'order.paid', { id: order.orderId, totalAmount: order.amount, status: order.status, metadata: order.metadata }, async () => order.entityId))
+  const holdReferral = withOrder((ctx, order) => kit.referralOrders(ctx, 'order.paid', { id: order.orderId, amount: order.status === 'paid' ? order.amount : 0, metadata: order.metadata }, async () => order.entityId))
   /** A gift fulfilled. */
   const fulfilGift = withOrder(async (ctx, order) => {
     if (order.metadata.giftId === undefined) return
@@ -255,7 +258,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim. Late, nothing for an order that counts as paid again (the refund failed, the dispute was won). */
   const followReversal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     if (!effect.orderId || (isLate(effect) && (await recordsOf(ctx, effect)).order?.status === 'paid')) return
-    if (effect.kind === 'order.refunded') await kit.referralOrders(ctx, 'order.refunded', { id: effect.orderId, metadata: {} }, async () => effect.entityId)
+    if (effect.kind === 'order.refunded') await kit.referralOrders(ctx, 'order.refunded', { id: effect.orderId }, async () => effect.entityId)
     await kit.gifts.ledgerOrderReversed(ctx, effect.orderId)
   }
 
@@ -289,7 +292,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       'subscription.created': { ...subscription, reminder: bind(remindRenewal) },
       'subscription.renewed': { ...subscription, reminder: bind(remindRenewal) },
       ...Object.fromEntries(['activated', 'plan_changed', 'past_due', 'recovered', 'paused', 'resumed', 'canceled', 'uncanceled', 'change_scheduled', 'change_canceled', 'ended'].map(kind => [`subscription.${kind}`, subscription])),
-      'order.paid': { consent: bind(confirmConsent), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift) },
+      'order.paid': { consent: bind(confirmConsent), confirmation: bind(confirmPurchase), optIn: bind(softOptIn), referral: bind(holdReferral), gift: bind(fulfilGift) },
+      'order.named': { confirmation: bind(confirmPurchase) },
       'order.refunded': reversal,
       'order.disputed': reversal,
       'order.dispute_lost': reversal,
@@ -419,7 +423,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const client = adapter.client()
     const paid = read.orderId
     // Its order first: one not paid yet reads as none, and the delivery below is applied once.
-    let order: Order
+    let order: ProviderOrder
     try {
       order = await client.getOrder(paid)
     }
@@ -429,8 +433,8 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       return false
     }
     // The checkout's own charge: of the subscription it started (none, for a pack), for a period that starts once it opened.
-    const ours = (charge: Order) => charge.id === paid && charge.subscriptionId === read.subscriptionId && (charge.periodStart ?? charge.paidAt) >= checkout.createdAt - CLOCK_SKEW_MS
-    const named = (charge: Order): Order => !ours(charge) ? charge : { ...charge, productId: charge.productId ?? checkout.productId, checkoutId: charge.checkoutId ?? checkout.checkoutId, entityId: charge.entityId ?? checkout.entityId }
+    const ours = (charge: ProviderOrder) => charge.id === paid && charge.subscriptionId === read.subscriptionId && (charge.periodStart ?? charge.paidAt) >= checkout.createdAt - CLOCK_SKEW_MS
+    const named = (charge: ProviderOrder): ProviderOrder => !ours(charge) ? charge : { ...charge, productId: charge.productId ?? checkout.productId, checkoutId: charge.checkoutId ?? checkout.checkoutId, entityId: charge.entityId ?? checkout.entityId }
     const provider = { ...client, getOrder: async (orderId: string) => named(orderId === paid ? order : await client.getOrder(orderId)) }
     const runEffectsHandle = await runnerHandle()
     const receivedAt = Date.now()

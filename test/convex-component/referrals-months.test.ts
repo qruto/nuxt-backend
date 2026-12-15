@@ -6,7 +6,7 @@ import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import type { ReferralsView } from '#hub/referrals'
+import type { Referrals } from '#hub/referrals'
 import { addMonths } from '../../src/convex/billing/passes'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
@@ -119,7 +119,7 @@ afterEach(async () => {
 type Caller = Awaited<ReturnType<typeof asUser>>
 
 const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:ensureReferralCode'), {}) as { code: string }).code
-const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<ReferralsView | null>
+const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<Referrals | null>
 const sweep = () => t.action(internalFn('backend:runReferralSweep'), { op: 'sweep' })
 const checkoutAt = (url: string) => Object.values(fake.state.checkouts).find(entry => url.endsWith(entry.id))!
 

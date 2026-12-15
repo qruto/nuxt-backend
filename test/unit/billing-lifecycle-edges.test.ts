@@ -296,7 +296,7 @@ describe('the lifecycle\'s pipeline steps', () => {
   it('joins nobody to the soft opt-in\'s topics whose account has no email to write to', async () => {
     const softOptIn = vi.fn(async () => {})
     make({}, { email: { ...email, preferences: { topics: { news: { name: 'News', description: 'News.', subscribedByDefault: false, softOptIn: true } }, softOptIn } } as never })
-    const order = { checkoutId: 'co_1', billingReason: 'purchase', totalAmount: 2900, metadata: { openedBy: 'u1', emailOptOut: 'false' } }
+    const order = { checkoutId: 'co_1', reason: 'purchase' as const, amount: 2900, metadata: { openedBy: 'u1', emailOptOut: 'false' } }
     await made.lifecycle!.softOptIn(makeCtx({ 'lifecycle.markOnce': true, 'findOne': { role: 'user', banned: false } }) as never, order)
     expect(softOptIn).not.toHaveBeenCalled()
   })

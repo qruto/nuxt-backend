@@ -12,7 +12,7 @@ import { vBillingProvider, vRenewalConsent, vSaveOfferTerms } from './schema.js'
 export const SAVE_OFFER_OPEN_MS = 60 * 60 * 1000
 
 /** A confirmed consent proof, as an administrator reads it. */
-const vConsentProof = vRenewalConsent.omit('checkoutId', 'entityId', 'createdAt', 'consentedAt').extend({ consentedAt: v.number() })
+const vConsentProof = vRenewalConsent.omit('checkoutId', 'entityId', 'createdAt', 'consentedAt', 'keepUntil').extend({ consentedAt: v.number() })
 
 const vOfferRow = v.object({
   id: v.string(),
@@ -100,7 +100,7 @@ export const releaseOffer = mutation({
 
 /** The renewal consent a checkout showed, kept as it is made and confirmed when its subscription arrives. */
 export const recordConsent = mutation({
-  args: vRenewalConsent.omit('createdAt', 'subscriptionId', 'consentedAt'),
+  args: vRenewalConsent.omit('createdAt', 'subscriptionId', 'consentedAt', 'keepUntil'),
   returns: v.null(),
   handler: async (ctx, args) => {
     const existing = await ctx.db.query('billingRenewalConsents').withIndex('checkoutId', q => q.eq('checkoutId', args.checkoutId)).first()

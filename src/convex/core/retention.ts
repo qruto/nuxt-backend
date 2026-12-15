@@ -39,7 +39,7 @@ export type RetentionArgs = {
   now?: number
 }
 
-/** The options of {@link defineRetention}. */
+/** The options of `backend.retention.define`. */
 export interface RetentionOptions<
   DM extends GenericDataModel,
   T extends TableNamesInDataModel<DM>,
@@ -66,14 +66,14 @@ export interface RetentionOptions<
   onDelete?: (ctx: GenericMutationCtx<DM>, row: DocumentByName<DM, T>) => void | Promise<void>
   /**
    * When the rule runs: `every` an interval, or on a `cron` expression
-   * (five fields, UTC). `scheduleRetention(crons, rules)` in
-   * `backend/crons.ts` starts every rule that has one. Without it, start the
+   * (five fields, UTC). `backend.retention.schedule(crons, rules)`
+   * in `backend/crons.ts` starts every rule that has one. Without it, start the
    * rule from a cron of your own.
    */
   schedule?: CronSchedule
 }
 
-/** Each scheduled rule's own function path and schedule, by the mutation `defineRetention` returned. */
+/** Each scheduled rule's own function path and schedule, by the mutation `backend.retention.define` returned. */
 const schedules = new WeakMap<object, { fn: string, schedule: CronSchedule }>()
 
 /** The query builder and index range, with the index and its fields named at run time: the types above check them against the schema. */
@@ -104,7 +104,7 @@ function checkSchedule(rule: string, schedule: unknown): void {
 
 /** What a rule's options must satisfy, checked when the module loads so a deploy refuses a broken rule. */
 function checkRule(options: { fn: string, table: string, index: string, match?: Record<string, unknown>, ttl: number, batch?: number, schedule?: unknown }): { matched: Array<[string, unknown]>, timeField: string, batch: number } {
-  const rule = `defineRetention (${options.fn})`
+  const rule = `backend.retention.define (${options.fn})`
   if (options.schedule !== undefined) checkSchedule(rule, options.schedule)
   if (!/^[\w./-]+:\w+$/.test(options.fn)) {
     throw new TypeError(`[nuxt-backend] ${rule}: "fn" is the rule's own function path as \`npx convex run\` takes it, such as 'retention:pruneDrafts'.`)
@@ -142,9 +142,9 @@ function checkRule(options: { fn: string, table: string, index: string, match?: 
  * rolls back, ends the pass and logs `retention.batch_failed` with the table
  * and the row; the next pass retries from the same oldest rows.
  *
- * Pass the builder your other writes use: when an aggregate counts the table,
- * that is the trigger-wrapped `internalMutation`, so a pruned row leaves the
- * count too.
+ * It writes through `builders.internalMutation` of `defineBackend` where the
+ * app sets one: when an aggregate counts the table, that is the
+ * trigger-wrapped builder, so a pruned row leaves the count too.
  *
  * The mutation takes an optional `{ now }` (epoch milliseconds) and returns
  * `{ deleted, more }`.
@@ -159,10 +159,10 @@ function checkRule(options: { fn: string, table: string, index: string, match?: 
  * @example
  * ```ts
  * // backend/retention.ts
- * import { DAY, defineRetention } from 'nuxt-backend/server'
- * import { internalMutation } from './_generated/server'
+ * import { DAY } from 'nuxt-backend/server'
+ * import { backend } from './backend'
  *
- * export const pruneDrafts = defineRetention(internalMutation, {
+ * export const pruneDrafts = backend.retention.define({
  *   fn: 'retention:pruneDrafts',
  *   table: 'strips',
  *   index: 'by_status_and_updatedAt',
@@ -237,11 +237,11 @@ export function defineRetention<
  * ```ts
  * // backend/crons.ts
  * import { cronJobs } from 'convex/server'
- * import { scheduleRetention } from 'nuxt-backend/server'
+ * import { backend } from './backend'
  * import * as retention from './retention'
  *
  * const crons = cronJobs()
- * scheduleRetention(crons, retention)
+ * backend.retention.schedule(crons, retention)
  *
  * export default crons
  * ```
@@ -257,4 +257,17 @@ export function scheduleRetention(crons: Crons, rules: Record<string, unknown>):
     scheduled.push(found.fn)
   }
   return scheduled
+}
+
+/** The rules that delete an app's old rows, `backend.retention`. */
+export interface BackendRetention<DM extends GenericDataModel> {
+  /** {@inheritDoc defineRetention} */
+  define: <T extends TableNamesInDataModel<DM>, I extends IndexNames<NamedTableInfo<DM, T>>>(options: RetentionOptions<DM, T, I>) => RegisteredMutation<'internal', RetentionArgs, Promise<RetentionResult>>
+  /** {@inheritDoc scheduleRetention} */
+  schedule: (crons: Crons, rules: Record<string, unknown>) => string[]
+}
+
+/** `backend.retention`, over the app's internal mutation builder. */
+export function createRetention<DM extends GenericDataModel>(internalMutation: MutationBuilder<DM, 'internal'>): BackendRetention<DM> {
+  return { define: options => defineRetention(internalMutation, options), schedule: scheduleRetention }
 }

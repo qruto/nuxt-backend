@@ -7,7 +7,7 @@ import type { RecordCost } from './costs.js'
 import { upstreamErrorOf } from './job-errors.js'
 import { DEFAULT_MODERATION_MODEL } from './model-id.js'
 import { convexGatewayModel, FALLBACK_NAME, loadSdk, meteredModel, modelIdOf, type ModelCall, modelRefusal, type ModelRoute, type ModelRouting, noticeConvexGateway, requireModelId, routeModel } from './models.js'
-import { type KnownAbuseProvider, type ModerationImage, type ModerationProvider, providerRefused } from './moderation-providers.js'
+import { type ContentSafety, type KnownAbuse, type KnownAbuseProvider, type ModerationImage, type ModerationProvider, moderationProvidersOf, providerRefused, type SecondOpinion } from './moderation-providers.js'
 import { type CategoryScore, classifierReading, combineReadings, flaggedCategories, inGrayBand, llamaGuardCategory, llamaGuardCode, MODERATION_CATEGORIES, type ModerationCategory, type ProviderReading, requireThresholds, thresholdsFor } from './moderation-taxonomy.js'
 
 // Content safety's check (`ai.moderate`, `ai.requireSafe`, `moderate` on a
@@ -150,25 +150,29 @@ export interface ModerationOptions {
   /** The text classifier: `model`'s name beside the providers. Name one or the other. */
   text?: AiModel
   /**
-   * Providers that check images in place of the text classifier, each with
-   * the app's own account: `azureContentSafety({ region })`. Any one that
-   * flags blocks. A check with images and no provider here goes to the
-   * classifier, which must read images.
+   * What checks images in place of the text classifier, with the app's own
+   * account: `{ provider: 'azure', region: 'francecentral' }` for Azure AI
+   * Content Safety, which reads `CONTENT_SAFETY_ENDPOINT` and
+   * `CONTENT_SAFETY_KEY`, or a {@link ModerationProvider} of your own. In a
+   * list, any one that flags blocks. A check with images and no provider here
+   * goes to the classifier, which must read images.
    */
-  images?: readonly ModerationProvider[]
+  contentSafety?: ContentSafety | readonly ContentSafety[]
   /**
    * A provider asked only when a score sits just under its threshold (a
-   * gray band of 0.15): `openaiModeration()`. It can raise a score, never
+   * gray band of 0.15): `{ provider: 'openai' }`, which reads
+   * `SECOND_OPINION_KEY`, or one of your own. It can raise a score, never
    * lower one.
    */
-  secondOpinion?: ModerationProvider
+  secondOpinion?: SecondOpinion
   /**
    * A known-abuse hash match, run on every image before any other provider
-   * sees it: `arachnidShield()`. A match blocks the content whatever
+   * sees it: `{ provider: 'arachnid-shield' }`, which reads
+   * `KNOWN_ABUSE_KEY`, or one of your own. A match blocks the content whatever
    * `block` says, escalates it with the CSAM playbook, sends the image
    * nowhere else, and records its SHA-256, never the image.
    */
-  knownAbuse?: KnownAbuseProvider
+  knownAbuse?: KnownAbuse
   /**
    * The score, from 0 to 1, at or above which a shared category flags.
    * The defaults suit an app that takes no sexual content (`sexual` 0.3,
@@ -274,8 +278,7 @@ function policyLists(config: ModerationOptions | undefined): { blockEntries: str
  * material seen before: new material is then caught as `sexual`, or by the
  * classifier where it reads images, so `block` must cover `sexual`.
  */
-function requireMinorsCovered(config: ModerationOptions | undefined, blockEntries: readonly string[] | null): void {
-  const images = config?.images ?? []
+function requireMinorsCovered(images: readonly ModerationProvider[], blockEntries: readonly string[] | null): void {
   if (images.length === 0 || blockEntries === null) return
   if (images.some(provider => provider.imageCategories?.includes('minors_sexual'))) return
   if (covers(blockEntries, 'sexual')) return
@@ -302,7 +305,7 @@ export function moderationPolicy(config: ModerationOptions | undefined): { judge
   requireModerationConfig(config)
   const { blockEntries, escalate } = policyLists(config)
   const days = flagDays(config?.log, escalate.length > 0)
-  requireMinorsCovered(config, blockEntries)
+  requireMinorsCovered(moderationProvidersOf(config).contentSafety, blockEntries)
   if (days === false && config?.knownAbuse) throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `knownAbuse` needs the flags `log` keeps, so a match leaves its hash on record: drop `log: false`, or `knownAbuse`.')
   const blocking = blockEntries ? new Set(blockEntries) : null
   const escalating = new Set(escalate)
@@ -538,8 +541,7 @@ async function matchKnownAbuse(provider: KnownAbuseProvider, images: readonly Mo
  */
 export function createModeration(config: { moderation?: ModerationOptions, routing: ModelRouting }, storage: StorageBytesRef | undefined, recordCost?: RecordCost, flags?: FlagRefs) {
   const named = config.moderation?.model ?? config.moderation?.text
-  const imageProviders = config.moderation?.images ?? []
-  const { secondOpinion, knownAbuse } = config.moderation ?? {}
+  const { contentSafety: imageProviders, secondOpinion, knownAbuse } = moderationProvidersOf(config.moderation)
   const policyVersion = config.moderation?.policy?.version
   requireModelId(named, 'defineBackend({ ai: { moderation } })')
   /** The classifier a check calls: the app's own when it names one, else the answering gateway's. */

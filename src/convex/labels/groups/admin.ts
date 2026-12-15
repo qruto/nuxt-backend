@@ -602,7 +602,7 @@ const ADMIN_LABELS = {
     withdrawalsHint: 'Each plan ended at once. The refund, less what the person used, is yours to send within 14 days.',
     withdrawalsEmpty: 'No withdrawals.',
     consentsTitle: 'Renewal consent proofs',
-    consentsHint: 'What each renewing checkout showed and who agreed to it, kept three years.',
+    consentsHint: 'What each renewing checkout showed and who agreed to it, kept at least three years.',
     consentsEmpty: 'No consent proofs yet.',
     columns: {
       entity: 'Billing entity',

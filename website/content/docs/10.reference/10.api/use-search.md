@@ -60,7 +60,7 @@ function useSearch<Query>(
 ```
 
 Reactive, debounced full-text search. Pairs with a query created by
-`defineSearch` (or any query taking `{ query: string }`), and the term
+`backend.search.define` (or any query taking `{ query: string }`), and the term
 that follows it (a value, ref or getter): as the term changes it
 debounces, skips the round-trip while the term is blank, `null` or
 `undefined`, and returns the live results. It never throws: a failed

@@ -13,7 +13,7 @@ import { setupBilling } from '#hub/billing'
 import { setupReferrals } from '#hub/referrals'
 import type { CatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
-import type { AdminReferrals, ReferralProgram, ReferralsView } from '#hub/referrals'
+import type { AdminReferrals, ReferralProgram, Referrals } from '#hub/referrals'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { catalogItem } from '../helpers/catalog-item'
@@ -88,7 +88,7 @@ const ownResolver = setupBilling(components as never, {
   catalog: CATALOG, products: catalog,
   resolveEntity: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity()
-    return identity ? { userId: identity.subject, email: String(identity.email ?? '') } : null
+    return identity ? { kind: 'user', id: identity.subject, email: String(identity.email ?? '') } : null
   },
 })
 const resolved = setupReferrals(components as never, { billing: ownResolver })
@@ -158,7 +158,7 @@ type Claim = { claimed: true } | { claimed: false, reason: string }
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
 const codeOf = async (caller: Caller, program = 'referrals') => (await caller.mutation(fn<'mutation'>(`${program}:ensureReferralCode`), {}) as { code: string }).code
 const claim = (caller: Caller, code: string, program = 'referrals') => caller.mutation(fn<'mutation'>(`${program}:claimReferral`), { code }) as Promise<Claim>
-const mine = (caller: Caller) => caller.query(fn<'query'>('referrals:getReferrals'), {}) as Promise<ReferralsView>
+const mine = (caller: Caller) => caller.query(fn<'query'>('referrals:getReferrals'), {}) as Promise<Referrals>
 const sweep = (program = 'referrals', args: Record<string, unknown> = { op: 'sweep' }) => t.action(internalFn(`${program}:runReferralSweep`), args)
 const consoleOf = async (args: Record<string, unknown> = {}) => (await asUser(t, { role: 'admin', workspace: false })).query(fn<'query'>('referrals:getAdminReferrals'), args) as Promise<AdminReferrals>
 

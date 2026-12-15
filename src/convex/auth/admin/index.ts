@@ -20,7 +20,7 @@ export type { Appeal, ReportReason, ReportsApi, AdminReports, ReportsOptions } f
  * seconds: thirty minutes. An app's own `admin.impersonationSessionDuration`
  * (the auth domain) may only shorten it.
  */
-export { IMPERSONATION_SESSION_SECONDS } from '../../core/constants.js'
+export { IMPERSONATION_TTL } from '../../core/constants.js'
 
 // The admin console's reads: every account and every workspace, for an
 // administrator. Accounts are written through the auth routes (ban, unban,

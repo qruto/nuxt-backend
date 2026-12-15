@@ -1,6 +1,6 @@
 import { ENTITY_METADATA_KEY, idOf, loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
-import type { ProviderEvent, Order, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
+import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Creem's payloads read into the package's records. A webhook's `object`
 // and an API answer are one shape, so one reader serves both. Every reader
@@ -125,7 +125,7 @@ function reasonOf(subscriptionId: string | null, periodStart: number | null, sub
  * older one may have paid for another plan). A transaction has no
  * `updated_at`: its event is versioned by the subscription it comes in.
  */
-export function creemOrder(value: unknown, of: unknown = null): Order | null {
+export function creemOrder(value: unknown, of: unknown = null): ProviderOrder | null {
   const data = raw(value)
   if (!data || !PAID.has(data.status)) return null
   const subscription = raw(of)
@@ -149,6 +149,7 @@ export function creemOrder(value: unknown, of: unknown = null): Order | null {
     amount,
     taxAmount: num(data.tax_amount),
     currency: currency.toLowerCase(),
+    invoiceNumber: null,
     periodStart,
     periodEnd: creemTime(data.period_end),
     paidAt,
@@ -163,7 +164,7 @@ export function creemOrder(value: unknown, of: unknown = null): Order | null {
  * times; `updated_at` is when its payment landed (`created_at` is when the
  * checkout opened, 29 seconds earlier on the sandbox's one).
  */
-function checkoutOrder(checkout: Raw): Order | null {
+function checkoutOrder(checkout: Raw): ProviderOrder | null {
   const order = raw(checkout.order)
   const id = idOf(order?.transaction)
   const customerId = idOf(checkout.customer) ?? idOf(order?.customer)
@@ -182,6 +183,7 @@ function checkoutOrder(checkout: Raw): Order | null {
     amount,
     taxAmount: num(order.tax_amount),
     currency: currency.toLowerCase(),
+    invoiceNumber: null,
     periodStart: null,
     periodEnd: null,
     paidAt: updatedAt,

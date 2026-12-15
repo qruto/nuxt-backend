@@ -12,100 +12,6 @@ navigation:
 
 Sign-in, sessions, the account, workspaces and administration: the names of `nuxt-backend/auth`. The domain is wired by `defineBackend({ auth, account, admin })` (`nuxt-backend/server`).
 
-## Classes
-
-### APIError
-
-The auth layer's request error, re-exported so an app needs no direct
-dependency on the auth library. Throw it from a hook the `auth` key passes
-through (`authOptions.databaseHooks`, `authOptions.hooks`) to
-refuse with a status and a message the client shows, not a bare 500:
-`throw new APIError('BAD_REQUEST', { message: 'Invite a company address.' })`.
-Add a catalog `code` and its fields to the body
-(`{ code: 'invalid_input', field: 'email', message }`) and the client
-reads it with `getBackendError` like the package's own refusals.
-
-#### Extends
-
-- `APIError`
-
-#### Constructors
-
-##### Constructor
-
-```ts
-new APIError(...args): APIError;
-```
-
-###### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| ...`args` | \[`status?`: \| `Status` \| `"OK"` \| `"CREATED"` \| `"ACCEPTED"` \| `"NO_CONTENT"` \| `"MULTIPLE_CHOICES"` \| `"MOVED_PERMANENTLY"` \| `"FOUND"` \| `"SEE_OTHER"` \| `"NOT_MODIFIED"` \| `"TEMPORARY_REDIRECT"` \| `"BAD_REQUEST"` \| `"UNAUTHORIZED"` \| `"PAYMENT_REQUIRED"` \| `"FORBIDDEN"` \| `"NOT_FOUND"` \| `"METHOD_NOT_ALLOWED"` \| `"NOT_ACCEPTABLE"` \| `"PROXY_AUTHENTICATION_REQUIRED"` \| `"REQUEST_TIMEOUT"` \| `"CONFLICT"` \| `"GONE"` \| `"LENGTH_REQUIRED"` \| `"PRECONDITION_FAILED"` \| `"PAYLOAD_TOO_LARGE"` \| `"URI_TOO_LONG"` \| `"UNSUPPORTED_MEDIA_TYPE"` \| `"RANGE_NOT_SATISFIABLE"` \| `"EXPECTATION_FAILED"` \| `"I'M_A_TEAPOT"` \| `"MISDIRECTED_REQUEST"` \| `"UNPROCESSABLE_ENTITY"` \| `"LOCKED"` \| `"FAILED_DEPENDENCY"` \| `"TOO_EARLY"` \| `"UPGRADE_REQUIRED"` \| `"PRECONDITION_REQUIRED"` \| `"TOO_MANY_REQUESTS"` \| `"REQUEST_HEADER_FIELDS_TOO_LARGE"` \| `"UNAVAILABLE_FOR_LEGAL_REASONS"` \| `"INTERNAL_SERVER_ERROR"` \| `"NOT_IMPLEMENTED"` \| `"BAD_GATEWAY"` \| `"SERVICE_UNAVAILABLE"` \| `"GATEWAY_TIMEOUT"` \| `"HTTP_VERSION_NOT_SUPPORTED"` \| `"VARIANT_ALSO_NEGOTIATES"` \| `"INSUFFICIENT_STORAGE"` \| `"LOOP_DETECTED"` \| `"NOT_EXTENDED"` \| `"NETWORK_AUTHENTICATION_REQUIRED"`, `body?`: \{ `message?`: `string`; `code?`: `string`; `cause?`: `unknown`; \} & `Record`\<`string`, `any`\>, `headers?`: `HeadersInit`, `statusCode?`: `number`\] |
-
-###### Returns
-
-[`APIError`](#apierror)
-
-###### Overrides
-
-`APIError$1.constructor`
-
-#### Properties
-
-| Property | Type | Overrides | Inherited from |
-| ------ | ------ | ------ | ------ |
-| <a id="status"></a> `status` | \| `Status` \| `"OK"` \| `"CREATED"` \| `"ACCEPTED"` \| `"NO_CONTENT"` \| `"MULTIPLE_CHOICES"` \| `"MOVED_PERMANENTLY"` \| `"FOUND"` \| `"SEE_OTHER"` \| `"NOT_MODIFIED"` \| `"TEMPORARY_REDIRECT"` \| `"BAD_REQUEST"` \| `"UNAUTHORIZED"` \| `"PAYMENT_REQUIRED"` \| `"FORBIDDEN"` \| `"NOT_FOUND"` \| `"METHOD_NOT_ALLOWED"` \| `"NOT_ACCEPTABLE"` \| `"PROXY_AUTHENTICATION_REQUIRED"` \| `"REQUEST_TIMEOUT"` \| `"CONFLICT"` \| `"GONE"` \| `"LENGTH_REQUIRED"` \| `"PRECONDITION_FAILED"` \| `"PAYLOAD_TOO_LARGE"` \| `"URI_TOO_LONG"` \| `"UNSUPPORTED_MEDIA_TYPE"` \| `"RANGE_NOT_SATISFIABLE"` \| `"EXPECTATION_FAILED"` \| `"I'M_A_TEAPOT"` \| `"MISDIRECTED_REQUEST"` \| `"UNPROCESSABLE_ENTITY"` \| `"LOCKED"` \| `"FAILED_DEPENDENCY"` \| `"TOO_EARLY"` \| `"UPGRADE_REQUIRED"` \| `"PRECONDITION_REQUIRED"` \| `"TOO_MANY_REQUESTS"` \| `"REQUEST_HEADER_FIELDS_TOO_LARGE"` \| `"UNAVAILABLE_FOR_LEGAL_REASONS"` \| `"INTERNAL_SERVER_ERROR"` \| `"NOT_IMPLEMENTED"` \| `"BAD_GATEWAY"` \| `"SERVICE_UNAVAILABLE"` \| `"GATEWAY_TIMEOUT"` \| `"HTTP_VERSION_NOT_SUPPORTED"` \| `"VARIANT_ALSO_NEGOTIATES"` \| `"INSUFFICIENT_STORAGE"` \| `"LOOP_DETECTED"` \| `"NOT_EXTENDED"` \| `"NETWORK_AUTHENTICATION_REQUIRED"` | `APIError$1.status` | - |
-| <a id="body"></a> `body` | \| \{ `message?`: `string`; `code?`: `string`; `cause?`: `unknown`; \} & `Record`\<`string`, `any`\> \| `undefined` | `APIError$1.body` | - |
-| <a id="headers"></a> `headers` | `HeadersInit` | `APIError$1.headers` | - |
-| <a id="statuscode"></a> `statusCode` | `number` | `APIError$1.statusCode` | - |
-| <a id="message"></a> `message` | `string` | `APIError$1.message` | - |
-| <a id="errorstack"></a> `errorStack` | `string` \| `undefined` | `APIError$1.errorStack` | - |
-| <a id="cause"></a> `cause?` | `unknown` | - | `APIError$1.cause` |
-| <a id="name"></a> `name` | `string` | - | `APIError$1.name` |
-| <a id="stack"></a> `stack?` | `string` | - | `APIError$1.stack` |
-
-#### Methods
-
-##### fromStatus()
-
-```ts
-static fromStatus(status, body?): APIError;
-```
-
-###### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `status` | \| `Status` \| `"OK"` \| `"CREATED"` \| `"ACCEPTED"` \| `"NO_CONTENT"` \| `"MULTIPLE_CHOICES"` \| `"MOVED_PERMANENTLY"` \| `"FOUND"` \| `"SEE_OTHER"` \| `"NOT_MODIFIED"` \| `"TEMPORARY_REDIRECT"` \| `"BAD_REQUEST"` \| `"UNAUTHORIZED"` \| `"PAYMENT_REQUIRED"` \| `"FORBIDDEN"` \| `"NOT_FOUND"` \| `"METHOD_NOT_ALLOWED"` \| `"NOT_ACCEPTABLE"` \| `"PROXY_AUTHENTICATION_REQUIRED"` \| `"REQUEST_TIMEOUT"` \| `"CONFLICT"` \| `"GONE"` \| `"LENGTH_REQUIRED"` \| `"PRECONDITION_FAILED"` \| `"PAYLOAD_TOO_LARGE"` \| `"URI_TOO_LONG"` \| `"UNSUPPORTED_MEDIA_TYPE"` \| `"RANGE_NOT_SATISFIABLE"` \| `"EXPECTATION_FAILED"` \| `"I'M_A_TEAPOT"` \| `"MISDIRECTED_REQUEST"` \| `"UNPROCESSABLE_ENTITY"` \| `"LOCKED"` \| `"FAILED_DEPENDENCY"` \| `"TOO_EARLY"` \| `"UPGRADE_REQUIRED"` \| `"PRECONDITION_REQUIRED"` \| `"TOO_MANY_REQUESTS"` \| `"REQUEST_HEADER_FIELDS_TOO_LARGE"` \| `"UNAVAILABLE_FOR_LEGAL_REASONS"` \| `"INTERNAL_SERVER_ERROR"` \| `"NOT_IMPLEMENTED"` \| `"BAD_GATEWAY"` \| `"SERVICE_UNAVAILABLE"` \| `"GATEWAY_TIMEOUT"` \| `"HTTP_VERSION_NOT_SUPPORTED"` \| `"VARIANT_ALSO_NEGOTIATES"` \| `"INSUFFICIENT_STORAGE"` \| `"LOOP_DETECTED"` \| `"NOT_EXTENDED"` \| `"NETWORK_AUTHENTICATION_REQUIRED"` \| `undefined` |
-| `body?` | \{ `message?`: `string`; `code?`: `string`; `cause?`: `unknown`; \} & `Record`\<`string`, `any`\> |
-
-###### Returns
-
-[`APIError`](#apierror)
-
-##### from()
-
-```ts
-static from(
-   status, 
-   error, 
-   options?
-): APIError;
-```
-
-###### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `status` | \| `Status` \| `"OK"` \| `"CREATED"` \| `"ACCEPTED"` \| `"NO_CONTENT"` \| `"MULTIPLE_CHOICES"` \| `"MOVED_PERMANENTLY"` \| `"FOUND"` \| `"SEE_OTHER"` \| `"NOT_MODIFIED"` \| `"TEMPORARY_REDIRECT"` \| `"BAD_REQUEST"` \| `"UNAUTHORIZED"` \| `"PAYMENT_REQUIRED"` \| `"FORBIDDEN"` \| `"NOT_FOUND"` \| `"METHOD_NOT_ALLOWED"` \| `"NOT_ACCEPTABLE"` \| `"PROXY_AUTHENTICATION_REQUIRED"` \| `"REQUEST_TIMEOUT"` \| `"CONFLICT"` \| `"GONE"` \| `"LENGTH_REQUIRED"` \| `"PRECONDITION_FAILED"` \| `"PAYLOAD_TOO_LARGE"` \| `"URI_TOO_LONG"` \| `"UNSUPPORTED_MEDIA_TYPE"` \| `"RANGE_NOT_SATISFIABLE"` \| `"EXPECTATION_FAILED"` \| `"I'M_A_TEAPOT"` \| `"MISDIRECTED_REQUEST"` \| `"UNPROCESSABLE_ENTITY"` \| `"LOCKED"` \| `"FAILED_DEPENDENCY"` \| `"TOO_EARLY"` \| `"UPGRADE_REQUIRED"` \| `"PRECONDITION_REQUIRED"` \| `"TOO_MANY_REQUESTS"` \| `"REQUEST_HEADER_FIELDS_TOO_LARGE"` \| `"UNAVAILABLE_FOR_LEGAL_REASONS"` \| `"INTERNAL_SERVER_ERROR"` \| `"NOT_IMPLEMENTED"` \| `"BAD_GATEWAY"` \| `"SERVICE_UNAVAILABLE"` \| `"GATEWAY_TIMEOUT"` \| `"HTTP_VERSION_NOT_SUPPORTED"` \| `"VARIANT_ALSO_NEGOTIATES"` \| `"INSUFFICIENT_STORAGE"` \| `"LOOP_DETECTED"` \| `"NOT_EXTENDED"` \| `"NETWORK_AUTHENTICATION_REQUIRED"` \| `undefined` |
-| `error` | `RawError` |
-| `options?` | `ErrorOptions` |
-
-###### Returns
-
-[`APIError`](#apierror)
-
 ## Interfaces
 
 ### AccountDataSource
@@ -257,48 +163,6 @@ What a replay answered: the provider took it, and when the delivery was stamped.
 
 ***
 
-### AuthCreatedUser
-
-The newly-created user passed to the `user:created` hook.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="id"></a> `id` | `string` |
-| <a id="email-1"></a> `email` | `string` |
-| <a id="name-1"></a> `name` | `string` |
-
-***
-
-### AuthDeletedUser
-
-The user just deleted, passed to the `user:deleted` hook.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="id-1"></a> `id` | `string` |
-| <a id="email-2"></a> `email` | `string` |
-| <a id="name-2"></a> `name` | `string` |
-
-***
-
-### WorkspaceHookWorkspace
-
-A workspace as the workspace hooks receive it.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="id-2"></a> `id` | `string` |
-| <a id="name-3"></a> `name` | `string` |
-| <a id="slug"></a> `slug` | `string` |
-
-***
-
 ### WorkspaceCreatedEvent
 
 What [WorkspaceOptions.onCreate](#oncreate) receives: the new workspace and the account that made it, its first owner.
@@ -307,7 +171,7 @@ What [WorkspaceOptions.onCreate](#oncreate) receives: the new workspace and the 
 
 | Property | Type |
 | ------ | ------ |
-| <a id="workspace"></a> `workspace` | [`WorkspaceHookWorkspace`](#workspacehookworkspace) |
+| <a id="workspace"></a> `workspace` | `Omit`\<[`Workspace`](/docs/reference/api/server#workspace), `"role"`\> |
 | <a id="userid-1"></a> `userId` | `string` |
 
 ***
@@ -320,7 +184,7 @@ What [WorkspaceOptions.onMemberAdded](#onmemberadded) and [WorkspaceOptions.onMe
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="workspace-1"></a> `workspace` | [`WorkspaceHookWorkspace`](#workspacehookworkspace) | - |
+| <a id="workspace-1"></a> `workspace` | `Omit`\<[`Workspace`](/docs/reference/api/server#workspace), `"role"`\> | - |
 | <a id="userid-2"></a> `userId` | `string` | - |
 | <a id="role"></a> `role` | `string` | The member's role: `owner`, `admin` or `member`. |
 
@@ -374,7 +238,7 @@ One of the caller's device sessions, as `listSessions` returns it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` | - |
+| <a id="id"></a> `id` | `string` | - |
 | <a id="useragent"></a> `userAgent` | `string` \| `null` | - |
 | <a id="createdat"></a> `createdAt` | `number` | - |
 | <a id="updatedat"></a> `updatedAt` | `number` | - |
@@ -603,8 +467,8 @@ const ACCOUNT_DATA_SOURCES: {
      holds: "Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom.";
      keyedBy: readonly ["account", "entity"];
      erasure: "pseudonymized";
-     erasureNote: "California's automatic renewal law asks a seller to keep the consent proof three years, and a withdrawal is a record of the contract: both stay, the account's id and the billing entities deleted with it replaced by the pseudonym.";
-     retention: "Three years; a checkout's proof that started no subscription two days.";
+     erasureNote: "California's automatic renewal law asks a seller to keep the consent proof three years, or one year past the end of the subscription where that is later, and a withdrawal is a record of the contract: both stay, the account's id and the billing entities deleted with it replaced by the pseudonym.";
+     retention: "Three years, or a year after the subscription ended where that is later; a checkout's proof that started no subscription two days.";
      exported: false;
   };
   gifts: {
@@ -1016,15 +880,15 @@ An app's own tables join through `defineBackend({ account: { sources } })`.
 | `welcomeCredits.erasureNote` | `"The digest stays, without the entity: it keeps welcome credits to once per person, so signing up again does not get them twice (fraud prevention, the app's legitimate interest). It names no address, but anyone who knows an address can compute its digest, so it is still pseudonymous personal data."` | 'The digest stays, without the entity: it keeps welcome credits to once per person, so signing up again does not get them twice (fraud prevention, the app\\'s legitimate interest). It names no address, but anyone who knows an address can compute its digest, so it is still pseudonymous personal data.' |
 | `welcomeCredits.retention` | `"No expiry: it stays through an erasure, and after the app stops granting welcome credits, so they stay once per person."` | `'No expiry: it stays through an erasure, and after the app stops granting welcome credits, so they stay once per person.'` |
 | `welcomeCredits.exported` | `false` | `false` |
-| <a id="property-billingproofs"></a> `billingProofs` | \{ `capability`: `"billing"`; `where`: `"component"`; `tables`: readonly \[`"billingRenewalConsents"`, `"billingWithdrawals"`\]; `holds`: `"Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom."`; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"California's automatic renewal law asks a seller to keep the consent proof three years, and a withdrawal is a record of the contract: both stay, the account's id and the billing entities deleted with it replaced by the pseudonym."`; `retention`: `"Three years; a checkout's proof that started no subscription two days."`; `exported`: `false`; \} | - |
+| <a id="property-billingproofs"></a> `billingProofs` | \{ `capability`: `"billing"`; `where`: `"component"`; `tables`: readonly \[`"billingRenewalConsents"`, `"billingWithdrawals"`\]; `holds`: `"Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom."`; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"California's automatic renewal law asks a seller to keep the consent proof three years, or one year past the end of the subscription where that is later, and a withdrawal is a record of the contract: both stay, the account's id and the billing entities deleted with it replaced by the pseudonym."`; `retention`: `"Three years, or a year after the subscription ended where that is later; a checkout's proof that started no subscription two days."`; `exported`: `false`; \} | - |
 | `billingProofs.capability` | `"billing"` | `'billing'` |
 | `billingProofs.where` | `"component"` | `'component'` |
 | `billingProofs.tables` | readonly \[`"billingRenewalConsents"`, `"billingWithdrawals"`\] | - |
 | `billingProofs.holds` | `"Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom."` | `'Proof of the consent to a renewing subscription (the plan, the price and interval shown, the terms version, when and by whom) and of each EU withdrawal: when and by whom.'` |
 | `billingProofs.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
 | `billingProofs.erasure` | `"pseudonymized"` | `'pseudonymized'` |
-| `billingProofs.erasureNote` | `"California's automatic renewal law asks a seller to keep the consent proof three years, and a withdrawal is a record of the contract: both stay, the account's id and the billing entities deleted with it replaced by the pseudonym."` | 'California\\'s automatic renewal law asks a seller to keep the consent proof three years, and a withdrawal is a record of the contract: both stay, the account\\'s id and the billing entities deleted with it replaced by the pseudonym.' |
-| `billingProofs.retention` | `"Three years; a checkout's proof that started no subscription two days."` | 'Three years; a checkout\\'s proof that started no subscription two days.' |
+| `billingProofs.erasureNote` | `"California's automatic renewal law asks a seller to keep the consent proof three years, or one year past the end of the subscription where that is later, and a withdrawal is a record of the contract: both stay, the account's id and the billing entities deleted with it replaced by the pseudonym."` | 'California\\'s automatic renewal law asks a seller to keep the consent proof three years, or one year past the end of the subscription where that is later, and a withdrawal is a record of the contract: both stay, the account\\'s id and the billing entities deleted with it replaced by the pseudonym.' |
+| `billingProofs.retention` | `"Three years, or a year after the subscription ended where that is later; a checkout's proof that started no subscription two days."` | 'Three years, or a year after the subscription ended where that is later; a checkout\\'s proof that started no subscription two days.' |
 | `billingProofs.exported` | `false` | `false` |
 | <a id="property-gifts"></a> `gifts` | \{ `capability`: `"billing"`; `where`: `"component"`; `tables`: readonly \[`"billingGifts"`\]; `holds`: `"The gifts the account bought, with the address it sent each to and its message, and the gifts sent to its address."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"pseudonymized"`; `erasureNote`: `"A gift is a record of a payment, so it stays: the purchaser's or the recipient's id and address become a pseudonym, and the purchaser's name and the message go."`; `retention`: `"As long as the purchase is on the books."`; `exported`: `true`; \} | - |
 | `gifts.capability` | `"billing"` | `'billing'` |
@@ -1333,14 +1197,14 @@ on a function, and `requireRecentSignIn`'s default `within`.
 
 ***
 
-### IMPERSONATION\_SESSION\_SECONDS
+### IMPERSONATION\_TTL
 
 ```ts
-const IMPERSONATION_SESSION_SECONDS: 1800 = 1800;
+const IMPERSONATION_TTL: number;
 ```
 
 How long a session an administrator opens by impersonating an account
-lasts, in seconds: thirty minutes, the longest the package allows. Better
+lasts, in milliseconds: thirty minutes, the longest the package allows. Better
 Auth's admin plugin keeps one an hour by default; an app's own
 `admin.impersonationSessionDuration` may only shorten it. When it ends,
 the administrator signs in again as themselves.

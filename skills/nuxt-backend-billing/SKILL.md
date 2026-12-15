@@ -157,9 +157,9 @@ credits and gifts.
 - The server decides what is sold: checkout takes only catalog products, returns only to
   `SITE_URL` (or `setupBilling({ trustedOrigins })`), and refuses the package's metadata keys
   (`userId`, `gift`, `giftId`, `phase`, `giftRecipient`, `recipientEmail`, `purchaserUserId`,
-  `utm_*`) and a browser-chosen trial or `discountId`, each as `invalid_input`.
+  `utm_*`) and a browser-chosen `trial`, each as `invalid_input`.
 - A campaign passes `discountCode` and `utm`. A different trial (1 to 30 days, in days or weeks)
-  or a discount by id goes through `billing.checkout(ctx, …)` in your own action, and the portal
+  or a discount without a code goes through `billing.checkout(ctx, { plan, … })` in your own action, and the portal
   through `billing.portal(ctx, { returnUrl })`.
 - Plans and packs go by catalog key, never a product id: `checkout({ plan: 'pro', interval: 'year' })`,
   `checkout({ pack: 'credits500' })`, `topUp('credits500')`, `changePlan({ plan, interval })`.

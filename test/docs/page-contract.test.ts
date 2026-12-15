@@ -48,7 +48,7 @@ const EXPERIMENTAL: Record<string, string[]> = {
   '`nuxt-backend/ai`': ['/docs/build/ai'],
   '`useSandboxInbox`': ['/docs/develop/dev-inbox'],
   '`<Gate quota>`': ['/docs/build/billing/subscriptions/quotas'],
-  '`setupPresence`': ['/docs/build/data/read-write/presence'],
+  '`defineBackend({ presence })`': ['/docs/build/data/read-write/presence'],
   '`BillingUnsupportedError`': ['/docs/services/merchants'],
 }
 
@@ -126,6 +126,9 @@ const NAME_EXEMPT = ['/docs/ship/releases/upgrade', '/docs/ship/releases/changel
  */
 const pinnedText = (file: string) => read(file).replace(/<!-- generated:feature-map [\s\S]*?<!-- \/generated:feature-map -->/, '')
 
+/** The members of the `defineBackend` instance under a name that is a label group too. */
+const INSTANCE_MEMBERS = new Set(['ai.defineQueue', 'ai.meteredAction'])
+
 describe('API names', () => {
   // The names the module registers (src/module.ts and its src/nuxt/
   // helpers), and those the base module registers under the same Nuxt app.
@@ -163,6 +166,8 @@ describe('API names', () => {
         // `backend.` also starts module options (`backend.pages`): only a label group makes it a
         // message. After a dot it is a path into something else (`components.backend.email`).
         if (scope === 'backend' && !Object.hasOwn(LABELS, path!.split('.')[0]!)) continue
+        // A member of the instance whose domain shares a label group's name, as `backend.ai` does.
+        if (scope === 'backend' && INSTANCE_MEMBERS.has(path!)) continue
         // `labels.generated.ts` is the file the module writes, not a key.
         if (scope === 'labels' && path!.split('.')[0] === 'generated') continue
         if (!exists(path!)) unknown.add(`${scope}.${path}`)

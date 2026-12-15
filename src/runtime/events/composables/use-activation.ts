@@ -1,7 +1,7 @@
 import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, toValue } from 'vue'
 import { useMutation } from 'nuxt-convex-module/client'
-import type { ActivationTaskView, ActivationView } from '../../../convex/events/activation.js'
+import type { ActivationTaskView, Activation } from '../../../convex/events/activation.js'
 import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
@@ -11,11 +11,11 @@ import { defineBindings } from '../../core/utils/bindings'
 import { useApiNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
 
-export type { ActivationTaskView, ActivationView } from '../../../convex/events/activation.js'
+export type { ActivationTaskView, Activation } from '../../../convex/events/activation.js'
 
 /** The functions `backend/backend.ts` deploys for the checklist. */
 export interface ActivationApi {
-  getActivation?: FunctionReference<'query', 'public', Record<string, never>, ActivationView | null>
+  getActivation?: FunctionReference<'query', 'public', Record<string, never>, Activation | null>
   dismissActivation?: FunctionReference<'mutation', 'public', Record<string, never>, null>
 }
 

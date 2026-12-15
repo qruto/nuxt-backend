@@ -8,7 +8,7 @@ import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { AUTH_TIME_CLAIM } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
-import type { AdminReferrals, ReferralsView } from '#hub/referrals'
+import type { AdminReferrals, Referrals } from '#hub/referrals'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
@@ -136,7 +136,7 @@ type Claim = { claimed: true } | { claimed: false, reason: string }
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
 const codeOf = async (caller: Caller) => (await caller.mutation(fn<'mutation'>('backend:ensureReferralCode'), {}) as { code: string }).code
 const claim = (caller: Caller, code: string) => caller.mutation(fn<'mutation'>('backend:claimReferral'), { code }) as Promise<Claim>
-const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<ReferralsView | null>
+const mine = (caller: Caller) => caller.query(fn<'query'>('backend:getReferrals'), {}) as Promise<Referrals | null>
 const sweep = () => t.action(internalFn('backend:runReferralSweep'), { op: 'sweep' })
 
 /** The fake provider's checkout behind a checkout URL. */
@@ -277,13 +277,13 @@ describe('the first paid order', () => {
     expect(await mine(ada)).toMatchObject({ held: 1 })
   })
 
-  test('is the friend\'s alone: another person\'s checkout and a code typed by a client carry no referral discount', async () => {
+  test('is the friend\'s alone: another person\'s checkout and a client naming its id, carry no referral discount', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     await friendOf(await codeOf(ada), 'grace@example.com')
     const stranger = await asUser(t, { email: 'linus@example.com' })
     const { checkout } = await payPro(stranger)
     expect(checkout.discountId ?? null).toBeNull()
-    expect(await refusal(stranger.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing`, discountId: ids.discounts!.friend!.id }))).toMatchObject({ code: 'invalid_input', data: { field: 'discountId' } })
+    await expect(stranger.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing`, discountId: ids.discounts!.friend!.id })).rejects.toThrow(/discountId/)
   })
 
   test('is refunded during the hold: the referral is voided and the referrer gets nothing', async () => {

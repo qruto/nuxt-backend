@@ -1,6 +1,5 @@
 import type { GenericDataModel, GenericQueryCtx } from 'convex/server'
-import { ConvexError, v } from 'convex/values'
-import { backendError } from '../core/errors.js'
+import { v } from 'convex/values'
 import { BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
@@ -13,9 +12,9 @@ import type { BillingRevenue } from './revenue.js'
 import { REVENUE_INTERVALS } from './types/revenue.js'
 import type { BillingSubscriptions } from './subscriptions.js'
 import type { Billing, CreditBalance, EntitlementMeter, PlanPass, OpenCheckout } from './types/records.js'
-import { type HeldSubscription, planOfProduct, productOfItem, subscriptionOf } from './catalog-keys.js'
+import { type HeldSubscription, planOfProduct, subscriptionOf } from './catalog-keys.js'
 import type { RunWriteCtx } from './types/base.js'
-import { vBilling, vAdminBilling, vCancellationReason as vReason, vCredits, vFeatures, vInterval, vOrdersPage, vRefundRecord, vAdminRevenue, vUsagePage } from './validators.js'
+import { vBilling, vAdminBilling, vCancellationReason as vReason, vCredits, vFeatures, vInterval, vOrdersPage, vRefund, vAdminRevenue, vUsagePage } from './validators.js'
 
 /** A save offer on the wire (types/lifecycle.ts `SaveOffer`). */
 const vSaveOffer = v.union(
@@ -37,27 +36,6 @@ const vSaveOffer = v.union(
 /** Statuses that count as a live entitlement for the current-subscription reads. */
 const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
-/** Why a plan change to a catalog plan was refused, by the reason the domain gave: in the caller's words, the plan's key. */
-const PLAN_REFUSALS: Record<string, string> = {
-  current_plan: 'the subscription is on it already',
-  free_plan: 'it is the free plan, which a paid plan returns to when it ends',
-  retired: 'it is retired: its subscribers keep it, but nobody switches to it',
-}
-
-/**
- * A refusal on `productId` from the domain's plan change, as the caller
- * sent it: on `plan`, with the domain's `reason`, naming the plan by its
- * key and never the provider's product id. Any other error as it is.
- */
-function planRefusal(error: unknown, plan: string, interval: string | undefined): unknown {
-  const data = error instanceof ConvexError ? error.data as { code?: unknown, field?: unknown, reason?: unknown } : null
-  if (data?.code !== 'invalid_input' || data.field !== 'productId') return error
-  const reason = typeof data.reason === 'string' ? data.reason : undefined
-  const why = (reason && PLAN_REFUSALS[reason]) ?? 'it is no recurring plan of the catalog that `billing sync` has loaded'
-  const named = `\`${plan.slice(0, 100)}\`${interval ? ` (${interval})` : ''}`
-  return backendError('invalid_input', { field: 'plan', ...(reason ? { reason } : {}) }, `[nuxt-backend] changePlan: no switch to the plan ${named}: ${why}.`)
-}
-
 /** Who may call billing's functions, as their policies say: the entity's billing read by anyone in it, changed by its managers in person. */
 const READ = { access: 'user', entity: 'read' } as const
 const RECORDS = { access: 'user', entity: 'manage' } as const
@@ -67,7 +45,7 @@ const MANAGE = { access: 'user', entity: 'manage', sensitive: true } as const
 export function createBillingFunctions(
   { components, config, adapter, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttleCaller, fn }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
-  { withChanges, updateSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
+  { withChanges, changePlan: switchPlan, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
   { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }: BillingHistory,
   { portal }: BillingCustomers,
   { readQuotas }: Pick<BillingQuotas, 'readQuotas'>,
@@ -119,7 +97,7 @@ export function createBillingFunctions(
   // billing: signed out, no member of the workspace any more (read fresh,
   // not from the token), or no entity at all.
   const resolveUserId = async (ctx: GenericQueryCtx<GenericDataModel>): Promise<string | null> =>
-    (await allowedEntity(ctx, BILLING_ACCESS.read))?.userId ?? null
+    (await allowedEntity(ctx, BILLING_ACCESS.read))?.id ?? null
 
   /** The caller's entitlement snapshot row, or `null` for a caller who may not read it. */
   const resolveUserRow = async (ctx: GenericQueryCtx<GenericDataModel>) => {
@@ -297,7 +275,7 @@ export function createBillingFunctions(
     args: { checkoutId: v.optional(v.string()) },
     returns: v.null(),
     handler: async (ctx, { checkoutId }) => {
-      const { userId } = await requireEntity(ctx, BILLING_ACCESS.read)
+      const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.read)
       // Guard the live provider fan-out (a returning checkout is read there), per
       // caller: any member may sync, and must not drain the bucket the entity's
       // managers spend on their plan's changes and ways out.
@@ -363,13 +341,8 @@ export function createBillingFunctions(
       // until the next cycle, so they never come off the wire.
       proration: v.optional(v.union(v.literal('invoice'), v.literal('prorate'))),
     },
-    handler: async (ctx, { plan, interval, ...args }) => {
-      // Who is asking first: a caller who may not change the plan learns nothing of the catalog's keys.
-      await requireEntity(ctx, BILLING_ACCESS.change)
-      // The domain method names the product id it was given; the caller sent a plan, so a refusal names `plan`.
-      await updateSubscription(ctx, { ...args, productId: productOfItem(catalogIds, { plan, interval }) }).catch((error: unknown) => {
-        throw planRefusal(error, plan, interval)
-      })
+    handler: async (ctx, args) => {
+      await switchPlan(ctx, args)
       return null
     },
   })
@@ -517,7 +490,7 @@ export function createBillingFunctions(
 
   const refundOrderFn = fn.action('refundOrder', {
     policy: { access: 'admin', recentSignIn: true },
-    returns: vRefundRecord,
+    returns: vRefund,
     args: {
       orderId: v.string(),
       amount: v.optional(v.number()),
@@ -529,7 +502,6 @@ export function createBillingFunctions(
         v.literal('satisfaction_guarantee'),
         v.literal('other'),
       ),
-      revokeBenefits: v.optional(v.boolean()),
     },
     handler: (ctx, args) => refundOrder(ctx, args),
   })

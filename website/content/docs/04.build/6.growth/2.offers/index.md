@@ -130,10 +130,10 @@ import { action } from './_generated/server'
 import { billing } from './billing'
 
 export const partnerCheckout = action({
-  args: { productId: v.string(), origin: v.string(), successUrl: v.string() },
-  handler: async (ctx, { productId, ...urls }) => {
+  args: { origin: v.string(), successUrl: v.string() },
+  handler: async (ctx, urls) => {
     if (!(await cameThroughPartner(ctx))) throw backendError('forbidden', { reason: 'permission' })
-    return billing.checkout(ctx, { productIds: [productId], ...urls, discount: 'founder' })
+    return billing.checkout(ctx, { plan: 'pro', ...urls, discount: 'founder' })
   },
 })
 ```

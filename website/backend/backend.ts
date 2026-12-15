@@ -1,13 +1,11 @@
 import { stage } from 'nuxt-backend/app'
-import { APIError } from 'nuxt-backend/auth'
-import { defineBackend } from 'nuxt-backend/server'
+import { backendError, defineBackend } from 'nuxt-backend/server'
 import { v } from 'convex/values'
-import { internal } from './_generated/api'
+import { components, internal } from './_generated/api'
 import { internalAction } from './_generated/server'
 import catalog from './billing.catalog'
 import { products } from './billing.generated'
 import { config } from './config.generated'
-import { presence } from './presence'
 import { routes } from './routes'
 
 // Every function the package ships, deployed under this file's name: a page
@@ -60,7 +58,7 @@ export const backend = defineBackend({
         user: {
           update: {
             before: async (user) => {
-              if (typeof user.email === 'string' && !admitsAddress(user.email)) throw new APIError('BAD_REQUEST', { message: SANDBOX_IDENTITY_HELP })
+              if (typeof user.email === 'string' && !admitsAddress(user.email)) throw backendError('invalid_input', { field: 'email', message: SANDBOX_IDENTITY_HELP })
             },
           },
         },
@@ -83,6 +81,23 @@ export const backend = defineBackend({
       },
     },
   },
+  // Who else has a strip open, live (app/components/StripViewers.vue). A
+  // strip's room is `strip:<id>`, and it lets in the members of the strip's
+  // workspace only: the same people who may open the strip. Membership is read
+  // fresh from the member table, as `member` functions read it, because a
+  // removed member's sign-in can still name the workspace for a while.
+  presence: {
+    canJoin: async ({ roomId, userId, claims }, ctx) => {
+      const id = roomId.startsWith('strip:') ? ctx.db.normalizeId('strips', roomId.slice('strip:'.length)) : null
+      const strip = id ? await ctx.db.get(id) : null
+      if (strip === null || strip.hidden || strip.workspaceId !== claims.activeOrganizationId) return false
+      const member = await ctx.runQuery(components.backend.adapter.findOne, {
+        model: 'member',
+        where: [{ field: 'organizationId', value: String(strip.workspaceId) }, { field: 'userId', value: userId }],
+      })
+      return member !== null
+    },
+  },
   // The Reports tab: how to describe a reported strip, and how to hide one.
   admin: {
     reports: {
@@ -95,7 +110,7 @@ export const backend = defineBackend({
         if (table !== 'strips') return
         await ctx.db.patch('strips', id, { hidden: true })
         // Nobody may open a hidden strip, so nobody is still looking at it.
-        await presence.removeRoom(ctx, `strip:${id}`)
+        await backend.presence.removeRoom(ctx, `strip:${id}`)
       },
     },
   },

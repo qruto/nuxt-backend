@@ -41,7 +41,7 @@ const vSubscription = v.object({
   updatedAt: vNullableNumber,
 })
 
-/** A paid order as an adapter reads one (`Order`). */
+/** A paid order as an adapter reads one (`ProviderOrder`). */
 const vOrder = v.object({
   id: v.string(),
   customerId: v.string(),
@@ -53,6 +53,7 @@ const vOrder = v.object({
   amount: v.number(),
   taxAmount: vNullableNumber,
   currency: v.string(),
+  invoiceNumber: vNullableString,
   periodStart: vNullableNumber,
   periodEnd: vNullableNumber,
   paidAt: v.number(),
@@ -173,6 +174,21 @@ async function openerOf(ctx: MutationCtx, metadata: OrderRow['metadata']): Promi
   return opener && !await ctx.db.get('user', opener) ? { metadata: rest } : { metadata, openedBy }
 }
 
+/** The `providerUpdatedAt` of a refund the app asked for and no delivery has brought yet: older than any of the provider's. */
+export const NOT_DELIVERED = 0
+
+/**
+ * The row an administrator's request left for a refund seen for the first
+ * time (records.ts `askRefund`): the one of its order and its amount, which
+ * a provider that adds the tax itself may round by one. It says who asked.
+ * `null` for a refund made at the provider, and for a dispute.
+ */
+async function refundAsked(ctx: MutationCtx, { provider, orderId, kind, amount }: RefundRow): Promise<Doc<'billingReversals'> | null> {
+  if (orderId === null || kind !== 'refund') return null
+  const rows = await ctx.db.query('billingReversals').withIndex('provider_orderId', q => q.eq('provider', provider).eq('orderId', orderId)).collect()
+  return rows.find(row => row.providerUpdatedAt === NOT_DELIVERED && Math.abs(row.amount - amount) <= 1) ?? null
+}
+
 /** Write the rows in place of the stored ones, keeping the tables' own fields (`createdAt`, `requestedBy`; rule 21). */
 async function writeRows(ctx: MutationCtx, provider: BillingProviderName, writes: DeliveryWrites, now: number): Promise<number | null> {
   let wake: number | null = null
@@ -186,7 +202,7 @@ async function writeRows(ctx: MutationCtx, provider: BillingProviderName, writes
     if (row.checkoutId !== null && stored?.checkoutId !== row.checkoutId) await completeCheckout(ctx, provider, row.checkoutId, row.orderId, now)
   }
   for (const row of writes.refunds) {
-    const stored = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', row.refundId)).unique()
+    const stored = await ctx.db.query('billingReversals').withIndex('provider_refundId', q => q.eq('provider', provider).eq('refundId', row.refundId)).unique() ?? await refundAsked(ctx, row)
     await (stored ? ctx.db.patch('billingReversals', stored._id, row) : ctx.db.insert('billingReversals', row))
   }
   return wake

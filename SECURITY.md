@@ -280,7 +280,7 @@ same inventory with each function's guard:
 
 - **Routes.** On the deployment: `/email/unsubscribe` (`GET`, `POST`; the email link's signed
   token), `/backend/health` (public state, detail for an administrator) and `/storage/<id>` (with
-  `setupStorage`; an expiring signature, raster images inline and everything else downloaded under
+  the `storage` domain; an expiring signature, raster images inline and everything else downloaded under
   a sandboxing CSP). In the app: `/api/human-proof`, `/api/backend/health`,
   `/api/backend/visitor-ip` (the caller's own address, never cached or kept),
   `/_backend/push/worker.js`, `/manifest.webmanifest` and, under `nuxt dev` only,
@@ -293,9 +293,9 @@ same inventory with each function's guard:
   signed links, announcements and suppressions; flags; sign-in alerts; the AI costs;
   the webhook log and its replay.
 - **Public functions of the setups an app turns on.** 41 functions the starter doesn't export:
-  content reports and appeals (`setupAdmin({ reports })`), launch phases and invitations
-  (`setupAccess`), the waitlist, files and share links (`setupStorage`), referrals, the contact
-  form, dev inbox and support inbox every `setupEmail` carries, and the deprecated
+  content reports and appeals (`defineBackend({ admin: { reports } })`), launch phases and invitations
+  (`access`), the waitlist, files and share links (`storage`), referrals, the contact
+  form, dev inbox and support inbox every app's `email` carries, and the deprecated
   `billing.api.listAdminWebhooks`, removed before release. The backend component's own
   functions added since (`access.rekeyInvite`, `notifications.channelOpen` and the rest) are
   callable only from the app's functions.
@@ -321,7 +321,7 @@ What the checkpoint found:
   function without one. Every probe held: **no gap**, and the ratchet is still empty. Two
   administrator reads let an administrator's visit read, by the Billing tab's rule:
   `getReferralConsole` and the deprecated `billing.api.listAdminWebhooks`. The metered AI
-  functions an app defines with `ai.stream`, `ai.chat`, `ai.knowledge` and `defineJobQueue` are
+  functions an app defines with `ai.stream`, `ai.chat`, `ai.knowledge` and `ai.defineQueue` are
   app code built from the package's guards, held by `ai-chat.test.ts` and `jobs.test.ts`, not by
   the registry.
 - **Static analysis.** `pnpm test:security` and `fallow security --gate new --changed-since
@@ -364,7 +364,7 @@ what was decided:
   the same `getPricing`, so an agent never offers a retired plan as on sale. Pinned by
   `test/convex-component/pricing.test.ts` and the probe suite's policy registry. **New.**
 - **Promotions** (the catalog's `discounts`; `discount` on `billing:generateCheckoutLink` and
-  `billing:getPricing`, `billing.checkout`, `billing.applyDiscount` and `setupBilling`'s
+  `billing:getPricing`, `billing.checkout`, `billing.applyDiscount` and the `billing` key's
   `checkoutDiscount`; 2026-10-19). A discount is the provider's own, declared in the catalog and
   pushed by `billing sync`; nothing in the browser creates or changes one. A client names a
   catalog discount only by key and only a public one, which has a code anyone may type anyway:
@@ -488,7 +488,7 @@ what was decided:
   checks is the billing entity's, the active workspace unless the app's `resolveEntity` names
   another. Pinned by `test/convex-component/billing-flows.test.ts` (a removed member, the
   `{ userId }` path, an empty feature) and `test/unit/functions-builders.test.ts`. **New.**
-- **Email language and previews** (`user.locale`, `setupEmail({ messages })`, `email.api`'s previews;
+- **Email language and previews** (`user.locale`, `defineBackend({ email: { messages } })`, `email.api`'s previews;
   2026-10-19). The account's language is written by the request that creates the account (its
   `Accept-Language`, cut to one language tag of at most 35 characters) and by the person on
   `/update-user`, where a value that is not a language tag is refused (Better Auth runs the
@@ -785,7 +785,7 @@ what was decided:
   refusal. The suites keep a fake of the provider's API under `test/fixtures/polar-fake`, which
   no build ships. **Removed.** Pinned by `test/unit/env-registry.test.ts`,
   `test/unit/ai-models.test.ts` and `test/unit/polar-fake.test.ts`.
-- **The dev inbox** (`nuxt-backend email inbox`, `useSandboxInbox`, `setupEmail(…).api.getSandboxInbox`;
+- **The dev inbox** (`nuxt-backend email inbox`, `useSandboxInbox`, `backend.email.api.getSandboxInbox`;
   2026-10-27). The mail a deployment outside production sent to the email provider's test
   addresses, read back from the provider's own log of sent email with the deployment's
   `EMAIL_API_KEY`; the package keeps no copy. It answers only for a provider test address, only
@@ -930,7 +930,7 @@ what was decided:
   the caller typed before any limit was spent, and the second asked it with no code waiting for
   the pair, so any signed-in account could learn, without limit, which addresses an invite list,
   a domain policy or a ban list admits. The first step now asks nothing until a code to the
-  current address is waiting, and, with `rateLimiter` passed to `setupAuth` (the scaffold
+  current address is waiting, and, with the rate limiter mounted (the scaffold
   passes it), spends the caller's own `emailChange` request (five an hour) before the gate
   answers; the second asks only about a pair the first let through. **Fixed.**
   Pinned by `test/unit/email-change-flow.test.ts`.
@@ -1122,7 +1122,7 @@ what was decided:
   Pinned by `test/unit/doctor-prod-probes.test.ts` (a local server; no cookie or authorization
   header leaves), `test/unit/doctor-prod-posture.test.ts`, `test/unit/email-posture.test.ts` and
   `test/convex-component/posture.test.ts`.
-- **Model calls** (`setupAi({ model })`, `ctx.model()`, `ai.modelStatus()`; 2026-10-19). A
+- **Model calls** (`defineBackend({ ai: { model } })`, `ctx.model()`, `ai.modelStatus()`; 2026-10-19). A
   `provider/model` id reaches the AI Gateway only with the deployment's `AI_GATEWAY_API_KEY`,
   passed to the gateway provider explicitly, so it never falls back to an ambient credential. The
   key stays on the deployment: `modelStatus` reports a state and the id, never a value, and

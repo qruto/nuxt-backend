@@ -10,7 +10,6 @@
   "types": [
     "Activation",
     "ActivationTask",
-    "ActivationView",
     "AdminFunnel",
     "AppEventType",
     "AuditEntry",

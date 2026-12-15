@@ -1,5 +1,5 @@
 import { millis, num, str, stringMetadata } from '../http.js'
-import type { CheckoutLink, PolarOrganization, ProviderAccount, HeldDiscount, ProviderEmail, ProviderFeature, ProviderFeatureKind, ProviderMetadata, ProviderMeter } from '../objects.js'
+import type { CheckoutLink, ProviderOrganization, ProviderAccount, HeldDiscount, ProviderEmail, ProviderFeature, ProviderFeatureKind, ProviderMetadata, ProviderMeter } from '../objects.js'
 import { PROVIDER_EMAILS } from '../objects.js'
 import { MANAGED_BY, type ProviderProduct } from '../provider.js'
 import type { Raw } from './pages.js'
@@ -137,7 +137,7 @@ export function polarAccount(data: Raw): ProviderAccount | null {
 }
 
 /** What of the organization only Polar has. */
-export function polarOrganization(data: Raw): PolarOrganization | null {
+export function polarOrganization(data: Raw): ProviderOrganization | null {
   const slug = str(data.slug)
   const subscriptions = raw(data.subscription_settings)
   if (!slug || !subscriptions) return null

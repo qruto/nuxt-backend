@@ -20,7 +20,7 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 const backend = components.backend
 
 const billing = {
-  requireEntity: async () => ({ userId: WORKSPACE, email: 'a@b.co' }),
+  requireEntity: async () => ({ kind: 'workspace', id: WORKSPACE, email: 'a@b.co' }),
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number }) => {
     const externalId = crypto.randomUUID()
     const result = await ctx.runMutation(backend.billing.debit, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId })

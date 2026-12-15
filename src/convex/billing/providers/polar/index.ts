@@ -1,7 +1,7 @@
 import { BILLING_CAPABILITIES } from '../capabilities.js'
 import { ENTITY_METADATA_KEY, millis, num, pathSegment, providerClient, providerUrl, sameUrl, str, strs } from '../http.js'
 import type { BillingProvider, BillingProviderOptions } from '../provider.js'
-import type { Order, Refund, ProviderSubscription } from '../records.js'
+import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { BillingHttpError, BillingUnsupportedError } from '../types.js'
 import { type PolarCatalog, polarCatalog } from './catalog.js'
 import { everyPolarPage, notFound, type Page, pageOf, type Raw, readAs } from './pages.js'
@@ -167,7 +167,7 @@ export function createPolarProvider({ apiKey, environment, fetch: fetchImpl, tim
     listSubscriptions: (customerId, cursor) => pageOf(call, { operation: 'subscription list', path: 'subscriptions/', query: { customer_id: customerId }, read: polarSubscription }, cursor),
     getOrder: async orderId => readAs('order read', polarOrder(await getOrder(orderId))),
     // Paid ones only: a pending or void order of the list is nothing the package keeps.
-    listOrders: (customerId, cursor) => pageOf<Order>(call, { operation: 'order list', path: 'orders/', query: { customer_id: customerId }, read: polarOrder, keep: polarOrderPaid }, cursor),
+    listOrders: (customerId, cursor) => pageOf<ProviderOrder>(call, { operation: 'order list', path: 'orders/', query: { customer_id: customerId }, read: polarOrder, keep: polarOrderPaid }, cursor),
     changePlan: ({ subscriptionId, productId, proration }) => patchSubscription('plan change', subscriptionId, { product_id: productId, proration_behavior: proration === 'immediately' ? 'invoice' : 'next_period' }),
     cancelPlanChange: subscriptionId => patchSubscription('plan change cancellation', subscriptionId, { pending_update: null }),
     cancelSubscription: (subscriptionId, options) => patchSubscription('cancellation', subscriptionId, {

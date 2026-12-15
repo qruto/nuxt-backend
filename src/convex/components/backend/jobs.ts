@@ -29,7 +29,7 @@ import { vJobHold, vJobUsage } from './schema.js'
 import { fileOwnerOf, reown } from './storage.js'
 
 /**
- * The generation queue's rows (`defineJobQueue`, `nuxt-backend/ai`): the
+ * The generation queue's rows (`backend.ai.defineQueue`, `nuxt-backend/ai`): the
  * line, its pick, each job's lease and outcome, the budget windows, the
  * model limits and the administrator's retunes. The app's queue calls these
  * with its policy from `backend/jobs.ts`; the work runs on the app's

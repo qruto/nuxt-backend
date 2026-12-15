@@ -65,7 +65,7 @@ export function setupWorkflows(
   })
 }
 
-/** One email in an {@link defineEmailSequence} drip. */
+/** One email in an `defineEmailSequence` drip. */
 export interface EmailSequenceStep<Data> {
   /** Delay before this step, in milliseconds from the previous one. */
   after: number

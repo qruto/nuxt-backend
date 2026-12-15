@@ -822,6 +822,16 @@ const joinWaitlist: PackagedApi["joinWaitlist"];
 
 ***
 
+### leaveRoom
+
+```ts
+const leaveRoom: PackagedApi["leaveRoom"];
+```
+
+`backend:leaveRoom`: a public mutation of presence, with the `presence` key.
+
+***
+
 ### leaveWaitlist
 
 ```ts
@@ -959,6 +969,16 @@ const listOrders: PackagedApi["listOrders"];
 ```
 
 `backend:listOrders`: a public action of billing, with the `billing` key.
+
+***
+
+### listRoomMembers
+
+```ts
+const listRoomMembers: PackagedApi["listRoomMembers"];
+```
+
+`backend:listRoomMembers`: a public query of presence, with the `presence` key.
 
 ***
 
@@ -1279,6 +1299,16 @@ const sendEmailPreview: PackagedApi["sendEmailPreview"];
 ```
 
 `backend:sendEmailPreview`: an internal mutation of email.
+
+***
+
+### sendHeartbeat
+
+```ts
+const sendHeartbeat: PackagedApi["sendHeartbeat"];
+```
+
+`backend:sendHeartbeat`: a public mutation of presence, with the `presence` key.
 
 ***
 

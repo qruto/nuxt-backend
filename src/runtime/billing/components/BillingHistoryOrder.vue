@@ -15,7 +15,7 @@ const { labels } = view
 const { t, locale } = labels
 const busy = computed(() => view.context.value.pending === props.order.id)
 // An invoice exists only once the provider finalized one; offering the link before that would open a 404.
-const hasInvoice = computed(() => view.invoices() && props.order.isInvoiceGenerated !== false)
+const hasInvoice = computed(() => view.invoices() && props.order.hasInvoice)
 // The row is named by its date and charge, which describe its invoice button too.
 const dateId = computed(() => view.partId(props.order.id, 'date'))
 const descriptionId = computed(() => view.partId(props.order.id, 'description'))
@@ -31,12 +31,12 @@ const named = computed(() => `${dateId.value} ${descriptionId.value}`)
     <span
       :id="dateId"
       data-history="order-date"
-    >{{ formatDate(order.createdAt, { dateStyle: 'medium' }, locale) }}</span>
+    >{{ formatDate(order.paidAt, { dateStyle: 'medium' }, locale) }}</span>
     <span
       :id="descriptionId"
       data-history="order-description"
-    >{{ order.product?.name ?? order.invoiceNumber ?? order.id }}</span>
-    <span data-history="order-amount">{{ formatMoney(order.totalAmount, order.currency, locale) }}</span>
+    >{{ order.name ?? order.invoiceNumber ?? order.id }}</span>
+    <span data-history="order-amount">{{ formatMoney(order.amount, order.currency, locale) }}</span>
     <span data-history="order-status">{{ valueLabel(labels, 'history', 'statuses', order.status) }}</span>
     <button
       v-if="hasInvoice"

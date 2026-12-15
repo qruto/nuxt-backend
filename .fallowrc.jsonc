@@ -222,7 +222,8 @@
       // getOrders' guard in provider and adapter mode (billing/history.ts,
       // commerce-history.ts): who asks, then configured or not, then the
       // throttle. Three calls whose order is the access policy, read in place.
-      "dup:0c44b893:2"
+      "dup:0c44b893:2",
+      "dup:83d8481e:2" // a refund as the provider records store it (billing.tables.ts) ↔ as an administrator reads it (billing/validators.ts)
     ]
   },
 

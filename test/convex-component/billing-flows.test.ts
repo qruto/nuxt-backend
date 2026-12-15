@@ -137,9 +137,9 @@ const testApp = backendTest(defineSchema({}), {
   },
   // A plan change the app's server schedules for the period's end: a client may not pick that proration.
   [`${SCAFFOLD}plans.ts`]: async () => {
-    const { billing } = await registrationBackend<{ billing: { updateSubscription: (ctx: unknown, options: { productId: string, proration: 'next_period' }) => Promise<unknown> } }>()
-    return { changeAtPeriodEnd: actionGeneric({ args: { productId: v.string() }, handler: async (ctx, { productId }) => {
-      await billing.updateSubscription(ctx, { productId, proration: 'next_period' })
+    const { billing } = await registrationBackend<{ billing: { changePlan: (ctx: unknown, options: { plan: string, interval: 'month' | 'year', proration: 'next_period' }) => Promise<unknown> } }>()
+    return { changeAtPeriodEnd: actionGeneric({ args: { plan: v.string(), interval: v.union(v.literal('month'), v.literal('year')) }, handler: async (ctx, args) => {
+      await billing.changePlan(ctx, { ...args, proration: 'next_period' })
       return null
     } }) }
   },
@@ -359,7 +359,7 @@ describe('the billing section\'s states, on the fake provider', () => {
 
   test('a plan change scheduled for the period\'s end reads back, and cancelling it keeps the plan', async () => {
     const ada = await subscribed()
-    await ada.action(fn<'action'>('plans:changeAtPeriodEnd'), { productId: ids.products.team! })
+    await ada.action(fn<'action'>('plans:changeAtPeriodEnd'), { plan: 'team', interval: 'month' })
     await settle()
     expect((await current(ada))?.pendingChange).toMatchObject({ plan: 'team' })
     await ada.action(fn<'action'>('backend:cancelPlanChange'), {})

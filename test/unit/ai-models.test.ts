@@ -106,7 +106,7 @@ const components = {
 function makeBilling(value = 50): Billing {
   const reservation: Reservation = { entityId: 'org_1', externalId: 'ext_1', reserved: true, meter: 'credits', meterId: 'm1', value }
   return {
-    requireEntity: vi.fn(async () => ({ userId: 'org_1', email: 'a@b.co' })),
+    requireEntity: vi.fn(async () => ({ kind: 'workspace', id: 'org_1', email: 'a@b.co' })),
     reserveCredits: vi.fn(async () => reservation),
     settleSpend: vi.fn(async () => {}),
     releaseSpend: vi.fn(async () => {}),

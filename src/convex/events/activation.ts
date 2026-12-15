@@ -40,11 +40,6 @@ export interface ActivationTask {
   scope?: ActivationScope
 }
 
-/** The checklist from {@link defineActivation}: pass it to `defineBackend({ events: { checklist } })`. */
-export interface Activation {
-  readonly tasks: readonly Readonly<ActivationTask>[]
-}
-
 const KEY = /^[A-Z0-9][\w-]{0,39}$/i
 const APP_KIND = /^app\.[a-z][a-z0-9_]{0,63}$/
 
@@ -97,7 +92,7 @@ function taskProblem(task: unknown, index: number): string | null {
  * ])
  * ```
  */
-export function defineActivation(tasks: readonly ActivationTask[]): Activation {
+export function defineActivation(tasks: readonly ActivationTask[]): ActivationTask[] {
   if (!Array.isArray(tasks)) throw new TypeError('[nuxt-backend] defineActivation: pass an array of tasks, each `{ key, label, done }`.')
   if (tasks.length < ACTIVATION_TASKS_MIN || tasks.length > ACTIVATION_TASKS_MAX) {
     throw new RangeError(`[nuxt-backend] defineActivation: a checklist holds ${ACTIVATION_TASKS_MIN} to ${ACTIVATION_TASKS_MAX} tasks, and this one has ${tasks.length}.`)
@@ -109,7 +104,7 @@ export function defineActivation(tasks: readonly ActivationTask[]): Activation {
     if (seen.has(task.key)) throw new RangeError(`[nuxt-backend] defineActivation: two tasks share the key \`${task.key}\`; each needs its own.`)
     seen.add(task.key)
   })
-  return { tasks: tasks.map(task => Object.freeze({ ...task })) }
+  return tasks.map(task => Object.freeze({ ...task }))
 }
 
 /** One task as a reader gets it: the definition, and whether (and when) the event landed. */
@@ -125,7 +120,7 @@ export interface ActivationTaskView {
 }
 
 /** The checklist as one person reads it. */
-export interface ActivationView {
+export interface Activation {
   tasks: ActivationTaskView[]
   /** How many tasks are done. */
   done: number

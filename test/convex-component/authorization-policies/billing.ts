@@ -5,7 +5,7 @@ export const billingPolicies: Record<string, Policy> = {
   // billing.ts: the workspace's billing. Reading it is for members; buying,
   // changing the plan and the provider's records are for whoever manages it;
   // the portal and the plan's lifecycle are a person's own.
-  'backend:createCheckout': { access: 'manage', impersonation: 'refused', inputs: ['catalog', 'redirect', 'metadata', 'trial', 'discount'] },
+  'backend:createCheckout': { access: 'manage', impersonation: 'refused', inputs: ['catalog', 'redirect', 'metadata', 'trial', 'discount', 'consent'] },
   'backend:createPortal': { access: 'manage', impersonation: 'refused', inputs: ['redirect'] },
   'backend:getPricing': { access: 'public', byDesign: 'The plans and packs on sale, rendered on the server for signed-out visitors and crawlers alike: the same for everyone.' },
   // The purchaser pays at the provider's checkout, for someone else.

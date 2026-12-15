@@ -5,7 +5,7 @@ import { BILLING_ACCESS, type BillingContext, resolveLimit, resolvePage } from '
 import { logBackend } from '../core/log.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
-import type { PurchaseRules } from './purchase.js'
+import { productOfItem } from './catalog-keys.js'
 import type { UpdatedSubscription, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingDiscounts, SubscriptionTarget } from './types/options.js'
 import type { BillingDomain } from './types/surface.js'
@@ -28,8 +28,7 @@ export const CANCELLATION_COMMENT_MAX = 500
 
 /** Discounts and the subscription lifecycle — every write goes to the provider. */
 export function createSubscriptions(
-  { components, adapter, reads, cache, requireEntity, requireProviderAccess, requireLaunched, throttle, throttleCaller, recordEvent, requireCapability }: BillingContext,
-  { requirePlan }: PurchaseRules,
+  { components, adapter, catalogIds, reads, cache, requireEntity, requireProviderAccess, requireLaunched, throttle, throttleCaller, recordEvent, requireCapability }: BillingContext,
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
   catalogDiscounts: CatalogDiscounts,
 ) {
@@ -171,7 +170,7 @@ export function createSubscriptions(
     refuse?: (subscription: BillingSubscription) => void | Promise<void>,
     purchase = false,
   ): Promise<UpdatedSubscription> => {
-    const { userId } = await requireEntity(ctx, BILLING_ACCESS.change)
+    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.change)
     if (purchase) await refusePaused(paused, ctx, 'checkout')
     // A switch to a paid plan is a sale: refused until billing is launched.
     if (purchase) requireLaunched(operation)
@@ -188,7 +187,7 @@ export function createSubscriptions(
     // plan change or a resume date reads back before its webhook lands.
     await recordApplied(ctx, userId, updated)
     // The billing manager who made it acted; the webhook that follows records the provider's side.
-    const productId = 'productId' in options && typeof options.productId === 'string' ? options.productId : undefined
+    const productId = wanted.kind === 'plan' ? wanted.productId : undefined
     await recordEvent(ctx, userId, { type: 'billing.plan_changed', targetId: subscription.id, data: { change: wanted.kind, ...(productId ? { productId } : {}) } })
     return updated
   }
@@ -213,33 +212,29 @@ export function createSubscriptions(
    * on an offer, and the withdrawal to check its period.
    */
   const subscriptionToChange = async (ctx: RunWriteCtx & { auth?: Auth }, operation: string, options: SubscriptionTarget): Promise<{ userId: string, subscription: BillingSubscription }> => {
-    const { userId } = await requireEntity(ctx, BILLING_ACCESS.change)
+    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.change)
     requireProviderAccess(operation)
     const subscription = await resolveSubscription(ctx, userId, options.subscriptionId)
     await refuseFreePlan(ctx, operation, subscription)
     return { userId, subscription }
   }
 
-  const updateSubscription: BillingDomain['updateSubscription'] = async (ctx, options = {}) => {
-    if (!options.productId && !options.proration) {
-      throw backendError('invalid_input', { field: 'productId' }, '[nuxt-backend] updateSubscription: pass `productId` (the plan to switch to) and/or `proration`.')
-    }
-    let atPeriodEnd = false
-    return changeSubscription(ctx, 'plan change', options, () => ({
-      kind: 'plan',
-      productId: options.productId,
-      // From a yearly price to a monthly one: at the paid year's end,
-      // whatever proration was asked for.
-      atPeriodEnd: atPeriodEnd || options.proration === 'next_period',
-    }), async (subscription) => {
-      if (!options.productId) return
-      // The plan to switch to is one the app sells as a plan, whoever asks.
-      const target = await requirePlan(ctx, options.productId)
-      if (options.productId === subscription.productId) {
-        throw backendError('invalid_input', { field: 'productId', reason: 'current_plan' }, `[nuxt-backend] updateSubscription: the subscription is already on ${options.productId}.`)
+  const changePlan: BillingDomain['changePlan'] = (ctx, { plan, interval, proration, subscriptionId }) => {
+    let productId: string | undefined
+    let atPeriodEnd = proration === 'next_period'
+    return changeSubscription(ctx, 'plan change', { subscriptionId }, () => ({ kind: 'plan', productId, atPeriodEnd }), async (subscription) => {
+      productId = productOfItem(catalogIds, { plan, interval })
+      if (productId === subscription.productId) {
+        throw backendError('invalid_input', { field: 'plan', reason: 'current_plan' }, `[nuxt-backend] changePlan: the subscription is on \`${plan}\` already.`)
       }
-      atPeriodEnd = await leavesPaidYear(ctx, subscription.productId, target)
-    }, Boolean(options.productId))
+      // A product the products table has loaded: a provider product that was never synced has no interval to compare.
+      const target = await reads.product(ctx, productId)
+      if (!target?.interval) {
+        throw backendError('invalid_input', { field: 'plan' }, '[nuxt-backend] changePlan: `plan` is no recurring plan that `npx nuxt-backend billing sync` has loaded yet.')
+      }
+      // From a yearly price to a monthly one: at the paid year's end, whatever proration was asked for.
+      atPeriodEnd ||= await leavesPaidYear(ctx, subscription.productId, target)
+    }, true)
   }
 
   const cancelSubscription: BillingDomain['cancelSubscription'] = (ctx, options = {}) => {
@@ -319,7 +314,7 @@ export function createSubscriptions(
     return updated
   }
 
-  return { discounts, applyDiscount, withChanges, subscriptionToChange, resolveSubscription, updateSubscription, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
+  return { discounts, applyDiscount, withChanges, subscriptionToChange, resolveSubscription, changePlan, cancelSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }
 }
 
 export type BillingSubscriptions = ReturnType<typeof createSubscriptions>

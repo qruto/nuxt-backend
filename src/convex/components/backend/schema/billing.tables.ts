@@ -239,6 +239,8 @@ export const vRenewalConsent = v.object({
   createdAt: v.number(),
   subscriptionId: v.optional(v.string()),
   consentedAt: v.optional(v.number()),
+  /** Set once the proof outlives its three years, as its plan runs or ended less than a year before: when the sweep looks at it again. */
+  keepUntil: v.optional(v.number()),
 })
 
 // The neutral billing records: one set of tables for every provider. A row
@@ -320,6 +322,8 @@ export const billingOrderFields = {
   amount: v.number(),
   taxAmount: v.union(v.null(), v.number()),
   currency: v.string(),
+  /** The number on its invoice, where the provider gives one with the order. */
+  invoiceNumber: v.union(v.null(), v.string()),
   /** What the order's own lines span, where the provider says: its history's, never the key of the plan's credit grant. */
   periodStart: v.union(v.null(), v.number()),
   periodEnd: v.union(v.null(), v.number()),
@@ -613,12 +617,16 @@ export const billingTables = {
   // renewal law asks a seller to keep it: written as the checkout is made
   // (what it showed: the plan, the price and its interval, the terms
   // version, who), confirmed when the subscription it started arrives, and
-  // deleted three years after. An unconfirmed row goes after two days.
+  // kept while that subscription runs: until three years after the consent
+  // or one year after the contract ended, whichever is later (Cal. Bus. &
+  // Prof. Code § 17602). An unconfirmed row goes after two days.
   billingRenewalConsents: defineTable(vRenewalConsent)
     .index('checkoutId', ['checkoutId'])
     .index('entityId', ['entityId'])
     .index('userId', ['userId'])
     .index('consentedAt_createdAt', ['consentedAt', 'createdAt'])
+    // The sweep's read: the proofs it never looked at by their consent, then the ones due again.
+    .index('keepUntil_consentedAt', ['keepUntil', 'consentedAt'])
     .index('subscriptionId_consentedAt', ['subscriptionId', 'consentedAt']),
   // What the billing lifecycle did once and when: the annual renewal
   // reminder of a subscription (`renewal:<id>`), an abandoned checkout's
@@ -631,7 +639,7 @@ export const billingTables = {
     .index('at', ['at']),
   // An EU withdrawal through the withdrawal button: the subscription it
   // ended, who pressed it and when (the receipt's date and time). Kept
-  // three years, as the consent proof is.
+  // three years.
   billingWithdrawals: defineTable({
     entityId: v.string(),
     subscriptionId: v.string(),
@@ -704,8 +712,10 @@ export const billingTables = {
   // Each refund and dispute. One that arrives before its order is kept with
   // no entity and nothing counted, and applied when the order lands. `counted` is how much of it the
   // order's `refundedAmount` and the credit ledger hold: a failed refund
-  // gives it back, once. `requestedBy` is who asked through the app, absent
-  // for one made at the provider. The record is a `Refund` of either kind.
+  // gives it back, once. `requestedBy` is the administrator who asked through
+  // the app, absent for one made at the provider: written before the provider
+  // is asked, on a pending row under the request's idempotency key, which the
+  // refund's first delivery takes over. The record is a `Refund` of either kind.
   billingReversals: defineTable({
     ...billingReversalFields,
     entityId: v.union(v.null(), v.string()),

@@ -1,9 +1,12 @@
 import type { Campaign } from '../../events/funnel.js'
 import type { CancellationReason, Proration, ProviderDiscount, RefundReason } from './base.js'
 import type { CatalogInterval, MeterUnit } from '../catalog.js'
+import type { OrderReason, OrderStatus } from '../providers/records.js'
 
 // What the subscription, order, usage, refund, discount and checkout
-// operations take and return.
+// operations take and return. `useBilling` has types of the same names for a
+// page's own calls: they are never imported from one path.
+// fallow-ignore-file duplicate-export
 
 /** Shared addressing for the subscription-lifecycle operations. */
 export interface SubscriptionTarget {
@@ -15,11 +18,13 @@ export interface SubscriptionTarget {
   subscriptionId?: string
 }
 
-/** Options for `billing.updateSubscription` (upgrade / downgrade). */
-export interface UpdateSubscriptionOptions extends SubscriptionTarget {
-  /** The product to switch to. */
-  productId?: string
-  /** How to settle the mid-period money difference. */
+/** What `backend.billing.changePlan` takes. */
+export interface ChangePlanOptions extends SubscriptionTarget {
+  /** The plan to switch to, by its catalog key. */
+  plan: string
+  /** The plan's interval; its monthly price without one, else its only one. */
+  interval?: CatalogInterval
+  /** How to settle the mid-period money difference. Without one, the provider's own default. */
   proration?: Proration
 }
 
@@ -58,29 +63,39 @@ export interface OrdersOptions {
 
 /**
  * A past charge, as the records the backend keeps hold it, on every
- * provider: every date an ISO string (Convex cannot serialize `Date`).
- * `listOrders` answers these fields and no other.
+ * provider. `backend.billing.listOrders` answers these fields and no
+ * other: what the provider was sent with the checkout, and its own ids of
+ * the customer and the checkout, stay on the server (`ProviderOrder`).
  */
-export interface BillingOrder {
+export interface Order {
   id: string
-  createdAt: string
-  status: string
-  /** Amount in the currency's minor unit (cents), after discounts and taxes. */
-  totalAmount: number
-  currency: string
-  paid: boolean
-  /** Assigned when the invoice is finalized; `null` on draft orders. */
-  invoiceNumber: string | null
-  /** Whether an invoice PDF exists yet — `billing.getInvoiceUrl` needs one. */
-  isInvoiceGenerated: boolean
-  /** How much of it was refunded, in the same minor unit. */
+  /** Why it was charged: a one-time purchase, a subscription's start, its renewal, or a plan change. */
+  reason: OrderReason
+  /** `partially_refunded` and `refunded` once money went back, `disputed` while a chargeback is open or lost. */
+  status: OrderStatus
+  /** What was charged, tax included, in the currency's minor unit (cents). */
+  amount: number
+  /** The tax in it, `null` where the provider reported none. */
+  taxAmount: number | null
+  /** How much of it was given back. */
   refundedAmount: number
-  /** The tax in it, in the same minor unit, where the provider reported it. */
-  taxAmount?: number
-  /** The provider's product the order bought; `null` for one that names none. */
+  currency: string
+  /** When it was paid, in epoch milliseconds. */
+  paidAt: number
+  /** The first day it paid for, in epoch milliseconds; `null` for a one-time purchase. */
+  periodStart: number | null
+  /** The end of what it paid for. */
+  periodEnd: number | null
+  /** The provider's product it bought; `null` for one that names none. */
   productId: string | null
-  /** The subscription the order paid for; `null` for a one-time purchase. */
+  /** That product's name in your catalog; `null` for one the catalog does not hold. */
+  name: string | null
+  /** The subscription it paid for; `null` for a one-time purchase. */
   subscriptionId: string | null
+  /** The number on its invoice: Polar's, and Stripe's for a subscription's charge; `null` where the provider gives none with the order. */
+  invoiceNumber: string | null
+  /** Whether `backend.billing.getInvoiceUrl` has an invoice to link. Not on Creem, which emails each receipt. */
+  hasInvoice: boolean
 }
 
 /** A page of provider records, plus the token that reads the next one. */
@@ -134,26 +149,6 @@ export interface RefundOrderOptions {
    */
   amount?: number
   reason: RefundReason
-  /**
-   * Withdraw the order's benefits as well. The provider only allows this for
-   * one-time purchases — a subscription's benefits are withdrawn when the
-   * subscription itself is revoked.
-   */
-  revokeBenefits?: boolean
-  /** Extra key-value data stored on the refund. */
-  metadata?: Record<string, string | number | boolean>
-}
-
-/** The outcome of `billing.refundOrder`, JSON-normalized. */
-export interface RefundRecord {
-  id: string
-  orderId: string
-  status: string
-  reason: string
-  /** Refunded amount in the currency's minor unit (cents). */
-  amount: number
-  currency: string
-  revokeBenefits: boolean
 }
 
 /** Filters for `backend.billing.discounts.list`. */
@@ -222,20 +217,15 @@ export interface CheckoutTrial {
 }
 
 /**
- * Everything `createCheckout` accepts from a
- * client. A type alias rather than an interface so it can type the
- * registered action itself (Convex's `DefaultFunctionArgs` needs an implicit
- * index signature, which only aliases get).
+ * What a checkout takes: `backend.billing.checkout` from server code, and
+ * the `createCheckout` function a client calls, which refuses a `trial`.
  *
  * What is bought and where the buyer lands are checked on the server: one
  * item of the app's catalog, a plan by `plan` and `interval` or a pack
- * by `pack`, and `origin` and `successUrl` on
- * the site's own origin (`SITE_URL`) or one of `trustedOrigins`. The trial
- * is the product's own, and a discount is the code the customer types,
- * `discountCode`, or a public promotion of the catalog by its key
- * (`discount`): a different trial, a promotion only the server applies and
- * a discount by id are the server's choice, through `billing.checkout`.
+ * by `pack`, and `origin` and `successUrl` on the site's own origin
+ * (`SITE_URL`) or one of `trustedOrigins`.
  */
+// A type alias rather than an interface, so it can type the registered action itself: Convex's `DefaultFunctionArgs` needs an implicit index signature, which only aliases get.
 export type CheckoutOptions = {
   /** The plan's catalog key: a paid plan, never the free one. */
   plan?: string
@@ -247,11 +237,6 @@ export type CheckoutOptions = {
   origin: string
   /** Where the buyer lands after paying. */
   successUrl: string
-  /**
-   * Refused: a checkout starts a subscription, and `changePlan` switches
-   * one.
-   */
-  subscriptionId?: string
   /** The app's own keys: none the package reads back (see `RESERVED_METADATA_KEYS`). */
   metadata?: Record<string, string>
   /** BCP-47 language tag for the checkout UI. */
@@ -287,11 +272,12 @@ export type CheckoutOptions = {
    */
   discountCode?: string
   /**
-   * A public promotion of the catalog to apply, by its key (`'launch'`):
-   * one with a `code`, for a product it applies to. Any other key is
-   * refused as `invalid_input` (`discount`), and so is one the provider
-   * no longer redeems (ended, used up), so the caller can check out
-   * without it. One discount per checkout: not beside `discountCode`.
+   * A discount of the catalog to apply, by its key (`'launch'`), for a
+   * product it applies to. From a client only a public promotion, one with a
+   * `code`; server code may apply one without. Any other key is refused as
+   * `invalid_input` (`discount`), and so is one the provider no longer
+   * redeems (ended, used up): check out again without it to sell at the
+   * regular price. One discount per checkout: not beside `discountCode`.
    */
   discount?: string
   /** Campaign attribution, stored as `utm_*` metadata. */
@@ -305,28 +291,23 @@ export type CheckoutOptions = {
    * joins nothing.
    */
   emailOptOut?: boolean
-}
-
-/**
- * What `billing.checkout` takes from server code: everything a client
- * may send, plus what only the server chooses. Its `discount` may name any
- * discount of the catalog, one without a code included.
- */
-export type ServerCheckoutOptions = Omit<CheckoutOptions, 'plan' | 'interval' | 'pack'> & {
-  /** Provider product ids, each one from the app's catalog. */
-  productIds: string[]
   /**
-   * The trial for this checkout: `false` removes the product's own, an
-   * override grants at most 30 days. Omit to keep the product's own trial.
+   * For a credit pack whose use starts at once, sold to people in the EU:
+   * `true` once the buyer ticked the box that says so (its label is
+   * `DIGITAL_CONSENT.text`). The server writes the proof, the wording's
+   * version and the time, into the checkout, the provider and the paid order
+   * keep it, and the buyer is emailed a confirmation that states it
+   * (`purchaseConfirmation`). `false` is refused as `invalid_input`
+   * (`digitalConsent`), and so is a consent for a plan. Omit it where no
+   * box was shown: the buyer keeps their 14 days.
+   */
+  digitalConsent?: boolean
+  /**
+   * The trial for this checkout, the server's to choose: `false` removes
+   * the product's own, and one of yours grants at most 30 days. Omit to keep
+   * the product's own trial. `createCheckout` refuses it from a client.
    */
   trial?: CheckoutTrial | false
-  /**
-   * Pre-apply a discount by **id** — the form the provider's checkout
-   * payload takes, and the server's to choose: a 100% discount minted for
-   * one claim must never be a client's to name. Prefer `discount` for a
-   * catalog promotion.
-   */
-  discountId?: string
 }
 
 /**

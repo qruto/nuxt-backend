@@ -6,7 +6,7 @@ import type { AuthMutationCtx, AuthSetupComponents } from './types.js'
 import { asMutationCtx, type AuthRuntime } from './runtime.js'
 
 // The claim at sign-up: an account a person creates in a browser that
-// started guest jobs signed out (`defineJobQueue({ guest })`) takes them.
+// started guest jobs signed out (`backend.ai.defineQueue({ guest })`) takes them.
 // The browser is known by the visitor cookie the app's proof route set,
 // which the auth proxy forwards with the sign-up request, and only a cookie
 // whose MAC holds under PROTECTION_PROOF_SECRET names one: an id alone

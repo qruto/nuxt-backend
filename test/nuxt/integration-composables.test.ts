@@ -194,7 +194,7 @@ describe('useBilling', () => {
     )
     // The trial and a discount by id are the server's: never sent; nor a provider product id.
     const sent = actionSpy.mock.calls[0]![1] as Record<string, unknown>
-    for (const field of ['trialInterval', 'trialIntervalCount', 'discountId', 'productIds', 'pack']) expect(sent).not.toHaveProperty(field)
+    for (const field of ['trial', 'discountId', 'productIds', 'pack']) expect(sent).not.toHaveProperty(field)
     expectOpenedInNewTab(openSpy, 'https://polar.test/checkout')
 
     // Without an interval, the server sells the plan at its monthly price, or its only one; a pack goes by its key alone.
@@ -206,17 +206,18 @@ describe('useBilling', () => {
     expect(actionSpy.mock.calls[2]![1]).not.toHaveProperty('plan')
   })
 
-  // Code written for an earlier release, or plain JavaScript, may still send
-  // a trial or a discount id: passed on, the server refuses it by name.
-  it('checkout passes a trial or discount id on, for the server to refuse', async () => {
+  // A trial and a provider's ids are for the app's own server code: whatever
+  // plain JavaScript passes, the composable sends the options it has.
+  it('checkout sends no trial, discount id or product id, whatever it is passed', async () => {
     const api = { createCheckout: checkoutRef } as unknown as BillingApi
     const actionSpy = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://polar.test/checkout' })
     stubNewTab()
     const { result } = await mountWithConvex(client, () => useBilling({ api }))
 
-    await result.checkout({ plan: 'pro' }, { trialInterval: 'day', trialIntervalCount: 7, discountId: 'disc_1' } as never)
+    await result.checkout({ plan: 'pro' }, { trial: { interval: 'day', count: 7 }, discountId: 'disc_1', productIds: ['prod_1'] } as never)
 
-    expect(actionSpy).toHaveBeenCalledWith(checkoutRef, expect.objectContaining({ trialInterval: 'day', trialIntervalCount: 7, discountId: 'disc_1' }))
+    const sent = actionSpy.mock.calls[0]![1] as Record<string, unknown>
+    for (const field of ['trial', 'discountId', 'productIds']) expect(sent).not.toHaveProperty(field)
   })
 
   it('checkout redirects in the same tab when redirect is set', async () => {
@@ -491,7 +492,7 @@ describe('useOrders', () => {
   })
   const ordersApi = { listOrders: ordersRef, getInvoiceUrl: invoiceRef } as unknown as BillingApi
   const page = {
-    items: [{ id: 'ord_1', createdAt: '2026-08-01T00:00:00.000Z', status: 'paid', totalAmount: 900, currency: 'EUR' }],
+    items: [{ id: 'ord_1', paidAt: Date.parse('2026-08-01T00:00:00.000Z'), status: 'paid', amount: 900, currency: 'eur' }],
     pagination: { totalCount: 3, maxPage: 3 },
   }
 

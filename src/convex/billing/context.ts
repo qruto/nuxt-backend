@@ -228,7 +228,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
       ? (typeof claims.activeOrganizationId === 'string' ? claims.activeOrganizationId : null)
       : identity.subject
     if (!entityId) return null
-    return { userId: entityId, email: typeof claims.email === 'string' ? claims.email : '' }
+    return { id: entityId, kind: billTo, email: typeof claims.email === 'string' ? claims.email : '' }
   }
 
   const reads = createAccessReads(components.backend.adapter.findOne as AdapterFindOne)
@@ -290,7 +290,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
         : backendError('no_workspace', {}, detail)
     }
     if (billTo !== 'workspace') return entity
-    const role = await reads.memberRole(ctx, identity.subject, entity.userId, rule.reread)
+    const role = await reads.memberRole(ctx, identity.subject, entity.id, rule.reread)
     if (!role) return backendError('forbidden', { reason: 'not_member' }, '[nuxt-backend] Billing: the caller is no member of this workspace (any more).')
     if (rule.access !== 'member' && !hasAnyRole(role, BILLING_MANAGER_ROLES)) {
       return backendError('forbidden', { reason: 'not_billing_manager', message: NOT_BILLING_MANAGER }, `[nuxt-backend] ${NOT_BILLING_MANAGER}`)

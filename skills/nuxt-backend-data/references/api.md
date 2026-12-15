@@ -37,8 +37,6 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Export | What it is |
 |---|---|
-| `setupPresence()` | Who is here, for a page, a document or a workspace: Convex's presence component (`@convex-dev/presence`, mounted as `presence` in `convex.config.ts`) behind the backend's sign-in. |
-| `defineSearch()` | Define a ready-to-call Convex search query from a search-index config. |
 | `search()` | A fluent, type-safe builder over Convex's native full-text search. |
 | `DEFAULT_ACCEPTED_TYPES` | The types the storage domain keeps by default: raster images whose metadata it strips. |
 | `DEFAULT_MAX_FILE_SIZE` | The largest file the storage domain keeps by default: 10 MB. |
@@ -46,6 +44,5 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `SIGNED_URL_TTL` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
 | `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
-| `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
 
-Types: `PresenceComponents`, `PresenceSetup`, `RoomMember`, `PresenceOptions`, `SearchConfig`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
+Types: `RoomMember`, `PresenceOptions`, `SearchOptions`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.

@@ -289,27 +289,27 @@ export interface NamedModerationProvider {
   id: 'azure-content-safety' | 'openai-moderation' | 'arachnid-shield'
   /** The env names it needs on the deployment. */
   env: readonly string[]
-  /** `azureContentSafety({ region })` as a literal. */
+  /** The `region` beside `provider: 'azure'`, as a literal. */
   region?: string
 }
 
-/** Each provider's factory, as the backend calls it, and the env it reads. */
-const MODERATION_FACTORIES: ReadonlyArray<[RegExp, NamedModerationProvider]> = [
-  [/\bazureContentSafety\s*\(/, { id: 'azure-content-safety', env: ['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY'] }],
-  [/\bopenaiModeration\s*\(/, { id: 'openai-moderation', env: ['SECOND_OPINION_KEY'] }],
-  [/\barachnidShield\s*\(/, { id: 'arachnid-shield', env: ['KNOWN_ABUSE_KEY'] }],
+/** Each provider, as a key of `ai.moderation` names it, and the env it reads. */
+const MODERATION_KEYS: ReadonlyArray<[RegExp, NamedModerationProvider]> = [
+  [/\bcontentSafety\s*:\s*(?:\[\s*)?\{[^}]*\bprovider\s*:\s*(['"`])azure\1/, { id: 'azure-content-safety', env: ['CONTENT_SAFETY_ENDPOINT', 'CONTENT_SAFETY_KEY'] }],
+  [/\bsecondOpinion\s*:\s*\{[^}]*\bprovider\s*:\s*(['"`])openai\1/, { id: 'openai-moderation', env: ['SECOND_OPINION_KEY'] }],
+  [/\bknownAbuse\s*:\s*\{[^}]*\bprovider\s*:\s*(['"`])arachnid-shield\1/, { id: 'arachnid-shield', env: ['KNOWN_ABUSE_KEY'] }],
 ]
 
-/** `region: '…'` in an `azureContentSafety({ … })` call. */
-const AZURE_REGION = /\bazureContentSafety\s*\(\s*\{[^}]*\bregion\s*:\s*(['"`])([\w-]+)\1/
+/** `region: '…'` inside `contentSafety: { … }`. */
+const AZURE_REGION = /\bcontentSafety\s*:\s*(?:\[\s*)?\{[^}]*\bregion\s*:\s*(['"`])([\w-]+)\1/
 
 /** The moderation providers the backend in `rootDir` names: what doctor checks the keys and the region of. */
 export function moderationProviders(rootDir: string): NamedModerationProvider[] {
   const named = new Map<string, NamedModerationProvider>()
   for (const code of backendSources(rootDir)) {
-    const { plain, bare } = blanked(code)
-    for (const [call, provider] of MODERATION_FACTORIES) {
-      if (!call.test(bare)) continue
+    const { plain } = blanked(code)
+    for (const [key, provider] of MODERATION_KEYS) {
+      if (!key.test(plain)) continue
       const region = provider.id === 'azure-content-safety' ? AZURE_REGION.exec(plain)?.[2] : undefined
       named.set(provider.id, { ...provider, ...(region ? { region } : {}) })
     }

@@ -1183,7 +1183,7 @@
         "withdrawalsHint": "Jeder Tarif endete sofort. Die Erstattung, abzüglich der genutzten Leistungen, müssen Sie innerhalb von 14 Tagen veranlassen.",
         "withdrawalsEmpty": "Keine Widerrufe.",
         "consentsTitle": "Nachweise der Verlängerungszustimmung",
-        "consentsHint": "Was jeder Checkout mit Verlängerung angezeigt hat und wer zugestimmt hat, drei Jahre lang aufbewahrt.",
+        "consentsHint": "Was jeder Checkout mit Verlängerung angezeigt hat und wer zugestimmt hat, mindestens drei Jahre lang aufbewahrt.",
         "consentsEmpty": "Noch keine Zustimmungsnachweise.",
         "columns": {
           "entity": "Abrechnungseinheit",
@@ -2874,6 +2874,12 @@
         "subject": "Wir haben Ihren Widerruf für {plan} erhalten",
         "intro": "Wir haben Ihren Widerruf des Vertrags über {plan} am {at} (UTC) erhalten.",
         "next": "Der Tarif ist beendet. Eine fällige Erstattung wird innerhalb von 14 Tagen auf die ursprüngliche Zahlungsmethode überwiesen."
+      },
+      "purchaseConfirmation": {
+        "subject": "Ihr Kauf: {item}",
+        "intro": "Sie haben {item} am {at} (UTC) gekauft.",
+        "consent": "Beim Bezahlen haben Sie verlangt, dass der Zugang sofort beginnt, und bestätigt, dass Sie damit Ihr Widerrufsrecht für diesen Kauf verlieren.",
+        "receipt": "Der Zahlungsbeleg kommt in einer eigenen E-Mail."
       },
       "waitlistConfirmation": {
         "subject": "Sie stehen auf der Warteliste",

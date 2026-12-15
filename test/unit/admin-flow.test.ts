@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAccessControl } from 'better-auth/plugins/access'
 import { admin } from 'better-auth/plugins'
 import { adminAc, defaultStatements, userAc } from 'better-auth/plugins/admin/access'
-import { IMPERSONATION_SESSION_SECONDS } from '#hub/constants'
+import { IMPERSONATION_TTL } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
 import { administratorsOf, impersonationSeconds } from '../../src/convex/auth/plugins'
 import { isAdministrator } from '../../src/convex/core/policy'
@@ -59,8 +59,8 @@ describe('an impersonation', () => {
     const { session } = await response.json() as { session: { expiresAt: string, impersonatedBy: string } }
     expect(session.impersonatedBy).toBe(root.userId)
     const lasts = new Date(session.expiresAt).getTime() - started
-    expect(lasts).toBeLessThanOrEqual(IMPERSONATION_SESSION_SECONDS * 1000 + 5_000)
-    expect(lasts).toBeGreaterThan((IMPERSONATION_SESSION_SECONDS - 60) * 1000)
+    expect(lasts).toBeLessThanOrEqual(IMPERSONATION_TTL + 5_000)
+    expect(lasts).toBeGreaterThan(IMPERSONATION_TTL - 60_000)
   })
 
   it('takes an administrator role Better Auth\'s roles leave undefined, and lets it use the admin routes', async () => {
@@ -73,9 +73,9 @@ describe('an impersonation', () => {
 
   it('keeps an app\'s shorter duration, and holds a longer or missing one to the package\'s', () => {
     expect(impersonationSeconds({ impersonationSessionDuration: 600 })).toBe(600)
-    expect(impersonationSeconds({ impersonationSessionDuration: 86_400 })).toBe(IMPERSONATION_SESSION_SECONDS)
-    expect(impersonationSeconds({ impersonationSessionDuration: 0 })).toBe(IMPERSONATION_SESSION_SECONDS)
-    expect(impersonationSeconds(undefined)).toBe(IMPERSONATION_SESSION_SECONDS)
+    expect(impersonationSeconds({ impersonationSessionDuration: 86_400 })).toBe(IMPERSONATION_TTL / 1000)
+    expect(impersonationSeconds({ impersonationSessionDuration: 0 })).toBe(IMPERSONATION_TTL / 1000)
+    expect(impersonationSeconds(undefined)).toBe(IMPERSONATION_TTL / 1000)
   })
 
   it('is refused for an administrator\'s account, even where the app\'s roles grant impersonate-admins', async () => {

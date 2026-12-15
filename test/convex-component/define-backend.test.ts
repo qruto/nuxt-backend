@@ -178,6 +178,7 @@ describe('a domain the options leave out', () => {
     expect(await refusal(ada.mutation(api.backend.ensureReferralCode, {}))).toMatchObject(unconfigured('referrals'))
     expect(await refusal(ada.action(api.backend.cancelSubscription, {}))).toMatchObject(unconfigured('billing'))
     expect(await refusal(ada.query(api.backend.getAdminCosts, { since: 0 }))).toMatchObject(unconfigured('ai'))
+    expect(await refusal(ada.query(api.backend.listRoomMembers, { roomToken: 'room' }))).toMatchObject(unconfigured('presence'))
   })
 
   test('refuses its helpers the same way, when the app\'s own code calls one', async () => {
@@ -204,6 +205,38 @@ describe('no `access` key', () => {
   test('is an open app: the one phase `public`, and nobody needs a ticket to sign up', async () => {
     expect(await t.query(api.backend.getAccessPhase, {})).toEqual({ phase: 'public', phases: ['public'] })
     expect(await t.query(api.notes.admission, { email: 'first@example.com' })).toMatchObject({ phase: 'public' })
+  })
+})
+
+describe('what `backend` defines for the app', () => {
+  async function withNotes() {
+    const ada = await asUser(t)
+    for (const body of ['tea one', 'tea two', 'tea three', 'coffee']) await ada.mutation(api.notes.addNote, { body })
+    return ada
+  }
+
+  test('a search asks for a session, and answers its own `limit` of rows unless the call names one', async () => {
+    const ada = await withNotes()
+    expect(await refusal(t.query(api.notes.searchNotes, { query: 'tea' }))).toMatchObject({ code: 'unauthenticated' })
+    expect(await ada.query(api.notes.searchNotes, { query: 'tea' })).toHaveLength(2)
+    expect(await ada.query(api.notes.searchNotes, { query: 'tea', limit: 3 })).toHaveLength(3)
+    expect(await ada.query(api.notes.searchNotes, { query: '  ' })).toEqual([])
+  })
+
+  test('a search with `access: \'public\'` answers anyone', async () => {
+    await withNotes()
+    expect((await t.query(api.notes.searchPublicNotes, { query: 'coffee' })).map((note: { body: string }) => note.body)).toEqual(['coffee'])
+  })
+
+  test.each([0, -1, 1.5, 101])('a search refuses a limit of %s: a caller never reads the table out', async (limit) => {
+    expect(await refusal(t.query(api.notes.searchPublicNotes, { query: 'tea', limit }))).toMatchObject({ code: 'invalid_input', field: 'limit' })
+  })
+
+  test('a retention rule deletes what is past its age', async () => {
+    const ada = await withNotes()
+    expect(await t.mutation(internal.notes.pruneNotes, {})).toEqual({ deleted: 0, more: false })
+    expect(await t.mutation(internal.notes.pruneNotes, { now: Date.now() + 31 * 24 * 60 * 60_000 })).toEqual({ deleted: 4, more: false })
+    expect(await ada.query(api.notes.listNotes, {})).toEqual([])
   })
 })
 

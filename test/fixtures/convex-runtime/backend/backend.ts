@@ -8,4 +8,5 @@ import { model } from './models'
 export const backend = defineBackend({
   billing: { catalog: defineCatalog({ meters: { credits: {} }, plans: {} }), products: {}, billTo: 'user' },
   ai: { model },
+  presence: {},
 })

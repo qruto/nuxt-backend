@@ -42,7 +42,7 @@ new BillingUnsupportedError(
 
 | Parameter | Type |
 | ------ | ------ |
-| `provider` | [`BillingProviderName`](#billingprovidername) |
+| `provider` | [`BillingProviderName`](#billingprovidername-1) |
 | `operation` | `string` |
 | `hint` | `string` |
 
@@ -58,8 +58,8 @@ new BillingUnsupportedError(
 
 | Property | Modifier | Type | Default value | Description | Overrides | Inherited from |
 | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| <a id="name-2"></a> `name` | `readonly` | `"BillingUnsupportedError"` | `'BillingUnsupportedError'` | **`Experimental`** | `Error.name` | - |
-| <a id="provider"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername) | `undefined` | **`Experimental`** | - | - |
+| <a id="name-3"></a> `name` | `readonly` | `"BillingUnsupportedError"` | `'BillingUnsupportedError'` | **`Experimental`** | `Error.name` | - |
+| <a id="provider-1"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername-1) | `undefined` | **`Experimental`** | - | - |
 | <a id="operation"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - |
 | <a id="cause"></a> `cause?` | `public` | `unknown` | `undefined` | **`Experimental`** | - | `Error.cause` |
 | <a id="message"></a> `message` | `public` | `string` | `undefined` | **`Experimental`** | - | `Error.message` |
@@ -98,7 +98,7 @@ new BillingHttpError(
 
 | Parameter | Type |
 | ------ | ------ |
-| `provider` | [`BillingProviderName`](#billingprovidername) |
+| `provider` | [`BillingProviderName`](#billingprovidername-1) |
 | `operation` | `string` |
 | `statusCode` | `number` |
 | `code?` | `string` |
@@ -115,8 +115,8 @@ new BillingHttpError(
 
 | Property | Modifier | Type | Default value | Description | Overrides | Inherited from |
 | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| <a id="name-3"></a> `name` | `readonly` | `"BillingHttpError"` | `'BillingHttpError'` | **`Experimental`** | `Error.name` | - |
-| <a id="provider-1"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername) | `undefined` | **`Experimental`** | - | - |
+| <a id="name-4"></a> `name` | `readonly` | `"BillingHttpError"` | `'BillingHttpError'` | **`Experimental`** | `Error.name` | - |
+| <a id="provider-2"></a> `provider` | `readonly` | [`BillingProviderName`](#billingprovidername-1) | `undefined` | **`Experimental`** | - | - |
 | <a id="operation-1"></a> `operation` | `readonly` | `string` | `undefined` | **`Experimental`** | - | - |
 | <a id="statuscode"></a> `statusCode` | `readonly` | `number` | `undefined` | **`Experimental`** | - | - |
 | <a id="code"></a> `code` | `readonly` | `string` \| `undefined` | `undefined` | **`Experimental`** | - | - |
@@ -236,17 +236,94 @@ guests or people is refused, since a plan here is never priced per seat.
 
 ***
 
-### DigitalConsent
+### BillingProvider
 
-What the buyer agreed to, as a checkout records it.
+The calls every billing provider answers. Every method is one or a few
+HTTP requests; none reads or writes the app's own records. A failed
+request throws `BillingHttpError`; a call the provider's API lacks
+throws `BillingUnsupportedError`.
+
+`retryable` says the same request may pass later, never that it is safe
+to repeat: a write that timed out may have been carried out. A read is
+repeated freely; a write is repeated only under an idempotency key the
+provider honors (Stripe, Dodo), and otherwise reconciled from the
+provider's delivery.
+
+An answer the adapter cannot use throws `ProviderAnswerError`: a body
+that is not JSON, an object it cannot read whole (a listing fails on
+that object, named, and never leaves it out), a URL that is not a plain
+`https:` one. Every URL an adapter returns (a checkout, a portal, an
+invoice) passed that check.
 
 #### Properties
 
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="at"></a> `at` | `number` | When they ticked it, in Unix milliseconds. |
-| <a id="version"></a> `version` | `string` | - |
-| <a id="texthash"></a> `textHash` | `string` | The SHA-256 hex of the exact text shown, in the language shown. |
+| Property | Modifier | Type | Description |
+| ------ | ------ | ------ | ------ |
+| <a id="name-2"></a> `name` | `readonly` | [`BillingProviderName`](#billingprovidername-1) | Which of the four. |
+| <a id="environment"></a> `environment` | `readonly` | `ProviderEnvironment` | The provider's sandbox or test mode, or production: picks the API host (Polar, Dodo, Creem) or is implied by the key (Stripe). |
+| <a id="capabilities"></a> `capabilities` | `readonly` | [`BillingCapabilities`](/docs/reference/api/use-billing#billingcapabilities) | This provider's column of `BILLING_CAPABILITIES`. |
+| <a id="createcheckout"></a> `createCheckout` | `public` | (`input`) => `Promise`\<[`Checkout`](#checkout)\> | Open a hosted checkout for one product. Polar `POST /v1/checkouts`, Stripe `POST /v1/checkout/sessions` with `managed_payments[enabled]=true`, Dodo `POST /checkouts`, Creem `POST /v1/checkouts`. A permanent refusal (a 4xx other than 408 and 429) is `retryable: false`, so the caller drops the open `billingCheckouts` row instead of retrying. |
+| <a id="getcheckout"></a> `getCheckout` | `public` | (`checkoutId`) => `Promise`\<\{ `status`: `"expired"` \| `"open"` \| `"completed"`; `orderId`: `string` \| `null`; `subscriptionId`: `string` \| `null`; `amount?`: `number` \| `null`; \}\> | Read a checkout back by id: what `finishCheckout` verifies a plain return against, what a reuse and the outbox runner's sweep ask before they hand one out again or call it abandoned. `amount` is what it charges, a code taken off, where the read says (Stripe); `null` where it does not. |
+| <a id="createportal"></a> `createPortal` | `public` | (`customerId`, `options?`) => `Promise`\<\{ `url`: `string`; \}\> | A link into the provider's customer portal for one customer. Polar a customer session, Stripe a billing-portal session, Dodo and Creem a portal link. |
+| <a id="verifyredirect"></a> `verifyRedirect` | `public` | (`search`) => `Promise`\<`boolean`\> | Whether the query on the success URL is the provider's own. Only where `capabilities.redirect` is `signed` (Creem: SHA-256 over the pairs with the API key as salt); the others throw `BillingUnsupportedError`. Access is granted by `order.paid`, never by the redirect. |
+| <a id="customers"></a> `customers` | `readonly` | \{ `find`: (`entity`) => `Promise`\< \| \{ `id`: `string`; \} \| `null`\>; `create`: (`entity`, `idempotencyKey`) => `Promise`\<\{ `id`: `string`; \}\>; `delete`: (`customerId`) => `Promise`\<`void`\>; `deleteByEntity?`: (`entityId`) => `Promise`\<`void`\>; `known?`: (`customerId`) => `Promise`\<`boolean`\>; \} | The provider's customer of a billing entity. |
+| `customers.find` | `public` | (`entity`) => `Promise`\< \| \{ `id`: `string`; \} \| `null`\> | Find the customer of an entity: by external id on Polar, by the `entity_id` metadata key on Stripe (search) and Dodo, by email on Creem. `null` for none. |
+| `customers.create` | `public` | (`entity`, `idempotencyKey`) => `Promise`\<\{ `id`: `string`; \}\> | Create the customer of an entity, under a key derived from the entity (`customer:<entityId>`): Stripe and Dodo return the first one to a retry. Polar refuses a second customer with the same external id, which the adapter reads as the first; Creem creates customers only at checkout and throws `BillingUnsupportedError`. |
+| `customers.delete` | `public` | (`customerId`) => `Promise`\<`void`\> | Delete the customer for an account's erasure, where `capabilities.erasure`: Polar `DELETE /v1/customers/{id}?anonymize=true`, Stripe `DELETE /v1/customers/{id}`. Dodo and Creem throw `BillingUnsupportedError`. |
+| `customers.deleteByEntity?` | `public` | (`entityId`) => `Promise`\<`void`\> | Delete the customer of an entity by the entity's id, where the provider keys customers by it and no record links one: Polar `DELETE /v1/customers/external/{entityId}?anonymize=true`, for a customer a checkout made before the records kept it. One the provider does not know is already gone. |
+| `customers.known?` | `public` | (`customerId`) => `Promise`\<`boolean`\> | Whether the provider knows a customer by its id: Polar `GET /v1/customers/{id}`, `false` on a 404. What `billing resync` checks a link 0.6's cache carried over with. Absent elsewhere. |
+| <a id="getsubscription"></a> `getSubscription` | `public` | (`subscriptionId`) => `Promise`\<[`ProviderSubscription`](#providersubscription)\> | A subscription as the provider holds it now: what the pipeline refetches. On Stripe the adapter reads its schedule with it, so `pendingChange` is whole. |
+| <a id="listsubscriptions"></a> `listSubscriptions` | `public` | (`customerId`, `cursor?`) => `Promise`\<`ProviderPage`\<[`ProviderSubscription`](#providersubscription)\>\> | Every subscription of a customer, ended ones included: what `billing resync` rebuilds `billingSubscriptions` from. One the adapter cannot read fails the page: a resync never reads it as absent. |
+| <a id="getorder"></a> `getOrder` | `public` | (`orderId`) => `Promise`\<[`ProviderOrder`](#providerorder)\> | A paid order as the provider holds it now: refetched when a delivery's state of one cannot be ordered against the stored one. |
+| <a id="listorders"></a> `listOrders` | `public` | (`customerId`, `cursor?`) => `Promise`\<`ProviderPage`\<[`ProviderOrder`](#providerorder)\>\> | Every paid order of a customer: what `billing resync` rebuilds `billingOrders` from. Creem lists transactions, not orders: its adapter maps them. |
+| <a id="changeplan"></a> `changePlan` | `public` | (`input`) => `Promise`\<[`ProviderSubscription`](#providersubscription)\> | Change the product. Answers the subscription as it is after the call, which the caller applies like a refetch: the plan shows without waiting for the delivery. A change whose payment is still pending (Stripe `pending_if_incomplete`) answers the subscription unchanged. On Stripe a running schedule is released only after the update succeeds, never before. |
+| <a id="cancelplanchange"></a> `cancelPlanChange` | `public` | (`subscriptionId`) => `Promise`\<[`ProviderSubscription`](#providersubscription)\> | Take back a plan change scheduled for the period's end; answers the subscription unchanged when none is scheduled. |
+| <a id="cancelsubscription"></a> `cancelSubscription` | `public` | (`subscriptionId`, `options?`) => `Promise`\<[`ProviderSubscription`](#providersubscription)\> | Cancel at the period's end, or now with `immediately`. |
+| <a id="uncancelsubscription"></a> `uncancelSubscription` | `public` | (`subscriptionId`) => `Promise`\<[`ProviderSubscription`](#providersubscription)\> | Take a scheduled cancellation back. Dodo: `cancel_at_next_billing_date: false`. |
+| <a id="pausesubscription"></a> `pauseSubscription` | `public` | (`subscriptionId`, `options?`) => `Promise`\<[`ProviderSubscription`](#providersubscription)\> | Pause. `until` is required where `capabilities.pause` is `until-date` and refused where it is `until-resumed`. |
+| <a id="resumesubscription"></a> `resumeSubscription` | `public` | (`subscriptionId`) => `Promise`\<[`ProviderSubscription`](#providersubscription)\> | - |
+| <a id="refundorder"></a> `refundOrder` | `public` | (`input`) => `Promise`\<[`Refund`](#refund)\> | Refund an order, in full or (where `capabilities.refunds` is `partial`) in part. The answer may still be `pending`: the delivery settles it. |
+| <a id="getrefund"></a> `getRefund` | `public` | (`refundId`) => `Promise`\<[`Refund`](#refund)\> | A refund or a dispute as the provider holds it now: what the pipeline refetches when a delivery's state of one cannot be ordered against the stored one. Polar reads it from `GET /v1/refunds/?id=`. |
+| <a id="getinvoice"></a> `getInvoice` | `public` | (`orderId`) => `Promise`\<[`Invoice`](#invoice)\> | Where the order's invoice is. Polar generates one on the first ask and answers `pending` until it is ready. |
+| <a id="catalog-1"></a> `catalog` | `readonly` | \{ `list`: () => `Promise`\<`ProviderProduct`[]\>; `upsert`: (`product`) => `Promise`\<`ProviderProduct`\>; `update?`: (`productId`, `change`) => `Promise`\<`ProviderProduct`\>; `archive`: (`productId`) => `Promise`\<`void`\>; \} | The provider's products, for `billing sync` and `billing check`. |
+| `catalog.list` | `public` | () => `Promise`\<`ProviderProduct`[]\> | - |
+| `catalog.upsert` | `public` | (`product`) => `Promise`\<`ProviderProduct`\> | Create the product of a catalog key, or bring the one that has it in line. Throws `BillingUnsupportedError` where `capabilities.catalog` is `false`. |
+| `catalog.update?` | `public` | (`productId`, `change`) => `Promise`\<`ProviderProduct`\> | Change the trial of a product that exists, or price it in more currencies, and nothing else of it: what it is sold at already stays, with whoever bought it. Polar, which never rewrites a product. |
+| `catalog.archive` | `public` | (`productId`) => `Promise`\<`void`\> | - |
+| <a id="webhooks"></a> `webhooks?` | `readonly` | \{ `find`: (`url`) => `Promise`\<`WebhookEndpoint` \| `null`\>; `ensure`: (`url`, `events`) => `Promise`\<\{ `id`: `string`; `secret`: `string` \| `null`; \}\>; `update`: (`endpointId`, `change`) => `Promise`\<`void`\>; \} | The webhook endpoint, which `billing sync` makes: Polar, Stripe and Dodo. Absent on Creem, where the merchant makes it. |
+| `webhooks.find` | `public` | (`url`) => `Promise`\<`WebhookEndpoint` \| `null`\> | The endpoint at `url` (a trailing slash aside), or `null`: read, never written. What `billing sync` and `billing check` compare, and the one `env rotate` rotates. |
+| `webhooks.ensure` | `public` | (`url`, `events`) => `Promise`\<\{ `id`: `string`; `secret`: `string` \| `null`; \}\> | Create the endpoint for `url`, or subscribe the existing one to `events` and turn it back on. `secret` is returned only when the provider reveals it (Stripe: once, at creation). |
+| `webhooks.update` | `public` | (`endpointId`, `change`) => `Promise`\<`void`\> | Change an endpoint that exists, and never make one: the events it is subscribed to, and on again with `enabled`. What is left out stays as it is. Rejects where the provider has no endpoint with that id. |
+| <a id="discounts-1"></a> `discounts?` | `readonly` | \{ `list`: () => `Promise`\<`HeldDiscount`[]\>; `upsert`: (`discount`) => `Promise`\<`HeldDiscount`\>; `archive`: (`discountId`) => `Promise`\<`void`\>; `customerLimit?`: (`discountId`) => `Promise`\<`number` \| `null`\>; `setCustomerLimit?`: (`discountId`, `limit`) => `Promise`\<`number` \| `null`\>; \} | Discounts of the catalog, where `capabilities.discounts` is `catalog`. |
+| `discounts.list` | `public` | () => `Promise`\<`HeldDiscount`[]\> | - |
+| `discounts.upsert` | `public` | (`discount`) => `Promise`\<`HeldDiscount`\> | Make a discount, or with an `id` change the terms named. A provider keeps some for good: Polar the kind and the duration always, the amount and the months once it is redeemed. |
+| `discounts.archive` | `public` | (`discountId`) => `Promise`\<`void`\> | - |
+| `discounts.customerLimit?` | `public` | (`discountId`) => `Promise`\<`number` \| `null`\> | How often one customer may redeem it, `null` for no limit: read and set on its own, where the provider has one. |
+| `discounts.setCustomerLimit?` | `public` | (`discountId`, `limit`) => `Promise`\<`number` \| `null`\> | Set the limit per customer (`null` lifts it); answers the one the provider then holds. |
+| <a id="meters-1"></a> `meters?` | `readonly` | \{ `list`: () => `Promise`\<`ProviderMeter`[]\>; `create`: (`meter`) => `Promise`\<`ProviderMeter`\>; `total`: (`meterId`, `window`) => `Promise`\<`number`\>; \} | The usage meters of the catalog, where `capabilities.meters`. A meter is never rewritten: its filter and aggregation decide what it counted. |
+| `meters.list` | `public` | () => `Promise`\<`ProviderMeter`[]\> | - |
+| `meters.create` | `public` | (`meter`) => `Promise`\<`ProviderMeter`\> | - |
+| `meters.total` | `public` | (`meterId`, `window`) => `Promise`\<`number`\> | What a meter took in a window. |
+| <a id="features-2"></a> `features?` | `readonly` | \{ `list`: () => `Promise`\<`ProviderFeature`[]\>; `upsert`: (`feature`) => `Promise`\<`ProviderFeature`\>; `attach`: (`productId`, `featureIds`) => `Promise`\<`void`\>; \} | The catalog's features, where `capabilities.features`: Polar's benefits. |
+| `features.list` | `public` | () => `Promise`\<`ProviderFeature`[]\> | - |
+| `features.upsert` | `public` | (`feature`) => `Promise`\<`ProviderFeature`\> | Make a feature, or with an `id` replace its metadata. |
+| `features.attach` | `public` | (`productId`, `featureIds`) => `Promise`\<`void`\> | Make `featureIds` the whole list a product grants: its customers gain the ones added and lose the ones left out. |
+| <a id="account"></a> `account?` | `readonly` | \{ `read`: () => `Promise`\<`ProviderAccount`\>; `update`: (`settings`) => `Promise`\<`void`\>; \} | The merchant's account, where its API reads and changes the settings `doctor` checks. |
+| `account.read` | `public` | () => `Promise`\<`ProviderAccount`\> | - |
+| `account.update` | `public` | (`settings`) => `Promise`\<`void`\> | Change the settings named, and no other. |
+| <a id="organization"></a> `organization?` | `readonly` | \{ `read`: () => `Promise`\<`ProviderOrganization`\>; \} | Polar alone: what its organization sets beyond `account`. |
+| `organization.read` | `public` | () => `Promise`\<`ProviderOrganization`\> | - |
+| <a id="checkoutfields"></a> `checkoutFields?` | `readonly` | \{ `list`: () => `Promise`\<\{ `id`: `string`; `key`: `string` \| `null`; `managed`: `boolean`; \}[]\>; `create`: (`field`) => `Promise`\<\{ `id`: `string`; \}\>; \} | Polar alone: the fields its checkout asks a buyer, objects of their own that products attach. |
+| `checkoutFields.list` | `public` | () => `Promise`\<\{ `id`: `string`; `key`: `string` \| `null`; `managed`: `boolean`; \}[]\> | - |
+| `checkoutFields.create` | `public` | (`field`) => `Promise`\<\{ `id`: `string`; \}\> | - |
+| <a id="checkoutlinks"></a> `checkoutLinks?` | `readonly` | \{ `list`: () => `Promise`\<`CheckoutLink`[]\>; \} | Polar alone: the checkout links made in its dashboard, which sell past the app's checkout. |
+| `checkoutLinks.list` | `public` | () => `Promise`\<`CheckoutLink`[]\> | - |
+| <a id="applydiscount"></a> `applyDiscount?` | `public` | (`subscriptionId`, `discountId`) => `Promise`\<[`ProviderSubscription`](#providersubscription)\> | Put a discount of the catalog on a subscription from its next payment, or take it off with `null`, where `capabilities.discounts` is `catalog`. |
+| <a id="usage-1"></a> `usage?` | `readonly` | \{ `ingest`: (`records`) => `Promise`\<`void`\>; \} | The meter mirror, where `capabilities.meters`: one way, ledger to provider, deduped by each record's id. |
+| `usage.ingest` | `public` | (`records`) => `Promise`\<`void`\> | - |
+| <a id="redeliver"></a> `redeliver?` | `public` | (`deliveryId`) => `Promise`\<`void`\> | Send one webhook delivery again, by its id (the delivery's `webhook-id`), where the provider's API redelivers: Polar. |
+| <a id="rotatesecret"></a> `rotateSecret?` | `public` | (`endpointId`) => `Promise`\<\{ `secret`: `string`; \}\> | A new webhook signing secret for an endpoint, where the provider's API makes one. The old one keeps verifying through `BILLING_WEBHOOK_SECRET`'s accept-list until it is removed. |
+| <a id="verifywebhook"></a> `verifyWebhook` | `public` | (`body`, `headers`, `secrets`, `now?`) => `Promise`\<[`VerifiedDelivery`](#verifieddelivery) \| `null`\> | Verify a delivery against the accepted secrets (first entry primary, the rest a rotation's old ones) and read it into billing events. Pure: no request is made here, so a forged body costs one HMAC. `null` when no secret verifies it, when the signed time is outside the tolerance (300 s), or when a secret is shorter than 16 bytes; nothing of the body is read before that. Schemes: Standard Webhooks on Polar and Dodo (`webhook-id`, `webhook-timestamp`, `webhook-signature`); `Stripe-Signature: t=,v1=` on Stripe; on Creem `creem-signature`, an HMAC-SHA256 of the body alone with no time in it, so freshness is the body's own `created_at`. |
 
 ***
 
@@ -276,7 +353,7 @@ A subscription as an adapter reads one, from a webhook or from the API.
 
 ***
 
-### Order
+### ProviderOrder
 
 A paid charge: a one-time purchase, or one invoice of a subscription.
 
@@ -290,10 +367,11 @@ A paid charge: a one-time purchase, or one invoice of a subscription.
 | <a id="productid-1"></a> `productId` | `string` \| `null` | - |
 | <a id="subscriptionid"></a> `subscriptionId` | `string` \| `null` | - |
 | <a id="checkoutid"></a> `checkoutId` | `string` \| `null` | The checkout that led to it, where the provider says: closes the open `billingCheckouts` row. |
-| <a id="reason"></a> `reason` | `OrderReason` | - |
+| <a id="reason"></a> `reason` | [`OrderReason`](#orderreason) | - |
 | <a id="amount-1"></a> `amount` | `number` | Charged, tax included. A €0 order is real on Polar (a trial's start, a 100 % discount) and never a card update: Dodo's zero-amount `payment.succeeded` for a new payment method reads as `ignored`. |
 | <a id="taxamount"></a> `taxAmount` | `number` \| `null` | - |
 | <a id="currency-2"></a> `currency` | `string` | - |
+| <a id="invoicenumber"></a> `invoiceNumber` | `string` \| `null` | The number on the order's invoice, where the provider gives one with the order: Polar, and Stripe for a subscription's charge. |
 | <a id="periodstart"></a> `periodStart` | `number` \| `null` | What the order's own lines span, where the provider says: a fact of the order, for its history. Never the key of the plan's grant, which is the subscription's current period start: a plan change's lines start on the day of the change. |
 | <a id="periodend"></a> `periodEnd` | `number` \| `null` | The end of that span. |
 | <a id="paidat"></a> `paidAt` | `number` | - |
@@ -314,13 +392,59 @@ was never run live on any.
 | ------ | ------ | ------ |
 | <a id="id-2"></a> `id` | `string` | - |
 | <a id="kind"></a> `kind` | `"refund"` \| `"dispute"` | - |
-| <a id="orderid-1"></a> `orderId` | `string` \| `null` | `null` when the provider's refund names a charge the adapter cannot resolve to an order without a read. |
+| <a id="orderid"></a> `orderId` | `string` \| `null` | `null` when the provider's refund names a charge the adapter cannot resolve to an order without a read. |
 | <a id="status-1"></a> `status` | `"failed"` \| `"pending"` \| `"succeeded"` | Refunds: `pending` → `succeeded` \| `failed`. A dispute is `pending` while open, `succeeded` when lost (the money left) and `failed` when won. |
 | <a id="amount-2"></a> `amount` | `number` | - |
 | <a id="currency-3"></a> `currency` | `string` | - |
 | <a id="reason-1"></a> `reason` | `string` \| `null` | The provider's reason code, lowercase, where it gives one. |
 | <a id="createdat"></a> `createdAt` | `number` | - |
 | <a id="updatedat-2"></a> `updatedAt` | `number` \| `null` | - |
+
+***
+
+### Checkout
+
+A hosted checkout page.
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="id-3"></a> `id` | `string` | - |
+| <a id="url"></a> `url` | `string` | - |
+| <a id="expiresat"></a> `expiresAt` | `number` \| `null` | When the provider stops honoring the URL: Polar and Stripe say, Dodo and Creem do not (`null`: the pipeline assumes 24 hours). |
+
+***
+
+### VerifiedDelivery
+
+A delivery whose signature verified.
+
+- `deliveryId`: from signed material only. The `webhook-id` header on
+  Polar and Dodo (Standard Webhooks signs `id.timestamp.body`), the
+  event's `id` inside the signed body on Stripe and Creem. Never a header
+  the signature does not cover: a replay with a fresh id would run twice.
+  A manual resend keeps the id on Polar, Stripe and Dodo and gets a new
+  one on Creem, where only the transition-keyed effects stop a second run.
+- `sentAt`: the signed timestamp (`webhook-timestamp`, Stripe's `t=`),
+  or the body's `created_at` on Creem's own scheme, which signs no time.
+  It says the delivery is fresh, and nothing else: a retry is sent, and
+  signed, later, so no state is ever ordered by it.
+- `ordering`: `timestamp` when each event carries a `version` the
+  provider vouches for (Polar `modified_at`, Creem `updated_at`);
+  `refetch` when they cannot be ordered (Stripe says never to order by
+  `created`; Dodo's event time does not version its payload), so each
+  named object is read again and ordered by when that read started.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="provider"></a> `provider` | [`BillingProviderName`](#billingprovidername-1) |
+| <a id="deliveryid"></a> `deliveryId` | `string` |
+| <a id="sentat"></a> `sentAt` | `number` |
+| <a id="ordering"></a> `ordering` | `"timestamp"` \| `"refetch"` |
+| <a id="events"></a> `events` | `ProviderEvent`[] |
 
 ***
 
@@ -332,7 +456,7 @@ One referral as its referrer reads it: a state and a time, never who the other p
 
 | Property | Type |
 | ------ | ------ |
-| <a id="id-3"></a> `id` | `string` |
+| <a id="id-4"></a> `id` | `string` |
 | <a id="state"></a> `state` | `ReferralState` |
 | <a id="claimedat"></a> `claimedAt` | `number` |
 | <a id="rewardedat"></a> `rewardedAt` | `number` \| `null` |
@@ -373,8 +497,8 @@ The program a page describes: what each side gets. `null` for a side with no rew
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="referred"></a> `referred` | [`ReferredOffer`](#referredoffer) \| `null` | - |
-| <a id="referrer"></a> `referrer` | [`ReferrerOffer`](#referreroffer) \| `null` | - |
+| <a id="referred"></a> `referred` | \| \{ `kind`: `"discount"`; `name`: `string`; `percentOff?`: `number`; `months?`: `number`; \} \| \{ `kind`: `"trial"`; `days`: `number`; \} \| `null` | - |
+| <a id="referrer"></a> `referrer` | \| \{ `kind`: `"pack"`; `name`: `string`; \} \| \{ `kind`: `"months"`; `months`: `number`; \} \| `null` | - |
 | <a id="holddays"></a> `holdDays` | `number` | The hold, in days. |
 | <a id="caps"></a> `caps` | \{ `perReferrer`: `number` \| `null`; `perMonth`: `number` \| `null`; \} | - |
 | `caps.perReferrer` | `number` \| `null` | - |
@@ -396,7 +520,7 @@ A person's own code and the program it belongs to.
 
 ***
 
-### ReferralsView
+### Referrals
 
 A person's referrals.
 
@@ -407,7 +531,7 @@ A person's referrals.
 | <a id="claimed"></a> `claimed` | `number` |
 | <a id="held"></a> `held` | `number` |
 | <a id="rewarded"></a> `rewarded` | `number` |
-| <a id="referrals"></a> `referrals` | [`Referral`](#referral)[] |
+| <a id="referrals-1"></a> `referrals` | [`Referral`](#referral)[] |
 
 ***
 
@@ -421,21 +545,6 @@ What a visitor reads on the page a referral link opens.
 | ------ | ------ | ------ |
 | <a id="inviter"></a> `inviter` | `string` \| `null` | The first name of the person who invited them, when they have one. |
 | <a id="program-2"></a> `program` | [`ReferralProgram`](#referralprogram) | - |
-
-***
-
-### Referrals
-
-The app's referral program, as `backend.referrals`.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="api"></a> `api` | `ReferralsApi` | The program's functions, which deploy from `backend/backend.ts`. |
-| <a id="codefor"></a> `codeFor` | (`ctx`, `userId`) => `Promise`\<`string` \| `null`\> | A person's code, for a page that carries it (a share page's badge). Made on the first call from a mutation or an action; a query reads the code that exists. `null` when the person has none, or turned the code off for their share pages. |
-| <a id="claimfor"></a> `claimFor` | (`ctx`, `input`) => `Promise`\< \| \{ `claimed`: `true`; \} \| \{ `claimed`: `false`; `reason`: `ClaimRefusal`; \}\> | Claim a new account's referral for `referrerId` from server code, in a mutation or an action: what a member's ticket does for the friend it admits (`access.memberTickets`). The referrer's code is made if they have none. The checks are the claim's own: the first referral claimed wins, an account older than a day is past attribution, an address that is the referrer's is refused, and the reward still waits for the first paid order and the hold. Never an error for a referral that cannot be claimed: `claimed` is `false` and `reason` says why. |
-| <a id="terms"></a> `terms` | `ReferralTerms` | The program's terms as checked, with their defaults. |
 
 ***
 
@@ -456,9 +565,9 @@ Each names the billing entity: a workspace's id, or an account's with
 
 ***
 
-### UpdateSubscriptionOptions
+### ChangePlanOptions
 
-Options for `billing.updateSubscription` (upgrade / downgrade).
+What `backend.billing.changePlan` takes.
 
 #### Extends
 
@@ -469,8 +578,9 @@ Options for `billing.updateSubscription` (upgrade / downgrade).
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
 | <a id="subscriptionid-1"></a> `subscriptionId?` | `string` | Which subscription to act on. Omit for the account's single live subscription — required once `multipleSubscriptions` (the `billing` key) is on and an entity can hold several at once. | `SubscriptionTarget.subscriptionId` |
-| <a id="productid-2"></a> `productId?` | `string` | The product to switch to. | - |
-| <a id="proration-1"></a> `proration?` | [`Proration`](#proration) | How to settle the mid-period money difference. | - |
+| <a id="plan"></a> `plan` | `string` | The plan to switch to, by its catalog key. | - |
+| <a id="interval"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | The plan's interval; its monthly price without one, else its only one. | - |
+| <a id="proration-1"></a> `proration?` | [`Proration`](#proration) | How to settle the mid-period money difference. Without one, the provider's own default. | - |
 
 ***
 
@@ -521,31 +631,6 @@ Options for `billing.getOrders`.
 | <a id="limit"></a> `limit?` | `number` | Orders per page (1–100, default 10). |
 | <a id="cursor"></a> `cursor?` | `string` | An opaque page token from a previous page's `nextCursor`. |
 | <a id="page"></a> `page?` | `number` | The provider's 1-based page number — the raw form of `cursor`. |
-
-***
-
-### BillingOrder
-
-A past charge, as the records the backend keeps hold it, on every
-provider: every date an ISO string (Convex cannot serialize `Date`).
-`listOrders` answers these fields and no other.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-4"></a> `id` | `string` | - |
-| <a id="createdat-1"></a> `createdAt` | `string` | - |
-| <a id="status-2"></a> `status` | `string` | - |
-| <a id="totalamount"></a> `totalAmount` | `number` | Amount in the currency's minor unit (cents), after discounts and taxes. |
-| <a id="currency-4"></a> `currency` | `string` | - |
-| <a id="paid"></a> `paid` | `boolean` | - |
-| <a id="invoicenumber"></a> `invoiceNumber` | `string` \| `null` | Assigned when the invoice is finalized; `null` on draft orders. |
-| <a id="isinvoicegenerated"></a> `isInvoiceGenerated` | `boolean` | Whether an invoice PDF exists yet — `billing.getInvoiceUrl` needs one. |
-| <a id="refundedamount"></a> `refundedAmount` | `number` | How much of it was refunded, in the same minor unit. |
-| <a id="taxamount-1"></a> `taxAmount?` | `number` | The tax in it, in the same minor unit, where the provider reported it. |
-| <a id="productid-3"></a> `productId` | `string` \| `null` | The provider's product the order bought; `null` for one that names none. |
-| <a id="subscriptionid-4"></a> `subscriptionId` | `string` \| `null` | The subscription the order paid for; `null` for a one-time purchase. |
 
 ***
 
@@ -601,7 +686,7 @@ when the catalog names it, and `metadata.meterId` the meter it was spent on.
 | ------ | ------ |
 | <a id="id-5"></a> `id` | `string` |
 | <a id="timestamp"></a> `timestamp` | `string` |
-| <a id="name-4"></a> `name` | `string` |
+| <a id="name-5"></a> `name` | `string` |
 | <a id="units"></a> `units?` | `number` |
 | <a id="unit-1"></a> `unit?` | `MeterUnit` |
 | <a id="metadata-1"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> |
@@ -616,29 +701,9 @@ Options for `billing.refundOrder`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="orderid-2"></a> `orderId` | `string` | - |
+| <a id="orderid-1"></a> `orderId` | `string` | - |
 | <a id="amount-3"></a> `amount?` | `number` | Amount to refund in the currency's minor unit (cents). Omit to refund everything still refundable on the order. |
 | <a id="reason-3"></a> `reason` | [`RefundReason`](#refundreason-1) | - |
-| <a id="revokebenefits"></a> `revokeBenefits?` | `boolean` | Withdraw the order's benefits as well. The provider only allows this for one-time purchases — a subscription's benefits are withdrawn when the subscription itself is revoked. |
-| <a id="metadata-2"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Extra key-value data stored on the refund. |
-
-***
-
-### RefundRecord
-
-The outcome of `billing.refundOrder`, JSON-normalized.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="id-6"></a> `id` | `string` | - |
-| <a id="orderid-3"></a> `orderId` | `string` | - |
-| <a id="status-3"></a> `status` | `string` | - |
-| <a id="reason-4"></a> `reason` | `string` | - |
-| <a id="amount-4"></a> `amount` | `number` | Refunded amount in the currency's minor unit (cents). |
-| <a id="currency-5"></a> `currency` | `string` | - |
-| <a id="revokebenefits-1"></a> `revokeBenefits` | `boolean` | - |
 
 ***
 
@@ -666,7 +731,7 @@ What `billing.applyDiscount` takes.
 | ------ | ------ | ------ |
 | <a id="entityid-2"></a> `entityId` | `string` | The billing entity whose subscription takes the discount, by id: the workspace id (`billTo: 'workspace'`, the default) or the user id. Server code that passes it has decided the entity qualifies; never pass an id a caller sent. |
 | <a id="discount"></a> `discount` | `string` \| `null` | A catalog discount's key, or `null` to remove the subscription's discount. |
-| <a id="subscriptionid-5"></a> `subscriptionId?` | `string` | The subscription, when the entity holds several (`multipleSubscriptions`). |
+| <a id="subscriptionid-4"></a> `subscriptionId?` | `string` | The subscription, when the entity holds several (`multipleSubscriptions`). |
 
 ***
 
@@ -695,7 +760,7 @@ credit-meter balances — normalized for caching into the reactive component tab
 | <a id="customerid-2"></a> `customerId` | `string` \| `null` |
 | <a id="activeproductids"></a> `activeProductIds` | `string`[] |
 | <a id="benefits"></a> `benefits` | `EntitlementBenefit`[] |
-| <a id="meters-1"></a> `meters` | `EntitlementMeter`[] |
+| <a id="meters-2"></a> `meters` | `EntitlementMeter`[] |
 
 ***
 
@@ -709,8 +774,8 @@ are ISO strings, amounts in the currency's smallest unit.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-7"></a> `id` | `string` | The provider's discount id. |
-| <a id="name-5"></a> `name` | `string` | The name the customer sees at checkout. |
+| <a id="id-6"></a> `id` | `string` | The provider's discount id. |
+| <a id="name-6"></a> `name` | `string` | The name the customer sees at checkout. |
 | <a id="code-2"></a> `code?` | `string` | Its code: a public promotion. Absent on one only the server applies. |
 | <a id="percentoff"></a> `percentOff?` | `number` | Percent off, `20` for 20%. |
 | <a id="amountoff"></a> `amountOff?` | `Record`\<`string`, `number`\> | A fixed amount off per currency, lower-case ISO 4217 code → cents. |
@@ -736,14 +801,14 @@ The environment-keyed id map `nuxt-backend billing sync` generates.
 | <a id="superseded"></a> `superseded?` | `Record`\<`string`, `string`\> | A provider id the catalog no longer sells → the product key it sold (`pro`, `pro:year`, a pack's). Stripe makes a new price when a price changes, and the subscribers of the old one stay on it: their plan, its features, quotas and credits read through this map. Never sold again. |
 | <a id="packs-1"></a> `packs?` | `string`[] | The catalog keys of `products` that are credit packs: what a gift may buy. |
 | <a id="passes"></a> `passes?` | `Record`\<`string`, `CatalogPassIds`\> | Plan key → its gift: the private purchase product per length in months (`months`, keyed `'3'`), never sold on its own. The claim holds the plan in the backend's own records, so the pass needs no product, and neither does a reverse trial. |
-| <a id="meters-2"></a> `meters?` | `Record`\<`string`, `CreditMeterConfig`\> | Catalog key → credit meter config. |
+| <a id="meters-3"></a> `meters?` | `Record`\<`string`, `CreditMeterConfig`\> | Catalog key → credit meter config. |
 | <a id="quotas-2"></a> `quotas?` | `Record`\<`string`, `string`\> | **`Experimental`** Quota key → what it counts, as the catalog's `description` says it: each one is reported by `getFeatures` (as `useFeatures().quota()` reads it), granted or not. |
 | <a id="free"></a> `free?` | `string` | The free plan's key (`plans` holds its product): every billing entity starts on it, and returns to it when a paid plan ends. |
 | <a id="welcome"></a> `welcome?` | \{ `meter`: `string`; `units`: `number`; \} | The free plan's welcome credits (`credits: { once: true }` in the catalog): the meter they land on and how many, granted once per person as the first billing entity they own first starts on the free plan. |
 | `welcome.meter` | `string` | - |
 | `welcome.units` | `number` | - |
-| <a id="currency-7"></a> `currency?` | `string` | The currency a visitor pays in when the catalog does not price theirs, lower-case ISO 4217: written for a catalog that prices more than one. |
-| <a id="discounts-1"></a> `discounts?` | `Record`\<`string`, [`Discount`](#discount-2)\> | Discount key → the discount and its terms. A retired one is left out: nothing applies it again. |
+| <a id="currency-5"></a> `currency?` | `string` | The currency a visitor pays in when the catalog does not price theirs, lower-case ISO 4217: written for a catalog that prices more than one. |
+| <a id="discounts-2"></a> `discounts?` | `Record`\<`string`, [`Discount`](#discount-2)\> | Discount key → the discount and its terms. A retired one is left out: nothing applies it again. |
 
 ***
 
@@ -757,11 +822,11 @@ A prepaid-credit consumption event (drawn from the customer's meter balance).
 | ------ | ------ | ------ |
 | <a id="userid-1"></a> `userId?` | `string` | The billing entity id — the workspace id (`billTo: 'workspace'`, the default) or the auth user id (`billTo: 'user'`). Omit to resolve it from the caller's identity (the active workspace / signed-in user). |
 | <a id="meter-1"></a> `meter?` | `string` | A configured credit meter name (`defineBackend({ billing: { credits } })` / catalog key) — the preferred spend target: resolves the meter id, event name, and ingestion shape in one word. |
-| <a id="name-6"></a> `name?` | `string` | The meter event name. Defaults to the configured meter's `eventName`/key. |
+| <a id="name-7"></a> `name?` | `string` | The meter event name. Defaults to the configured meter's `eventName`/key. |
 | <a id="meterid"></a> `meterId?` | `string` | A raw credit meter id to guard against (escape hatch when no named meter config exists). When a meter resolves (by `meter` or `meterId`), the spend is **reserved** against the cached balance first and **blocked** (throws) if it is below `value` — keeping credits strictly prepaid (never billed as overage). The reservation settles in the deployment's credit ledger, or releases on failure, so a failed run never consumes credits. The ledger mirrors a settled spend to the provider's meter later, one way. |
 | <a id="value"></a> `value?` | `number` | Credits required for this spend (default `1`): a finite number above zero. Anything else is refused before the balance or the provider sees it. |
 | <a id="allowoverage"></a> `allowOverage?` | `boolean` | Let the balance go negative instead of refusing the spend — the pay-as-you-go case: the meter has no credit benefit behind it, so every unit is overage the provider invoices at the end of the cycle. Off by default: credits stay strictly prepaid. |
-| <a id="metadata-4"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Event properties used by the meter's aggregation/filter. |
+| <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Event properties used by the meter's aggregation/filter. |
 | <a id="externalid"></a> `externalId?` | `string` | Idempotency key to prevent double-counting (defaults to a random UUID). |
 | <a id="timestamp-1"></a> `timestamp?` | `Date` | Event time (defaults to now). |
 
@@ -798,7 +863,7 @@ A prepaid-credit refund: a grant in the credit ledger, on a sum meter.
 | <a id="userid-2"></a> `userId?` | `string` | The billing entity id; omit to resolve from the caller's identity. |
 | <a id="meter-3"></a> `meter` | `string` | The configured credit meter name to refund on (must be a sum meter). |
 | <a id="value-2"></a> `value` | `number` | Credits to give back: a finite number above zero. |
-| <a id="metadata-5"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Extra event properties. |
+| <a id="metadata-4"></a> `metadata?` | `Record`\<`string`, `string` \| `number` \| `boolean`\> | Extra event properties. |
 | <a id="externalid-2"></a> `externalId?` | `string` | Idempotency key (defaults to a random UUID). |
 
 ***
@@ -812,16 +877,16 @@ A gift purchase record, as stored by the `backend` component
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="id-8"></a> `id` | `string` | - |
+| <a id="id-7"></a> `id` | `string` | - |
 | <a id="recipientemail"></a> `recipientEmail` | `string` | - |
 | <a id="purchaseruserid"></a> `purchaserUserId` | `string` | - |
 | <a id="purchaseremail"></a> `purchaserEmail?` | `string` | Before 0.2 only: gifts no longer keep the purchaser's email. |
 | <a id="purchasername"></a> `purchaserName?` | `string` | - |
 | <a id="productids-1"></a> `productIds` | `string`[] | The credit pack's provider product: what the recipient's claim grants. |
 | <a id="message-2"></a> `message?` | `string` | - |
-| <a id="status-4"></a> `status` | `string` | `'pending'` (the purchaser's checkout is open) → `'paid'` (the purchase is paid and claimable) → `'claimed'`, or `'refunded'` when the purchase was refunded before the claim. |
+| <a id="status-2"></a> `status` | `string` | `'pending'` (the purchaser's checkout is open) → `'paid'` (the purchase is paid and claimable) → `'claimed'`, or `'refunded'` when the purchase was refunded before the claim. |
 | <a id="billingcustomerid"></a> `billingCustomerId?` | `string` | Before 0.2 only: the customer keyed by the recipient's email that the purchase was billed to. |
-| <a id="billingorderid-1"></a> `billingOrderId?` | `string` | The purchase order, on the purchaser's own customer. |
+| <a id="billingorderid"></a> `billingOrderId?` | `string` | The purchase order, on the purchaser's own customer. |
 | <a id="purchaserentityid"></a> `purchaserEntityId?` | `string` | The billing entity that paid. |
 | <a id="pack-1"></a> `pack?` | `string` | The pack's catalog key. |
 | <a id="giftproductid"></a> `giftProductId?` | `string` | The private gift product the purchaser bought. |
@@ -829,21 +894,21 @@ A gift purchase record, as stored by the `backend` component
 | `packCredits.meter` | `string` | - |
 | `packCredits.units` | `number` | - |
 | `packCredits.rollover` | `boolean` | - |
-| <a id="amount-5"></a> `amount?` | `number` | What the purchase charged, in the currency's smallest unit. |
-| <a id="currency-8"></a> `currency?` | `string` | - |
+| <a id="amount-4"></a> `amount?` | `number` | What the purchase charged, in the currency's smallest unit. |
+| <a id="currency-6"></a> `currency?` | `string` | - |
 | <a id="discountid-1"></a> `discountId?` | `string` | The single-use 100% discount the recipient claims the pack with. |
 | <a id="claimingentityid"></a> `claimingEntityId?` | `string` | - |
 | <a id="claiminguserid"></a> `claimingUserId?` | `string` | - |
 | <a id="claimorderid"></a> `claimOrderId?` | `string` | - |
 | <a id="claimedbyuserid"></a> `claimedByUserId?` | `string` | - |
 | <a id="claimedentityid"></a> `claimedEntityId?` | `string` | - |
-| <a id="createdat-2"></a> `createdAt` | `number` | - |
+| <a id="createdat-1"></a> `createdAt` | `number` | - |
 | <a id="paidat-1"></a> `paidAt?` | `number` | - |
 | <a id="notifiedat"></a> `notifiedAt?` | `number` | When the recipient's notification email went out — stamped only after the send succeeded. |
 | <a id="claimedat-1"></a> `claimedAt?` | `number` | - |
 | <a id="refundedat"></a> `refundedAt?` | `number` | - |
 | <a id="refundfailedat"></a> `refundFailedAt?` | `number` | When an adapter provider refused a cancellation's refund at once: the next cancellation asks under a new key. |
-| <a id="plan-1"></a> `plan?` | `string` | A plan pass: the plan's catalog key, and the months the purchaser paid for. |
+| <a id="plan-2"></a> `plan?` | `string` | A plan pass: the plan's catalog key, and the months the purchaser paid for. |
 | <a id="months-1"></a> `months?` | `number` | - |
 | <a id="deliverat"></a> `deliverAt?` | `number` | The date the purchaser chose for the notice (the payment's own moment when none), and when it went out: the recipient sees and claims the gift from then. |
 | <a id="deliveredat"></a> `deliveredAt?` | `number` | - |
@@ -867,8 +932,8 @@ A plan change scheduled for a later date, by catalog key: a downgrade at the per
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plan-2"></a> `plan` | `string` | The plan's catalog key. |
-| <a id="interval-1"></a> `interval` | [`CatalogInterval`](#cataloginterval) \| `null` | The interval of the price it moves to; `null` for a product the catalog no longer names. |
+| <a id="plan-3"></a> `plan` | `string` | The plan's catalog key. |
+| <a id="interval-2"></a> `interval` | [`CatalogInterval`](#cataloginterval) \| `null` | The interval of the price it moves to; `null` for a product the catalog no longer names. |
 | <a id="appliesat"></a> `appliesAt` | `number` | When it applies, epoch ms. |
 
 ***
@@ -881,11 +946,11 @@ A plan pass the billing entity holds: the plan, gifted until its end, with no ca
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plan-3"></a> `plan` | `string` | The plan's catalog key. |
+| <a id="plan-4"></a> `plan` | `string` | The plan's catalog key. |
 | <a id="months-2"></a> `months?` | `number` | The months it was gifted for; absent for a reverse trial. |
 | <a id="startedat"></a> `startedAt` | `number` | Epoch ms. |
 | <a id="endsat-1"></a> `endsAt` | `number` | Epoch ms. |
-| <a id="trial-1"></a> `trial?` | `true` | The reverse trial's pass, not a gift. |
+| <a id="trial-2"></a> `trial?` | `true` | The reverse trial's pass, not a gift. |
 
 ***
 
@@ -913,11 +978,11 @@ The checkout the billing entity has open: what a second `createCheckout` returns
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plan-4"></a> `plan?` | `string` | The plan's catalog key, for a plan; absent for a pack. |
-| <a id="interval-2"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | - |
+| <a id="plan-5"></a> `plan?` | `string` | The plan's catalog key, for a plan; absent for a pack. |
+| <a id="interval-3"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | - |
 | <a id="pack-2"></a> `pack?` | `string` | The pack's catalog key, for a pack. |
-| <a id="url"></a> `url` | `string` | - |
-| <a id="expiresat"></a> `expiresAt` | `number` | Epoch ms. |
+| <a id="url-1"></a> `url` | `string` | - |
+| <a id="expiresat-1"></a> `expiresAt` | `number` | Epoch ms. |
 
 ***
 
@@ -931,12 +996,12 @@ What `getAdminRevenue` answers: the sums of billing's records over a window, per
 | ------ | ------ | ------ |
 | <a id="since"></a> `since` | `number` | The window's first moment, in epoch milliseconds: the start of its first UTC day. |
 | <a id="until"></a> `until` | `number` | The window's end: the end of its last UTC day. |
-| <a id="interval-3"></a> `interval` | `RevenueInterval` | - |
-| <a id="currency-9"></a> `currency` | `string` | The currency every amount is in: the billing catalog's, as a lower-case ISO 4217 code (`usd`). |
+| <a id="interval-4"></a> `interval` | `RevenueInterval` | - |
+| <a id="currency-7"></a> `currency` | `string` | The currency every amount is in: the billing catalog's, as a lower-case ISO 4217 code (`usd`). |
 | <a id="totals-1"></a> `totals` | `RevenueValues` | Each metric over the whole window. |
 | <a id="periods"></a> `periods` | `RevenuePeriod`[] | Each metric per period, oldest first. |
 | <a id="cancellations"></a> `cancellations` | `RevenueCancellations` | - |
-| <a id="meters-3"></a> `meters` | `MeterUsage`[] | Usage per meter of the billing catalog, credits included. |
+| <a id="meters-4"></a> `meters` | `MeterUsage`[] | Usage per meter of the billing catalog, credits included. |
 | <a id="capped"></a> `capped?` | `boolean` | `true` when the window held more records than one read sums: the sums leave the rest out, the oldest subscriptions first. Absent otherwise. |
 
 ***
@@ -951,7 +1016,7 @@ What `getAdminRevenue` takes.
 | ------ | ------ | ------ |
 | <a id="since-1"></a> `since` | `number` | The window's start, in epoch milliseconds: read from the start of its UTC day. |
 | <a id="until-1"></a> `until?` | `number` | The window's end, in epoch milliseconds: read to the end of its UTC day. Default: now. |
-| <a id="interval-4"></a> `interval?` | `RevenueInterval` | How the periods are cut. Default `day`. |
+| <a id="interval-5"></a> `interval?` | `RevenueInterval` | How the periods are cut. Default `day`. |
 
 ***
 
@@ -959,14 +1024,14 @@ What `getAdminRevenue` takes.
 
 Who a billing operation runs for: the entity that owns the subscription and
 the credits — a workspace, or a user with `billTo: 'user'` — and the email
-the provider customer is created with. `userId` is the entity's id either
-way.
+the provider customer is created with.
 
 #### Properties
 
 | Property | Type |
 | ------ | ------ |
-| <a id="userid-3"></a> `userId` | `string` |
+| <a id="id-8"></a> `id` | `string` |
+| <a id="kind-1"></a> `kind` | `"user"` \| `"workspace"` |
 | <a id="email"></a> `email` | `string` |
 
 ## Type Aliases
@@ -1037,6 +1102,53 @@ other deployment billing runs on the provider's sandbox, and is launched.
 
 ***
 
+### OrderReason
+
+```ts
+type OrderReason = 
+  | "purchase"
+  | "subscription_create"
+  | "subscription_cycle"
+  | "subscription_update";
+```
+
+Why an order was charged. Every paid one grants (the only grant there is): a renewal's credits are the plan's cycle, a plan change's the new plan's in full, in place of what the period had.
+
+***
+
+### OrderStatus
+
+```ts
+type OrderStatus = "paid" | "partially_refunded" | "refunded" | "disputed";
+```
+
+What became of a paid order's money: kept, given back in part or whole, or disputed (a chargeback open or lost).
+
+***
+
+### Invoice
+
+```ts
+type Invoice = 
+  | {
+  state: "ready";
+  kind: "link";
+  url: string;
+}
+  | {
+  state: "ready";
+  kind: "pdf";
+  bytes: ArrayBuffer;
+}
+  | {
+  state: "pending";
+};
+```
+
+Where an order's invoice is: a hosted page, a PDF to proxy, or not ready yet. Creem has no invoice API.
+
+***
+
 ### BillingProviderName
 
 ```ts
@@ -1047,41 +1159,40 @@ The merchants of record the package sells through.
 
 ***
 
-### ReferredOffer
+### ReferralOffer
 
 ```ts
-type ReferredOffer = 
-  | {
-  kind: "discount";
-  name: string;
-  percentOff?: number;
-  months?: number;
-}
-  | {
-  kind: "trial";
-  days: number;
-};
+type ReferralOffer<Side> = {
+  friend:   | {
+     kind: "discount";
+     name: string;
+     percentOff?: number;
+     months?: number;
+   }
+     | {
+     kind: "trial";
+     days: number;
+   };
+  referrer:   | {
+     kind: "pack";
+     name: string;
+   }
+     | {
+     kind: "months";
+     months: number;
+   };
+}[Side];
 ```
 
-What the person referred gets, in words a page can show.
+What one side of a referral gets, in words a page can show:
+`ReferralOffer<'friend'>` the person referred, `ReferralOffer<'referrer'>`
+who referred them.
 
-***
+#### Type Parameters
 
-### ReferrerOffer
-
-```ts
-type ReferrerOffer = 
-  | {
-  kind: "pack";
-  name: string;
-}
-  | {
-  kind: "months";
-  months: number;
-};
-```
-
-What the referrer gets, in words a page can show.
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-side"></a> `Side` *extends* `"friend"` \| `"referrer"` | `"friend"` \| `"referrer"` |
 
 ***
 
@@ -1142,7 +1253,6 @@ type CheckoutOptions = {
   pack?: string;
   origin: string;
   successUrl: string;
-  subscriptionId?: string;
   metadata?: Record<string, string>;
   locale?: string;
   currency?: string;
@@ -1153,67 +1263,40 @@ type CheckoutOptions = {
   discount?: string;
   utm?: Campaign;
   emailOptOut?: boolean;
+  digitalConsent?: boolean;
+  trial?: CheckoutTrial | false;
 };
 ```
 
-Everything `createCheckout` accepts from a
-client. A type alias rather than an interface so it can type the
-registered action itself (Convex's `DefaultFunctionArgs` needs an implicit
-index signature, which only aliases get).
+What a checkout takes: `backend.billing.checkout` from server code, and
+the `createCheckout` function a client calls, which refuses a `trial`.
 
 What is bought and where the buyer lands are checked on the server: one
 item of the app's catalog, a plan by `plan` and `interval` or a pack
-by `pack`, and `origin` and `successUrl` on
-the site's own origin (`SITE_URL`) or one of `trustedOrigins`. The trial
-is the product's own, and a discount is the code the customer types,
-`discountCode`, or a public promotion of the catalog by its key
-(`discount`): a different trial, a promotion only the server applies and
-a discount by id are the server's choice, through `billing.checkout`.
+by `pack`, and `origin` and `successUrl` on the site's own origin
+(`SITE_URL`) or one of `trustedOrigins`.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plan"></a> `plan?` | `string` | The plan's catalog key: a paid plan, never the free one. |
-| <a id="interval"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | The interval of the plan's price; its monthly one when omitted, else its only one. |
+| <a id="plan-1"></a> `plan?` | `string` | The plan's catalog key: a paid plan, never the free one. |
+| <a id="interval-1"></a> `interval?` | [`CatalogInterval`](#cataloginterval) | The interval of the plan's price; its monthly one when omitted, else its only one. |
 | <a id="pack"></a> `pack?` | `string` | A credit pack's catalog key, instead of a plan. |
 | <a id="origin"></a> `origin` | `string` | The origin of the page embedding the checkout (for the iframe handshake). |
 | <a id="successurl"></a> `successUrl` | `string` | Where the buyer lands after paying. |
-| <a id="subscriptionid-6"></a> `subscriptionId?` | `string` | Refused: a checkout starts a subscription, and `changePlan` switches one. |
-| <a id="metadata-3"></a> `metadata?` | `Record`\<`string`, `string`\> | The app's own keys: none the package reads back (see `RESERVED_METADATA_KEYS`). |
+| <a id="metadata-2"></a> `metadata?` | `Record`\<`string`, `string`\> | The app's own keys: none the package reads back (see `RESERVED_METADATA_KEYS`). |
 | <a id="locale"></a> `locale?` | `string` | BCP-47 language tag for the checkout UI. |
-| <a id="currency-6"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices every product of the checkout in (`getPricing` lists them), else the checkout is refused as `invalid_input` (`currency`). Omit for the catalog's own. |
+| <a id="currency-4"></a> `currency?` | `string` | The currency to pay in, lower-case ISO 4217: one the catalog prices every product of the checkout in (`getPricing` lists them), else the checkout is refused as `invalid_input` (`currency`). Omit for the catalog's own. |
 | <a id="customeripaddress"></a> `customerIpAddress?` | `string` | The visitor's IP address, a location hint for Polar alone: Polar picks the currency and pre-fills the billing country from the address that creates the checkout, which is otherwise the deployment's. A hint only: the buyer can change both, and it sets no price, entitlement or identity. The `useBilling` checkout reads it from the app's server (`/api/backend/visitor-ip`) and sends it; nothing keeps it, and Stripe, Dodo and Creem never receive it. |
 | <a id="prefill"></a> `prefill?` | `CheckoutPrefill` | Pre-filled customer details. |
 | <a id="allowdiscountcodes"></a> `allowDiscountCodes?` | `boolean` | Let the customer type a discount code into the provider's own checkout (default `true`). The provider validates it against the live catalog. |
 | <a id="discountcode"></a> `discountCode?` | `string` | A discount code to apply up front: a campaign link's code, say. The provider checks it like one the customer typed, and a code it does not know refuses the checkout as `invalid_input` (`discountCode`). |
-| <a id="discount-1"></a> `discount?` | `string` | A public promotion of the catalog to apply, by its key (`'launch'`): one with a `code`, for a product it applies to. Any other key is refused as `invalid_input` (`discount`), and so is one the provider no longer redeems (ended, used up), so the caller can check out without it. One discount per checkout: not beside `discountCode`. |
+| <a id="discount-1"></a> `discount?` | `string` | A discount of the catalog to apply, by its key (`'launch'`), for a product it applies to. From a client only a public promotion, one with a `code`; server code may apply one without. Any other key is refused as `invalid_input` (`discount`), and so is one the provider no longer redeems (ended, used up): check out again without it to sell at the regular price. One discount per checkout: not beside `discountCode`. |
 | <a id="utm"></a> `utm?` | [`Campaign`](/docs/reference/api/use-billing#campaign) | Campaign attribution, stored as `utm_*` metadata. |
 | <a id="emailoptout"></a> `emailOptOut?` | `boolean` | The EU soft opt-in's box, where the checkout showed one (when `email.topics` has a `softOptIn` topic): `true` when the person ticked "Don't email me", `false` when they left it. Paid, a checkout with `false` joins the person who opened it to those topics, recorded on the consent ledger with the checkout. Omit it where no box was shown: the order then joins nothing. |
-
-***
-
-### ServerCheckoutOptions
-
-```ts
-type ServerCheckoutOptions = Omit<CheckoutOptions, "plan" | "interval" | "pack"> & {
-  productIds: string[];
-  trial?: CheckoutTrial | false;
-  discountId?: string;
-};
-```
-
-What `billing.checkout` takes from server code: everything a client
-may send, plus what only the server chooses. Its `discount` may name any
-discount of the catalog, one without a code included.
-
-#### Type Declaration
-
-| Name | Type | Description |
-| ------ | ------ | ------ |
-| `productIds` | `string`[] | Provider product ids, each one from the app's catalog. |
-| `trial?` | `CheckoutTrial` \| `false` | The trial for this checkout: `false` removes the product's own, an override grants at most 30 days. Omit to keep the product's own trial. |
-| `discountId?` | `string` | Pre-apply a discount by **id** — the form the provider's checkout payload takes, and the server's to choose: a 100% discount minted for one claim must never be a client's to name. Prefer `discount` for a catalog promotion. |
+| <a id="digitalconsent"></a> `digitalConsent?` | `boolean` | For a credit pack whose use starts at once, sold to people in the EU: `true` once the buyer ticked the box that says so (its label is `DIGITAL_CONSENT.text`). The server writes the proof, the wording's version and the time, into the checkout, the provider and the paid order keep it, and the buyer is emailed a confirmation that states it (`purchaseConfirmation`). `false` is refused as `invalid_input` (`digitalConsent`), and so is a consent for a plan. Omit it where no box was shown: the buyer keeps their 14 days. |
+| <a id="trial-1"></a> `trial?` | `CheckoutTrial` \| `false` | The trial for this checkout, the server's to choose: `false` removes the product's own, and one of yours grants at most 30 days. Omit to keep the product's own trial. `createCheckout` refuses it from a client. |
 
 ***
 
@@ -1255,12 +1338,12 @@ type BillingEvent = (
 }
   | {
   type: "order.paid";
-  order: Order;
+  order: ProviderOrder;
 }
   | {
   type: "order.refunded" | "order.disputed";
   refund: Refund;
-  order: Order | null;
+  order: ProviderOrder | null;
 }) & {
   id: string;
   change: string;
@@ -1286,7 +1369,7 @@ key what the hook starts on `event.id`.
 | ------ | ------ | ------ |
 | `id` | `string` | The change's own id: the same however often the hook hears it, and another for each change (two renewals of a subscription are two). |
 | `change` | `string` | - |
-| `provider` | [`BillingProviderName`](#billingprovidername) | - |
+| `provider` | [`BillingProviderName`](#billingprovidername-1) | - |
 | `entityId` | `string` | - |
 
 ***
@@ -1317,6 +1400,30 @@ type ReferralsOptions = Omit<SetupReferralsOptions, "billing">;
 The referral program, the `referrals` key of `defineBackend`. Needs `billing` beside it.
 
 ## Variables
+
+### DIGITAL\_CONSENT
+
+```ts
+const DIGITAL_CONSENT: {
+  text: "I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts.";
+  version: "2026-11-24";
+};
+```
+
+**`Experimental`**
+
+The checkbox for digital content delivered at once: `text` is its label in
+English, for you to translate with your own, and `version` names that
+wording in the proof a checkout with `digitalConsent: true` keeps.
+
+#### Type Declaration
+
+| Name | Type | Default value |
+| ------ | ------ | ------ |
+| <a id="property-text"></a> `text` | `"I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts."` | `'I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts.'` |
+| <a id="property-version"></a> `version` | `"2026-11-24"` | `'2026-11-24'` |
+
+***
 
 ### BILLING\_EVENTS
 
@@ -1359,30 +1466,6 @@ checkout sets 0 days over it).
 - Creem: docs.creem.io/api-reference. Its API refunds a transaction in
   full (`POST /v1/refunds`, checked 2026-12-08; part of one is refunded in
   the dashboard) and has no invoice endpoint: Creem emails every receipt.
-
-***
-
-### DIGITAL\_CONTENT\_CONSENT\_VERSION
-
-```ts
-const DIGITAL_CONTENT_CONSENT_VERSION: "2026-11-24" = '2026-11-24';
-```
-
-**`Experimental`**
-
-The version of the wording below: bump it whenever the text changes, so a record names what was shown.
-
-***
-
-### DIGITAL\_CONTENT\_CONSENT\_TEXT
-
-```ts
-const DIGITAL_CONTENT_CONSENT_TEXT: "I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts." = 'I want access to start right away, and I understand that I lose my right to withdraw from this purchase once it starts.';
-```
-
-**`Experimental`**
-
-The checkbox's text, in English. Translate it with the app's labels; the record keeps the hash of what was shown.
 
 ## Functions
 
@@ -1431,6 +1514,12 @@ export default defineCatalog({
 ```
 
 ## References
+
+### Order
+
+Re-exports [Order](/docs/reference/api/use-billing#order)
+
+***
 
 ### Price
 

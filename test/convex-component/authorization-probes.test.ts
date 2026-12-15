@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { componentsGeneric, defineSchema, defineTable, type FunctionReference, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
+import presenceTest from '@convex-dev/presence/test'
 import type { TestConvex } from 'convex-test'
 import { RateLimiter } from '@convex-dev/rate-limiter'
 import { asUser, backendTest, type TestUser, type TestUserOptions } from 'nuxt-backend/test'
@@ -29,7 +30,7 @@ import { seedOrder, seedRecordCustomer, seedSubscription } from '../helpers/bill
 // backend.ts is one defineBackend call, every packaged function deployed
 // as `backend:<name>`, and test/helpers/scaffold-backend.ts resolves its
 // imports, so there is no codegen and no deployment. Every option that
-// builds more functions is on here (AI, referrals, content reports, the
+// builds more functions is on here (AI, referrals, presence, content reports, the
 // contact form, launch phases, a shareable table), so every packaged public
 // function answers from what builds it rather than refusing `unavailable`.
 
@@ -43,7 +44,7 @@ const testApp = backendTest(schema, {
   ...ownModules,
   // convex-test finds the functions' root by its `_generated` directory.
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
-}) as unknown as () => TestConvex<ReturnType<typeof defineSchema>>
+}, { mounts: { presence: presenceTest } }) as unknown as () => TestConvex<ReturnType<typeof defineSchema>>
 type App = ReturnType<typeof testApp>
 const SITE = 'http://localhost:3000'
 
@@ -310,8 +311,9 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:createCheckout': (_, input) => ({
     pack: input === 'catalog' ? OFF_CATALOG : PACK,
     ...landing(input),
-    ...(input === 'trial' ? { trialInterval: 'year', trialIntervalCount: 5 } : {}),
+    ...(input === 'trial' ? { trial: { interval: 'week', count: 52 } } : {}),
     ...(input === 'discount' ? { discount: 'founder' } : {}),
+    ...(input === 'consent' ? { digitalConsent: false } : {}),
   }),
   'backend:createPortal': (_, input) => ({ returnUrl: input === 'redirect' ? FOREIGN : `${SITE}/billing` }),
   // A plan's catalog key is off the gift catalog too: gifts are packs only.
@@ -382,6 +384,9 @@ const ARGS: Record<string, (owned: Owned, input?: InputRule) => Record<string, u
   'backend:getShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
   'backend:enableShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
   'backend:revokeShareLink': owned => ({ table: 'strips', id: owned.optIn!.stripId }),
+  'backend:sendHeartbeat': owned => ({ roomId: 'probe', userId: owned.userId, sessionId: 'tab_probe', interval: 10_000 }),
+  'backend:listRoomMembers': owned => ({ roomToken: owned.optIn!.roomToken }),
+  'backend:leaveRoom': owned => ({ sessionToken: owned.optIn!.roomSessionToken }),
   'backend:claimReferral': () => ({ code: 'NOPE' }),
   'backend:getReferralPreview': owned => ({ code: owned.optIn!.referralCode }),
   'backend:setReferralSharing': () => ({ share: true }),
@@ -407,8 +412,9 @@ const INPUT_FIELDS: Record<InputRule, readonly string[]> = {
   catalog: ['plan', 'interval', 'pack'],
   redirect: ['successUrl', 'origin', 'returnUrl'],
   metadata: ['metadata'],
-  trial: ['trialInterval', 'trialIntervalCount'],
-  discount: ['discount', 'discountId'],
+  trial: ['trial'],
+  discount: ['discount'],
+  consent: ['digitalConsent'],
 }
 
 /**
@@ -423,7 +429,7 @@ const RULE_REASONS: Record<string, readonly string[]> = {
   impersonation: ['impersonating'],
   member: ['not_member'],
   admin: ['admin_only', 'role'],
-  owned: ['not_owner', 'not_recipient', 'cannot_share'],
+  owned: ['not_owner', 'not_recipient', 'cannot_share', 'presence_user', 'presence_room'],
   banned: ['banned'],
 }
 
@@ -450,14 +456,16 @@ function refusedByRule(probe: Probe, rule: string, error: unknown): boolean {
  * refused only by the rule it breaks (see {@link refusedByRule}); one its
  * policy lets through counts as refused by anything that refuses a caller:
  * `unauthenticated`, `forbidden`, `no_workspace`. An `input:<rule>` probe
- * only by `invalid_input` on a field of its rule. The principal's own call
+ * only by `invalid_input` on a field of its rule, or by the argument
+ * validator where the function takes no such field. The principal's own call
  * is refused by either. Anything else — `unavailable` from the refused
  * provider request, `not_ready`, a crash — came from past the gate.
  */
 function refuses(probe: Probe | 'principal', error: unknown, rule: string | null): boolean {
   const refusal = getBackendError(error)
   const byCaller = refusal ? CALLER_REFUSALS.has(refusal.code) : (error as { data?: unknown } | null)?.data === 'Unauthenticated'
-  const byInput = (rule: InputRule) => refusal?.code === 'invalid_input' && INPUT_FIELDS[rule].includes(refusal.data.field ?? '')
+  const byInput = (rule: InputRule) => (refusal?.code === 'invalid_input' && INPUT_FIELDS[rule].includes(refusal.data.field ?? ''))
+    || INPUT_FIELDS[rule].some(field => String(error).includes(`Unexpected field \`${field}\` in object`))
   if (probe === 'principal') return byCaller || refusal?.code === 'invalid_input'
   if (probe.startsWith('input:')) return byInput(probe.slice(6) as InputRule)
   return rule ? refusedByRule(probe, rule, error) : byCaller
@@ -644,6 +652,9 @@ interface OptInOwned {
   waitlistToken: string
   /** The principal's referral code. */
   referralCode: string
+  /** The room the principal is in, and the token of the tab that keeps it there. */
+  roomToken: string
+  roomSessionToken: string
   /** A moderation decision about the principal's upload. */
   flagId: string
 }
@@ -669,9 +680,10 @@ async function seedOptIn(t: App, principal: TestUser, owned: Owned): Promise<Own
   await run(t, waitlist!.stage!, { email: 'waiting@example.com', key: 'join_probe', source: 'form' })
   const waitlistToken = await run<string>(t, internalRef('probe:seedEntry'), { email: 'waiting@example.com', join: 'join_probe' })
   const { code: referralCode } = await run<{ code: string }>(t, referrals!.codeFor!, { userId: principal.userId })
+  const { roomToken, sessionToken: roomSessionToken } = await run<{ roomToken: string, sessionToken: string }>(t, (components.presence as unknown as { public: Record<string, FunctionReference<'mutation', 'internal'>> }).public.heartbeat!, { roomId: 'probe', userId: principal.userId, sessionId: 'tab_seed', interval: 10_000 })
   await run(t, moderation!.record!, { userId: principal.userId, stage: 'upload', categories: ['sexual'], blocked: true, escalate: false, model: 'azure-content-safety', providers: ['azure-content-safety'], automated: true, days: 90 })
   const flags = await t.query(moderation!.list! as unknown as FunctionReference<'query', 'internal'>, { paginationOpts: { numItems: 1, cursor: null } }) as { page: Array<{ id: string }> }
-  return { ...owned, optIn: { stripId: stripId!, storageId, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, flagId: flags.page[0]!.id } }
+  return { ...owned, optIn: { stripId: stripId!, storageId, appealToken: APPEAL_TOKEN, appealId: rows.appeals[0]!.id, waitlistToken, referralCode, roomToken, roomSessionToken, flagId: flags.page[0]!.id } }
 }
 
 const OPT_IN_SURFACE: Surface = { ...SCAFFOLD_SURFACE, seed: seedOptIn }
@@ -792,7 +804,7 @@ const olderResolver = setupBilling(userComponents as never, {
   products,
   resolveEntity: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity() as { activeOrganizationId?: string } | null
-    return identity?.activeOrganizationId ? { userId: identity.activeOrganizationId, email: '' } : null
+    return identity?.activeOrganizationId ? { kind: 'workspace', id: identity.activeOrganizationId, email: '' } : null
   },
 })
 const olderResolverApp = backendTest(defineSchema({}), {

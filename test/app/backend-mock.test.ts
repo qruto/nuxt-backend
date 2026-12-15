@@ -368,7 +368,7 @@ describe('the name a function is called by', () => {
     mockBackend()
     expect(new Set(Object.keys(PACKAGED_NAMESPACES).map(namespace => called(namespace, 'getThing')))).toEqual(new Set(['backend:getThing']))
     expect(called('backend', 'getThing')).toBe('backend:getThing')
-    expect(['jobs', 'presence', 'todos'].map(namespace => called(namespace, 'getThing'))).toEqual(['jobs:getThing', 'presence:getThing', 'todos:getThing'])
+    expect(['jobs', 'todos'].map(namespace => called(namespace, 'getThing'))).toEqual(['jobs:getThing', 'todos:getThing'])
   })
 
   it('takes a stub written as `backend:<name>` to the packaged composables', async () => {

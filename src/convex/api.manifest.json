@@ -229,7 +229,7 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
-      "args": "f9bf1f6878c35460",
+      "args": "fe114a2205d32379",
       "returns": "54a27eed635f2569",
       "policy": {
         "access": "user",
@@ -972,6 +972,18 @@
       }
     },
     {
+      "name": "leaveRoom",
+      "domain": "presence",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "7a093977780b784e",
+      "returns": "bcde375ebd4cbacf",
+      "policy": {
+        "access": "public"
+      },
+      "needs": "presence"
+    },
+    {
       "name": "leaveWaitlist",
       "domain": "waitlist",
       "kind": "mutation",
@@ -1124,12 +1136,25 @@
       "kind": "action",
       "visibility": "public",
       "args": "aec95d7e75640c37",
-      "returns": "ed745f1871f14abb",
+      "returns": "a46ed7221b50fda9",
       "policy": {
         "access": "user",
         "entity": "manage"
       },
       "needs": "billing"
+    },
+    {
+      "name": "listRoomMembers",
+      "domain": "presence",
+      "kind": "query",
+      "visibility": "public",
+      "args": "68031d2439304375",
+      "returns": "e6cef1f54662b698",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "presence"
     },
     {
       "name": "listSessions",
@@ -1295,8 +1320,8 @@
       "domain": "billing",
       "kind": "action",
       "visibility": "public",
-      "args": "7007dd424f3121c5",
-      "returns": "dfb8c4df6dcb36fd",
+      "args": "32da53523597964c",
+      "returns": "fbfbbcaafa731324",
       "policy": {
         "access": "admin",
         "recentSignIn": true
@@ -1520,6 +1545,19 @@
       "policy": {
         "access": "internal"
       }
+    },
+    {
+      "name": "sendHeartbeat",
+      "domain": "presence",
+      "kind": "mutation",
+      "visibility": "public",
+      "args": "3e3e4e7203163b74",
+      "returns": "84f1ae86f49ecf3a",
+      "policy": {
+        "access": "user",
+        "sensitive": true
+      },
+      "needs": "presence"
     },
     {
       "name": "sendNotice",

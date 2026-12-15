@@ -125,7 +125,7 @@ export interface ProviderAccount {
 }
 
 /** Polar's organization, beyond what every merchant's account has. */
-export interface PolarOrganization {
+export interface ProviderOrganization {
   slug: string
   /** A customer may hold several subscriptions at the same time. */
   multipleSubscriptions: boolean

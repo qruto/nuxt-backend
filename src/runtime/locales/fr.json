@@ -1183,7 +1183,7 @@
         "withdrawalsHint": "Chaque forfait a pris fin immédiatement. Le remboursement, déduction faite de ce que la personne a utilisé, est à vous d’envoyer sous 14 jours.",
         "withdrawalsEmpty": "Aucune rétractation.",
         "consentsTitle": "Preuves de consentement au renouvellement",
-        "consentsHint": "Ce que chaque paiement avec renouvellement a affiché et qui l’a accepté, conservé trois ans.",
+        "consentsHint": "Ce que chaque paiement avec renouvellement a affiché et qui l’a accepté, conservé au moins trois ans.",
         "consentsEmpty": "Aucune preuve de consentement pour l’instant.",
         "columns": {
           "entity": "Entité de facturation",
@@ -2874,6 +2874,12 @@
         "subject": "Nous avons reçu votre rétractation du forfait {plan}",
         "intro": "Nous avons reçu votre rétractation du contrat {plan} le {at} (UTC).",
         "next": "Le forfait a pris fin. Tout remboursement dû est versé sur le moyen de paiement d’origine sous 14 jours."
+      },
+      "purchaseConfirmation": {
+        "subject": "Votre achat : {item}",
+        "intro": "Vous avez acheté {item} le {at} (UTC).",
+        "consent": "Au moment de payer, vous avez demandé que l’accès commence immédiatement et confirmé que vous perdez alors votre droit de rétractation pour cet achat.",
+        "receipt": "Le reçu de votre paiement arrive dans un e-mail séparé."
       },
       "waitlistConfirmation": {
         "subject": "Vous êtes sur la liste d’attente",

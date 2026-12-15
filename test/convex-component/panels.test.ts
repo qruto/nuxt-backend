@@ -493,8 +493,8 @@ describe('templates/panels/backend', () => {
     const alan = await asUser(t, { name: 'Alan' })
     const own = await ada.mutation(fn<'mutation'>('strips:create'), { idea: 'A cat learns to surf' }) as string
     const theirs = await alan.mutation(fn<'mutation'>('strips:create'), { idea: 'A dog learns to ski' }) as string
-    const join = async (caller: Caller, id: string) => (await caller.mutation(fn<'mutation'>('presence:heartbeat'), { roomId: `strip:${id}`, userId: caller.userId, sessionId: `tab-${caller.userId}`, interval: 10_000 }) as { roomToken: string }).roomToken
-    const people = async (caller: Caller, roomToken: string) => (await caller.query(fn<'query'>('presence:list'), { roomToken }) as Array<{ userId: string }>).map(person => person.userId).sort()
+    const join = async (caller: Caller, id: string) => (await caller.mutation(fn<'mutation'>('backend:sendHeartbeat'), { roomId: `strip:${id}`, userId: caller.userId, sessionId: `tab-${caller.userId}`, interval: 10_000 }) as { roomToken: string }).roomToken
+    const people = async (caller: Caller, roomToken: string) => (await caller.query(fn<'query'>('backend:listRoomMembers'), { roomToken }) as Array<{ userId: string }>).map(person => person.userId).sort()
     const leave = (workspaceId: string, userId: string) => t.mutation(makeFunctionReference<'mutation'>('presence:leaveWorkspace') as unknown as FunctionReference<'mutation', 'internal'>, { workspaceId, userId })
     expect(await refusal(join(alan, own))).toMatchObject({ code: 'forbidden' })
     const room = await join(ada, own)
@@ -506,7 +506,7 @@ describe('templates/panels/backend', () => {
     await t.mutation(adapter().deleteOne, { input: { model: 'member', where: [{ field: 'organizationId', value: ada.workspaceId! }, { field: 'userId', value: grace.userId }] } })
     await leave(ada.workspaceId!, grace.userId)
     expect(await people(ada, room)).toEqual([ada.userId])
-    await expect(grace.query(fn<'query'>('presence:list'), { roomToken: room })).rejects.toThrow(/not in this room/)
+    await expect(grace.query(fn<'query'>('backend:listRoomMembers'), { roomToken: room })).rejects.toThrow(/not in this room/)
     // Her sign-in still names the workspace, but the member table does not.
     expect(await refusal(join(grace, own))).toMatchObject({ code: 'forbidden' })
     // Leaving one workspace leaves another workspace's rooms alone.

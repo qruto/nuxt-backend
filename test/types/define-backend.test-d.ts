@@ -1,8 +1,7 @@
 import type { GenericActionCtx, GenericMutationCtx, HttpRouter } from 'convex/server'
 import { v } from 'convex/values'
 import { describe, expectTypeOf, test } from 'vitest'
-import type { AuthCreatedUser, AuthDeletedUser } from '../../src/convex/auth/types'
-import type { Backend, BackendHooks, BackendOptions } from 'nuxt-backend/server'
+import type { Backend, BackendHooks, BackendOptions, User } from 'nuxt-backend/server'
 import type { PackagedApi } from '../../src/convex/core/packaged-api'
 import type { RegisteredDataModel } from '../../src/convex/core/register'
 import { defineBackend } from 'nuxt-backend/server'
@@ -54,8 +53,8 @@ describe('nuxt-backend/server', () => {
   })
 
   test('a hook takes the event\'s ctx and may return anything', () => {
-    expectTypeOf<Parameters<NonNullable<BackendHooks['user:created']>>>().toEqualTypeOf<[ctx: GenericMutationCtx<DataModel> | GenericActionCtx<DataModel>, user: AuthCreatedUser]>()
-    expectTypeOf<Parameters<NonNullable<BackendHooks['user:deleted']>>>().toEqualTypeOf<[ctx: GenericMutationCtx<DataModel> | GenericActionCtx<DataModel>, user: AuthDeletedUser]>()
+    expectTypeOf<Parameters<NonNullable<BackendHooks['user:created']>>>().toEqualTypeOf<[ctx: GenericMutationCtx<DataModel> | GenericActionCtx<DataModel>, user: Pick<User, 'id' | 'email' | 'name'>]>()
+    expectTypeOf<Parameters<NonNullable<BackendHooks['user:deleted']>>>().toEqualTypeOf<[ctx: GenericMutationCtx<DataModel> | GenericActionCtx<DataModel>, user: Pick<User, 'id' | 'email' | 'name'>]>()
     expectTypeOf<ReturnType<NonNullable<BackendHooks['user:created']>>>().toBeUnknown()
     // Expression-bodied, block-bodied, sync and async all fit.
     const hooks = {

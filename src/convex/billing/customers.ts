@@ -93,7 +93,7 @@ export function createCustomers(
    * `no_customer`).
    */
   const portal = async (ctx: RunWriteCtx & { auth?: Auth }, options: { returnUrl?: string } = {}): Promise<{ url: string }> => {
-    const { userId } = await requireEntity(ctx, BILLING_ACCESS.portal)
+    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.portal)
     requireProviderAccess('portal session')
     requireTrustedUrl(options.returnUrl, 'returnUrl')
     await throttle(ctx, userId, 'portal sessions')

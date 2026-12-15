@@ -8,9 +8,12 @@ import { readEnv } from '../core/delivery.js'
 import type { CatalogDiscounts } from './discounts.js'
 import type { BillingFreePlan } from './free-plan.js'
 import { addMonths, type CatalogInterval } from './catalog.js'
+import { planOfProduct } from './catalog-keys.js'
 import type { BillingPasses } from './passes.js'
 import { EMAIL_OPT_OUT_METADATA } from './purchase.js'
+import { consentOfOrder } from './consent.js'
 import { type BillingSubscriptions, CANCELLATION_COMMENT_MAX } from './subscriptions.js'
+import type { ProviderOrder } from './providers/records.js'
 import type { BillingSubscription } from './reads.js'
 import type { CancellationReason, RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingLifecycle, CancelFlow, CancelOutcome, AdminBilling, SaveOffer, SaveOfferRule, Withdrawal } from './types/lifecycle.js'
@@ -93,12 +96,7 @@ export function createLifecycle(
   const records = components.backend.subscriptions
 
   /** A product's catalog plan and the interval it prices, or `null` for one the catalog does not name. */
-  const planOf = (productId: string): { plan: string, interval: string } | null => {
-    for (const [plan, prices] of Object.entries(catalogIds?.plans ?? {})) {
-      for (const [interval, id] of Object.entries(prices ?? {})) if (id === productId) return { plan, interval }
-    }
-    return null
-  }
+  const planOf = (productId: string) => planOfProduct(catalogIds, productId)
 
   /** A product's name as the app sells it: its plan's, else the provider's. */
   const nameOf = async (ctx: RunQueryCtx, productId: string): Promise<string> => {
@@ -198,13 +196,13 @@ export function createLifecycle(
     if (rules.length === 0) return none
     let subscription: BillingSubscription
     try {
-      subscription = await subscriptions.resolveSubscription(ctx, entity.userId, options.subscriptionId)
+      subscription = await subscriptions.resolveSubscription(ctx, entity.id, options.subscriptionId)
     }
     catch {
       // None running, or several and none named: the cancellation itself refuses.
       return none
     }
-    if (await freePlan.isFreeProduct(ctx, subscription.productId) || await offerBarred(ctx, entity.userId, subscription)) return none
+    if (await freePlan.isFreeProduct(ctx, subscription.productId) || await offerBarred(ctx, entity.id, subscription)) return none
     const reasons: CancellationReason[] = []
     for (const [reason, rule] of rules) if (await termsOf(ctx, subscription, rule)) reasons.push(reason)
     return { offers: reasons.length > 0, reasons }
@@ -240,13 +238,13 @@ export function createLifecycle(
    * `applyDiscount`. An offer the provider then refuses is given back.
    */
   const acceptOffer = async (ctx: RunWriteCtx & { auth?: Auth }, { offerId }: { offerId: string }): Promise<void> => {
-    const { userId } = await requireEntity(ctx, BILLING_ACCESS.change)
+    const { id: userId } = await requireEntity(ctx, BILLING_ACCESS.change)
     const taken = await ctx.runMutation(records.takeOffer, { offerId, entityId: userId })
     if (!taken) throw backendError('invalid_input', { field: 'offer' }, '[nuxt-backend] acceptSaveOffer: this offer was not made to this billing account, was taken already, or is no longer open.')
     const { subscriptionId, offer } = taken
     try {
       if (offer.kind === 'pause') await subscriptions.pauseSubscription(ctx, { subscriptionId, resumesAt: new Date(offer.resumesAt!) })
-      else if (offer.kind === 'downgrade') await subscriptions.updateSubscription(ctx, { subscriptionId, productId: offer.productId!, proration: 'next_period' })
+      else if (offer.kind === 'downgrade') await subscriptions.changePlan(ctx, { subscriptionId, ...planOf(offer.productId!)!, proration: 'next_period' })
       else await subscriptions.applyDiscount(ctx, { entityId: userId, discount: offer.discount!, subscriptionId })
     }
     catch (error) {
@@ -295,7 +293,7 @@ export function createLifecycle(
   const getWithdrawal = async (ctx: RunQueryCtx & { auth?: Auth }): Promise<{ period: Withdrawal | null } | null> => {
     const entity = await allowedEntity(ctx, BILLING_ACCESS.change)
     if (!entity) return null
-    return { period: lifecycle.withdrawal ? (await openWithdrawal(ctx, entity.userId))?.period ?? null : null }
+    return { period: lifecycle.withdrawal ? (await openWithdrawal(ctx, entity.id))?.period ?? null : null }
   }
 
   /**
@@ -478,6 +476,30 @@ export function createLifecycle(
     }
   }
 
+  /** The address of the person who opened a checkout, `undefined` once their account is gone. */
+  const emailOf = async (ctx: RunQueryCtx, userId: string): Promise<string | undefined> => {
+    const user = await ctx.runQuery(components.backend.adapter.findOne as FunctionReference<'query', 'internal'>, { model: 'user', where: [{ field: '_id', value: userId }] }) as { email?: string } | null
+    return user?.email || undefined
+  }
+
+  // ── The digital-content consent ────────────────────────────────────────
+
+  /**
+   * A paid order whose checkout recorded the digital-content consent: the
+   * buyer gets the confirmation that states it, which ends their right of
+   * withdrawal (Directive 2011/83/EU, Art. 16(m) with Art. 8(7)). A late one
+   * goes out too: until it does, the buyer may withdraw. Once per order, by
+   * the email's key; one that can't be sent throws, so the outbox tries again.
+   */
+  const confirmPurchase = async (ctx: RunWriteCtx, order: { orderId: string, productId: string | null, paidAt: number, metadata: Record<string, string> }): Promise<void> => {
+    const { openedBy } = order.metadata
+    // Without its product yet: `order.named` sends it once a read has named one.
+    if (!consentOfOrder(order.metadata) || !openedBy || order.productId === null) return
+    const email = await emailOf(ctx, openedBy)
+    if (!email) return
+    await config.email.sendTemplate(ctx, 'purchaseConfirmation', { email, item: await nameOf(ctx, order.productId), paidAt: order.paidAt }, { idempotencyKey: `nuxt-backend:purchase:${order.orderId}` })
+  }
+
   // ── The soft opt-in ────────────────────────────────────────────────────
 
   /**
@@ -488,19 +510,19 @@ export function createLifecycle(
    * only: never a renewal, a plan change or a free order, and once per
    * checkout. Nothing without `email.preferences`.
    */
-  const softOptIn = async (ctx: RunWriteCtx, order: { checkoutId?: unknown, billingReason?: unknown, totalAmount?: unknown, metadata?: Record<string, unknown> }): Promise<void> => {
-    const box = order.metadata?.[EMAIL_OPT_OUT_METADATA]
-    const openedBy = order.metadata?.openedBy
+  const softOptIn = async (ctx: RunWriteCtx, order: Pick<ProviderOrder, 'checkoutId' | 'reason' | 'amount' | 'metadata'>): Promise<void> => {
+    const box = order.metadata[EMAIL_OPT_OUT_METADATA]
+    const openedBy = order.metadata.openedBy
     const join = config.email.preferences?.softOptIn
-    if (!join || box !== 'false' || typeof openedBy !== 'string' || !openedBy || typeof order.checkoutId !== 'string' || !order.checkoutId) return
-    if ((order.billingReason !== 'purchase' && order.billingReason !== 'subscription_create') || order.totalAmount === 0) return
+    if (!join || box !== 'false' || !openedBy || !order.checkoutId) return
+    if ((order.reason !== 'purchase' && order.reason !== 'subscription_create') || order.amount === 0) return
     if (!await ctx.runMutation(records.markOnce, { key: `soft-opt-in:${order.checkoutId}` })) return
-    const user = await ctx.runQuery(components.backend.adapter.findOne as FunctionReference<'query', 'internal'>, { model: 'user', where: [{ field: '_id', value: openedBy }] }) as { email?: string } | null
-    if (!user?.email) return
-    await join(ctx, { email: user.email, userId: openedBy, objected: false, checkoutId: order.checkoutId })
+    const email = await emailOf(ctx, openedBy)
+    if (!email) return
+    await join(ctx, { email, userId: openedBy, objected: false, checkoutId: order.checkoutId })
   }
 
-  return { cancel, getCancelFlow, acceptOffer, getWithdrawal, withdraw, recordConsent, confirmConsent, remindRenewal, abandonCheckout, consoleOf, softOptIn }
+  return { cancel, getCancelFlow, acceptOffer, getWithdrawal, withdraw, recordConsent, confirmConsent, remindRenewal, abandonCheckout, consoleOf, confirmPurchase, softOptIn }
 }
 
 /** The billing lifecycle of one billing instance. */

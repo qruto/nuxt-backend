@@ -373,7 +373,7 @@ export const vTierOverride = v.object({
 })
 
 /**
- * The generation queue (`defineJobQueue`, `nuxt-backend/ai`): each job and
+ * The generation queue (`backend.ai.defineQueue`, `nuxt-backend/ai`): each job and
  * where it stands, the queue's state an administrator changes without a
  * deploy, each model's adaptive limit, and each owner's budget windows. The
  * work itself runs on the app's Workflow component; these rows hold the

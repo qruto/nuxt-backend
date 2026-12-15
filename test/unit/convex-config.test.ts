@@ -109,15 +109,11 @@ describe('convex-config of an app\'s own', () => {
     expect(reported.message).toContain('rateLimiter is needed by a backend file')
   })
 
-  // The one helper still public that reads mounts off `components`; the rest are defineBackend's own since 0.7.0.
-  it.each([
-    ['setupBilling', 'nuxt-backend/billing', 'backend'],
-  ])('fails when a backend file calls %s without the mount it reads', async (helper, from, mount) => {
+  it.each(['backend', 'rateLimiter'])('fails when a backend file calls defineBackend without the %s mount it reads', async (mount) => {
     write('convex.config.ts', withoutMount(CONFIG, mount))
     write('http.ts', HTTP)
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn' })
-    // The helper reads the mount off the `components` object it is passed.
-    write('uses.ts', `import { ${helper} } from '${from}'\nimport { components } from './_generated/api'\nexport const used = ${helper}(components)\n`)
+    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({})\n')
     const reported = await convexConfigFinding(root)
     expect(reported.status).toBe('fail')
     expect(reported.message).toContain(`${mount} is needed by a backend file`)
@@ -324,13 +320,14 @@ describe('convex-config of an app\'s own', () => {
     expect(read('convex.config.ts')).toContain(stale)
   })
 
-  it('expects the presence component once a backend file imports setupPresence from nuxt-backend/data, and mounts it', async () => {
+  it('expects the presence component once defineBackend has the `presence` key, and mounts it', async () => {
     mkdirSync(join(root, 'node_modules/@convex-dev/presence'), { recursive: true })
     writeFileSync(join(root, 'node_modules/@convex-dev/presence/package.json'), '{ "name": "@convex-dev/presence", "version": "0.3.0" }\n')
     write('convex.config.ts', CONFIG)
     write('http.ts', HTTP)
+    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({})\n')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
-    write('rooms.ts', 'import { setupPresence } from \'nuxt-backend/data\'\nimport { components } from \'./_generated/api\'\nexport const rooms = setupPresence(components)\n')
+    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({ presence: {} })\n')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('does not mount presence') })
     expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted presence'])
     expect(read('convex.config.ts')).toContain('app.use(presence)')

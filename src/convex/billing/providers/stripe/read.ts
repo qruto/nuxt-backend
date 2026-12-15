@@ -1,6 +1,6 @@
 import { ENTITY_METADATA_KEY, idOf, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
-import type { Order, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
+import type { ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Stripe's objects read into the package's records. The same readers serve
 // a webhook's `data.object` and an API answer. Every reader answers `null`
@@ -161,7 +161,7 @@ export function stripeInvoicePayment(value: unknown): string | null {
  * day of the change, so this is never the period a plan's grant is keyed
  * by (the subscription's own, apply.ts).
  */
-function spanOf(lines: Raw[]): Pick<Order, 'periodStart' | 'periodEnd'> {
+function spanOf(lines: Raw[]): Pick<ProviderOrder, 'periodStart' | 'periodEnd'> {
   const starts = lines.flatMap(line => seconds(raw(line.period)?.start) ?? [])
   const ends = lines.flatMap(line => seconds(raw(line.period)?.end) ?? [])
   return { periodStart: starts.length ? Math.min(...starts) : null, periodEnd: ends.length ? Math.max(...ends) : null }
@@ -178,7 +178,7 @@ function chargedPrice(lines: Raw[]): string | null {
 }
 
 /** What an invoice names beside its money: whose charge it is, and why. `null` for one with no name the package has. */
-function invoiceSubject(data: Raw): Pick<Order, 'id' | 'subscriptionId' | 'reason' | 'entityId' | 'metadata' | 'periodStart' | 'periodEnd'> | null {
+function invoiceSubject(data: Raw): Pick<ProviderOrder, 'id' | 'subscriptionId' | 'reason' | 'entityId' | 'metadata' | 'periodStart' | 'periodEnd'> | null {
   const details = subscriptionDetails(data)
   const subscriptionId = idOf(details?.subscription)
   const metadata = { ...stringMetadata(data.metadata), ...stringMetadata(details?.metadata) }
@@ -203,7 +203,7 @@ function invoiceSubject(data: Raw): Pick<Order, 'id' | 'subscriptionId' | 'reaso
  * of the checkout's metadata, so that order names no entity and no
  * checkout here (`getOrder` reads its session, which does).
  */
-export function stripeOrderOfInvoice(value: unknown): Order | null {
+export function stripeOrderOfInvoice(value: unknown): ProviderOrder | null {
   const data = raw(value)
   if (!data || data.status !== 'paid') return null
   const subject = invoiceSubject(data)
@@ -220,6 +220,7 @@ export function stripeOrderOfInvoice(value: unknown): Order | null {
     amount,
     taxAmount: Array.isArray(data.total_taxes) ? each(data.total_taxes).reduce((sum, tax) => sum + (num(tax.amount) ?? 0), 0) : null,
     currency: currency.toLowerCase(),
+    invoiceNumber: str(data.number),
     paidAt,
     updatedAt: null,
   }
@@ -245,7 +246,7 @@ export function stripeSessionPaid(value: unknown): boolean {
  * holds no time of payment, and the one time that never moves keeps a
  * later read of the order the same.
  */
-export function stripeOrderOfSession(value: unknown): Order | null {
+export function stripeOrderOfSession(value: unknown): ProviderOrder | null {
   const data = raw(value)
   if (!data || !stripeSessionPaid(data)) return null
   const checkoutId = str(data.id)
@@ -266,6 +267,7 @@ export function stripeOrderOfSession(value: unknown): Order | null {
     amount,
     taxAmount: num(raw(data.total_details)?.amount_tax),
     currency: currency.toLowerCase(),
+    invoiceNumber: null,
     periodStart: null,
     periodEnd: null,
     paidAt,

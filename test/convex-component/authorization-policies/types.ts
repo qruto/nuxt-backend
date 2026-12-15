@@ -18,9 +18,10 @@ export type Access = 'public' | 'authed' | 'member' | 'manage' | 'admin'
  * - `metadata`: no metadata key the package itself writes and reads back;
  * - `trial`: trials are the server's to grant;
  * - `discount`: a catalog discount without a code is the server's to apply:
- *   a client names only a public promotion.
+ *   a client names only a public promotion;
+ * - `consent`: a digital-content consent the buyer did not give.
  */
-export type InputRule = 'catalog' | 'redirect' | 'metadata' | 'trial' | 'discount'
+export type InputRule = 'catalog' | 'redirect' | 'metadata' | 'trial' | 'discount' | 'consent'
 
 export interface Policy {
   access: Access

@@ -2,7 +2,7 @@ import { customAction, customCtx, customMutation, customQuery, type CustomBuilde
 import type { ActionBuilder, ArgsArrayForOptionalValidator, ArgsArrayToObject, DefaultArgsForOptionalValidator, FunctionVisibility, GenericDataModel, MutationBuilder, QueryBuilder, ReturnValueForOptionalValidator } from 'convex/server'
 import type { GenericValidator, PropertyValidators } from 'convex/values'
 import { type Administrators, isAdministrator, refuseStaleSignIn } from './policy.js'
-import { type AuthorizationComponents, type AuthorizationCtx, type AuthorizationUser, type CallerRule, createAuthorization, defineSetUserRole } from './authorization.js'
+import { type AuthorizationComponents, type AuthorizationCtx, type User, type CallerRule, type Workspace, createAuthorization, defineSetUserRole } from './authorization.js'
 import { DEFAULT_ADMIN_ROLES, RECENT_SIGN_IN_TTL } from './constants.js'
 import { packagedBuilders } from './packaged.js'
 import { backendError } from './errors.js'
@@ -25,20 +25,10 @@ export { RECENT_SIGN_IN_TTL } from './constants.js'
 export { SENSITIVE_ACTIONS } from './sensitive-actions.js'
 
 // Data that ages out, and the token helpers: a secret in a table is stored as its hash.
-export { defineRetention, scheduleRetention } from './retention.js'
 export type { RetentionOptions, RetentionResult } from './retention.js'
 export { normalizeEmail, randomToken, sha256Hex } from './tokens.js'
 export type { SensitiveAction } from './sensitive-actions.js'
-export type { AuthorizationComponents, AuthorizationCtx, AuthorizationUser as FunctionUser, AuthorizationWorkspace } from './authorization.js'
-
-/** The workspace context the `member` builder injects as `ctx.workspace`. */
-export interface FunctionWorkspace {
-  id: string
-  slug: string
-  name: string
-  /** The caller's role within the workspace: `owner`, `admin` or `member`. */
-  role: string
-}
+export type { AuthorizationComponents, AuthorizationCtx, User, Workspace } from './authorization.js'
 
 /**
  * What a function of the `user`, `member` or `admin` builder declares
@@ -281,7 +271,7 @@ export function createFunctions<DM extends GenericDataModel>(
   const known = options.limitNames ? new Set(options.limitNames) : undefined
 
   // The limit a write spends: the function's own, none for `false`, or its builder's.
-  const consumeLimit = async (ctx: AuthorizationCtx, tierName: keyof NonNullable<CreateFunctionsOptions['limits']>, declared: FunctionDeclaration, user: AuthorizationUser) => {
+  const consumeLimit = async (ctx: AuthorizationCtx, tierName: keyof NonNullable<CreateFunctionsOptions['limits']>, declared: FunctionDeclaration, user: User) => {
     const name = declared.limit === false ? undefined : declared.limit ?? options.limits?.[tierName]
     if (!name || !options.rateLimiter) return
     await options.rateLimiter.limit(ctx as never, name as never, { key: user.id, throws: true } as never)
@@ -296,7 +286,7 @@ export function createFunctions<DM extends GenericDataModel>(
   // more than its reads. `resolve` checks the access, with the rule the
   // declaration makes (`inPerson` refuses an administrator's visit); the
   // feature comes next, and the recent sign-in last.
-  const tier = <Extra extends { user: AuthorizationUser }, Declared extends FunctionDeclaration>(
+  const tier = <Extra extends { user: User }, Declared extends FunctionDeclaration>(
     tierName: keyof NonNullable<CreateFunctionsOptions['limits']>,
     fields: TierFields,
     resolve: (ctx: AuthorizationCtx, write: boolean, rule: CallerRule & { fresh: boolean }, declared: Declared) => Promise<Extra>,
@@ -326,15 +316,15 @@ export function createFunctions<DM extends GenericDataModel>(
      * actions read the account fresh, so a ban lands at once; its queries
      * read the token's claims.
      */
-    authed: tier<{ user: AuthorizationUser }, FunctionDeclaration>('authed', { feature: true }, async (ctx, _write, rule) => ({ user: await authorization.requireUser(ctx, rule) })),
+    authed: tier<{ user: User }, FunctionDeclaration>('authed', { feature: true }, async (ctx, _write, rule) => ({ user: await authorization.requireUser(ctx, rule) })),
     /**
      * Workspace member (fresh check), of one of its `roles` when the
      * function names some: injects `ctx.user` + `ctx.workspace`
      * (`{ id, slug, name, role }`). Its writes read the account fresh too.
      */
-    workspace: tier<{ user: AuthorizationUser, workspace: FunctionWorkspace }, MemberFunctionDeclaration>('workspace', { roles: true, feature: true }, async (ctx, _write, rule, { roles }) => {
+    workspace: tier<{ user: User, workspace: Workspace }, MemberFunctionDeclaration>('workspace', { roles: true, feature: true }, async (ctx, _write, rule, { roles }) => {
       const { user, workspace } = await authorization.requireWorkspace(ctx, { ...rule, ...(roles ? { role: [...roles] } : {}) })
-      return { user, workspace: workspace satisfies FunctionWorkspace }
+      return { user, workspace: workspace satisfies Workspace }
     }),
     /**
      * An administrator (an admin role, read fresh, or an id `adminUserIds`
@@ -345,7 +335,7 @@ export function createFunctions<DM extends GenericDataModel>(
      * On a `sandbox` deployment it refuses an administrator whose account
      * is not passkey-only (`forbidden`, reason `passkey_only_admin`).
      */
-    admin: tier<{ user: AuthorizationUser }, FunctionDeclaration>('admin', {}, async (ctx, _write, rule) => {
+    admin: tier<{ user: User }, FunctionDeclaration>('admin', {}, async (ctx, _write, rule) => {
       const { recentSignIn, ...caller } = rule
       const user = await authorization.requireUser(ctx, { ...caller, fresh: true, impersonation: 'refused' })
       if (!isAdministrator(user, administrators)) throw backendError('forbidden', { reason: 'role' }, 'Forbidden: missing required role')
@@ -459,7 +449,7 @@ function notHuman(detail: string) {
  * A proof for a call that names no subject is bound to the browser that
  * asked for it, by the visitor cookie the proof route sets: `jobs.enqueue`
  * in the same function puts a signed-out caller's guest job under that
- * visitor (`defineJobQueue({ guest })`).
+ * visitor (`backend.ai.defineQueue({ guest })`).
  *
  * With neither secret set, the deployment checks nobody and every call
  * passes: bot protection is missing (`nuxt-backend doctor --prod` says so).

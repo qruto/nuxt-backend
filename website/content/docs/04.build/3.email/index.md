@@ -35,6 +35,7 @@ In development, email runs on Resend's test addresses, which send real delivery 
 | A workspace invitation | The package, when a member invites someone | The `invite` template |
 | A gift notification | The package, when a gift is paid | The `gift` template |
 | The waitlist confirmation, the deletion notice, the new-device alert | The package, with the features that send them | Their templates, which land with each feature |
+| The confirmation of a credit pack bought with the digital-content consent | The package, when the order is paid | The `purchaseConfirmation` template ([Follow subscription law](/docs/ship/compliance/subscriptions)) |
 | Receipts, renewals, trial reminders and failed-payment emails | The billing provider, never this package | The provider's dashboard ([React to billing events](/docs/build/billing/events)) |
 | Your own transactional email | Your server code, through `email.send` | Your HTML, or the package's layout through `email.compose` ([Send transactional email](/docs/build/email/sending)) |
 | Onboarding, lifecycle and drip email | A ready-made flow on Resend's automations, or a durable sequence you declare | Its steps ([Send lifecycle emails](/docs/build/growth/engage/lifecycle-emails)) |
@@ -181,7 +182,7 @@ Email that reaches out on its own, and mail that comes back. [Keep people engage
 ## Not included
 
 - **Sending from the browser.** The scaffolded `send` is internal: a public action that takes its recipient from the browser would relay mail from your verified domain to any address. To let someone type an address, put the send behind the admin role ([Send transactional email](/docs/build/email/sending#set-up-the-email-instance)).
-- **Rebuilding the billing provider's emails.** Receipts, renewals and dunning stay the provider's, and a billing event never becomes an email of the package's ([Principles](/docs/start/concepts/principles)).
+- **Rebuilding the billing provider's emails.** Receipts, renewals and dunning stay the provider's, and a billing event never becomes an email of the package's, but for the one the law asks of the seller: the confirmation of a consent to immediate access ([Principles](/docs/start/concepts/principles)).
 - **A bulk sender of its own.** Marketing goes through Resend's topics, segments and broadcasts. Contacts live in Resend, never in a list of the package's.
 - **Audiences.** Resend replaced them with segments, and the package wraps segments only.
 - **Writing to people a user names.** Beyond a workspace invitation and a gift, the app never emails someone without an account on a user's behalf.

@@ -17,12 +17,12 @@ A query or a mutation answers one call and is done. Work that happens later, on 
 | Run one function later: in a minute, or at a set time | `ctx.scheduler.runAfter` or `runAt`, in any mutation or action | [Convex scheduling](https://docs.convex.dev/scheduling/scheduled-functions) |
 | Run a job on a fixed schedule | `cronJobs()` in `backend/crons.ts` | [Schedule jobs](/docs/build/data/jobs/scheduled#your-own-jobs) |
 | Run a job on a schedule your code picks, such as a digest at each reader's hour | The [`@convex-dev/crons`](https://www.convex.dev/components/crons) component | [Schedule jobs](/docs/build/data/jobs/scheduled#jobs-your-code-schedules) |
-| Delete rows once they pass an age | `defineRetention`, started from `crons.ts` | [Delete old data on a schedule](/docs/build/data/retention) |
+| Delete rows once they pass an age | `backend.retention.define`, started from `crons.ts` | [Delete old data on a schedule](/docs/build/data/retention) |
 | Run several steps over minutes or days, each retried, surviving restarts | A workflow, through `setupWorkflows` | [Run a durable workflow](/docs/build/data/jobs/workflows) |
 | Run many of the same job a few at a time, with retries and a callback | The [`@convex-dev/workpool`](https://www.convex.dev/components/workpool) component | [Queue work with a workpool](/docs/build/data/jobs/workpool) |
 | Keep an expensive action's results, so the same call runs once | The [`@convex-dev/action-cache`](https://www.convex.dev/components/action-cache) component | [Cache expensive actions](/docs/build/data/jobs/action-cache) |
 | Change existing documents in batches | The [`@convex-dev/migrations`](https://www.convex.dev/components/migrations) component | [Migrate data](/docs/build/data/jobs/migrations) |
-| Queue AI generations, with what each plan gets in line and credits held until they run | `defineJobQueue`, in the `ai` capability | [Run generation jobs](/docs/build/ai/jobs) |
+| Queue AI generations, with what each plan gets in line and credits held until they run | `backend.ai.defineQueue`, in the `ai` capability | [Run generation jobs](/docs/build/ai/jobs) |
 
 Pick the scheduler for one delayed call, and a cron when the same thing repeats on a clock. Pick a workflow when one piece of work has several steps that must all happen, and a workpool when there is a lot of the same work that must not all run at once. Put the action cache in front of an action called again with the same arguments.
 

@@ -1,5 +1,5 @@
 import { v } from 'convex/values'
-import { vBillingProvider, vEntitlementBenefit, vEntitlementMeter, vSubscriptionStatus } from '../components/backend/schema.js'
+import { vBillingProvider, vEntitlementBenefit, vEntitlementMeter, vOrderReason, vOrderStatus, vSubscriptionStatus } from '../components/backend/schema.js'
 import { REVENUE_INTERVALS, REVENUE_METRICS } from './types/revenue.js'
 
 // What billing's functions answer, one validator a shape: the package's
@@ -245,22 +245,25 @@ const vPage = <Item extends Parameters<typeof v.array>[0]>(item: Item) => v.obje
   nextCursor: v.optional(v.string()),
 })
 
-export const vBillingOrder = v.object({
+export const vOrder = v.object({
   id: v.string(),
-  createdAt: v.string(),
-  status: v.string(),
-  totalAmount: v.number(),
-  currency: v.string(),
-  paid: v.boolean(),
-  invoiceNumber: v.union(v.string(), v.null()),
-  isInvoiceGenerated: v.boolean(),
+  reason: vOrderReason,
+  status: vOrderStatus,
+  amount: v.number(),
+  taxAmount: v.union(v.number(), v.null()),
   refundedAmount: v.number(),
-  taxAmount: v.optional(v.number()),
+  currency: v.string(),
+  paidAt: v.number(),
+  periodStart: v.union(v.number(), v.null()),
+  periodEnd: v.union(v.number(), v.null()),
   productId: v.union(v.string(), v.null()),
+  name: v.union(v.string(), v.null()),
   subscriptionId: v.union(v.string(), v.null()),
+  invoiceNumber: v.union(v.string(), v.null()),
+  hasInvoice: v.boolean(),
 })
 
-export const vOrdersPage = vPage(vBillingOrder)
+export const vOrdersPage = vPage(vOrder)
 
 export const vUsageEvent = v.object({
   id: v.string(),
@@ -273,14 +276,16 @@ export const vUsageEvent = v.object({
 
 export const vUsagePage = vPage(vUsageEvent)
 
-export const vRefundRecord = v.object({
+export const vRefund = v.object({
   id: v.string(),
-  orderId: v.string(),
-  status: v.string(),
-  reason: v.string(),
+  kind: v.union(v.literal('refund'), v.literal('dispute')),
+  orderId: v.union(v.string(), v.null()),
+  status: v.union(v.literal('pending'), v.literal('succeeded'), v.literal('failed')),
   amount: v.number(),
   currency: v.string(),
-  revokeBenefits: v.boolean(),
+  reason: v.union(v.string(), v.null()),
+  createdAt: v.number(),
+  updatedAt: v.union(v.number(), v.null()),
 })
 
 // --- The admin console --------------------------------------------------------
@@ -351,7 +356,7 @@ export const vReferralProgram = v.object({
 
 export const vReferralCodeView = v.object({ code: v.string(), sharePages: v.boolean(), program: vReferralProgram })
 
-export const vReferralsView = v.object({
+export const vReferrals = v.object({
   claimed: v.number(),
   held: v.number(),
   rewarded: v.number(),

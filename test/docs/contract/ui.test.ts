@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { IMPERSONATION_SESSION_SECONDS } from '#hub/constants'
+import { IMPERSONATION_TTL } from '#hub/constants'
 import { REQUIRED_FUNCTION_EXPORTS } from '../../../src/contract'
 import { LABELS } from '#hub/labels'
 import { SENSITIVE_ACTIONS } from '../../../src/convex/core/sensitive-actions'
@@ -44,7 +44,7 @@ describe('the admin console pages', () => {
   })
 
   it('states how long a visit lasts', () => {
-    const word = ({ 10: 'ten', 15: 'fifteen', 20: 'twenty', 30: 'thirty' } as Record<number, string>)[IMPERSONATION_SESSION_SECONDS / 60]
+    const word = ({ 10: 'ten', 15: 'fifteen', 20: 'twenty', 30: 'thirty' } as Record<number, string>)[IMPERSONATION_TTL / 60_000]
     expect(word, 'the window, in a word the pages use').toBeDefined()
     expect(impersonation).toContain(`**${word![0]!.toUpperCase()}${word!.slice(1)} minutes at most.**`)
   })

@@ -1,5 +1,5 @@
-import type { CheckoutFieldWrite, CheckoutLink, DiscountWrite, FeatureWrite, MeterWrite, PolarOrganization, ProviderAccount, ProviderAccountSettings, HeldDiscount, ProviderFeature, ProviderMetadata, ProviderMeter } from './objects.js'
-import type { BillingDelivery, ProviderEntity, Checkout, Invoice, Order, Refund, ProviderSubscription } from './records.js'
+import type { CheckoutFieldWrite, CheckoutLink, DiscountWrite, FeatureWrite, MeterWrite, ProviderOrganization, ProviderAccount, ProviderAccountSettings, HeldDiscount, ProviderFeature, ProviderMetadata, ProviderMeter } from './objects.js'
+import type { VerifiedDelivery, ProviderEntity, Checkout, Invoice, ProviderOrder, Refund, ProviderSubscription } from './records.js'
 import type { BillingProviderName, ProviderEnvironment, BillingHttpError } from './types.js'
 
 // The one interface the four merchants of record are driven through. An
@@ -121,7 +121,7 @@ export interface RefundInput {
   /** In the minor unit; the whole order without one. Refused where `capabilities.refunds` is `full`. */
   amount?: number
   reason?: string
-  /** Stripe and Dodo dedupe by it; on Polar and Creem the `billingReversals` row written first is the guard, and a refund that got no answer is never sent again: the provider's delivery says whether it was made. */
+  /** Stripe and Dodo dedupe by it. Polar and Creem take no key. */
   idempotencyKey: string
 }
 
@@ -330,9 +330,9 @@ export interface BillingProvider {
   /** Every subscription of a customer, ended ones included: what `billing resync` rebuilds `billingSubscriptions` from. One the adapter cannot read fails the page: a resync never reads it as absent. */
   listSubscriptions: (customerId: string, cursor?: string) => Promise<ProviderPage<ProviderSubscription>>
   /** A paid order as the provider holds it now: refetched when a delivery's state of one cannot be ordered against the stored one. */
-  getOrder: (orderId: string) => Promise<Order>
+  getOrder: (orderId: string) => Promise<ProviderOrder>
   /** Every paid order of a customer: what `billing resync` rebuilds `billingOrders` from. Creem lists transactions, not orders: its adapter maps them. */
-  listOrders: (customerId: string, cursor?: string) => Promise<ProviderPage<Order>>
+  listOrders: (customerId: string, cursor?: string) => Promise<ProviderPage<ProviderOrder>>
 
   /**
    * Change the product. Answers the subscription as it is after the call,
@@ -369,7 +369,7 @@ export interface BillingProvider {
     archive: (productId: string) => Promise<void>
   }
 
-  /** The webhook endpoint, where the provider's API can make one: Polar, Stripe and Dodo. Absent on Creem (dashboard only). */
+  /** The webhook endpoint, which `billing sync` makes: Polar, Stripe and Dodo. Absent on Creem, where the merchant makes it. */
   readonly webhooks?: {
     /** The endpoint at `url` (a trailing slash aside), or `null`: read, never written. What `billing sync` and `billing check` compare, and the one `env rotate` rotates. */
     find: (url: string) => Promise<WebhookEndpoint | null>
@@ -412,7 +412,7 @@ export interface BillingProvider {
   }
   /** Polar alone: what its organization sets beyond `account`. */
   readonly organization?: {
-    read: () => Promise<PolarOrganization>
+    read: () => Promise<ProviderOrganization>
   }
   /** Polar alone: the fields its checkout asks a buyer, objects of their own that products attach. */
   readonly checkoutFields?: {
@@ -447,5 +447,5 @@ export interface BillingProvider {
    * on Stripe; on Creem `creem-signature`, an HMAC-SHA256 of the body alone
    * with no time in it, so freshness is the body's own `created_at`.
    */
-  verifyWebhook: (body: string, headers: Headers, secrets: readonly string[], now?: number) => Promise<BillingDelivery | null>
+  verifyWebhook: (body: string, headers: Headers, secrets: readonly string[], now?: number) => Promise<VerifiedDelivery | null>
 }

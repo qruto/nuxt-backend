@@ -337,7 +337,7 @@ export function moderationKeyFinding(name: string, providers: readonly NamedMode
 /** Image checks with no known-abuse match before them. */
 function unmatchedImages(rootDir: string, knownAbuse: boolean): ProviderProblem | undefined {
   if (knownAbuse || !checksImages(rootDir)) return undefined
-  return { message: 'The backend checks images with no known-abuse match: no hash list stands between an upload of known child sexual abuse material and the other providers.', fix: 'Add `knownAbuse: arachnidShield()` to defineBackend({ ai: { moderation } }) (free once your organization is vetted).' }
+  return { message: 'The backend checks images with no known-abuse match: no hash list stands between an upload of known child sexual abuse material and the other providers.', fix: 'Add `knownAbuse: { provider: \'arachnid-shield\' }` to defineBackend({ ai: { moderation } }) (free once your organization is vetted).' }
 }
 
 /** An Azure resource outside the EU, where the app pins its processing to the EU. */
@@ -345,7 +345,7 @@ function regionOutsideEu(rootDir: string, providers: readonly NamedModerationPro
   const azure = providers.find(provider => provider.id === 'azure-content-safety')
   if (pinnedRegion(rootDir) !== 'eu' || azure === undefined || EU_AZURE_REGIONS.has(azure.region ?? '')) return undefined
   const named = azure.region ? `'${azure.region}'` : 'no region'
-  return { message: `The backend pins its model calls to the EU, but azureContentSafety() names ${named}, which is no EU region: images it checks are processed outside the EU.`, fix: 'Create the Content Safety resource in an EU region, such as francecentral, and name it in azureContentSafety({ region }).' }
+  return { message: `The backend pins its model calls to the EU, but \`contentSafety\` names ${named}, which is no EU region: images it checks are processed outside the EU.`, fix: 'Create the Content Safety resource in an EU region, such as francecentral, and name it as the `region` of `contentSafety`.' }
 }
 
 /** Which gateway answers first, in an order, on what doctor knows of the deployment: `undefined` when neither can. */

@@ -5,6 +5,7 @@ import {
   type GenericActionCtx,
   type GenericMutationCtx,
   type HttpRouter,
+  internalMutationGeneric,
   mutationGeneric,
   type MutationBuilder,
   queryGeneric,
@@ -15,18 +16,20 @@ import { type Access, type AccessComponents, setupAccess } from './access/index.
 import { setupWaitlist, type Waitlist } from './access/waitlist/index.js'
 import * as packaged from './api.js'
 import type { Ai, AiComponents, SetupAiConfig } from './ai/config.js'
+import { defineJobQueue, type JobQueue, type JobQueueOptions } from './ai/jobs/api.js'
 import { setupAi } from './ai/setup.js'
 import { type Account, type AccountComponents, setupAccount } from './auth/account/index.js'
 import { type Admin, type AdminComponents, setupAdmin } from './auth/admin/index.js'
 import { setupWebhooks, type Webhooks, type WebhooksComponents } from './auth/admin/webhooks.js'
 import { onEntityCreated } from './auth/entities.js'
 import { setupAuth } from './auth/index.js'
-import type { AuthCreatedUser, AuthDeletedUser, AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
+import type { AuthSetupComponents, SetupAuthOptions } from './auth/types.js'
 import type { AccessOptions, AccountOptions, AdminOptions, AiOptions, AuditOptions, AuthOptions, BillingOptions, EmailOptions, NotificationsOptions, ReferralsOptions, StorageOptions } from './core/options.js'
 import { setupBilling } from './billing/index.js'
-import { type ReferralComponents, type Referrals, setupReferrals } from './billing/referrals/index.js'
+import { type ReferralComponents, type ReferralsDomain, setupReferrals } from './billing/referrals/index.js'
 import type { BillingComponents, BillingEvent, SetupBillingConfig } from './billing/types/setup.js'
 import type { BillingDomain } from './billing/types/surface.js'
+import { createAuthorization, type User } from './core/authorization.js'
 import { DEFAULT_ADMIN_ROLES } from './core/constants.js'
 import { dormant, DORMANT_ROUTES } from './core/dormant.js'
 import { nameFunctionsUnderBackend } from './core/function-names.js'
@@ -35,6 +38,8 @@ import type { BackendPaths } from './core/paths.js'
 import type { RegisteredDataModel } from './core/register.js'
 import { DEFAULT_LIMITS, type RateLimitConfig, type RateLimiterComponents, setupRateLimiter } from './core/rate-limit.js'
 import { claimBackend, type ForwardedFunction, isRegisteredFunction, type OptionalDomain, setBackend } from './core/registry.js'
+import { type BackendPresence, type PresenceComponents, type PresenceOptions, setupPresence } from './data/presence.js'
+import { type BackendSearch, createSearch } from './data/search.js'
 import { setupStorage, type Storage, type StorageComponents } from './data/storage.js'
 import { defineEmailSequence, type EmailSequenceStep, setupWorkflows, type WorkflowComponents } from './data/workflows.js'
 import { type Email, type EmailComponents, setupEmail, type SetupEmailOptions } from './email/index.js'
@@ -42,6 +47,7 @@ import { type Notifications, type NotificationsComponents, setupNotifications } 
 import { type Audit, type AuditComponents, setupAudit } from './events/index.js'
 import { type Flags, type FlagsComponents, setupFlags } from './flags/index.js'
 import { defineFlags, type FlagDefinitions } from './flags/rules.js'
+import { type BackendRetention, createRetention } from './core/retention.js'
 import { registerBackendRoutes } from './core/routes.js'
 
 // `nuxt-backend/server`: the whole backend from one call in the app's
@@ -96,7 +102,7 @@ export interface BackendHooks {
    * - When it throws: run again once; a second throw fails the sign-up request, and the account stays created
    * - Idempotency: key what it starts on `user.id`, since it can run twice
    */
-  'user:created'?: (ctx: BackendHookCtx, user: AuthCreatedUser) => unknown
+  'user:created'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
   /**
    * After an account is deleted. Make what it erases safe to run again.
    *
@@ -107,7 +113,7 @@ export interface BackendHooks {
    * - When it throws: the deletion request fails; the account is already deleted
    * - Idempotency: make the erasure safe to run again, by `user.id`
    */
-  'user:deleted'?: (ctx: BackendHookCtx, user: AuthDeletedUser) => unknown
+  'user:deleted'?: (ctx: BackendHookCtx, user: Pick<User, 'id' | 'email' | 'name'>) => unknown
   /**
    * After a change of the billing records, on every provider, once
    * the package acted on it: a subscription's change, an order paid,
@@ -129,6 +135,8 @@ interface BackendBuilders {
   query: QueryBuilder<RegisteredDataModel, 'public'>
   mutation: MutationBuilder<RegisteredDataModel, 'public'>
   action: ActionBuilder<RegisteredDataModel, 'public'>
+  /** What `backend.retention` deletes through: your trigger-wrapped `internalMutation`, when an aggregate counts a table it prunes. */
+  internalMutation?: MutationBuilder<RegisteredDataModel, 'internal'>
 }
 
 /** Limit definitions, in the rate limiter's own shape. */
@@ -172,6 +180,8 @@ export interface BackendOptions extends BackendConfig {
   ai?: AiOptions
   /** Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. */
   referrals?: ReferralsOptions
+  /** Who is here. Optional, and needs `@convex-dev/presence` installed and mounted: without the key, the presence functions answer `unavailable`. */
+  presence?: PresenceOptions
   /** Only query, mutation and action builders of your own. */
   builders?: BackendBuilders
   /**
@@ -211,6 +221,12 @@ interface BackendEmail extends Email {
   defineSequence: <Args extends PropertyValidators>(options: { args: Args, steps: EmailSequenceStep<ObjectType<Args>>[] }) => ReturnType<typeof defineEmailSequence<Args>>
 }
 
+/** The AI domain, with the queue built on it. */
+interface BackendAi extends Ai {
+  /** {@inheritDoc defineJobQueue} */
+  defineQueue: (options?: JobQueueOptions) => JobQueue
+}
+
 /** The access domain, with its waitlist. */
 interface BackendAccess extends Access {
   /** The waitlist of the `early-access` phase. */
@@ -230,6 +246,10 @@ export interface Backend {
   limits: ReturnType<typeof setupRateLimiter<LimitsOptions>>
   /** The workflow manager durable work runs on. */
   workflows: ReturnType<typeof setupWorkflows>
+  /** Search queries over your own tables: `define`. */
+  search: BackendSearch<RegisteredDataModel>
+  /** Rows of your own tables that age out: `define` a rule, `schedule` them in `backend/crons.ts`. */
+  retention: BackendRetention<RegisteredDataModel>
   auth: BackendAuth
   account: Account
   admin: Admin
@@ -241,14 +261,16 @@ export interface Backend {
   storage: Storage<RegisteredDataModel>
   webhooks: Webhooks
   billing: BillingDomain
-  ai: Ai
-  referrals: Referrals
+  ai: BackendAi
+  referrals: ReferralsDomain
+  /** Who is here: the rooms of `useRoomPresence`, and the presence component's client. */
+  presence: BackendPresence
 }
 
 /** Every component handle the packaged code reads, by its fixed mount name. */
 type AppComponents = AuthSetupComponents & AccountComponents & AdminComponents & AiComponents & AuditComponents
   & BillingComponents & EmailComponents & FlagsComponents & FunctionsComponents & NotificationsComponents
-  & RateLimiterComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents
+  & RateLimiterComponents & WebhooksComponents & WorkflowComponents & AccessComponents & StorageComponents & ReferralComponents & PresenceComponents
 
 /**
  * Collect one domain's functions under the one namespace. A name two
@@ -265,8 +287,13 @@ function collect(into: Map<string, ForwardedFunction>, domain: string, functions
   }
 }
 
+/** Collect each domain's `api`. An optional domain left out has none. */
+function collectApis(into: Map<string, ForwardedFunction>, domains: Record<string, { api: object } | undefined>): void {
+  for (const [name, domain] of Object.entries(domains)) if (domain) collect(into, name, domain.api)
+}
+
 /** The optional domains: each is built only once its key is in the options. */
-const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals'] as const satisfies readonly OptionalDomain[]
+const OPTIONAL_DOMAINS = ['billing', 'ai', 'referrals', 'presence'] as const satisfies readonly OptionalDomain[]
 
 /**
  * The app's flags, checked when `backend.ts` is evaluated. `defineFlags`
@@ -449,26 +476,18 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const webhooks = setupWebhooks(components, { ...administrators, audit: events })
   const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
+  // What `backend.search` checks a signed-in caller with.
+  const authorization = createAuthorization(components)
   const ai = billing && configured.has('ai') ? setupAi(components, { ...options.ai, ...administrators, billing, audit: events, rateLimiter: limits } as SetupAiConfig) : undefined
   const referrals = billing && configured.has('referrals') ? setupReferrals(components, { ...options.referrals, billing }) : undefined
+  const presence = configured.has('presence') ? setupPresence(components, options.presence) : undefined
   // With no billing nothing starts a free plan: an entity made outside the auth routes queues no function by name.
   if (!billing) onEntityCreated(createAuth, async () => {})
 
   const forwarded = new Map<string, ForwardedFunction>()
   collect(forwarded, 'auth', { ...authApi, setUserRole })
-  collect(forwarded, 'account', account.api)
-  collect(forwarded, 'admin', admin.api)
-  collect(forwarded, 'webhooks', webhooks.api)
   collect(forwarded, 'email', emailFunctions(email.api, options.email))
-  collect(forwarded, 'notifications', notifications.api)
-  collect(forwarded, 'events', events.api)
-  collect(forwarded, 'access', access.api)
-  collect(forwarded, 'waitlist', waitlist.api)
-  collect(forwarded, 'flags', flags.api)
-  collect(forwarded, 'storage', storage.api)
-  if (billing) collect(forwarded, 'billing', billing.api)
-  if (ai) collect(forwarded, 'ai', ai.api)
-  if (referrals) collect(forwarded, 'referrals', referrals.api)
+  collectApis(forwarded, { account, admin, webhooks, notifications, events, access, waitlist, flags, storage, billing, ai, referrals, presence })
 
   setBackend({
     forwarded,
@@ -491,6 +510,8 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     functions: { user: authed, member: workspace, admin: adminTier },
     limits,
     workflows,
+    search: createSearch<RegisteredDataModel>(builders.query, ctx => authorization.requireUser(ctx)),
+    retention: createRetention<RegisteredDataModel>(builders.internalMutation ?? internalMutationGeneric),
     auth: { authComponent, createAuth },
     account,
     admin,
@@ -504,8 +525,9 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     storage,
     webhooks,
     billing: billing ?? dormant<BillingDomain>('billing'),
-    ai: ai ?? dormant<Ai>('ai'),
-    referrals: referrals ?? dormant<Referrals>('referrals'),
+    ai: ai ? Object.assign(ai, { defineQueue: (queue: JobQueueOptions = {}) => defineJobQueue(components, { ...queue, ai }) }) : dormant<BackendAi>('ai'),
+    referrals: referrals ?? dormant<ReferralsDomain>('referrals'),
+    presence: presence ?? dormant<BackendPresence>('presence'),
   }
 }
 
@@ -518,9 +540,8 @@ export { DAY, HOUR, MINUTE, SECOND } from '@convex-dev/rate-limiter'
 
 // What the 0.6 paths `functions`, `rate-limit` and `monitoring` held, and the
 // domain objects `Backend` is made of.
-export { defineRetention, scheduleRetention } from './core/functions.js'
 export type { Policy } from './core/policy.js'
-export type { AuthorizationWorkspace, BackendError, BackendErrorCode, BackendErrorData, FunctionDeclaration, FunctionUser, FunctionWorkspace, RetentionOptions } from './core/functions.js'
+export type { BackendError, BackendErrorCode, BackendErrorData, FunctionDeclaration, User, Workspace, RetentionOptions } from './core/functions.js'
 export { withCheckIn, withReporting } from './core/monitoring/index.js'
 export type { CheckInOptions, CronSchedule, ReportErrorOptions } from './core/monitoring/index.js'
 export type { OnBackendEvent } from './events/index.js'

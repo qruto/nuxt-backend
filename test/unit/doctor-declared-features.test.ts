@@ -164,7 +164,7 @@ describe('ai-gateway-budget', () => {
 })
 
 describe('protection-guest-jobs', () => {
-  const GUESTS = `export const jobs = defineJobQueue(ai, { guest: { perVisitor: 1 }, kinds: { card: { guest: true } } })\n`
+  const GUESTS = `export const jobs = backend.ai.defineQueue(ai, { guest: { perVisitor: 1 }, kinds: { card: { guest: true } } })\n`
 
   it('warns while the deployment has no PROTECTION_PROOF_SECRET, and passes once it does', async () => {
     app({ 'jobs.ts': GUESTS })
@@ -174,7 +174,7 @@ describe('protection-guest-jobs', () => {
   })
 
   it('says nothing for a queue no visitor may use', async () => {
-    app({ 'jobs.ts': 'export const jobs = defineJobQueue(ai, { kinds: { card: {} } })\n' })
+    app({ 'jobs.ts': 'export const jobs = backend.ai.defineQueue(ai, { kinds: { card: {} } })\n' })
     expect(await findingOf('protection-guest-jobs', ['protection'])).toBeUndefined()
   })
 })

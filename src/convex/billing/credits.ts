@@ -45,7 +45,7 @@ export function createCredits(
     if (!await ctx.auth?.getUserIdentity()) {
       throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: no billing entity — pass \`userId\` or call from an authenticated context.`)
     }
-    return (await requireEntity(ctx, BILLING_ACCESS.spend)).userId
+    return (await requireEntity(ctx, BILLING_ACCESS.spend)).id
   }
 
   // Reserve → settle. The balance is the guard: `debit` is an atomic

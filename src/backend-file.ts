@@ -191,7 +191,7 @@ export function backendCall(program: Node): Node | undefined {
 }
 
 /** The first `defineBackend(…)` call's argument, and whether there is a call. */
-function definedOptions(program: Node): { defines: boolean, options: string[] | null } {
+export function definedOptions(program: Node): { defines: boolean, options: string[] | null } {
   const call = backendCall(program)
   if (!call) return { defines: false, options: null }
   const config = generatedConfigNames(program)

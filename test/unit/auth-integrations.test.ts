@@ -820,17 +820,23 @@ describe('account deletion', () => {
     expect(options.user!.deleteUser!.enabled).toBe(true)
   })
 
-  it('deletes at once, and keeps a consumer\'s beforeDelete and its own confirmation email', () => {
+  it('deletes at once, and keeps a consumer\'s beforeDelete and its own confirmation email', async () => {
     const beforeDelete = vi.fn(async () => {})
     const options = buildAuthOptions(
       fakeDb,
       { authOptions: { user: { deleteUser: { beforeDelete } } } },
       { account, ctx: mutationCtx(), email: emailSpy() },
     )
-    expect(options.user!.deleteUser).toEqual({ enabled: true, beforeDelete })
-    const sendDeleteAccountVerification = vi.fn()
+    expect(options.user!.deleteUser).toEqual({ enabled: true, beforeDelete: expect.any(Function) })
+    const request = new Request('https://app.example.com/api/auth/delete-user')
+    const leaving = { ...user, emailVerified: true, createdAt: new Date(), updatedAt: new Date() }
+    await options.user!.deleteUser!.beforeDelete!(leaving, request)
+    expect(beforeDelete).toHaveBeenCalledExactlyOnceWith(leaving, request)
+    const sendDeleteAccountVerification = vi.fn(async () => {})
     const own = buildAuthOptions(fakeDb, { authOptions: { user: { deleteUser: { sendDeleteAccountVerification } } } }, { account, ctx: mutationCtx(), email: emailSpy() })
-    expect(own.user!.deleteUser!.sendDeleteAccountVerification).toBe(sendDeleteAccountVerification)
+    const email = { user: leaving, url: 'https://app.example.com/delete', token: 't1' }
+    await own.user!.deleteUser!.sendDeleteAccountVerification!(email, request)
+    expect(sendDeleteAccountVerification).toHaveBeenCalledExactlyOnceWith(email, request)
   })
 
   it('runs onUserDeleted alone without a transport, and the consumer’s enabled: false still wins', async () => {
@@ -1137,7 +1143,9 @@ describe('one live code per address and purpose', () => {
     expect(db.deleteMany).not.toHaveBeenCalled()
   })
 
-  it('is wired as the verification create hook', () => {
-    expect(buildAuthOptions(fakeDb).databaseHooks?.verification?.create?.before).toBe(replaceEarlierCodes)
+  it('is wired as the verification create hook', async () => {
+    const db = adapter()
+    await buildAuthOptions(fakeDb).databaseHooks!.verification!.create!.before!({ identifier: 'sign-in-otp-ada@example.com' } as never, { context: { adapter: db } } as never)
+    expect(db.deleteMany).toHaveBeenCalledExactlyOnceWith({ model: 'verification', where: [{ field: 'identifier', value: 'sign-in-otp-ada@example.com' }] })
   })
 })

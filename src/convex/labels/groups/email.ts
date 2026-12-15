@@ -139,6 +139,13 @@ const EMAIL_LABELS = {
     intro: 'We received your withdrawal from the {plan} contract on {at} (UTC).',
     next: 'The plan has ended. Any refund due is sent to the original payment method within 14 days.',
   },
+  // The consent and the lost withdrawal right are what the confirmation is for (Directive 2011/83/EU, Art. 8(7)): keep both in any wording.
+  purchaseConfirmation: {
+    subject: 'Your purchase: {item}',
+    intro: 'You bought {item} on {at} (UTC).',
+    consent: 'At checkout you asked for access to start right away, and you confirmed that you lose your right to withdraw from this purchase once it starts.',
+    receipt: 'The receipt for your payment comes in a separate email.',
+  },
   waitlistConfirmation: {
     subject: 'You\'re on the waitlist',
     intro: 'You\'re #{position} of {total} on the waitlist.',

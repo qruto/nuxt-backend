@@ -7,8 +7,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
-import { arachnidShield, azureContentSafety, defineJobQueue, openaiModeration } from 'nuxt-backend/ai'
-import { setupAi } from '#hub/ai'
+import { defineJobQueue, setupAi } from '#hub/ai'
 import { TEST_FAINT, TEST_KNOWN_ABUSE, TEST_UNSAFE } from '../../src/convex/ai/test-moderation'
 import { MODERATION_TIMEOUT_MS, readVerdict } from '../../src/convex/ai/moderation'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
@@ -77,7 +76,7 @@ const billing = {
   requireEntity: async (ctx: { auth: { getUserIdentity: () => Promise<Record<string, unknown> | null> } }) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
-    return { userId: identity.activeOrganizationId as string, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId as string, email: identity.email as string }
   },
   reserveCredits: async (ctx: { runMutation: (ref: unknown, args: unknown) => Promise<{ ok: boolean, balance: number }> }, event: { userId: string, value: number, externalId: string, hold?: number }) => {
     const result = await ctx.runMutation(backend.billing.debit, { userId: event.userId, meterId: METER_ID, amount: event.value, externalId: event.externalId, ...(event.hold ? { hold: event.hold } : {}) })
@@ -151,13 +150,13 @@ const checkPoliced = actionGeneric({
   },
 })
 /** The app's providers: Azure for images, OpenAI asked in the gray band, Arachnid Shield before both. */
-const provided = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, images: [azureContentSafety({ region: 'francecentral' })], secondOpinion: openaiModeration(), knownAbuse: arachnidShield(), thresholds: { violence: 0.45 }, policy: { version: '2026-11-08' } } })
+const provided = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, secondOpinion: { provider: 'openai' }, knownAbuse: { provider: 'arachnid-shield' }, thresholds: { violence: 0.45 }, policy: { version: '2026-11-08' } } })
 const checkProvided = actionGeneric({
   args: { images: v.array(v.string()), stage: v.optional(v.string()), text: v.optional(v.string()) },
   handler: async (ctx, { images, stage, text }) => provided.moderate(ctx, { images, text }, { subject: 'upload-1', stage: stage ?? 'upload' }),
 })
 /** A known-abuse provider of the app's own whose answer says neither "matched" nor "not". */
-const unmatched = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, images: [azureContentSafety({ region: 'francecentral' })], knownAbuse: { kind: 'known-abuse', id: 'own-list', env: [], match: async () => ({}) as never } } })
+const unmatched = setupAi(components as never, { billing, rateLimiter, moderation: { model: classifier, contentSafety: { provider: 'azure', region: 'francecentral' }, knownAbuse: { kind: 'known-abuse', id: 'own-list', env: [], match: async () => ({}) as never } } })
 const checkUnmatched = actionGeneric({
   args: { images: v.array(v.string()) },
   handler: async (ctx, { images }) => unmatched.moderate(ctx, { images }, { subject: 'upload-1', stage: 'upload' }),
@@ -250,7 +249,7 @@ const savePanel = mutationGeneric({
 
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
-  './jobs.js': () => Promise.resolve(jobs.api),
+  './jobs.js': () => Promise.resolve(jobs),
   './safety.js': () => Promise.resolve({ check, checkTextOnly, checkById, checkAlone, caption, upload, readBytes, checkPoliced, checkUnlogged, checkProvided, checkUnmatched, uploadMarked }),
   './ai.js': () => Promise.resolve(policed.api),
   './strips.js': () => Promise.resolve({ render, drawPanel, create, savePanel }),
@@ -595,13 +594,17 @@ describe('the moderation policy', () => {
     expect(setup({ block: ['sexual'], escalate: ['minors_sexual'] })).toThrow(/`escalate` names minors_sexual/)
     expect(setup({ escalate: ['S4'], log: false })).toThrow(/`escalate` needs the flags `log` keeps/)
     // A known-abuse match leaves its hash on record.
-    expect(setup({ knownAbuse: arachnidShield(), log: false })).toThrow(/`knownAbuse` needs the flags `log` keeps/)
+    expect(setup({ knownAbuse: { provider: 'arachnid-shield' }, log: false })).toThrow(/`knownAbuse` needs the flags `log` keeps/)
     // No image provider judges minors in an image: new abuse material is caught as sexual, which block must cover.
-    const azure = azureContentSafety({ region: 'francecentral' })
-    expect(setup({ images: [azure], block: ['S10', 'hate'] })).toThrow(/no image provider judges `minors_sexual`/)
-    expect(setup({ images: [azure], block: ['S10', 'S12'] })).not.toThrow()
-    expect(setup({ images: [azure], block: ['sexual'] })).not.toThrow()
-    expect(setup({ images: [azure] })).not.toThrow()
+    const azure = { provider: 'azure', region: 'francecentral' } as const
+    expect(setup({ contentSafety: azure, block: ['S10', 'hate'] })).toThrow(/no image provider judges `minors_sexual`/)
+    expect(setup({ contentSafety: azure, block: ['S10', 'S12'] })).not.toThrow()
+    expect(setup({ contentSafety: azure, block: ['sexual'] })).not.toThrow()
+    expect(setup({ contentSafety: azure })).not.toThrow()
+    // A provider the package has not, from a file that is not type-checked: refused by name, at deploy.
+    expect(setup({ contentSafety: { provider: 'google', region: 'francecentral' } as never })).toThrow(/google/)
+    expect(setup({ secondOpinion: { provider: 'azure' } as never })).toThrow(/azure/)
+    expect(setup({ knownAbuse: { provider: 'photodna' } as never })).toThrow(/photodna/)
     expect(setup({ log: { days: 0 } })).toThrow(/log.days/)
     expect(setup({ log: { days: 1.5 } })).toThrow(/log.days/)
   })

@@ -6064,6 +6064,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   customerId: string;
                   entityId: null | string;
                   id: string;
+                  invoiceNumber: null | string;
                   metadata: Record<string, string>;
                   paidAt: number;
                   periodEnd: null | number;
@@ -6207,6 +6208,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
                   customerId: string;
                   entityId: null | string;
                   id: string;
+                  invoiceNumber: null | string;
                   metadata: Record<string, string>;
                   paidAt: number;
                   periodEnd: null | number;
@@ -6664,6 +6666,20 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       >;
     };
     records: {
+      askRefund: FunctionReference<
+        "mutation",
+        "internal",
+        {
+          amount: number;
+          key: string;
+          orderId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+          reason: null | string;
+          requestedBy: string;
+        },
+        null,
+        Name
+      >;
       carriedCustomer: FunctionReference<
         "query",
         "internal",
@@ -6717,6 +6733,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             customerId: string;
             entityId: string;
             invoiceFile?: string;
+            invoiceNumber: null | string;
             metadata: Record<string, string>;
             orderId: string;
             paidAt: number;
@@ -6864,6 +6881,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           customerId: string;
           entityId: string;
           invoiceFile?: string;
+          invoiceNumber: null | string;
           metadata: Record<string, string>;
           orderId: string;
           paidAt: number;
@@ -6909,6 +6927,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             customerId: string;
             entityId: string;
             invoiceFile?: string;
+            invoiceNumber: null | string;
             metadata: Record<string, string>;
             orderId: string;
             paidAt: number;
@@ -6966,7 +6985,11 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       refundRefused: FunctionReference<
         "mutation",
         "internal",
-        { orderId: string; provider: "polar" | "stripe" | "dodo" | "creem" },
+        {
+          key: string;
+          orderId: string;
+          provider: "polar" | "stripe" | "dodo" | "creem";
+        },
         number,
         Name
       >;

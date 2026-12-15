@@ -12,15 +12,16 @@
  */
 import type { Presence } from '@convex-dev/presence'
 import { v } from 'convex/values'
-import type { FunctionReference, GenericMutationCtx, GenericDataModel, RegisteredMutation, RegisteredQuery } from 'convex/server'
+import type { FunctionReference, GenericMutationCtx, RegisteredMutation, RegisteredQuery } from 'convex/server'
 import { backendError } from '../core/errors.js'
 import { fromMounted } from '../core/mounted.js'
 import { callerId, packagedBuilders } from '../core/packaged.js'
+import type { RegisteredDataModel } from '../core/register.js'
 
 /** The presence component's handle, `components.presence`. */
 type PresenceComponent = ConstructorParameters<typeof Presence>[0]
 
-/** The component handles `setupPresence` reads: pass the whole generated `components` object. */
+/** The component handles presence reads. */
 export interface PresenceComponents {
   presence: PresenceComponent
   backend: { adapter: { findOne: FunctionReference<'query', 'internal'> } }
@@ -36,7 +37,7 @@ export interface PresenceRoomCheck {
   claims: Record<string, unknown>
 }
 
-/** Options for {@link setupPresence}. */
+/** The `presence` key of `defineBackend`. */
 export interface PresenceOptions {
   /**
    * Whether a signed-in account may join a room, with the mutation's `ctx` to read your tables by. Unset, every signed-in
@@ -44,14 +45,14 @@ export interface PresenceOptions {
    * heartbeat answers `forbidden`. Rooms are the app's own strings: a
    * document's id, `workspace:<id>`. It runs on heartbeats only, so it lets
    * people in but never takes anyone out: the mutation that takes access away
-   * (a member removed from a workspace) also calls `presence.removeRoomUser`.
+   * (a member removed from a workspace) also calls `backend.presence.removeRoomUser`.
    *
    * @example
    * ```ts
    * canJoin: ({ roomId, claims }) => !roomId.startsWith('workspace:') || roomId === `workspace:${claims.activeOrganizationId}`
    * ```
    */
-  canJoin?: (room: PresenceRoomCheck, ctx: GenericMutationCtx<GenericDataModel>) => boolean | Promise<boolean>
+  canJoin?: (room: PresenceRoomCheck, ctx: GenericMutationCtx<RegisteredDataModel>) => boolean | Promise<boolean>
   /** How many people a room lists at most. Default 50. */
   limit?: number
 }
@@ -67,26 +68,31 @@ export interface RoomMember {
   image?: string
 }
 
-/** What {@link setupPresence} returns: the three functions `backend/presence.ts` exports, and the component's own client. */
-export interface PresenceSetup {
-  /**
-   * The room's people, by the room token a heartbeat handed back: who is online first, as the component orders them.
-   * Signed out, as an administrator acting as someone, or once `removeRoomUser` took the caller out of the room, it lists nobody and refuses.
-   */
-  list: RegisteredQuery<'public', { roomToken: string }, Promise<RoomMember[]>>
-  /** Keep the signed-in account in a room. The browser's `userId` is checked against the account, never trusted. */
-  heartbeat: RegisteredMutation<'public', { roomId: string, userId: string, sessionId: string, interval: number }, Promise<{ roomToken: string, sessionToken: string }>>
-  /** Leave the room the session token names, as a tab closes. */
-  disconnect: RegisteredMutation<'public', { sessionToken: string }, Promise<null>>
-  /**
-   * The component's client, for a room of your own (`listRoom`, `removeRoomUser`, `removeRoom`), which checks no sign-in.
-   * A refused heartbeat leaves the person in the room, with a room token that still lists it: `removeRoomUser`, called from the mutation that takes their access away, takes them out, and `list` then refuses them.
-   */
-  presence: Presence
+/**
+ * Who is here, `backend.presence`: the component's client, for a room of
+ * your own (`listRoom`, `listUser`, `removeRoomUser`, `removeRoom`),
+ * which checks no sign-in. A refused heartbeat leaves the person in the
+ * room, with a room token that still lists it: `removeRoomUser`, called
+ * from the mutation that takes their access away, takes them out, and
+ * `listRoomMembers` then refuses them.
+ */
+export interface BackendPresence extends Omit<Presence, 'component'> {
+  /** The functions `useRoomPresence` calls, which `nuxt-backend/api` exports. */
+  api: {
+    /**
+     * The room's people, by the room token a heartbeat handed back: who is online first, as the component orders them.
+     * Signed out, as an administrator acting as someone, or once `removeRoomUser` took the caller out of the room, it lists nobody and refuses.
+     */
+    listRoomMembers: RegisteredQuery<'public', { roomToken: string }, Promise<RoomMember[]>>
+    /** Keep the signed-in account in a room. The browser's `userId` is checked against the account, never trusted. */
+    sendHeartbeat: RegisteredMutation<'public', { roomId: string, userId: string, sessionId: string, interval: number }, Promise<{ roomToken: string, sessionToken: string }>>
+    /** Leave the room the session token names, as a tab closes. */
+    leaveRoom: RegisteredMutation<'public', { sessionToken: string }, Promise<null>>
+  }
 }
 
 /** The error of a call into a presence component the app did not mount. */
-const notMounted = (why: string) => backendError('unavailable', { service: 'presence', reason: 'not_configured' }, `[nuxt-backend] setupPresence needs Convex's presence component: install it with \`pnpm add @convex-dev/presence\` and mount it in convex.config.ts. (${why})`)
+const notMounted = (why: string) => backendError('unavailable', { service: 'presence', reason: 'not_configured' }, `[nuxt-backend] The \`presence\` key of defineBackend needs Convex's presence component: install it with \`pnpm add @convex-dev/presence\` and mount it in convex.config.ts. (${why})`)
 
 /**
  * The component's client, over the functions the component exports. The
@@ -110,41 +116,33 @@ function presenceClient({ public: fn }: PresenceComponent): Presence {
   return client as Presence
 }
 
-/** One person in a room, as `list` answers it ({@link RoomMember}). */
+/** One person in a room, as `listRoomMembers` answers it ({@link RoomMember}). */
 const vRoomMember = v.object({ userId: v.string(), online: v.boolean(), lastDisconnected: v.number(), name: v.optional(v.string()), image: v.optional(v.string()) })
 
 /** The fewest and most heartbeat intervals the server accepts, in milliseconds. */
 const INTERVAL = { min: 1_000, max: 5 * 60_000 }
 /** The longest room id: a document's id or a key of the app's own. */
 const ROOM_ID_MAX = 256
-/** The most people `list` reads to find the caller in a room fuller than its `limit`. */
+/** The most people `listRoomMembers` reads to find the caller in a room fuller than its `limit`. */
 const MEMBER_CHECK_MAX = 1_000
 
 /**
  * Who is here, for a page, a document or a workspace: Convex's presence
  * component (`@convex-dev/presence`, mounted as `presence` in
- * `convex.config.ts`) behind the backend's sign-in. Export what it returns
- * from `backend/presence.ts`, and `useRoomPresence(roomId)` keeps the
+ * `convex.config.ts`) behind the backend's sign-in. `defineBackend` builds
+ * it from its `presence` key, and `useRoomPresence(roomId)` keeps the
  * signed-in person in the room and lists who else is there.
- *
- * @example
- * ```ts [backend/presence.ts]
- * import { setupPresence } from 'nuxt-backend/data'
- * import { components } from './_generated/api'
- *
- * export const { list, heartbeat, disconnect } = setupPresence(components)
- * ```
  */
-export function setupPresence(components: PresenceComponents, options: PresenceOptions = {}): PresenceSetup {
+export function setupPresence(components: PresenceComponents, options: PresenceOptions = {}): BackendPresence {
   const presence = presenceClient(components.presence)
   const limit = options.limit ?? 50
-  if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('[nuxt-backend] setupPresence({ limit }): a whole number from 1 to 200.')
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new TypeError('[nuxt-backend] defineBackend: `presence.limit` is a whole number from 1 to 200.')
   const findUser = components.backend.adapter.findOne
   // The builders touch no auth table until the first call: setupPresence itself reads none.
   const fn = packagedBuilders({ components: components as never })
 
   // Being in a room is the person's own: an administrator acting as them is refused, and shows up nowhere.
-  const heartbeat = fn.mutation('presence:heartbeat', {
+  const sendHeartbeat = fn.mutation('presence:sendHeartbeat', {
     policy: { access: 'user', sensitive: true },
     // A heartbeat beats every few seconds while a room is open: it spends no `write`.
     limit: false,
@@ -152,19 +150,19 @@ export function setupPresence(components: PresenceComponents, options: PresenceO
     returns: v.object({ roomToken: v.string(), sessionToken: v.string() }),
     handler: async (ctx, { roomId, userId, sessionId, interval }) => {
       const caller = await callerId(ctx)
-      if (userId !== caller) throw backendError('forbidden', { reason: 'presence_user' }, '[nuxt-backend] presence:heartbeat: a heartbeat counts the signed-in account only.')
-      if (!roomId || roomId.length > ROOM_ID_MAX) throw backendError('invalid_input', { field: 'roomId' }, `[nuxt-backend] presence:heartbeat: a room id of 1 to ${ROOM_ID_MAX} characters.`)
-      if (!sessionId || sessionId.length > 128) throw backendError('invalid_input', { field: 'sessionId' }, '[nuxt-backend] presence:heartbeat: a session id of 1 to 128 characters.')
+      if (userId !== caller) throw backendError('forbidden', { reason: 'presence_user' }, '[nuxt-backend] presence:sendHeartbeat: a heartbeat counts the signed-in account only.')
+      if (!roomId || roomId.length > ROOM_ID_MAX) throw backendError('invalid_input', { field: 'roomId' }, `[nuxt-backend] presence:sendHeartbeat: a room id of 1 to ${ROOM_ID_MAX} characters.`)
+      if (!sessionId || sessionId.length > 128) throw backendError('invalid_input', { field: 'sessionId' }, '[nuxt-backend] presence:sendHeartbeat: a session id of 1 to 128 characters.')
       if (options.canJoin) {
         const claims = await ctx.auth.getUserIdentity() as unknown as Record<string, unknown>
-        if (!await options.canJoin({ roomId, userId: caller, claims }, ctx)) throw backendError('forbidden', { reason: 'presence_room' }, `[nuxt-backend] presence:heartbeat: ${JSON.stringify(roomId)} does not let this account in.`)
+        if (!await options.canJoin({ roomId, userId: caller, claims }, ctx as unknown as GenericMutationCtx<RegisteredDataModel>)) throw backendError('forbidden', { reason: 'presence_room' }, `[nuxt-backend] presence:sendHeartbeat: ${JSON.stringify(roomId)} does not let this account in.`)
       }
       return presence.heartbeat(ctx, roomId, caller, sessionId, Math.min(INTERVAL.max, Math.max(INTERVAL.min, interval)))
     },
   })
 
   // A token outlives the sign-in that earned it: names and pictures go to a signed-in caller only, in person.
-  const list = fn.query('presence:list', {
+  const listRoomMembers = fn.query('presence:listRoomMembers', {
     policy: { access: 'user', sensitive: true },
     args: { roomToken: v.string() },
     returns: v.array(vRoomMember),
@@ -174,7 +172,7 @@ export function setupPresence(components: PresenceComponents, options: PresenceO
       const people = await presence.list(ctx, roomToken, limit)
       const inRoom = (rows: typeof people) => rows.some(row => row.userId === caller)
       if (!inRoom(people) && (people.length < limit || !inRoom(await presence.list(ctx, roomToken, MEMBER_CHECK_MAX)))) {
-        throw backendError('forbidden', { reason: 'presence_room' }, '[nuxt-backend] presence:list: the caller is not in this room.')
+        throw backendError('forbidden', { reason: 'presence_room' }, '[nuxt-backend] presence:listRoomMembers: the caller is not in this room.')
       }
       return Promise.all(people.map(async ({ userId, online, lastDisconnected }) => {
         const user = await ctx.runQuery(findUser, { model: 'user', where: [{ field: '_id', value: userId }] }) as { name?: unknown, image?: unknown } | null
@@ -190,12 +188,12 @@ export function setupPresence(components: PresenceComponents, options: PresenceO
   })
 
   // The session token is the capability: a tab that closes after its sign-in ended still leaves the room.
-  const disconnect = fn.mutation('presence:disconnect', {
+  const leaveRoom = fn.mutation('presence:leaveRoom', {
     policy: { access: 'public' },
     args: { sessionToken: v.string() },
     returns: v.null(),
     handler: async (ctx, { sessionToken }) => presence.disconnect(ctx, sessionToken),
   })
 
-  return { list, heartbeat, disconnect, presence }
+  return Object.assign(presence, { api: { listRoomMembers, sendHeartbeat, leaveRoom } })
 }

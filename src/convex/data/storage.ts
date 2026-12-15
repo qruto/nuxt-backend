@@ -475,7 +475,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
 
   /** Whose quota a file counts against: the billing entity for a catalog quota, else the workspace, else the account. */
   async function holderOf(ctx: StorageReadCtx, owner: FileOwner): Promise<string> {
-    if (catalogQuota && options.billing) return (await options.billing.requireEntity(ctx as never, { access: 'member' })).userId
+    if (catalogQuota && options.billing) return (await options.billing.requireEntity(ctx as never, { access: 'member' })).id
     return owner.workspaceId ?? owner.userId
   }
 

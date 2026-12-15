@@ -186,9 +186,3 @@ Re-exports [WaitlistPlace](/docs/reference/api/use-waitlist#waitlistplace)
 ### WaitlistStatus
 
 Re-exports [WaitlistStatus](/docs/reference/api/use-waitlist#waitliststatus)
-
-***
-
-### WaitlistStatusView
-
-Re-exports [WaitlistStatusView](/docs/reference/api/use-waitlist#waitliststatusview)

@@ -154,7 +154,7 @@ The demo's [settings page](/playground/settings) shows the balance, the packs an
 - **A spend finds too few credits.** It is refused as [`insufficient_credits`](/docs/reference/backend/errors#insufficient_credits) with `need` and `balance`, and nothing is charged: see [Out of credits](#out-of-credits).
 - **A top-up's webhook is late.** The balance reads the last state Polar reported. The return from checkout refreshes it once, and `refresh()` pulls it on demand.
 - **The balance can't be read.** `balance` stays `undefined` and `error` says why. Nothing on the page offers a spend it can't check.
-- **A pack is refunded with its benefits.** A refund with `revokeBenefits` revokes the pack's grant, and its credits leave the balance with the `benefit_grant.revoked` delivery ([Refunds](/docs/build/billing/subscriptions/orders#refunds)).
+- **A pack is refunded.** Its credits go back with the money, in proportion to what was refunded: those not spent yet leave the balance once the provider's refund event arrives ([Refunds](/docs/build/billing/subscriptions/orders#refunds)).
 
 ## Limits
 

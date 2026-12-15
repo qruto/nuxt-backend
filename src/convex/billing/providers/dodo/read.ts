@@ -1,6 +1,6 @@
 import { ENTITY_METADATA_KEY, loggableId, millis, num, str, stringMetadata } from '../http.js'
 import type { ProviderProduct } from '../provider.js'
-import type { ProviderEvent, Order, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
+import type { ProviderEvent, ProviderOrder, OrderReason, Refund, ProviderSubscription, SubscriptionStatus } from '../records.js'
 
 // Dodo's payloads read into the package's records. A webhook's `data` is
 // the object as the API returns it (plus `payload_type`), so one reader
@@ -175,7 +175,7 @@ export const dodoCardUpdate = (value: unknown): boolean => raw(value)?.is_update
  * names no product there. `paidAt` is `created_at`, the one time of a
  * payment that never moves.
  */
-export function readDodoOrder(value: unknown, lineItems?: unknown): Order | null {
+export function readDodoOrder(value: unknown, lineItems?: unknown): ProviderOrder | null {
   const data = raw(value)
   if (!data || data.status !== 'succeeded' || dodoCardUpdate(data)) return null
   const id = str(data.payment_id)
@@ -196,6 +196,7 @@ export function readDodoOrder(value: unknown, lineItems?: unknown): Order | null
     amount,
     taxAmount: num(data.tax),
     currency: currency.toLowerCase(),
+    invoiceNumber: null,
     ...periodOf(data),
     paidAt,
     metadata: stringMetadata(data.metadata),

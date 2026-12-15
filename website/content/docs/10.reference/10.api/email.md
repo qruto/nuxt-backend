@@ -16,7 +16,7 @@ Email and notifications: the names of `nuxt-backend/email`. The domain is wired 
 
 ### EmailSequenceStep
 
-One email in an [defineEmailSequence](/docs/reference/api/data#defineemailsequence) drip.
+One email in an `defineEmailSequence` drip.
 
 #### Type Parameters
 
@@ -404,6 +404,7 @@ message or a promise of it, so an async renderer (`@vue-email/render`,
 | <a id="giftpassending"></a> `giftPassEnding` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | Tells a workspace's billing managers that a plan pass ends in a week, and offers to keep the plan. |
 | <a id="renewalreminder"></a> `renewalReminder` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | The yearly reminder of a renewing subscription's terms, where the billing provider sends none. |
 | <a id="withdrawalreceipt"></a> `withdrawalReceipt` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | The receipt of an EU withdrawal, with its date and time. |
+| <a id="purchaseconfirmation"></a> `purchaseConfirmation` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | The confirmation of a purchase whose checkout recorded the digital-content consent. Keep its words on the consent and the withdrawal right if you replace it. |
 | <a id="waitlistconfirmation"></a> `waitlistConfirmation` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | Sent once to a person whose sign-in code checked while the app is in early access: their place, and the link that shows it again. |
 | <a id="waitlistfriendjoined"></a> `waitlistFriendJoined` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | Sent to a waiting person, at most once a day, when a friend joins with their link (`defineBackend({ access: { waitlist: { boost: { notify: true } } } })`). |
 | <a id="waitlistadmitted"></a> `waitlistAdmitted` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | Sent once when an administrator admits a waitlist entry: a plain "You're in", with no token and no promotion. |

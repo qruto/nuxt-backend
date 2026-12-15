@@ -1,4 +1,3 @@
-import { componentsGeneric } from 'convex/server'
-import { setupPresence } from 'nuxt-backend/data'
+import { backend } from './backend'
 
-export const { list, heartbeat, disconnect } = setupPresence(componentsGeneric() as never)
+export const { listRoomMembers, sendHeartbeat, leaveRoom } = backend.presence.api

@@ -1,7 +1,7 @@
 import { readCappedBody, type WebhookNote } from '../../core/webhook-guard.js'
 import type { BillingProvider } from '../providers/provider.js'
 import { StaleDelivery } from '../providers/http.js'
-import type { BillingDelivery } from '../providers/records.js'
+import type { VerifiedDelivery } from '../providers/records.js'
 import { BillingHttpError } from '../providers/types.js'
 import type { ApplicableEvent, ApplyDeliveryArgs, ApplyDeliveryResult, DeliveredEvent, Refetch, UnreadableEvent } from './apply.js'
 import { deliveredEvents, readOf } from './deliver.js'
@@ -88,7 +88,7 @@ export async function handleBillingDelivery(request: Request, route: BillingRout
 }
 
 /** The delivery, verified; or the answer to a request refused before it could run, tallied. */
-async function verified(request: Request, route: BillingRoute, receivedAt: number): Promise<BillingDelivery | Response> {
+async function verified(request: Request, route: BillingRoute, receivedAt: number): Promise<VerifiedDelivery | Response> {
   if (route.secrets.length === 0) {
     await route.refuse('missing_secret', claimedId(request.headers))
     return new Response('Billing webhook secret is not set', { status: 503 })
@@ -141,7 +141,7 @@ const retryable = (error: unknown): boolean => error instanceof BillingHttpError
  * unreadable events with its object (`kind`), which the mutation asks for
  * no more.
  */
-export async function readAndApply(loop: ReadLoop, delivery: BillingDelivery, receivedAt: number): Promise<ApplyDeliveryResult | 'retry'> {
+export async function readAndApply(loop: ReadLoop, delivery: VerifiedDelivery, receivedAt: number): Promise<ApplyDeliveryResult | 'retry'> {
   const sorted = deliveredEvents(delivery)
   const unreadable: UnreadableEvent[] = [...sorted.unreadable]
   // What an unreadable event names is read by id, as a refetch of its own.

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { createDodoProvider, DODO_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/dodo/index'
-import type { ProviderEvent, Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
+import type { ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, refundState, subscriptionState } from './billing-provider-suite'
@@ -91,10 +91,10 @@ function subscriptionData(state: ProviderSubscription): Json {
   }
 }
 
-const CHARGE_TYPE: Record<Order['reason'], string | null> = { purchase: null, subscription_create: 'new', subscription_cycle: 'renewal', subscription_update: 'plan_change' }
+const CHARGE_TYPE: Record<ProviderOrder['reason'], string | null> = { purchase: null, subscription_create: 'new', subscription_cycle: 'renewal', subscription_update: 'plan_change' }
 
 /** The recorded renewal's payment as another order: a subscription's charge has service periods and no cart, a one-time purchase a cart and no period. */
-function paymentData(order: Order): Json {
+function paymentData(order: ProviderOrder): Json {
   const period = (pay.renewal.service_periods as Json[])[0]!
   return {
     ...pay.renewal,
@@ -115,7 +115,7 @@ function paymentData(order: Order): Json {
 }
 
 /** The one line of a subscription's charge: the product it paid for, tax included. */
-const lineItemsData = (order: Order): Json => {
+const lineItemsData = (order: ProviderOrder): Json => {
   const lines = payments.lineItems[text(pay.renewal.payment_id)]!
   return { ...lines, currency: order.currency.toUpperCase(), items: [{ ...(lines.items as Json[])[0], items_id: order.productId, amount: order.amount, tax: order.taxAmount ?? 0, refundable_amount: order.amount }] }
 }
@@ -453,6 +453,7 @@ describe('dodo, as the test host recorded it', () => {
       productId: STUDIO,
       subscriptionId: sub.trial.subscription_id,
       checkoutId: null,
+      invoiceNumber: null,
       reason: 'subscription_cycle',
       amount: 1327,
       taxAmount: 221,

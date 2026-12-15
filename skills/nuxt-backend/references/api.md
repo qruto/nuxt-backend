@@ -224,12 +224,10 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `HOUR` | Re-exported from `@convex-dev/rate-limiter`. |
 | `MINUTE` | Re-exported from `@convex-dev/rate-limiter`. |
 | `SECOND` | Re-exported from `@convex-dev/rate-limiter`. |
-| `defineRetention()` | Delete a table's rows once they pass an age, a batch per transaction, until none is left. |
-| `scheduleRetention()` | Start every retention rule that has a `schedule` from your `backend/crons.ts`: one cron each, named after the rule's `fn`. |
 | `withCheckIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
 | `withReporting()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
 
-Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Policy`, `AuthorizationWorkspace`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `FunctionUser`, `FunctionWorkspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`, `OnBackendEvent`.
+Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Policy`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`, `OnBackendEvent`.
 
 ### `nuxt-backend/api`
 
@@ -316,6 +314,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
 | `grantConsent` | `backend:grantConsent`: a public mutation of account. |
 | `joinWaitlist` | `backend:joinWaitlist`: a public action of waitlist. |
+| `leaveRoom` | `backend:leaveRoom`: a public mutation of presence, with the `presence` key. |
 | `leaveWaitlist` | `backend:leaveWaitlist`: a public mutation of waitlist. |
 | `liftSuppression` | `backend:liftSuppression`: a public action of email. |
 | `listActivity` | `backend:listActivity`: a public query of events. |
@@ -330,6 +329,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `listGifts` | `backend:listGifts`: a public query of billing, with the `billing` key. |
 | `listNotifications` | `backend:listNotifications`: a public query of notifications. |
 | `listOrders` | `backend:listOrders`: a public action of billing, with the `billing` key. |
+| `listRoomMembers` | `backend:listRoomMembers`: a public query of presence, with the `presence` key. |
 | `listSessions` | `backend:listSessions`: a public query of auth. |
 | `listSignInAlerts` | `backend:listSignInAlerts`: a public query of auth. |
 | `listUsageEvents` | `backend:listUsageEvents`: a public action of billing, with the `billing` key. |
@@ -362,6 +362,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `runReferralSweep` | `backend:runReferralSweep`: an internal action of referrals, with the `referrals` key. |
 | `sendAnnouncement` | `backend:sendAnnouncement`: a public action of email. |
 | `sendEmailPreview` | `backend:sendEmailPreview`: an internal mutation of email. |
+| `sendHeartbeat` | `backend:sendHeartbeat`: a public mutation of presence, with the `presence` key. |
 | `sendNotice` | `backend:sendNotice`: a public action of admin, with the `admin.reports` key. |
 | `setAccessPhase` | `backend:setAccessPhase`: a public mutation of access. |
 | `setEmailTopic` | `backend:setEmailTopic`: a public mutation of email. |
@@ -394,12 +395,11 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | Export | What it is |
 |---|---|
 | `ACCOUNT_DATA_SOURCES` | The package's participants, by key, in the order an erasure runs them. |
-| `IMPERSONATION_SESSION_SECONDS` | How long a session an administrator opens by impersonating an account lasts, in seconds: thirty minutes, the longest the package allows. |
-| `APIError` | Re-exported from `better-auth/api`. |
+| `IMPERSONATION_TTL` | How long a session an administrator opens by impersonating an account lasts, in milliseconds: thirty minutes, the longest the package allows. |
 | `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `AuthCreatedUser`, `AuthDeletedUser`, `Session`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceHookWorkspace`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/billing`
 
@@ -407,13 +407,12 @@ Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountE
 |---|---|
 | `defineCatalog()` | Declare the billing catalog (typed identity: its keys stay literal, so `keyof typeof catalog.discounts` names its promotions). |
 | `BILLING_EVENTS` | Polar's webhook event names, every one it sends: an email event under one of them is a billing event, which email never tracks. |
+| `DIGITAL_CONSENT` | The checkbox for digital content delivered at once: `text` is its label in English, for you to translate with your own, and `version` names that wording in the proof a checkout with `digitalConsent: true` keeps. |
 | `BILLING_CAPABILITIES` | What each provider's API can do, as values: the one source the runtime, the doctor and the docs read. |
-| `DIGITAL_CONTENT_CONSENT_TEXT` | The checkbox's text, in English. |
-| `DIGITAL_CONTENT_CONSENT_VERSION` | The version of the wording below: bump it whenever the text changes, so a record names what was shown. |
 | `BillingHttpError` | A provider's HTTP answer that was not a success. |
 | `BillingUnsupportedError` | A call a provider's API does not offer: the app shows the dashboard or the portal instead. |
 
-Types: `Proration`, `CancellationReason`, `RefundReason`, `UpdateSubscriptionOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `OrdersOptions`, `BillingOrder`, `BillingPage`, `UsageOptions`, `UsageEvent`, `RefundOrderOptions`, `RefundRecord`, `DiscountListOptions`, `ApplyDiscountOptions`, `CheckoutOptions`, `ServerCheckoutOptions`, `FeatureCheckOptions`, `Entitlements`, `CatalogIds`, `Discount`, `SpendCreditsOptions`, `Reservation`, `RefundCreditsOptions`, `Gift`, `Price`, `Plan`, `Pack`, `Pricing`, `Quota`, `Billing`, `Subscription`, `PlanChange`, `PlanPass`, `CreditBalance`, `OpenCheckout`, `BillingEntity`, `BillingEvent`, `CancelFlow`, `AdminBilling`, `SaveOffer`, `Withdrawal`, `RevenueMetric`, `RevenueOptions`, `AdminRevenue`, `Catalog`, `CatalogDiscount`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPlan`, `CatalogQuota`, `BillingCapabilities`, `BillingProviderName`, `DigitalConsent`, `Order`, `ProviderSubscription`, `Refund`, `SubscriptionStatus`, `BillingLaunch`, `ReferralCode`, `AdminReferrals`, `Referral`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralsView`, `ReferredOffer`, `ReferrerOffer`, `BillingOptions`, `ReferralsOptions`.
+Types: `Proration`, `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `OrdersOptions`, `Order`, `BillingPage`, `UsageOptions`, `UsageEvent`, `RefundOrderOptions`, `DiscountListOptions`, `ApplyDiscountOptions`, `CheckoutOptions`, `FeatureCheckOptions`, `Entitlements`, `CatalogIds`, `Discount`, `SpendCreditsOptions`, `Reservation`, `RefundCreditsOptions`, `Gift`, `Price`, `Plan`, `Pack`, `Pricing`, `Quota`, `Billing`, `Subscription`, `PlanChange`, `PlanPass`, `CreditBalance`, `OpenCheckout`, `BillingEntity`, `BillingEvent`, `CancelFlow`, `AdminBilling`, `SaveOffer`, `Withdrawal`, `RevenueMetric`, `RevenueOptions`, `AdminRevenue`, `Catalog`, `CatalogDiscount`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPlan`, `CatalogQuota`, `BillingCapabilities`, `BillingProvider`, `BillingProviderName`, `Checkout`, `Invoice`, `OrderReason`, `OrderStatus`, `ProviderOrder`, `ProviderSubscription`, `Refund`, `SubscriptionStatus`, `VerifiedDelivery`, `BillingLaunch`, `ReferralCode`, `AdminReferrals`, `Referral`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralOffer`, `BillingOptions`, `ReferralsOptions`.
 
 ### `nuxt-backend/email`
 
@@ -432,24 +431,18 @@ Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `Em
 
 | Export | What it is |
 |---|---|
-| `arachnidShield()` | Project Arachnid Shield (the Canadian Centre for Child Protection): a match of an image's hashes against known child sexual abuse material, free once your organization is vetted. |
-| `azureContentSafety()` | Azure AI Content Safety, on your own Azure resource: text and images, in the region you created it in (processing stays there, and inputs are neither stored nor trained on). |
 | `DEFAULT_THRESHOLDS` | The score at or above which a category flags the content. |
-| `defineJobQueue()` | Declare the app's generation queue, once, in `backend/jobs.ts`: kinds of jobs (`jobs.define`) run their steps (`jobs.step`) in a fair line with tiers from plan features, each model under a limit that adapts to `429`s, credits held while a job waits, charged when it starts and refunded when it fails, and each job's cost reported to the billing provider. |
 | `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
-| `openaiModeration()` | OpenAI's moderation endpoint (`omni-moderation-latest`), free with an OpenAI API key: text and images. |
 | `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
 | `vJobEnd` | How a job ended, as `onJobEnd` receives it: use these as your function's `args` (`internalMutation({ args: vJobEnd, handler })`). |
 
-Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `AzureContentSafetyOptions`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `CreditsBalanceEvent`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobQueueApi`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeApi`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `KnownAbuseProvider`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `OnJobEnd`, `ProviderEnv`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `CreditsBalanceEvent`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `OnJobEnd`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
 ### `nuxt-backend/data`
 
 | Export | What it is |
 |---|---|
-| `setupPresence()` | Who is here, for a page, a document or a workspace: Convex's presence component (`@convex-dev/presence`, mounted as `presence` in `convex.config.ts`) behind the backend's sign-in. |
-| `defineSearch()` | Define a ready-to-call Convex search query from a search-index config. |
 | `search()` | A fluent, type-safe builder over Convex's native full-text search. |
 | `DEFAULT_ACCEPTED_TYPES` | The types the storage domain keeps by default: raster images whose metadata it strips. |
 | `DEFAULT_MAX_FILE_SIZE` | The largest file the storage domain keeps by default: 10 MB. |
@@ -457,9 +450,8 @@ Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, 
 | `SIGNED_URL_TTL` | How long a signed URL works by default: an hour. |
 | `sniffContentType()` | The type a file is, read from its signature (its first bytes), or `null` for one the package does not recognise. |
 | `stripImageMetadata()` | An image's bytes without its EXIF, XMP, IPTC and GPS data, its container rewritten and its pixels untouched, so quality is unchanged: JPEG, PNG and WebP. |
-| `defineEmailSequence()` | A durable, multi-step email sequence (onboarding drips, cancellation follow-ups): each step sleeps its `after` delay durably (survives restarts and deploys via the workflow component), then sends through the backend component's email module — delivery-tracked like every other transactional email. |
 
-Types: `PresenceComponents`, `PresenceSetup`, `RoomMember`, `PresenceOptions`, `SearchConfig`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
+Types: `RoomMember`, `PresenceOptions`, `SearchOptions`, `AcceptUploadOptions`, `FileOwner`, `ResolvedShareLink`, `ShareableOptions`, `ShareLink`, `StoredFile`, `WorkflowId`, `WorkflowStatus`, `StorageOptions`.
 
 ### `nuxt-backend/access`
 
@@ -468,7 +460,7 @@ Types: `PresenceComponents`, `PresenceSetup`, `RoomMember`, `PresenceOptions`, `
 | `ACCESS_PHASES` | Every launch phase, in order: an app lists the ones it goes through. |
 | `MAX_MAINTENANCE_MESSAGE` | The longest maintenance message, in characters. |
 
-Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `WaitlistStatusView`, `PausableService`, `AccessOptions`.
+Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `InviteStatus`, `MemberTicket`, `MemberTicketsOptions`, `WaitlistCaps`, `AdminWaitlist`, `WaitlistEntry`, `WaitlistOptions`, `WaitlistPlace`, `WaitlistStatus`, `PausableService`, `AccessOptions`.
 
 ### `nuxt-backend/flags`
 
@@ -490,7 +482,7 @@ Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubjec
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
 | `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it happened (epoch ms). |
 
-Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `ActivationView`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `AuditOptions`.
+Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `AuditOptions`.
 
 ### `nuxt-backend/app`
 
@@ -985,10 +977,10 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `BILLING_ACCESS_TOKEN` | billing | deployment | optional | billing reads answer empty; on production billing is not launched (the pricing reads "Plans open soon" and every sale is refused as not_launched), elsewhere a checkout is refused as not_configured |
 | `BILLING_WEBHOOK_SECRET` | billing | deployment | optional | billing events are rejected — entitlements refresh only on demand (syncEntitlements) |
 | `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under defineBackend({ ai: { gateway: 'vercel' } }) it is refused everywhere |
-| `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | azureContentSafety() refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
+| `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | Azure AI Content Safety refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
-| `SECOND_OPINION_KEY` | ai | deployment | optional | openaiModeration() refuses every check it is asked for, so a score in the gray band is refused as unchecked |
-| `KNOWN_ABUSE_KEY` | ai | deployment | optional | arachnidShield() refuses every check, so every image the app moderates is refused as unchecked |
+| `SECOND_OPINION_KEY` | ai | deployment | optional | the second opinion refuses every check it is asked for, so a score in the gray band is refused as unchecked |
+| `KNOWN_ABUSE_KEY` | ai | deployment | optional | Arachnid Shield refuses every check, so every image the app moderates is refused as unchecked |
 | `PROVENANCE_PRIVATE_KEY` | ai | deployment | optional | generated images are stored with the IPTC source type and no signed C2PA manifest (`ai.provenance_unsigned`); `doctor --prod` fails once the backend turns provenance on |
 | `PROVENANCE_CERTIFICATE` | ai | deployment | optional | as without PROVENANCE_PRIVATE_KEY: the two sign together |
 | `PUSH_PUBLIC_KEY` | notifications | deployment | optional | the in-app inbox and email notifications work, but web push does not: `getPushConfig` answers no key, so `usePushSubscription` reads unsupported |

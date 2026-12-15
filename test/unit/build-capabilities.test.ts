@@ -35,7 +35,7 @@ describe('the build\'s capabilities', () => {
   it('finds the job queue in codegen\'s modules, not in the text of jobs.ts', async () => {
     app()
     backend('config')
-    // A jobs.ts that never names defineJobQueue still is the jobs module codegen lists.
+    // A jobs.ts that never names backend.ai.defineQueue still is the jobs module codegen lists.
     write('backend/jobs.ts', 'export { queue as default } from \'./queue\'\n')
     api(['backend', 'jobs'])
     expect((await detectCapabilities(root!)).jobs).toBe(true)

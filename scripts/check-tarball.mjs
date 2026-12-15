@@ -301,9 +301,9 @@ try {
     // aliases `botid/*` to src/runtime/protection/botid-absent when the app has not installed it, and
     // wires no bot check then, so the absence never reaches a consumer as ERR_MODULE_NOT_FOUND.
     ['botid', /(?:\bfrom|\bimport)\s*['"]botid(?:\/[^'"]*)?['"]/],
-    // Convex's presence component, loaded on the first call of what `setupPresence` returns
-    // (src/convex/data/presence.ts): `nuxt-backend/data` loads without it, and a call without it
-    // refuses with the install line.
+    // Convex's presence component: src/convex/data/presence.ts takes its types only and calls the
+    // mounted component itself, so the package loads without it, and a call in an app that has not
+    // mounted it refuses with the install line.
     ['@convex-dev/presence', /(?:\bfrom|\bimport)\s*['"]@convex-dev\/presence(?:\/[^'"]*)?['"]/],
     // The HEIC decoder, loaded by preparePhoto the first time a browser can't open a HEIC itself. The
     // module aliases `heic-to` to src/runtime/data/utils/heic-absent when the app has not installed it

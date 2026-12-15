@@ -7,7 +7,7 @@ import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-
 import type { Catalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import schema from '#hub/component-schema'
-import { MAINTENANCE_TASKS, RENEWAL_CONSENT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
+import { ENDED_CONTRACT_RETENTION_MS, MAINTENANCE_TASKS, RENEWAL_CONSENT_RETENTION_MS } from '../../src/convex/components/backend/maintenance'
 import { SAVE_OFFER_OPEN_MS } from '../../src/convex/components/backend/subscriptions'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
@@ -119,7 +119,7 @@ describe('the lifecycle records', () => {
     expect(await t.query(q('withdrawalOf'), { subscriptionId: 'sub_1' })).toEqual({ at: withdrawal.at, userId: 'u1' })
   })
 
-  test('a consent proof is confirmed by its subscription, and deleted three years after; one that started nothing after two days', async () => {
+  test('a consent proof is confirmed by its subscription; one that started nothing is deleted after two days', async () => {
     const t = component()
     const proof = { entityId: 'org_1', userId: 'u1', productId: 'prod_pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, termsVersion: '2026-10-01' }
     await t.mutation(m('recordConsent'), { ...proof, checkoutId: 'co_kept' })
@@ -130,8 +130,41 @@ describe('the lifecycle records', () => {
     expect(await t.query(q('consents'), { entityId: 'org_1' })).toEqual([{ ...kept, subscriptionId: 'sub_1', consentedAt: Date.now() }])
     await t.run(ctx => MAINTENANCE_TASKS.billingConsents(ctx as never, Date.now() + 3 * DAY))
     expect((await t.run(ctx => ctx.db.query('billingRenewalConsents').collect())).map(row => row.checkoutId)).toEqual(['co_kept'])
-    await t.run(ctx => MAINTENANCE_TASKS.billingConsents(ctx as never, Date.now() + RENEWAL_CONSENT_RETENTION_MS + DAY))
-    expect(await t.run(ctx => ctx.db.query('billingRenewalConsents').collect())).toEqual([])
+  })
+
+  test('a consent proof stays while its subscription runs, then until three years after the consent or one after the end', async () => {
+    const t = component()
+    const start = Date.now()
+    const year = ENDED_CONTRACT_RETENTION_MS
+    const proof = { entityId: 'org_1', productId: 'prod_pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1 }
+    for (const name of ['long', 'short', 'erased']) {
+      await t.mutation(m('recordConsent'), { ...proof, checkoutId: `co_${name}` })
+      await t.mutation(m('confirmConsent'), { checkoutId: `co_${name}`, subscriptionId: `sub_${name}`, at: start })
+    }
+    const subscription = { provider: 'stripe' as const, customerId: 'cus_1', entityId: 'org_1', productId: 'prod_pro', status: 'active' as const, cancelAtPeriodEnd: false, currentPeriodStart: start, currentPeriodEnd: null, trialEnd: null, endedAt: null, amount: 2900, currency: 'usd', pendingChange: null, resumesAt: null, free: false, activated: true, providerUpdatedAt: start, createdAt: start }
+    const ended = (at: number) => ({ status: 'ended' as const, endedAt: at })
+    const ids = await t.run(async ctx => ({
+      long: await ctx.db.insert('billingSubscriptions', { ...subscription, subscriptionId: 'sub_long' }),
+      short: await ctx.db.insert('billingSubscriptions', { ...subscription, subscriptionId: 'sub_short', ...ended(start + year / 2) }),
+    }))
+    const sweep = async (at: number) => {
+      await t.run(ctx => MAINTENANCE_TASKS.billingConsents(ctx as never, at))
+      return (await t.run(ctx => ctx.db.query('billingRenewalConsents').collect())).map(row => row.checkoutId)
+    }
+    const threeYears = start + RENEWAL_CONSENT_RETENTION_MS
+    // The plan that ended in its first year: its three years are the later date.
+    expect(await sweep(threeYears - DAY)).toEqual(['co_long', 'co_short', 'co_erased'])
+    expect(await sweep(threeYears + DAY)).toEqual(['co_long', 'co_erased'])
+    // A second pass on the same day reads neither kept proof again.
+    expect(await t.run(ctx => MAINTENANCE_TASKS.billingConsents(ctx as never, threeYears + DAY))).toEqual({ pruned: 0, done: true })
+    // Four years on, the running plan's proof is still there; the one whose subscription left the records had its year.
+    expect(await sweep(threeYears + year + 2 * DAY)).toEqual(['co_long'])
+    // It ends five years in, and the proof goes a year later, not before.
+    const end = start + 5 * year
+    await t.run(ctx => ctx.db.patch('billingSubscriptions', ids.long, ended(end)))
+    expect(await sweep(end + 30 * DAY)).toEqual(['co_long'])
+    expect(await sweep(end + year - DAY)).toEqual(['co_long'])
+    expect(await sweep(end + year + DAY)).toEqual([])
   })
 })
 

@@ -62,8 +62,8 @@ const guarded = mutationGeneric({ args: {}, handler: async (ctx) => {
   await flags.requireFlag(ctx, 'newEditor')
   return 'through'
 } })
-const checkout = actionGeneric({ args: {}, handler: async ctx => billing.checkout(ctx, { productIds: ['prod_pro'], origin: SITE, successUrl: `${SITE}/billing` }) })
-const changePlan = actionGeneric({ args: {}, handler: async ctx => billing.updateSubscription(ctx, { productId: 'prod_pro_year' }) })
+const checkout = actionGeneric({ args: {}, handler: async ctx => billing.checkout(ctx, { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing` }) })
+const changePlan = actionGeneric({ args: {}, handler: async ctx => billing.changePlan(ctx, { plan: 'pro', interval: 'year' }) })
 const cancelPlan = actionGeneric({ args: {}, handler: async ctx => billing.cancelSubscription(ctx) })
 const generate = ai.meteredAction({ meter: false, args: {}, returns: v.string(), handler: async () => 'ran' })
 // The same call on an app that caps what AI costs it a day.

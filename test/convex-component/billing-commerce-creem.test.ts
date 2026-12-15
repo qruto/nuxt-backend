@@ -22,9 +22,9 @@ vi.mock('#hub/built-billing', async () => {
   // The sources schedule the package's functions by name, and defineBackend names the build's: every one is `backend:<name>`.
   const { nameFunctionsUnderBackend } = await import('../../src/convex/core/function-names')
   nameFunctionsUnderBackend()
-  const { CATALOG } = await import('./commerce-suite')
+  const { CATALOG, recordEmails } = await import('./commerce-suite')
   const setupBilling: typeof source.setupBilling = (components, config) => {
-    fixture.billing = source.setupBilling(components, { ...config, lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } } })
+    fixture.billing = source.setupBilling(components, { ...config, email: recordEmails(config.email), lifecycle: { ...config.lifecycle, withdrawal: true, abandonedCheckout: true }, catalog: CATALOG, products: { sandbox: { creem: { products: fixture.ids, meters: {} } } } })
     return fixture.billing
   }
   return { ...source, setupBilling }
@@ -129,9 +129,9 @@ commerceSuite({
       const transaction = { id: orderId, object: 'transaction', amount: 1200, amount_paid: 1200, tax_amount: 0, currency: 'USD', type: 'invoice', status: 'paid', subscription: subscription.id, customer: (subscription.customer as { id: string }).id, period_start: Date.parse(String(subscription.current_period_start_date)), period_end: Date.parse(String(subscription.current_period_end_date)), created_at: paidAt(orderId) }
       return { type: 'subscription.paid', object: changed(subscription, { last_transaction_id: orderId, last_transaction: transaction }) }
     },
-    pack: (entityId, orderId) => ({
+    pack: (entityId, orderId, metadata = {}) => ({
       type: 'checkout.completed',
-      object: { id: `ch_${orderId}`, customer: { id: 'cust_1' }, product: { id: fixture.ids.credits100 }, order: { id: `ord_${orderId}`, transaction: orderId, status: 'paid', amount_paid: 500, currency: 'USD', updated_at: iso(paidAt(orderId)) }, metadata: { entity_id: entityId } },
+      object: { id: `ch_${orderId}`, customer: { id: 'cust_1' }, product: { id: fixture.ids.credits100 }, order: { id: `ord_${orderId}`, transaction: orderId, status: 'paid', amount_paid: 500, currency: 'USD', updated_at: iso(paidAt(orderId)) }, metadata: { ...metadata, entity_id: entityId } },
     }),
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, transaction: { id: orderId }, refund_amount: 500, refund_currency: 'USD', status: 'succeeded', created_at: Date.now() } }),
     dispute: orderId => ({ type: 'dispute.created', object: { id: `disp_${orderId}`, transaction: { id: orderId }, amount: 500, currency: 'USD', created_at: Date.now() } }),

@@ -7,7 +7,7 @@ import { readAndApply, type ReadLoop } from '../../src/convex/billing/pipeline/r
 import type { DeliveryPlan, DeliveryStore } from '../../src/convex/billing/pipeline/deliver'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { BillingProvider, BillingProviderOptions, ProviderProduct } from '../../src/convex/billing/providers/provider'
-import type { BillingDelivery, ProviderEntity, ProviderEvent, Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
+import type { VerifiedDelivery, ProviderEntity, ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { BillingProviderName } from '../../src/convex/billing/providers/types'
 
@@ -71,7 +71,7 @@ export interface EventCase {
 /** What the provider's API holds while a case runs: the fake answers from it. */
 export interface World {
   subscription: ProviderSubscription
-  order: Order
+  order: ProviderOrder
   refund: Refund
   /** Whether the provider already has a customer of the entity. */
   customerExists: boolean
@@ -110,7 +110,7 @@ export interface ProviderFixtures {
   /** Headers that name a delivery id and that the signature does not cover. */
   unsignedIdHeaders: Record<string, string>
   /** How the provider's deliveries are ordered. */
-  ordering: BillingDelivery['ordering']
+  ordering: VerifiedDelivery['ordering']
   /** The records whose API object carries no time of its own: the adapter reads them with `updatedAt: null`, and a read of one is versioned by when it started (Stripe every one; Dodo its subscriptions and refunds). */
   timeless: ReadonlyArray<'subscription' | 'order' | 'refund'>
   /**
@@ -135,9 +135,9 @@ export interface ProviderFixtures {
   /** A subscription's body that names an entity only under keys the adapter must not read. */
   entityDecoy: (delivery: DeliveryStamp) => string
   /** The provider's webhook body for a paid order: the payment's own event. */
-  orderEvent: (order: Order, delivery: DeliveryStamp) => string
+  orderEvent: (order: ProviderOrder, delivery: DeliveryStamp) => string
   /** The provider's "order updated" for a paid order, which is no news of its payment; `null` where the provider sends none. */
-  orderUpdatedEvent: ((order: Order, delivery: DeliveryStamp) => string) | null
+  orderUpdatedEvent: ((order: ProviderOrder, delivery: DeliveryStamp) => string) | null
   /** The provider's webhook body for a refund or a dispute in this state. */
   refundEvent: (refund: Refund, delivery: DeliveryStamp) => string
   /** The provider's webhook body for a deleted customer, where it sends one. */
@@ -191,7 +191,7 @@ export const subscriptionState = (over: Partial<ProviderSubscription> = {}): Pro
 const ended = (updatedAt: number, over: Partial<ProviderSubscription> = {}): ProviderSubscription => subscriptionState({ status: 'ended', endedAt: updatedAt, currentPeriodEnd: null, updatedAt, ...over })
 
 /** The order that paid for the suite's subscription's first period. */
-export const orderState = (over: Partial<Order> = {}): Order => ({
+export const orderState = (over: Partial<ProviderOrder> = {}): ProviderOrder => ({
   id: 'ord_1',
   customerId: 'cus_1',
   entityId: entity.id,
@@ -202,6 +202,7 @@ export const orderState = (over: Partial<Order> = {}): Order => ({
   amount: 1200,
   taxAmount: 200,
   currency: 'eur',
+  invoiceNumber: null,
   periodStart: P1,
   periodEnd: P2,
   paidAt: P1 + 1000,
@@ -303,7 +304,7 @@ export function memoryPipeline({ provider, free = new Set(), read, now, holds = 
   }
 
   /** The route's read loop over the delivery; a read failure a retry may pass throws, as the route answers 503. */
-  async function run(delivery: BillingDelivery): Promise<ApplyDeliveryResult> {
+  async function run(delivery: VerifiedDelivery): Promise<ApplyDeliveryResult> {
     const result = await readAndApply(loop, delivery, delivery.sentAt)
     if (result === 'retry') throw new Error(`The delivery ${delivery.deliveryId} would be answered 503: a read failed in a way a retry may pass, or asked for too many rounds.`)
     return result
@@ -327,12 +328,12 @@ export function memoryPipeline({ provider, free = new Set(), read, now, holds = 
     /** When the last read of an object of `kind` started: the version its state was applied at, when it carries no time of its own. */
     readAt: (kind: Refetch['kind']): number | undefined => readAt.get(kind),
     /** Apply a verified delivery: what each of its events came to. A read that fails for good leaves its object unreadable. */
-    async deliver(delivery: BillingDelivery | null): Promise<ApplyDeliveryResult> {
+    async deliver(delivery: VerifiedDelivery | null): Promise<ApplyDeliveryResult> {
       if (!delivery) throw new Error('The delivery did not verify.')
       return run(delivery)
     },
     /** Apply what a resync read from the provider: subscriptions as they are, orders as history. */
-    resync(listed: { subscriptions?: ProviderSubscription[], orders?: Order[] }): Promise<ApplyDeliveryResult> {
+    resync(listed: { subscriptions?: ProviderSubscription[], orders?: ProviderOrder[] }): Promise<ApplyDeliveryResult> {
       const startedAt = now()
       return mutate({ provider, deliveryId: `resync:${++calls}`, receivedAt: startedAt, events: [], reads: resyncReads(provider, listed, startedAt) })
     },
@@ -378,7 +379,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
     })
 
     /** Sign a body as the provider does and hand it to the adapter. */
-    async function deliver(body: (delivery: DeliveryStamp) => string, options: Partial<SigningOptions> & { secrets?: string[], now?: number } = {}): Promise<BillingDelivery | null> {
+    async function deliver(body: (delivery: DeliveryStamp) => string, options: Partial<SigningOptions> & { secrets?: string[], now?: number } = {}): Promise<VerifiedDelivery | null> {
       const stamp = { id: options.id ?? `msg_${++count}`, at: options.at ?? NOW }
       const signed = await fixtures.sign(body(stamp), { secret: options.secret ?? secret, ...stamp })
       return adapter.verifyWebhook(signed.body, signed.headers, options.secrets ?? [options.secret ?? secret], options.now ?? stamp.at)
@@ -415,7 +416,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
           world.subscription = state
           return lateSubscription(state, id)
         },
-        order: (order: Order) => {
+        order: (order: ProviderOrder) => {
           world.order = order
           return delivered(delivery => fixtures.orderEvent(order, delivery))
         },
@@ -666,7 +667,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
     describe('the interleavings, through the adapter and pipeline/apply.ts', () => {
       const failed = subscriptionState({ status: 'past_due', currentPeriodStart: P2, currentPeriodEnd: P2 + 30 * DAY, updatedAt: P2 })
       const renewed = subscriptionState({ currentPeriodStart: P2, currentPeriodEnd: P2 + 30 * DAY, updatedAt: P2 })
-      const secondOrder = (over: Partial<Order> = {}): Order => orderState({ id: 'ord_2', periodStart: P2, periodEnd: P2 + 30 * DAY, paidAt: P2 + 1000, updatedAt: P2 + 2000, ...over })
+      const secondOrder = (over: Partial<ProviderOrder> = {}): ProviderOrder => orderState({ id: 'ord_2', periodStart: P2, periodEnd: P2 + 30 * DAY, paidAt: P2 + 1000, updatedAt: P2 + 2000, ...over })
       const FREE = new Set(['prod_free'])
       const freeState = (updatedAt: number): ProviderSubscription => subscriptionState({ productId: 'prod_free', amount: 0, updatedAt })
       const reads = (rows: { refetched: Refetch[] }): string[] => rows.refetched.map(asked => `${asked.kind}:${asked.id}`)

@@ -20,19 +20,6 @@ export function notConfigured(action: string): never {
 }
 
 /**
- * The checkout options only the server may choose, passed on when a caller
- * still sends them (from plain JavaScript, or code written for an earlier
- * release): the server then refuses the checkout naming the field, where
- * dropping it here would silently check out without the trial or discount.
- */
-function serverOnly(opts: CheckoutOptions): Record<string, unknown> {
-  const sent = opts as Record<string, unknown>
-  return Object.fromEntries(['trialInterval', 'trialIntervalCount', 'discountId']
-    .filter(field => sent[field] !== undefined)
-    .map(field => [field, sent[field]]))
-}
-
-/**
  * The visitor's IP address as the app's server sees it
  * (`/api/backend/visitor-ip`), which a checkout forwards to Polar as a
  * location hint (country and currency, which the buyer can change): the
@@ -72,7 +59,6 @@ export function createCheckout(billing: BillingApi) {
       ...(item.pack === undefined ? { plan: item.plan, ...(item.interval ? { interval: item.interval } : {}) } : { pack: item.pack }),
       origin,
       successUrl,
-      subscriptionId: opts.subscriptionId,
       metadata: opts.metadata,
       locale: opts.locale,
       currency: opts.currency,
@@ -82,8 +68,8 @@ export function createCheckout(billing: BillingApi) {
       discount: opts.discount,
       utm: opts.utm,
       ...(opts.emailOptOut === undefined ? {} : { emailOptOut: opts.emailOptOut }),
+      ...(opts.digitalConsent === undefined ? {} : { digitalConsent: opts.digitalConsent }),
       ...(customerIpAddress ? { customerIpAddress } : {}),
-      ...serverOnly(opts),
     })
     openUrl(url, { redirect: opts.redirect })
     return url

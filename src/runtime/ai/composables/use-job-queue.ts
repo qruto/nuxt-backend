@@ -123,7 +123,7 @@ export function useJobQueue(options: UseJobQueueOptions = {}): UseJobQueueReturn
   const { isPending, run } = actions
   const { withReauthentication } = useReauthentication()
   const call = <Args>(fn: ((args: Args) => Promise<unknown>) | null, name: string) => async (args: Args): Promise<void> => {
-    if (!fn) throw new Error(`[nuxt-backend] useJobQueue() needs \`${name}\` re-exported from defineJobQueue() in backend/jobs.ts, or pass \`{ api }\`.`)
+    if (!fn) throw new Error(`[nuxt-backend] useJobQueue() needs \`${name}\` exported from the queue in backend/jobs.ts, or pass \`{ api }\`.`)
     await run(() => withReauthentication(() => fn(args)))
   }
   const setQueue = call(api.setQueue ? useMutation(api.setQueue) as unknown as (args: QueueChange) => Promise<unknown> : null, 'setQueue')

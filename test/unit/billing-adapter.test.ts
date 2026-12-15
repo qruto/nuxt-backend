@@ -4,7 +4,7 @@ import { adapterCatalogIds, adapterFailure, adapterOf, applyLifecycleChange, ben
 import type { BillingProvider } from '../../src/convex/billing/providers/provider'
 import type { ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
-import { consentFromMetadata, consentMetadata, recordDigitalContentConsent } from '../../src/convex/billing/providers/consent'
+import { consentMetadata, consentOfOrder, DIGITAL_CONSENT } from '../../src/convex/billing/consent'
 import { getBackendError } from '#hub/errors'
 
 // The adapters' pure parts (adapter.ts): the id map and the product rows
@@ -112,21 +112,16 @@ describe('an adapter at the package boundary', () => {
 })
 
 describe('the EU digital-content consent', () => {
-  test('refuses anything but an explicit tick, and round-trips through metadata within every provider\'s limits', async () => {
-    await expect(recordDigitalContentConsent({ accepted: 'true' })).rejects.toThrow(/withdrawal/)
-    await expect(recordDigitalContentConsent({ accepted: undefined })).rejects.toThrow(/withdrawal/)
-    await expect(recordDigitalContentConsent({ accepted: 1 })).rejects.toThrow(/withdrawal/)
-    const consent = await recordDigitalContentConsent({ accepted: true, now: Date.UTC(2027, 0, 1) })
-    expect(consent.textHash).toMatch(/^[0-9a-f]{64}$/)
-    const metadata = consentMetadata(consent)
+  test('its proof round-trips through metadata within every provider\'s limits', () => {
+    const metadata = consentMetadata(Date.UTC(2027, 0, 1))
     // Stripe's limits, the tightest of the four: a key of 40 characters, a value of 500.
     for (const [key, value] of Object.entries(metadata)) {
       expect(key.length).toBeLessThanOrEqual(40)
       expect(value.length).toBeLessThanOrEqual(500)
     }
-    expect(consentFromMetadata(metadata)).toEqual(consent)
-    expect(consentFromMetadata({})).toBeNull()
-    expect(consentFromMetadata({ ...metadata, [Object.keys(metadata)[0]!]: 'not a date' })).toBeNull()
+    expect(consentOfOrder(metadata)).toEqual({ at: Date.UTC(2027, 0, 1), version: DIGITAL_CONSENT.version })
+    expect(consentOfOrder({})).toBeNull()
+    expect(consentOfOrder({ ...metadata, [Object.keys(metadata)[0]!]: 'not a date' })).toBeNull()
   })
 })
 

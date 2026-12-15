@@ -63,7 +63,7 @@ export function useApiNamespace<T = Record<string, unknown>>(name: string): T | 
 const warned = new Set<string>()
 
 /** The namespaces that are files of the app's own, not the package's. */
-const OWN_FILES = new Set(['jobs', 'presence'])
+const OWN_FILES = new Set(['jobs'])
 
 /**
  * Say in the console that the app serves no `name` functions, why, and

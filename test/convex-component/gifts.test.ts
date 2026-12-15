@@ -81,7 +81,7 @@ describe('gift lifecycle (component)', () => {
   test('markPaid ends the gift refunded when its adapter order was refunded since the webhook read it', async () => {
     const giftId = await createGift()
     // The order as the billing pipeline keeps it, refunded in full since the outbox read it as paid.
-    await t.run(ctx => ctx.db.insert('billingOrders', { provider: 'stripe', orderId: 'pay_r', entityId: 'org-1', customerId: 'cus_1', productId: 'price_pack', subscriptionId: null, checkoutId: null, reason: 'purchase', amount: 500, taxAmount: null, currency: 'usd', periodStart: null, periodEnd: null, paidAt: Date.now(), metadata: {}, providerUpdatedAt: Date.now(), status: 'refunded', refundedAmount: 500, announced: true }))
+    await t.run(ctx => ctx.db.insert('billingOrders', { provider: 'stripe', orderId: 'pay_r', entityId: 'org-1', customerId: 'cus_1', productId: 'price_pack', subscriptionId: null, checkoutId: null, reason: 'purchase', amount: 500, taxAmount: null, currency: 'usd', invoiceNumber: null, periodStart: null, periodEnd: null, paidAt: Date.now(), metadata: {}, providerUpdatedAt: Date.now(), status: 'refunded', refundedAmount: 500, announced: true }))
     await t.mutation(api.gifts.markPaid, { giftId, billingOrderId: 'pay_r', provider: 'stripe' })
     expect(await t.query(api.gifts.get, { giftId })).toMatchObject({ status: 'refunded' })
     expect(await t.query(api.gifts.getByOrder, { billingOrderId: 'pay_r' })).toBeNull()

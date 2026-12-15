@@ -5,11 +5,11 @@ import type { RoomMember } from '../../../convex/data/presence'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
-/** The functions `backend/presence.ts` exports from `setupPresence`. */
+/** The presence functions `defineBackend({ presence })` turns on. */
 interface PresenceRefs {
-  list: FunctionReference<'query', 'public', { roomToken: string }, RoomMember[]>
-  heartbeat: FunctionReference<'mutation', 'public', { roomId: string, userId: string, sessionId: string, interval: number }, { roomToken: string, sessionToken: string }>
-  disconnect: FunctionReference<'mutation', 'public', { sessionToken: string }>
+  listRoomMembers: FunctionReference<'query', 'public', { roomToken: string }, RoomMember[]>
+  sendHeartbeat: FunctionReference<'mutation', 'public', { roomId: string, userId: string, sessionId: string, interval: number }, { roomToken: string, sessionToken: string }>
+  leaveRoom: FunctionReference<'mutation', 'public', { sessionToken: string }>
 }
 
 export interface UseRoomPresenceOptions {
@@ -27,7 +27,7 @@ export interface UseRoomPresenceReturn {
   /**
    * `true` once the room has answered. Ready at once, with nobody listed, where
    * nothing is sent: signed out once the session is known, no room named, or
-   * no `backend/presence.ts`.
+   * the `presence` key is out of `defineBackend`.
    */
   isReady: ComputedRef<boolean>
 }
@@ -35,14 +35,13 @@ export interface UseRoomPresenceReturn {
 /**
  * Who is here: keep the signed-in person in a room (a page, a document,
  * `workspace:<id>`) while the page is open and visible, and list who else
- * is there, live. The room is whatever string the app names; the backend's
- * `setupPresence({ canJoin })` decides who may join it. Signed out, it
+ * is there, live. The room is whatever string the app names;
+ * `defineBackend({ presence: { canJoin } })` decides who may join it. Signed out, it
  * sends nothing and lists nobody. Pairs with the base module's
  * `<FacePile :presence-state="members ?? []">`.
  *
- * Needs `backend/presence.ts` exporting `setupPresence(components)`'s
- * `list`, `heartbeat` and `disconnect`, and `@convex-dev/presence` mounted
- * in `convex.config.ts` as `presence`.
+ * Needs the `presence` key in `defineBackend` (`backend/backend.ts`), and
+ * `@convex-dev/presence` mounted in `convex.config.ts` as `presence`.
  *
  * @example
  * ```vue
@@ -73,15 +72,15 @@ export function useRoomPresence(roomId: MaybeRefOrGetter<string>, options: UseRo
   }
   watch([() => auth.user.value?.id, () => Boolean(toValue(roomId))], ([userId, named]) => {
     stop()
-    if (!userId || !named || !api.heartbeat) return
+    if (!userId || !named || !api.sendHeartbeat) return
     scope = effectScope()
-    const start = () => scope!.run(() => usePresence(api as unknown as PresenceAPI, roomId, userId, options.interval) as ComputedRef<RoomMember[] | undefined>)
+    const start = () => scope!.run(() => usePresence({ list: api.listRoomMembers, heartbeat: api.sendHeartbeat, disconnect: api.leaveRoom } as unknown as PresenceAPI, roomId, userId, options.interval) as ComputedRef<RoomMember[] | undefined>)
     state.value = app ? app.runWithContext(start) : start()
   }, { immediate: true })
   onScopeDispose(stop)
 
   // Whether the room is joined for the current inputs, as the watch above decides.
-  const joins = () => Boolean(auth.user.value?.id && toValue(roomId) && api.heartbeat)
+  const joins = () => Boolean(auth.user.value?.id && toValue(roomId) && api.sendHeartbeat)
   // Nobody where nothing is sent, once the session is known; `undefined` while it loads.
   const members = computed(() => state.value?.value ?? (joins() || auth.isLoading.value ? undefined : []))
   const self = computed(() => auth.user.value?.id)

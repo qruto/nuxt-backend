@@ -6,8 +6,7 @@ import { generateImage, generateText } from 'ai'
 import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
-import { defineJobQueue } from 'nuxt-backend/ai'
-import { setupAi } from '#hub/ai'
+import { defineJobQueue, setupAi } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { setupStorage } from '#hub/storage'
@@ -37,7 +36,7 @@ const billing = {
   requireEntity: async (ctx: { auth: { getUserIdentity: () => Promise<Record<string, unknown> | null> } }) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) throw backendError('unauthenticated', {})
-    return { userId: identity.activeOrganizationId as string, email: identity.email as string }
+    return { kind: 'workspace', id: identity.activeOrganizationId as string, email: identity.email as string }
   },
   requireFeature: async (_ctx: unknown, feature: string) => {
     throw backendError('feature_required', { feature, plans: [] })
@@ -157,7 +156,7 @@ const unprovenanced = plain.meteredAction({
 
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
-  './jobs.js': () => Promise.resolve(jobs.api),
+  './jobs.js': () => Promise.resolve(jobs),
   './strips.js': () => Promise.resolve({ render, illustrate, drawImage, paid, seed, drawPanel, create, savePanel, get, provenanceOf, cover, unprovenanced, addPhoto, fileUrl }),
   './storage.js': () => Promise.resolve(storage.api),
 })

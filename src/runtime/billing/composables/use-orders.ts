@@ -6,7 +6,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
 import { useReaderKey } from '../../core/utils/reader'
 import { combineState } from '../../core/utils/state'
-import { type BillingApi, type BillingOrder, createProviderPager } from './use-billing'
+import { type BillingApi, type Order, createProviderPager } from './use-billing'
 import { notConfigured } from './billing-provider'
 
 export interface UseOrdersOptions {
@@ -28,7 +28,7 @@ export interface InvoiceOptions {
 
 export interface UseOrdersReturn {
   /** The current page of past charges — `undefined` until the first load. */
-  orders: Ref<BillingOrder[] | undefined>
+  orders: Ref<Order[] | undefined>
   /** The page being shown; provider page numbers start at 1. */
   page: Ref<number>
   /**
@@ -86,7 +86,7 @@ export interface UseOrdersReturn {
  * </script>
  * <template>
  *   <p v-for="order in orders.orders.value" :key="order.id">
- *     {{ order.createdAt }} — {{ formatMoney(order.totalAmount, order.currency) }}
+ *     {{ formatDate(order.paidAt) }} — {{ formatMoney(order.amount, order.currency) }}
  *     <button @click="orders.invoice(order.id)">Invoice</button>
  *   </p>
  * </template>
@@ -106,7 +106,7 @@ export function useOrders(options: UseOrdersOptions = {}): UseOrdersReturn {
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const reader = useReaderKey()
-  const pager = createProviderPager<BillingOrder>(
+  const pager = createProviderPager<Order>(
     runOrders && (args => runOrders({ page: args.page, limit: args.limit })),
     // The server bills the active workspace: another one is another history.
     { limit: options.limit, immediate: options.immediate, enabled: () => !signedOut.value, reader: () => reader.value },

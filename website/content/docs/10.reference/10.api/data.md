@@ -1,6 +1,6 @@
 ---
 title: "nuxt-backend/data"
-description: "Storage, search, workflows and presence: the names of nuxt-backend/data. Files are wired by defineBackend({ storage }) (nuxt-backend/server); search, retention…"
+description: "Storage, search, workflows and presence: the names of nuxt-backend/data. What registers functions is backend of nuxt-backend/server: defineBackend takes…"
 kind: reference
 navigation:
   title: "nuxt-backend/data"
@@ -10,34 +10,19 @@ navigation:
 
 # nuxt-backend/data
 
-Storage, search, workflows and presence: the names of `nuxt-backend/data`. Files are wired by `defineBackend({ storage })` (`nuxt-backend/server`); search, retention and workflows are methods of `backend`.
+Storage, search, workflows and presence: the names of `nuxt-backend/data`. What registers functions is `backend` of `nuxt-backend/server`: `defineBackend` takes `storage` and `presence`, and `backend.search`, `backend.retention` and `backend.workflows` hold the rest.
 
 ## Interfaces
 
-### PresenceComponents
-
-The component handles `setupPresence` reads: pass the whole generated `components` object.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="presence"></a> `presence` | `ComponentApi` |
-| <a id="backend"></a> `backend` | \{ `adapter`: \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \}; \} |
-| `backend.adapter` | \{ `findOne`: [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\>; \} |
-| `backend.adapter.findOne` | [`FunctionReference`](https://docs.convex.dev/api/modules/server#functionreference)\<`"query"`, `"internal"`\> |
-
-***
-
 ### PresenceOptions
 
-Options for [setupPresence](#setuppresence).
+The `presence` key of `defineBackend`.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="canjoin"></a> `canJoin?` | (`room`, `ctx`) => `boolean` \| `Promise`\<`boolean`\> | Whether a signed-in account may join a room, with the mutation's `ctx` to read your tables by. Unset, every signed-in account may join any room; refuse one by returning `false`, and the heartbeat answers `forbidden`. Rooms are the app's own strings: a document's id, `workspace:<id>`. It runs on heartbeats only, so it lets people in but never takes anyone out: the mutation that takes access away (a member removed from a workspace) also calls `presence.removeRoomUser`. **Example** `canJoin: ({ roomId, claims }) => !roomId.startsWith('workspace:') \|\| roomId === `workspace:${claims.activeOrganizationId}`` |
+| <a id="canjoin"></a> `canJoin?` | (`room`, `ctx`) => `boolean` \| `Promise`\<`boolean`\> | Whether a signed-in account may join a room, with the mutation's `ctx` to read your tables by. Unset, every signed-in account may join any room; refuse one by returning `false`, and the heartbeat answers `forbidden`. Rooms are the app's own strings: a document's id, `workspace:<id>`. It runs on heartbeats only, so it lets people in but never takes anyone out: the mutation that takes access away (a member removed from a workspace) also calls `backend.presence.removeRoomUser`. **Example** `canJoin: ({ roomId, claims }) => !roomId.startsWith('workspace:') \|\| roomId === `workspace:${claims.activeOrganizationId}`` |
 | <a id="limit"></a> `limit?` | `number` | How many people a room lists at most. Default 50. |
 
 ***
@@ -58,22 +43,9 @@ One person in a room, as `useRoomPresence` and the base module's `<FacePile>` re
 
 ***
 
-### PresenceSetup
+### SearchOptions
 
-What [setupPresence](#setuppresence) returns: the three functions `backend/presence.ts` exports, and the component's own client.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="list"></a> `list` | `RegisteredQuery`\<`"public"`, \{ `roomToken`: `string`; \}, `Promise`\<[`RoomMember`](#roommember)[]\>\> | The room's people, by the room token a heartbeat handed back: who is online first, as the component orders them. Signed out, as an administrator acting as someone, or once `removeRoomUser` took the caller out of the room, it lists nobody and refuses. |
-| <a id="heartbeat"></a> `heartbeat` | `RegisteredMutation`\<`"public"`, \{ `roomId`: `string`; `userId`: `string`; `sessionId`: `string`; `interval`: `number`; \}, `Promise`\<\{ `roomToken`: `string`; `sessionToken`: `string`; \}\>\> | Keep the signed-in account in a room. The browser's `userId` is checked against the account, never trusted. |
-| <a id="disconnect"></a> `disconnect` | `RegisteredMutation`\<`"public"`, \{ `sessionToken`: `string`; \}, `Promise`\<`null`\>\> | Leave the room the session token names, as a tab closes. |
-| <a id="presence-1"></a> `presence` | `Presence` | The component's client, for a room of your own (`listRoom`, `removeRoomUser`, `removeRoom`), which checks no sign-in. A refused heartbeat leaves the person in the room, with a room token that still lists it: `removeRoomUser`, called from the mutation that takes their access away, takes them out, and `list` then refuses them. |
-
-***
-
-### SearchConfig
+The options of `backend.search.define`.
 
 #### Type Parameters
 
@@ -89,8 +61,9 @@ What [setupPresence](#setuppresence) returns: the three functions `backend/prese
 | ------ | ------ | ------ |
 | <a id="table"></a> `table` | `T` | The table to search. |
 | <a id="index"></a> `index` | `I` | The `searchIndex` name on that table. |
-| <a id="searchfield"></a> `searchField` | `NamedSearchIndex`\<`TableInfo`\<`DM`, `T`\>, `I`\>\[`"searchField"`\] | The search field declared on the index. |
-| <a id="defaultlimit"></a> `defaultLimit?` | `number` | Default number of results when the caller omits `limit` (default 20). |
+| <a id="field"></a> `field` | `NamedSearchIndex`\<`TableInfo`\<`DM`, `T`\>, `I`\>\[`"searchField"`\] | The search field declared on the index. |
+| <a id="limit-1"></a> `limit?` | `number` | How many results a call gets that names no `limit`. Default 20. |
+| <a id="access"></a> `access?` | `"public"` \| `"user"` | Who may call it: `'user'`, the default, anyone signed in; `'public'`, anyone at all. Either way the answer comes from the whole table, so neither is enough for rows that belong to a person or a workspace. |
 
 ***
 
@@ -155,8 +128,8 @@ How a table's rows are shared, for `backend.storage.shareable`.
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-dm-3"></a> `DM` *extends* `GenericDataModel` |
-| <a id="type-parameter-t-3"></a> `T` *extends* `TableNamesInDataModel`\<`DM`\> |
+| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` |
+| <a id="type-parameter-t-2"></a> `T` *extends* `TableNamesInDataModel`\<`DM`\> |
 
 #### Properties
 
@@ -326,40 +299,6 @@ container is broken, which a check reads as a type it does not accept.
 
 ***
 
-### setupPresence()
-
-```ts
-function setupPresence(components, options?): PresenceSetup;
-```
-
-Who is here, for a page, a document or a workspace: Convex's presence
-component (`@convex-dev/presence`, mounted as `presence` in
-`convex.config.ts`) behind the backend's sign-in. Export what it returns
-from `backend/presence.ts`, and `useRoomPresence(roomId)` keeps the
-signed-in person in the room and lists who else is there.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `components` | [`PresenceComponents`](#presencecomponents) |
-| `options?` | [`PresenceOptions`](#presenceoptions) |
-
-#### Returns
-
-[`PresenceSetup`](#presencesetup)
-
-#### Example
-
-```ts [backend/presence.ts]
-import { setupPresence } from 'nuxt-backend/data'
-import { components } from './_generated/api'
-
-export const { list, heartbeat, disconnect } = setupPresence(components)
-```
-
-***
-
 ### search()
 
 ```ts
@@ -401,127 +340,4 @@ const results = await search(ctx, 'messages')
   .search('text', term)
   .eq('userId', userId)
   .take(20)
-```
-
-***
-
-### defineSearch()
-
-```ts
-function defineSearch<DM, T, I>(query, config): RegisteredQuery<"public", {
-  query: string;
-  limit?: number;
-}, Promise<Doc<DM, T>[]>>;
-```
-
-Define a ready-to-call Convex search query from a search-index config. The
-generated query takes `{ query: string, limit?: number }` and returns the
-matching documents — pair it with the `useSearch` composable on the client.
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-dm-2"></a> `DM` *extends* `GenericDataModel` |
-| <a id="type-parameter-t-2"></a> `T` *extends* `string` |
-| <a id="type-parameter-i-1"></a> `I` *extends* `string` \| `number` \| `symbol` |
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `query` | `QueryBuilder`\<`DM`, `"public"`\> |
-| `config` | [`SearchConfig`](#searchconfig)\<`DM`, `T`, `I`\> |
-
-#### Returns
-
-`RegisteredQuery`\<`"public"`, \{
-  `query`: `string`;
-  `limit?`: `number`;
-\}, `Promise`\<`Doc`\<`DM`, `T`\>[]\>\>
-
-#### Example
-
-```ts
-import { defineSearch } from 'nuxt-backend/data'
-import { query } from './_generated/server'
-
-export const searchMessages = defineSearch(query, {
-  table: 'messages',
-  index: 'search_text',
-  searchField: 'text',
-})
-```
-
-***
-
-### defineEmailSequence()
-
-```ts
-function defineEmailSequence<Args>(
-   workflow, 
-   components, 
-   options
-): RegisteredMutation<"internal", WorkflowArgs<Args>, WorkflowMutationResult<unknown>>;
-```
-
-A durable, multi-step email sequence (onboarding drips, cancellation
-follow-ups): each step sleeps its `after` delay durably (survives restarts
-and deploys via the workflow component), then sends through the backend
-component's email module — delivery-tracked like every other transactional
-email. Cancel a started sequence with the workflow manager's own
-`workflow.cancel(ctx, id)`.
-
-A sequence started with a `userId` follows the account: before each email
-it reads the user, ends the sequence when the account is gone (deleted
-since sign-up), and hands the step the account's current `email` and
-`name` in place of the ones captured when it started.
-
-Every step's email goes into the layout the package's own emails use, in
-the recipient's language: the account's (`user.locale`), else a
-`locale` the sequence was started with. Pass the app's `email` (from
-`backend/backend.ts`) for its brand and its `messages`; without it, the
-brand comes from `EMAIL_FROM` and `SITE_URL`, and `t` reads English.
-
-A run replays its steps each time it wakes. A step's email may render
-differently on a replay (an edited subject, a new translation, another
-`EMAIL_FROM`, a new layout): the email it sent stays sent, and the run goes
-on. Adding, dropping or moving a step, or a sleep, fails a run that has
-passed it.
-
-#### Type Parameters
-
-| Type Parameter |
-| ------ |
-| <a id="type-parameter-args"></a> `Args` *extends* `PropertyValidators` |
-
-#### Parameters
-
-| Parameter | Type | Description |
-| ------ | ------ | ------ |
-| `workflow` | `WorkflowManager` | - |
-| `components` | `SequenceEmailComponents` | - |
-| `options` | \{ `args`: `Args`; `steps`: [`EmailSequenceStep`](/docs/reference/api/email#emailsequencestep)\<`ObjectType`\<`Args`\>\>[]; `email?`: `Pick`\<`Email`, `"compose"`\>; \} | - |
-| `options.args` | `Args` | - |
-| `options.steps` | [`EmailSequenceStep`](/docs/reference/api/email#emailsequencestep)\<`ObjectType`\<`Args`\>\>[] | - |
-| `options.email?` | `Pick`\<`Email`, `"compose"`\> | The app's email domain: its brand and `messages` reach every step. |
-
-#### Returns
-
-`RegisteredMutation`\<`"internal"`, `WorkflowArgs`\<`Args`\>, `WorkflowMutationResult`\<`unknown`\>\>
-
-#### Example
-
-```ts [backend/backend.ts]
-import { html } from 'nuxt-backend/email'
-
-export const onboardingSequence = backend.email.defineSequence({
-  args: { userId: v.string(), email: v.string(), name: v.string() },
-  steps: [
-    { after: 24 * 60 * 60 * 1000, email: ({ email, name }, { t }) => ({ to: email, subject: t('onboarding.day1', { name }), html: html`<p>${t('onboarding.day1Body')}</p>` }) },
-    { after: 3 * 24 * 60 * 60 * 1000, email: ({ email }) => ({ to: email, subject: 'Getting the most out of it', text: '…' }) },
-  ],
-})
-// started from the user:created hook:
-//   await backend.workflows.start(ctx, internal.backend.onboardingSequence, { userId, email, name })
 ```

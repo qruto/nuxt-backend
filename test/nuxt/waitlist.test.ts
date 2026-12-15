@@ -3,7 +3,7 @@ import { computed, defineComponent, h, nextTick, reactive, ref, toValue, type Co
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { mockNuxtImport } from '@nuxt/test-utils/runtime'
 import { ConvexError } from 'convex/values'
-import type { WaitlistStatusView } from '../../src/convex/access/waitlist/index'
+import type { WaitlistPlace } from '../../src/convex/access/waitlist/index'
 
 // The waitlist on the page: useWaitlist's steps over the auth client and a
 // stand-in for `backend/waitlist.ts`, <WaitlistForm> and its slots, and the
@@ -81,7 +81,7 @@ const { ConvexAuthStateKey } = await import('nuxt-convex-module/client')
 const api = { getWaitlistQuestions: 'waitlist:getWaitlistQuestions', joinWaitlist: 'waitlist:joinWaitlist', getWaitlistStatus: 'waitlist:getWaitlistStatus', leaveWaitlist: 'waitlist:leaveWaitlist' }
 const provide = { [BackendApiKey as symbol]: { waitlist: api } }
 const QUESTIONS = { role: ['Writer', 'Illustrator'] }
-const VIEW: WaitlistStatusView = { status: 'waiting', position: 48, total: 1204, joinedAt: Date.UTC(2026, 10, 12), friends: 2, cap: 10, credit: 2 * 24 * 60 * 60 * 1000, perFriend: 24 * 60 * 60 * 1000, wave: null, shareCode: 'ABCD2345', launchNews: true }
+const VIEW: WaitlistPlace = { status: 'waiting', position: 48, total: 1204, joinedAt: Date.UTC(2026, 10, 12), friends: 2, cap: 10, credit: 2 * 24 * 60 * 60 * 1000, perFriend: 24 * 60 * 60 * 1000, wave: null, shareCode: 'ABCD2345', launchNews: true }
 
 const mounted: VueWrapper[] = []
 function inSetup<T>(runner: () => T): T {

@@ -575,7 +575,7 @@ describe('billing entity resolution (billTo)', () => {
   })
 
   it('one resolveEntity serves the reactive reads, spends and checkout alike', async () => {
-    const resolveEntity = vi.fn(async () => ({ userId: 'team-7', email: 'billing@team.test' }))
+    const resolveEntity = vi.fn(async () => ({ kind: 'workspace' as const, id: 'team-7', email: 'billing@team.test' }))
     const instance = setup({ resolveEntity })
     // A workspace the resolver picks: the caller owns it.
     const ctx = identityCtx({ subject: 'u1', activeOrganizationId: 'org-1' }, { 'team-7': 'owner' })
@@ -600,7 +600,7 @@ describe('billing entity resolution (billTo)', () => {
   })
 
   it('refuses a workspace your own resolver picks that the caller does not belong to, with billTo: \'organization\'', async () => {
-    const instance = setup({ resolveEntity: vi.fn(async () => ({ userId: 'team-9', email: '' })) })
+    const instance = setup({ resolveEntity: vi.fn(async () => ({ kind: 'workspace' as const, id: 'team-9', email: '' })) })
     // A member of org-1 only: the resolver's team-9 is someone else's.
     const ctx = identityCtx({ subject: 'u1', activeOrganizationId: 'org-1' })
     await expect(instance.spendCredits(ctx as never, { meter: 'credits' })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_member' } })
@@ -612,7 +612,7 @@ describe('billing entity resolution (billTo)', () => {
     // Teams of the app's own: a viewer reads, only an owner manages.
     const resolveEntity = vi.fn(async (_ctx: BillingEntityCtx, rule?: { access: string }) => {
       if (rule?.access === 'manage') throw backendError('forbidden', { reason: 'not_billing_manager' })
-      return { userId: 'team-1', email: '' }
+      return { kind: 'workspace' as const, id: 'team-1', email: '' }
     })
     const instance = setup({ billTo: 'user', resolveEntity })
     const ctx = identityCtx({ subject: 'u1' }, {})
@@ -640,14 +640,14 @@ describe('billing entity resolution (billTo)', () => {
     await instance.requireEntity(ctx as never, { access: 'manage' })
     // The same call demotes the caller, then checks again.
     memberships['org-1'] = 'member'
-    expect(await instance.requireEntity(ctx as never, { access: 'manage' })).toMatchObject({ userId: 'org-1' })
+    expect(await instance.requireEntity(ctx as never, { access: 'manage' })).toMatchObject({ id: 'org-1' })
     await expect(instance.requireEntity(ctx as never, { access: 'manage', reread: true })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_billing_manager' } })
   })
 
   it('keeps your own resolver\'s refusal: a read answers null for it, getBilling says no, a crash stays one', async () => {
-    const refuse = vi.fn(async (_ctx: BillingEntityCtx, rule?: { access: string }): Promise<null | { userId: string, email: string }> => {
+    const refuse = vi.fn(async (_ctx: BillingEntityCtx, rule?: { access: string }): Promise<null | { kind: 'workspace', id: string, email: string }> => {
       if (rule?.access !== 'member') throw backendError('forbidden', { reason: 'not_billing_manager' })
-      return { userId: 'team-1', email: '' }
+      return { kind: 'workspace' as const, id: 'team-1', email: '' }
     })
     const instance = setup({ billTo: 'user', resolveEntity: refuse })
     const ctx = identityCtx({ subject: 'u1' }, {})
@@ -675,7 +675,7 @@ describe('billing entity resolution (billTo)', () => {
     for (const access of ['admin', 'MEMBER', undefined]) {
       await expect(instance.requireEntity(ctx as never, { access } as never)).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'permission' } })
     }
-    expect(await instance.requireEntity(ctx as never, { access: 'member' })).toMatchObject({ userId: 'org-1' })
+    expect(await instance.requireEntity(ctx as never, { access: 'member' })).toMatchObject({ id: 'org-1' })
   })
 
   // One unit for every window: `RECENT_SIGN_IN_TTL` is milliseconds, and so is the rule's `recentSignIn`.
@@ -684,12 +684,12 @@ describe('billing entity resolution (billTo)', () => {
     const signedIn = (minutesAgo: number) => identityCtx({ subject: 'u1', activeOrganizationId: 'org-1', sessionId: 's1', authTime: Date.now() - minutesAgo * 60_000 })
     await expect(instance.requireEntity(signedIn(11) as never, { access: 'manage', recentSignIn: RECENT_SIGN_IN_TTL }))
       .rejects.toMatchObject({ data: { code: 'reauthentication_required' } })
-    expect(await instance.requireEntity(signedIn(9) as never, { access: 'manage', recentSignIn: RECENT_SIGN_IN_TTL })).toMatchObject({ userId: 'org-1' })
+    expect(await instance.requireEntity(signedIn(9) as never, { access: 'manage', recentSignIn: RECENT_SIGN_IN_TTL })).toMatchObject({ id: 'org-1' })
   })
 
   it('hands resolveEntity every context, signed in or not; its null answers reads with null and refuses provider calls', async () => {
     const resolveEntity = vi.fn(async (ctx: BillingEntityCtx) =>
-      (await ctx.auth.getUserIdentity()) ? { userId: 'team-7', email: '' } : null)
+      (await ctx.auth.getUserIdentity()) ? { kind: 'workspace' as const, id: 'team-7', email: '' } : null)
     const instance = setup({ resolveEntity })
     // An internal call with no caller: `auth` is there, its identity is null.
     const signedOut = identityCtx(null)

@@ -202,8 +202,8 @@ describe('defineActivation', () => {
   const task = (key: string, extra: Record<string, unknown> = {}) => ({ key, label: `Task ${key}`, done: 'app.did_it', ...extra })
 
   test('takes three to seven tasks and keeps their order', () => {
-    expect(defineActivation([task('a'), task('b'), task('c')]).tasks.map(entry => entry.key)).toEqual(['a', 'b', 'c'])
-    expect(defineActivation(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(key => task(key))).tasks).toHaveLength(7)
+    expect(defineActivation([task('a'), task('b'), task('c')]).map(entry => entry.key)).toEqual(['a', 'b', 'c'])
+    expect(defineActivation(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(key => task(key)))).toHaveLength(7)
   })
 
   test.each([
@@ -222,6 +222,6 @@ describe('defineActivation', () => {
   })
 
   test('accepts an https link and a path', () => {
-    expect(defineActivation([task('a', { to: '/studio' }), task('b', { to: 'https://example.com/guide' }), task('c')]).tasks).toHaveLength(3)
+    expect(defineActivation([task('a', { to: '/studio' }), task('b', { to: 'https://example.com/guide' }), task('c')])).toHaveLength(3)
   })
 })

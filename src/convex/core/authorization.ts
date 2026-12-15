@@ -47,7 +47,7 @@ function assertWindowCtx(ctx: AuthorizationCtx, within: number | undefined): voi
 }
 
 /** The signed-in user, as read from identity claims. */
-export interface AuthorizationUser {
+export interface User {
   /** Better Auth user id (the component's `user` document id). */
   id: string
   email: string
@@ -89,14 +89,14 @@ function signInMethodOf(claims: Record<string, unknown>): SignInMethod | null {
 
 /** A workspace membership, as returned by {@link Authorization.requireMember}. */
 export interface AuthorizationMember {
-  user: AuthorizationUser
+  user: User
   workspaceId: string
   /** The member's role *within the workspace* (owner/admin/member or custom). */
   role: string
 }
 
 /** A workspace the caller belongs to, as the `member` builder injects it as `ctx.workspace`. */
-export interface AuthorizationWorkspace {
+export interface Workspace {
   id: string
   slug: string
   name: string
@@ -148,7 +148,7 @@ type AdapterUpdateOne = FunctionReference<'mutation', 'internal', {
 
 export interface Authorization {
   /** The signed-in user from identity claims, or `null` when signed out. */
-  getUser: (ctx: AuthorizationCtx) => Promise<AuthorizationUser | null>
+  getUser: (ctx: AuthorizationCtx) => Promise<User | null>
   /**
    * The signed-in user; throws `unauthenticated` when signed out, `forbidden`
    * (reason `banned`) when banned — catalog codes (see `backendError`).
@@ -157,13 +157,13 @@ export interface Authorization {
    * also reads the account, so one banned or deleted since its token was
    * minted is refused at once.
    */
-  requireUser: (ctx: AuthorizationCtx, options?: FreshRead & CallerRule) => Promise<AuthorizationUser>
+  requireUser: (ctx: AuthorizationCtx, options?: FreshRead & CallerRule) => Promise<User>
   /**
    * Require an app-wide role. `fresh: true` re-reads the user document past
    * JWT staleness — use it for sensitive checks right after role changes;
    * `reread: true` reads it again even when this call already did.
    */
-  requireRole: (ctx: AuthorizationCtx, role: string | string[], options?: FreshRead & CallerRule) => Promise<AuthorizationUser>
+  requireRole: (ctx: AuthorizationCtx, role: string | string[], options?: FreshRead & CallerRule) => Promise<User>
   /**
    * Require a workspace the caller still belongs to, the active one by
    * default, read fresh from the member table like
@@ -171,7 +171,7 @@ export interface Authorization {
    * and the caller's role there. `no_workspace` without one, `forbidden`
    * (reason `not_member`) once the caller is removed from it.
    */
-  requireWorkspace: (ctx: AuthorizationCtx, options?: { workspaceId?: string, role?: string | string[] } & FreshRead & CallerRule) => Promise<{ user: AuthorizationUser, workspace: AuthorizationWorkspace }>
+  requireWorkspace: (ctx: AuthorizationCtx, options?: { workspaceId?: string, role?: string | string[] } & FreshRead & CallerRule) => Promise<{ user: User, workspace: Workspace }>
   /**
    * Require workspace membership (always a fresh member-table read, once per
    * call unless `reread: true`). Defaults to the active workspace; pass
@@ -194,7 +194,7 @@ export interface Authorization {
    *
    * @guarantee Passes only a person's own session whose sign-in is at most `within` milliseconds old.
    */
-  requireRecentSignIn: (ctx: AuthorizationCtx, options?: { within?: number } & FreshRead) => Promise<AuthorizationUser>
+  requireRecentSignIn: (ctx: AuthorizationCtx, options?: { within?: number } & FreshRead) => Promise<User>
   /**
    * Refuse an administrator who may not act as one on this deployment: on
    * `sandbox`, an account that is not passkey-only (`forbidden`, reason
@@ -203,7 +203,7 @@ export interface Authorization {
    *
    * @internal
    */
-  requireAdminSignIn: (ctx: AuthorizationCtx, user: AuthorizationUser) => Promise<void>
+  requireAdminSignIn: (ctx: AuthorizationCtx, user: User) => Promise<void>
 }
 
 /**
@@ -216,7 +216,7 @@ export function createAuthorization(components: AuthorizationComponents): Author
   const findOne = components.backend.adapter.findOne as AdapterFindOne
   const reads = createAccessReads(findOne)
 
-  const getUser = async (ctx: AuthorizationCtx): Promise<AuthorizationUser | null> => {
+  const getUser = async (ctx: AuthorizationCtx): Promise<User | null> => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) return null
     const claims = identity as unknown as Record<string, unknown>
@@ -250,7 +250,7 @@ export function createAuthorization(components: AuthorizationComponents): Author
 
   // Re-read the user document past JWT staleness, mutating `user.role`/`banned`
   // in place. Throws when the account has since been deleted or banned.
-  const refreshUser = async (ctx: AuthorizationCtx, user: AuthorizationUser, reread?: boolean): Promise<void> => {
+  const refreshUser = async (ctx: AuthorizationCtx, user: User, reread?: boolean): Promise<void> => {
     const account = await reads.account(ctx, user.id, reread)
     if (!account) throw backendError('unauthenticated', {}, 'Unauthenticated')
     if (account.banned) throw backendError('forbidden', { reason: 'banned' }, 'Forbidden: account is banned')

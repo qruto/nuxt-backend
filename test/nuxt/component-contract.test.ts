@@ -838,8 +838,8 @@ const { registerComponents } = await import('../helpers/register-components')
 const COMPONENTS = await registerComponents(...Object.keys(COMPONENT_CONTRACT)) as Record<ContractedComponent, Component>
 
 const ORDERS = [
-  { id: 'ord_1', createdAt: '2026-08-01T10:00:00.000Z', status: 'paid', totalAmount: 900, currency: 'EUR', isInvoiceGenerated: true, product: { id: 'prod_pro', name: 'Pro' } },
-  { id: 'ord_2', createdAt: '2026-07-01T10:00:00.000Z', status: 'refunded', totalAmount: 900, currency: 'EUR', isInvoiceGenerated: true, product: { id: 'prod_pro', name: 'Pro' } },
+  { id: 'ord_1', reason: 'subscription_cycle', status: 'paid', amount: 900, taxAmount: null, refundedAmount: 0, currency: 'eur', paidAt: Date.parse('2026-08-01T10:00:00.000Z'), periodStart: null, periodEnd: null, productId: 'prod_pro', name: 'Pro', subscriptionId: 'sub_1', invoiceNumber: null, hasInvoice: true },
+  { id: 'ord_2', reason: 'subscription_cycle', status: 'refunded', amount: 900, taxAmount: null, refundedAmount: 900, currency: 'eur', paidAt: Date.parse('2026-07-01T10:00:00.000Z'), periodStart: null, periodEnd: null, productId: 'prod_pro', name: 'Pro', subscriptionId: 'sub_1', invoiceNumber: null, hasInvoice: true },
 ]
 const EVENTS = [{ id: 'evt_1', timestamp: '2026-08-01T10:00:00.000Z', name: 'ai_tokens', units: 12 }]
 // Who did what: a sign-in of the reader's own, and a role change in a workspace.

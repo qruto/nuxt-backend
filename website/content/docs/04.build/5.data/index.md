@@ -39,9 +39,9 @@ backend/crons.ts       your jobs and retention rules; the component runs its own
 |---|---|---|---|
 | Database | Tables, indexes, transactions, realtime subscriptions | The `backend` component's own tables, which it migrates and prunes itself | `backend/schema.ts` and every table in it |
 | Functions | Queries, mutations, actions and HTTP routes | Access tiers (`createFunctions`), typed refusals (`backendError`), the server helpers in Nitro | Every function in `backend/` |
-| Search and counts | Search indexes; the aggregate and sharded counter components | `defineSearch`, `useSearch` | The indexes and aggregates you declare |
+| Search and counts | Search indexes; the aggregate and sharded counter components | `backend.search.define`, `useSearch` | The indexes and aggregates you declare |
 | Files | File storage, upload URLs, `ctx.storage` in mutations | `setupStorage`: sniffed types, EXIF stripping, file and byte quotas, owner records, expiring URLs, share links, the orphan sweep; `<UploadField>`, over the base module's `useUploadQueue` | What each file is attached to, and who may share what |
-| Retention | The scheduler and crons | `defineRetention`, and the hourly maintenance of the component's own tables | How long each of your tables keeps its rows |
+| Retention | The scheduler and crons | `backend.retention.define`, and the hourly maintenance of the component's own tables | How long each of your tables keeps its rows |
 | Background work | The scheduler, crons, and the workflow, workpool, action cache and migrations components | `setupWorkflows`, `useWorkflowStatus` | Your jobs |
 
 The `backend` component keeps accounts and sessions, workspaces and invitations, the billing cache, gifts, files and their owners, AI request records, the activity trail, flag overrides, email records and account exports. You reach them through the package's functions and composables, never through your schema, and the component deletes what it no longer needs on its own. It never reads or deletes your tables. [How it works](/docs/start/concepts/how-it-works) maps each capability to its component.
@@ -63,9 +63,9 @@ The `backend` component keeps accounts and sessions, workspaces and invitations,
 | Load a long list a page at a time | `usePaginatedQuery` | [Query and update data](/docs/build/data/read-write#pagination) |
 | Render a page with its data on the first load | `useAsyncQuery`, `useAsyncPaginatedQuery` | [Render data on the server](/docs/build/data/read-write/server-rendering) |
 | Show why a call was refused, or refuse one yourself | `getBackendError`, `backendError` | [Handle errors](/docs/build/data/read-write/errors) |
-| Find rows by the words in a text field | `defineSearch`, `useSearch` | [Search your data](/docs/build/data/read-write/search) |
+| Find rows by the words in a text field | `backend.search.define`, `useSearch` | [Search your data](/docs/build/data/read-write/search) |
 | Show a count or a sum without reading every row | `@convex-dev/aggregate`, `@convex-dev/sharded-counter` | [Keep counts and sums](/docs/build/data/read-write/aggregates) |
-| Delete rows once they pass an age | `defineRetention` | [Delete old data on a schedule](/docs/build/data/retention) |
+| Delete rows once they pass an age | `backend.retention.define` | [Delete old data on a schedule](/docs/build/data/retention) |
 | Accept uploads under a size, type and byte limit, with location data removed | `setupStorage`, `storage.store`, `useUpload`, `<UploadField>` | [Accept checked uploads](/docs/build/data/files/checked-uploads) |
 | Show stored images at the size a page needs | `<StorageImage>`, `<NuxtImg provider="backend">` | [Show images](/docs/build/data/files/images) |
 | Serve a private file for a set time | `storage.signedUrl` | [Show images](/docs/build/data/files/images#serve-a-private-file-for-a-while) |

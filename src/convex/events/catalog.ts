@@ -359,21 +359,21 @@ export const BACKEND_EVENTS = {
     data: { change: STRING, tier: OPTIONAL_STRING, model: OPTIONAL_STRING },
     channels: [],
     description: 'An administrator (the actor) changed the job queue: `change` is `paused`, `resumed`, `concurrency`, `tier` or `model`, with the `tier` or `model` it retuned.',
-    recordedBy: '`jobs:setQueue` (`defineJobQueue`), from the admin console\'s Queue tab',
+    recordedBy: '`jobs:setQueue` (`backend.ai.defineQueue`), from the admin console\'s Queue tab',
   },
   'job.canceled': {
     scope: 'entity',
     data: { kind: STRING, refunded: 'boolean', running: 'boolean' },
     channels: [],
     description: 'Someone (the actor) canceled a job of the billing entity: `kind` is its `jobs.define` export, `running` whether it had started, and `refunded` whether its credits went back.',
-    recordedBy: '`jobs:cancelJob` (`defineJobQueue`), from `useJob().cancel()` or the admin console\'s Queue tab, and `jobs.cancel` from the app\'s own mutation',
+    recordedBy: '`jobs:cancelJob` (`backend.ai.defineQueue`), from `useJob().cancel()` or the admin console\'s Queue tab, and `jobs.cancel` from the app\'s own mutation',
   },
   'job.retried': {
     scope: 'entity',
     data: { kind: STRING },
     channels: [],
     description: 'An administrator (the actor) put a failed job of the billing entity back in line, with a new hold on its credits.',
-    recordedBy: '`jobs:retryJob` (`defineJobQueue`), from the Queue tab\'s dead letters',
+    recordedBy: '`jobs:retryJob` (`backend.ai.defineQueue`), from the Queue tab\'s dead letters',
   },
 
   // ── AI ────────────────────────────────────────────────────────────────
@@ -448,7 +448,7 @@ export const BACKEND_EVENTS = {
     scope: 'entity',
     data: { amount: NUMBER, currency: STRING },
     channels: ['in-app'],
-    description: 'An order was refunded at the provider: `amount` is what it refunded so far, in the currency\'s smallest unit. `targetId` is the order.',
+    description: 'An order was refunded at the provider: `amount` is what it refunded so far, in the currency\'s smallest unit. The actor is the administrator who asked with `backend:refundOrder`, and nobody for a refund made at the provider. `targetId` is the order.',
     recordedBy: BY_WEBHOOK,
   },
   'billing.refund_issued': {

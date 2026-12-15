@@ -2,7 +2,7 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, type MaybeRefOrGetter, reactive, ref, type Ref, shallowRef, toValue } from 'vue'
 import { useRoute } from '#imports'
 import { useAction, useMutation } from 'nuxt-convex-module/client'
-import type { WaitlistCaps, AdminWaitlist, WaitlistPlace, WaitlistStatusView } from '../../../convex/access/waitlist/index'
+import type { WaitlistCaps, AdminWaitlist, WaitlistPlace } from '../../../convex/access/waitlist/index'
 import { SOURCE_FORM, WAITLIST_SOURCE_MAX, type WaitlistQuestions, type WaitlistStatus } from '../../../convex/access/waitlist/rules'
 import type { Campaign } from '../../../convex/events/funnel'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
@@ -19,14 +19,14 @@ import { usePageOrigin } from '../../core/utils/page-origin'
 import { onPageOpen } from '../../core/utils/page-open'
 import { takeFragment, type TabKeep, tabKeep } from '../../core/utils/tab-keep'
 
-export type { WaitlistCaps, AdminWaitlist, WaitlistEntry, WaitlistPlace, WaitlistStatusView } from '../../../convex/access/waitlist/index'
+export type { WaitlistCaps, AdminWaitlist, WaitlistEntry, WaitlistPlace } from '../../../convex/access/waitlist/index'
 export type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
 
 /** The functions `backend/backend.ts` deploys. */
 export interface WaitlistApiRefs {
   getWaitlistQuestions?: FunctionReference<'query', 'public', Record<string, never>, WaitlistQuestions>
   joinWaitlist?: FunctionReference<'action', 'public', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, { join: string } | null>
-  getWaitlistStatus?: FunctionReference<'query', 'public', { token: string }, WaitlistStatusView | null>
+  getWaitlistStatus?: FunctionReference<'query', 'public', { token: string }, WaitlistPlace | null>
   leaveWaitlist?: FunctionReference<'mutation', 'public', { token: string }, null>
   getAdminWaitlist?: FunctionReference<'query', 'public', { status?: WaitlistStatus, domain?: string, source?: string, question?: string, answer?: string }, AdminWaitlist>
   admitWaitlist?: FunctionReference<'mutation', 'public', { ids?: string[], next?: number }, { admitted: number }>
@@ -106,7 +106,7 @@ export interface UseWaitlistReturn {
   /** Forget the friend's share code: the join is then made without it. */
   dropReferral: () => void
   /** The person's standing once their code checked (or a status link was opened), live: `undefined` before that. */
-  place: ComputedRef<WaitlistPlace | WaitlistStatusView | undefined>
+  place: ComputedRef<WaitlistPlace | undefined>
   /**
    * The link a waiting person shares: `shareTo` on the page's own origin
    * (on the server, the request's own host, never a forwarded one), with

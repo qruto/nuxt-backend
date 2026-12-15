@@ -6,8 +6,7 @@ import { createStripeProvider } from './stripe/index.js'
 import { BILLING_PROVIDER_NAMES, type BillingProviderName } from './types.js'
 
 export { BILLING_CAPABILITIES } from './capabilities.js'
-export type { BillingCapabilities } from './provider.js'
-export * from './consent.js'
+export type { BillingCapabilities, BillingProvider } from './provider.js'
 export * from './types.js'
 
 /** Every provider's adapter: the backend keeps the records of each. */

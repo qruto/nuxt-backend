@@ -18,15 +18,15 @@ import { valueExports } from './source.mjs'
  */
 export const USE_FOR = {
   '.': 'The Nuxt module: `modules: [\'nuxt-backend\']`, configured under the `backend` key',
-  './server': '`defineBackend`: the whole backend from one call in `backend/backend.ts`, with the error catalog, `verifyHuman`, the error reports and check-ins, the limits and their time units, `defineRetention` and `scheduleRetention`, and the types of the domain objects `backend` holds',
+  './server': '`defineBackend`: the whole backend from one call in `backend/backend.ts`, with the error catalog, `verifyHuman`, the error reports and check-ins, the limits and their time units, and the types of the domain objects `backend` holds',
   './api': 'Every packaged function under its one name: `export * from \'nuxt-backend/api\'` in `backend/backend.ts` deploys each as `backend:<name>`',
   './http': 'The router of an app `defineBackend` wires, as its default export: the auth routes, both webhooks, the one-click unsubscribe, `/ai/stream`, the health route and the signed file URLs, where the `routes` key of `defineBackend` puts them',
   './auth': 'The names of sign-in, the account and the admin console: the options of the `auth`, `account` and `admin` keys, the sensitive-action table, and `APIError` for hooks that refuse',
   './app': 'For the managed `convex.config.ts`: `env`, the typed deployment env contract it passes to `defineApp`, `forwardEnv`, which hands the component its own, and `stage`, which environment the deployment is',
   './billing': 'The names of billing: the options of the `billing` and `referrals` keys, `defineCatalog` and the catalog\'s types, and what plans, credits, orders, gifts and referrals read as',
   './email': 'The names of email and notifications: the options of the `email` and `notifications` keys, the event catalog and every template the package sends',
-  './ai': 'The names of AI: the options of the `ai` key, `defineJobQueue`, the moderation providers and the reports, for metered actions and persisted streams, reserved and settled in credits',
-  './data': 'The names of files, search, workflows and presence: the options of the `storage` key, `defineSearch` and `search`, `defineEmailSequence`, and `setupPresence` for `presence.ts`, behind the sign-in, for `useRoomPresence`',
+  './ai': 'The names of AI: the options of the `ai` key, `backend.ai.defineQueue`, the moderation providers and the reports, for metered actions and persisted streams, reserved and settled in credits',
+  './data': 'The names of files, search, workflows and presence: the options of the `storage` and `presence` keys, `search` for a query of your own, and `stripImageMetadata`',
   './access': 'The names of launch access: the options of the `access` key, its phases (early access, invite only, public), invitations and the verified waitlist',
   './flags': '`defineFlags` for the `flags` key: feature flags read inside queries and mutations, and the kill switches',
   './events': 'The event registry: the options of the `events` key, the catalog of the audit log, the funnel and `defineActivation`',

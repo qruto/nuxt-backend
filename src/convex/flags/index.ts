@@ -210,7 +210,7 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
 
   const isEnabled: Flags<F>['isEnabled'] = async (ctx, key, subject) => {
     const definition = definitionOf(key)
-    if (!definition) throw new TypeError(`[nuxt-backend] isEnabled: \`${key}\` is no flag. Declare it in defineFlags, or read one of the package's own: ${BACKEND_FLAG_KEYS.join(', ')}.`)
+    if (!definition) throw new TypeError(`[nuxt-backend] isEnabled: \`${key}\` is no flag. Declare it under the \`flags\` key of defineBackend, or read one of the package's own: ${BACKEND_FLAG_KEYS.join(', ')}.`)
     const row = await ctx.runQuery(refs.flags.get, { key })
     return evaluateFlag(key, definition, row?.override, await subjectFor(ctx, subject, row ? [[key, row.override]] : []))
   }
