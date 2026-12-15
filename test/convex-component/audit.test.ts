@@ -38,9 +38,10 @@ const audit = setupAudit(components as never, { onEvent: makeFunctionReference<'
 const appSchema = defineSchema({ heard: defineTable({ eventId: v.string(), type: v.string(), actorId: v.optional(v.string()) }) })
 
 const record = mutationGeneric({
-  args: { event: v.any(), fail: v.optional(v.boolean()) },
-  handler: async (ctx, { event, fail }) => {
-    const recorded = await audit.recordBackendEvent(ctx, event)
+  args: { event: v.any(), fail: v.optional(v.boolean()), late: v.optional(v.any()) },
+  handler: async (ctx, { event, fail, late }) => {
+    // `late` is billing's own argument, which the public type leaves out.
+    const recorded = await (audit.recordBackendEvent as (...args: unknown[]) => Promise<unknown>)(ctx, event, late)
     if (fail) throw new Error('the caller failed after recording')
     return recorded
   },
@@ -121,6 +122,23 @@ describe('recordBackendEvent', () => {
     expect(await t.query(heardRef, {})).toEqual([])
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await t.query(heardRef, {})).toEqual([expect.objectContaining({ eventId: id, type: 'auth.passkey_added', actorId: ada.userId })])
+  })
+
+  test('dates an event recorded late when it happened, hands it to onEvent all the same, and notifies nobody once it was overtaken', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const at = Date.now() - 10 * 24 * 3600_000
+    const pastDue = { type: 'billing.subscription_past_due', actor: null, subjectId: ada.userId, targetId: 'sub_1', data: { productId: 'p' } }
+    const inbox = async () => (await t.query(components.backend.notifications.list, { userId: ada.userId, paginationOpts: { numItems: 10, cursor: null } })).page.map(entry => entry.at)
+    await t.mutation(recordRef, { event: pastDue, late: { at, overtaken: true } })
+    expect((await entries()).map(entry => entry.at)).toEqual([at])
+    expect(await inbox()).toEqual([])
+    await t.mutation(recordRef, { event: pastDue, late: { at, overtaken: false } })
+    expect((await entries()).map(entry => entry.at)).toEqual([at, at])
+    // A notification is dated when it is told, so it is the newest of the inbox.
+    expect(await inbox()).toEqual([expect.closeTo(Date.now(), -2)])
+    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    expect(await t.query(heardRef, {})).toHaveLength(2)
   })
 
   test('rolls back with the mutation that recorded it, and nothing reaches onEvent', async () => {

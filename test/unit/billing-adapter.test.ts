@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { BillingCatalog } from '#hub/catalog'
-import { adapterCatalogIds, adapterFailure, adapterOf, applyAdapterUpdate, catalogProductOf, catalogProductRows, localPlanProductId } from '../../src/convex/billing/adapter'
+import { adapterCatalogIds, adapterFailure, adapterOf, applyLifecycleChange, benefitsOf, catalogProductOf, catalogProductRows, localPlanProductId } from '../../src/convex/billing/adapter'
 import type { BillingProvider } from '../../src/convex/billing/providers/provider'
 import type { ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
@@ -53,25 +53,25 @@ describe('the product rows adapter mode writes for pricing, features and quotas'
   const row = (id: string) => rows.find(entry => entry.id === id)!
 
   test('prices a plan in every currency the catalog names at its interval, with its trial', () => {
-    expect(row('price_pro').prices.map(price => [price.priceCurrency, price.priceAmount])).toEqual([['usd', 1200], ['eur', 1100]])
-    expect(row('price_pro_y').prices.map(price => [price.priceCurrency, price.priceAmount])).toEqual([['usd', 12000]])
-    expect(row('price_pro')).toMatchObject({ isRecurring: true, recurringInterval: 'month', trialInterval: 'day', trialIntervalCount: 7, isArchived: false })
-    expect(row('price_legacy').isArchived).toBe(true)
+    expect(row('price_pro').prices).toEqual([{ currency: 'usd', amount: 1200 }, { currency: 'eur', amount: 1100 }])
+    expect(row('price_pro_y').prices).toEqual([{ currency: 'usd', amount: 12000 }])
+    expect(row('price_pro')).toMatchObject({ key: 'pro', interval: 'month', trial: { interval: 'day', count: 7 }, archived: false })
+    expect(row('price_legacy').archived).toBe(true)
   })
 
   test('grants a plan its features, its quotas and its credits per cycle, a year\'s on the yearly price', () => {
-    const benefits = row('price_pro').benefits
-    expect(benefits.map(benefit => benefit.metadata)).toEqual([{ key: 'priority' }, { key: 'pro-quotas', quota_projects: 'unlimited' }, { key: 'pro-credits' }])
-    expect(benefits[2]!.properties).toEqual({ units: 400, rollover: false, meterId: 'credits' })
-    expect(row('price_pro_y').benefits[2]!.properties).toEqual({ units: 4800, rollover: false, meterId: 'credits' })
+    expect(row('price_pro')).toMatchObject({ features: [{ key: 'priority', name: 'Priority queue' }], quotas: { projects: 'unlimited' } })
+    expect(benefitsOf(row('price_pro')).map(benefit => benefit.metadata)).toEqual([{ key: 'priority' }, { key: 'pro-quotas', quota_projects: 'unlimited' }, { key: 'pro-credits' }])
+    expect(row('price_pro').credits).toEqual({ meter: 'credits', units: 400, rollover: false })
+    expect(row('price_pro_y').credits).toEqual({ meter: 'credits', units: 4800, rollover: false })
     // On a monthly meter cycle a yearly price grants a month's at a time.
-    expect(row('price_team_y').benefits[0]!.properties).toEqual({ units: 1000, rollover: true, meterId: 'credits' })
+    expect(row('price_team_y').credits).toEqual({ meter: 'credits', units: 1000, rollover: true })
   })
 
-  test('makes the free plan free and grants its welcome credits no benefit, and a pack its credits once, kept', () => {
-    expect(row('local:plan:free')).toMatchObject({ isRecurring: true, prices: [{ amountType: 'free', priceAmount: 0 }], benefits: [], trialInterval: null })
-    expect(row('price_pack')).toMatchObject({ isRecurring: false, recurringInterval: null, prices: [{ type: 'one_time', priceAmount: 500 }] })
-    expect(row('price_pack').benefits[0]!.properties).toEqual({ units: 100, rollover: true, meterId: 'credits' })
+  test('makes the free plan free and counts its welcome credits as none of its own, and a pack its credits once, kept', () => {
+    expect(row('local:plan:free')).toMatchObject({ interval: 'month', prices: [{ currency: 'usd', amount: 0 }], features: [], quotas: {}, credits: null, trial: null })
+    expect(row('price_pack')).toMatchObject({ interval: null, prices: [{ currency: 'usd', amount: 500 }] })
+    expect(row('price_pack').credits).toEqual({ meter: 'credits', units: 100, rollover: true })
   })
 
   test('reads back what a product id sells', () => {
@@ -144,11 +144,24 @@ describe('a lifecycle change through the adapter', () => {
     return { adapter, calls }
   }
 
+  test('answers the subscription in epoch ms, `ended` once it is over, with the change or the resume date just asked for', async () => {
+    const { adapter } = recording('polar')
+    const canceled = await applyLifecycleChange(adapter, 'sub_1', { kind: 'cancel', atPeriodEnd: true }, 'cancellation')
+    expect(canceled).toEqual({ id: 'sub_1', productId: 'price_pro', status: 'active', cancelAtPeriodEnd: true, currentPeriodEnd: Date.UTC(2027, 0, 1), endsAt: Date.UTC(2027, 0, 1), pendingChange: null, resumesAt: null, updatedAt: expect.any(Number) })
+    expect(await applyLifecycleChange(adapter, 'sub_1', { kind: 'plan', productId: 'price_team', atPeriodEnd: true }, 'plan change')).toMatchObject({ pendingChange: { productId: 'price_team', appliesAt: Date.UTC(2027, 0, 1) } })
+    expect(await applyLifecycleChange(adapter, 'sub_1', { kind: 'pause', resumesAt: Date.UTC(2027, 1, 1) }, 'pause')).toMatchObject({ resumesAt: Date.UTC(2027, 1, 1) })
+    const over = { ...adapter, client: () => ({ cancelSubscription: async () => ({ ...answer, status: 'ended' }) }) as unknown as BillingProvider }
+    const before = Date.now()
+    const ended = await applyLifecycleChange(over, 'sub_1', { kind: 'cancel', atPeriodEnd: false }, 'cancellation')
+    expect(ended.status).toBe('ended')
+    expect(ended.endsAt).toBeGreaterThanOrEqual(before)
+  })
+
   test('sends the customer\'s cancellation reason and comment to the provider, on a cancel at the period\'s end and a revoke', async () => {
     for (const name of ['polar', 'stripe', 'dodo'] as const) {
       const { adapter, calls } = recording(name)
-      await applyAdapterUpdate(adapter, 'sub_1', { cancelAtPeriodEnd: true, customerCancellationReason: 'too_expensive', customerCancellationComment: 'Back next year' }, 'cancellation')
-      await applyAdapterUpdate(adapter, 'sub_1', { revoke: true, customerCancellationReason: 'unused' }, 'cancellation')
+      await applyLifecycleChange(adapter, 'sub_1', { kind: 'cancel', atPeriodEnd: true, reason: 'too_expensive', comment: 'Back next year' }, 'cancellation')
+      await applyLifecycleChange(adapter, 'sub_1', { kind: 'cancel', atPeriodEnd: false, reason: 'unused' }, 'cancellation')
       expect(calls, name).toEqual([
         ['cancel', ['sub_1', { reason: 'too_expensive', comment: 'Back next year' }]],
         ['cancel', ['sub_1', { immediately: true, reason: 'unused' }]],
@@ -158,20 +171,20 @@ describe('a lifecycle change through the adapter', () => {
 
   test('pauses until the date asked where the provider pauses until one, and refuses a dated pause elsewhere', async () => {
     const polar = recording('polar')
-    await applyAdapterUpdate(polar.adapter, 'sub_1', { pauseAtPeriodEnd: true, resumesAt: '2027-02-01T00:00:00.000Z' }, 'pause')
+    await applyLifecycleChange(polar.adapter, 'sub_1', { kind: 'pause', resumesAt: Date.UTC(2027, 1, 1) }, 'pause')
     expect(polar.calls).toEqual([['pause', ['sub_1', { until: Date.UTC(2027, 1, 1) }]]])
     const dodo = recording('dodo')
-    await expect(applyAdapterUpdate(dodo.adapter, 'sub_1', { pauseAtPeriodEnd: true, resumesAt: '2027-02-01T00:00:00.000Z' }, 'pause')).rejects.toThrow(/pause a subscription until a date/)
+    await expect(applyLifecycleChange(dodo.adapter, 'sub_1', { kind: 'pause', resumesAt: Date.UTC(2027, 1, 1) }, 'pause')).rejects.toThrow(/pause a subscription until a date/)
     expect(dodo.calls).toEqual([])
   })
 
   test('puts a catalog discount on, or takes it off, only where the provider holds the catalog\'s discounts', async () => {
     const polar = recording('polar')
-    await applyAdapterUpdate(polar.adapter, 'sub_1', { discountId: 'disc_1' }, 'discount change')
-    await applyAdapterUpdate(polar.adapter, 'sub_1', { discountId: null }, 'discount change')
+    await applyLifecycleChange(polar.adapter, 'sub_1', { kind: 'discount', discountId: 'disc_1' }, 'discount change')
+    await applyLifecycleChange(polar.adapter, 'sub_1', { kind: 'discount', discountId: null }, 'discount change')
     expect(polar.calls).toEqual([['discount', ['sub_1', 'disc_1']], ['discount', ['sub_1', null]]])
     const stripe = recording('stripe')
-    await expect(applyAdapterUpdate(stripe.adapter, 'sub_1', { discountId: 'disc_1' }, 'discount change')).rejects.toMatchObject({ data: { reason: 'provider_unsupported' } })
+    await expect(applyLifecycleChange(stripe.adapter, 'sub_1', { kind: 'discount', discountId: 'disc_1' }, 'discount change')).rejects.toMatchObject({ data: { reason: 'provider_unsupported' } })
   })
 
   test('reads a provider\'s final refusal of a discount as the caller\'s input', () => {

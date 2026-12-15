@@ -285,7 +285,7 @@ function giftProductsFinding(plans: Array<[string, CatalogPlan, readonly number[
  * product not made yet is left to `billing sync`, which makes it with them.
  * Credits are no benefit: the credit ledger grants them.
  */
-function planBenefitProblems(catalog: BillingCatalog, state: BillingOrganizationState): string[] {
+function planFeatureProblems(catalog: BillingCatalog, state: BillingOrganizationState): string[] {
   return Object.entries(catalog.plans ?? {}).filter(([, plan]) => !plan.retired).flatMap(([key, plan]) => pricedIntervals(plan).flatMap((interval) => {
     const productKey = planProductKey(key, interval)
     const carried = state.productByKey[productKey]?.benefitKeys
@@ -301,14 +301,14 @@ function planBenefitProblems(catalog: BillingCatalog, state: BillingOrganization
  * feature the catalog added since, or one another app's catalog left off,
  * reaches none of its subscribers until it is attached.
  */
-function planBenefitsFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
+function planFeaturesFinding(catalog: BillingCatalog, state: BillingOrganizationState): PreflightFinding[] {
   const granting = Object.values(catalog.plans ?? {}).some(plan => !plan.retired && (plan.features ?? []).length > 0)
   if (!granting) return []
-  const problems = planBenefitProblems(catalog, state)
+  const problems = planFeatureProblems(catalog, state)
   return [problems.length === 0
-    ? finding('billing-plan-benefits', 'pass', 'Every plan product carries the features the catalog gives its plan.')
+    ? finding('billing-plan-features', 'pass', 'Every plan product carries the features the catalog gives its plan.')
     : finding(
-        'billing-plan-benefits',
+        'billing-plan-features',
         'warn',
         `${problems.join('; ')}: ${problems.length === 1 ? 'its' : 'their'} subscribers are granted none of it.`,
         'Run `npx nuxt-backend billing sync`: it attaches a missing feature to the product that exists, and the provider grants it to the product\'s current subscribers too.',
@@ -390,11 +390,11 @@ function catalogDriftFinding(catalog: BillingCatalog, state: BillingOrganization
  * that still carries one has the provider grant its credits a second time
  * on its meter, a balance nothing in the app reads or spends.
  */
-function creditBenefitsFinding(state: BillingOrganizationState): PreflightFinding[] {
+function creditFeaturesFinding(state: BillingOrganizationState): PreflightFinding[] {
   const carrying = Object.entries(state.productByKey).filter(([, product]) => (product.creditBenefits ?? 0) > 0).map(([key]) => key).sort()
   if (carrying.length === 0) return []
   return [finding(
-    'billing-credit-benefits',
+    'billing-credit-features',
     'warn',
     `${carrying.join(', ')} still ${carrying.length === 1 ? 'carries' : 'carry'} a credit benefit the package attached before the credit ledger granted credits: the provider grants those credits too, on its meter, beside the ledger's balance the app spends.`,
     'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from its products (`--dry-run` lists each one first), and never a benefit of your own.',
@@ -519,14 +519,14 @@ export function collectBillingFindings(
 
   findings.push(state.benefitRevocationGracePeriod > 0 && features.length > 0
     ? finding(
-        'billing-benefit-grace',
+        'billing-feature-grace',
         'warn',
-        `Benefits stay granted for a grace period (${state.benefitRevocationGracePeriod}) after a subscription ends — the provider's customer portal keeps listing the plan's features for that long.`,
-        'Set the benefit revocation grace period to 0 in the provider dashboard if access must stop the moment a subscription ends.',
+        `Features stay granted for a grace period (${state.benefitRevocationGracePeriod}) after a subscription ends — the provider's customer portal keeps listing the plan's features for that long.`,
+        'Set the grace period of revoked benefits to 0 in the provider dashboard if access must stop the moment a subscription ends.',
       )
-    : finding('billing-benefit-grace', 'pass', state.benefitRevocationGracePeriod > 0
-        ? `A benefit revocation grace period (${state.benefitRevocationGracePeriod}) is set, and the catalog grants no benefits.`
-        : 'Benefits are revoked as soon as a subscription ends.'))
+    : finding('billing-feature-grace', 'pass', state.benefitRevocationGracePeriod > 0
+        ? `A grace period (${state.benefitRevocationGracePeriod}) is set, and the catalog has no features.`
+        : 'Features are revoked as soon as a subscription ends.'))
 
   const trialPlans = sold.filter(([, plan]) => plan.trial && !plan.trial.pass)
   findings.push(trialPlans.length > 0 && !state.preventTrialAbuse
@@ -556,19 +556,19 @@ export function collectBillingFindings(
   findings.push(...promotionPortalFinding(catalog, state))
   findings.push(...checkoutLinksFinding(state))
   findings.push(...currencyFinding(catalog, state))
-  findings.push(...planBenefitsFinding(catalog, state))
+  findings.push(...planFeaturesFinding(catalog, state))
   findings.push(...catalogDriftFinding(catalog, state))
-  findings.push(...creditBenefitsFinding(state))
+  findings.push(...creditFeaturesFinding(state))
   findings.push(...giftFindings(catalog, state))
 
   if (features.length > 0) {
     const legacy = features.filter(key => state.featureKindByKey[key] === 'note')
     findings.push(legacy.length === 0
-      ? finding('billing-feature-benefits', 'pass', 'Feature benefits use the provider\'s native feature-flag type.')
+      ? finding('billing-feature-flags', 'pass', 'Every catalog feature is the provider\'s native feature flag.')
       : finding(
-          'billing-feature-benefits',
+          'billing-feature-flags',
           'warn',
-          `Feature benefit${legacy.length === 1 ? '' : 's'} ${legacy.join(', ')} still ${legacy.length === 1 ? 'is' : 'are'} the generic custom type — the customer portal lists ${legacy.length === 1 ? 'it' : 'them'} as a note rather than a feature.`,
+          `Feature${legacy.length === 1 ? '' : 's'} ${legacy.join(', ')} still ${legacy.length === 1 ? 'is' : 'are'} the generic custom type — the customer portal lists ${legacy.length === 1 ? 'it' : 'them'} as a note rather than a feature.`,
           'Delete them in the provider dashboard (or drop their managed tag) and re-run `npx nuxt-backend billing sync` to recreate them as feature flags — gating matches on the metadata key either way, so useFeatures() keeps working meanwhile.',
         ))
   }

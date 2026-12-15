@@ -157,6 +157,20 @@ describe('a flow a billing event starts', () => {
     expect(await runsOf(keen.userId)).toContain('winBack#1:stopped(billing.subscription_created)')
   })
 
+  test('is neither started nor stopped by an event that was overtaken before it was recorded', async () => {
+    const keen = await account('keen')
+    await join(keen, 'offers')
+    const record = (type: string, late?: { at: number, overtaken: boolean }) => t.mutation(api.audit.record, { event: { type, entityId: keen.userId, targetId: 'sub_1', data: { productId: 'p' } }, ...(late ? { late } : {}) })
+    const overtaken = { at: Date.now() - DAY, overtaken: true }
+    await record('billing.subscription_revoked', overtaken)
+    expect(await runsOf(keen.userId)).toEqual([])
+    await record('billing.subscription_revoked', { ...overtaken, overtaken: false })
+    await record('billing.subscription_created', overtaken)
+    expect(await runsOf(keen.userId)).toEqual(['winBack#0:waiting', 'winBack#1:waiting'])
+    await record('billing.subscription_created')
+    expect(await runsOf(keen.userId)).toEqual(['winBack#0:stopped(billing.subscription_created)', 'winBack#1:stopped(billing.subscription_created)'])
+  })
+
   test('a win-back carries the cancellation reason to its automation', async () => {
     const keen = await account('keen')
     await join(keen, 'offers')

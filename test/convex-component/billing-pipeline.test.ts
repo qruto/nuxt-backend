@@ -636,6 +636,65 @@ describe('the outbox runner', () => {
     expect(await t.run(async ctx => (await ctx.db.query('billingEffects').collect()).find(row => row.effectId === 'order:polar:ord_1:paid')?.done ?? [])).toEqual([])
   })
 
+  describe('retryFailedEffects, what `doctor --fix` runs', () => {
+    const row = (effectId: string) => t.run(async ctx => (await ctx.db.query('billingEffects').collect()).find(found => found.effectId === effectId))
+    /** Run the outbox until nothing is left pending, each run when it is due. */
+    const exhaust = async (handlers: Parameters<typeof runEffects>[1]) => {
+      for (let nextAt: number | null = Date.now(); nextAt !== null;) {
+        vi.setSystemTime(Math.max(nextAt, Date.now()))
+        ;({ nextAt } = await runEffects(outbox, handlers))
+      }
+    }
+
+    test('runs an effect that failed at its second step from that step, with all its tries, and once it is done does nothing more', async () => {
+      await known('wh_1', subscription(), T0, [paid(order(), T0)])
+      const ran: string[] = []
+      let down = true
+      const step = (name: string) => async (effect: { kind: string }) => {
+        if (effect.kind !== 'order.paid') return
+        ran.push(name)
+        if (name === 'referral' && down) throw new Error('referral down')
+      }
+      const handlers = { 'order.paid': { consent: step('consent'), referral: step('referral'), gift: step('gift') }, '*': { hook: step('hook') } }
+      await exhaust(handlers)
+      expect(ran).toEqual(['consent', ...Array.from({ length: 5 }, () => 'referral')])
+      expect(await row('order:polar:ord_1:paid')).toMatchObject({ status: 'failed', attempts: 5, done: ['consent'], errorCode: 'unexpected' })
+      // Weeks later, nothing has run it: then the cause is fixed.
+      vi.setSystemTime(Date.now() + 20 * DAY)
+      expect(await runEffects(outbox, handlers)).toMatchObject({ done: 0, nextAt: null })
+      ran.splice(0)
+      down = false
+      expect(await t.mutation(api.pipeline.retryFailedEffects, {})).toEqual({ retried: 1, more: false })
+      const back = await row('order:polar:ord_1:paid')
+      expect(back).toMatchObject({ status: 'pending', attempts: 0, done: ['consent'], nextAttemptAt: Date.now() })
+      expect(back).not.toHaveProperty('errorCode')
+      expect(await runEffects(outbox, handlers)).toMatchObject({ done: 1, nextAt: null })
+      expect(ran).toEqual(['referral', 'gift', 'hook'])
+      expect(await row('order:polar:ord_1:paid')).toMatchObject({ status: 'done', attempts: 1, done: ['consent', 'referral', 'gift', 'hook'] })
+      // A second retry finds nothing failed, and the runner nothing due.
+      expect(await t.mutation(api.pipeline.retryFailedEffects, {})).toEqual({ retried: 0, more: false })
+      expect(await runEffects(outbox, handlers)).toMatchObject({ done: 0, nextAt: null })
+      expect(ran).toEqual(['referral', 'gift', 'hook'])
+    })
+
+    test('puts back one batch a call, oldest first, never more than 100, and leaves every effect that has not failed as it is', async () => {
+      const now = Date.now()
+      const effect = (effectId: string, status: 'failed' | 'pending' | 'done', dueAgo = 0) => ({ effectId, kind: 'order.paid', provider: 'polar' as const, entityId: entity, data: {}, status, attempts: 5, nextAttemptAt: now - dueAgo, createdAt: now - DAY })
+      await t.run(async (ctx) => {
+        for (let index = 0; index < 130; index++) await ctx.db.insert('billingEffects', effect(`failed_${index}`, 'failed', 1000 - index))
+        await ctx.db.insert('billingEffects', effect('waiting', 'pending', -DAY))
+        await ctx.db.insert('billingEffects', effect('finished', 'done'))
+      })
+      const back = async () => Object.entries(await status()).filter(([id, [state, attempts]]) => id.startsWith('failed_') && state === 'pending' && attempts === 0).map(([id]) => id)
+      expect(await t.mutation(api.pipeline.retryFailedEffects, { limit: 2 })).toEqual({ retried: 2, more: true })
+      expect(await back()).toEqual(['failed_0', 'failed_1'])
+      expect(await t.mutation(api.pipeline.retryFailedEffects, { limit: 5000 })).toEqual({ retried: 100, more: true })
+      expect(await t.mutation(api.pipeline.retryFailedEffects, {})).toEqual({ retried: 28, more: false })
+      expect(await back()).toHaveLength(130)
+      expect(await status()).toMatchObject({ waiting: ['pending', 5], finished: ['done', 5] })
+    })
+  })
+
   test('one chain of runs: five deliveries and a failing step leave at most one run waiting', async () => {
     // Any function's handle serves: the runs are counted, never run.
     const handle = 'function://;pipeline:nextEffectAt'

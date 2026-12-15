@@ -25,20 +25,23 @@ export interface BillingRateLimiter {
   ): Promise<{ ok: boolean, retryAfter?: number }>
 }
 
-/** A subscription as a lifecycle change left it at the provider, read back. */
+/** A subscription as a lifecycle change left it at the provider, read back. Times are epoch ms, as in every billing read. */
 export interface UpdatedSubscription {
   id: string
   productId: string
-  status: string
+  status: 'incomplete' | 'trialing' | 'active' | 'past_due' | 'paused' | 'ended'
   cancelAtPeriodEnd: boolean
-  currentPeriodEnd: Date | null
+  currentPeriodEnd: number | null
   /** When it ends: now for one ended, the period's end for one set to cancel, else `null`. */
-  endsAt: Date | null
-  createdAt: Date
-  modifiedAt: Date
+  endsAt: number | null
   /** The plan change the provider holds for the period's end, `null` for none. */
-  pendingUpdate: { productId: string, appliesAt: Date, modifiedAt: Date } | null
+  pendingChange: { productId: string, appliesAt: number } | null
+  /** When a paused subscription resumes by itself, `null` when nothing is scheduled. */
+  resumesAt: number | null
+  /** When the provider answered the change. */
+  updatedAt: number
 }
+
 /** One discount as the provider's discounts API lists it: its catalog key, when the package made it. */
 export interface ProviderDiscount {
   id: string

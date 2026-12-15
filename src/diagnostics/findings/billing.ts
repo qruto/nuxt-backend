@@ -14,6 +14,8 @@ export const BILLING_FINDINGS = {
   'billing-meter-usage': { title: 'Billing meters' },
   // The credit ledger's spends the provider's meter has not taken an hour on, and on Polar the meter's ingested usage against what the ledger sent it.
   'billing-meter-mirror': { title: 'Meter mirror' },
+  // What a billing delivery owed the rest of the app that ran out of tries: the component's outbox keeps it until `doctor --fix` runs it again.
+  'billing-effects': { title: 'Billing effects', fixable: true },
   // A sweep the component still wakes after backend.ts dropped its domain; the row goes by hand.
   'billing-sweep-handle': { title: 'Sweep handles' },
   'billing-organization': { title: 'Billing organization' },
@@ -21,7 +23,7 @@ export const BILLING_FINDINGS = {
   'billing-customer-mapping': { title: 'Customer mappings', prod: 'fail' },
   'billing-multiple-subscriptions': { title: 'Multiple subscriptions' },
   'billing-proration': { title: 'Plan change proration' },
-  'billing-benefit-grace': { title: 'Benefit revocation' },
+  'billing-feature-grace': { title: 'Feature grace period' },
   // `doctor --fix` turns these on at the provider, after you confirm; never off.
   'billing-trial-abuse': { title: 'Trial abuse prevention', fixable: true },
   'billing-portal': { title: 'Customer portal' },
@@ -31,16 +33,16 @@ export const BILLING_FINDINGS = {
   // The catalog's prices against the organization's default currency, which the provider wants on every product.
   'billing-currency': { title: 'Billing currency' },
   // A plan product the sync found carries the features the catalog gives its plan; `billing sync` attaches what is missing.
-  'billing-plan-benefits': { title: 'Plan benefits' },
+  'billing-plan-features': { title: 'Plan features' },
   // A plan or pack product's live prices against the catalog's: the sync never rewrites a product it made.
   'billing-catalog-drift': { title: 'Catalog drift' },
   // A product still carrying a credit benefit the package attached before the credit ledger granted credits; `billing sync` detaches it.
-  'billing-credit-benefits': { title: 'Credit benefits' },
+  'billing-credit-features': { title: 'Credits at the provider' },
   // Billing set up with no billing.catalog.ts: the deployment runs, and sells nothing.
   'billing-catalog-missing': { title: 'Billing catalog' },
   // A plan offered as a gift has its private one-time gift product per length; `billing sync` makes them.
   'billing-gift-products': { title: 'Plan gift products' },
-  'billing-feature-benefits': { title: 'Feature benefits' },
+  'billing-feature-flags': { title: 'Feature flags' },
   'billing-promotion-limits': { title: 'Promotion limits' },
   'billing-promotion-portal': { title: 'Promotions and plan changes' },
   // Each paid plan price and pack has its id in billing.generated.ts, under the provider sold with and shaped as its own (on Polar, only the shape: Polar's organization checks say the rest).

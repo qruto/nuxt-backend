@@ -5,6 +5,7 @@ import { finding, type PreflightFinding } from '../findings'
 import type { ReadIngested } from '../../api-doctor'
 import type { BillingCatalog } from '../../convex/billing/catalog'
 import { productionCatalogFindings } from '../../cli/billing/doctor'
+import { effectsCounted, readFailedEffects } from '../../cli/billing/effects'
 import { adapterBillingFindings, adapterIdFindings, adapterProviderOf, polarIdFindings } from '../../cli/billing/adapter-doctor'
 import { productionBillingLaunch } from '../../cli/billing/launch'
 import type { BillingLaunch } from '../../convex/billing/launch'
@@ -140,4 +141,23 @@ export function readBillingLaunch(context: DoctorContext): Promise<BillingLaunch
     if (!read || !context.wants('billing') || productionBillsIn(read) !== 'production') return null
     return productionBillingLaunch(context.rootDir, (await context.deployed()) ?? [], productionAdapter(read, context.env) ?? 'polar')
   })
+}
+
+/**
+ * `billing-effects`: what billing deliveries owed the rest of the app that
+ * ran out of tries, on every provider. The outbox keeps each as `failed`
+ * until `doctor --fix` runs it again. Nothing when the deployment cannot be
+ * read.
+ */
+export async function failedEffectFindings(rootDir: string, { prod }: { prod: boolean }): Promise<PreflightFinding[]> {
+  const failed = await readFailedEffects(rootDir, prod)
+  if (!failed) return []
+  if (failed.count === 0) return [finding('billing-effects', 'pass', 'Everything billing deliveries owed the rest of the app was done, or is still being tried.')]
+  const flag = prod ? ' --prod' : ''
+  return [finding(
+    'billing-effects',
+    'warn',
+    `${effectsCounted(failed.count)} ran out of tries${failed.kinds ? `: ${failed.kinds}` : ''}. The billing records and credits are kept, but an email, a gift, an activity entry or your \`billing:event\` hook is owed still.`,
+    `Fix the cause first: the \`billing.effect_failed\` warnings in the deployment's logs (npx convex logs${flag}) name it. Then run npx nuxt-backend doctor --fix${flag}, which runs them again: each goes on at the step that failed, and what it owes goes out then.`,
+  )]
 }

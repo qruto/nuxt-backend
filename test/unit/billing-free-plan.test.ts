@@ -126,17 +126,20 @@ describe('billing sync of a free plan and of prices in several currencies', () =
 
 type Row = Parameters<typeof buildPricing>[0][number]
 
-/** A product row priced in each of `prices` (currency → amount). */
+/** A plan's monthly product priced in each of `prices` (currency → amount). */
 function row(id: string, prices: Record<string, number>, fields: Partial<Row> = {}): Row {
   return {
     id,
+    key: id,
     name: id,
     description: null,
-    isRecurring: true,
-    isArchived: false,
-    recurringInterval: 'month',
-    prices: Object.entries(prices).map(([currency, amount]) => ({ amountType: 'fixed', isArchived: false, priceAmount: amount, priceCurrency: currency })),
-    benefits: [],
+    interval: 'month',
+    archived: false,
+    trial: null,
+    prices: Object.entries(prices).map(([currency, amount]) => ({ currency, amount })),
+    features: [],
+    quotas: {},
+    credits: null,
     ...fields,
   }
 }
@@ -155,7 +158,7 @@ describe('the pricing read in the visitor\'s currency', () => {
   const rows = [
     row('p_free', { usd: 0 }),
     row('p_pro', { usd: 2900, eur: 2700 }),
-    row('p_pack', { usd: 4000, eur: 3600 }, { isRecurring: false, recurringInterval: null }),
+    row('p_pack', { usd: 4000, eur: 3600 }, { interval: null }),
   ]
 
   it('prices every product in the currency asked for, and lists the currencies', () => {
@@ -178,7 +181,7 @@ describe('the pricing read in the visitor\'s currency', () => {
   })
 
   it('reads a plan at nothing everywhere as free, its key aside', () => {
-    const pricing = buildPricing([row('p_old', { usd: 0 }, { isArchived: true })], sources({ products: { old: 'p_old' }, free: undefined }))
+    const pricing = buildPricing([row('p_old', { usd: 0 }, { archived: true })], sources({ products: { old: 'p_old' }, free: undefined }))
     expect(pricing.plans[0]).toMatchObject({ key: 'old', free: true, retired: true })
   })
 })

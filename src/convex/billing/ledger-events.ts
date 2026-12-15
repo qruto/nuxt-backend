@@ -103,6 +103,24 @@ export interface CheckoutAsked { key: string, checkoutId: string, entityId: stri
 /** A plan pass 0.6 ran on a provider subscription it switched, as `billing resync` adopts it: its gift, that subscription, when it began, and its length or end where the gift says. */
 interface LegacyPass { giftId: string, subscriptionId: string, startedAt: number, months?: number, endsAt?: number }
 
+/**
+ * How old an effect is when it runs late: past the outbox's own tries (an
+ * hour and a quarter), so `doctor --fix` put it back, or it waited out an
+ * outage. What it owes still runs. Its entry on the activity trail shows when
+ * the change was, and news that is no longer so stays there: nobody is told.
+ */
+const LATE_EFFECT_MS = 2 * 60 * 60_000
+
+/** Whether an effect runs late ({@link LATE_EFFECT_MS}). */
+const isLate = (effect: Pick<PendingEffect, 'createdAt'>): boolean => Date.now() - effect.createdAt > LATE_EFFECT_MS
+
+/** What a late effect's news of a subscription says that the subscription, as it is now, denies: no "payment failed" for one paid since. */
+const OVERTAKEN: Record<string, (subscription: NonNullable<EffectRecords['subscription']>) => boolean> = {
+  'subscription.created': subscription => subscription.endedAt !== null || subscription.cancelAtPeriodEnd,
+  'subscription.past_due': subscription => subscription.status !== 'past_due',
+  'subscription.canceled': subscription => subscription.endedAt !== null || !subscription.cancelAtPeriodEnd,
+}
+
 /** How far a provider's clock may run behind the deployment's: a checkout's own charge is never paid before it opened by more. */
 const CLOCK_SKEW_MS = 5 * 60_000
 
@@ -123,7 +141,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
 
   /** The recurring interval of a catalog product, as an entry's data carries it (none for a pack). */
   const intervalOf = (productId: string | undefined) => {
-    const interval = adapter.products.find(product => product.id === productId)?.recurringInterval
+    const interval = adapter.products.find(product => product.id === productId)?.interval
     return interval ? { interval } : {}
   }
 
@@ -144,7 +162,18 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     'billing.subscription_revoked': (effect, _records, productId) => ({ targetId: effect.subscriptionId ?? '', data: { productId } }),
   }
 
-  /** The activity trail's entry for an effect (which sends its notifications), as Polar's deliveries record theirs. */
+  /** Whether a late effect's news is no longer so: {@link OVERTAKEN}, or the end of a subscription whose entity has taken another since, which must not be asked back. */
+  const overtaken = async (ctx: RunWriteCtx, effect: PendingEffect, subscription: EffectRecords['subscription']): Promise<boolean> => {
+    if (!isLate(effect) || !subscription) return false
+    if (effect.kind === 'subscription.ended') return (await reads.subscriptions(ctx, effect.entityId)).some(other => other.id !== effect.subscriptionId && other.endedAt === null && ['trialing', 'active', 'past_due', 'paused'].includes(other.status))
+    return OVERTAKEN[effect.kind]?.(subscription) ?? false
+  }
+
+  /**
+   * The activity trail's entry for an effect, which sends its notifications and
+   * starts its lifecycle emails. A late one is dated when the change was, and
+   * one {@link overtaken} since is recorded alone: it did happen, but it is no news.
+   */
   const recordActivity = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     const type = activityOf(effect.kind)
     if (!type) return
@@ -153,8 +182,10 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     const productId = String(effect.data.productId ?? records.subscription?.productId ?? 'unknown')
     // Any other type (a subscription that ended) names the plan alone.
     const entry = (ACTIVITY_ENTRIES[type] ?? ACTIVITY_ENTRIES['billing.subscription_revoked']!)(effect, records, productId)
+    if (!entry) return
+    const late = isLate(effect) ? { at: effect.createdAt, overtaken: await overtaken(ctx, effect, records.subscription) } : undefined
     // Each builder writes its type's own fields: the cast names one type for the call.
-    if (entry) await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: null, targetId: entry.targetId, data: entry.data as { productId: string } })
+    await recordEvent(ctx, effect.entityId, { type: type as 'billing.subscription_revoked', actor: null, targetId: entry.targetId, data: entry.data as { productId: string } }, late)
   }
 
   /** The plan as the records now hold it: the cache written again, a trial noted, a plan pass ended as kept by a paid plan, the yearly plan's monthly cycle started, the free plan back once a paid one ended. */
@@ -193,16 +224,19 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
 
   // A paid order's steps, each noted once it is through, so a retry after one failed runs none of them twice.
   /** Its checkout's consent proof confirmed. */
-  /** A checkout expired unpaid (`checkout.abandoned`): the lifecycle's abandoned-checkout flow, once per checkout. */
+  /** A checkout expired unpaid (`checkout.abandoned`): the lifecycle's abandoned-checkout flow, once per checkout. Late, nothing: its person may have bought since, or forgotten it. */
   const abandonCheckout = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
     const { checkoutId, productId, openedBy } = effect.data
-    if (typeof checkoutId !== 'string') return
+    if (typeof checkoutId !== 'string' || isLate(effect)) return
     await kit.lifecycle.abandonCheckout(ctx, { id: checkoutId, externalCustomerId: effect.entityId, productId, ...(typeof openedBy === 'string' ? { metadata: { openedBy } } : {}) })
   }
 
   const confirmConsent = withOrder((ctx, order) => kit.lifecycle.confirmConsent(ctx, { subscriptionId: order.subscriptionId, checkoutId: order.checkoutId, at: order.paidAt }))
-  /** The soft opt-in's topics joined. */
-  const softOptIn = withOrder((ctx, order) => kit.lifecycle.softOptIn(ctx, { checkoutId: order.checkoutId, billingReason: order.reason, totalAmount: order.amount, metadata: order.metadata }))
+  /** The soft opt-in's topics joined. Late, none: the buyer may have left one since, and is not joined again. */
+  const joinTopics = withOrder((ctx, order) => kit.lifecycle.softOptIn(ctx, { checkoutId: order.checkoutId, billingReason: order.reason, totalAmount: order.amount, metadata: order.metadata }))
+  const softOptIn = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
+    if (!isLate(effect)) await joinTopics(ctx, effect)
+  }
   /** A referral's hold started. */
   const holdReferral = withOrder((ctx, order) => kit.referralOrders(ctx, 'order.paid', { id: order.orderId, totalAmount: order.amount, status: order.status, metadata: order.metadata }, async () => order.entityId))
   /** A gift fulfilled. */
@@ -210,15 +244,17 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     if (order.metadata.giftId === undefined) return
     // A gift's order the pipeline granted to nobody: the gift's, or the payer's when it bought no gift.
     await kit.gifts.ledgerOrderPaid(ctx, order, async () => {
+      // Reversed since: its refund found no grant to take back.
+      if (order.status === 'refunded' || order.status === 'disputed') return
       for (const credit of catalog.credits.filter(entry => entry.productId === order.productId && entry.source === 'pack')) {
         await ctx.runMutation(ledger.grantCredits, { userId: order.entityId, meterId: credit.meterId, amount: credit.units, externalId: `order:${order.provider}:${order.orderId}:${credit.meterId}`, source: 'pack', rollover: credit.rollover, orderId: order.orderId })
       }
     })
   })
 
-  /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim. */
+  /** A refund or a dispute: the referral it holds voided, the gift it bought void before its claim. Late, nothing for an order that counts as paid again (the refund failed, the dispute was won). */
   const followReversal = async (ctx: RunWriteCtx, effect: PendingEffect): Promise<void> => {
-    if (!effect.orderId) return
+    if (!effect.orderId || (isLate(effect) && (await recordsOf(ctx, effect)).order?.status === 'paid')) return
     if (effect.kind === 'order.refunded') await kit.referralOrders(ctx, 'order.refunded', { id: effect.orderId, metadata: {} }, async () => effect.entityId)
     await kit.gifts.ledgerOrderReversed(ctx, effect.orderId)
   }
@@ -285,7 +321,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
           if (self) await ctx.runMutation(pipeline.scheduleEffectRunner, { handle: self, at })
         },
       }, handlersOf(ctx))
-      if (run.failed > 0) logBackend('error', 'billing.effect_failed', `${run.failed} billing effects ran out of attempts: the backend component's \`billingEffects\` table keeps each as \`failed\`, with its \`errorCode\`.`)
+      if (run.failed > 0) logBackend('error', 'billing.effect_failed', `${run.failed} billing effects ran out of attempts and wait as \`failed\`: fix the cause, which \`billing.effect_failed\` logged at each try, then run \`npx nuxt-backend doctor --fix\` to run them again.`)
       // Then a batch of the meter mirror, where the provider has meters: the same chain of runs takes what is left.
       const again = await mirror.mirrorBatch(ctx)
       const self = again === null ? undefined : await runnerHandle()

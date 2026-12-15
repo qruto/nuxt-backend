@@ -1,8 +1,8 @@
+import type { ProductView } from './adapter.js'
 import type { BillingContext } from './context.js'
 import { readEnv, backendEnvironment } from '../core/delivery.js'
 import { noCatalog, outsideCatalog } from './catalog-keys.js'
 import { passProductOf } from './passes.js'
-import { currencyOf } from './pricing.js'
 import type { RunQueryCtx } from './types/base.js'
 import type { CampaignAttribution, CheckoutTrial } from './types/options.js'
 import { backendError } from '../core/errors.js'
@@ -162,7 +162,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
   /** A catalog product as `billing sync` loaded it, or `null` when the products table has no live row for it. */
   const syncedProduct = async (ctx: RunQueryCtx, productId: string) => {
     const product = await reads.product(ctx, productId)
-    return product && !product.isArchived ? product : null
+    return product && !product.archived ? product : null
   }
 
   /**
@@ -178,7 +178,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
     const productId = Object.hasOwn(products!, key) ? products![key] : undefined
     const listed = productId !== undefined && known.has(productId) && (packKeys === undefined || packKeys.includes(key))
     const product = listed ? await syncedProduct(ctx, productId) : null
-    if (productId && product && !product.isRecurring) return productId
+    if (productId && product && !product.interval) return productId
     throw backendError(
       'invalid_input',
       { field: 'pack' },
@@ -219,10 +219,10 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
    * product the products table has loaded — never a pack, which the
    * provider could not bill as a subscription. Resolves with its row.
    */
-  const requirePlan = async (ctx: RunQueryCtx, productId: string): Promise<{ recurringInterval?: string | null }> => {
+  const requirePlan = async (ctx: RunQueryCtx, productId: string): Promise<ProductView> => {
     requireCatalogProducts([productId], 'productId')
     const product = await syncedProduct(ctx, productId)
-    if (product?.isRecurring) return product
+    if (product?.interval) return product
     throw backendError(
       'invalid_input',
       { field: 'productId' },
@@ -265,7 +265,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
     const code = currency.trim().toLowerCase()
     for (const productId of productIds) {
       const product = await syncedProduct(ctx, productId)
-      if (product?.prices.some(price => !price.isArchived && currencyOf(price) === code)) continue
+      if (product?.prices.some(price => price.currency === code)) continue
       throw backendError('invalid_input', { field: 'currency' }, `[nuxt-backend] Billing: the catalog prices no product of this checkout in \`${code}\` — pick one of the currencies getPricing lists.`)
     }
     return code

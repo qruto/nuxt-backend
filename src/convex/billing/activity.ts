@@ -1,4 +1,4 @@
-import type { BackendEventType } from '../events/catalog.js'
+import type { BackendEventType, LateRecord } from '../events/catalog.js'
 import { logBackend } from '../core/log.js'
 import { type Audit, type AuditCtx, type BackendEventActor, type BackendEventData, setupAudit } from '../events/index.js'
 import type { RunWriteCtx } from './types/base.js'
@@ -28,6 +28,9 @@ export interface BillingActivity<T extends BackendEventType> {
 /** Record a billing event for one entity, never failing the caller. */
 export type RecordBillingEvent = <T extends BackendEventType>(ctx: RunWriteCtx & Partial<Pick<AuditCtx, 'auth'>>, entityId: string, event: BillingActivity<T>) => Promise<void>
 
+/** Billing's own recorder: {@link RecordBillingEvent}, and for an effect of the outbox that runs late, how its event goes on the trail ({@link LateRecord}). */
+export type RecordBillingEffect = <T extends BackendEventType>(ctx: Parameters<RecordBillingEvent>[0], entityId: string, event: BillingActivity<T>, late?: LateRecord) => Promise<void>
+
 /**
  * The recorder of one `setupBilling` call, on the app's audit trail
  * (`setupBilling({ audit })`), else the component's own. An entity is a
@@ -40,19 +43,21 @@ export function createBillingActivity(
   billTo: 'workspace' | 'user',
   audit: BillingAudit | undefined,
   entityDeleting: (ctx: RunWriteCtx, entityId: string) => Promise<boolean>,
-): RecordBillingEvent {
+): RecordBillingEffect {
   const trail = audit ?? setupAudit(components)
-  return async (ctx, entityId, event) => {
+  // `late` is the package's own argument, which `Audit` does not show.
+  const record = trail.recordBackendEvent as (ctx: AuditCtx, event: never, late?: LateRecord) => Promise<unknown>
+  return async (ctx, entityId, event, late) => {
     if (!entityId) return
     try {
       if (await entityDeleting(ctx, entityId)) return
-      await trail.recordBackendEvent(ctx as AuditCtx, {
+      await record(ctx as AuditCtx, {
         type: event.type,
         ...(event.actor === undefined ? {} : { actor: event.actor }),
         ...(billTo === 'workspace' ? { entityId } : { subjectId: entityId }),
         ...(event.targetId ? { targetId: event.targetId } : {}),
         ...(event.data ? { data: event.data } : {}),
-      } as never)
+      } as never, late)
     }
     catch (error) {
       logBackend('warn', 'audit.record_failed', `A ${event.type} event was not recorded; what it records went through.`, error)

@@ -64,7 +64,7 @@ describe('billing sync, with a plan product that exists already', () => {
       features: { priority: { description: 'Priority support' } },
       quotas: { projects: { description: 'Projects' } },
     }
-    expect(await findingOf(after, 'billing-plan-benefits')).toMatchObject({ status: 'warn', message: expect.stringContaining('product pro lacks priority') })
+    expect(await findingOf(after, 'billing-plan-features')).toMatchObject({ status: 'warn', message: expect.stringContaining('product pro lacks priority') })
     const preview = await sync(after, { dryRun: true })
     // A feature not made yet has no id to name: the dry run lists it as a benefit it would create.
     expect(preview.log).toContainEqual(expect.objectContaining({ action: 'would-create', kind: 'feature', key: 'priority' }))
@@ -72,7 +72,7 @@ describe('billing sync, with a plan product that exists already', () => {
     expect(log).toContainEqual(expect.objectContaining({ action: 'attached', kind: 'feature', key: 'priority', note: 'to product pro' }))
     expect(log).toContainEqual(expect.objectContaining({ action: 'updated', kind: 'product', key: 'pro', note: expect.stringContaining('quotas') }))
     expect(productOf('pro').benefitIds.sort()).toEqual([benefitOf('priority')!.id, benefitOf('pro-quotas')!.id].sort())
-    expect(await findingOf(after, 'billing-plan-benefits')).toMatchObject({ status: 'pass' })
+    expect(await findingOf(after, 'billing-plan-features')).toMatchObject({ status: 'pass' })
     // Attached once: the next run finds it there.
     const again = await sync(after)
     expect(again.log.filter(entry => entry.action === 'attached')).toEqual([])
@@ -103,7 +103,7 @@ describe('billing sync, with credit benefits an earlier sync attached', () => {
     const own = creditBenefit('launch-bonus', 25, true)
     productOf('pro').benefitIds = [planCredits, own]
     productOf('credits100').benefitIds = [packCredits]
-    expect(await findingOf(CATALOG, 'billing-credit-benefits')).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits100, pro still carry a credit benefit the package attached/) })
+    expect(await findingOf(CATALOG, 'billing-credit-features')).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits100, pro still carry a credit benefit the package attached/) })
 
     // A dry run lists each, and changes nothing.
     const preview = await sync(CATALOG, { dryRun: true })
@@ -121,7 +121,7 @@ describe('billing sync, with credit benefits an earlier sync attached', () => {
     expect(productOf('credits100').benefitIds).toEqual([])
     // The package's benefits stay at the provider, granting nothing: never deleted.
     expect(fake.state.benefits[planCredits]).toBeDefined()
-    expect(await findingOf(CATALOG, 'billing-credit-benefits')).toBeUndefined()
+    expect(await findingOf(CATALOG, 'billing-credit-features')).toBeUndefined()
     // Nothing left to detach on the next run.
     expect((await sync(CATALOG)).log.filter(entry => entry.action === 'detached')).toEqual([])
   })

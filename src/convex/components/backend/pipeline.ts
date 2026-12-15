@@ -490,7 +490,8 @@ export const unreadableDeliveries = query({
 /**
  * When a failed effect runs again, by the attempts it took so far: 30 s,
  * 2 min, 10 min, 1 h. The fifth failed attempt leaves it `failed` for the
- * doctor, about 1 h 13 min after its first.
+ * doctor, about 1 h 13 min after its first: {@link retryFailedEffects} puts
+ * it back.
  */
 const BACKOFF_MS = [30_000, 2 * 60_000, 10 * 60_000, 60 * 60_000]
 
@@ -558,6 +559,27 @@ export const settleEffect = mutation({
       ? { status: 'failed', attempts, leaseUntil: undefined, errorCode }
       : { attempts, leaseUntil: undefined, errorCode, nextAttemptAt: now + BACKOFF_MS[attempts - 1]! })
     return !failed
+  },
+})
+
+/**
+ * Put a batch of the effects that ran out of tries back to pending, as if
+ * new: due now, their attempts counted from 0, oldest first. The steps that
+ * finished stay noted, so each resumes at the one that failed. Answers how
+ * many it put back, and whether more may wait: the caller asks again, then
+ * runs the runner (`runBillingEffects`), which works the outbox down and
+ * schedules itself. Nothing else runs a failed effect: `nuxt-backend
+ * doctor --fix` calls this once the cause is fixed.
+ */
+export const retryFailedEffects = mutation({
+  args: { limit: v.optional(v.number()) },
+  returns: v.object({ retried: v.number(), more: v.boolean() }),
+  handler: async (ctx, { limit = 100 }) => {
+    const batch = Math.min(Math.max(Math.trunc(limit), 1), 100)
+    const now = Date.now()
+    const rows = await ctx.db.query('billingEffects').withIndex('status_nextAttemptAt', q => q.eq('status', 'failed')).take(batch)
+    for (const row of rows) await ctx.db.patch('billingEffects', row._id, { status: 'pending', attempts: 0, nextAttemptAt: now, leaseUntil: undefined, errorCode: undefined })
+    return { retried: rows.length, more: rows.length === batch }
   },
 })
 

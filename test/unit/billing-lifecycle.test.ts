@@ -406,7 +406,7 @@ describe('the lifecycle\'s pipeline steps', () => {
 
   /** Pro as the reads show it, eleven months and more after its purchase. */
   /** A subscription as the billing reads answer it: Pro by the month, bought 340 days ago. */
-  const yearOld = { id: 'sub_1', entityId: 'u1', status: 'active' as const, productId: 'prod_pro', product: { recurringInterval: 'month' } as never, cancelAtPeriodEnd: false, amount: 2900, currency: 'usd', createdAt: Date.now() - 340 * DAY, updatedAt: Date.now() - 340 * DAY, currentPeriodStart: periodEnd - 30 * DAY, currentPeriodEnd: periodEnd, trialEnd: null, endedAt: null, pendingChange: null, resumesAt: null }
+  const yearOld = { id: 'sub_1', entityId: 'u1', status: 'active' as const, productId: 'prod_pro', product: { interval: 'month' } as never, cancelAtPeriodEnd: false, amount: 2900, currency: 'usd', createdAt: Date.now() - 340 * DAY, updatedAt: Date.now() - 340 * DAY, currentPeriodStart: periodEnd - 30 * DAY, currentPeriodEnd: periodEnd, trialEnd: null, endedAt: null, pendingChange: null, resumesAt: null }
 
   it('links the renewal reminder to the settings page where nuxt.config moved it', async () => {
     vi.stubEnv('SITE_URL', 'https://app.example.com')
@@ -426,8 +426,20 @@ describe('the lifecycle\'s pipeline steps', () => {
     await remind(yearOld, { 'lifecycle.markOnce': false })
     await remind({ ...yearOld, createdAt: Date.now() - 30 * DAY }, { 'lifecycle.markOnce': true })
     await remind(yearOld, { 'lifecycle.markOnce': true, 'lifecycle.purchasedAt': Date.now() - 30 * DAY })
-    await remind({ ...yearOld, product: { recurringInterval: 'year' } as never }, { 'lifecycle.markOnce': true })
+    await remind({ ...yearOld, product: { interval: 'year' } as never }, { 'lifecycle.markOnce': true })
     expect(sent).toEqual([])
+  })
+
+  it.each([
+    ['has ended', { status: 'canceled' as const, endedAt: Date.now() }],
+    ['is set to end', { cancelAtPeriodEnd: true }],
+  ])('sends no renewal reminder for a subscription that %s, and marks none as sent', async (_case, now) => {
+    vi.stubEnv('SITE_URL', 'https://app.example.com')
+    make({ renewalReminders: true })
+    const ctx = makeCtx({ 'lifecycle.markOnce': true })
+    await made.lifecycle!.remindRenewal(ctx as never, 'u1', { ...yearOld, ...now } as never)
+    expect(sent).toEqual([])
+    expect(ctx.calls).toEqual([])
   })
 })
 

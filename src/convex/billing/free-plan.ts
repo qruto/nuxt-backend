@@ -123,8 +123,7 @@ export function createFreePlan(
   const isFreeProduct = async (ctx: RunQueryCtx, productId: string): Promise<boolean> => {
     if (freePlan?.productId === productId) return true
     const product = await reads.product(ctx, productId)
-    const prices = (product?.prices ?? []).filter(price => !price.isArchived && (price.amountType === 'fixed' || price.amountType === 'free'))
-    return Boolean(product?.isRecurring) && prices.length > 0 && prices.every(price => price.amountType === 'free' || price.priceAmount === 0)
+    return Boolean(product?.interval) && product!.prices.length > 0 && product!.prices.every(price => price.amount === 0)
   }
 
   /** The entity's subscriptions it still holds, as the synced table lists them. */

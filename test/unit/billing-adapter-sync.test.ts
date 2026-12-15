@@ -194,7 +194,7 @@ describe('syncAdapterCatalog', () => {
     expect(second.ids.products.legacy).toBe('price_legacy')
     const adapter = adapterOf({ catalog: CATALOG, products: { sandbox: { stripe: second.ids } } }, 'stripe', 'sandbox', 'k')!
     expect(catalogProductOf(adapter.catalog, adapter.ids, 'price_legacy')).toMatchObject({ kind: 'plan', key: 'legacy', interval: 'month' })
-    expect(adapter.products.find(row => row.id === 'price_legacy')).toMatchObject({ isArchived: true, metadata: { key: 'legacy' } })
+    expect(adapter.products.find(row => row.id === 'price_legacy')).toMatchObject({ archived: true, key: 'legacy' })
   })
 
   it('keeps the id a Stripe price change replaced as superseded, read as the same plan, with its credits, never sold (review of A3b1)', async () => {
@@ -211,8 +211,9 @@ describe('syncAdapterCatalog', () => {
     const adapter = adapterOf({ catalog: CATALOG, products: { sandbox: { stripe: second.ids } } }, 'stripe', 'sandbox', 'k')!
     expect(catalogProductOf(adapter.catalog, adapter.ids, 'price_old')).toMatchObject({ kind: 'plan', key: 'pro', interval: 'month' })
     const old = adapter.products.find(row => row.id === 'price_old')
-    expect(old).toMatchObject({ isArchived: true, metadata: { key: 'pro' } })
-    expect(old!.benefits).toEqual(adapter.products.find(row => row.id === 'price_new')!.benefits)
+    expect(old).toMatchObject({ archived: true, key: 'pro' })
+    const { features, quotas, credits } = adapter.products.find(row => row.id === 'price_new')!
+    expect(old).toMatchObject({ features, quotas, credits })
     expect(deliveryCatalogOf(adapter, undefined).credits.filter(grant => grant.productId === 'price_old' || grant.productId === 'price_new').map(grant => grant.units)).toEqual([400, 400])
     // Not for sale: only the new price is the key's.
     expect(adapter.ids.products?.pro).toBe('price_new')

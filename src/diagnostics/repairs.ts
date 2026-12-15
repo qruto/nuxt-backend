@@ -1,5 +1,6 @@
 import { firstAdministratorOnFix } from '../cli/admin'
 import { askOnTerminal } from '../cli/ask'
+import { retryEffectsOnFix } from '../cli/billing/effects'
 import { fixProviderSettings, syncEmailOnFix } from '../cli/provider-fix'
 import { repairProjectFiles } from '../cli/repair'
 import { envPushLines, runEnvPush } from '../env-push'
@@ -59,5 +60,11 @@ export const PROVIDER_SETTINGS: Repair = {
   },
 }
 
+/** The billing effects that ran out of tries, run again once confirmed: last, so the emails they owe go out through what the repairs before it mended. */
+export const RETRY_BILLING_EFFECTS: Repair = {
+  name: 'billing effects',
+  run: async ({ rootDir, prod, confirm, print }) => await retryEffectsOnFix(rootDir, { prod, confirm, print }) === 'failed' ? { failed: true } : undefined,
+}
+
 /** Every repair, in the order a run makes them. */
-export const REPAIRS: readonly Repair[] = [REPAIR_FILES, PUSH_DEPLOYMENT_ENV, FIRST_ADMINISTRATOR, SYNC_EMAIL, PROVIDER_SETTINGS]
+export const REPAIRS: readonly Repair[] = [REPAIR_FILES, PUSH_DEPLOYMENT_ENV, FIRST_ADMINISTRATOR, SYNC_EMAIL, PROVIDER_SETTINGS, RETRY_BILLING_EFFECTS]

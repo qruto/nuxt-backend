@@ -19,7 +19,7 @@ export const vEventRow = v.object({
   data: v.optional(vEventData),
 })
 
-/** An event as the app's `onEvent` action receives it: the row, its id and when it was recorded. */
+/** An event as the app's `onEvent` action receives it: the row, its id and when it happened. */
 export const vRecordedEvent = vEventRow.extend({ id: v.string(), at: v.number() })
 
 /**
@@ -30,7 +30,7 @@ export const vRecordedEvent = vEventRow.extend({ id: v.string(), at: v.number() 
  * (`impersonatorId`), the account it is about (`subjectId`), the workspace
  * it happened in (`entityId`) and the thing acted on (`targetId`). The
  * maintenance pass deletes a row `AUDIT_EVENT_RETENTION_MS` (365 days)
- * after it was written.
+ * after its `at`.
  */
 export const auditTables = {
   auditEvents: defineTable({
@@ -42,7 +42,7 @@ export const auditTables = {
     entityId: v.optional(v.string()),
     targetId: v.optional(v.string()),
     data: v.optional(vEventData),
-    /** When it was recorded, epoch ms. */
+    /** When it happened, epoch ms: when it was recorded, unless it was recorded late (`LateRecord`). */
     at: v.number(),
   })
     // Every event, newest first (the administrators' view), and the
