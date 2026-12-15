@@ -5,6 +5,6 @@
  */
 export type { EmailSequenceStep } from '../data/workflows.js'
 export { EMAIL_EVENTS, describeOrigin, forceColorScheme, html, linkBlocks, trustedHtml } from '../email/index.js'
-export type { AdminAnnouncements, AppLabels, EmailBlock, EmailLink, EmailMessage, EmailPreview, EmailRenderContext, EmailStatus, EmailData, EmailTemplateName, EmailTemplates, EmailTheme, EmailTopic, EmailTopicPreference, EmailEvent, EmailWebhookEventHandlers, InboundMessage, AdminInbox, Announcement, RequestOrigin, SandboxMessage, SendEmailOptions, Suppression, SuppressionPage, Translate, TrustedHtml } from '../email/index.js'
+export type { AdminAnnouncements, AppLabels, EmailBlock, EmailLink, EmailMessage, EmailPreview, EmailRenderContext, EmailStatus, EmailData, EmailTemplateName, EmailTemplates, EmailTheme, EmailTopic, EmailTopicPreference, EmailEvent, InboundMessage, AdminInbox, Announcement, RequestOrigin, SandboxMessage, SendEmailOptions, Suppression, SuppressionPage, Translate, TrustedHtml } from '../email/index.js'
 export type { NotificationChannel, NotificationEntry, NotificationKind, NotificationKindChoice, NotificationPage, NotificationType, PushConfig, UnreadCount } from '../email/notifications/index.js'
 export type { EmailOptions, NotificationsOptions } from '../core/options.js'

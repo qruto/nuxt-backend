@@ -32,9 +32,9 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
 | `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
-| `vJobEnd` | How a job ended, as `onJobEnd` receives it: use these as your function's `args` (`internalMutation({ args: vJobEnd, handler })`). |
+| `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |
 
-Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `CreditsBalanceEvent`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `OnJobEnd`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
 ## Doctor findings
 

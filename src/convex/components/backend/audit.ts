@@ -19,7 +19,7 @@ import { writeEvent } from './trail.js'
  * The audit trail: the component's half of the shared event path. `record`
  * writes one row per event (`recordBackendEvent` in nuxt-backend/events, and
  * the auth layer's own write points), logs one line naming only the event's
- * type and id, and hands the event to the app's `onEvent` action when the
+ * type and id, and hands the event to the app's `'event:recorded'` hook when the
  * app has one. `list` reads a page of it for one reader: an account's own
  * activity, a workspace's, or everything. `forgetSubject` is the trail's
  * part of an account's erasure. The maintenance pass deletes rows
@@ -44,12 +44,12 @@ export const AUDIT_PAGE_MAX = 100
  * Record one event: check it against the catalog, write its row, log its
  * type and id, count it into the growth funnel (`activation` names the
  * kind that activates an account; without one, its first `app.*` event
- * does), and schedule the app's `onEvent` action (`forward`, a function
+ * does), and schedule the app's `'event:recorded'` hook (`forward`, a function
  * handle) with it, fire and forget. `deliver` is the handle of the
  * app's `runDelivery`, which email and push notifications go
  * through. An event recorded `late` is dated when it happened; one
  * `overtaken` since notifies nobody and starts or stops no lifecycle flow,
- * while the funnel counts it and `onEvent` hears of it: it did happen.
+ * while the funnel counts it and the hook hears of it: it did happen.
  * Returns the row's id and what the event
  * derives by the channel matrix. Run from a mutation, it commits or rolls
  * back with the caller's writes.

@@ -261,8 +261,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     reservation: Reservation,
     outcome: { balance: number, balanceBefore: number },
   ): Promise<void> => {
-    const hooks = config.credits
-    const threshold = hooks?.lowBalanceThreshold
+    const threshold = config.credits?.lowBalanceThreshold
     const event: CreditsBalanceEvent = {
       entityId: reservation.entityId,
       userId: usage.userId,
@@ -278,10 +277,9 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
     const meter = reservation.meter ? { meter: reservation.meter } : {}
     if (crossedLow) await billing.recordEvent(ctx, reservation.entityId, { type: 'billing.credits_low', data: { balance: outcome.balance, threshold, ...meter } })
     if (crossedZero) await billing.recordEvent(ctx, reservation.entityId, { type: 'billing.credits_exhausted', data: { balance: outcome.balance, ...meter } })
-    if (!hooks) return
     for (const hook of [
-      crossedLow ? hooks.onCreditsLow : undefined,
-      crossedZero ? hooks.onCreditsExhausted : undefined,
+      crossedLow ? config.hooks?.['credits:low'] : undefined,
+      crossedZero ? config.hooks?.['credits:exhausted'] : undefined,
     ]) {
       if (!hook) continue
       try {

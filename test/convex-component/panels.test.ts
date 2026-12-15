@@ -502,7 +502,7 @@ describe('templates/panels/backend', () => {
     const alans = await join(alan, theirs)
     expect(await people(ada, room)).toEqual([ada.userId, grace.userId].sort())
     // Grace is removed from the workspace: her member row goes, and
-    // onMemberRemoved (auth.ts) runs leaveWorkspace.
+    // The `'member:removed'` hook (backend.ts) runs leaveWorkspace.
     await t.mutation(adapter().deleteOne, { input: { model: 'member', where: [{ field: 'organizationId', value: ada.workspaceId! }, { field: 'userId', value: grace.userId }] } })
     await leave(ada.workspaceId!, grace.userId)
     expect(await people(ada, room)).toEqual([ada.userId])

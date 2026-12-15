@@ -234,17 +234,17 @@ export function billingEventsTable() {
 
 /** What the package does with an email provider event before your handler, where it does more than the status or the log. */
 const EMAIL_BUILT_IN = {
-  'email.bounced': 'Updates the email\'s status, which `useEmailStatus` reads, and records `email.bounced` for the account the address belongs to; then your `events` handler',
-  'email.suppressed': 'Updates the email\'s status, and marks each recipient suppressed in the deployment\'s copy of the list, which sign-in reads before it sends a code; then your `events` handler',
-  'suppression.added': 'Marks the address suppressed in the deployment\'s copy of the list, with why (`bounce`, `complaint`, `manual`); then your `events` handler',
-  'suppression.removed': 'Marks the address lifted in the copy, so the next sign-in code goes out; then your `events` handler',
+  'email.bounced': 'Updates the email\'s status, which `useEmailStatus` reads, and records `email.bounced` for the account the address belongs to; then your `email:event` hook',
+  'email.suppressed': 'Updates the email\'s status, and marks each recipient suppressed in the deployment\'s copy of the list, which sign-in reads before it sends a code; then your `email:event` hook',
+  'suppression.added': 'Marks the address suppressed in the deployment\'s copy of the list, with why (`bounce`, `complaint`, `manual`); then your `email:event` hook',
+  'suppression.removed': 'Marks the address lifted in the copy, so the next sign-in code goes out; then your `email:event` hook',
 }
 
 /** One row per email provider event: the `email.*` ones move a sent email's status. */
 export function emailEventsTable() {
   return table(['Event', 'What the package does'], EMAIL_EVENTS.map(event => [
     code(event),
-    EMAIL_BUILT_IN[event] ?? (event.startsWith('email.') ? 'Updates the email\'s status, which `useEmailStatus` reads; then your `events` handler' : 'Logs the delivery; then your `events` handler'),
+    EMAIL_BUILT_IN[event] ?? (event.startsWith('email.') ? 'Updates the email\'s status, which `useEmailStatus` reads; then your `email:event` hook' : 'Logs the delivery; then your `email:event` hook'),
   ]))
 }
 

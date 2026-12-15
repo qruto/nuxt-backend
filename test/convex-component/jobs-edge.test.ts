@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { componentsGeneric, defineSchema, defineTable, type FunctionReference, internalActionGeneric, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
+import { componentsGeneric, defineSchema, defineTable, type FunctionReference, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { generateImage, generateText } from 'ai'
 import { MockImageModelV4 } from 'ai/test'
@@ -8,7 +8,7 @@ import componentKit, { asUser, backendTest } from 'nuxt-backend/test'
 import { sweep } from '../../src/convex/components/backend/jobs'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { backendError, getBackendError } from '#hub/errors'
-import { type OnJobEnd, retryable, vJobEnd } from 'nuxt-backend/ai'
+import { retryable } from 'nuxt-backend/ai'
 import { defineJobQueue, setupAi } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { setupRateLimiter } from '#hub/rate-limit'
@@ -21,7 +21,7 @@ import { withoutJobSweep } from '../helpers/job-sweep'
 // job that stops answering (the stall sweep) or is canceled, a charge the
 // billing provider refuses, a handler that throws outside its steps, a cost
 // report that does not land, and what an administrator may retune; and the
-// app's onJobEnd, heard once for every way a job ends. The happy path, the
+// app's `'job:ended'` hook, which hears once for every way a job ends. The happy path, the
 // line and the refunds are in jobs.test.ts.
 
 const MINUTE = 60_000
@@ -81,7 +81,11 @@ const jobs = defineJobQueue(components as never, {
     standard: { budget: { units: 30, period: DAY } },
   },
   models: { 'test/image': { perMinute: 60, min: 1, max: 120 } },
-  onJobEnd: makeFunctionReference<'mutation'>('strips:ended') as unknown as OnJobEnd,
+  // The app's `'job:ended'` hook: notes each end, or throws when the app's code is broken.
+  onJobEnd: async (ctx, end) => {
+    if (misbehave.hook) throw new Error('The app\'s hook is broken.')
+    await ctx.db.insert('ends', end as never)
+  },
 })
 
 const appSchema = defineSchema({
@@ -226,14 +230,6 @@ const takeTurns = mutationGeneric({
     await limiter.limit(ctx, 'jobModel', { key: model, count, reserve: true, config: { kind: 'token bucket', rate: 1, period: MINUTE, capacity: 1 } })
   },
 })
-/** The app's onJobEnd: notes each end, or throws when the app's code is broken. */
-const ended = internalMutationGeneric({
-  args: vJobEnd,
-  handler: async (ctx, end) => {
-    if (misbehave.hook) throw new Error('The app\'s hook is broken.')
-    await ctx.db.insert('ends', end)
-  },
-})
 /** Read and cancel a job from the app's own functions, whoever owns it. */
 const peek = queryGeneric({ args: { jobId: v.string() }, handler: async (ctx, { jobId }) => jobs.get(ctx, jobId) })
 const stop = mutationGeneric({ args: { jobId: v.string(), refund: v.optional(v.boolean()) }, handler: async (ctx, { jobId, refund }) => jobs.cancel(ctx, jobId, { refund }) })
@@ -249,7 +245,7 @@ const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
   './jobs.js': () => Promise.resolve(jobs),
-  './strips.js': () => Promise.resolve({ render, drawPanel, caption, misfire, doomed, negative, priceless, notAKind, create, start, takeTurns, savePanel, ended, peek, stop, drawCover, covered }),
+  './strips.js': () => Promise.resolve({ render, drawPanel, caption, misfire, doomed, negative, priceless, notAKind, create, start, takeTurns, savePanel, peek, stop, drawCover, covered }),
 })
 type App = ReturnType<typeof testApp>
 
@@ -278,27 +274,15 @@ function withTesting(t: App): App {
   return t
 }
 
-/** A queue whose onJobEnd is an action, in an app of its own. */
-const heardByAction = defineJobQueue(components as never, { ai, onJobEnd: makeFunctionReference<'action'>('quick:heard') as unknown as OnJobEnd })
-const quick = heardByAction.define({ meter: false, args: { note: v.string() }, handler: async () => null })
-const startQuick = mutationGeneric({ args: {}, handler: async ctx => heardByAction.enqueue(ctx, makeFunctionReference<'mutation'>('quick:quick') as never, { note: 'Quick' }, { billTo: 'app' }) })
-const noteEnd = internalMutationGeneric({
-  args: vJobEnd,
-  handler: async (ctx, end) => {
-    await ctx.db.insert('ends', end)
-  },
-})
-const heard = internalActionGeneric({
-  args: vJobEnd,
-  handler: async (ctx, end) => {
-    await ctx.runMutation(makeFunctionReference<'mutation'>('quick:noteEnd'), end)
-  },
-})
-const actionApp = backendTest(appSchema, {
+/** A queue of an app without the hook. */
+const unheard = defineJobQueue(components as never, { ai })
+const quick = unheard.define({ meter: false, args: { note: v.string() }, handler: async () => null })
+const startQuick = mutationGeneric({ args: {}, handler: async ctx => unheard.enqueue(ctx, makeFunctionReference<'mutation'>('quick:quick') as never, { note: 'Quick' }, { billTo: 'app' }) })
+const unheardApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
   './ai.js': () => Promise.resolve(ai.api),
-  './jobs.js': () => Promise.resolve(heardByAction),
-  './quick.js': () => Promise.resolve({ quick, startQuick, noteEnd, heard }),
+  './jobs.js': () => Promise.resolve(unheard),
+  './quick.js': () => Promise.resolve({ quick, startQuick }),
 })
 
 type Page = { page: Array<Record<string, unknown>>, isDone: boolean }
@@ -320,7 +304,7 @@ const ref = {
   stop: makeFunctionReference<'mutation', { jobId: string, refund?: boolean }, string | null>('strips:stop'),
 }
 
-/** Every end onJobEnd heard of for one job. */
+/** Every end the hook heard of for one job. */
 async function endsOf(t: App, jobId: string) {
   const rows = await t.run(ctx => ctx.db.query('ends').collect())
   return rows.filter(end => end.jobId === jobId).map(({ _id, _creationTime, ...end }) => end)
@@ -719,7 +703,7 @@ describe('setQueue', () => {
   })
 })
 
-describe('onJobEnd', () => {
+describe('the job:ended hook', () => {
   /** A job put in line while the line is paused, then started by a pick: running, its charge not yet made. */
   async function running(t: App, user: Awaited<ReturnType<typeof asUser>>) {
     await pause(t, true)
@@ -861,11 +845,19 @@ describe('onJobEnd', () => {
     expect(await endsOf(t, jobId)).toEqual([expect.objectContaining({ error: { code: 'unavailable', service: 'ai', reason: 'stalled' } })])
   })
 
-  test('hears through an action as well as a mutation', async () => {
-    const t = actionApp()
-    const { jobId } = await t.mutation(makeFunctionReference<'mutation', Record<string, never>, { jobId: string }>('quick:startQuick'), {})
-    await drain(t as unknown as App)
-    expect(await endsOf(t as unknown as App, jobId)).toEqual([expect.objectContaining({ kind: 'quick:quick', status: 'done', args: { note: 'Quick' }, retries: 0 })])
+  test('costs an app without one no call: a job ends and nothing is scheduled to tell of it', async () => {
+    const announced = async (t: App) => (await t.run(ctx => ctx.db.system.query('_scheduled_functions').collect())).filter(job => (job.args[0] as { op?: string } | undefined)?.op === 'ended').length
+    const quiet = unheardApp() as unknown as App
+    await quiet.mutation(makeFunctionReference<'mutation', Record<string, never>, { jobId: string }>('quick:startQuick'), {})
+    await drain(quiet)
+    expect(await announced(quiet)).toBe(0)
+    // With the hook, one function a job: what the count above would have seen.
+    const t = testApp()
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    await ada.mutation(ref.create, { idea: 'Done soon', panels: 1 })
+    await drain(t)
+    expect(await announced(t)).toBe(1)
   })
 
   test('a hook that throws never holds back the job\'s end or its refund', async () => {

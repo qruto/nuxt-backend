@@ -31,7 +31,6 @@
     "CronSchedule",
     "FunctionDeclaration",
     "LimitsOptions",
-    "OnBackendEvent",
     "Policy",
     "Register",
     "ReportErrorOptions",

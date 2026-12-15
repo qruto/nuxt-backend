@@ -1,21 +1,19 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { defineSchema, internalActionGeneric, makeFunctionReference } from 'convex/server'
-import { v } from 'convex/values'
+import { defineSchema, makeFunctionReference } from 'convex/server'
 import { Webhook } from 'standardwebhooks'
 import { asUser, backendTest } from 'nuxt-backend/test'
 import { defineBackend } from 'nuxt-backend/server'
-import type { OnBackendEvent } from 'nuxt-backend/server'
 
 // What `defineBackend` hands each domain: an event of the email domain
-// reaches the app's own `events.onEvent` and the person's inbox, as every other domain's does. The
+// reaches the app's own `'event:recorded'` hook and the person's inbox, as every other domain's does. The
 // domains are wired by the call itself, so nothing is passed here by hand.
 
 const SECRET = `whsec_${btoa('e'.repeat(24))}`
 const heard: Array<{ type: string, subjectId?: string }> = []
 
 const backend = defineBackend({
-  events: { onEvent: makeFunctionReference<'action'>('test:heard') as unknown as OnBackendEvent },
+  hooks: { 'event:recorded': (_ctx, event) => heard.push(event) },
 })
 
 const listNotifications = makeFunctionReference<'query', { paginationOpts: { numItems: number, cursor: null } }, { page: Array<{ type: string }> }>('backend:listNotifications')
@@ -24,14 +22,6 @@ const testApp = backendTest(defineSchema({}), {
   './_generated/api.js': () => Promise.resolve({}),
   './backend.js': async () => ({ ...await import('nuxt-backend/api'), backend }),
   './http.js': () => import('nuxt-backend/http'),
-  './test.js': () => Promise.resolve({
-    heard: internalActionGeneric({
-      args: { event: v.any() },
-      handler: async (_ctx, { event }) => {
-        heard.push(event)
-      },
-    }),
-  }),
 })
 
 beforeEach(() => {
@@ -52,7 +42,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('a bounced email reaches the app\'s `events.onEvent` once, and tells its account in the inbox', async () => {
+test('a bounced email reaches the app\'s `event:recorded` hook once, and tells its account in the inbox', async () => {
   const t = testApp()
   const ada = await asUser(t, { email: 'ada@example.com' })
   const body = JSON.stringify({

@@ -117,8 +117,6 @@
     "src/convex/billing/catalog.ts:CatalogTaxBehavior",
     "src/convex/billing/catalog.ts:CatalogTrial",
     "src/convex/billing/catalog.ts:CatalogUsagePrice",
-    "src/convex/email/index.ts:AnyActionCtx",
-    "src/convex/email/index.ts:EventDataFor",
     "src/convex/data/search.ts:IndexName",
     "src/convex/data/search.ts:SearchIndexBound",
     "src/convex/data/search.ts:TableInfo",
@@ -318,7 +316,8 @@
     "src/convex/billing/providers/objects.ts:CheckoutFieldWrite",
     "src/convex/billing/providers/provider.ts:UsageRecord",
     "src/convex/billing/providers/provider.ts:ProductTrial",
-    "src/convex/billing/providers/provider.ts:ProductPriceWrite"
+    "src/convex/billing/providers/provider.ts:ProductPriceWrite",
+    "src/convex/email/index.ts:EmailEventFields"
   ],
 
   // Upstream symbols that doc comments link to — theirs, inherited through an

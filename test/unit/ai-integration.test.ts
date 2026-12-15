@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { v } from 'convex/values'
-import { priceTokens, type CreditsBalanceEvent } from 'nuxt-backend/ai'
+import { priceTokens } from 'nuxt-backend/ai'
+import type { CreditsBalanceEvent } from '../../src/convex/ai/config'
 import { setupAi, type AiComponents } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { BILLING_SETTLE } from '../../src/convex/billing/context'
@@ -663,16 +664,15 @@ describe('setupAi() budget — a fixed window over credits, per billing entity',
 
 describe('setupAi() low-balance hooks', () => {
   const events: CreditsBalanceEvent[] = []
-  const credits = {
-    lowBalanceThreshold: 100,
-    onCreditsLow: (_ctx: unknown, event: CreditsBalanceEvent) => {
+  const hooks = {
+    'credits:low': (_ctx: unknown, event: CreditsBalanceEvent) => {
       events.push(event)
     },
   }
 
   async function spend(outcome: Partial<FinalizeOutcome>) {
     events.length = 0
-    const ai = setupAi(components, { billing: makeBilling(), credits: credits as never })
+    const ai = setupAi(components, { billing: makeBilling(), credits: { lowBalanceThreshold: 100 }, hooks })
     const action = ai.meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ok' })
     await invoke(action, identityCtx(outcome), {})
     return events
@@ -690,19 +690,12 @@ describe('setupAi() low-balance hooks', () => {
     expect(await spend({ balanceBefore: 200, balance: 150 })).toEqual([])
   })
 
-  it('fires onCreditsExhausted when the balance crosses zero', async () => {
+  it('fires credits:exhausted when the balance crosses zero', async () => {
     const seen: string[] = []
     const ai = setupAi(components, {
       billing: makeBilling(),
-      credits: {
-        lowBalanceThreshold: 100,
-        onCreditsLow: () => {
-          seen.push('low')
-        },
-        onCreditsExhausted: () => {
-          seen.push('exhausted')
-        },
-      },
+      credits: { lowBalanceThreshold: 100 },
+      hooks: { 'credits:low': () => seen.push('low'), 'credits:exhausted': () => seen.push('exhausted') },
     })
     const action = ai.meteredAction({ meter: 'credits', args: {}, returns: v.string(), handler: async () => 'ok' })
 
@@ -740,9 +733,9 @@ describe('setupAi() low-balance hooks', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const ai = setupAi(components, {
       billing: makeBilling(),
-      credits: {
-        lowBalanceThreshold: 100,
-        onCreditsLow: () => {
+      credits: { lowBalanceThreshold: 100 },
+      hooks: {
+        'credits:low': () => {
           throw new Error('notification service down')
         },
       },

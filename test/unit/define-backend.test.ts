@@ -229,6 +229,7 @@ describe('defineBackend()', () => {
       RUN_GIFT_SWEEP_FUNCTION: 'backend:runGiftSweep',
       RUN_REFERRAL_SWEEP_FUNCTION: 'backend:runReferralSweep',
       ERASE_ACCOUNT_FUNCTION: 'backend:runErasure',
+      RUN_HOOKS_FUNCTION: 'backend:runHooks',
     })
     // Naming them again changes nothing.
     loaded.nameFunctionsUnderBackend()
@@ -396,6 +397,16 @@ describe('the hooks', () => {
     await expect(options.onUserCreated!({}, {})).rejects.toThrow('no welcome')
   })
 
+  it('a hook that could never run fails the push: its domain is off, or no balance counts as low', async () => {
+    const { defineBackend, resetBackend } = await fresh()
+    for (const [hook, key] of [['billing:event', 'billing'], ['job:ended', 'ai'], ['credits:low', 'ai'], ['credits:exhausted', 'ai']] as const) {
+      expect(() => defineBackend({ hooks: { [hook]: () => {} } }), hook).toThrow(`the \`'${hook}'\` hook needs the \`${key}\` key`)
+    }
+    expect(() => defineBackend({ billing: {} as never, ai: {} as never, hooks: { 'credits:low': () => {} } })).toThrow('needs `ai.credits.lowBalanceThreshold`')
+    resetBackend()
+    expect(() => defineBackend({ billing: {} as never, ai: { credits: { lowBalanceThreshold: 10 } } as never, hooks: { 'credits:low': () => {}, 'job:ended': () => {}, 'billing:event': () => {} } })).not.toThrow()
+  })
+
   it('no hook leaves auth its own default, and auth is handed access and account', async () => {
     const options = await authOptionsFor(undefined)
     expect(options).not.toHaveProperty('onUserCreated')
@@ -406,7 +417,7 @@ describe('the hooks', () => {
 })
 
 describe('the app\'s one trail', () => {
-  it('every domain records on the trail that carries `events.onEvent`: none builds its own', async () => {
+  it('every domain records on the trail that carries the `event:recorded` hook: none builds its own', async () => {
     vi.resetModules()
     const built = vi.fn()
     vi.doMock('#hub/audit', async (original) => {
@@ -414,9 +425,8 @@ describe('the app\'s one trail', () => {
       return { ...real, setupAudit: (components: never, options: never) => (built(options), real.setupAudit(components, options)) }
     })
     const [{ defineBackend }, { defineJobQueue }] = await Promise.all([import('nuxt-backend/server'), import('../../src/convex/ai/jobs/api')])
-    const onEvent = 'internal.growth.onEvent' as never
     const backend = defineBackend({
-      events: { onEvent },
+      hooks: { 'event:recorded': () => {} },
       admin: { reports: { describe: async () => null, hide: async () => {} } },
       billing: {} as never,
       ai: {} as never,
@@ -424,7 +434,7 @@ describe('the app\'s one trail', () => {
     })
     defineJobQueue(componentsGeneric() as never, { ai: backend.ai })
     vi.doUnmock('#hub/audit')
-    expect(built).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ onEvent }))
+    expect(built).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ onEvent: expect.any(Function) }))
   })
 
   it('a friend a member\'s ticket admits counts for the member once the app has a referral program', async () => {

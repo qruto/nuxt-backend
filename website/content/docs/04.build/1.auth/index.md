@@ -112,7 +112,7 @@ The **active workspace** is the one a person works in right now. Every account h
 - [Build a custom sign-in page](/docs/build/auth/sign-in/custom-page): your own `/login`, with `?redirect=` and autofill kept.
 - [Stop bots](/docs/build/auth/sign-in/bots): BotID on Vercel, a challenge elsewhere, `verifyHuman` for your own calls.
 - [Launch in phases](/docs/build/growth/launch): early access, invite only and public, and the tickets that admit a new address.
-- [Hook into sign-in and sign-up](/docs/build/auth/sign-in/hooks): `canSignIn`, `onUserCreated`, `onUserDeleted` and Better Auth hooks of your own.
+- [Hook into sign-in and sign-up](/docs/build/auth/sign-in/hooks): `canSignIn`, the `user:created` and `user:deleted` hooks, and Better Auth hooks of your own.
 
 **Access**
 

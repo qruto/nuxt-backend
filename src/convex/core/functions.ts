@@ -206,7 +206,7 @@ export interface CreateFunctionsOptions {
   limitNames?: readonly string[]
   /** Who passes the `admin` tier: the app-wide roles and the accounts named by id. Default the `admin` role, nobody by id. */
   administrators?: Administrators
-  /** The handle of the app's `onEvent`, which hears of a role `setUserRole` changes. */
+  /** The handle of the app's `'event:recorded'` hook, which hears of a role `setUserRole` changes. */
   forward?: () => Promise<string | undefined>
 }
 

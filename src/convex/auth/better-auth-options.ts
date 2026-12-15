@@ -27,7 +27,7 @@ import { type Administrators, isAdministrator } from '../core/policy.js'
 import { CLIENT_IP_HEADER, protectionEnv } from '../core/proof.js'
 import { resolveBackendPaths } from '../core/paths.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter, readEnv } from './runtime.js'
-import { ensureActiveWorkspace, organizationOptions } from './workspaces.js'
+import { announcePersonalWorkspace, ensureActiveWorkspace, organizationOptions } from './workspaces.js'
 import { assertAgeOnCreate, recordSignUpConsents } from './age-gate.js'
 import { claimGuestJobs } from './guest-claim.js'
 import { creationTicket, recordTicketUsed } from './launch-gate.js'
@@ -335,12 +335,8 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     // Every new session gets an active workspace: the one the session it
     // re-authenticates had, else the user's first membership, or their
     // personal workspace.
-    let created: string | undefined
-    const activeOrganizationId = restored ?? await ensureActiveWorkspace(session.userId, hookCtx, user?.name, (id) => {
-      created = id
-    })
-    // A personal workspace made for this sign-in is a billing entity: billing's free plan hears of it.
-    if (created) await announceEntity(runtime, { kind: 'workspace', id: created })
+    // Made for this sign-in, it is told to the app's hooks and to billing's free plan, as the create route's are.
+    const activeOrganizationId = restored ?? await ensureActiveWorkspace(session.userId, hookCtx, user?.name, (workspace, created) => announcePersonalWorkspace(runtime, workspace, created, session.userId))
     return openedSession(session, activeOrganizationId, hookCtx)
   }
   // Once an account is deleted — by its owner or an administrator —

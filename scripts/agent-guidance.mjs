@@ -12,7 +12,7 @@
  *   and what each exports, the auto-imports, the pages, the CLI, the error
  *   codes, the doctor findings, the env and the packaged functions.
  * - `references/renames.json`: the rename map (src/guidance/renames/),
- *   with a link into the Upgrade page per entry.
+ *   with a link into the Upgrade page per section.
  * - `references/api.md`: the manifest with each name's doc comment.
  * - In `SKILL.md`, the blocks between `<!-- generated:<name> -->` and
  *   `<!-- /generated:<name> -->`: the router to the task skills, its own

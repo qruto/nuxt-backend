@@ -77,7 +77,7 @@ Nitro auto-imports, in server code: `backendAuth`.
 | `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/auth.config`
 
@@ -103,7 +103,7 @@ Types: `AdminAccess`, `AccessPhase`, `AccessPhaseState`, `AccessTicket`, `Invite
 |---|---|
 | `BACKEND_EVENTS` | The package's event kinds, by type. |
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
-| `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it happened (epoch ms). |
+| `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
 
 Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `AuditOptions`.
 
@@ -166,6 +166,6 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
 - auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
-- audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`
+- audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
 - admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`

@@ -154,7 +154,7 @@ export interface AiSpendLimit {
   usdPerDay: number
 }
 
-/** What crossed a balance threshold, handed to the low-balance hooks. */
+/** What crossed a balance threshold, handed to the `'credits:low'` and `'credits:exhausted'` hooks. */
 export interface CreditsBalanceEvent {
   /** The billing entity (workspace/user) charged. */
   entityId: string
@@ -170,49 +170,18 @@ export interface CreditsBalanceEvent {
   previousBalance: number
   /** Credits this spend actually consumed. */
   spent: number
-  /** The configured threshold, for `onCreditsLow`. */
+  /** The configured `lowBalanceThreshold`. */
   threshold?: number
 }
 
-/**
- * Credit-side reactions to a settled spend.
- *
- * The threshold lives here — on the AI domain — rather than in
- * `appConfig.backend.*`: that is the client-side content layer (labels, plan
- * copy), and these hooks fire inside a Convex action where no Nuxt app config
- * exists. Keep them thin: send nothing from here (the lifecycle emails own
- * that), just record or hand off.
- */
+/** When a balance counts as low. */
 export interface AiCreditsConfig {
   /**
-   * Fire {@link onCreditsLow} when a settle takes the balance from above this
-   * to at or below it. Omit to never fire it.
+   * A balance at or under this many credits is low: the spend that takes it
+   * there from above records `billing.credits_low` and runs the
+   * `'credits:low'` hook. Left out, neither happens.
    */
   lowBalanceThreshold?: number
-  /**
-   * The balance just crossed {@link lowBalanceThreshold} downwards. Fires on
-   * the crossing only — a second spend that stays below it is silent, so this
-   * is safe to wire straight to a notification.
-   *
-   * @guarantee
-   * - Runs: in the action that settled the spend
-   * - Delivery: once per crossing of the threshold downwards; a spend that stays below it is silent
-   * - Order: after the spend settles
-   * - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled
-   * - Idempotency: none needed: safe to wire straight to a notification
-   */
-  onCreditsLow?: (ctx: GenericActionCtx<GenericDataModel>, event: CreditsBalanceEvent) => void | Promise<void>
-  /**
-   * The balance just went from positive to zero-or-below. Same crossing rule.
-   *
-   * @guarantee
-   * - Runs: in the action that settled the spend
-   * - Delivery: once per crossing from a positive balance to zero or below
-   * - Order: after the spend settles
-   * - When it throws: logged as `ai.balance_hook_failed` and swallowed; the spend stays settled
-   * - Idempotency: none needed: safe to wire straight to a notification
-   */
-  onCreditsExhausted?: (ctx: GenericActionCtx<GenericDataModel>, event: CreditsBalanceEvent) => void | Promise<void>
 }
 
 /**
@@ -322,7 +291,7 @@ export interface SetupAiConfig {
    * Omit to leave them unthrottled.
    */
   rateLimiter?: AiRateLimiter
-  /** The app's events: the job queue's are recorded through it, and the one a reached `spendLimit` records reaches its `onEvent`. */
+  /** The app's events: the job queue's are recorded through it, and the one a reached `spendLimit` records reaches the `'event:recorded'` hook. */
   audit?: EventTrail
   /** CORS origin for the stream endpoint. Defaults to the `SITE_URL` env var. */
   cors?: { origin?: string }
@@ -335,8 +304,10 @@ export interface SetupAiConfig {
    * `rateLimiter` (it is enforced through it).
    */
   budget?: AiBudget
-  /** Low-balance reactions fired after a spend settles. */
+  /** When a balance counts as low. */
   credits?: AiCreditsConfig
+  /** The app's credit hooks. @internal */
+  hooks?: Partial<Record<'credits:low' | 'credits:exhausted', (ctx: GenericActionCtx<GenericDataModel>, event: CreditsBalanceEvent) => unknown>>
   /**
    * How long a started stream may hold its reservation before it is released
    * automatically (ms). Default 5 minutes; `false` disables the timer.

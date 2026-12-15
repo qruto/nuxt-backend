@@ -14,6 +14,7 @@ import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly
 import { markAdministrator } from './administrator.js'
 import { type AuthHookCtx, requestSession, type RequestSession } from './request-session.js'
 import { authRefusal, withRefusals } from './refusals.js'
+import { announceLeaving } from './workspaces.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 import { logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, refusalResponse } from '../core/errors.js'
@@ -912,6 +913,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await releaseRecoverySession(ctx as never)
         await revokeSuperseded(ctx as never)
         await recordRouteEvent(runtime, ctx)
+        await announceLeaving(runtime, ctx)
       }
       if (consumerAfter) return consumerAfter(ctx)
     })),

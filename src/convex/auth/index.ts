@@ -24,9 +24,6 @@ export { storesLastSignInCookie } from './plugins.js'
 // one responsibility per module.
 export type {
   WorkspaceOptions,
-  WorkspaceHook,
-  WorkspaceCreatedEvent,
-  WorkspaceMemberEvent,
   SetupAuthOptions,
   AuthSetupComponents,
   Session,
@@ -198,11 +195,14 @@ function authApi<DM extends GenericDataModel>(
 }
 
 /** The `workspaces` options the auth domain reads; the organization plugin's own options pass through none. */
-const WORKSPACE_KEYS = new Set(['invitationExpiresIn', 'canInvite', 'onCreate', 'onMemberAdded', 'onMemberRemoved'])
+const WORKSPACE_KEYS = new Set(['invitationExpiresIn', 'canInvite'])
 
 /** What replaces an organization plugin option that `workspaces` no longer passes through. */
 const WORKSPACE_REPLACEMENTS: Readonly<Record<string, string>> = {
-  organizationHooks: 'its invitation guard is `canInvite`, and its after-hooks are `onCreate`, `onMemberAdded` and `onMemberRemoved`',
+  organizationHooks: 'its invitation guard is `canInvite`, and its after-hooks are `hooks` of defineBackend',
+  onCreate: 'it is `hooks[\'workspace:created\']` of defineBackend',
+  onMemberAdded: 'it is `hooks[\'member:added\']` of defineBackend',
+  onMemberRemoved: 'it is `hooks[\'member:removed\']` of defineBackend',
   sendInvitationEmail: 'the `invite` template sends it, yours under `email.templates`',
   invitationPath: 'set `backend.pages.acceptInvitation` in nuxt.config',
 }
@@ -220,7 +220,7 @@ function assertWorkspaceOptions(workspaces: unknown): void {
   const hints = unknown.map(key => WORKSPACE_REPLACEMENTS[key] ? `\`${key}\` (${WORKSPACE_REPLACEMENTS[key]})` : `\`${key}\``)
   throw new TypeError(
     `[nuxt-backend] defineBackend({ auth }): \`workspaces\` does not take ${hints.join(', ')}. It reads ${[...WORKSPACE_KEYS].join(', ')}; `
-    + 'refuse an invitation with `canInvite`, and react to workspace changes with `onCreate`, `onMemberAdded` and `onMemberRemoved`.',
+    + 'refuse an invitation with `canInvite`, and react to workspace changes with the `\'workspace:created\'`, `\'member:added\'` and `\'member:removed\'` hooks.',
   )
 }
 
@@ -239,8 +239,8 @@ function assertSetupOptions(options: unknown): void {
 
 /** The cross-component options. */
 function integrationsOf<DM extends GenericDataModel>(options: SetupAuthOptions<DM>): AuthIntegrations<DM> {
-  const { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, audit, account } = options
-  return { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, audit, account }
+  const { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onMemberAdded, onMemberRemoved, audit, account } = options
+  return { email, rateLimiter, onUserCreated, canSignIn, onUserDeleted, onWorkspaceCreated, onMemberAdded, onMemberRemoved, audit, account }
 }
 
 /**
@@ -269,7 +269,7 @@ export function setupAuth<
   options: SetupAuthOptions<DM>,
 ) {
   assertSetupOptions(options)
-  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onUserDeleted: _onUserDeleted, audit: _audit, account: _account, access, ...buildOptions } = options
+  const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onUserDeleted: _onUserDeleted, onWorkspaceCreated: _onWorkspaceCreated, onMemberAdded: _onMemberAdded, onMemberRemoved: _onMemberRemoved, audit: _audit, account: _account, access, ...buildOptions } = options
   const authComponent = createAuthComponent<DM>(components.backend)
   const runtime = { ...resolveIntegrations(components, integrationsOf(options)), ...(access ? { access: access.gate } : {}), paths: resolveBackendPaths(options.paths) }
 

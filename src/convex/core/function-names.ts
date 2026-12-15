@@ -43,6 +43,9 @@ export let ACCESS_INVITATION_FUNCTION = 'access:emailInvitations'
 /** The function the component schedules a notification's email and push through. */
 export let NOTIFICATION_DELIVERY_FUNCTION = 'notifications:runDelivery'
 
+/** The function the audit trail schedules the app's `'event:recorded'` hook through. */
+export let RUN_HOOKS_FUNCTION = 'events:runHooks'
+
 /* eslint-enable import/no-mutable-exports */
 
 /** Where the app exports a function the package calls by name, for a message about one that is missing: the star of `backend/backend.ts`. */
@@ -69,4 +72,5 @@ export function nameFunctionsUnderBackend(): void {
   ERASE_ACCOUNT_FUNCTION = underBackend(ERASE_ACCOUNT_FUNCTION)
   ACCESS_INVITATION_FUNCTION = underBackend(ACCESS_INVITATION_FUNCTION)
   NOTIFICATION_DELIVERY_FUNCTION = underBackend(NOTIFICATION_DELIVERY_FUNCTION)
+  RUN_HOOKS_FUNCTION = underBackend(RUN_HOOKS_FUNCTION)
 }

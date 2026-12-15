@@ -132,7 +132,7 @@ describe('setupEmail transactional helpers', () => {
     ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.delivered' })
     const onDelivered = vi.fn()
 
-    const res = await setupEmail(component, { events: { 'email.delivered': onDelivered } }).webhookHandler(ctx, new Request('https://app.test/resend-webhook', {
+    const res = await setupEmail(component, { onEvent: onDelivered }).webhookHandler(ctx, new Request('https://app.test/resend-webhook', {
       method: 'POST',
       body: '{"type":"email.delivered"}',
       headers: { 'svix-id': 'msg_1' },
@@ -328,9 +328,9 @@ describe('email event hooks', () => {
     })
   }
 
-  it('runs the matching typed handler after the component verifies the event', async () => {
+  it('runs the app\'s hook after the component verifies the event, under its signed id', async () => {
     const onBounced = vi.fn()
-    const email = setupEmail(component, { events: { 'email.bounced': onBounced } })
+    const email = setupEmail(component, { onEvent: onBounced })
     const ctx = makeCtx()
     ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.bounced', deliveryId: 'msg_1', lease: 1 })
 
@@ -340,14 +340,15 @@ describe('email event hooks', () => {
     }))
 
     expect(onBounced).toHaveBeenCalledWith(ctx, expect.objectContaining({
+      id: 'msg_1',
       type: 'email.bounced',
       data: expect.objectContaining({ email_id: 'em_1', to: ['bounced@resend.dev'] }),
     }))
   })
 
-  it('dispatches contact events to their typed handlers too', async () => {
+  it('tells the hook of contact events too', async () => {
     const onContact = vi.fn()
-    const email = setupEmail(component, { events: { 'contact.created': onContact } })
+    const email = setupEmail(component, { onEvent: onContact })
     const ctx = makeCtx()
     ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'contact.created', deliveryId: 'msg_1', lease: 1 })
 
@@ -359,21 +360,21 @@ describe('email event hooks', () => {
     expect(onContact).toHaveBeenCalledWith(ctx, expect.objectContaining({ type: 'contact.created' }))
   })
 
-  it('acknowledges verified-but-unknown types with 202 and the onUnknownEvent hook', async () => {
-    const onUnknownEvent = vi.fn()
-    const email = setupEmail(component, { onUnknownEvent })
+  it('acknowledges a verified type it does not know with 202, and tells the hook', async () => {
+    const onEvent = vi.fn()
+    const email = setupEmail(component, { onEvent })
     const ctx = makeCtx()
     ctx.runAction.mockResolvedValue({ status: 202, body: '', type: 'email.some_future_thing', deliveryId: 'msg_1', lease: 1 })
 
     const res = await email.webhookHandler(ctx as never, webhookRequest({ type: 'email.some_future_thing' }))
 
     expect(res.status).toBe(202)
-    expect(onUnknownEvent).toHaveBeenCalledWith(ctx, expect.objectContaining({ type: 'email.some_future_thing' }))
+    expect(onEvent).toHaveBeenCalledWith(ctx, expect.objectContaining({ id: 'msg_1', type: 'email.some_future_thing' }))
   })
 
   it('does not run handlers when the component rejects the event (bad signature)', async () => {
     const onDelivered = vi.fn()
-    const email = setupEmail(component, { events: { 'email.delivered': onDelivered } })
+    const email = setupEmail(component, { onEvent: onDelivered })
     const ctx = makeCtx()
     ctx.runAction.mockResolvedValue({ status: 403, body: 'invalid signature' })
 
@@ -382,22 +383,21 @@ describe('email event hooks', () => {
     expect(onDelivered).toHaveBeenCalledTimes(0)
   })
 
-  it('ignores event types without a configured hook and malformed bodies', async () => {
-    const onComplained = vi.fn()
-    const email = setupEmail(component, { events: { 'email.complained': onComplained } })
+  it('tells the hook nothing of a malformed body', async () => {
+    const onEvent = vi.fn()
+    const email = setupEmail(component, { onEvent })
     const verified = (type?: string) => {
       const ctx = makeCtx()
       ctx.runAction.mockResolvedValue({ status: 202, body: '', ...(type === undefined ? {} : { type }), deliveryId: 'msg_1', lease: 1 })
       return ctx
     }
 
-    // The hook runs for its own type, so the checks below are not vacuous.
+    // The hook runs for a delivery that reads, so the check below is not vacuous.
     expect((await email.webhookHandler(verified('email.complained') as never, webhookRequest({ type: 'email.complained', data: {} }))).status).toBe(200)
-    expect(onComplained).toHaveBeenCalledOnce()
+    expect(onEvent).toHaveBeenCalledOnce()
 
-    expect((await email.webhookHandler(verified('email.opened') as never, webhookRequest({ type: 'email.opened', data: {} }))).status).toBe(200)
     const malformed = new Request('https://x.convex.site/resend-webhook', { method: 'POST', body: 'not json' })
     expect((await email.webhookHandler(verified() as never, malformed)).status).toBe(202)
-    expect(onComplained).toHaveBeenCalledOnce()
+    expect(onEvent).toHaveBeenCalledOnce()
   })
 })

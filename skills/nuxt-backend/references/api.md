@@ -227,7 +227,7 @@ Types: `AccessDeniedData`, `PageAccessRules`, `AdminTabMeta`, `ModuleOptions`.
 | `withCheckIn()` | An action handler that checks its job in each time it runs: `ok` with how long the run took, or `error` (with the error reported, then rethrown) when it throws. |
 | `withReporting()` | An action handler that reports what it throws (`reportError`), then rethrows it: the caller still sees the failure. |
 
-Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Policy`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`, `OnBackendEvent`.
+Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`, `Policy`, `BackendError`, `BackendErrorCode`, `BackendErrorData`, `FunctionDeclaration`, `User`, `Workspace`, `RetentionOptions`, `CheckInOptions`, `CronSchedule`, `ReportErrorOptions`.
 
 ### `nuxt-backend/api`
 
@@ -359,6 +359,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `runDelivery` | `backend:runDelivery`: an internal action of notifications. |
 | `runErasure` | `backend:runErasure`: an internal action of account. |
 | `runGiftSweep` | `backend:runGiftSweep`: an internal action of billing, with the `billing` key. |
+| `runHooks` | `backend:runHooks`: an internal action of events. |
 | `runReferralSweep` | `backend:runReferralSweep`: an internal action of referrals, with the `referrals` key. |
 | `sendAnnouncement` | `backend:sendAnnouncement`: a public action of email. |
 | `sendEmailPreview` | `backend:sendEmailPreview`: an internal mutation of email. |
@@ -399,7 +400,7 @@ Types: `Register`, `BackendHooks`, `LimitsOptions`, `BackendOptions`, `Backend`,
 | `RECENT_SIGN_IN_TTL` | How recent a sign-in a sensitive action takes, in milliseconds: ten minutes. |
 | `SENSITIVE_ACTIONS` | The table, by Better Auth route (its path under the auth base path) or by packaged function (`backend:<name>`, as `backend.ts` deploys it). |
 
-Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceCreatedEvent`, `WorkspaceHook`, `WorkspaceMemberEvent`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
+Types: `AccountDataSource`, `AccountDeletion`, `AccountErasureTarget`, `AccountExport`, `AccountExportStatus`, `Consents`, `ConsentTerms`, `Consent`, `Onboarding`, `CookieChoice`, `AdminUser`, `AdminUserDetail`, `AdminUserPage`, `AdminWorkspace`, `AdminWorkspaceDetail`, `AdminWorkspacePage`, `WebhookDelivery`, `WebhookReplay`, `Session`, `SignInAlert`, `WorkspaceOptions`, `SensitiveAction`, `AccountOptions`, `AdminOptions`, `AuthOptions`.
 
 ### `nuxt-backend/billing`
 
@@ -425,7 +426,7 @@ Types: `Proration`, `CancellationReason`, `RefundReason`, `ChangePlanOptions`, `
 | `linkBlocks()` | The blocks of an email's one link: a button, then the link written out for a mail app that shows no button (the `email.link.fallback` label). |
 | `trustedHtml()` | Mark markup as safe for `html` to insert unescaped: a fragment you built with `html` itself, or markup of your own that holds nothing a user typed. |
 
-Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `EmailWebhookEventHandlers`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
+Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `EmailLink`, `EmailMessage`, `EmailPreview`, `EmailRenderContext`, `EmailStatus`, `EmailData`, `EmailTemplateName`, `EmailTemplates`, `EmailTheme`, `EmailTopic`, `EmailTopicPreference`, `EmailEvent`, `InboundMessage`, `AdminInbox`, `Announcement`, `RequestOrigin`, `SandboxMessage`, `SendEmailOptions`, `Suppression`, `SuppressionPage`, `Translate`, `TrustedHtml`, `NotificationChannel`, `NotificationEntry`, `NotificationKind`, `NotificationKindChoice`, `NotificationPage`, `NotificationType`, `PushConfig`, `UnreadCount`, `EmailOptions`, `NotificationsOptions`.
 
 ### `nuxt-backend/ai`
 
@@ -435,9 +436,9 @@ Types: `EmailSequenceStep`, `AdminAnnouncements`, `AppLabels`, `EmailBlock`, `Em
 | `MODERATION_CATEGORIES` | Every category, in the order a statement of reasons lists them. |
 | `priceTokens()` | Price a model call in credits from its token usage and a price table the app owns. |
 | `retryable()` | An error a job step throws for a failure another attempt may not meet, such as a model that answered with no image: the queue waits and runs the step again, up to 4 attempts, as for a provider's passing error, instead of failing the job at once. |
-| `vJobEnd` | How a job ended, as `onJobEnd` receives it: use these as your function's `args` (`internalMutation({ args: vJobEnd, handler })`). |
+| `vJobEnd` | How a job ended, as the `'job:ended'` hook receives it. |
 
-Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `CreditsBalanceEvent`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `OnJobEnd`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
+Types: `AdminJob`, `AdminCosts`, `AiEmbeddingModel`, `AiImageModel`, `AiModel`, `CancelOptions`, `Chat`, `ChatOptions`, `ChatMessage`, `ChatThread`, `JobQueueOptions`, `EnqueueOptions`, `JobChargeOptions`, `JobContext`, `JobDefinition`, `JobEnd`, `JobQueue`, `JobStepContext`, `JobStepDefinition`, `Job`, `Knowledge`, `KnowledgeOptions`, `KnowledgeDocument`, `KnowledgePassage`, `MeteredActionOptions`, `MeteredContext`, `MeteredCost`, `MeteredStreamOptions`, `ModelStatus`, `ModerationCategory`, `ModerationOptions`, `ModerationFlag`, `ModerationInput`, `ModerationProvider`, `ModerationStatement`, `Moderation`, `StepResult`, `StoreImageOptions`, `TokenPriceTable`, `TokenUsage`, `Appeal`, `ReportReason`, `AdminReports`, `ReportsOptions`, `AiOptions`.
 
 ### `nuxt-backend/data`
 
@@ -480,7 +481,7 @@ Types: `AdminFlag`, `BackendFlag`, `FlagDefinition`, `FlagOverride`, `FlagSubjec
 |---|---|
 | `BACKEND_EVENTS` | The package's event kinds, by type. |
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
-| `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it happened (epoch ms). |
+| `vBackendEvent` | The event the `'event:recorded'` hook receives: the row as recorded, with its id and when it happened (epoch ms). |
 
 Types: `AdminFunnel`, `FunnelStep`, `Activation`, `ActivationTask`, `AppEventType`, `AuditEntry`, `AuditPage`, `BackendEventData`, `BackendEventInput`, `BackendEventType`, `Campaign`, `BackendEvent`, `Source`, `AuditOptions`.
 
@@ -1000,7 +1001,7 @@ Names agents guess instead: `api.backend.getAuthUser`, not `api.auth.getCurrentU
 - auth: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
 - billing: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
 - email: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `listAnnouncements`, `dismissAnnouncement`, `getAdminAnnouncements`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `listAdminSuppressions`, `liftSuppression`
-- audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`
+- audit: `listActivity`, `listWorkspaceActivity`, `listAdminActivity`, `getActivation`, `dismissActivation`, `runHooks`
 - notifications: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `runDelivery`
 - account: `exportAccountData`, `getAccountExport`, `runErasure`, `getConsents`, `getConsentTerms`, `grantConsent`, `withdrawConsent`, `chooseStorage`, `getAccountDeletion`, `cancelAccountDeletion`, `getOnboarding`, `completeOnboarding`
 - admin: `listAdminUsers`, `getAdminUser`, `listAdminWorkspaces`, `getAdminWorkspace`

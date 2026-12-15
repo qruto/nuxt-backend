@@ -59,8 +59,8 @@ releases them. The endpoint is `/ai/stream`, mounted by `registerBackendRoutes({
 
 `setupAi`'s `budget` caps credits per window and entity (`{ units: 500, period: DAY }`). A call
 counts its estimate, and the window gets back what the call did not spend once it closes.
-`credits.onCreditsLow` and `onCreditsExhausted` fire when the balance crosses down. Keep the hooks
-thin: record or hand off.
+The `credits:low` (with `ai.credits.lowBalanceThreshold`) and `credits:exhausted` hooks run when
+the balance crosses down. Keep them thin: record or hand off.
 
 ## Tasks
 

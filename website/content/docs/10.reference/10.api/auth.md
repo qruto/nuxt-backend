@@ -163,33 +163,6 @@ What a replay answered: the provider took it, and when the delivery was stamped.
 
 ***
 
-### WorkspaceCreatedEvent
-
-What [WorkspaceOptions.onCreate](#oncreate) receives: the new workspace and the account that made it, its first owner.
-
-#### Properties
-
-| Property | Type |
-| ------ | ------ |
-| <a id="workspace"></a> `workspace` | `Omit`\<[`Workspace`](/docs/reference/api/server#workspace), `"role"`\> |
-| <a id="userid-1"></a> `userId` | `string` |
-
-***
-
-### WorkspaceMemberEvent
-
-What [WorkspaceOptions.onMemberAdded](#onmemberadded) and [WorkspaceOptions.onMemberRemoved](#onmemberremoved) receive.
-
-#### Properties
-
-| Property | Type | Description |
-| ------ | ------ | ------ |
-| <a id="workspace-1"></a> `workspace` | `Omit`\<[`Workspace`](/docs/reference/api/server#workspace), `"role"`\> | - |
-| <a id="userid-2"></a> `userId` | `string` | - |
-| <a id="role"></a> `role` | `string` | The member's role: `owner`, `admin` or `member`. |
-
-***
-
 ### WorkspaceOptions
 
 Workspace options. Every account gets a personal workspace on its first
@@ -200,17 +173,14 @@ roles are the built-in `owner`, `admin` and `member`.
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| <a id="type-parameter-dm-1"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
+| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="invitationexpiresin"></a> `invitationExpiresIn?` | `number` | How long an invitation can be accepted, in seconds. Default 48 hours. |
-| <a id="caninvite"></a> `canInvite?` | (`ctx`, `input`) => `Promise`\<`CanSignInVerdict`\> | Refuse an invitation before it is stored or emailed: `true` to allow, or `{ allowed: false, message? }`, refused as `forbidden` with reason `invitation_refused`, carrying your message. |
-| <a id="oncreate"></a> `onCreate?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceCreatedEvent`](#workspacecreatedevent), `DM`\> | After a workspace is created, a personal one included. Runs again when it throws, like every after-hook: make it safe to repeat. |
-| <a id="onmemberadded"></a> `onMemberAdded?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After an account joins a workspace: its creator, an accepted invitation, an owner or admin adding it. |
-| <a id="onmemberremoved"></a> `onMemberRemoved?` | [`WorkspaceHook`](#workspacehook)\<[`WorkspaceMemberEvent`](#workspacememberevent), `DM`\> | After a member is removed from a workspace. |
+| <a id="caninvite"></a> `canInvite?` | (`ctx`, `input`) => `Promise`\<`CanSignInVerdict`\> | Refuse an invitation before it is stored or emailed: `true` to allow, or `{ allowed: false, message? }`, refused as `forbidden` with reason `invitation_refused`, carrying your message. **Guarantee** - Runs: in the request that invites (a mutation or action ctx), before the invitation is stored - Delivery: once per invitation asked for - Order: before any write, so a refusal leaves nothing behind - When it throws: the request fails and nothing is stored or emailed; return `{ allowed: false }` to refuse with `forbidden`, reason `invitation_refused` - Idempotency: a read only |
 
 ***
 
@@ -262,6 +232,9 @@ Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces.
   \| `"access"`
   \| `"onUserCreated"`
   \| `"onUserDeleted"`
+  \| `"onWorkspaceCreated"`
+  \| `"onMemberAdded"`
+  \| `"onMemberRemoved"`
   \| `"admin"`\>
 
 #### Properties
@@ -317,34 +290,6 @@ type CookieChoice = Partial<Record<StoragePurpose, boolean>>;
 ```
 
 A person's choice, by purpose: `true` allowed, `false` declined.
-
-***
-
-### WorkspaceHook
-
-```ts
-type WorkspaceHook<E, DM> = (ctx, event) => Promise<void>;
-```
-
-A workspace hook: the request's Convex ctx (a mutation or action ctx), and the event.
-
-#### Type Parameters
-
-| Type Parameter | Default type |
-| ------ | ------ |
-| <a id="type-parameter-e"></a> `E` | - |
-| <a id="type-parameter-dm"></a> `DM` *extends* `GenericDataModel` | `GenericDataModel` |
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `ctx` | `GenericMutationCtx`\<`DM`\> \| `GenericActionCtx`\<`DM`\> |
-| `event` | `E` |
-
-#### Returns
-
-`Promise`\<`void`\>
 
 ***
 

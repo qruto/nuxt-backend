@@ -136,9 +136,8 @@ exact paths only.
 - Record your own from a mutation or action with `audit.recordBackendEvent(ctx, { type:
   'app.project_archived', entityId, targetId })` from `backend/audit.ts`: a type under `app.`,
   ids and flat values only, never an address in `data`. The actor comes from the caller's token.
-- `setupAudit(components, { onEvent: internal.audit.onEvent })` hears every event in an
-  `internalAction({ args: { event: vBackendEvent } })`, once it is recorded; `setupAuth({ audit })`
-  sends the auth layer's events through it: https://nuxt-backend.dev/docs/build/auth/admin/audit-log.
+- The `event:recorded` hook, `defineBackend({ hooks: { 'event:recorded': async (ctx, event) => … } })`,
+  hears every event once it is recorded, in an action of its own: https://nuxt-backend.dev/docs/build/auth/admin/audit-log.
 
 ## Tasks
 
@@ -159,7 +158,7 @@ exact paths only.
 - [Invite people to a workspace](https://nuxt-backend.dev/docs/build/auth/workspaces/invitations): The invitation flow end to end: an owner or admin invites by email, the invitee signs in and accepts on /accept-invitation, and the inviter can cancel. The email, the link, the page and their limits. Reach for `<AcceptInvitation>`.
 - [Manage members](https://nuxt-backend.dev/docs/build/auth/workspaces/members): List a workspace's members, change their built-in role and remove them from your own team page: who may do what, what a removal does at once, and the owner a workspace always keeps. Reach for `useWorkspace()`.
 - [Create and switch workspaces](https://nuxt-backend.dev/docs/build/auth/workspaces): Workspaces are how people share an app: a personal workspace for everyone, more on demand, the active one carried on the session, one composable for the list, the switch and the members, `<WorkspaceSettings>` on /settings and the workspace function tier. Reach for `useWorkspace()`.
-- [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): The activity trail: what the package records, who reads which part of it, events of your own with recordBackendEvent, onEvent, a year of retention and erasure. Reach for `nuxt-backend/events`.
+- [Record and review activity](https://nuxt-backend.dev/docs/build/auth/admin/audit-log): The activity trail: what the package records, who reads which part of it, events of your own with recordBackendEvent, the event:recorded hook, a year of retention and erasure. Reach for `nuxt-backend/events`.
 - [Add your own admin tabs](https://nuxt-backend.dev/docs/build/auth/admin/custom-tabs): Put the tools your team runs the app with inside the admin console: a page under app/pages/admin/ becomes a tab beside the built-in ones, guarded like the console, hidden from everyone else, and backed by admin-tier functions.
 - [Run the admin console](https://nuxt-backend.dev/docs/build/auth/admin): Make the first administrator, then run /admin: every account and workspace, bans, roles, signed-out devices and impersonation, the activity trail, flags and system health, with useAdminDirectory, `<AdminUsers>`, setupAdmin and tabs of your own. Reach for `nuxt-backend/auth`.
 - [Run a waitlist](https://nuxt-backend.dev/docs/build/growth/launch/waitlist): A verified waitlist for early access: joins proven by an email code, a public position with a referral boost, launch news only for those who opted in, admission in waves from the admin console, and a launch that opens the doors.

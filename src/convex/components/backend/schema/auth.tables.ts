@@ -260,7 +260,7 @@ export const accountTables = {
     step: v.string(),
     /** Failed runs of that participant in a row. */
     attempts: v.number(),
-    /** The app's `onEvent`, by its handle, for the event a stopped erasure records. */
+    /** The app's `'event:recorded'` hook, by its handle, for the event a stopped erasure records. */
     forward: v.optional(v.string()),
     /** The pseudonym the account's id becomes in the rows that keep one, the same in all of them. */
     alias: v.string(),

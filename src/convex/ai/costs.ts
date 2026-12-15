@@ -35,7 +35,7 @@ export function usageOf(calls: readonly ModelCall[]) {
 /** A context that can run the component's mutation: any action's. */
 type RecordCtx = Pick<GenericActionCtx<GenericDataModel>, 'runMutation'>
 
-/** What a cost record takes of the app's `spendLimit`: the limit, and `onEvent`'s handle for the event it records once reached. Empty with no limit. */
+/** What a cost record takes of the app's `spendLimit`: the limit, and the handle of the app's `'event:recorded'` hook for the event it records once reached. Empty with no limit. */
 export interface SpendLimitArgs { spendLimitUsd?: number, forward?: string }
 
 /**

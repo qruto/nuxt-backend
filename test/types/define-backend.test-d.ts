@@ -64,6 +64,19 @@ describe('nuxt-backend/server', () => {
       },
     } satisfies BackendHooks
     expectTypeOf(hooks['user:created']).returns.resolves.toBeNumber()
+    // Each hook's event is typed by its name, and an email's data by its type.
+    void ({
+      'member:removed': (_ctx, { workspace, userId, role }) => expectTypeOf([workspace.id, userId, role]).toEqualTypeOf<string[]>(),
+      'event:recorded': (ctx, event) => ctx.runMutation(internal.backend.forgetNotes, { userId: event.id }),
+      'job:ended': async (ctx, job) => {
+        expectTypeOf(job.status).toEqualTypeOf<'done' | 'failed' | 'canceled'>()
+        expectTypeOf(ctx).toEqualTypeOf<GenericMutationCtx<DataModel>>()
+      },
+      'credits:low': (_ctx, { balance, threshold }) => expectTypeOf([balance, threshold]).toEqualTypeOf<Array<number | undefined>>(),
+      'email:event': (_ctx, event) => {
+        if (event.type === 'email.bounced') expectTypeOf(event.data.bounce).toEqualTypeOf<{ type?: string, subType?: string, message?: string } | undefined>()
+      },
+    } satisfies BackendHooks)
     // @ts-expect-error no such hook
     void ({ 'user:renamed': () => {} } satisfies BackendHooks)
   })
@@ -103,6 +116,9 @@ describe('nuxt-backend/server', () => {
     expectTypeOf<NonNullable<BackendOptions['admin']>>().not.toHaveProperty('email')
     expectTypeOf<NonNullable<BackendOptions['admin']>>().not.toHaveProperty('paths')
     expectTypeOf<NonNullable<BackendOptions['auth']>>().not.toHaveProperty('onUserCreated')
+    expectTypeOf<NonNullable<BackendOptions['events']>>().not.toHaveProperty('onEvent')
+    expectTypeOf<NonNullable<BackendOptions['email']>>().not.toHaveProperty('onEvent')
+    expectTypeOf<NonNullable<BackendOptions['ai']>>().not.toHaveProperty('hooks')
     expectTypeOf<NonNullable<BackendOptions['ai']>>().not.toHaveProperty('billing')
     expectTypeOf(defineBackend).toBeCallableWith()
   })

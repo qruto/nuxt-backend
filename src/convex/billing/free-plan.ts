@@ -201,8 +201,8 @@ export function createFreePlan(
    *
    * `kind` is the creation's own word: the auth layer queues the start with
    * it as it makes the entity, and nothing else does. That start is the
-   * first one, whatever was credited or bought before it ran (an `onCreate`
-   * hook's credits, a gift claimed at once). Run again by the workpool, it
+   * first one, whatever was credited or bought before it ran (a
+   * `'workspace:created'` hook's credits, a gift claimed at once). Run again by the workpool, it
    * gives nothing twice: the trial and the welcome credits are each claimed
    * once per person. A start without it (the backfill, a plan that ended,
    * the app's own call) is the first one only for an entity with no billing

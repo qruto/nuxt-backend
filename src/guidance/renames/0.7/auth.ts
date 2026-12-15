@@ -137,12 +137,12 @@ export const AUTH_RENAMES: readonly Rename[] = [
   { release: '0.7.0', kind: 'export', from: 'Activation', to: 'Activation', change: 'reshaped', section: NAMES, note: 'names what `getActivation` reads, 0.6\'s `ActivationView`; `defineActivation(tasks)` returns its tasks, an `ActivationTask[]`', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bActivation\\b' },
   { release: '0.7.0', kind: 'export', from: 'ActivationView', to: 'Activation', change: 'renamed', section: NAMES, note: 'a read\'s result is the bare noun', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bActivationView\\b' },
   { release: '0.7.0', kind: 'export', from: 'IMPERSONATION_SESSION_SECONDS', to: 'IMPERSONATION_TTL', change: 'renamed', section: NAMES, note: 'milliseconds, where it was seconds', scope: ['backend/**/*.ts', 'convex/**/*.ts'], match: '\\bIMPERSONATION_SESSION_SECONDS\\b' },
-]
-
-/** The draft of 0.7.0's auth renames, ahead of the code: see {@link DRAFT_RENAMES}. */
-export const AUTH_DRAFT: readonly Rename[] = [
   { release: '0.7.0', kind: 'export', from: 'WorkspaceCreatedEvent', to: 'BackendHooks', change: 'removed', section: NAMES, note: 'what a workspace hook receives: read it from the hook\'s parameters', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bWorkspaceCreatedEvent\\b' },
   { release: '0.7.0', kind: 'export', from: 'WorkspaceHook', to: 'BackendHooks', change: 'removed', section: NAMES, note: 'the workspace callbacks are hooks', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bWorkspaceHook\\b' },
   { release: '0.7.0', kind: 'export', from: 'WorkspaceMemberEvent', to: 'BackendHooks', change: 'removed', section: NAMES, note: 'what a workspace hook receives: read it from the hook\'s parameters', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bWorkspaceMemberEvent\\b' },
   { release: '0.7.0', kind: 'export', from: 'OnBackendEvent', to: 'BackendHooks', change: 'removed', section: NAMES, note: 'the callback is a hook, a function rather than a reference to an internal action', scope: ['backend/**/*.ts', 'convex/**/*.ts', 'app/**/*.{vue,ts}', 'components/**/*.vue', 'pages/**/*.vue', 'composables/**/*.ts', 'layouts/**/*.vue'], match: '\\bOnBackendEvent\\b' },
+]
+
+/** The draft of 0.7.0's auth renames, ahead of the code: see {@link DRAFT_RENAMES}. */
+export const AUTH_DRAFT: readonly Rename[] = [
 ]

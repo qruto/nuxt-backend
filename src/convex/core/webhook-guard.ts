@@ -180,7 +180,7 @@ export type WebhookVerdict
     | { outcome: 'handler_error', note: WebhookNote, response?: Response, deliveryId?: string, lease?: number, type?: string }
 
 /** One inbound delivery and the route that verifies, claims and handles it. */
-export interface GuardedWebhook<Ctx> {
+export interface GuardedWebhook {
   service: WebhookService
   /**
    * The id the request's headers claim, unverified: only the label a
@@ -208,11 +208,6 @@ export interface GuardedWebhook<Ctx> {
    * against the idempotent built-ins.
    */
   run: (event: ClaimedWebhook) => Promise<'ok' | 'unknown_type'>
-  /**
-   * Called for an authentic delivery whose type the route does not know. A
-   * throw is a handler error like any other: logged with the type, rethrown.
-   */
-  onUnknownEvent?: (ctx: Ctx, event: { type?: string, payload: unknown }) => Promise<void>
 }
 
 const warnedMissingSecret = new Set<string>()
@@ -324,7 +319,7 @@ export async function readCappedBody(request: Request): Promise<string | null> {
 }
 
 /** The answer before any route runs: 503 without a secret, 413 over the cap — or the body to verify. */
-async function answerBeforeRoute<Ctx>(delivery: GuardedWebhook<Ctx>, logged: DeliveryRecorder): Promise<Response | string> {
+async function answerBeforeRoute(delivery: GuardedWebhook, logged: DeliveryRecorder): Promise<Response | string> {
   const { service } = delivery
   if (!delivery.secretsConfigured) {
     // This warning is the refusal's deployment-log line: no webhook.rejected beside it.
@@ -345,7 +340,7 @@ async function answerBeforeRoute<Ctx>(delivery: GuardedWebhook<Ctx>, logged: Del
 }
 
 /** Run a claimed delivery's handlers, settle its claim, and answer it. */
-async function runClaimed<Ctx>(ctx: Ctx, delivery: GuardedWebhook<Ctx>, event: ClaimedWebhook, logged: DeliveryRecorder): Promise<Response> {
+async function runClaimed(delivery: GuardedWebhook, event: ClaimedWebhook, logged: DeliveryRecorder): Promise<Response> {
   const failed = async (error: unknown): Promise<never> => {
     await logged.settle('handler_error', { type: event.type, note: 'handler_threw' })
     await reportError(error, { function: `${delivery.service} webhook` })
@@ -361,12 +356,6 @@ async function runClaimed<Ctx>(ctx: Ctx, delivery: GuardedWebhook<Ctx>, event: C
   if (ran === 'ok') {
     await logged.settle('ok', { type: event.type })
     return new Response('OK', { status: 200 })
-  }
-  try {
-    await delivery.onUnknownEvent?.(ctx, { type: event.type, payload: event.payload })
-  }
-  catch (error) {
-    return failed(error)
   }
   await logged.settle('unknown_type', { type: event.type })
   return new Response('Accepted (unknown event type)', { status: 202 })
@@ -406,12 +395,12 @@ async function unverified(service: WebhookService, note: WebhookNote, logged: De
  * delivery-log row and, for a refusal, a `webhook.rejected` line in the
  * deployment log.
  */
-export async function handleWebhookDelivery<Ctx>(
-  ctx: Ctx,
+export async function handleWebhookDelivery(
+  ctx: unknown,
   refs: WebhookLogRefs,
-  delivery: GuardedWebhook<Ctx>,
+  delivery: GuardedWebhook,
 ): Promise<Response> {
-  const log = ctx as unknown as GuardCtx
+  const log = ctx as GuardCtx
   const logged = deliveryRecorder(log, refs, delivery.service, delivery.claimedId ?? `none:${Date.now()}`)
   const body = await answerBeforeRoute(delivery, logged)
   if (typeof body !== 'string') return body
@@ -429,7 +418,7 @@ export async function handleWebhookDelivery<Ctx>(
     case 'claimed': {
       const { deliveryId, type, payload } = verdict
       logged.verified(deliveryId, verdict.lease)
-      return runClaimed(ctx, delivery, { deliveryId, ...(type === undefined ? {} : { type }), payload }, logged)
+      return runClaimed(delivery, { deliveryId, ...(type === undefined ? {} : { type }), payload }, logged)
     }
     case 'duplicate':
       logged.verified(verdict.deliveryId)

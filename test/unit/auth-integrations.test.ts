@@ -317,13 +317,13 @@ describe('workspace invitation email', () => {
   })
 
   it('maps the package\'s own workspace options onto the plugin, and passes nothing else through', async () => {
-    const onCreate = vi.fn(async () => {})
-    const options = buildAuthOptions(fakeDb, { workspaces: { invitationExpiresIn: 3600, onCreate, sendInvitationEmail: vi.fn() } as never }, { account, ctx: mutationCtx(), email: emailSpy() })
+    const onWorkspaceCreated = vi.fn(async () => {})
+    const options = buildAuthOptions(fakeDb, { workspaces: { invitationExpiresIn: 3600, sendInvitationEmail: vi.fn() } as never }, { account, ctx: mutationCtx(), email: emailSpy(), onWorkspaceCreated })
     const plugin = orgPluginOptions(options) as unknown as { invitationExpiresIn: number, organizationHooks: { afterCreateOrganization: (data: unknown) => Promise<void> } }
     expect(plugin.invitationExpiresIn).toBe(3600)
     expect(Object.keys(plugin).sort()).toEqual(['invitationExpiresIn', 'organizationHooks', 'sendInvitationEmail'])
     await plugin.organizationHooks.afterCreateOrganization({ organization: { id: 'w1', name: 'Acme', slug: 'acme' }, user: { id: 'u1' } })
-    expect(onCreate).toHaveBeenCalledWith(expect.anything(), { workspace: { id: 'w1', name: 'Acme', slug: 'acme' }, userId: 'u1' })
+    expect(onWorkspaceCreated).toHaveBeenCalledWith(expect.anything(), { workspace: { id: 'w1', name: 'Acme', slug: 'acme' }, userId: 'u1' })
   })
 
   it('does not inject an invitation email without a transport', () => {

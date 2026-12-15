@@ -11,7 +11,7 @@ import { classifyStepError, EMPTY_ATTEMPTS, failurePayload, isPassing, modelOutc
 import { type AiImageModel, meteredImageModel } from '../images.js'
 import { meteredModel, type ModelCall, modelIdOf, requireModelId, routeModel } from '../models.js'
 import { imageStore } from '../provenance/index.js'
-import { RUN_QUEUE, CLAIM_ATTEMPTS, claimBackoff, DEFAULT_STEP_TIMEOUT, MAX_WAITS, APP_OWNER, CATALOG_MARK, type JobProgress, type JobContext, type StepJob, type ImageModelOf, type JobQueue, type Ctx, type ActionCtx, type StepOutcome, type JobRow, markedError, payloadOfMessage, failure, defined, errorText, chargedOf, released, reservationOf, type QueueCore } from './queue.js'
+import { RUN_QUEUE, CLAIM_ATTEMPTS, claimBackoff, DEFAULT_STEP_TIMEOUT, MAX_WAITS, APP_OWNER, CATALOG_MARK, type JobProgress, type JobContext, type StepJob, type ImageModelOf, type JobQueue, type Ctx, type ActionCtx, type StepOutcome, type JobRow, markedError, payloadOfMessage, failure, defined, errorText, chargedOf, released, reservationOf, type QueueCore, vJobEnd } from './queue.js'
 import { checkedMetadata, type QueueBilling } from './billing.js'
 
 /** Running jobs: kinds and steps as durable workflows, and `runQueue` (the pick, the stall sweep, progress, each workflow's end and the claim at sign-up). */
@@ -188,18 +188,17 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
   // ── The queue's own functions ───────────────────────────────────────────
 
   /**
-   * The app's `onJobEnd`, scheduled in the transaction that ended the job.
+   * The app's `'job:ended'` hook, scheduled in the transaction that ended the job, as a run of `runQueue`: a mutation, so it runs exactly once. Nothing without the hook.
    * Scheduling never fails the end: a refusal is logged, and the hold's
    * release and the refund stand.
    */
   const announceEnd = async (ctx: Ctx, job: JobRow): Promise<void> => {
-    const onJobEnd = options.onJobEnd
-    if (!onJobEnd || (job.status !== 'done' && job.status !== 'failed' && job.status !== 'canceled')) return
+    if (!options.onJobEnd || (job.status !== 'done' && job.status !== 'failed' && job.status !== 'canceled')) return
     try {
-      await ctx.scheduler.runAfter(0, onJobEnd as FunctionReference<'mutation', 'internal'>, defined({ jobId: job._id, kind: job.kind, status: job.status, error: job.status === 'failed' ? job.error : undefined, args: job.args, retries: job.retries, endedAt: job.endedAt ?? Date.now(), charged: chargedOf(job), free: job.free === true }))
+      await ctx.scheduler.runAfter(0, RUN_QUEUE, { op: 'ended', end: defined({ jobId: job._id, kind: job.kind, status: job.status, error: job.status === 'failed' ? job.error : undefined, args: job.args, retries: job.retries, endedAt: job.endedAt ?? Date.now(), charged: chargedOf(job), free: job.free === true }) })
     }
     catch (error) {
-      logBackend('error', 'ai.job_end_unannounced', `Job ${job._id} ended ${job.status}, but onJobEnd could not be scheduled.`, error)
+      logBackend('error', 'ai.job_end_unannounced', `Job ${job._id} ended ${job.status}, but the job:ended hook could not be scheduled.`, error)
     }
   }
 
@@ -281,11 +280,13 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
   const runQueue = fn.mutation('jobs.runQueue', {
     policy: { access: 'internal' },
     args: {
-      op: v.optional(v.union(v.literal('pick'), v.literal('progress'), v.literal('claim'))),
+      op: v.optional(v.union(v.literal('pick'), v.literal('progress'), v.literal('claim'), v.literal('ended'))),
       jobId: v.optional(v.string()),
       // A claim at sign-up: the account, and how many times it looked for its workspace.
       userId: v.optional(v.string()),
       attempt: v.optional(v.number()),
+      // How a job ended, for the app's hook.
+      end: v.optional(v.object(vJobEnd)),
       progress: v.optional(v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })),
       // A workflow's end (the Workflow component's onComplete).
       workflowId: v.optional(v.string()),
@@ -300,6 +301,10 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
       }
       if (args.op === 'progress') {
         await ctx.runMutation(queue.touch, { jobId: args.jobId!, until: lease(), progress: checkedProgress(args.progress) })
+        return null
+      }
+      if (args.op === 'ended') {
+        if (args.end) await options.onJobEnd?.(ctx, args.end)
         return null
       }
       if (args.op === 'claim') {

@@ -178,16 +178,7 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
   /** The app's email domain: the sign-in codes and every other auth email go out through it. */
   email: AuthEmail
   rateLimiter?: AuthRateLimiter
-  /**
-   * Fired after an account is created, after its welcome email. See {@link OnUserCreated}.
-   *
-   * @guarantee
-   * - Runs: in the auth request that created the account (a mutation or action ctx), after its welcome email
-   * - Delivery: once, or twice when it throws: Better Auth runs a failed after-hook a second time
-   * - Order: after the account is created
-   * - When it throws: run again once; a second throw fails the sign-up request, and the account stays created
-   * - Idempotency: key what it starts on `user.id`, since it can run twice
-   */
+  /** The app's `'user:created'` hook: after an account is created, after its welcome email. See {@link OnUserCreated}. @internal */
   onUserCreated?: OnUserCreated<DM>
   /**
    * Gate sign-in / sign-up (invite-only, allow-list, closed beta). See `CanSignIn`.
@@ -200,22 +191,19 @@ export interface AuthIntegrations<DM extends GenericDataModel = GenericDataModel
    * - Idempotency: a read only: it runs several times for one sign-in
    */
   canSignIn?: CanSignIn<DM>
-  /**
-   * Fired after an account is deleted, after any consumer `afterDelete`. See {@link OnUserDeleted}.
-   *
-   * @guarantee
-   * - Runs: in the deletion request (a mutation or action ctx), after the app's own `user.deleteUser.afterDelete`
-   * - Delivery: once per deletion
-   * - Order: after the account is deleted
-   * - When it throws: the deletion request fails; the account is already deleted
-   * - Idempotency: make the erasure safe to run again, by `user.id`
-   */
+  /** The app's `'user:deleted'` hook: after an account is deleted, after any consumer `afterDelete`. See {@link OnUserDeleted}. @internal */
   onUserDeleted?: OnUserDeleted<DM>
+  /** The app's `'workspace:created'` hook. @internal */
+  onWorkspaceCreated?: WorkspaceHook<WorkspaceCreatedEvent, DM>
+  /** The app's `'member:added'` hook. @internal */
+  onMemberAdded?: WorkspaceHook<WorkspaceMemberEvent, DM>
+  /** The app's `'member:removed'` hook. @internal */
+  onMemberRemoved?: WorkspaceHook<WorkspaceMemberEvent, DM>
   /**
    * The app's events domain: the auth layer
-   * records its events through it, so they reach its `onEvent` action.
+   * records its events through it, so they reach the `'event:recorded'` hook.
    * Every event is recorded without it too, through the component, and
-   * never reaches `onEvent`.
+   * never reaches the hook.
    */
   audit?: AuthAudit
   /**
@@ -236,13 +224,13 @@ export type AuthAccess = Pick<Access, 'gate'>
 /** Options for the bundled admin plugin (roles, permissions, ban, impersonation). */
 export type AdminPluginOptions = Parameters<typeof admin>[0]
 
-/** What {@link WorkspaceOptions.onCreate} receives: the new workspace and the account that made it, its first owner. */
+/** What the `'workspace:created'` hook receives: the new workspace and the account that made it, its first owner. */
 export interface WorkspaceCreatedEvent {
   workspace: Omit<Workspace, 'role'>
   userId: string
 }
 
-/** What {@link WorkspaceOptions.onMemberAdded} and {@link WorkspaceOptions.onMemberRemoved} receive. */
+/** What the `'member:added'` and `'member:removed'` hooks receive. */
 export interface WorkspaceMemberEvent {
   workspace: Omit<Workspace, 'role'>
   userId: string
@@ -276,14 +264,15 @@ export interface WorkspaceOptions<DM extends GenericDataModel = GenericDataModel
    * Refuse an invitation before it is stored or emailed: `true` to allow,
    * or `{ allowed: false, message? }`, refused as `forbidden` with reason
    * `invitation_refused`, carrying your message.
+   *
+   * @guarantee
+   * - Runs: in the request that invites (a mutation or action ctx), before the invitation is stored
+   * - Delivery: once per invitation asked for
+   * - Order: before any write, so a refusal leaves nothing behind
+   * - When it throws: the request fails and nothing is stored or emailed; return `{ allowed: false }` to refuse with `forbidden`, reason `invitation_refused`
+   * - Idempotency: a read only
    */
   canInvite?: (ctx: GenericMutationCtx<DM> | GenericActionCtx<DM>, input: WorkspaceInviteInput) => Promise<CanSignInVerdict>
-  /** After a workspace is created, a personal one included. Runs again when it throws, like every after-hook: make it safe to repeat. */
-  onCreate?: WorkspaceHook<WorkspaceCreatedEvent, DM>
-  /** After an account joins a workspace: its creator, an accepted invitation, an owner or admin adding it. */
-  onMemberAdded?: WorkspaceHook<WorkspaceMemberEvent, DM>
-  /** After a member is removed from a workspace. */
-  onMemberRemoved?: WorkspaceHook<WorkspaceMemberEvent, DM>
 }
 
 /**

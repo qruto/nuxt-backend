@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { convexTest } from 'convex-test'
 import resendComponent from '@convex-dev/resend/test'
-import { componentsGeneric, defineSchema, defineTable, internalActionGeneric, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
+import { componentsGeneric, defineSchema, defineTable, internalMutationGeneric, makeFunctionReference, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import component, { asUser, backendTest, seedWorkspace } from 'nuxt-backend/test'
 import { api, internal } from '#hub/component-api'
@@ -14,14 +14,13 @@ import { setupAuth } from '#hub/auth'
 import { defineSetUserRole } from '../../src/convex/core/authorization'
 import { packagedBuilders } from '../../src/convex/core/packaged'
 import { getBackendError } from '#hub/errors'
-import { type AuditPage, vBackendEvent } from 'nuxt-backend/events'
-import type { OnBackendEvent } from 'nuxt-backend/server'
+import type { AuditPage } from 'nuxt-backend/events'
 import { setupAudit } from '#hub/audit'
 import { setupEmail } from '#hub/email'
 
 // The shared event path, end to end: the app's own audit instance (as
 // `backend/audit.ts` builds it) records into the mounted component, hands
-// each event to the app's `onEvent` action, reads the trail back as three
+// each event to the app's `'event:recorded'` hook, reads the trail back as three
 // pages of activity, each for its own reader, and erases an account's part
 // of it. The auth layer's own write points record through the same path
 // (test/unit/audit-flow.test.ts drives them through Better Auth's routes);
@@ -32,9 +31,9 @@ const components = componentsGeneric() as unknown as { backend: ComponentApi<'ba
 // `app.*` event would otherwise count as its activation and add a row.
 // Administrators named by id, as `defineBackend({ admin: { adminUserIds } })` hands them to the trail: filled as a test goes.
 const namedAdministrators: string[] = []
-const audit = setupAudit(components as never, { onEvent: makeFunctionReference<'action'>('audit:onEvent') as unknown as OnBackendEvent, activation: 'app.project_published', adminUserIds: namedAdministrators })
+const audit = setupAudit(components as never, { onEvent: (ctx, event) => ctx.runMutation(makeFunctionReference<'mutation'>('audit:heard'), { eventId: event.id, type: event.type, ...(event.actorId ? { actorId: event.actorId } : {}) }), activation: 'app.project_published', adminUserIds: namedAdministrators })
 
-/** What the app's `onEvent` heard, one row per event. */
+/** What the app's hook heard, one row per event. */
 const appSchema = defineSchema({ heard: defineTable({ eventId: v.string(), type: v.string(), actorId: v.optional(v.string()) }) })
 
 const record = mutationGeneric({
@@ -44,12 +43,6 @@ const record = mutationGeneric({
     const recorded = await (audit.recordBackendEvent as (...args: unknown[]) => Promise<unknown>)(ctx, event, late)
     if (fail) throw new Error('the caller failed after recording')
     return recorded
-  },
-})
-const onEvent = internalActionGeneric({
-  args: { event: vBackendEvent },
-  handler: async (ctx, { event }) => {
-    await ctx.runMutation(makeFunctionReference<'mutation'>('audit:heard'), { eventId: event.id, type: event.type, ...(event.actorId ? { actorId: event.actorId } : {}) })
   },
 })
 const heard = internalMutationGeneric({
@@ -65,7 +58,8 @@ const setUserRole = defineSetUserRole(components as never, packagedBuilders({ co
 
 const testApp = backendTest(appSchema, {
   './_generated/api.js': () => Promise.resolve({}),
-  './audit.js': () => Promise.resolve({ ...audit.api, record, onEvent, heard, heardRows }),
+  './events.js': () => Promise.resolve({ runHooks: audit.api.runHooks }),
+  './audit.js': () => Promise.resolve({ ...audit.api, record, heard, heardRows }),
   './auth.js': () => Promise.resolve({ revokeSession }),
   './functions.js': () => Promise.resolve({ setUserRole }),
 })
@@ -110,7 +104,7 @@ async function recordAs(event: Record<string, unknown>) {
 }
 
 describe('recordBackendEvent', () => {
-  test('writes the row, logs its type and id alone, and hands it to onEvent once it commits', async () => {
+  test('writes the row, logs its type and id alone, and hands it to the hook once it commits', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     const ada = await asUser(t, { email: 'ada@example.com' })
     const { id, deliveries } = await ada.mutation(recordRef, { event: { type: 'auth.passkey_added', targetId: 'pk_1' } }) as { id: string, deliveries: unknown }
@@ -124,7 +118,7 @@ describe('recordBackendEvent', () => {
     expect(await t.query(heardRef, {})).toEqual([expect.objectContaining({ eventId: id, type: 'auth.passkey_added', actorId: ada.userId })])
   })
 
-  test('dates an event recorded late when it happened, hands it to onEvent all the same, and notifies nobody once it was overtaken', async () => {
+  test('dates an event recorded late when it happened, hands it to the hook all the same, and notifies nobody once it was overtaken', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     const ada = await asUser(t, { email: 'ada@example.com' })
     const at = Date.now() - 10 * 24 * 3600_000
@@ -149,7 +143,7 @@ describe('recordBackendEvent', () => {
     expect((await entries()).map(entry => [entry.type, entry.at]).sort()).toEqual([['account.activated', at], ['app.project_published', at]])
   })
 
-  test('rolls back with the mutation that recorded it, and nothing reaches onEvent', async () => {
+  test('rolls back with the mutation that recorded it, and nothing reaches the hook', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     await expect(t.mutation(recordRef, { event: { type: 'app.ping' }, fail: true })).rejects.toThrow('the caller failed')
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())

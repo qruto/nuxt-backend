@@ -72,7 +72,7 @@ const scaffold = import.meta.glob(['../fixtures/registration/backend/*.ts', '!**
 const testApp = backendTest(defineSchema({}), {
   ...scaffold,
   [`${SCAFFOLD}_generated/api.js`]: () => Promise.resolve({}),
-  // A workspace as the auth layer makes it: the app's `onCreate` first, crediting it here, then billing hears of it.
+  // A workspace as the auth layer makes it: the app's `'workspace:created'` hook first, crediting it here, then billing hears of it.
   [`${SCAFFOLD}workspaces.ts`]: async () => {
     const { billing } = await registrationBackend<{ billing: BillingDomain }>()
     return {

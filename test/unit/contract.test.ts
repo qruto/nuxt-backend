@@ -4,10 +4,10 @@ import { missingContractFunctions, REQUIRED_FUNCTION_EXPORTS } from '../../src/c
 
 /**
  * The functions the CLI runs on a deployment (`convex run backend:<name>`),
- * or the backend schedules for itself (the gift sweep, the billing outbox),
+ * or the backend schedules for itself (the gift sweep, the billing outbox, the app's `'event:recorded'` hook),
  * not a composable: internal on purpose, so the lock leaves them out.
  */
-const RUN_BY_THE_CLI = ['startFreePlan', 'runGiftSweep', 'runBillingEffects', 'previewEmails', 'sendEmailPreview', 'syncEmail', 'runDelivery', 'runErasure']
+const RUN_BY_THE_CLI = ['startFreePlan', 'runGiftSweep', 'runBillingEffects', 'previewEmails', 'sendEmailPreview', 'syncEmail', 'runDelivery', 'runErasure', 'runHooks']
 
 /**
  * The contract doctor verifies is the lock, built from the package's list of
