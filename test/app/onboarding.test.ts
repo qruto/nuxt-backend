@@ -272,3 +272,27 @@ describe('useOnboarding', () => {
     wrapper.unmount()
   })
 })
+
+describe('focus in <OnboardingFlow>', () => {
+  it('moves to the next invitation once one is declined, then to the step\'s heading, then to the last words', async () => {
+    const invitation = (id: string) => ({ id, email: 'ada@example.com', status: 'pending', workspaceId: `ws-${id}`, workspaceName: `Team ${id}`, inviterId: 'u9', expiresAt: Date.now() + 1e7, role: 'member' })
+    backend.stub('organization.listUserInvitations', () => [invitation('a'), invitation('b')])
+    backend.stub('organization.rejectInvitation', () => ({}))
+    const wrapper = await mountSuspended(OnboardingFlow, { props: { steps: ['workspace'] }, attachTo: document.body })
+    await flushPromises()
+    const pressFirst = async (part: string) => {
+      const button = wrapper.find(`[data-onboarding="${part}"]`)
+      ;(button.element as HTMLElement).focus()
+      await button.trigger('click')
+      await flushPromises()
+    }
+    await pressFirst('decline')
+    expect(document.activeElement).toBe(wrapper.find('[data-onboarding="accept"]').element)
+    await pressFirst('decline')
+    expect(wrapper.find('[data-onboarding="accept"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.find('[data-onboarding="step-title"]').element)
+    await pressFirst('skip')
+    expect(document.activeElement).toBe(wrapper.find('[data-onboarding="finished"]').element)
+    wrapper.unmount()
+  })
+})

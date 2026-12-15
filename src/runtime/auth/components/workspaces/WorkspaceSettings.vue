@@ -17,7 +17,7 @@ import type { BackendError } from '../../../core/utils/backend-error'
  * what it includes, a switch to another plan or billing period that says
  * when it applies before it does, a pause of one to three months, and a
  * one-step cancellation; credits balance + top-up
- * (`WorkspaceCredits`).
+ * (`WorkspaceCredits`). An app without billing shows the workspaces alone.
  *
  * Markup on `data-settings` hooks; replace any region via its slot — each
  * slot receives {@link WorkspaceSettingsSlotContext}. The logic is
@@ -84,7 +84,7 @@ const settings = useWorkspaceSettings({
   onToppedUp: key => emit('topped-up', key),
   onError: error => emit('error', error),
 })
-const { workspace, billing, credits, context, message, pending, statusText } = settings
+const { workspace, billing, credits, sections: shown, context, message, pending, statusText } = settings
 
 watch([() => workspace.current.value?.id, focusTarget], ([current, target]) => {
   if (!target || current !== target) return
@@ -114,7 +114,7 @@ provideWorkspaceSettingsContext({
     :aria-busy="pending ? 'true' : undefined"
   >
     <template
-      v-for="name in sections"
+      v-for="name in shown"
       :key="name"
     >
       <slot

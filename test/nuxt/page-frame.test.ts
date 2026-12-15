@@ -38,6 +38,9 @@ vi.mock('#hub/auth-session', () => ({ useAuthSession: () => ({
 }),
 }))
 
+// The settings page asks what the caller may read of the workspace.
+vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => ({ role: computed(() => 'owner') }) }))
+
 // Each test's pages go when it ends: a banner switched on later re-renders no page of an earlier one.
 enableAutoUnmount(afterEach)
 

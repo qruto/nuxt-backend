@@ -65,13 +65,17 @@ describe('<ActivationChecklist>', () => {
   })
 
   it('dismisses for good on a press, and stays away', async () => {
-    const wrapper = await mountSuspended(ActivationChecklist)
+    const wrapper = await mountSuspended(ActivationChecklist, { attachTo: document.body })
     await flushPromises()
+    ;(wrapper.find('[data-activation="dismiss"]').element as HTMLElement).focus()
     await wrapper.find('[data-activation="dismiss"]').trigger('click')
     await flushPromises()
     expect(backend.callsTo('backend:dismissActivation')).toHaveLength(1)
     expect(wrapper.emitted('dismissed')).toHaveLength(1)
     expect(wrapper.find('[data-activation="root"]').exists()).toBe(false)
+    // The list went with its button: focus stays where it was, not at the top of the page.
+    expect(document.activeElement).not.toBe(document.body)
+    expect(wrapper.element.parentElement!.contains(document.activeElement)).toBe(true)
     wrapper.unmount()
 
     // A later visit shows nothing: it stays dismissed.

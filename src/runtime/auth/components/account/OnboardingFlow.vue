@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useOnboardingFlow } from '../../composables/use-onboarding-flow'
 import type { LabelGroupOverrides } from '../../../core/composables/use-labels'
+import { focusDropped, holdsFocus, returnFocus } from '../../../core/utils/focus-return'
 import { VNodes } from '../../../core/utils/vnodes'
 import type { OnboardingFlowSlots, OnboardingStepScope } from './onboarding-flow'
 
@@ -66,6 +67,14 @@ watch(onboarding.step, async (step, before) => {
   await nextTick()
   section.value?.focus()
 })
+// The end takes the last step away: focus moves to the sentence that says so, if it was in the flow.
+const root = ref<HTMLElement | null>(null)
+const finished = ref<HTMLElement | null>(null)
+watch(onboarding.isDone, async () => {
+  const hadFocus = holdsFocus(root.value)
+  await nextTick()
+  if (hadFocus && focusDropped()) returnFocus(finished.value)
+})
 
 const state = computed(() => (onboarding.isDone.value ? 'done' : onboarding.isPending.value ? 'pending' : 'ready'))
 const errorText = onboarding.errorText
@@ -73,13 +82,18 @@ const errorText = onboarding.errorText
 
 <template>
   <div
+    ref="root"
     data-backend
     data-onboarding="root"
     :data-state="state"
     :aria-busy="onboarding.isPending.value ? 'true' : undefined"
   >
     <template v-if="onboarding.isDone.value">
-      <p data-onboarding="finished">
+      <p
+        ref="finished"
+        tabindex="-1"
+        data-onboarding="finished"
+      >
         {{ t('done') }}
       </p>
     </template>

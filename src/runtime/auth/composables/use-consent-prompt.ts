@@ -1,7 +1,11 @@
 import { computed, type ComputedRef, type MaybeRefOrGetter, onMounted, reactive, readonly, ref, type Ref, toValue } from 'vue'
+import { useRoute } from '#imports'
 import { AGE_KIND, STORAGE_PURPOSES, type StoragePurpose } from '../../../convex/auth/account/consent.js'
+import { LEGAL_PAGE_KEYS } from '../../../convex/auth/account/legal'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { usePagePath } from '../../core/composables/use-page-path'
 import type { BackendError } from '../../core/utils/backend-error'
+import { samePagePath } from '../utils/page-rules'
 import { type ConsentAsk, useConsents, type UseConsentsReturn } from './use-consents'
 
 export interface UseConsentPromptOptions {
@@ -22,9 +26,9 @@ export interface UseConsentPromptReturn {
   needsAge: ComputedRef<boolean>
   /** Whether the question holds the page: a required kind, or the age. */
   isBlocking: ComputedRef<boolean>
-  /** Whether the consents' question shows: something to ask, and not put off with `dismiss`. */
+  /** Whether the consents' question shows: something to ask, not put off with `dismiss`, and not on a legal page, which stays readable. */
   isShown: ComputedRef<boolean>
-  /** Whether the storage question shows: it waits for the consents' one. */
+  /** Whether the storage question shows: it waits for the consents' one, and never shows on a legal page. */
   isStorageShown: ComputedRef<boolean>
   /** The optional storage purposes the question asks about. */
   purposes: ComputedRef<StoragePurpose[]>
@@ -83,7 +87,16 @@ export function useConsentPrompt(options: UseConsentPromptOptions = {}): UseCons
     return mounted.value && (kinds ? kinds.includes(AGE_KIND) : true) && consents.missing.value.includes(AGE_KIND)
   })
   const dismissed = ref(false)
-  const isShown = computed(() => !dismissed.value && (asks.value.length > 0 || needsAge.value))
+
+  // The documents themselves are never covered by the question about them:
+  // the four legal pages, and a page of the app's own a consent links to.
+  const route = useRoute()
+  const legalPages = LEGAL_PAGE_KEYS.map(key => usePagePath(key))
+  const isLegalPage = computed(() => [...legalPages.map(page => page.value), ...[...consents.terms.value, ...asks.value].map(consent => consent.url)]
+    .some(path => path != null && samePagePath(route.path, path)))
+
+  const isAsking = computed(() => asks.value.length > 0 || needsAge.value)
+  const isShown = computed(() => !dismissed.value && isAsking.value && !isLegalPage.value)
   const purposes = computed(() => Object.keys(consents.storage.value).filter((purpose): purpose is StoragePurpose => (STORAGE_PURPOSES as readonly string[]).includes(purpose)))
 
   const ticked = reactive<Record<string, boolean>>({})
@@ -110,7 +123,7 @@ export function useConsentPrompt(options: UseConsentPromptOptions = {}): UseCons
     needsAge,
     isBlocking: computed(() => asks.value.some(ask => ask.required) || needsAge.value),
     isShown,
-    isStorageShown: computed(() => mounted.value && !isShown.value && consents.isAsking.value && purposes.value.length > 0),
+    isStorageShown: computed(() => mounted.value && !isShown.value && consents.isAsking.value && purposes.value.length > 0 && !isLegalPage.value),
     purposes,
     ticked,
     age,

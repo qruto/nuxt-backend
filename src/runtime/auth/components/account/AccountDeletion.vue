@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { formatDate } from '../../../core/utils/format'
+import { focusDropped, holdsFocus, returnFocus } from '../../../core/utils/focus-return'
 import type { AccountDeletionProps } from '../../../parts'
 import { injectAccountDataContext } from './account-data'
 
@@ -21,6 +22,16 @@ const invalid = computed(() => view.mismatched.value && !view.context.value.conf
 const deleting = computed(() => view.context.value.pendingAction === 'delete')
 const waiting = computed(() => view.context.value.deletion)
 
+// Scheduling the deletion, and keeping the account, each put the other
+// section here: focus goes to it, not to its button, which would undo what
+// the person just did.
+const section = ref<HTMLElement | null>(null)
+watch(() => Boolean(waiting.value), async () => {
+  const hadFocus = holdsFocus(section.value)
+  await nextTick()
+  if (hadFocus && focusDropped()) returnFocus(section.value)
+})
+
 function keydown(event: KeyboardEvent) {
   if (event.key !== 'Enter') return
   event.preventDefault()
@@ -32,16 +43,18 @@ function keydown(event: KeyboardEvent) {
   <!-- A deletion is waiting: its date, and the way to keep the account. -->
   <section
     v-if="waiting"
+    ref="section"
+    tabindex="-1"
     data-account="section-delete"
     data-state="scheduled"
     :aria-labelledby="titleId"
   >
-    <h3
+    <h2
       :id="titleId"
       data-account="section-title"
     >
       {{ t('deleteTitle') }}
-    </h3>
+    </h2>
     <p data-account="warning">
       {{ t('scheduledNote', { date: formatDate(waiting.deletesAt, { dateStyle: 'long' }, locale) }) }}
     </p>
@@ -56,15 +69,17 @@ function keydown(event: KeyboardEvent) {
   </section>
   <section
     v-else
+    ref="section"
+    tabindex="-1"
     data-account="section-delete"
     :aria-labelledby="titleId"
   >
-    <h3
+    <h2
       :id="titleId"
       data-account="section-title"
     >
       {{ t('deleteTitle') }}
-    </h3>
+    </h2>
     <p data-account="warning">
       {{ t('deleteNote') }}
     </p>

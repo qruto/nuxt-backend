@@ -219,15 +219,19 @@ describe('<UploadField>, on the backend mock', () => {
   it('cancels an upload in flight and says so', async () => {
     FakeUpload.hang = true
     const claim = vi.fn(async () => null)
-    const field = await mountSuspended(UploadField, { props: { claim } })
+    const field = await mountSuspended(UploadField, { props: { claim }, attachTo: document.body })
     await choose(field, photo())
     expect(field.find('[data-upload="field"]').attributes('aria-busy')).toBe('true')
+    ;(field.find('button[data-upload="cancel"]').element as HTMLElement).focus()
     expect(field.find('[role="status"]').text()).toBe('Uploading panel.jpg…')
     await field.find('button[data-upload="cancel"]').trigger('click')
     await flushPromises()
     expect(field.find('[data-upload="field"]').attributes('data-state')).toBe('ready')
     expect(field.find('[role="status"]').text()).toBe('Upload canceled.')
     expect(claim).not.toHaveBeenCalled()
+    // Cancel went with the upload: focus is on the button that picks the next file.
+    expect(document.activeElement).toBe(field.find('button[data-upload="choose"]').element)
+    field.unmount()
   })
 
   it('takes a dropped file as a second path, and its words from the labels prop', async () => {

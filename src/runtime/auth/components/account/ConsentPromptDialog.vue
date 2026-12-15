@@ -2,7 +2,8 @@
 /**
  * The dialog of `<ConsentPrompt>`: the consents still to accept, the age
  * question and the button. It is modal, so what is behind it is inert, and
- * Escape does not close it while a consent is required.
+ * Escape does not close it while a consent is required: the button beside
+ * Accept signs the person out then, and puts the question off otherwise.
  *
  * Internal: a part of `<ConsentPrompt>`.
  *
@@ -12,6 +13,8 @@ import { nextTick, ref, useId, watch } from 'vue'
 import type { LabelGroupOverrides } from '../../../core/composables/use-labels'
 import { useLabels } from '../../../core/composables/use-labels'
 import type { ConsentAsk } from '../../composables/use-consents'
+import { busyAttributes } from '../../../core/a11y'
+import { useSignOut } from '../../utils/sign-out'
 import ConsentPromptAge from './ConsentPromptAge.vue'
 import ConsentPromptItem from './ConsentPromptItem.vue'
 
@@ -54,6 +57,9 @@ const contextOf = (ask: ConsentAsk) => ({
 })
 
 const { t } = useLabels('consent', () => props.labels)
+// The account menu's own words: it is the same action.
+const { t: words } = useLabels('shell')
+const { isSigningOut, error: signOutError, signOut } = useSignOut(words)
 const id = useId()
 
 const dialog = ref<HTMLDialogElement | null>(null)
@@ -123,11 +129,11 @@ const onClose = () => {
         :labels="labels"
       />
       <p
-        v-if="error"
+        v-if="error || signOutError"
         data-consent="error"
         role="alert"
       >
-        {{ error }}
+        {{ error || signOutError }}
       </p>
       <div data-consent="actions">
         <button
@@ -144,6 +150,16 @@ const onClose = () => {
           @click="emit('later')"
         >
           {{ t('later') }}
+        </button>
+        <!-- A required question has no "Not now": whoever will not answer it can leave. -->
+        <button
+          v-else
+          type="button"
+          data-consent="sign-out"
+          v-bind="busyAttributes(isSigningOut)"
+          @click="signOut()"
+        >
+          {{ isSigningOut ? words('account.signingOut') : words('account.signOut') }}
         </button>
       </div>
       <slot name="footer" />

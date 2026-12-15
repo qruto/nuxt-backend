@@ -24,9 +24,9 @@ const failed = computed(() => (props.sessions.sessions.value === undefined ? pro
     tabindex="-1"
     :aria-busy="sessions.isLoading.value || undefined"
   >
-    <h3 data-security="section-title">
+    <h2 data-security="section-title">
       {{ t('sessions') }}
-    </h3>
+    </h2>
     <p
       v-if="sessions.isLoading.value"
       data-security="sessions-loading"

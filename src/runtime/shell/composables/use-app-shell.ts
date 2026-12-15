@@ -1,6 +1,6 @@
-import { computed, type ComputedRef, type MaybeRefOrGetter, onBeforeUnmount, ref, type Ref, toValue, useId } from 'vue'
-import { navigateTo } from '#imports'
+import { computed, type ComputedRef, type MaybeRefOrGetter, ref, type Ref, toValue, useId } from 'vue'
 import { useAuthSession } from '../../auth/utils/auth-session'
+import { useSignOut } from '../../auth/utils/sign-out'
 import { useHydrated } from '../../core/utils/hydrated'
 import { workspaceSlug } from '../../auth/utils/slug'
 import { usePagePath } from '../../core/composables/use-page-path'
@@ -79,8 +79,9 @@ export interface PopoverDisclosure {
 /**
  * A disclosure on the browser's own popover: the button names the panel
  * with `popovertarget`, so it opens and closes without script, Escape and a
- * click outside close it, and focus returns to the button. `aria-expanded`
- * follows the panel's `toggle` event.
+ * click outside close it, and focus returns to the button. A link followed
+ * inside it closes it too, also one to the page the person is on.
+ * `aria-expanded` follows the panel's `toggle` event.
  *
  * @internal
  */
@@ -97,6 +98,11 @@ export function usePopoverDisclosure(onOpen?: () => void): PopoverDisclosure {
       onToggle: (event: Event) => {
         open.value = (event as Event & { newState?: string }).newState === 'open'
         if (open.value) onOpen?.()
+      },
+      onClick: (event: MouseEvent) => {
+        // A press that opens the link elsewhere (a new tab) leaves the panel as it is.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        if ((event.target as Element | null)?.closest('a[href]')) (event.currentTarget as HTMLElement).hidePopover?.()
       },
       ...extra,
     }),
@@ -269,9 +275,9 @@ export interface UseAppShellReturn {
     isSigningOut: Ref<boolean>
     /** Why the last sign-out failed, in words; `null` otherwise. */
     signOutError: Ref<string | null>
-    /** What the live region says after a sign-out. */
-    announcement: Ref<string>
-    /** Sign this browser out and go to the sign-in page, without `?redirect=`. Resolves `true` once signed out; never rejects. */
+    /** What the live region says while signing out. That it is done is spoken for the page: the menu goes with the session. */
+    announcement: ComputedRef<string>
+    /** Sign this browser out and go to the sign-in page, without `?redirect=`: the outcome is announced, and focus lands in that page. Resolves `true` once signed out; never rejects. */
     signOut: () => Promise<boolean>
   }
   /** Where the sign-in page is; `null` when it is turned off. */
@@ -342,34 +348,7 @@ export function useAppShell(options: UseAppShellOptions = {}): UseAppShellReturn
     return out
   })
 
-  const isSigningOut = ref(false)
-  const signOutError = ref<string | null>(null)
-  const announcement = ref('')
-  let leaving = false
-  onBeforeUnmount(() => {
-    leaving = true
-  })
-
-  async function signOut(): Promise<boolean> {
-    if (isSigningOut.value) return false
-    isSigningOut.value = true
-    signOutError.value = null
-    announcement.value = t('account.signingOut')
-    try {
-      await auth.signOut()
-      announcement.value = t('account.signedOut')
-      await navigateTo(login.value ?? '/')
-      return true
-    }
-    catch {
-      signOutError.value = t('account.signOutFailed')
-      announcement.value = ''
-      return false
-    }
-    finally {
-      if (!leaving) isSigningOut.value = false
-    }
-  }
+  const { isSigningOut, error: signOutError, signOut } = useSignOut(t)
 
   return {
     isSignedIn: computed(() => hydrated.value && auth.isAuthenticated.value),
@@ -384,7 +363,7 @@ export function useAppShell(options: UseAppShellOptions = {}): UseAppShellReturn
       links,
       isSigningOut,
       signOutError,
-      announcement,
+      announcement: computed(() => (isSigningOut.value ? t('account.signingOut') : '')),
       signOut,
     },
     login,

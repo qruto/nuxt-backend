@@ -30,9 +30,9 @@ const sentence = (alert: SignInAlert) => t(alert.recovery ? 'alertRecovery' : 'a
     tabindex="-1"
     :aria-busy="alerts.isLoading.value || undefined"
   >
-    <h3 data-security="section-title">
+    <h2 data-security="section-title">
       {{ t('alerts') }}
-    </h3>
+    </h2>
     <p
       v-if="alerts.error.value"
       data-security="alerts-error"

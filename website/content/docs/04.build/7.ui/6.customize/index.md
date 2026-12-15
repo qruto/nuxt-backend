@@ -22,7 +22,7 @@ The packaged UI follows the pattern the Vue and React communities settled on: st
 | 6. Headless | none of the packaged markup fits | all the markup | state, actions, bindings and accessibility helpers | [Build on the composables](/docs/build/ui/customize/headless) |
 | 7. Eject | you want the source itself | a copy of the part, page or email, stamped with its version | the composables underneath | [Eject a part, page or email](/docs/build/ui/customize/eject) |
 
-`css: false` in the module options sits beside the ladder: it drops every package stylesheet from the build, the tokens and each component's own rules alike, on the client and the server. The components keep their markup, `data-*` hooks and behaviour, and your stylesheet does the rest. Use it when your design system styles everything, or when you build only on the composables.
+`css: false` in the module options sits beside the ladder: it drops every package stylesheet from the build, the tokens and each component's own rules alike, on the client and the server. One kind of rule stays: the one that hides words meant for screen readers alone, such as the status a busy button announces, which would otherwise show on the page a second time. It sits in `@layer nuxt-backend` too, so a rule of yours still wins. The components keep their markup, `data-*` hooks and behaviour, and your stylesheet does the rest. Use it when your design system styles everything, or when you build only on the composables.
 
 ```ts [nuxt.config.ts]
 export default defineNuxtConfig({

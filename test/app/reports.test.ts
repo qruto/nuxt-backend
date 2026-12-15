@@ -121,7 +121,7 @@ describe('the report page', () => {
   it('sends a notice with what the law asks for, and says it arrived', async () => {
     const backend = createBackendMock()
     backend.stub('backend:sendNotice', () => null)
-    const form = await mountSuspended(ReportNotice)
+    const form = await mountSuspended(ReportNotice, { attachTo: document.body })
     await form.find('[data-report="input-url"]').setValue('https://app.example.com/strips/s1')
     await form.find('input[value="intimate"]').setValue(true)
     expect(form.text()).toContain('within 48 hours')
@@ -130,24 +130,35 @@ describe('the report page', () => {
     await form.find('[data-report="input-email"]').setValue('grace@example.com')
     await form.find('[data-report="input-signature"]').setValue('Grace Hopper')
     await form.find('input[name="goodFaith"]').setValue(true)
+    ;(form.find('button[type="submit"]').element as HTMLElement).focus()
     await form.find('form').trigger('submit')
     await flushPromises()
     expect(backend.callsTo('backend:sendNotice')).toEqual([expect.objectContaining({ url: 'https://app.example.com/strips/s1', reason: 'intimate', details: 'This is me.', name: 'Grace Hopper', email: 'grace@example.com', signature: 'Grace Hopper', goodFaith: true, human: null })])
     expect(form.text()).toContain('We received your report and will email you our decision.')
+    // The form is gone: focus is on the sentence that took its place.
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement?.textContent).toContain('We received your report')
   })
 
   it('shows the decision an appeal link names, and sends the appeal', async () => {
     const backend = createBackendMock()
-    backend.stub('backend:getAppeal', () => ({ title: 'A fox', action: 'hidden', reason: 'Harassment.', ground: 'terms', at: Date.UTC(2026, 9, 1), until: Date.now() + 100 * 24 * HOUR, appeal: null }))
-    backend.stub('backend:appealDecision', () => null)
-    const page = await mountSuspended(ReportAppeal, { props: { token: 'a'.repeat(43) } })
+    const decided = { title: 'A fox', action: 'hidden', reason: 'Harassment.', ground: 'terms', at: Date.UTC(2026, 9, 1), until: Date.now() + 100 * 24 * HOUR, appeal: null as object | null }
+    backend.stub('backend:getAppeal', () => decided)
+    backend.stub('backend:appealDecision', () => {
+      backend.stub('backend:getAppeal', () => ({ ...decided, appeal: { status: 'open', createdAt: Date.now(), reason: null } }))
+      return null
+    })
+    const page = await mountSuspended(ReportAppeal, { props: { token: 'a'.repeat(43) }, attachTo: document.body })
     await flushPromises()
     expect(page.text()).toContain('we removed "A fox"')
     expect(page.text()).toContain('Our reason: Harassment.')
     await page.find('[data-report="input-appeal"]').setValue('The fox is mine.')
+    ;(page.find('button[type="submit"]').element as HTMLElement).focus()
     await page.find('form').trigger('submit')
     await flushPromises()
     expect(backend.callsTo('backend:appealDecision')).toEqual([{ token: 'a'.repeat(43), text: 'The fox is mine.' }])
+    expect(page.find('form').exists()).toBe(false)
+    expect(document.activeElement).not.toBe(document.body)
   })
 
   it('says when an appeal link names no decision', async () => {

@@ -54,7 +54,7 @@ const AUDIT_LABELS = {
     auth: {
       signed_in: '{actor} signed in',
       signed_out: '{actor} signed out',
-      reauthenticated: '{actor} confirmed it was them',
+      reauthenticated: '{actor} passed an identity check',
       passkey_added: '{actor} added a passkey',
       passkey_removed: '{actor} removed a passkey',
       passkey_only_changed: '{actor} changed whether sign-in codes work',
@@ -107,7 +107,7 @@ const AUDIT_LABELS = {
     report: {
       decided: '{actor} decided reported content',
       crime_flagged: '{actor} flagged reported content for the authorities',
-      appealed: '{actor} appealed a decision on their content',
+      appealed: '{actor} appealed a content decision',
       appeal_decided: '{actor} decided an appeal',
     },
     job: {
@@ -131,7 +131,7 @@ const AUDIT_LABELS = {
       credits_low: '{actor} brought the credits to their low mark',
       credits_exhausted: '{actor} used up the credits',
       subscription_past_due: '{actor} recorded a failed renewal payment',
-      save_offer_made: '{actor} was offered to stay',
+      save_offer_made: '{actor} got an offer to stay',
       save_offer_accepted: '{actor} accepted an offer to stay',
       checkout_abandoned: '{actor} left a checkout unpaid',
       contract_withdrawn: '{actor} withdrew from a purchase',
@@ -142,7 +142,7 @@ const AUDIT_LABELS = {
       claimed: '{actor} claimed a gift',
       refunded: '{actor} recorded a gift refund',
       pass_started: '{actor} started a plan pass',
-      pass_ending: '{actor} was told a plan pass ends soon',
+      pass_ending: '{actor} got a notice that a plan pass ends soon',
       pass_ended: '{actor} recorded the end of a plan pass',
     },
     referral: {
@@ -158,7 +158,7 @@ const AUDIT_LABELS = {
     },
     account: {
       created: '{actor} signed up',
-      activated: '{actor} reached their first result',
+      activated: '{actor} got a first result',
       data_exported: '{actor} exported the account data',
       deletion_scheduled: '{actor} asked to delete the account',
       deletion_canceled: '{actor} kept the account, cancelling its deletion',

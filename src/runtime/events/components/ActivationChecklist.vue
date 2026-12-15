@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
+import { focusDropped, holdsFocus, returnFocus } from '../../core/utils/focus-return'
 import { useActivation } from '../composables/use-activation'
 import type { ActivationChecklistSlots } from './activation-checklist'
 
@@ -54,12 +55,22 @@ async function dismiss(): Promise<void> {
   if (await activation.dismiss()) emit('dismissed')
 }
 
+// The checklist goes with its Dismiss button: focus stays where it was, so the next Tab goes on from there.
+const wrapper = ref<HTMLElement | null>(null)
+watch(() => activation.isVisible.value || celebrating.value, async (shown) => {
+  const hadFocus = holdsFocus(wrapper.value)
+  await nextTick()
+  if (!shown && hadFocus && focusDropped()) returnFocus(wrapper.value)
+})
+
 /** A link that leaves the app opens as a plain link; one inside it is a route. */
 const external = (to: string): boolean => /^https:/i.test(to)
 </script>
 
 <template>
   <div
+    ref="wrapper"
+    tabindex="-1"
     data-backend
     data-activation="wrapper"
     :aria-busy="activation.isLoading.value || activation.isPending.value ? 'true' : undefined"

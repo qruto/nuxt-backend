@@ -4,6 +4,7 @@ import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import type { ChatMessage, ChatThread } from '../../../convex/ai/chat'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { combineState } from '../../core/utils/state'
 
 export type { ChatMessage, ChatThread } from '../../../convex/ai/chat'
 
@@ -42,9 +43,13 @@ export interface UseChatReturn {
   hasMore: ComputedRef<boolean>
   /** `true` while older messages load. */
   isLoadingMore: ComputedRef<boolean>
+  /** `true` until the threads, and the open one's messages, are read; `false` once a read failed. Older messages load under `isLoadingMore`. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once both are read: an empty list is a new chat then. */
+  isReady: ComputedRef<boolean>
   /** Where the last message stands. */
   status: ComputedRef<'idle' | 'sending' | 'streaming' | 'error'>
-  /** Why the last message failed, as a catalog error whose message is safe to show; `null` otherwise. */
+  /** Why the last message failed, as a catalog error whose message is safe to show, else why the threads or the messages could not be read; `null` otherwise. */
   error: ComputedRef<BackendError | null>
 }
 
@@ -102,7 +107,14 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
   const messages = computed(() => (threadId.value ? [...(shown.value?.page ?? [])].reverse() : []))
   const last = computed(() => messages.value.at(-1))
   const failedReply = computed(() => (last.value?.role === 'assistant' && last.value.status === 'failed' ? getBackendError({ name: 'ConvexError', data: FAILED_REPLY }) : null))
-  const error = computed(() => refused.value ?? failedReply.value)
+  const messageError = computed(() => refused.value ?? failedReply.value)
+  // A larger page of the open thread is `isLoadingMore`: what is shown stays read.
+  const open = {
+    isLoading: computed(() => read.isLoading.value && !shown.value),
+    isReady: computed(() => read.isReady.value || (read.isLoading.value && Boolean(shown.value))),
+    error: read.error,
+  }
+  const reading = combineState({ reads: [listed, open], ...(auth ? { session: auth } : {}) })
 
   return {
     threads: computed(() => listed.data.value ?? []),
@@ -139,11 +151,13 @@ export function useChat(chat: ChatApiRefs, options: UseChatOptions = {}): UseCha
     isLoadingMore: computed(() => size.value > PAGE && read.isLoading.value),
     status: computed(() => {
       if (sending.value) return 'sending'
-      if (error.value) return 'error'
+      if (messageError.value) return 'error'
       // A message waiting for its reply, or a reply being written.
       if (last.value?.role === 'user' || last.value?.status === 'streaming') return 'streaming'
       return 'idle'
     }),
-    error,
+    isLoading: reading.isLoading,
+    isReady: reading.isReady,
+    error: computed(() => messageError.value ?? reading.error.value),
   }
 }

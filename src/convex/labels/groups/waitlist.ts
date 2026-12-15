@@ -45,6 +45,9 @@ const WAITLIST_LABELS = {
   shareText: 'Join the waitlist with my link. If you do, I move up the list.',
   leave: 'Leave the waitlist',
   leaving: 'Leaving…',
+  // Asked before the person leaves: the button that goes ahead is `leave`.
+  leaveConfirm: 'Leave the waitlist? You lose your place, and your address is removed.',
+  leaveCancel: 'Stay on the list',
   left: 'You left the waitlist. Your address is removed.',
   page: {
     title: 'Waitlist',

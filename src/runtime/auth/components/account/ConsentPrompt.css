@@ -142,7 +142,8 @@
   [data-consent='submit'],
   [data-consent='allow'],
   [data-consent='decline'],
-  [data-consent='later'] {
+  [data-consent='later'],
+  [data-consent='sign-out'] {
     padding: 0.5rem 0.9rem;
     border: var(--bk-border-width-control, var(--bk-border-width)) solid var(--bk-edge);
     box-shadow: var(--_bk-press-shadow, var(--bk-shadow-control));

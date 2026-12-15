@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { nextTick, ref, watch } from 'vue'
 import { useUploadField } from '../composables/use-upload-field'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import type { BackendError } from '../../core/utils/backend-error'
+import { focusedIn, focusStranded, returnFocus } from '../../core/utils/focus-return'
 import type { UploadFieldSlots } from './upload-field'
 
 /**
@@ -52,10 +54,19 @@ const field = useUploadField(storageId => props.claim(storageId), {
 })
 const { state, file, progress, error, announcement, cancel, retry, bind } = field
 const { t, errorMessage } = field.labels
+
+// Cancel goes with the upload and Retry with the failure: focus held by one moves to the button that picks a file.
+const root = ref<HTMLElement | null>(null)
+watch(state, async () => {
+  const pressed = focusedIn(root.value)
+  await nextTick()
+  if (pressed && focusStranded(pressed)) returnFocus(root.value?.querySelector<HTMLElement>('[data-upload="choose"]'))
+})
 </script>
 
 <template>
   <div
+    ref="root"
     data-backend
     v-bind="bind.root"
   >

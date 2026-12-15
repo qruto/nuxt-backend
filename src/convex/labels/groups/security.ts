@@ -5,6 +5,7 @@ const SECURITY_LABELS = {
   title: 'Security',
   passkeys: 'Passkeys',
   passkeysEmpty: 'No passkeys yet — add one to sign in without codes.',
+  passkeysLoading: 'Loading passkeys…',
   addPasskey: 'Add passkey on this device',
   addingPasskey: 'Adding the passkey…',
   passkeyAdded: 'Passkey registered on this device.',
@@ -19,6 +20,8 @@ const SECURITY_LABELS = {
   save: 'Save',
   saveNamed: 'Save the name of passkey {name}',
   saving: 'Saving…',
+  // Leaves the name as it was.
+  cancelRename: 'Cancel',
   remove: 'Remove',
   removeNamed: 'Remove passkey {name}',
   removing: 'Removing…',
@@ -29,7 +32,9 @@ const SECURITY_LABELS = {
   twoFactorOn: 'On: a sign-in code is followed by a code from your authenticator app.',
   twoFactorStart: 'Set up an authenticator app',
   twoFactorStarting: 'Preparing…',
-  twoFactorScan: 'Add this account to your authenticator app: open the link on this device, or type the key.',
+  twoFactorScan: 'Add this account to your authenticator app: scan the code, open the link on this device, or type the key.',
+  // The accessible name of the QR code, which holds the same link.
+  twoFactorQr: 'QR code for your authenticator app',
   twoFactorOpenApp: 'Open in authenticator app',
   twoFactorKey: 'Key: {secret}',
   twoFactorCode: 'Code from the app',

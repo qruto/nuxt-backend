@@ -6,6 +6,7 @@ import type { JobProvenance } from '../../../convex/ai/provenance/index'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
+import { combineState } from '../../core/utils/state'
 
 export type { JobProgress, JobView } from '../../../convex/ai/jobs/api'
 export type { JobProvenance } from '../../../convex/ai/provenance/index'
@@ -40,7 +41,11 @@ export interface UseJobReturn {
    * inputs. `<AiLabel :provenance>` shows it.
    */
   provenance: ComputedRef<JobProvenance | undefined>
-  /** Why it failed, as a catalog error whose message is safe to show; `null` otherwise. */
+  /** `true` until the job is read; `false` while there is no id and once the read failed. */
+  isLoading: ComputedRef<boolean>
+  /** `true` once the job is read: `status` is `undefined` then only for a job that is not there, or not the caller's. */
+  isReady: ComputedRef<boolean>
+  /** Why it failed, as a catalog error whose message is safe to show, else why it could not be read; `null` otherwise. */
   error: ComputedRef<BackendError | null>
   /** Whether the caller may cancel it now. */
   canCancel: ComputedRef<boolean>
@@ -76,6 +81,7 @@ export function useJob(jobId: MaybeRefOrGetter<string | null | undefined>, optio
   const runCancel = api.cancelJob ? useMutation(api.cancelJob) : null
   const job = computed(() => read.data.value ?? undefined)
   const waiting = computed(() => job.value?.status === 'queued')
+  const reading = combineState({ reads: [read], ...(auth ? { session: auth } : {}) })
 
   return {
     status: computed(() => job.value?.status),
@@ -85,7 +91,9 @@ export function useJob(jobId: MaybeRefOrGetter<string | null | undefined>, optio
     progress: computed(() => job.value?.progress),
     result: computed(() => (job.value?.status === 'done' ? job.value.result : undefined)),
     provenance: computed(() => (job.value?.status === 'done' ? job.value.provenance : undefined)),
-    error: computed(() => (job.value?.status === 'failed' && job.value.error ? getBackendError({ name: 'ConvexError', data: job.value.error }) : null)),
+    isLoading: reading.isLoading,
+    isReady: reading.isReady,
+    error: computed(() => (job.value?.status === 'failed' && job.value.error ? getBackendError({ name: 'ConvexError', data: job.value.error }) : reading.error.value)),
     canCancel: computed(() => job.value?.canCancel === true),
     cancel: async () => {
       if (!runCancel) throw new Error('[nuxt-backend] useJob() needs `cancelJob` re-exported from defineJobQueue() in backend/jobs.ts (`export const { getJob, cancelJob } = jobs.api`), or pass `{ api }`.')

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { backendError } from '#hub/errors'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useJob } from '../../src/runtime/ai/composables/use-job'
 
@@ -76,6 +77,27 @@ describe('useJob', () => {
     const view = inSetup(() => useJob('job-1'))
     await flushPromises()
     expect(view.error.value).toMatchObject({ code: 'unavailable', data: { reason: 'stalled' }, message: 'This job stopped responding. Your credits were refunded.' })
+  })
+
+  it('is loading until the job is read, then ready', async () => {
+    const backend = createBackendMock({ user: {} })
+    backend.stub('jobs:getJob', () => undefined)
+    const view = inSetup(() => useJob('job-1'))
+    await flushPromises()
+    expect([view.isLoading.value, view.isReady.value, view.error.value]).toEqual([true, false, null])
+    backend.stub('jobs:getJob', () => job({ status: 'running' }))
+    await flushPromises()
+    expect([view.isLoading.value, view.isReady.value]).toEqual([false, true])
+  })
+
+  it('says a read that failed, and waits no longer', async () => {
+    const backend = createBackendMock({ user: {} })
+    backend.fail('jobs:getJob', backendError('unavailable', { service: 'ai', reason: 'down' }))
+    const view = inSetup(() => useJob('job-1'))
+    await flushPromises()
+    expect(view.status.value).toBeUndefined()
+    expect([view.isLoading.value, view.isReady.value]).toEqual([false, false])
+    expect(view.error.value?.code).toBe('unavailable')
   })
 
   it('cancels through cancelJob, and waits while the id is empty', async () => {

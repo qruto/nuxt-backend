@@ -10,7 +10,8 @@
  *
  * @internal
  */
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
+import { focusedIn, focusStranded, returnFocus } from '../../../core/utils/focus-return'
 import { formatDate } from '../../../core/utils/format'
 import type { BackendLabels, LabelKey } from '../../../core/composables/use-labels'
 import { useAdminReferrals } from '../../../billing/composables/use-admin-referrals'
@@ -33,17 +34,25 @@ const date = (at: number | null) => (at === null ? '' : formatDate(at, { dateSty
 const flagsText = (flags: readonly string[]) => flags.map(flag => t(`referrals.flagNames.${flag}` as LabelKey<BackendLabels['admin']>)).join(', ')
 const program = computed(() => data.value?.program)
 
-async function release(rowId: string) {
-  await change(`release:${rowId}`, () => referrals.resolve(rowId, 'release'), () => t('referrals.released'))
+const root = ref<HTMLElement | null>(null)
+const note = ref<HTMLElement | null>(null)
+
+/** Run a decision for the person: it takes the row, and its buttons, so focus moves to what came of it. */
+async function decide(decision: () => Promise<unknown>) {
+  const pressed = focusedIn(root.value)
+  await decision()
+  await nextTick()
+  if (pressed && focusStranded(pressed)) returnFocus(note.value)
 }
-async function voidIt(rowId: string) {
-  if (!(await confirmed(t('referrals.voidConfirm')))) return
-  await change(`void:${rowId}`, () => referrals.resolve(rowId, 'void'), () => t('referrals.voided'))
-}
+const release = (rowId: string) => decide(() => change(`release:${rowId}`, () => referrals.resolve(rowId, 'release'), () => t('referrals.released')))
+const voidIt = (rowId: string) => decide(async () => {
+  if (await confirmed(t('referrals.voidConfirm'))) await change(`void:${rowId}`, () => referrals.resolve(rowId, 'void'), () => t('referrals.voided'))
+})
 </script>
 
 <template>
   <section
+    ref="root"
     data-admin="referrals"
     :aria-busy="referrals.isLoading.value || undefined"
   >
@@ -57,6 +66,8 @@ async function voidIt(rowId: string) {
     <template v-else-if="data">
       <p
         v-if="message"
+        ref="note"
+        tabindex="-1"
         data-admin="message"
         :data-state="message.ok ? 'ok' : 'error'"
         :role="message.ok ? 'status' : 'alert'"

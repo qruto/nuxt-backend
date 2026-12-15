@@ -79,7 +79,7 @@ export const COMPONENT_CONTRACT = {
     slots: ['consent', 'footer'],
     emits: ['granted', 'error'],
     states: ['ready', 'age', 'storage', 'pending', 'error'],
-    a11y: 'A required consent holds the page in a modal dialog named by its title, which Escape does not close; each consent is a checkbox with a visible label that names it, untouched until the person ticks it, and its document is a link beside it; a required one says so in words, and the button stays `aria-disabled` until every required box is ticked; the age field has a visible label and no hint of the minimum; the button keeps focus while the answer is saved (`aria-disabled`) and says so, and a failure is an alert. The question about optional storage is a labelled region, not a wall, whose Allow and Decline are the same kind of button.',
+    a11y: 'A required consent holds the page in a modal dialog named by its title, which Escape does not close; each consent is a checkbox with a visible label that names it, untouched until the person ticks it, and its document is a link beside it; a required one says so in words, and the button stays `aria-disabled` until every required box is ticked; the age field has a visible label and no hint of the minimum; the button keeps focus while the answer is saved (`aria-disabled`) and says so, and a failure is an alert; beside it, "Sign out" is the way out for whoever will not answer. None of it opens over a legal page, so the documents stay readable. The question about optional storage is a labelled region, not a wall, whose Allow and Decline are the same kind of button.',
   },
   WaitlistForm: {
     file: 'access/components/WaitlistForm',
@@ -88,7 +88,7 @@ export const COMPONENT_CONTRACT = {
     slots: ['join', 'verify', 'status'],
     emits: ['joined', 'signed-in', 'left', 'error'],
     states: ['ready', 'verify-code', 'waitlisted', 'pending', 'error'],
-    a11y: 'Every field has a visible label, and the launch-news box is unticked until the person ticks it; the sent-code note is a polite status, a refusal an alert that the refused field is described by and marks `aria-invalid`; a busy button keeps focus (`aria-disabled`) and says what it waits for, and the wrapper is `aria-busy`; the place is a polite status that reads in words, the honest words about admission sit beside it, and the share link is a labelled read-only field with a copy button; no names and no leaderboards are ever shown.',
+    a11y: 'Every field has a visible label, and the launch-news box is unticked until the person ticks it; the sent-code note is a polite status, a refusal an alert that the refused field is described by and marks `aria-invalid`; a busy button keeps focus (`aria-disabled`) and says what it waits for, and the wrapper is `aria-busy`; the place is a polite status that reads in words, the honest words about admission sit beside it, and the share link is a labelled read-only field with a copy button; leaving asks first, in a modal dialog that opens on the button that stays, and focus moves to the form after it; no names and no leaderboards are ever shown.',
   },
   ProfileSettings: {
     file: 'auth/components/account/ProfileSettings',
@@ -106,7 +106,7 @@ export const COMPONENT_CONTRACT = {
     slots: ['passkeys', 'passkey', 'two-factor', 'sessions', 'session', 'alerts', 'danger', 'footer'],
     emits: ['passkey-added', 'passkey-removed', 'two-factor-enabled', 'two-factor-disabled', 'session-revoked', 'sessions-revoked', 'signed-out', 'error'],
     states: ['ready', 'loading', 'pending', 'error'],
-    a11y: 'Each row\'s buttons are named after the passkey or the session they act on; the rename field is named and takes focus when the person starts a rename; a busy button keeps focus (`aria-disabled`) and says what it waits for; when the button pressed goes with its action (a revoked session, a removed passkey, no other session left), focus moves to the outcome or the next button of its section; the session list\'s loading note is a polite status and its failure an alert; each alert is one sentence naming the device and the time, and its sign-out button names the device it signs out.',
+    a11y: 'Each row\'s buttons are named after the passkey or the session they act on; the rename field is named and takes focus when the person starts a rename, and Cancel or Escape gives it back to the row\'s Rename; a busy button keeps focus (`aria-disabled`) and says what it waits for; when the button pressed goes with its action (a revoked session, a removed passkey, no other session left), focus moves to the outcome or the next button of its section; the passkey and session lists\' loading notes are polite statuses and their failures alerts; setting up an authenticator app moves focus to its code field, and its QR code is an image with a name, beside the same link and key in words; each alert is one sentence naming the device and the time, and its sign-out button names the device it signs out.',
   },
   AcceptInvitation: {
     file: 'auth/components/workspaces/AcceptInvitation',
@@ -115,7 +115,7 @@ export const COMPONENT_CONTRACT = {
     slots: ['loading', 'ready', 'accepted', 'declined', 'missing', 'error'],
     emits: ['accepted', 'declined', 'error'],
     states: ['loading', 'ready', 'pending', 'accepted', 'declined', 'missing', 'error'],
-    a11y: 'Every message is a live region: an outcome a polite status, a dead link or a failure an alert; the wrapper is `aria-busy` while the invitation loads and while an answer is on its way, and the answering button says so and keeps focus (`aria-disabled`).',
+    a11y: 'Every message is a live region: an outcome a polite status, a dead link or a failure an alert; the wrapper is `aria-busy` while the invitation loads and while an answer is on its way, and the answering button says so and keeps focus (`aria-disabled`); once answered, focus moves to the outcome.',
   },
   PricingTable: {
     file: 'billing/components/PricingTable',
@@ -171,7 +171,7 @@ export const COMPONENT_CONTRACT = {
     slots: ['export', 'delete', 'error', 'footer'],
     emits: ['exported', 'scheduled', 'kept', 'error'],
     states: ['ready', 'loading', 'pending', 'error', 'refused', 'scheduled'],
-    a11y: 'Each section is a region named by its heading; the confirmation field has a visible label naming the address to type, and a hint it is described by, which says so when the address typed is not the account\'s, the field then `aria-invalid`; the delete button stays focusable and `aria-disabled` until the address matches; Enter in the field schedules the deletion as the button does; once a deletion is scheduled the section says when it happens in words and offers one button that keeps the account; a busy button keeps focus (`aria-disabled`) and says what it waits for, and once the file is ready focus moves to its download link; the outcome is a polite status, a failure an alert; an administrator acting as the account reads a note instead of either control.',
+    a11y: 'Each section is a region named by its heading; the confirmation field has a visible label naming the address to type, and a hint it is described by, which says so when the address typed is not the account\'s, the field then `aria-invalid`; the delete button stays focusable and `aria-disabled` until the address matches; Enter in the field schedules the deletion as the button does; once a deletion is scheduled the section says when it happens in words and offers one button that keeps the account, and focus moves to the section, as it does once the account is kept; a busy button keeps focus (`aria-disabled`) and says what it waits for, and once the file is ready focus moves to its download link; the outcome is a polite status, a failure an alert; an administrator acting as the account reads a note instead of either control.',
   },
   AuditLog: {
     file: 'events/components/AuditLog',
@@ -316,7 +316,7 @@ export const COMPONENT_CONTRACT = {
     slots: ['default', 'file', 'error'],
     emits: ['update:modelValue', 'error'],
     states: ['ready', 'uploading', 'claiming', 'done', 'refused', 'error'],
-    a11y: 'The field is named by its visible label; the picker is a button that opens the browser\'s own file dialog, so the keyboard path needs no drop; while a file uploads it shows a labelled progress bar and a Cancel button, and the field is `aria-busy`; each step (uploading, checking, done, canceled) is said in a polite status, and a refusal or a failure is an alert the input is described by; a failure adds a Try again button the alert describes.',
+    a11y: 'The field is named by its visible label; the picker is a button that opens the browser\'s own file dialog, so the keyboard path needs no drop; while a file uploads it shows a labelled progress bar and a Cancel button, and the field is `aria-busy`; each step (uploading, checking, done, canceled) is said in a polite status, and a refusal or a failure is an alert the input is described by; a failure adds a Try again button the alert describes; once Cancel or Try again goes away, focus moves to the picker\'s button.',
   },
   NotificationInbox: {
     file: 'email/components/NotificationInbox',
@@ -343,7 +343,7 @@ export const COMPONENT_CONTRACT = {
     slots: ['brand', 'nav', 'actions', 'default'],
     emits: [],
     states: ['ready', 'loading', 'refused'],
-    a11y: 'The first stop is a skip link to the page; the header is the one banner landmark, the app\'s links sit in a navigation landmark named by the `navigation` label, and the page is the one `main` landmark. The account menu and the workspace switcher are disclosures on the browser\'s own popover: the button names the account or the workspace first and says what it opens, Escape or a click outside closes the panel and focus returns to the button, and the open state is `aria-expanded`. The current workspace is `aria-current` and says so in words, a role is a word and never a colour, and a switch, a creation and a sign-out are said in a polite status, a failure in an alert. A busy button keeps focus (`aria-disabled`).',
+    a11y: 'The first stop is a skip link to the page; the header is the one banner landmark, the app\'s links sit in a navigation landmark named by the `navigation` label, and the page is the one `main` landmark. The account menu and the workspace switcher are disclosures on the browser\'s own popover: the button names the account or the workspace first and says what it opens, Escape or a click outside closes the panel and focus returns to the button, a link followed inside it closes it too, and the open state is `aria-expanded`. The current workspace is `aria-current` and says so in words, a role is a word and never a colour, and a switch, a creation and a sign-out are said in a polite status, a failure in an alert; after a sign-out, focus moves to the sign-in page. A busy button keeps focus (`aria-disabled`).',
   },
   OnboardingFlow: {
     file: 'auth/components/account/OnboardingFlow',
@@ -352,7 +352,7 @@ export const COMPONENT_CONTRACT = {
     slots: ['profile', 'workspace', 'teammates', 'plan'],
     emits: ['completed', 'step-changed'],
     states: ['ready', 'workspace', 'teammates', 'plan', 'pending', 'done', 'error'],
-    a11y: 'The steps are an ordered list named by the `steps` label, the current one `aria-current="step"` and the done ones marked in words by their state, with the position in words ("Step 2 of 4") beside it; when the person moves on, focus moves to the new step\'s section so a screen reader starts at its heading, and a polite status says where they are; every field has a visible label, a refused picture address is `aria-invalid` and described by its hint; a busy button keeps focus (`aria-disabled`) and says what it waits for, the flow is `aria-busy`, a failure is an alert, and every step can be skipped from the keyboard.',
+    a11y: 'The steps are an ordered list named by the `steps` label, the current one `aria-current="step"` and the done ones marked in words by their state, with the position in words ("Step 2 of 4") beside it; when the person moves on, focus moves to the new step\'s section so a screen reader starts at its heading, after the last step to the sentence that says it is done, and a polite status says where they are; every field has a visible label, a refused picture address is `aria-invalid` and described by its hint; a busy button keeps focus (`aria-disabled`) and says what it waits for, the flow is `aria-busy`, a failure is an alert, and every step can be skipped from the keyboard.',
   },
   ActivationChecklist: {
     file: 'events/components/ActivationChecklist',
@@ -361,7 +361,7 @@ export const COMPONENT_CONTRACT = {
     slots: ['task', 'congratulations'],
     emits: ['dismissed', 'completed'],
     states: ['ready', 'loading', 'empty', 'pending', 'done', 'refused'],
-    a11y: 'It is a region named by its title; the progress is the native `<progress>` named "Progress" with the count in words ("2 of 4 done"); each task is a list item that says done or to do in words, never by its mark alone, and an open task is a link named by its label; the Dismiss button keeps focus while it runs (`aria-disabled`) and says so; the congratulation is a polite status in a region that stays mounted so it is announced, and an administrator\'s read-only view says so in place of the button.',
+    a11y: 'It is a region named by its title; the progress is the native `<progress>` named "Progress" with the count in words ("2 of 4 done"); each task is a list item that says done or to do in words, never by its mark alone, and an open task is a link named by its label; the Dismiss button keeps focus while it runs (`aria-disabled`) and says so; the congratulation is a polite status in a region that stays mounted so it is announced, focus stays in its place once it is dismissed, and an administrator\'s read-only view says so in place of the button.',
   },
   HowDidYouHear: {
     file: 'events/components/HowDidYouHear',

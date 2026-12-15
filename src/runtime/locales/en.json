@@ -106,6 +106,7 @@
       "title": "Security",
       "passkeys": "Passkeys",
       "passkeysEmpty": "No passkeys yet — add one to sign in without codes.",
+      "passkeysLoading": "Loading passkeys…",
       "addPasskey": "Add passkey on this device",
       "addingPasskey": "Adding the passkey…",
       "passkeyAdded": "Passkey registered on this device.",
@@ -116,6 +117,7 @@
       "save": "Save",
       "saveNamed": "Save the name of passkey {name}",
       "saving": "Saving…",
+      "cancelRename": "Cancel",
       "remove": "Remove",
       "removeNamed": "Remove passkey {name}",
       "removing": "Removing…",
@@ -125,7 +127,8 @@
       "twoFactorOn": "On: a sign-in code is followed by a code from your authenticator app.",
       "twoFactorStart": "Set up an authenticator app",
       "twoFactorStarting": "Preparing…",
-      "twoFactorScan": "Add this account to your authenticator app: open the link on this device, or type the key.",
+      "twoFactorScan": "Add this account to your authenticator app: scan the code, open the link on this device, or type the key.",
+      "twoFactorQr": "QR code for your authenticator app",
       "twoFactorOpenApp": "Open in authenticator app",
       "twoFactorKey": "Key: {secret}",
       "twoFactorCode": "Code from the app",
@@ -494,7 +497,7 @@
         "auth": {
           "signed_in": "{actor} signed in",
           "signed_out": "{actor} signed out",
-          "reauthenticated": "{actor} confirmed it was them",
+          "reauthenticated": "{actor} passed an identity check",
           "passkey_added": "{actor} added a passkey",
           "passkey_removed": "{actor} removed a passkey",
           "passkey_only_changed": "{actor} changed whether sign-in codes work",
@@ -547,7 +550,7 @@
         "report": {
           "decided": "{actor} decided reported content",
           "crime_flagged": "{actor} flagged reported content for the authorities",
-          "appealed": "{actor} appealed a decision on their content",
+          "appealed": "{actor} appealed a content decision",
           "appeal_decided": "{actor} decided an appeal"
         },
         "job": {
@@ -571,7 +574,7 @@
           "credits_low": "{actor} brought the credits to their low mark",
           "credits_exhausted": "{actor} used up the credits",
           "subscription_past_due": "{actor} recorded a failed renewal payment",
-          "save_offer_made": "{actor} was offered to stay",
+          "save_offer_made": "{actor} got an offer to stay",
           "save_offer_accepted": "{actor} accepted an offer to stay",
           "checkout_abandoned": "{actor} left a checkout unpaid",
           "contract_withdrawn": "{actor} withdrew from a purchase",
@@ -582,7 +585,7 @@
           "claimed": "{actor} claimed a gift",
           "refunded": "{actor} recorded a gift refund",
           "pass_started": "{actor} started a plan pass",
-          "pass_ending": "{actor} was told a plan pass ends soon",
+          "pass_ending": "{actor} got a notice that a plan pass ends soon",
           "pass_ended": "{actor} recorded the end of a plan pass"
         },
         "referral": {
@@ -598,7 +601,7 @@
         },
         "account": {
           "created": "{actor} signed up",
-          "activated": "{actor} reached their first result",
+          "activated": "{actor} got a first result",
           "data_exported": "{actor} exported the account data",
           "deletion_scheduled": "{actor} asked to delete the account",
           "deletion_canceled": "{actor} kept the account, cancelling its deletion",
@@ -1721,6 +1724,8 @@
       "shareText": "Join the waitlist with my link. If you do, I move up the list.",
       "leave": "Leave the waitlist",
       "leaving": "Leaving…",
+      "leaveConfirm": "Leave the waitlist? You lose your place, and your address is removed.",
+      "leaveCancel": "Stay on the list",
       "left": "You left the waitlist. Your address is removed.",
       "page": {
         "title": "Waitlist",

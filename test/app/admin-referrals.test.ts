@@ -75,8 +75,16 @@ describe('the Referrals tab', () => {
     const flagged = wrapper.find('[data-admin="referrals-flagged"] tbody tr')
     expect(flagged.attributes('data-state')).toBe('held')
     expect(flagged.findAll('td')[2]!.text()).toBe('One network and browser for both sides, A burst on one code')
-    await button(wrapper, '[data-admin="referrals-flagged"]', 'Release').trigger('click')
+    // Resolved, it leaves the queue, and its buttons with it.
+    backend.stub('backend:resolveReferral', () => {
+      backend.stub(CONSOLE, () => consoleOf({ flagged: [] }))
+      return { resolved: true }
+    })
+    const release = button(wrapper, '[data-admin="referrals-flagged"]', 'Release')
+    ;(release.element as HTMLElement).focus()
+    await release.trigger('click')
     await flushPromises()
+    expect(document.activeElement).toBe(wrapper.find('[data-admin="message"]').element)
     expect(backend.callsTo('backend:resolveReferral')).toEqual([{ id: 'r1', resolution: 'release' }])
     expect(wrapper.find('[data-admin="message"]').attributes('role')).toBe('status')
     expect(wrapper.find('[data-admin="message"]').text()).toBe('The reward was released.')

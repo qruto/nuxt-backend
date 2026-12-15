@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import OnboardingStepActions from './OnboardingStepActions.vue'
-import { computed, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
+import { focusedIn, focusStranded, returnFocus } from '../../../core/utils/focus-return'
 import { useAuth } from '../../composables/use-auth'
 import { type ReceivedInvitation, useWorkspace, type Workspace } from '../../composables/use-workspace'
 import type { OnboardingWorkspaceProps } from '../../../parts'
@@ -81,8 +82,11 @@ async function join(invitation: ReceivedInvitation): Promise<void> {
   await props.onboarding.next()
 }
 
+const root = ref<HTMLElement | null>(null)
+
 async function decline(invitation: ReceivedInvitation): Promise<void> {
   if (pending.value) return
+  const pressed = focusedIn(root.value)
   try {
     await workspace.declineInvitation(invitation.id)
   }
@@ -91,13 +95,23 @@ async function decline(invitation: ReceivedInvitation): Promise<void> {
   }
   message.value = t('workspace.declined')
   invitations.value = invitations.value.filter(entry => entry.id !== invitation.id)
+  // Its buttons went with it: on to the next invitation, else back to the step's heading.
+  await nextTick()
+  if (pressed && focusStranded(pressed)) {
+    const find = (part: string) => root.value?.querySelector<HTMLElement>(`[data-onboarding="${part}"]`)
+    returnFocus(find('accept') ?? find('step-title'))
+  }
 }
 </script>
 
 <template>
-  <div data-onboarding="workspace">
+  <div
+    ref="root"
+    data-onboarding="workspace"
+  >
     <h2
       :id="`${id}-title`"
+      tabindex="-1"
       data-onboarding="step-title"
     >
       {{ t('workspace.heading') }}

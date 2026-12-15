@@ -158,8 +158,16 @@ async function submit() {
   Loads older messages of a long thread, 20 more each time. Only the newest 20 load first. `hasMore` says whether older ones are left, and `isLoadingMore` is `true` while they load.
   :::
 
+  :::field{name="isLoading / isReady"}
+  `isLoading` is `true` until the threads and the open one's messages are read. `isReady` is `true` once they are, so an empty list is a new chat and not one still loading.
+  :::
+
   :::field{name="status" type="ComputedRef<'idle' | 'sending' | 'streaming' | 'error'>"}
-  Where the last message stands. `error` holds why it failed, as a catalog error.
+  Where the last message stands.
+  :::
+
+  :::field{name="error" type="ComputedRef<BackendError | null>"}
+  Why the last message failed, as a catalog error, else why the threads or the messages could not be read.
   :::
 ::
 

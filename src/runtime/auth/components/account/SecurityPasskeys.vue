@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed, nextTick } from 'vue'
 import { busyAttributes } from '../../../core/a11y'
 import { valueLabel } from '../../../core/composables/use-labels'
 import type { Passkey } from '../../composables/use-passkeys'
 import type { SecurityPasskeysProps } from '../../../parts'
+import { returnFocus } from '../../../core/utils/focus-return'
 import { VNodes } from '../../../core/utils/vnodes'
 import { injectSecuritySettingsContext } from './security-settings'
 
@@ -13,18 +15,29 @@ import { injectSecuritySettingsContext } from './security-settings'
  * answered, shown once.
  */
 defineOptions({ name: 'SecurityPasskeys' })
-defineProps<SecurityPasskeysProps>()
+const props = defineProps<SecurityPasskeysProps>()
 const view = injectSecuritySettingsContext('SecurityPasskeys')
-const { t } = view.labels
+const { t, errorMessage } = view.labels
 const { editName } = view
 
 const meta = (row: Passkey) => [row.deviceType ? valueLabel(view.labels, 'security', 'deviceTypes', row.deviceType) : null, view.date(row.createdAt)].filter(Boolean).join(' · ')
+// A list that failed to load says why, never "no passkeys". An action's
+// failure on a list that is there shows in the message region.
+const failed = computed(() => (props.passkeys.passkeys.value === undefined ? props.passkeys.error.value : null))
+
+/** Leave the name as it was: the field goes, and focus returns to the row's Rename. */
+async function cancelRename(event: Event) {
+  const item = (event.currentTarget as HTMLElement).closest('li')
+  view.editing.value = null
+  await nextTick()
+  returnFocus(item?.querySelector<HTMLElement>('[data-security="rename"]'))
+}
 function keydown(event: KeyboardEvent, row: Passkey) {
   if (event.key === 'Enter') {
     event.preventDefault()
     void view.saveRename(row)
   }
-  if (event.key === 'Escape') view.editing.value = null
+  if (event.key === 'Escape') void cancelRename(event)
 }
 </script>
 
@@ -32,22 +45,38 @@ function keydown(event: KeyboardEvent, row: Passkey) {
   <section
     data-security="section-passkeys"
     tabindex="-1"
+    :aria-busy="passkeys.isLoading.value || undefined"
   >
-    <h3 data-security="section-title">
+    <h2 data-security="section-title">
       {{ t('passkeys') }}
-    </h3>
+    </h2>
     <p
-      v-if="passkeys.passkeys.value && passkeys.passkeys.value.length === 0"
+      v-if="passkeys.isLoading.value"
+      data-security="passkeys-loading"
+      role="status"
+      aria-live="polite"
+    >
+      {{ t('passkeysLoading') }}
+    </p>
+    <p
+      v-if="failed"
+      data-security="passkeys-error"
+      role="alert"
+    >
+      {{ errorMessage(failed) }}
+    </p>
+    <p
+      v-if="passkeys.passkeys.value?.length === 0"
       data-security="passkeys-empty"
     >
       {{ t('passkeysEmpty') }}
     </p>
     <ul
-      v-else
+      v-else-if="passkeys.passkeys.value"
       data-security="passkey-list"
     >
       <template
-        v-for="row in passkeys.passkeys.value ?? []"
+        v-for="row in passkeys.passkeys.value"
         :key="row.id"
       >
         <VNodes
@@ -85,7 +114,15 @@ function keydown(event: KeyboardEvent, row: Passkey) {
             {{ view.busy(`passkey:rename:${row.id}`) ? t('saving') : t('save') }}
           </button>
           <button
-            v-else
+            v-if="view.editing.value === row.id"
+            data-security="rename-cancel"
+            type="button"
+            @click="cancelRename"
+          >
+            {{ t('cancelRename') }}
+          </button>
+          <button
+            v-if="view.editing.value !== row.id"
             data-security="rename"
             type="button"
             :aria-label="t('renameNamed', { name: view.passkeyName(row) })"

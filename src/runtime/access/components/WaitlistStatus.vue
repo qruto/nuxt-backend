@@ -28,6 +28,7 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useAccessPhase } from '../composables/use-access'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
+import { useOutcomeFocus } from '../../core/utils/focus-return'
 import { useReturnPath } from '../../auth/composables/use-return-path'
 import { keptStatusToken, useWaitlist, type WaitlistPlace } from '../composables/use-waitlist'
 
@@ -87,13 +88,20 @@ const state = computed(() => {
   // A token that names no entry: the link does not work.
   return hadToken.value ? 'unknown' : 'join'
 })
+
+// Leaving takes the place and its button away: focus moves to the sentence that says so.
+const root = ref<HTMLElement | null>(null)
+const note = ref<HTMLElement | null>(null)
+const { remember } = useOutcomeFocus(root, note, () => state.value === 'left')
 </script>
 
 <template>
   <section
+    ref="root"
     data-waitlist="page"
     :data-state="state"
     :aria-busy="state === 'checking' || undefined"
+    @click.capture="remember"
   >
     <p
       v-if="state === 'checking'"
@@ -161,6 +169,8 @@ const state = computed(() => {
       </p>
       <p
         v-else-if="state === 'left'"
+        ref="note"
+        tabindex="-1"
         data-waitlist="status"
         role="status"
         aria-live="polite"

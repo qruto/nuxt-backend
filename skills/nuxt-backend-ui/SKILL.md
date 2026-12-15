@@ -53,7 +53,8 @@ bridge: put any kit's components in slots, parts or your own markup.
    source in, stamped with the version; `npx nuxt-backend upgrade --diff <name>` shows what
    changed upstream since. It never rewrites an ejected file.
 
-`backend: { css: false }` loads no package CSS at all: the components keep their markup,
+`backend: { css: false }` loads no package CSS but the rules that hide
+screen-reader-only words: the components keep their markup,
 `data-*` hooks and accessibility, unstyled.
 
 ## The component contract
