@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { runCommand } from 'citty'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { askOnTerminal } from '../../src/cli/ask'
-import { canPrompt, type Envelope, type Outcome, withContract } from '../../src/cli/contract'
+import { canPrompt, type Envelope, type Outcome, quoted, withContract } from '../../src/cli/contract'
 import { CommandFailure, type Failure, failureOf, Interrupted, refusal } from '../../src/cli/failure'
 import { runCli } from '../../src/cli/run'
 import { ConvexCliError } from '#hub/convex-cli'
@@ -181,10 +181,19 @@ describe('a write to production', () => {
     const said = [...stdout, ...stderr].join('\n')
     expect(said).toContain('it writes production, which takes --yes')
     expect(said).toContain('The old rows go for good.')
-    expect(said).toContain(`npx nuxt-backend sample --prod ${flags.length ? '--json ' : ''}--cwd ${rootDir} --yes`)
+    const again = flags.length ? printed().errors[0]!.fix : said
+    expect(again).toContain(`npx nuxt-backend sample --prod ${flags.length ? '--json ' : ''}--cwd ${quoted(rootDir)} --yes`)
     expect(process.exitCode).toBe(2)
     expect(askOnTerminal).not.toHaveBeenCalled()
     expect(run).not.toHaveBeenCalled()
+  })
+
+  it('names the command as its shell takes it back', () => {
+    expect(quoted('--prod', 'win32')).toBe('--prod')
+    // `cmd` takes double quotes alone, PowerShell and a POSIX shell either.
+    expect(quoted('C:\\my app', 'win32')).toBe('"C:\\my app"')
+    expect(quoted('my app', 'linux')).toBe(`'my app'`)
+    expect(quoted(`Ada's app`, 'darwin')).toBe(`'Ada'\\''s app'`)
   })
 
   it('asks a person at a terminal, and takes only a yes', async () => {

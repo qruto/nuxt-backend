@@ -161,10 +161,14 @@ export async function confirmProduction({ yes, json, command, confirms }: { yes:
 export const CLI = 'nuxt-backend'
 
 /** A flag and its value as a person typed them, safe to paste back into a shell. */
-const quoted = (arg: string): string => /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll('\'', '\'\\\'\'')}'`
+export function quoted(arg: string, platform: NodeJS.Platform = process.platform): string {
+  if (/^[\w@%+=:,./-]+$/.test(arg)) return arg
+  // Double quotes on Windows: `cmd` reads a single one as part of the word.
+  return platform === 'win32' ? `"${arg.replaceAll('"', '\\"')}"` : `'${arg.replaceAll('\'', '\'\\\'\'')}'`
+}
 
 /** The command as it was run, to run again with a flag more. */
-const asRun = (path: string, rawArgs: readonly string[]): string => ['npx nuxt-backend', path, ...rawArgs.map(quoted)].join(' ')
+const asRun = (path: string, rawArgs: readonly string[]): string => ['npx nuxt-backend', path, ...rawArgs.map(arg => quoted(arg))].join(' ')
 
 /** Print a failure for a person: what happened, then the one command that fixes it. */
 function printFailure(path: string, failure: Failure): void {
