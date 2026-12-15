@@ -12,7 +12,7 @@ import { normalizeEmail, randomToken, sha256Hex } from '../../core/tokens.js'
 import { expandAiExport } from '../../ai/account-export.js'
 import { callerId, packagedBuilders, type PackagedRateLimiter } from '../../core/packaged.js'
 import { ownCaller } from '../../core/policy.js'
-import { type Audit, type AuditCtx, setupAudit } from '../../events/index.js'
+import { type AuditCtx, type EventTrail, setupAudit } from '../../events/index.js'
 import type { AccountBillingErasure, AccountBillingExport } from '../../billing/types/surface.js'
 import type { Email } from '../../email/index.js'
 import type { EmailTemplateData } from '../../email/templates.js'
@@ -121,7 +121,7 @@ export interface SetupAccountOptions {
    */
   paths?: Partial<BackendPaths>
   /** The app's events domain: an export is recorded through it (`account.data_exported`); without it, on the component's own trail. */
-  audit?: Pick<Audit, 'recordBackendEvent'>
+  audit?: EventTrail
   /** Your own tables, by a key of yours: what each holds, and how it is exported and erased. */
   sources?: Record<string, AccountDataSource>
   /**
@@ -474,13 +474,13 @@ export interface AccountComponents {
 
 interface AccountRefs {
   account: {
-    forget: FunctionReference<'mutation', 'internal', { userId?: string, email?: string }, AccountErasurePlan>
-    reportFailure: FunctionReference<'mutation', 'internal', { source: string, attempts: number }, null>
+    forget: FunctionReference<'mutation', 'internal', { userId?: string, email?: string, forward?: string }, AccountErasurePlan>
+    reportFailure: FunctionReference<'mutation', 'internal', { source: string, attempts: number, forward?: string }, null>
     soleOwnerships: FunctionReference<'query', 'internal', { userId: string }, string[]>
     requestDeletion: FunctionReference<'mutation', 'internal', { userId: string, graceMs: number, tokenHash: string }, AccountDeletion & { timer: string | null }>
     deletion: FunctionReference<'query', 'internal', { userId: string }, AccountDeletion | null>
     cancelDeletion: FunctionReference<'mutation', 'internal', { userId?: string, tokenHash?: string }, { userId: string } | null>
-    forgetDue: FunctionReference<'mutation', 'internal', { userId: string }, AccountErasurePlan | { postponed: string[], deletesAt: number } | null>
+    forgetDue: FunctionReference<'mutation', 'internal', { userId: string, forward?: string }, AccountErasurePlan | { postponed: string[], deletesAt: number } | null>
     bundleFiles: FunctionReference<'action', 'internal', { exportId: string, files: Array<{ storageId: string, name: string, size: number }> }, Array<{ url: string, bytes: number, files: string[] }>>
     startExport: FunctionReference<'mutation', 'internal', { userId: string }, { exportId: string, createdAt: number, expiresAt: number }>
     exportData: FunctionReference<'query', 'internal', { userId: string }, (Record<string, unknown> & { ownedAlone: string[] }) | null>
@@ -581,6 +581,11 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   const sources = Object.entries(options.sources ?? {})
   const backend = components.backend as { audit?: unknown, adapter?: unknown }
   const trail = options.audit ?? (backend.audit && backend.adapter ? setupAudit(components) : undefined)
+  /** `onEvent`'s handle, for the event the component records when an erasure stops. */
+  const forwarding = async (): Promise<{ forward?: string }> => {
+    const forward = await options.audit?.forward?.()
+    return forward ? { forward } : {}
+  }
   // The scaffold's `eraseAccountData`, by the module name every account function goes by.
   const eraseByName = makeFunctionReference<'action', ErasureArgs>(ERASE_ACCOUNT_FUNCTION) as unknown as FunctionReference<'action', 'internal', ErasureArgs>
   const appPart = Boolean(options.billing || options.email || sources.some(([, source]) => source.forget))
@@ -644,7 +649,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   /** The end of a grace period: erase the account unless its deletion was cancelled meanwhile. */
   const finishDue = async (ctx: AccountWriteCtx, userId: string): Promise<null> => {
-    const plan = await ctx.runMutation(refs.account.forgetDue, { userId })
+    const plan = await ctx.runMutation(refs.account.forgetDue, { userId, ...await forwarding() })
     if (plan && 'postponed' in plan) {
       // It became the only owner of a workspace others belong to: erasing it now would leave them without one.
       await scheduleDue(ctx, userId, plan.deletesAt)
@@ -683,7 +688,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
             return null
           }
           logBackend('error', 'account.erasure_failed', `An account's erasure gave up on its ${source} participant after ${attempt} tries; its plan is kept and tried again later.`, error)
-          await ctx.runMutation(refs.account.reportFailure, { source, attempts: attempt })
+          await ctx.runMutation(refs.account.reportFailure, { source, attempts: attempt, ...await forwarding() })
           failed.add(source)
         }
       }
@@ -735,6 +740,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     const plan = await ctx.runMutation(refs.account.forget, {
       ...(target.userId ? { userId: target.userId } : {}),
       ...(target.email ? { email: target.email } : {}),
+      ...await forwarding(),
     })
     // Run again after its app part gave up: what that part was meant to erase, not what is left to work out.
     const kept = appPart ? await ctx.runQuery(refs.erasures.failure, targetOf(target)) : null

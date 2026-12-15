@@ -223,7 +223,7 @@ describe('integrations', () => {
   test('nuxt-backend/events', () => {
     const components = null as unknown as Parameters<typeof setupAudit>[0]
     const audit = setupAudit(components)
-    expectTypeOf(audit).toEqualTypeOf<Audit>()
+    expectTypeOf(audit).toExtend<Audit>()
     const ctx = null as unknown as Parameters<Audit['recordBackendEvent']>[0]
     // A package kind takes its own fields, typed.
     void audit.recordBackendEvent(ctx, { type: 'workspace.member_invited', entityId: 'w1', data: { role: 'member' } })

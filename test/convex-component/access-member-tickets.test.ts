@@ -10,7 +10,7 @@ import { setupBilling, setupReferrals } from 'nuxt-backend/billing'
 import { setupEmail } from '#hub/email'
 import type { AccessConsole, MemberTicket, MemberTicketsOptions } from 'nuxt-backend/access'
 import { setupAccess } from '#hub/access'
-import type { ReferralCodeView, ReferralsView } from '../../src/convex/billing/referrals/index'
+import type { ReferralCodeView, Referrals, ReferralsView } from '../../src/convex/billing/referrals/index'
 import { formatAuthSecret } from '../../src/convex/core/secrets'
 import { inviteHash, memberTicketToken } from '../../src/convex/access/tickets'
 
@@ -35,8 +35,8 @@ const program = { on: true }
 const referrals = setupReferrals(components as never, { billing: setupBilling(components as never, { email: setupEmail(components as never), catalog: {} }) })
 
 /** An app whose access runs member tickets, its gate re-exported for the tests. */
-function memberApp(options: Pick<MemberTicketsOptions, 'chain' | 'referrals'> = {}) {
-  const access = setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit })
+function memberApp(options: Pick<MemberTicketsOptions, 'chain'> = {}, referralProgram: Pick<Referrals, 'claimFor'> | undefined = undefined) {
+  const access = setupAccess(components as never, { phases: ['early-access', 'invite-only', 'public'], audit, referrals: () => referralProgram })
   const memberTickets = access.memberTickets({ uses: 3, lifetime: 60 * DAY, enabled: () => program.on, ...options })
   const admission = queryGeneric({
     args: { email: v.string(), code: v.optional(v.string()) },
@@ -301,8 +301,8 @@ describe('a member\'s ticket', () => {
     expect(await chained.mutation(redeemRef, { email: 'friend-of-friend@example.org', code: guestToken, ticket: 'access-link' })).toMatchObject({ ticket: 'member-ticket' })
   })
 
-  test('claims each friend it admits as its member\'s referral with `referrals`, as the account is made, whatever code a link carries', async () => {
-    const referring = memberApp({ referrals })()
+  test('claims each friend it admits as its member\'s referral where the app runs a referral program, as the account is made, whatever code a link carries', async () => {
+    const referring = memberApp({}, referrals)()
     const ada = await asUser(referring, { email: 'ada@panels.example' })
     const mallory = await asUser(referring, { email: 'mallory@elsewhere.example' })
     const token = tokenOf(await ada.mutation(issueMemberTicket, {}))
@@ -321,7 +321,7 @@ describe('a member\'s ticket', () => {
     expect(await ada.query(getReferrals, {})).toMatchObject({ claimed: 1 })
   })
 
-  test('claims nobody without `referrals`, and a program that fails never fails the sign-up', async () => {
+  test('claims nobody without a referral program, and a program that fails never fails the sign-up', async () => {
     const ada = await asUser(t, { email: 'ada@panels.example' })
     const { friend } = await signUp(t, 'friend@example.org', tokenOf(await ada.mutation(issueMemberTicket, {})))
     expect(await ada.query(getReferrals, {})).toMatchObject({ claimed: 0 })
@@ -330,7 +330,7 @@ describe('a member\'s ticket', () => {
     expect(await friend.mutation(claimReferral, { code: theirs })).toEqual({ claimed: true })
 
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const failing = memberApp({ referrals: { claimFor: () => Promise.reject(new Error('down')) } })()
+    const failing = memberApp({}, { claimFor: () => Promise.reject(new Error('down')) })()
     const host = await asUser(failing, { email: 'ada@panels.example' })
     const { taken } = await signUp(failing, 'friend@example.org', tokenOf(await host.mutation(issueMemberTicket, {})))
     expect(taken).toEqual({ ticket: 'member-ticket', label: 'member' })
@@ -338,12 +338,10 @@ describe('a member\'s ticket', () => {
 
     // A program that throws once its claim is made leaves the friend counted: the warning says they may not be, never that they are not.
     warn.mockClear()
-    const late = memberApp({
-      referrals: {
-        claimFor: async (ctx, input) => {
-          await referrals.claimFor(ctx, input)
-          throw new Error('activity down')
-        },
+    const late = memberApp({}, {
+      claimFor: async (ctx, input) => {
+        await referrals.claimFor(ctx, input)
+        throw new Error('activity down')
       },
     })()
     const grace = await asUser(late, { email: 'grace@panels.example' })
@@ -373,7 +371,6 @@ describe('a member\'s ticket', () => {
     expect(() => fresh().memberTickets({ uses: 0 })).toThrow(/uses/)
     expect(() => fresh().memberTickets({ uses: 1.5 })).toThrow(/uses/)
     expect(() => fresh().memberTickets({ lifetime: 400 * DAY })).toThrow(/lifetime/)
-    expect(() => fresh().memberTickets({ referrals: true as never })).toThrow(/`referrals` is not your backend's: pass `backend\.referrals`/)
     const access = fresh()
     expect(access.memberTickets()).toMatchObject({ uses: 3, lifetime: 60 * DAY })
     expect(() => access.memberTickets()).toThrow(/once/)

@@ -547,9 +547,11 @@ export const touch = mutation({
     progress: v.optional(v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })),
     /** The app's daily AI spend limit, in US dollars (`defineBackend({ ai: { spendLimit } })`), checked once the usage is added. */
     spendLimitUsd: v.optional(v.number()),
+    /** The app's `onEvent`, by its handle, for the event a reached limit records. */
+    forward: v.optional(v.string()),
   },
   returns: v.union(v.null(), v.object({ owner: v.string(), userId: v.optional(v.string()) })),
-  handler: async (ctx, { jobId, until, attempt, lastError, usage, progress, spendLimitUsd }) => {
+  handler: async (ctx, { jobId, until, attempt, lastError, usage, progress, spendLimitUsd, forward }) => {
     const job = await jobOf(ctx, jobId)
     if (!job) return null
     const whose = job.userId === undefined ? { owner: job.owner } : { owner: job.owner, userId: job.userId }
@@ -561,7 +563,7 @@ export const touch = mutation({
       usage: usage && addUsage(job.usage, usage),
       progress,
     }))
-    if (usage) await addAiCost(ctx, job, Date.now(), { usage, ...(spendLimitUsd === undefined ? {} : { spendLimitUsd }) })
+    if (usage) await addAiCost(ctx, job, Date.now(), { usage, spendLimitUsd, forward })
     return whose
   },
 })

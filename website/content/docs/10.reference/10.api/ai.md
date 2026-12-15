@@ -1853,7 +1853,7 @@ Why someone reports content: the one-click reasons, and the notice form's legal 
 ### AiOptions
 
 ```ts
-type AiOptions = Omit<SetupAiConfig, "billing" | "rateLimiter" | "adminRoles" | "adminUserIds">;
+type AiOptions = Omit<SetupAiConfig, "audit" | "billing" | "rateLimiter" | "adminRoles" | "adminUserIds">;
 ```
 
 **`Experimental`**

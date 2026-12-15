@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { actionGeneric, mutationGeneric, queryGeneric } from 'convex/server'
+import { actionGeneric, componentsGeneric, mutationGeneric, queryGeneric } from 'convex/server'
 import { v } from 'convex/values'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { API_FILE, apiText, functionRow, functionRows, GATES, MANIFEST_FILE, manifestText, neededKeys, readFunctionRows, STATIC_MODULES, validatorHash } from '../../scripts/packaged-api.mjs'
@@ -402,6 +402,42 @@ describe('the hooks', () => {
     expect(options).not.toHaveProperty('onUserDeleted')
     expect(options.access).toBeDefined()
     expect(options.account).toBeDefined()
+  })
+})
+
+describe('the app\'s one trail', () => {
+  it('every domain records on the trail that carries `events.onEvent`: none builds its own', async () => {
+    vi.resetModules()
+    const built = vi.fn()
+    vi.doMock('#hub/audit', async (original) => {
+      const real = await original<typeof import('#hub/audit')>()
+      return { ...real, setupAudit: (components: never, options: never) => (built(options), real.setupAudit(components, options)) }
+    })
+    const [{ defineBackend }, { defineJobQueue }] = await Promise.all([import('nuxt-backend/server'), import('../../src/convex/ai/jobs/api')])
+    const onEvent = 'internal.growth.onEvent' as never
+    const backend = defineBackend({
+      events: { onEvent },
+      admin: { reports: { describe: async () => null, hide: async () => {} } },
+      billing: {} as never,
+      ai: {} as never,
+      referrals: {} as never,
+    })
+    defineJobQueue(componentsGeneric() as never, { ai: backend.ai })
+    vi.doUnmock('#hub/audit')
+    expect(built).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ onEvent }))
+  })
+
+  it('a friend a member\'s ticket admits counts for the member once the app has a referral program', async () => {
+    vi.resetModules()
+    const seen: Array<{ referrals?: () => unknown }> = []
+    vi.doMock('#hub/access', async (original) => {
+      const real = await original<typeof import('#hub/access')>()
+      return { ...real, setupAccess: (components: never, options: never) => (seen.push(options), real.setupAccess(components, options)) }
+    })
+    const { defineBackend } = await import('nuxt-backend/server')
+    const backend = defineBackend({ billing: {} as never, referrals: {} as never })
+    vi.doUnmock('#hub/access')
+    expect(seen[0]!.referrals!()).toBe(backend.referrals)
   })
 })
 

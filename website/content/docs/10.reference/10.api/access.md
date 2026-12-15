@@ -136,7 +136,6 @@ Options for [Access.memberTickets](/docs/reference/api/server#membertickets).
 | <a id="lifetime"></a> `lifetime?` | `number` | How long a ticket works from when the member asks for it, in milliseconds. Default 60 days, at most a year. |
 | <a id="enabled"></a> `enabled?` | (`ctx`) => `boolean` \| `Promise`\<`boolean`\> | Whether the program runs now, for a switch of the app's own (a flag, say): `false` answers `off`, issues nothing, and the links already shared admit nobody (`revoked`) until it is on again. Default: while the app is closed. **Guarantee** - Runs: in the query or mutation that reads or mints a member's ticket, and in each code check and sign-up that brings a code or link (nobody signed in), in its transaction - Delivery: once per read, per mint and per code checked; a live read runs it again whenever what it read changes - Order: a read or a mint asks it after the phase (a public app answers `open` without asking), before the member's ticket; a code check or a sign-up, before the code's row is read - When it throws: the read, the mint, the check or the sign-up fails with its error, and nothing is minted or taken - Idempotency: a read: it may run many times for one member or code, and writes nothing |
 | <a id="chain"></a> `chain?` | `boolean` | Let an account a member ticket admitted hold one of its own (default `false`). Without it, such an account reads `off`, and a ticket it held from before admits nobody: one member brings their friends, as a workspace invitation does, not a chain of strangers past the waitlist. |
-| <a id="referrals"></a> `referrals?` | `Pick`\<[`Referrals`](/docs/reference/api/billing#referrals-1), `"claimFor"`\> | The app's referral program (the referrals domain), so each friend a member's ticket admits counts as the member's referral: it is claimed for the member as the friend's account is made, whichever page, browser or link the friend signed up from. The ticket decides, never the address: the link carries nothing for it. The claim's own checks hold (the first referral claimed wins, an address that is the member's is refused), and the member's reward waits for the friend's first paid order and the hold, as for any referral. A claim that cannot be made never fails the sign-up. Default: none, and a member's ticket claims nothing. |
 
 ***
 
@@ -312,6 +311,7 @@ Launch phases, invites and the waitlist, the `access` key of `defineBackend`.
   \| `"email"`
   \| `"paths"`
   \| `"rateLimiter"`
+  \| `"referrals"`
   \| `"waitlist"`
   \| `"adminRoles"`
   \| `"adminUserIds"`\>

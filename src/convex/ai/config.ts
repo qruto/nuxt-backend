@@ -5,6 +5,7 @@ import type { RateLimitConfig } from '@convex-dev/rate-limiter'
 import type { LanguageModel } from 'ai'
 import type { BillingDomain } from '../billing/types/surface.js'
 import type { BillingComponents } from '../billing/types/setup.js'
+import type { EventTrail } from '../events/index.js'
 import type { Chat, ChatConfig } from './chat.js'
 import type { Knowledge, KnowledgeConfig } from './knowledge.js'
 import type { TokenPriceTable } from './pricing.js'
@@ -103,6 +104,7 @@ export interface AiComponents {
         owner: string
         usage: { usd?: number, input: number, output: number, cached: number }
         spendLimitUsd?: number
+        forward?: string
       }, null>
       summary: FunctionReference<'query', 'internal', { since: number }, AiCosts>
     }
@@ -330,6 +332,8 @@ export interface SetupAiConfig {
    * Omit to leave them unthrottled.
    */
   rateLimiter?: AiRateLimiter
+  /** The app's events: the job queue's are recorded through it, and the one a reached `spendLimit` records reaches its `onEvent`. */
+  audit?: EventTrail
   /** CORS origin for the stream endpoint. Defaults to the `SITE_URL` env var. */
   cors?: { origin?: string }
   /** The app-wide roles that read what AI cost and run the job queue's console, read fresh. Default `['admin']`. */

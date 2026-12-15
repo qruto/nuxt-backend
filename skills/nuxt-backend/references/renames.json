@@ -491,6 +491,21 @@
     {
       "release": "0.7.0",
       "kind": "option",
+      "from": "memberTickets({ referrals })",
+      "to": null,
+      "change": "removed",
+      "section": "One file, `backend.ts`, wires the backend",
+      "note": "with the `referrals` key set, each friend a member's ticket admits counts as the member's referral by itself",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bmemberTickets\\(\\{[^)]*\\breferrals\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#one-file-backendts-wires-the-backend"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
       "from": "FlagDefinition.variants",
       "to": null,
       "change": "removed",

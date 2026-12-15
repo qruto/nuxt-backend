@@ -16,6 +16,7 @@ import { checkedMetadata, type QueueBilling } from './billing.js'
 
 /** Running jobs: kinds and steps as durable workflows, and `runQueue` (the pick, the stall sweep, progress, each workflow's end and the claim at sign-up). */
 export function createRun(core: QueueCore, { billStep, requireRefundableMeter }: Pick<QueueBilling, 'billStep' | 'requireRefundableMeter'>) {
+  const { spendLimit } = core.context
   const { options, billing, rateLimiter, paused, aiConfig, routing, workflow, backend, queue, provenanceRows, policy, fn, schedulePick, scheduleRefund, defaultsOf, lease } = core
 
   // ── Kinds and steps ─────────────────────────────────────────────────────
@@ -115,7 +116,7 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
     const failed = classifyStepError(error, calls)
     const text = errorText(error)
     logBackend('warn', 'ai.job_step_failed', `Job ${jobId}, attempt ${attempt.attempt}: a step failed (${failed.kind}).`, error)
-    await ctx.runMutation(queue.touch, defined({ jobId, until: lease(), lastError: text, usage: usageOf(calls), spendLimitUsd: aiConfig.spendLimit?.usdPerDay }))
+    await ctx.runMutation(queue.touch, defined({ jobId, until: lease(), lastError: text, usage: usageOf(calls), ...await spendLimit() }))
     const outcome = modelOutcomeOf(failed)
     if (modelId && outcome) await ctx.runMutation(queue.recordModel, { model: modelId, outcome, ...defaultsOf(modelId) })
     // An empty image answer is tried once more at most: each try bills the prompt again.
@@ -177,7 +178,7 @@ export function createRun(core: QueueCore, { billStep, requireRefundableMeter }:
           clearTimeout(timer)
         }
         const usage = usageOf(calls)
-        await ctx.runMutation(queue.touch, defined({ jobId, until: lease(), usage, spendLimitUsd: aiConfig.spendLimit?.usdPerDay }))
+        await ctx.runMutation(queue.touch, defined({ jobId, until: lease(), usage, ...await spendLimit() }))
         for (const model of usage?.models ?? []) await ctx.runMutation(queue.recordModel, { model, outcome: 'ok', ...defaultsOf(model) })
         return { ok: true, value }
       },

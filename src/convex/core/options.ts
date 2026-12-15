@@ -24,7 +24,7 @@ export interface AuthOptions extends Omit<SetupAuthOptions<RegisteredDataModel>,
 export type AccountOptions = Omit<SetupAccountOptions, 'audit' | 'billing' | 'email' | 'paths' | 'rateLimiter'>
 
 /** The admin console, the `admin` key of `defineBackend`. With `reports`, the content duties: the report functions exist once it is set. */
-export type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'email' | 'paths'>
+export type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, 'audit' | 'email' | 'paths'>
 
 /**
  * Email, the `email` key of `defineBackend`: templates, topics, the theme.
@@ -42,10 +42,10 @@ export type AuditOptions = Omit<SetupAuditOptions, 'notifications' | 'rateLimite
 export type StorageOptions = Omit<SetupStorageOptions, 'billing' | 'rateLimiter'>
 
 /** AI, the `ai` key of `defineBackend`. Needs `billing` beside it. */
-export type AiOptions = Omit<SetupAiConfig, 'billing' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
+export type AiOptions = Omit<SetupAiConfig, 'audit' | 'billing' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
 
 /** Launch phases, invites and the waitlist, the `access` key of `defineBackend`. */
-export interface AccessOptions extends Omit<SetupAccessOptions, 'audit' | 'email' | 'paths' | 'rateLimiter' | 'waitlist' | 'adminRoles' | 'adminUserIds'> {
+export interface AccessOptions extends Omit<SetupAccessOptions, 'audit' | 'email' | 'paths' | 'rateLimiter' | 'referrals' | 'waitlist' | 'adminRoles' | 'adminUserIds'> {
   /** The waitlist of the `early-access` phase: the rule its line runs on, and the questions asked beside the address. */
   waitlist?: NonNullable<SetupAccessOptions['waitlist']> & Pick<SetupWaitlistOptions, 'questions'>
 }

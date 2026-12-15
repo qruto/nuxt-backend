@@ -2,7 +2,7 @@ import type { PropertyValidators } from 'convex/values'
 import { PersistentTextStreaming } from '@convex-dev/persistent-text-streaming'
 import type { BillingDomain } from '../billing/types/surface.js'
 import type { AiComponents, AiRateLimiter, MeteredStreamConfig, SetupAiConfig } from './config.js'
-import { costRecorder, type RecordCost } from './costs.js'
+import { costRecorder, type RecordCost, type SpendLimitArgs } from './costs.js'
 import { type ModelRouting, requireModelId, routingOf } from './models.js'
 import { createModeration, type FlagRefs, type Moderation } from './moderation.js'
 import { backendEnvironment } from '../core/delivery.js'
@@ -49,6 +49,8 @@ export interface AiContext {
   moderation: Moderation
   /** Record what a run's model calls cost, against who made it: the Costs tab and the AI spend alert read it. */
   recordCost: RecordCost
+  /** The app's `spendLimit`, as each record of a cost hands it to the component. */
+  spendLimit: () => Promise<SpendLimitArgs>
   /** Who counts as an administrator: the `admin` key's `adminRoles` and `adminUserIds`. */
   administrators: Administrators
   /**
@@ -92,7 +94,12 @@ export function createAiContext(components: AiComponents, config: SetupAiConfig)
 
   // The component's storage, where an upload not yet claimed waits for the check.
   const storage = (components.backend as unknown as { storage?: Parameters<typeof createModeration>[1] }).storage
-  const recordCost = costRecorder(components.backend.costs, usdPerDay)
+  const spendLimit: AiContext['spendLimit'] = async () => {
+    if (usdPerDay === undefined) return {}
+    const forward = await config.audit?.forward?.()
+    return { spendLimitUsd: usdPerDay, ...(forward ? { forward } : {}) }
+  }
+  const recordCost = costRecorder(components.backend.costs, spendLimit)
   const moderation = createModeration({ moderation: config.moderation, routing }, storage, recordCost, (components.backend as unknown as { moderation?: FlagRefs }).moderation)
 
   const paused = pauseCheck(components.backend)
@@ -107,5 +114,5 @@ export function createAiContext(components: AiComponents, config: SetupAiConfig)
   const administrators: Administrators = { roles: config.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: config.adminUserIds ?? [] }
   // The builders touch no auth table until the first call: the AI domain itself reads none.
   const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: rateLimiter as never })
-  return { config, billing, rateLimiter, pts, requests, cache, paused, refuseAi, corsOrigin, streamTimeout, streamRegistry, moderation, recordCost, routing, administrators, fn }
+  return { config, billing, rateLimiter, pts, requests, cache, paused, refuseAi, corsOrigin, streamTimeout, streamRegistry, moderation, recordCost, spendLimit, routing, administrators, fn }
 }

@@ -262,14 +262,14 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       forget: FunctionReference<
         "mutation",
         "internal",
-        { email?: string; userId?: string },
+        { email?: string; forward?: string; userId?: string },
         { deleted: Array<string>; email?: string; left: Array<string> },
         Name
       >;
       forgetDue: FunctionReference<
         "mutation",
         "internal",
-        { userId: string },
+        { forward?: string; userId: string },
         | { deleted: Array<string>; email?: string; left: Array<string> }
         | null
         | { deletesAt: number; postponed: Array<string> },
@@ -285,7 +285,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       reportFailure: FunctionReference<
         "mutation",
         "internal",
-        { attempts: number; source: string },
+        { attempts: number; forward?: string; source: string },
         null,
         Name
       >;
@@ -4082,6 +4082,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         {
+          forward?: string;
           owner: string;
           spendLimitUsd?: number;
           usage: {
@@ -5547,6 +5548,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         {
           attempt?: boolean;
+          forward?: string;
           jobId: string;
           lastError?: string;
           progress?: { done: number; label?: string; total: number };

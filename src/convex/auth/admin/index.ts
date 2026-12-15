@@ -5,6 +5,7 @@ import { type Administrators, isAdministrator } from '../../core/policy.js'
 import { packagedBuilders } from '../../core/packaged.js'
 import { vAdminUserDetail, vAdminUserPage, vAdminWorkspaceDetail, vAdminWorkspacePage, vFunnelReport } from './validators.js'
 import type { FunnelReport } from '../../events/funnel.js'
+import type { EventTrail } from '../../events/index.js'
 import type { Email } from '../../email/index.js'
 import { createReports, type ReportsApi, type ReportsOptions, type ReportsRateLimiter } from '../../ai/reports/index.js'
 import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
@@ -221,6 +222,8 @@ export interface SetupAdminOptions<DM extends GenericDataModel = GenericDataMode
    * `{SITE_URL}{paths.report}` (`pages.report`, `/report` by default).
    */
   paths?: Partial<BackendPaths>
+  /** The app's events, where `reports` records its decisions; without it, the component's own trail. */
+  audit?: EventTrail
   /** The app's one rate limiter (`defineBackend` passes it), which the report forms spend `report` and `reportGlobal` of; without it, the package's own limits on the mounted rate limiter. */
   rateLimiter?: ReportsRateLimiter
 }
@@ -509,7 +512,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
   })
 
   const reports = options.reports
-    ? createReports(components as never, options.reports, { email: options.email as Pick<Email, 'sendTemplate'>, administrators, rateLimiter: options.rateLimiter, reportPath: resolveBackendPaths(options.paths).report })
+    ? createReports(components as never, options.reports, { email: options.email as Pick<Email, 'sendTemplate'>, audit: options.audit, administrators, rateLimiter: options.rateLimiter, reportPath: resolveBackendPaths(options.paths).report })
     : undefined
 
   return {

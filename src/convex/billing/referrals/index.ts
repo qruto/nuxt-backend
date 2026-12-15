@@ -203,7 +203,7 @@ export interface Referrals {
   /**
    * Claim a new account's referral for `referrerId` from server code, in a
    * mutation or an action: what a member's ticket does for the friend it
-   * admits (`access.memberTickets({ referrals })`). The referrer's code is
+   * admits (`access.memberTickets`). The referrer's code is
    * made if they have none. The checks are the claim's own: the first
    * referral claimed wins, an account older than a day is past
    * attribution, an address that is the referrer's is refused, and the

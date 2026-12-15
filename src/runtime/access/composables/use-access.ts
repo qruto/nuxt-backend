@@ -139,9 +139,8 @@ export interface UseInviteReturn {
    * Where the way on to sign in goes: the sign-in page, which hands the kept
    * code over; with a `referral`, returning to that referral page, where
    * the person claims it with its button once signed in. A member's ticket
-   * of `memberTickets({ referrals })` has claimed the friend for its
-   * member by then, whatever the address says. `null` with the sign-in
-   * page turned off.
+   * has claimed the friend for its member by then, whatever the address
+   * says. `null` with the sign-in page turned off.
    */
   signInTo: ComputedRef<string | null>
 }
@@ -378,7 +377,7 @@ const missingTickets = (name: string) => new Error(`[nuxt-backend] useMemberTick
  * friends past the waitlist. `issue` mints it the first time and answers
  * the same one after, until it expires. The token rides in the link's
  * fragment, out of every server's logs, and the packaged `/invite` page
- * redeems it. With `memberTickets({ referrals })`, each friend it admits
+ * redeems it. Where the app runs a referral program, each friend it admits
  * counts as the member's referral from the moment their account is made.
  *
  * @example

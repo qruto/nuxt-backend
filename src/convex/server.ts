@@ -441,7 +441,8 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   const ownBilling = billing ? { billing } : {}
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter })
   const { questions, rule } = accessParts(options.access)
-  const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter })
+  // Bound late, as billing's own domains come after this one. Read when a sign-up is admitted.
+  const access = setupAccess(components, { ...rule, ...administrators, audit: events, email, paths, rateLimiter: limiter, referrals: () => referrals })
   const waitlist = setupWaitlist(components, { questions, access, email, paths, rateLimiter: limiter })
   const { authComponent, createAuth, ...authApi } = setupAuth<RegisteredDataModel>(components, builders.query, {
     ...options.auth,
@@ -456,13 +457,13 @@ export function defineBackend(options: BackendOptions = {}): Backend {
     ...authHooks(options.hooks ?? {}),
   })
   // One shared limiter: a `user` or a `member` write spends `write`.
-  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }) })
+  const { authed, workspace, admin: adminTier, setUserRole } = createFunctions<RegisteredDataModel>(builders, { components, ...ownBilling, rateLimiter: limits, limits: { authed: 'write', workspace: 'write' }, administrators: { roles: administrators.adminRoles, userIds: administrators.adminUserIds }, limitNames: Object.keys({ ...DEFAULT_LIMITS, ...options.limits }), forward: events.forward })
   // The report emails and the appeal link of `admin.reports` go through this call's email and paths.
-  const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, paths, rateLimiter: limiter })
-  const webhooks = setupWebhooks(components, administrators)
+  const admin = setupAdmin<RegisteredDataModel>(components, { ...options.admin, email, audit: events, paths, rateLimiter: limiter })
+  const webhooks = setupWebhooks(components, { ...administrators, audit: events })
   const flags = setupFlags(components, { flags: checkedFlags(options.flags), audit: events, ...ownBilling, ...administrators })
   const storage = setupStorage<RegisteredDataModel>(components, { ...options.storage, ...ownBilling, rateLimiter: limiter })
-  const ai = billing && configured.has('ai') ? setupAi(components, { ...options.ai, ...administrators, billing, rateLimiter: limits } as SetupAiConfig) : undefined
+  const ai = billing && configured.has('ai') ? setupAi(components, { ...options.ai, ...administrators, billing, audit: events, rateLimiter: limits } as SetupAiConfig) : undefined
   const referrals = billing && configured.has('referrals') ? setupReferrals(components, { ...options.referrals, billing }) : undefined
   // With no billing nothing starts a free plan: an entity made outside the auth routes queues no function by name.
   if (!billing) onEntityCreated(createAuth, async () => {})

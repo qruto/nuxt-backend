@@ -21,7 +21,7 @@ import { addressDigest, mailboxOf } from '../../access/waitlist/rules.js'
 import { type AdapterFindOne, type Administrators, createAccessReads } from '../../core/policy.js'
 import { callerId, packagedBuilders } from '../../core/packaged.js'
 import { vAppealView, vReason, vReportsConsole, vSubject } from './validators.js'
-import { setupAudit } from '../../events/index.js'
+import { type EventTrail, setupAudit } from '../../events/index.js'
 import type { EmailTemplateData } from '../../email/templates.js'
 import type { Email } from '../../email/index.js'
 import { verifyHuman } from '../../core/functions.js'
@@ -388,7 +388,7 @@ export interface ReportsRateLimiter {
  *
  * @internal
  */
-export function createReports(components: { backend: unknown, rateLimiter?: unknown }, options: ReportsOptions, deps: { email: Pick<Email, 'sendTemplate'>, administrators: Administrators, reportPath: string, rateLimiter?: ReportsRateLimiter }) {
+export function createReports(components: { backend: unknown, rateLimiter?: unknown }, options: ReportsOptions, deps: { email: Pick<Email, 'sendTemplate'>, administrators: Administrators, reportPath: string, audit?: EventTrail, rateLimiter?: ReportsRateLimiter }) {
   if (typeof options?.describe !== 'function' || typeof options.hide !== 'function') {
     throw new TypeError('[nuxt-backend] defineBackend({ admin: { reports } }): `describe` and `hide` are functions: what a reported thing is, and how it is hidden.')
   }
@@ -397,7 +397,7 @@ export function createReports(components: { backend: unknown, rateLimiter?: unkn
   const reads = createAccessReads(backend.adapter.findOne)
   const { email, administrators } = deps
   const fn = packagedBuilders({ components: components as never, administrators })
-  const audit = setupAudit(components as never)
+  const audit = deps.audit ?? setupAudit(components as never)
   const limiter = (deps.rateLimiter as RateLimiter<{ report: typeof DEFAULT_LIMITS.report, reportGlobal: typeof DEFAULT_LIMITS.reportGlobal }> | undefined) ?? (components.rateLimiter
     ? new RateLimiter(components.rateLimiter as never, { report: DEFAULT_LIMITS.report, reportGlobal: DEFAULT_LIMITS.reportGlobal })
     : undefined)

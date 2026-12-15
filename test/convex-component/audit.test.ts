@@ -141,6 +141,14 @@ describe('recordBackendEvent', () => {
     expect(await t.query(heardRef, {})).toHaveLength(2)
   })
 
+  test('dates the activation a late event causes when the event happened', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    const ada = await asUser(t, { email: 'ada@example.com' })
+    const at = Date.now() - 10 * 24 * 3600_000
+    await t.mutation(recordRef, { event: { type: 'app.project_published', actor: ada.userId, subjectId: ada.userId }, late: { at, overtaken: false } })
+    expect((await entries()).map(entry => [entry.type, entry.at]).sort()).toEqual([['account.activated', at], ['app.project_published', at]])
+  })
+
   test('rolls back with the mutation that recorded it, and nothing reaches onEvent', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {})
     await expect(t.mutation(recordRef, { event: { type: 'app.ping' }, fail: true })).rejects.toThrow('the caller failed')

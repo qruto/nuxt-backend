@@ -1,10 +1,10 @@
 import { DirectAggregate } from '@convex-dev/aggregate'
-import type { FunctionHandle } from 'convex/server'
 import { v } from 'convex/values'
 import { components } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
 import { onLifecycleSignal } from './lifecycle.js'
+import { writeEvent } from './trail.js'
 import { vCampaignTouch, vSourceView as vSource } from './schema.js'
 import { logBackend } from '../../core/log.js'
 import { vFunnelReport } from '../../auth/admin/validators.js'
@@ -205,23 +205,13 @@ function activates(event: CountedEvent, options: FunnelOptions): boolean {
 async function activate(ctx: MutationCtx, person: Person, event: CountedEvent, forward: string | undefined): Promise<void> {
   const at = event.at
   await countStep(ctx, { ...person, activatedAt: at }, 'activation')
-  const row = { type: 'account.activated', actorId: person.userId, subjectId: person.userId, data: { kind: event.type } }
-  const id = await ctx.db.insert('auditEvents', { ...row, at })
+  const { id } = await writeEvent(ctx, { type: 'account.activated', actorId: person.userId, subjectId: person.userId, data: { kind: event.type } }, forward, at)
   await ctx.db.patch('funnelPeople', person._id, { activatedAt: at })
-  logBackend('info', 'audit.recorded', `account.activated ${id}`)
   try {
     await onLifecycleSignal(ctx, { type: 'account.activated', userId: person.userId })
   }
   catch (error) {
     logBackend('warn', 'email.lifecycle_failed', `The lifecycle flows did not hear of account.activated ${id}; the event is recorded.`, error)
-  }
-  if (forward) {
-    try {
-      await ctx.scheduler.runAfter(0, forward as FunctionHandle<'action'>, { event: { ...row, id, at } })
-    }
-    catch (error) {
-      logBackend('warn', 'audit.forward_failed', `The app's onEvent action could not be scheduled for account.activated ${id}; the event is recorded.`, error)
-    }
   }
 }
 

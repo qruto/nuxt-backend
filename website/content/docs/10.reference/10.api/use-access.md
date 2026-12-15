@@ -132,7 +132,7 @@ The functions `backend/backend.ts` deploys.
 | <a id="linkchecked"></a> `linkChecked` | `Readonly`\<`Ref`\<`boolean`\>\> | `true` once the access link has been opened: with `fromAddress`, once the page mounted and the session settled (the server cannot read the fragment); from the start without it. |
 | <a id="asked"></a> `asked` | `Readonly`\<`Ref`\<`boolean`\>\> | Whether a ticket was asked about at all: a link brought one, the tab kept one, or a code was checked. |
 | <a id="referral"></a> `referral` | `ComputedRef`\<`string` \| `null`\> | The referral code the address carries, `/invite?ref=<code>`: the referral page links here with it for a visitor who holds an invite while the app is closed. `null` without one, or with no referral page to go back to. It claims nothing by itself. |
-| <a id="signinto"></a> `signInTo` | `ComputedRef`\<`string` \| `null`\> | Where the way on to sign in goes: the sign-in page, which hands the kept code over; with a `referral`, returning to that referral page, where the person claims it with its button once signed in. A member's ticket of `memberTickets({ referrals })` has claimed the friend for its member by then, whatever the address says. `null` with the sign-in page turned off. |
+| <a id="signinto"></a> `signInTo` | `ComputedRef`\<`string` \| `null`\> | Where the way on to sign in goes: the sign-in page, which hands the kept code over; with a `referral`, returning to that referral page, where the person claims it with its button once signed in. A member's ticket has claimed the friend for its member by then, whatever the address says. `null` with the sign-in page turned off. |
 
 ***
 
@@ -364,7 +364,7 @@ access link a member shares while the app is closed, admitting a few
 friends past the waitlist. `issue` mints it the first time and answers
 the same one after, until it expires. The token rides in the link's
 fragment, out of every server's logs, and the packaged `/invite` page
-redeems it. With `memberTickets({ referrals })`, each friend it admits
+redeems it. Where the app runs a referral program, each friend it admits
 counts as the member's referral from the moment their account is made.
 
 #### Parameters
