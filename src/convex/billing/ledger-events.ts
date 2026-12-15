@@ -250,7 +250,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
       // Reversed since: its refund found no grant to take back.
       if (order.status === 'refunded' || order.status === 'disputed') return
       for (const credit of catalog.credits.filter(entry => entry.productId === order.productId && entry.source === 'pack')) {
-        await ctx.runMutation(ledger.grantCredits, { userId: order.entityId, meterId: credit.meterId, amount: credit.units, externalId: `order:${order.provider}:${order.orderId}:${credit.meterId}`, source: 'pack', rollover: credit.rollover, orderId: order.orderId })
+        await ctx.runMutation(ledger.grantCredits, { userId: order.entityId, meterId: credit.meterId, amount: credit.units, externalId: `order:${order.provider}:${order.orderId}:${credit.meterId}`, source: 'pack', rollover: credit.rollover, provider: order.provider, orderId: order.orderId })
       }
     })
   })

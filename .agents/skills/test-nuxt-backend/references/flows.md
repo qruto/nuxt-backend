@@ -15,10 +15,11 @@ Where the evidence is:
 | `billingSubscriptions` | `status`, `cancelAtPeriodEnd`, `currentPeriodStart`, `currentPeriodEnd`, `trialEnd`, `pendingChange` |
 | `billingOrders` | `reason`, `amount`, `currency`, `status`, `refundedAmount` |
 | `billingReversals` | `kind`, `status`, `amount`, `counted` |
-| `billingCreditGrants` | `source`, `amount`, `orderId`, `closed`, `revoked` |
+| `billingCreditGrants` | `source`, `amount`, `orderId`, `closed`, `revoked`, `takenBack` |
 | `billingEntitlements` | `meters[].balance`, the balance the pages show |
 | `billingEffects` | `effectId`, `status`: what the change owed, each once |
 | `webhookDeliveries` | `service` (`billing`), `type`, `deliveryId`, `outcome`, `note` |
+| `webhookTallies` | `service`, `outcome`, `count`, `deliveryId` of the latest: one row for all duplicates, one for all bad signatures |
 | `auditEvents` | `type`, `actorId`, `targetId`: who did it |
 
 Every flow also leaves no `handler_error`, `unreadable` or `refused` delivery. A **notice** is a line at `/playground/notifications`. The app mails nothing for a payment: receipts and payment mails are the provider's own, and `pnpm cli email inbox` does not show them. Look for one in the provider's dashboard, and only where `providers.md` says that a sandbox sends it.
@@ -99,7 +100,7 @@ Pick the delivery of the pack's payment in `/playground/admin`, tab **Webhooks**
 1. Press **Replay**. On Polar the page answers "The provider will send it again." On the other three it is refused: the provider offers it in its dashboard only.
 2. On those three, resend the same event from the dashboard (`providers.md`).
 
-**Proof:** a new row with the same `deliveryId` and outcome `duplicate`. Orders, grants, balance and notices are as before. Where the provider gives a resend a new id, the row says `ok`, and the counts still do not move.
+**Proof:** no new row in `webhookDeliveries`. The `webhookTallies` row of `billing` with outcome `duplicate` has this `deliveryId`, and its `count` is one more (1 after a quiet spell). Orders, grants, balance and notices are as before. Where the provider gives a resend a new id, `webhookDeliveries` gets a row that says `ok`, and nothing else moves.
 
 ## 10. Trial start and trial to paid
 

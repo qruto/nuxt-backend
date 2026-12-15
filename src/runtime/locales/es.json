@@ -438,7 +438,8 @@
         "pending": "Pendiente",
         "paid": "Pagado",
         "refunded": "Reembolsado",
-        "partially_refunded": "Reembolsado en parte"
+        "partially_refunded": "Reembolsado en parte",
+        "disputed": "En disputa"
       },
       "empty": "Todavía no hay cargos.",
       "loading": "Cargando…",

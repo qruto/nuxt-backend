@@ -754,6 +754,19 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
         expect(rows.ledger.map(move => move.kind)).toEqual(['order.grant', 'order.revoke'])
       })
 
+      it('is refunded in full at exactly its total with the tax, never at the total without it', async () => {
+        const rows = pipeline()
+        await rows.subscription(subscriptionState())
+        await rows.order(orderState())
+        const { amount, taxAmount } = orderState()
+        await rows.refund(refundState({ amount: amount - taxAmount! }))
+        expect(rows.orders.get('ord_1')).toMatchObject({ status: 'partially_refunded', refundedAmount: 1000 })
+        // The last part is the tax alone: the two come to the total, to the unit.
+        world.refund = refundState({ id: 'ref_2', amount: taxAmount! })
+        await rows.refund(world.refund)
+        expect(rows.orders.get('ord_1')).toMatchObject({ status: 'refunded', refundedAmount: amount })
+      })
+
       it('a refund that fails after it succeeded gives the credits back once (open)', async () => {
         if (fixtures.lacks?.reversalOutcomes) return expect(fixtures.lacks.refundRead).toBe(true)
         const rows = pipeline()

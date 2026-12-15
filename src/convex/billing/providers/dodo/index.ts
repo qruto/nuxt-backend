@@ -4,7 +4,7 @@ import type { ProviderCall } from '../http.js'
 import { type BillingProvider, type BillingProviderOptions, type ProductWrite, type ProviderPage, solePrice } from '../provider.js'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../types.js'
-import { dodoCardUpdate, dodoEvent, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
+import { dodoCardUpdate, dodoEvent, inPaidCurrency, readDodoDispute, readDodoOrder, readDodoProduct, readDodoRefund, readDodoSubscription } from './read.js'
 import { verifyDodoSignature } from './webhook.js'
 
 export { DODO_WEBHOOK_EVENTS } from './read.js'
@@ -300,16 +300,18 @@ export function createDodoProvider({ apiKey, environment, fetch: fetchImpl, time
     },
     // A payment carries its refunds.
     listRefunds: async (orderId) => {
-      const { refunds } = await getPayment('refund list', orderId)
-      return (Array.isArray(refunds) ? refunds : []).map(refund => readAs<Refund>('refund list', readDodoRefund(refund)))
+      const payment = await getPayment('refund list', orderId)
+      return (Array.isArray(payment.refunds) ? payment.refunds : []).map(refund => inPaidCurrency(readAs<Refund>('refund list', readDodoRefund(refund)), payment))
     },
-    // One id, two lists: a refund's, and when Dodo has no such refund, a dispute's.
+    // One id, two lists: a refund's, and when Dodo has no such refund, a dispute's. A refund's payment says what its amount is a part of.
     getRefund: async (refundId) => {
-      try {
-        return readAs('refund read', readDodoRefund(await call('refund read', { method: 'GET', path: `refunds/${id(refundId)}` })))
-      }
-      catch (error) {
-        if (!(error instanceof BillingHttpError) || error.statusCode !== 404) throw error
+      const found = await call('refund read', { method: 'GET', path: `refunds/${id(refundId)}` }).catch((error: unknown) => {
+        if (error instanceof BillingHttpError && error.statusCode === 404) return null
+        throw error
+      })
+      if (found !== null) {
+        const refund = readAs<Refund>('refund read', readDodoRefund(found))
+        return refund.orderId ? inPaidCurrency(refund, await getPayment('refund read', refund.orderId)) : refund
       }
       return readAs('dispute read', readDodoDispute(await call('dispute read', { method: 'GET', path: `disputes/${id(refundId)}` })))
     },

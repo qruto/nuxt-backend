@@ -438,7 +438,8 @@
         "pending": "Ausstehend",
         "paid": "Bezahlt",
         "refunded": "Erstattet",
-        "partially_refunded": "Teilweise erstattet"
+        "partially_refunded": "Teilweise erstattet",
+        "disputed": "Angefochten"
       },
       "empty": "Noch keine Zahlungen.",
       "loading": "Wird geladen…",

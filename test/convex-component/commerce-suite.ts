@@ -85,6 +85,8 @@ export interface ProviderFixture {
     pack: (entityId: string, orderId: string, metadata?: Record<string, string>) => FakeEvent
     refund: (orderId: string, refundId: string) => FakeEvent
     dispute: (orderId: string) => FakeEvent
+    /** That dispute closed, won or lost. Creem sends no outcome. */
+    disputeClosed?: (orderId: string, outcome: 'won' | 'lost') => FakeEvent
   }
   /** What a plan checkout's payment sends: its charge, naming the checkout where the provider's does (Dodo), and the checkout's own event where it does not (Creem). */
   checkoutPaid: (subscription: Record<string, unknown>, orderId: string) => FakeEvent[]
@@ -95,8 +97,6 @@ export interface ProviderFixture {
   portalUrl: string
   /** The call a cancellation at the period's end makes, a take-back, an immediate one, and a pause. */
   lifecycle: { cancel: (call: FakeCall) => boolean, uncancel: (call: FakeCall) => boolean, cancelNow: (call: FakeCall) => boolean, pause: (call: FakeCall) => boolean }
-  /** Whether a plan change for the next period waits there (else the provider makes it at once). */
-  schedulesChanges: boolean
   /** Whether the provider answers an invoice through its API. */
   invoices: boolean
   /** What an admin's refund of `order_plan_1` asks the provider's API for, `false` where it has none. */
@@ -800,18 +800,23 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       }
     })
 
-    test(fixture.schedulesChanges ? 'keeps a plan change for the next period through later deliveries' : 'makes a plan change for the next period at once, as the provider does', async () => {
+    test(BILLING_CAPABILITIES[fixture.name].scheduledChanges ? 'keeps a plan change for the next period through later deliveries' : 'refuses a plan change for the next period, which the provider would make at once', async () => {
       const ada = await freeAda()
       const subscription = events.yearly(ada.workspaceId!)
       api.subscriptions[String(subscription.id ?? subscription.subscription_id)] = subscription
       expect((await deliver(events.created(subscription))).status).toBe(200)
       // From the yearly price to the monthly one: at the paid year's end.
-      await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro' })
-      const changed = await current(ada)
-      if (!fixture.schedulesChanges) {
-        expect(changed?.pendingChange).toBeNull()
+      const change = () => ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro' })
+      if (!BILLING_CAPABILITIES[fixture.name].scheduledChanges) {
+        const asked = api.calls.length
+        expect(await refusal(change())).toMatchObject({ code: 'unavailable', data: { service: 'billing', reason: 'provider_unsupported' } })
+        // Nothing was asked of the provider, and the paid year stands.
+        expect(api.calls.slice(asked).filter(call => call.method !== 'GET')).toEqual([])
+        expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: null })
         return
       }
+      await change()
+      const changed = await current(ada)
       expect(changed?.pendingChange).toMatchObject({ plan: 'pro', interval: 'month' })
       expect((await deliver(events.updated(subscription))).status).toBe(200)
       expect((await current(ada))?.pendingChange).toMatchObject({ plan: 'pro', interval: 'month' })
@@ -1977,6 +1982,168 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
         expect(refund?.requestedBy).toBe(requestedBy)
       }
       expect((await t.query(components.backend.records.effectRecords, { provider: fixture.name, refundId: 'refund:pi_pack_1:500:0:0' })).refund).toBeNull()
+    })
+
+    describe('the credits an order\'s refunds take back', () => {
+      /** `orderId`'s refund of `amount`, tax included, in the minor unit. */
+      const part = (orderId: string, refundId: string, amount: number): FakeEvent => {
+        const event = events.refund(orderId, refundId)
+        return { ...event, object: { ...event.object, ...('refund_amount' in event.object ? { refund_amount: amount } : { amount }) } }
+      }
+      /** The free plan's 30 and a pack of 100, paid 500. */
+      const packAda = async () => {
+        const ada = await freeAda()
+        await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
+        expect(await credits(ada)).toBe(130)
+        return ada
+      }
+      const orderOf = async (caller: Caller) => ((await caller.action(fn<'action'>('backend:listOrders'), {}) as { items: Array<{ status: string, amount: number, refundedAmount: number }> }).items)[0]
+
+      test('follow the share refunded, whichever part comes first and however often', async () => {
+        const ada = await packAda()
+        const first = part('pi_pack_1', 'refund_1', 200)
+        await deliver(first, 'evt_part_1')
+        expect(await credits(ada)).toBe(90)
+        expect(await orderOf(ada)).toMatchObject({ status: 'partially_refunded', refundedAmount: 200 })
+        // Under its own id again, then under a new one.
+        await deliver(first, 'evt_part_1')
+        await deliver(first)
+        expect(await credits(ada)).toBe(90)
+        const rest = part('pi_pack_1', 'refund_2', 300)
+        await deliver(rest)
+        expect(await credits(ada)).toBe(30)
+        expect(await orderOf(ada)).toMatchObject({ status: 'refunded', refundedAmount: 500 })
+        await deliver(first)
+        await deliver(rest)
+        expect(await credits(ada)).toBe(30)
+      })
+
+      test('come to the same the other way round, and before their order', async () => {
+        const ada = await packAda()
+        await deliver(part('pi_pack_1', 'refund_2', 300))
+        expect(await credits(ada)).toBe(70)
+        await deliver(part('pi_pack_1', 'refund_1', 200))
+        expect(await credits(ada)).toBe(30)
+        // A part that arrives before its order is held, and the pack lands less its share.
+        await deliver(part('pi_pack_early', 'refund_early', 200))
+        await deliver(events.pack(ada.workspaceId!, 'pi_pack_early'))
+        expect(await credits(ada)).toBe(90)
+        await deliver(part('pi_pack_early', 'refund_rest', 300))
+        expect(await credits(ada)).toBe(30)
+      })
+
+      test('round down until the whole is refunded', async () => {
+        const ada = await packAda()
+        // 66.6 of 100, then 99.8, then all of them.
+        await deliver(part('pi_pack_1', 'refund_1', 333))
+        expect(await credits(ada)).toBe(64)
+        await deliver(part('pi_pack_1', 'refund_2', 166))
+        expect(await credits(ada)).toBe(31)
+        expect(await orderOf(ada)).toMatchObject({ status: 'partially_refunded' })
+        await deliver(part('pi_pack_1', 'refund_3', 1))
+        expect(await credits(ada)).toBe(30)
+      })
+
+      test('are those the balance still holds: what was spent stays spent', async () => {
+        const ada = await packAda()
+        await spend(ada, 110)
+        expect(await credits(ada)).toBe(20)
+        await deliver(part('pi_pack_1', 'refund_1', 200))
+        expect(await credits(ada)).toBe(0)
+        await deliver(part('pi_pack_1', 'refund_2', 300))
+        expect(await credits(ada)).toBe(0)
+      })
+
+      test('are all of them while a dispute is open, and the refunds\' share once it is won', async () => {
+        const ada = await packAda()
+        await deliver(part('pi_pack_1', 'refund_1', 200))
+        await deliver(events.dispute('pi_pack_1'))
+        expect(await credits(ada)).toBe(30)
+        expect(await orderOf(ada)).toMatchObject({ status: 'disputed' })
+        // Creem sends no outcome: what the dispute took stays taken.
+        if (!events.disputeClosed) return
+        await deliver(events.disputeClosed('pi_pack_1', 'won'))
+        expect(await credits(ada)).toBe(90)
+        expect(await orderOf(ada)).toMatchObject({ status: 'partially_refunded', refundedAmount: 200 })
+        await deliver(events.disputeClosed('pi_pack_1', 'won'))
+        expect(await credits(ada)).toBe(90)
+        // A pack whose dispute is lost keeps none, the part refunded while it was open included.
+        await deliver(events.pack(ada.workspaceId!, 'pi_pack_2'))
+        expect(await credits(ada)).toBe(190)
+        await deliver(events.dispute('pi_pack_2'))
+        await deliver(part('pi_pack_2', 'refund_2', 200))
+        expect(await credits(ada)).toBe(90)
+        await deliver(events.disputeClosed('pi_pack_2', 'lost'))
+        expect(await credits(ada)).toBe(90)
+      })
+
+      if (fixture.name !== 'creem') {
+        test('are those the other refund holds, once one of two fails', async () => {
+          const ada = await packAda()
+          const second = part('pi_pack_1', 'refund_2', 300)
+          await deliver(part('pi_pack_1', 'refund_1', 200))
+          await deliver(second)
+          expect(await credits(ada)).toBe(30)
+          await deliver({ type: fixture.name === 'polar' ? 'refund.updated' : 'refund.failed', object: { ...second.object, status: 'failed', ...(fixture.name === 'polar' ? { modified_at: new Date(Date.now() + 1000).toISOString() } : {}) } })
+          expect(await credits(ada)).toBe(90)
+        })
+      }
+
+      test('are a yearly plan\'s month\'s share too, of each month to come as well', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
+        try {
+          const ada = await freeAda()
+          const basic = events.renewed(events.yearly(ada.workspaceId!, 'basic'), Date.UTC(2028, 0, 10, 12))
+          const id = String(basic.id ?? basic.subscription_id)
+          const cycle = () => t.action(internalFn('backend:startFreePlan'), { entityId: ada.workspaceId! })
+          const deliverAs = async (subscription: Record<string, unknown>) => {
+            api.subscriptions[id] = subscription
+            expect((await deliver(events.updated(subscription))).status).toBe(200)
+            await runScheduledNow()
+          }
+          api.subscriptions[id] = basic
+          await deliver(events.created(basic))
+          await runScheduledNow()
+          // The month landed before its order, which names itself its payer.
+          await deliver(events.charge(basic, 'order_year_1'))
+          expect(await credits(ada)).toBe(100)
+          const { amount } = (await orderOf(ada))!
+          await deliver(part('order_year_1', 'refund_1', amount * 2 / 5))
+          expect(await credits(ada)).toBe(60)
+          await spend(ada, 3)
+          // Another plan of the same period lands less the share; back, the month is as it was left.
+          await deliverAs(onPlan(basic, 'pro'))
+          expect(await credits(ada)).toBe(240)
+          await deliverAs(onPlan(basic, 'basic'))
+          expect(await credits(ada)).toBe(57)
+          // Next month: what is left of the month lapses, a pack's credits beside it stay, and the plan's hundred lands less the share again, once.
+          await deliver(events.pack(ada.workspaceId!, 'pi_pack_1'))
+          expect(await credits(ada)).toBe(157)
+          vi.setSystemTime(Date.UTC(2027, 1, 10, 13))
+          await cycle()
+          await cycle()
+          expect(await credits(ada)).toBe(160)
+          // The rest refunded: this month's credits go, and no other month is granted.
+          await deliver(part('order_year_1', 'refund_2', amount * 3 / 5))
+          expect(await credits(ada)).toBe(100)
+          vi.setSystemTime(Date.UTC(2027, 2, 10, 13))
+          await cycle()
+          expect(await credits(ada)).toBe(100)
+        }
+        finally {
+          vi.useRealTimers()
+        }
+      })
+
+      test('are taken from a pack granted from the outbox too, and ask the provider nothing', async () => {
+        const ada = await freeAda()
+        await deliver(part('pi_pack_none', 'refund_1', 200))
+        // It names a gift it did not buy: the pack goes to its payer once the gift's own handler says so.
+        await deliver(events.pack(ada.workspaceId!, 'pi_pack_none', { giftId: 'no-such-gift' }))
+        expect(await credits(ada)).toBe(90)
+        // Polar's meter counts only what no credit covered, so no correction is sent there.
+        expect(api.calls.filter(call => call.method !== 'GET' && /ingest|meter|refund/.test(call.path))).toEqual([])
+      })
     })
 
     describe('one refund of an order at a time', () => {

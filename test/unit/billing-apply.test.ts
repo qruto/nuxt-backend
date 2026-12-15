@@ -367,7 +367,7 @@ describe('a refund', () => {
     const first = applyRefund(paid(), null, refunded(2))
     expect(first.order).toEqual({ status: 'partially_refunded', refundedAmount: 400 })
     expect(first.effects.map(effect => effect.id)).toEqual(['refund:stripe:ref_1:order.refunded'])
-    expect(first.ledger).toEqual([{ kind: 'order.revoke', orderId: 'ord_1', refundId: 'ref_1', amount: 400, of: 1000 }])
+    expect(first.ledger).toEqual([{ kind: 'order.revoke', orderId: 'ord_1', refundId: 'ref_1' }])
     const after = { ...paid(), ...first.order! }
     expect(applyRefund(after, rowOf(first), refunded(2))).toEqual({ ledger: [], effects: [], outcome: 'unchanged' })
     const second = applyRefund(after, null, refunded(3, { id: 'ref_2', amount: 600 }))

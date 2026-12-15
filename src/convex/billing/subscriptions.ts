@@ -234,6 +234,7 @@ export function createSubscriptions(
       }
       // From a yearly price to a monthly one: at the paid year's end, whatever proration was asked for.
       atPeriodEnd ||= await leavesPaidYear(ctx, subscription.productId, target)
+      if (atPeriodEnd) requireCapability('scheduledChanges', 'change a plan at the period\'s end')
     }, true)
   }
 

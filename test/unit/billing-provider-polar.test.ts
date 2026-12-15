@@ -4,6 +4,7 @@ import { Webhook } from 'standardwebhooks'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { hmacSha256Base64 } from '../../src/convex/billing/providers/http'
 import { createPolarProvider, POLAR_READ_EVENTS } from '../../src/convex/billing/providers/polar'
+import { polarOrder, polarRefund } from '../../src/convex/billing/providers/polar/read'
 import { polarWebhookKey, verifyPolarSignature } from '../../src/convex/billing/providers/polar/webhook'
 import { ProviderAnswerError } from '../../src/convex/billing/providers/types'
 import type { ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
@@ -387,6 +388,19 @@ const fixtures: ProviderFixtures = {
 describeProvider('polar', createPolarProvider, fixtures)
 
 describe('polar, as the sandbox recorded it', () => {
+  it('counts what an order can be refunded as its whole amount: the tax, which a refund names apart, and no balance the customer paid with', () => {
+    const recordedOrder = pick(purchase, 'order.paid').payload.data
+    const wholeOf = (data: Json) => polarRefund({ id: 'ref_1', order_id: data.id, status: 'succeeded', currency: data.currency, amount: data.refundable_amount, tax_amount: data.refundable_tax_amount, created_at: data.created_at })!.amount
+    expect(polarOrder(recordedOrder)).toMatchObject({ amount: 1100, taxAmount: 176 })
+    expect(wholeOf(recordedOrder)).toBe(1100)
+    expect(wholeOf({ ...recordedOrder, refundable_tax_amount: 0 })).toBe(924)
+    // 300 of it paid from the customer's balance at Polar: 800 were charged, and 800 can go back (Polar's `refundable_amount` is net of it).
+    const credited = { ...recordedOrder, applied_balance_amount: -300, refundable_amount: 624 }
+    expect(polarOrder(credited)).toMatchObject({ amount: 800, taxAmount: 176 })
+    expect(wholeOf(credited)).toBe(800)
+    expect(polarOrder({ ...recordedOrder, applied_balance_amount: -1100 })).toMatchObject({ amount: 0 })
+  })
+
   const secret = signingSecret()
   /** What Polar holds while the recorded deliveries arrive: each object as the latest delivery had it. */
   const held = new Map<string, Json>()

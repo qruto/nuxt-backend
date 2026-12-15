@@ -248,6 +248,9 @@ commerceSuite({
     refund: (orderId, refundId) => ({ type: 'refund.created', object: { id: refundId, order_id: orderId, amount: 500, tax_amount: 0, currency: 'usd', status: 'succeeded', reason: 'customer_request', created_at: iso(Date.now()), modified_at: null } }),
     // A chargeback opened: Polar's own dispute object, versioned by its `modified_at`.
     dispute: orderId => ({ type: 'dispute.created', object: { id: `dsp_${orderId}`, order_id: orderId, payment_id: `pay_${orderId}`, amount: 500, tax_amount: 0, currency: 'usd', status: 'needs_response', resolved: false, closed: false, reason: 'fraudulent', evidence_due_by: iso(Date.now() + 7 * DAY), past_due: false, customer: { id: CUSTOMER }, case_id: null, created_at: iso(Date.now()), modified_at: null } }),
+    disputeClosed(orderId, outcome) {
+      return { type: 'dispute.updated', object: { ...this.dispute(orderId).object, status: outcome, resolved: true, closed: true, modified_at: iso(Date.now() + 1000) } }
+    },
   },
   // The order names its checkout: that completes the checkout.
   checkoutPaid(subscription, orderId) {
@@ -265,7 +268,6 @@ commerceSuite({
     pause: call => call.method === 'PATCH' && call.body.pause_at_period_end === true,
     cancelNow: call => call.method === 'PATCH' && call.body.revoke === true,
   },
-  schedulesChanges: true,
   invoices: true,
   refunds: { order_id: 'order_plan_1' },
 }, fixture)

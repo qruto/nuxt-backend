@@ -791,7 +791,7 @@ const BACKEND_EVENTS: {
      };
      channels: readonly ["in-app"];
      description: "The recipient claimed a gift: for the recipient's billing entity, its credits or its plan landed there; for the purchaser's, their gift was received. `targetId` is the gift.";
-     recordedBy: "The billing webhook's `order.paid` for a gift's claim, or `claimGift` for a plan pass";
+     recordedBy: "`claimGift`, once the claim landed";
   };
   "gift.pass_started": {
      scope: "entity";
@@ -1423,12 +1423,12 @@ derives and what records it.
 | `gift.purchased.channels` | readonly \[`"in-app"`\] | - |
 | `gift.purchased.description` | `` "A gift was paid for; its recipient is told by email, from the gift's own template. `targetId` is the gift. Its recipient's address is not kept here." `` | 'A gift was paid for; its recipient is told by email, from the gift\\'s own template. \`targetId\` is the gift. Its recipient\\'s address is not kept here.' |
 | `gift.purchased.recordedBy` | `` "The billing webhook's `order.paid` for a gift" `` | 'The billing webhook\\'s \`order.paid\` for a gift' |
-| <a id="property-giftclaimed"></a> `gift.claimed` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The recipient claimed a gift: for the recipient's billing entity, its credits or its plan landed there; for the purchaser's, their gift was received. `targetId` is the gift." ``; `recordedBy`: `` "The billing webhook's `order.paid` for a gift's claim, or `claimGift` for a plan pass" ``; \} | - |
+| <a id="property-giftclaimed"></a> `gift.claimed` | \{ `scope`: `"entity"`; `data`: \{ \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "The recipient claimed a gift: for the recipient's billing entity, its credits or its plan landed there; for the purchaser's, their gift was received. `targetId` is the gift." ``; `recordedBy`: `` "`claimGift`, once the claim landed" ``; \} | - |
 | `gift.claimed.scope` | `"entity"` | `'entity'` |
 | `gift.claimed.data` | \{ \} | `{}` |
 | `gift.claimed.channels` | readonly \[`"in-app"`\] | - |
 | `gift.claimed.description` | `` "The recipient claimed a gift: for the recipient's billing entity, its credits or its plan landed there; for the purchaser's, their gift was received. `targetId` is the gift." `` | 'The recipient claimed a gift: for the recipient\\'s billing entity, its credits or its plan landed there; for the purchaser\\'s, their gift was received. \`targetId\` is the gift.' |
-| `gift.claimed.recordedBy` | `` "The billing webhook's `order.paid` for a gift's claim, or `claimGift` for a plan pass" `` | 'The billing webhook\\'s \`order.paid\` for a gift\\'s claim, or \`claimGift\` for a plan pass' |
+| `gift.claimed.recordedBy` | `` "`claimGift`, once the claim landed" `` | `` '`claimGift`, once the claim landed' `` |
 | <a id="property-giftpass_started"></a> `gift.pass_started` | \{ `scope`: `"entity"`; `data`: \{ `plan`: `"string"`; `months`: `"number"`; `endsAt`: `"number"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A workspace claimed a plan pass: it holds `plan` until `endsAt` (epoch milliseconds), with no card and no renewal. `targetId` is the gift." ``; `recordedBy`: `` "`claimGift`, for a plan pass" ``; \} | - |
 | `gift.pass_started.scope` | `"entity"` | `'entity'` |
 | `gift.pass_started.data` | \{ `plan`: `"string"`; `months`: `"number"`; `endsAt`: `"number"`; \} | - |

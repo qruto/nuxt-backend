@@ -438,7 +438,8 @@
         "pending": "В обработке",
         "paid": "Оплачен",
         "refunded": "Возвращён",
-        "partially_refunded": "Возвращён частично"
+        "partially_refunded": "Возвращён частично",
+        "disputed": "Оспаривается"
       },
       "empty": "Платежей пока нет.",
       "loading": "Загрузка…",

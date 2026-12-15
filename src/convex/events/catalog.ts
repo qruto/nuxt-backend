@@ -521,7 +521,7 @@ export const BACKEND_EVENTS = {
     data: {},
     channels: ['in-app'],
     description: 'The recipient claimed a gift: for the recipient\'s billing entity, its credits or its plan landed there; for the purchaser\'s, their gift was received. `targetId` is the gift.',
-    recordedBy: 'The billing webhook\'s `order.paid` for a gift\'s claim, or `claimGift` for a plan pass',
+    recordedBy: '`claimGift`, once the claim landed',
   },
   'gift.pass_started': {
     scope: 'entity',

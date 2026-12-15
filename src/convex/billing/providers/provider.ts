@@ -27,6 +27,8 @@ export interface BillingCapabilities {
   invoices: 'none' | 'link' | 'pdf'
   /** `signed`: the provider signs the query it appends to the success URL (Creem), and `finishCheckout` verifies it. `plain`: nothing to verify; the checkout is read back by id. */
   redirect: 'plain' | 'signed'
+  /** Whether a plan change can wait for the period's end, and be taken back until then. Creem changes a subscription at once, with no change it holds for later. */
+  scheduledChanges: boolean
   /** Whether a plan can start with a trial: its days sent with the checkout (`trialDays`), only for an owner whose one trial is unused. */
   trials: boolean
   /**

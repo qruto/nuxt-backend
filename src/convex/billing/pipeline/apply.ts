@@ -176,9 +176,9 @@ export type LedgerMove
    * adding to it. `periodEnd` is the date shown, not a cut.
    */
   = | { kind: 'order.grant', orderId: string, productId: string | null, subscriptionId: string | null, periodStart: number | null, periodEnd: number | null }
-  /** Take back `amount` of `of` of what the order granted: a refund, or a dispute opened. Key: the refund. */
-    | { kind: 'order.revoke', orderId: string, refundId: string, amount: number, of: number }
-  /** Give back what a refund that failed, or a dispute that was won, had taken. Key: the refund. */
+  /** Take back what the order granted, up to the share its refunds and disputes hold now: a refund, or a dispute opened. Key: the refund. */
+    | { kind: 'order.revoke', orderId: string, refundId: string }
+  /** Give back what a refund that failed, or a dispute that was won, had taken, down to that share. Key: the refund. */
     | { kind: 'order.restore', orderId: string, refundId: string }
   /** End the subscription's plan grant: its paid plan ended, or moved to the free product. Key: the subscription and the version. */
     | { kind: 'plan.lapse', subscriptionId: string, version: number }
@@ -694,9 +694,7 @@ function refundMove(order: OrderRow, row: RefundRow | null, next: RefundRow): Ap
   const write = { kind: 'row' as const, row: next }
   if (delta === 0) return { write, ledger: [], effects: refundEffects(order, next, 0, lost, order.refundedAmount), outcome: 'applied' }
   const refundedAmount = Math.max(0, order.refundedAmount + delta)
-  const moved: LedgerMove = delta > 0
-    ? { kind: 'order.revoke', orderId: order.orderId, refundId: next.refundId, amount: delta, of: order.amount }
-    : { kind: 'order.restore', orderId: order.orderId, refundId: next.refundId }
+  const moved: LedgerMove = { kind: delta > 0 ? 'order.revoke' : 'order.restore', orderId: order.orderId, refundId: next.refundId }
   return {
     write,
     order: { status: orderStatusOf(order, next, refundedAmount), refundedAmount },

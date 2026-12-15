@@ -113,13 +113,16 @@ export const polarOrderPaid = (value: unknown): boolean => raw(value)?.paid === 
  * read whole ({@link polarOrderPaid} tells the two apart).
  * `paidAt` is the order's `created_at`: Polar has no time of payment, and
  * the one time that never moves keeps a later read of the order the same.
+ * `amount` is what was charged, tax included: the total, less what the
+ * customer's balance paid of it, which is all Polar refunds.
  */
 export function polarOrder(value: unknown): ProviderOrder | null {
   const data = raw(value)
   if (!data || data.paid !== true) return null
   const id = str(data.id)
   const customerId = str(data.customer_id)
-  const amount = num(data.total_amount)
+  const total = num(data.total_amount)
+  const amount = total === null ? null : Math.max(0, total + (num(data.applied_balance_amount) ?? 0))
   const currency = str(data.currency)
   const paidAt = millis(data.created_at)
   const updatedAt = versionOf(data)

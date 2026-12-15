@@ -6,6 +6,7 @@ import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { Plan, Pricing, Subscription } from '#hub/billing-records'
 import type { CatalogInterval } from '#hub/catalog'
+import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 import { mockBackend, resetBackendMock, type MockBackend } from 'nuxt-backend/test-utils'
 import { usePlanSwitch, type PlanSwitch, type PlanSwitchOptions } from '../../src/runtime/billing/utils/plan-switch'
@@ -157,6 +158,16 @@ describe('usePlanSwitch: what a subscription can switch to', () => {
     expect(prices(change)).toEqual(['pro month'])
     expect(change.scheduledFor('team', 'month')).toEqual(new Date(PERIOD_END))
     expect(change.scheduledFor('pro', 'month')).toBeNull()
+  })
+
+  it('offers no monthly price to a paid year where the provider schedules no change, which it would refuse', async () => {
+    const backend = subscribedTo('prod_pro_year')
+    expect(prices(await planChange())).toEqual(['pro month', 'team month'])
+    clearNuxtData()
+    backend.state.queries['backend:getBilling'] = { ...billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1', interval: 'year', currentPeriodEnd: Date.parse(PERIOD_END) }) }), capabilities: BILLING_CAPABILITIES.creem }
+    const change = await planChange()
+    expect(prices(change)).toEqual([])
+    expect(change.targetFor('pro', 'month')).toBeUndefined()
   })
 
   it('has nothing to switch from on the free plan, without a plan, or while it is not enabled', async () => {

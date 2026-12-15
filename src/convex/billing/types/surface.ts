@@ -576,7 +576,10 @@ export interface BillingDomain {
    * yearly price to a monthly one is scheduled for the paid year's end
    * (`next_period`) whatever `proration` says: the yearly price granted the
    * year's credits up front, so an immediate switch would refund most of the
-   * year while those credits stay spent. Call from an **action**; the
+   * year while those credits stay spent. A provider that schedules no change
+   * (`capabilities.scheduledChanges`: Creem) refuses it, as it does
+   * `next_period`: `unavailable`, reason `provider_unsupported`. Call from
+   * an **action**; the
    * packaged `changePlan` function does it for the caller, with the
    * prorations a client may pick.
    */

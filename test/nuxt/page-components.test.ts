@@ -50,6 +50,7 @@ const billing = {
   pendingChange: computed(() => pendingChange.value),
   // A switch the preview cannot describe goes at once: the cards here keep their one-press buttons.
   changeOf: () => null,
+  capabilities: computed(() => null),
   isPending: computed(() => false),
   canManage: computed(() => canManage.value),
   canPause: computed(() => true),

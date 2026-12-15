@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { createDodoProvider, DODO_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/dodo/index'
+import { readDodoOrder, readDodoRefund } from '../../src/convex/billing/providers/dodo/read'
 import type { ProviderEvent, ProviderOrder, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, BillingHttpError, BillingUnsupportedError } from '../../src/convex/billing/providers/types'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
@@ -501,12 +502,34 @@ describe('dodo, as the test host recorded it', () => {
     expect(listed.items.every(order => order.productId === STUDIO && order.updatedAt !== null)).toBe(true)
   })
 
-  it('reads both recorded refunds, each in one request', async () => {
+  it('counts a recorded refund of the whole as exactly what its payment was, the tax included', () => {
+    for (const refund of refunds.read) {
+      const order = readDodoOrder(one(payments.read, item => item.payment_id === refund.payment_id, 'payment of the refund'))!
+      expect(order.taxAmount).toBeGreaterThan(0)
+      expect(readDodoRefund(refund)).toMatchObject({ orderId: order.id, amount: order.amount, currency: order.currency })
+    }
+  })
+
+  it('counts a refund made in the settlement currency in the one the customer paid, parts of the whole coming to the whole', async () => {
+    const id = text(pay.renewal.payment_id)
+    const total = Number(pay.renewal.total_amount)
+    // Paid in euros, settled in dollars: 1,500 of them for the whole payment.
+    const refundOf = (amount: number, currency = 'USD') => refundData(refundState({ id: `ref_${amount}`, orderId: id, amount, currency }))
+    const settled = { ...pay.renewal, settlement_currency: 'USD', settlement_amount: 1500, refunds: [refundOf(1500), refundOf(500), refundOf(333, 'EUR'), refundOf(700, 'GBP')] }
+    const { adapter } = host((route, request) => route === 'GET payments/:id' ? settled : route === 'GET refunds/:id' ? refundOf(Number(segments(request)[1]!.slice(4))) : undefined)
+    expect((await adapter.listRefunds!(id)).map(refund => [refund.currency, refund.amount])).toEqual([['eur', total], ['eur', Math.ceil(total / 3)], ['eur', 333], ['gbp', 700]])
+    expect(await adapter.getRefund('ref_1500')).toMatchObject({ orderId: id, currency: 'eur', amount: total })
+    const parts = await Promise.all([400, 400, 400, 300].map(amount => adapter.getRefund(`ref_${amount}`)))
+    expect(parts.reduce((sum, part) => sum + part.amount, 0)).toBeGreaterThanOrEqual(total)
+    expect(parts.slice(0, 3).reduce((sum, part) => sum + part.amount, 0)).toBeLessThan(total)
+  })
+
+  it('reads both recorded refunds, each with the payment its amount is a part of', async () => {
     const { adapter, calls } = host()
     const [gift, change] = refunds.read as [Json, Json]
     expect(await adapter.getRefund(text(gift.refund_id))).toEqual({ id: gift.refund_id, kind: 'refund', orderId: gift.payment_id, status: 'succeeded', amount: 2216, currency: 'eur', reason: 'gift cancelled by its sender', createdAt: time(gift.created_at), updatedAt: null })
     expect(await adapter.getRefund(text(change.refund_id))).toMatchObject({ orderId: change.payment_id, amount: 1330, status: 'succeeded' })
-    expect(calls()).toEqual([`GET /refunds/${text(gift.refund_id)}`, `GET /refunds/${text(change.refund_id)}`])
+    expect(calls()).toEqual([gift, change].flatMap(refund => [`GET /refunds/${text(refund.refund_id)}`, `GET /payments/${text(refund.payment_id)}`]))
   })
 
   it('reads the recorded products as billing check compares them', async () => {
