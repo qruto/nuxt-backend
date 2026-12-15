@@ -10,7 +10,7 @@ import type { TestConvex } from 'convex-test'
 type Refs = {
   testKit: {
     linkCustomer: FunctionReference<'mutation', 'internal', { provider: string, entityId: string, customerId: string }, null>
-    putRecord: FunctionReference<'mutation', 'internal', { table: 'billingSubscriptions' | 'billingOrders' | 'billingEntitlements' | 'billingGifts', row: Record<string, unknown> }, string>
+    putRecord: FunctionReference<'mutation', 'internal', { table: 'billingSubscriptions' | 'billingOrders' | 'billingEntitlements' | 'billingGifts' | 'billingCommerceCustomers', row: Record<string, unknown> }, string>
   }
 }
 
@@ -19,8 +19,8 @@ type AnyTest = TestConvex<ReturnType<typeof defineSchema>>
 const refs = (): Refs => (componentsGeneric() as unknown as Record<string, Refs>).backend!
 const provider = (): string => process.env.BILLING_PROVIDER || 'polar'
 
-/** A row as 0.6 left it: an entity's cached entitlements, or a gift. Its id. */
-export async function seedLegacyRow(t: AnyTest, table: 'billingEntitlements' | 'billingGifts', row: Record<string, unknown>): Promise<string> {
+/** A row as 0.6 left it: an entity's cached entitlements, a gift, or an adapter's customer. Its id. */
+export async function seedLegacyRow(t: AnyTest, table: 'billingEntitlements' | 'billingGifts' | 'billingCommerceCustomers', row: Record<string, unknown>): Promise<string> {
   return await t.mutation(refs().testKit.putRecord, { table, row })
 }
 

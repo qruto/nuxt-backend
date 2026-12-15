@@ -142,7 +142,8 @@ commerceSuite({
       // A return reads the session: paid once a test holds `objects.checkout`.
       if (call.path.startsWith('checkout/sessions/')) return json(state.objects.checkout ?? { id: call.path.split('/').at(-1), object: 'checkout.session', status: 'open', payment_status: 'unpaid', amount_total: null })
       if (call.path === 'billing_portal/sessions') return json({ id: 'bps_1', url: 'https://billing.stripe.com/p/session/test_1' })
-      if (call.path === 'customers/search') return list(state.objects.customer || Object.keys(state.subscriptions).length > 0 ? [{ id: CUSTOMER, object: 'customer' }] : [])
+      // A customer 0.6's checkout made carries no entity, so the search never finds it (`objects.legacy`).
+      if (call.path === 'customers/search') return list(state.objects.legacy ? [] : state.objects.customer || Object.keys(state.subscriptions).length > 0 ? [{ id: CUSTOMER, object: 'customer' }] : [])
       if (call.path === 'customers' && call.method === 'POST') {
         state.objects.customer = { id: CUSTOMER }
         return json({ id: CUSTOMER, object: 'customer' })

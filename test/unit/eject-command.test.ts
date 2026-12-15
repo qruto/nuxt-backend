@@ -21,6 +21,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'eject-command-'))
   mkdirSync(join(root, 'app'))
   mkdirSync(join(root, 'backend'))
+  writeFileSync(join(root, 'nuxt.config.mjs'), 'export default {}\n')
   stdout = []
   stderr = []
   vi.spyOn(console, 'log').mockImplementation((line: unknown) => void stdout.push(String(line)))

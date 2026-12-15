@@ -58,9 +58,9 @@ const backoffMs = (attempt: number): number => Math.min(2000 * 2 ** (attempt - 1
 /** The most entity ids the closing line names; the rest are counted. */
 const FAILED_IDS_SHOWN = 50
 
-const tallyValidator = v.object({ synced: v.number(), gone: v.number(), failed: v.number(), failedIds: v.array(v.string()) })
+const tallyValidator = v.object({ synced: v.number(), unlinked: v.number(), gone: v.number(), failed: v.number(), failedIds: v.array(v.string()) })
 
-/** A sweep's running count, carried from run to run: read again, gone, given up on, and the ids given up on. */
+/** A sweep's running count, carried from run to run: read again, read again with no customer at the provider, gone, given up on, and the ids given up on. */
 type Tally = Infer<typeof tallyValidator>
 
 /**
@@ -70,8 +70,8 @@ type Tally = Infer<typeof tallyValidator>
  */
 type ResyncArgs = { entityId?: string, cursor?: string, pending?: string[], last?: boolean, tally?: Tally, tried?: number }
 
-/** One entity's read: done, or put off because its next wait would outlast the run, with the tries spent and that wait. */
-type EntityRead = 'synced' | 'gone' | 'failed' | { tries: number, waitMs: number, rateLimited: boolean }
+/** One entity's read: done (`unlinked`: with no customer at the provider to read a subscription of), or put off because its next wait would outlast the run, with the tries spent and that wait. */
+type EntityRead = 'synced' | 'unlinked' | 'gone' | 'failed' | { tries: number, waitMs: number, rateLimited: boolean }
 
 const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -86,17 +86,17 @@ function gaveUp(entityId: string, attempt: number, rateLimited: boolean, outlast
 export function createResync(
   { components, config, billTo, entityDeleting, requireProviderAccess, fn }: BillingContext,
   { refreshEntitlements }: Pick<BillingEntitlements, 'refreshEntitlements'>,
-  rebuildSubscriptions?: (ctx: RunWriteCtx, entityId: string) => Promise<void>,
+  rebuildSubscriptions: (ctx: RunWriteCtx, entityId: string) => Promise<boolean>,
 ) {
   // `resyncEntitlements`, by the name the app deploys it under: what each run of a sweep schedules next.
   const reference = makeFunctionReference<'action', ResyncArgs>(RESYNC_ENTITLEMENTS_FUNCTION) as unknown as FunctionReference<'action', 'internal', ResyncArgs>
 
   /** One read of an entity's state: left alone while an erasure deletes it. */
-  const readOnce = async (ctx: RunWriteCtx, entityId: string): Promise<'synced' | 'gone'> => {
+  const readOnce = async (ctx: RunWriteCtx, entityId: string): Promise<'synced' | 'unlinked' | 'gone'> => {
     if (await entityDeleting(ctx, entityId)) return 'gone'
-    if (rebuildSubscriptions) await rebuildSubscriptions(ctx, entityId)
+    const linked = await rebuildSubscriptions(ctx, entityId)
     await refreshEntitlements(ctx, entityId)
-    return 'synced'
+    return linked ? 'synced' : 'unlinked'
   }
 
   /**
@@ -141,7 +141,8 @@ export function createResync(
   /** One entity by id (`--entity`): every try inside the action's budget; a wait past it gives up. */
   const readOneEntity = async (ctx: RunWriteCtx, entityId: string): Promise<'synced' | 'gone' | 'failed'> => {
     const read = await readEntity(ctx, entityId, { deadline: Date.now() + ENTITY_BUDGET_MS })
-    return typeof read === 'object' ? gaveUp(entityId, read.tries, read.rateLimited, true) : read
+    if (typeof read === 'object') return gaveUp(entityId, read.tries, read.rateLimited, true)
+    return read === 'unlinked' ? 'synced' : read
   }
 
   /** A run of a started sweep: its page read in turn, then the rest handed on, or the sweep's tally logged. */
@@ -160,7 +161,8 @@ export function createResync(
       return { queued: left.length, more: true }
     }
     const failed = tally.failed > 0 ? ` Given up on: ${tally.failedIds.join(', ')}${tally.failed > tally.failedIds.length ? ` and ${tally.failed - tally.failedIds.length} more` : ''}; run billing resync --entity with them to try again.` : ''
-    logBackend('info', 'billing.resync_done', `Billing resync finished: ${tally.synced} read again, ${tally.gone} left to an erasure, ${tally.failed} given up on.${failed}`)
+    const unlinked = tally.unlinked > 0 ? ` (${tally.unlinked} with no customer at the provider, so no subscription to read)` : ''
+    logBackend('info', 'billing.resync_done', `Billing resync finished: ${tally.synced + tally.unlinked} read again${unlinked}, ${tally.gone} left to an erasure, ${tally.failed} given up on.${failed}`)
     return { queued: 0, more: false }
   }
 
@@ -183,7 +185,7 @@ export function createResync(
       if (args.tally !== undefined) return await continueSweep(ctx, { ...args, tally: args.tally })
       // The start: the first page counted, and handed to the paced runs, so the caller is answered at once.
       const page = await pageBillingEntities(ctx, { components, billTo }, null, RESYNC_ENTITLEMENTS_FUNCTION)
-      await ctx.scheduler.runAfter(0, reference, { pending: page.ids, cursor: page.continueCursor, last: page.isDone, tally: { synced: 0, gone: 0, failed: 0, failedIds: [] } })
+      await ctx.scheduler.runAfter(0, reference, { pending: page.ids, cursor: page.continueCursor, last: page.isDone, tally: { synced: 0, unlinked: 0, gone: 0, failed: 0, failedIds: [] } })
       return { queued: page.ids.length, more: !page.isDone }
     },
   })

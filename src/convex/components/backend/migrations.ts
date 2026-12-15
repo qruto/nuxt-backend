@@ -7,6 +7,7 @@ import { PACKAGE_MIGRATIONS, type PackageMigrationName, type PackageMigrationSta
 import { components, internal } from './_generated/api.js'
 import { datedHolds, releaseReservation } from './billing.js'
 import { entityKind } from './pipeline.js'
+import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server.js'
 import { clearExperimentCounts } from './funnel.js'
 import schema from './schema.js'
@@ -70,15 +71,41 @@ export const activeWorkspaces = migrations.define({
 })
 
 /**
- * 0.7.0: 0.6's adapter mode on Stripe, Dodo and Creem was experimental, and
- * the billing pipeline carries none of its data over: its customer links,
- * orders and held refunds are deleted, and the state it noted on each
- * subscription is removed. `billing resync` reads the subscriptions back
- * from the provider; the credit grants are the pipeline's own table, kept.
+ * Link an entity to the customer 0.6 kept for it, in the billing pipeline's
+ * records. A link there already is newer (a checkout's or a delivery's) and
+ * is kept. A customer linked to another entity stays that one's, as a
+ * delivery finds it (S15), and the entity left without one is logged: Dodo
+ * and Creem know a customer by the address, so two workspaces one person
+ * paid for may share it.
+ */
+async function linkLegacyCustomer(ctx: MutationCtx, { provider, entityId, customerId, carried }: Pick<Doc<'billingCustomers'>, 'provider' | 'entityId' | 'customerId' | 'carried'>): Promise<void> {
+  if (await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', entityId).eq('provider', provider)).first()) return
+  if (await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', provider).eq('customerId', customerId)).first()) {
+    logBackend('warn', 'billing.customer_link_skipped', `Billing entity ${entityId}'s customer at the provider is linked to another billing entity, so it was not linked to this one: billing resync does not read its plan back.`)
+    return
+  }
+  await ctx.db.insert('billingCustomers', { provider, customerId, entityId, kind: await entityKind(ctx, entityId) ?? 'user', createdAt: Date.now(), ...(carried ? { carried } : {}) })
+}
+
+/** The providers 0.6's adapter mode sold through. */
+const ADAPTER_PROVIDERS = ['stripe', 'dodo', 'creem'] as const
+
+/**
+ * 0.7.0: 0.6's adapter mode on Stripe, Dodo and Creem kept its own customer
+ * links, orders and held refunds. The links are carried over into the
+ * billing pipeline's records, then deleted: 0.6 put the entity on the
+ * subscription and never on the customer, so the provider cannot find the
+ * customer by its entity, and `billing resync` reads nothing back without
+ * the link. The orders and held refunds are deleted, and the state noted on
+ * each subscription is removed: the resync reads the subscriptions and the
+ * paid orders back from the provider. The credit grants are the pipeline's
+ * own table, kept.
  */
 export const adapterCustomers = migrations.define({
   table: 'billingCommerceCustomers',
   migrateOne: async (ctx, row) => {
+    const provider = ADAPTER_PROVIDERS.find(name => name === row.provider)
+    if (provider) await linkLegacyCustomer(ctx, { provider, entityId: row.entityId, customerId: row.customerId })
     await ctx.db.delete('billingCommerceCustomers', row._id)
   },
 })
@@ -171,10 +198,7 @@ export const polarCustomers = migrations.define({
       logBackend('info', 'billing.customer_link_skipped', `Billing entity ${row.userId}'s cached customer id is not a Polar customer's, so it was not linked as one.`)
       return
     }
-    const linked = await ctx.db.query('billingCustomers').withIndex('entityId_provider', q => q.eq('entityId', row.userId).eq('provider', 'polar')).first()
-      ?? await ctx.db.query('billingCustomers').withIndex('provider_customerId', q => q.eq('provider', 'polar').eq('customerId', customerId)).first()
-    if (linked) return
-    await ctx.db.insert('billingCustomers', { provider: 'polar', customerId, entityId: row.userId, kind: await entityKind(ctx, row.userId) ?? 'user', createdAt: Date.now(), carried: true })
+    await linkLegacyCustomer(ctx, { provider: 'polar', entityId: row.userId, customerId, carried: true })
   },
 })
 

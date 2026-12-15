@@ -51,9 +51,9 @@ const testKitModule = {
       return id !== null && await ctx.db.system.get('_storage', id) !== null
     },
   }),
-  /** A billing row, whole: a subscription or an order as a delivery writes it, or the cached entitlements and a gift as 0.6 left them. Its id. For the package's own tests. */
+  /** A billing row, whole: a subscription or an order as a delivery writes it, or the cached entitlements, a gift and an adapter's customer as 0.6 left them. Its id. For the package's own tests. */
   putRecord: mutationGeneric({
-    args: { table: v.union(v.literal('billingSubscriptions'), v.literal('billingOrders'), v.literal('billingEntitlements'), v.literal('billingGifts')), row: v.any() },
+    args: { table: v.union(v.literal('billingSubscriptions'), v.literal('billingOrders'), v.literal('billingEntitlements'), v.literal('billingGifts'), v.literal('billingCommerceCustomers')), row: v.any() },
     handler: async (ctx, { table, row }) => await ctx.db.insert(table, row),
   }),
   linkCustomer: mutationGeneric({

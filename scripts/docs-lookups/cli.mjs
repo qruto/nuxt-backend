@@ -270,9 +270,9 @@ export const FINDING_DOCS = {
     fix: 'Put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog\'s price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). `npx nuxt-backend billing sync --dry-run` lists the same drift.',
   },
   'billing-credit-features': {
-    checks: 'On Polar, no product the package made still carries a `meter_credit` benefit the package attached (`managedBy` in its metadata) before the credit ledger granted credits. A benefit of your own is never counted.',
+    checks: 'On Polar, no product of this app\'s catalog still carries a `meter_credit` benefit the package attached (`managedBy` in its metadata) before the credit ledger granted credits. A benefit of your own is never counted.',
     why: 'The credit ledger grants a plan\'s and a pack\'s credits, and the app spends the ledger\'s balance. A package credit benefit left on a product has the provider grant the same credits a second time on its meter, a balance nothing in the app reads.',
-    fix: 'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from its products, each listed (`--dry-run` lists them first and changes nothing), and never a benefit of your own.',
+    fix: 'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from the products this app sells, each listed (`--dry-run` lists them first and changes nothing), and never a benefit of your own.',
   },
   'billing-catalog-missing': {
     checks: 'Billing is set up (`BILLING_ACCESS_TOKEN` here or on the deployment, or `BILLING_PROVIDER`), and `backend/billing.catalog.ts` declares no catalog.',

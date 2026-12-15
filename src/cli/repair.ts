@@ -2,7 +2,7 @@ import { type ApiLock, lockDifference, type LockDifference, lockLocation, lockOf
 import { backendFileOf } from '../backend-file'
 import { configFileLocation, configPartsOf, syncConfigFile } from '../config-file'
 import { fixConvexConfig } from '../convex-config'
-import type { PathsSource } from '../paths-file'
+import { type AppConfig, appConfigLoader } from '../diagnostics/context'
 import { scaffoldBackendFiles } from '../scaffold'
 import { adoptBackendDevScript } from './dev'
 import { type LayoutMove, moveManagedFiles } from './upgrade/layout'
@@ -36,10 +36,11 @@ interface RepairOptions {
  * file that holds an earlier version's text, add the mounts an own
  * `convex.config.ts` lacks, write `config.generated.ts` from nuxt.config and
  * app.config when it says something else (what the module does on its next
- * start), and replace a `dev` script that stalls on a new deployment.
- * `nuxt-backend upgrade` runs exactly this with `move` and `lock`, and the
- * upgrade fixture runs it on an older starter. Resolves with the files it
- * wrote and the changes it made, one line each.
+ * start; left as it is in a folder with no nuxt.config), and replace a
+ * `dev` script that stalls on a new deployment. `nuxt-backend upgrade`
+ * runs exactly this with `move` and `lock`, and the upgrade fixture runs it
+ * on an older starter. Resolves with the files it wrote and the changes it
+ * made, one line each.
  *
  * `configRoot` is where nuxt.config and app.config are read from, `rootDir`
  * by default: `upgrade --dry-run` repairs a scratch copy that holds no
@@ -51,7 +52,7 @@ export async function repairProjectFiles(rootDir: string, print: (line: string) 
     changes.push(line)
     print(`[nuxt-backend] doctor --fix: ${line}`)
   }
-  const config = await loadConfig(configRoot)
+  const config = await appConfigLoader(configRoot)()
   // An app on Convex Auth: the functions directory is its own, with none of the package's files to repair, move or lock.
   const ownBackend = runsConvexAuth(rootDir)
   if (!ownBackend && !move && onLayout06(rootDir)) {
@@ -69,7 +70,7 @@ export async function repairProjectFiles(rootDir: string, print: (line: string) 
  * files, write what the scaffold lacks, add the mounts, sync the generated
  * config, and hand back the lock's rewrite, which runs last.
  */
-async function repairBackendFiles(rootDir: string, config: Awaited<ReturnType<typeof loadConfig>>, { print, changed, move, lock }: { print: (line: string) => void, changed: (line: string) => void, move: boolean, lock: boolean }) {
+async function repairBackendFiles(rootDir: string, config: AppConfig | null, { print, changed, move, lock }: { print: (line: string) => void, changed: (line: string) => void, move: boolean, lock: boolean }) {
   // The lock as it was, before the scaffolder writes one where there is none.
   const held = lock ? readLock(rootDir) : null
   // backend.ts first: the managed files import it, and a watching `convex dev` pushes between writes.
@@ -107,15 +108,4 @@ async function rewriteLock(rootDir: string, held: ReturnType<typeof readLock>, c
     changed(`${lockLocation(rootDir).name} → ${[...count(difference.added, 'added'), ...count(difference.removed, 'removed'), ...count(difference.changed, 'changed')].join(', ') || 'rewritten'}`)
   }
   return difference
-}
-
-/** The app's resolved nuxt.config, or `null` when it does not load. */
-async function loadConfig(rootDir: string): Promise<{ backend?: PathsSource, modules?: unknown[] } | null> {
-  try {
-    const { loadNuxtConfig } = await import('@nuxt/kit')
-    return await loadNuxtConfig({ cwd: rootDir }) as { backend?: PathsSource, modules?: unknown[] }
-  }
-  catch {
-    return null
-  }
 }

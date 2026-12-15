@@ -245,13 +245,14 @@ async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOpt
 
 /**
  * The catalog pushed to the provider: through its adapter on Stripe, Dodo
- * or Creem, with the ids the last sync wrote for it (an id a subscriber
- * still holds stays in the map), else through Polar's sync.
+ * or Creem, else through Polar's sync. Both take the ids the last sync
+ * wrote: which products are this app's, and, on the three, the ids a
+ * subscriber still holds, which stay in the map.
  */
 async function pushCatalog(options: BillingSyncOptions, { catalog }: SyncInputs, deps: BillingSyncDeps) {
   const { rootDir, environment, provider } = options
-  if (provider === 'polar') return syncOrStopped(() => (deps.sync ?? syncBillingCatalog)(catalog, { ...options, provider }))
   const previous = (await loadGenerated(rootDir))[environment]?.[provider]
+  if (provider === 'polar') return syncOrStopped(() => (deps.sync ?? syncBillingCatalog)(catalog, { ...options, provider, previous }))
   return syncOrStopped(() => (deps.syncAdapter ?? syncAdapterCatalog)(catalog, { ...options, provider, previous }))
 }
 

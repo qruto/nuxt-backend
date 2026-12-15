@@ -510,6 +510,9 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * provider once, where it can say (Polar): one it does not know was made
    * under another organization, so the link is dropped and logged, and
    * nothing is linked in its place.
+   * The provider finds the customers 0.7 made, which carry the entity; one a
+   * 0.6 checkout made on Stripe or Dodo carries none, and is found by its
+   * link alone.
    */
   const resyncCustomer = async (ctx: RunWriteCtx, entityId: string): Promise<string | null> => {
     const client = adapter.client()
@@ -599,12 +602,14 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
    * under a delivery id of their own, quietly (nothing goes into the outbox:
    * the app heard of them when they happened), then the monthly cycle of the
    * plan that runs. What rebuilds the records 0.6 kept elsewhere: its
-   * adapters' tables and the Polar component, which 0.7 does not carry over.
+   * adapters' tables and the Polar component, of which 0.7 carries over the
+   * customer links alone.
    * The subscriptions 0.6 held for the free plan and for plan passes are
    * revoked at the provider first ({@link revokeLegacy}), and each pass
-   * becomes the backend's own record.
+   * becomes the backend's own record. Whether the entity has a customer at
+   * the provider: without one nothing was read there.
    */
-  const rebuildSubscriptions = async (ctx: RunWriteCtx, entityId: string): Promise<void> => {
+  const rebuildSubscriptions = async (ctx: RunWriteCtx, entityId: string): Promise<boolean> => {
     const client = adapter.client()
     const passes = await ctx.runQuery(components.backend.gifts.legacyPasses, { entityId })
     const customerId = await resyncCustomer(ctx, entityId)
@@ -621,6 +626,7 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
     else if (passes.length > 0) await cycle.cycle(ctx, entityId, async () => {})
     // Applied quietly, a revoke here starts nothing: the free plan, the app's own now, is started in its place.
     else if (revoked) await kit.freePlan.queue(ctx as QueueCtx, entityId)
+    return customerId !== null
   }
 
   return { runBillingEffects, webhookHandler, rebuildSubscriptions, finishCheckout, askCheckout, cycle: cycle.cycle }

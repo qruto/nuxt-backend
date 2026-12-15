@@ -40,6 +40,7 @@ beforeEach(() => {
   for (const name of URL_VARS) vi.stubEnv(name, undefined)
   rootDir = mkdtempSync(join(tmpdir(), 'doctor-prod-'))
   writeFileSync(join(rootDir, '.env.local'), 'CONVEX_DEPLOYMENT=dev:happy-otter-123\nNUXT_PUBLIC_BACKEND_SITE_URL=https://happy-otter-123.convex.site\n')
+  writeFileSync(join(rootDir, 'nuxt.config.mjs'), 'export default {}\n')
   vi.spyOn(console, 'log').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   vi.mocked(runConvex).mockClear()
@@ -214,6 +215,13 @@ describe('the page paths', () => {
 
     expect(report.data.findings.filter(finding => finding.id === 'page-paths').map(finding => [finding.id, finding.status, finding.capability])).toEqual([['page-paths', 'fail', 'auth']])
     expect(vi.mocked(runConvex).mock.calls.map(([, args]) => args)).toContainEqual(['run', 'backend:authConfig'])
+  })
+
+  it('are not checked in a folder with no nuxt.config, which says nothing of the app\'s', async () => {
+    rmSync(join(rootDir, 'nuxt.config.mjs'))
+    deployed.authConfig = paths('/join')
+    const { data } = await doctor(['--only', 'auth'])
+    expect(data.findings.filter(finding => finding.id === 'page-paths')).toEqual([])
   })
 
   it('is not read for --only billing', async () => {

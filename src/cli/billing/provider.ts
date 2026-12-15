@@ -4,6 +4,7 @@
 
 import type { CatalogInterval } from '../../convex/billing/catalog'
 import { createPolarProvider, type PolarProvider } from '../../convex/billing/providers/polar/index'
+import type { ProviderProduct } from '../../convex/billing/providers/provider'
 import type { BillingHttpError } from '../../convex/billing/providers/types'
 import type { PolarTarget } from './target'
 import type { Discount, CatalogPassIds } from '../../convex/billing/types/records'
@@ -44,6 +45,22 @@ export interface ProviderIds {
   currency?: string
   /** Discount key → the discount and its terms as the provider holds them after the sync; retired ones left out. */
   discounts?: Record<string, Discount>
+}
+
+/** Every provider id a map holds, in whichever of its fields: 0.6's map had some this release's has not. */
+function idsIn(ids: ProviderIds | undefined): Set<string> {
+  const leaves = (value: unknown): string[] => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(leaves) : []
+  return new Set(leaves(ids))
+}
+
+/**
+ * The provider's products, those the last sync wrote an id for first: the
+ * sync finds a product by its catalog key, which another app in the same
+ * account may use too, and takes the first that carries it.
+ */
+export function ownFirst(products: readonly ProviderProduct[], previous: ProviderIds | undefined): { products: ProviderProduct[], own: ReadonlySet<string> } {
+  const own = idsIn(previous)
+  return { products: [...products.filter(product => own.has(product.id)), ...products.filter(product => !own.has(product.id))], own }
 }
 
 export interface SyncLogEntry {

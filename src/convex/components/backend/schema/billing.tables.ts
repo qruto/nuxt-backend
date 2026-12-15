@@ -438,10 +438,10 @@ export const billingTables = {
     .index('userId_orderId', ['userId', 'orderId'])
     .index('subscriptionId_at', ['subscriptionId', 'at']),
   // 0.6's adapter-mode tables on Stripe, Dodo and Creem, experimental there:
-  // the billing pipeline keeps none of their data (`billing resync` reads
-  // the subscriptions back from the provider). Declared only until the
+  // the billing pipeline keeps the customer links alone (`billing resync`
+  // reads the rest back from the provider). Declared only until the
   // 0.7.0 package migrations (`adapterCustomers`, `adapterOrders`,
-  // `adapterReversals`) have deleted their rows, so the
+  // `adapterReversals`) have moved or deleted their rows, so the
   // migration reads them and a push onto a deployment that holds them
   // passes. Removed in 0.8.
   /** @deprecated Read by nothing since 0.7; emptied by a 0.7.0 package migration. Removed in 0.8. */
@@ -655,7 +655,7 @@ export const billingTables = {
     createdAt: v.number(),
     /** When the provider said the customer was deleted (`customer.deleted`), or the erasure deleted it there. */
     deletedAt: v.optional(v.number()),
-    /** A link the 0.7.0 data migration made from 0.6's cache, not yet checked with the provider: `billing resync` checks it once. */
+    /** A link the 0.7.0 data migration made from 0.6's cache of Polar customers, not yet checked with Polar: `billing resync` checks it once. */
     carried: v.optional(v.literal(true)),
   })
     .index('entityId_provider', ['entityId', 'provider'])

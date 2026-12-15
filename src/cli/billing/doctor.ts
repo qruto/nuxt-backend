@@ -6,7 +6,7 @@ import { finding, type PreflightFinding } from '../../diagnostics/findings'
 import { resolveFunctionsDir } from '../../functions-dir'
 import { scopedForeverDiscounts } from './discounts'
 import { loadGenerated } from './generated'
-import { giftablePlans } from './passes'
+import { giftablePlans, productKeys } from './passes'
 import { missingOrganizationCurrency, organizationCurrencyProblem } from './plans'
 import { PROVIDER_EMAILS, type ProviderEmail, type ProviderFeatureKind } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
@@ -389,16 +389,18 @@ function catalogDriftFinding(catalog: Catalog, state: BillingOrganizationState):
  * The credit benefits the package attached to its products before the
  * credit ledger granted credits: the ledger grants them now, so a product
  * that still carries one has the provider grant its credits a second time
- * on its meter, a balance nothing in the app reads or spends.
+ * on its meter, a balance nothing in the app reads or spends. Only the
+ * products the catalog sells: another app's on the organization are its own.
  */
-function creditFeaturesFinding(state: BillingOrganizationState): PreflightFinding[] {
-  const carrying = Object.entries(state.productByKey).filter(([, product]) => (product.creditBenefits ?? 0) > 0).map(([key]) => key).sort()
+function creditFeaturesFinding(catalog: Catalog, state: BillingOrganizationState): PreflightFinding[] {
+  const sold = new Set(productKeys(catalog).flatMap(key => [key, planProductKey(key, 'year')]))
+  const carrying = Object.entries(state.productByKey).filter(([key, product]) => sold.has(key) && (product.creditBenefits ?? 0) > 0).map(([key]) => key).sort()
   if (carrying.length === 0) return []
   return [finding(
     'billing-credit-features',
     'warn',
     `${carrying.join(', ')} still ${carrying.length === 1 ? 'carries' : 'carry'} a credit benefit the package attached before the credit ledger granted credits: the provider grants those credits too, on its meter, beside the ledger's balance the app spends.`,
-    'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from its products (`--dry-run` lists each one first), and never a benefit of your own.',
+    'Run `npx nuxt-backend billing sync`: it detaches the package\'s credit benefits from the products this app sells (`--dry-run` lists each one first), and never a benefit of your own.',
   )]
 }
 
@@ -559,7 +561,7 @@ export function collectBillingFindings(
   findings.push(...currencyFinding(catalog, state))
   findings.push(...planFeaturesFinding(catalog, state))
   findings.push(...catalogDriftFinding(catalog, state))
-  findings.push(...creditFeaturesFinding(state))
+  findings.push(...creditFeaturesFinding(catalog, state))
   findings.push(...giftFindings(catalog, state))
 
   if (features.length > 0) {

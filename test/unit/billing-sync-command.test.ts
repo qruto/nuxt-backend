@@ -413,6 +413,15 @@ describe('billing sync — the id map', () => {
     expect(readFileSync(report!.generated!, 'utf8')).toContain('sandbox')
   })
 
+  // Which products are this app's, beside another's on the same organization.
+  it('hands the sync the ids the last one wrote for the environment', async () => {
+    const ids = { products: { pro: 'prod_ours' }, meters: {} }
+    await sync(rootDir, { webhook: 'off' }, deps({ sync: vi.fn(async () => ({ log: [], ids })) }))
+    const next = deps()
+    await sync(rootDir, { webhook: 'off' }, next)
+    expect(next.sync).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ provider: 'polar', previous: ids }))
+  })
+
   // `deploy` pushes the backend again only when the map changed: a deployment reads the one it was pushed with.
   it('reports the id map as written only when its ids changed', async () => {
     expect((await sync(rootDir, { webhook: 'off' }, deps())).data?.generated).toMatch(/billing\.generated\.ts$/)

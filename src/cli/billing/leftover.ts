@@ -6,8 +6,9 @@ import type { BillingProviderName } from '../../convex/billing/providers/types'
 import type { GeneratedIds } from './generated'
 import type { Environment } from './provider'
 
-// 0.6 sold on Stripe, Dodo and Creem from `backend/billing.products.ts`: the
-// provider ids of the catalog's products, by environment, kept by hand.
+// 0.6 sold on Stripe, Dodo and Creem by provider ids kept by hand, by
+// environment, inline in `setupBilling`; the Upgrade page has the app move
+// them to `backend/billing.products.ts`.
 // `billing sync` reads it as what to adopt, so the products 0.6 sold (and
 // every subscriber on them) carry over, and deletes it once each of its ids
 // is in `billing.generated.ts`.

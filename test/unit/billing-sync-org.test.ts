@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncBillingCatalog } from '../../src/cli/billing'
 import { collectBillingFindings, readBillingOrganizationState, readMeterUsage } from '../../src/cli/billing/doctor'
+import type { ProviderIds } from '../../src/cli/billing/provider'
 import { createPolarFake, type PolarFake } from '../fixtures/polar-fake/server'
 import { stableId } from '../fixtures/polar-fake/state'
 import type { Catalog } from '#hub/catalog'
@@ -32,8 +33,8 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-const sync = (catalog: Catalog, extra: { dryRun?: boolean } = {}) =>
-  syncBillingCatalog(catalog, { rootDir: root, provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: extra.dryRun ?? false, adopt: {} })
+const sync = (catalog: Catalog, extra: { dryRun?: boolean, previous?: ProviderIds } = {}) =>
+  syncBillingCatalog(catalog, { rootDir: root, provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: extra.dryRun ?? false, adopt: {}, ...(extra.previous ? { previous: extra.previous } : {}) })
 
 const benefitOf = (key: string) => Object.values(fake.state.benefits).find(benefit => benefit.metadata.key === key)
 const productOf = (key: string, interval = 'month') => Object.values(fake.state.products).find(product => product.metadata.key === key && (product.metadata.interval ?? interval) === interval)!
@@ -124,6 +125,51 @@ describe('billing sync, with credit benefits an earlier sync attached', () => {
     expect(await findingOf(CATALOG, 'billing-credit-features')).toBeUndefined()
     // Nothing left to detach on the next run.
     expect((await sync(CATALOG)).log.filter(entry => entry.action === 'detached')).toEqual([])
+  })
+})
+
+describe('billing sync, beside another app on the same organization', () => {
+  const credits = { meter: 'credits', units: 100 }
+  const CATALOG: Catalog = { ...METERED, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits } } }
+  /** The other app's catalog: a plan and a pack of keys this one has not. */
+  const OTHER: Catalog = { ...METERED, plans: { studio: { name: 'Studio', prices: { month: 9900 }, credits } }, packs: { tokens: { name: 'Tokens', price: 500, credits } } }
+
+  it('leaves the credit benefits of its products, and the doctor asks nothing about them', async () => {
+    await sync(OTHER)
+    await sync(CATALOG)
+    const benefit = { pro: creditBenefit('pro-credits', 100), studio: creditBenefit('studio-credits', 100), tokens: creditBenefit('tokens-credits', 100) }
+    for (const [key, id] of Object.entries(benefit)) productOf(key).benefitIds = [id]
+    expect(await findingOf(CATALOG, 'billing-credit-features')).toMatchObject({ message: expect.stringMatching(/^pro still carries/) })
+
+    const { log } = await sync(CATALOG)
+
+    expect(log.filter(entry => entry.action === 'detached').map(entry => entry.id)).toEqual([benefit.pro])
+    expect(productOf('pro').benefitIds).toEqual([])
+    expect(productOf('studio').benefitIds).toEqual([benefit.studio])
+    expect(productOf('tokens').benefitIds).toEqual([benefit.tokens])
+    expect(await findingOf(CATALOG, 'billing-credit-features')).toBeUndefined()
+  })
+
+  it('detaches them from a product of this app the catalog no longer sells, by the id the last sync wrote', async () => {
+    const { ids } = await sync({ ...CATALOG, packs: { launch: { name: 'Launch pack', price: 500, credits } } })
+    const launch = creditBenefit('launch-credits', 100)
+    productOf('launch').benefitIds = [launch]
+    expect((await sync(CATALOG, { previous: ids })).log.filter(entry => entry.action === 'detached').map(entry => entry.id)).toEqual([launch])
+  })
+
+  it('finds its own product by the id the last sync wrote, where the other app\'s has the same key', async () => {
+    const other = (await sync(CATALOG)).ids.products.pro!
+    const own = `${other}-own`
+    fake.state.products = { [other]: fake.state.products[other]!, [own]: { ...structuredClone(fake.state.products[other]!), id: own } }
+    const theirs = creditBenefit('pro-credits', 100)
+    fake.state.products[other]!.benefitIds = [theirs]
+    fake.state.products[own]!.benefitIds = [theirs]
+
+    const { ids } = await sync(CATALOG, { previous: { products: { pro: own }, meters: {} } })
+
+    expect(ids.products.pro).toBe(own)
+    expect(fake.state.products[own]!.benefitIds).toEqual([])
+    expect(fake.state.products[other]!.benefitIds).toEqual([theirs])
   })
 })
 

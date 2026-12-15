@@ -2,13 +2,13 @@ import type { Catalog, CatalogInterval, CatalogPlan } from '../../convex/billing
 import { isFreePlan, providerTrialOf, packPricesByCurrency, planPricesByCurrency, planProductKey, planQuotasKey, pricedIntervals } from '../../convex/billing/catalog'
 import { refuseInvalidDiscounts, refuseUnpricedDiscounts, syncDiscounts } from './discounts'
 import { addCurrencyPrices } from './prices'
-import { derivedPassKeys, refuseInvalidGifts, syncPassProducts } from './passes'
+import { derivedPassKeys, productKeys, refuseInvalidGifts, syncPassProducts } from './passes'
 import { checkoutFieldWrite, describeMeterDrift, describeProductDrift, existsOrDrift, resolvePriceCurrency } from './objects'
 import { findPlanProduct, pushPlanTrial, recordPlanProduct, refuseInvalidPrices, refuseMissingDefaultCurrency, refuseMissingOrganizationCurrency, refuseOnceCredits, refuseUnpricedPlans, retirePlan, unpricedPlanProducts, zeroPrices } from './plans'
 import type { ProviderFeature } from '../../convex/billing/providers/objects'
 import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 import type { ProductPriceWrite, ProductWrite, ProviderProduct, UsagePriceWrite } from '../../convex/billing/providers/provider'
-import { type ProviderIds, FLAG_REFUSED, isManaged, polarProvider, type SyncLogEntry } from './provider'
+import { type ProviderIds, FLAG_REFUSED, isManaged, ownFirst, polarProvider, type SyncLogEntry } from './provider'
 import type { PolarTarget, ProviderTarget } from './target'
 import { syncWebhookEndpoint, type ProvisionedWebhook } from './webhook'
 import { attachPlanQuotas, attachRetiredPlanQuotas, droppedQuotasKeys, ensurePlanQuotas, planQuotasFeatures, planQuotasKeys, recordQuotaKeys, refuseInvalidQuotas } from './quotas'
@@ -89,6 +89,8 @@ export interface BillingSyncOptions extends ProviderTarget {
   dryRun: boolean
   /** Adopt existing provider objects: catalog key → provider id. */
   adopt: Record<string, string>
+  /** The ids the last sync wrote for this provider and environment: which products are this app's. */
+  previous?: ProviderIds
   /** Webhook endpoint URL to provision (skipped when absent). */
   webhookUrl?: string
   /**
@@ -109,12 +111,26 @@ export interface BillingSyncResult {
 }
 
 /**
- * Detach from each product the package made the credit grants it
+ * The managed products this app sells: those whose id the last sync wrote
+ * or `adopt` names, and the one found for each key of the catalog. Any
+ * other is another app's on the same organization, or was once this one's.
+ */
+function soldProducts(catalog: Catalog, products: ProviderProduct[], own: ReadonlySet<string>, adopt: Readonly<Record<string, string>>): ProviderProduct[] {
+  const adopted = new Set(Object.values(adopt))
+  const found = new Set(productKeys(catalog).flatMap(key => key in (catalog.plans ?? {})
+    ? (['month', 'year'] as const).map(interval => findPlanProduct(products, key, interval))
+    : [products.find(product => isManaged(product, key))]))
+  return products.filter(product => own.has(product.id) || adopted.has(product.id) || found.has(product))
+}
+
+/**
+ * Detach from a product this app sells the credit grants the package
  * attached there before the credit ledger granted credits: the ledger
  * grants them now, and the provider would grant them a second time. Only
  * one the package marked goes (`managedBy` in its metadata), never one of
- * the merchant's own, and each detach is listed, as `would-detach` on a
- * dry run, which changes nothing.
+ * the merchant's own, and never from another app's product: an app still on
+ * 0.6 grants its credits with them. Each detach is listed, as
+ * `would-detach` on a dry run, which changes nothing.
  */
 async function detachCredits(provider: PolarProvider, product: ProviderProduct, { dryRun, log }: { dryRun: boolean, log: SyncLogEntry[] }): Promise<void> {
   const granted = product.features ?? []
@@ -134,7 +150,7 @@ async function detachCredits(provider: PolarProvider, product: ProviderProduct, 
 function orphanNote(kind: 'meter' | 'product' | 'feature' | 'checkout-field', item: { managed: boolean, kind?: ProviderFeature['kind'], metadata?: ProviderProduct['metadata'] }, quotasDropped: boolean): string {
   if (quotasDropped) return 'its plan sets no quotas now: emptied above, and still attached to the plan\'s products until you detach it in the provider dashboard'
   if (kind === 'product' && isRetiredGiftProduct(item.metadata ?? {})) return RETIRED_GIFT_PRODUCT
-  if (item.kind === 'credits') return 'a credit grant of the package\'s, detached from its products: the credit ledger grants credits now, so it grants nothing (never deleted automatically; delete it in the provider dashboard)'
+  if (item.kind === 'credits') return 'a credit grant of the package\'s, on none of the products this app sells: the credit ledger grants their credits now (never deleted automatically; delete it in the provider dashboard once no product there carries it)'
   return 'managed remotely but no longer in the catalog (never deleted automatically)'
 }
 
@@ -164,7 +180,7 @@ export async function syncBillingCatalog(
   // --- What the provider holds (one list per kind) ---
   const heldMeters = await provider.meters.list()
   const heldFeatures = await provider.features.list()
-  const managedProducts = (await provider.catalog.list()).filter(product => product.managed)
+  const { products: managedProducts, own } = ownFirst((await provider.catalog.list()).filter(product => product.managed), options.previous)
   // Only read when the catalog declares any, so a token without the
   // `custom_fields` scope keeps working for catalogs that don't use them.
   const heldCheckoutFields = catalog.customFields ? await provider.checkoutFields.list() : []
@@ -271,7 +287,7 @@ export async function syncBillingCatalog(
     log.push({ action: 'created', kind: 'feature', key, id: created.id })
   }
 
-  for (const product of managedProducts) await detachCredits(provider, product, { dryRun, log })
+  for (const product of soldProducts(catalog, managedProducts, own, adopt)) await detachCredits(provider, product, { dryRun, log })
 
   // --- Products (plans + packs) ---
   /**
