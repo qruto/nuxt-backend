@@ -37,5 +37,5 @@ The `backend` component cleans up after itself. Its own cron starts a maintenanc
 - **Schedule nothing for the package.** Mounting the `backend` component is enough, on every deployment, previews included.
 - **Keep your own tables small yourself.** The component never reads or deletes your data: give each table that grows a [retention rule](/docs/build/data/retention).
 - **Install a component when you first need it.** The scaffold mounts `workflow` and `workpool`, which the package's own helpers use. Mount the crons, action cache and migrations components yourself, as their pages show.
-- **Know your plan's limits.** Scheduled functions and crons count as function calls on your Convex plan ([Convex](/docs/services/convex#costs-and-limits)).
+- **Know your plan's limits.** Scheduled functions and crons count as function calls on your Convex plan ([Convex](/docs/services/convex#costs-and-limits)), whether they find work or not.
 - **Watch the passes** on the DevTools [Overview tab](/docs/develop/devtools#overview), or with `npx convex run --component backend maintenance:status`.

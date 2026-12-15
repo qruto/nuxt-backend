@@ -16,6 +16,7 @@ import { signProof, VISITOR_METHOD, withVisitor } from '../../src/convex/core/pr
 import componentSchema from '#hub/component-schema'
 import { GUEST_TRIES_RETENTION_MS, JOB_RETENTION_MS } from '../../src/convex/components/backend/jobs'
 import { MAINTENANCE_TASKS } from '../../src/convex/components/backend/maintenance'
+import { withoutJobSweep } from '../helpers/job-sweep'
 
 const componentModules = import.meta.glob('../../src/convex/components/backend/**/*.ts')
 
@@ -147,7 +148,7 @@ const BOB = 'BobBobBobBobBobBobBob0'
 const CY = 'CyCyCyCyCyCyCyCyCyCy00'
 
 async function drain(t: App) {
-  await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
+  await withoutJobSweep(() => t.finishAllScheduledFunctions(vi.runAllTimers, 500))
 }
 
 async function refusal(call: Promise<unknown>) {

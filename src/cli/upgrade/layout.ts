@@ -21,7 +21,7 @@ import { readTextIfPresent } from '../../source-text'
 import { BACKEND_FILE } from '../../backend-file'
 import { CONFIG_FILE } from '../../config-file'
 import { onLayout06 } from '../../layout'
-import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES } from '../../templates'
+import { BACKEND_FILE_TEMPLATES, managedTemplates } from '../../templates'
 
 /** The hash of each managed file's text as 0.6 scaffolded it. */
 const SCAFFOLD_0_6: Readonly<Record<ManagedFile, string>> = {
@@ -65,12 +65,13 @@ export function moveManagedFiles(rootDir: string): LayoutMove & { created: strin
     return true
   }).map(file => `${functionsDir}/${file}`)
   const move: LayoutMove & { created: string[] } = { moved: true, replaced: [], kept: [], created }
+  const templates = managedTemplates(rootDir)
   for (const file of MANAGED_FILES) {
     const path = join(rootDir, functionsDir, file)
     const text = readTextIfPresent(path)
     if (text === undefined || text.startsWith(MANAGED_MARKER)) continue
     if (managedHash(text) === SCAFFOLD_0_6[file]) {
-      writeFileSync(path, MANAGED_FILE_TEMPLATES[file])
+      writeFileSync(path, templates[file])
       move.replaced.push(`${functionsDir}/${file}`)
     }
     else {

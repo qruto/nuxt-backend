@@ -2,6 +2,7 @@ import { chmodSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { definesStream } from '../../src/backend-sources'
 import { convexConfigFinding, fixConvexConfig, readConvexConfigDrift } from '../../src/convex-config'
 import { FORWARDED_ENV } from '../../src/convex/core/forwarded-env'
 import { readBackendHealth } from '../../src/devtools/health'
@@ -70,11 +71,11 @@ describe('convex-config on the 0.7 layout', () => {
   })
 
   it('measures an app\'s own convex.config.ts against the managed file, and mounts what it lacks', async () => {
-    write('convex.config.ts', withoutMount(MANAGED_CONFIG, 'persistentTextStreaming'))
+    write('convex.config.ts', withoutMount(MANAGED_CONFIG, 'workpool'))
     write('http.ts', MANAGED_HTTP)
-    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: ['@convex-dev/persistent-text-streaming/convex.config'] })
-    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not mount persistentTextStreaming') })
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted persistentTextStreaming'])
+    expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: ['@convex-dev/workpool/convex.config'] })
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'warn', message: expect.stringContaining('does not mount workpool') })
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workpool'])
     expect(await readConvexConfigDrift(root)).toMatchObject({ missingMounts: [] })
   })
 })
@@ -88,12 +89,12 @@ describe('convex-config of an app\'s own', () => {
   })
 
   it('warns about a mount the scaffold has and the app lacks, and the fix restores the scaffold\'s file', async () => {
-    write('convex.config.ts', withoutMount(withoutMount(CONFIG, 'persistentTextStreaming'), 'workflow'))
+    write('convex.config.ts', withoutMount(withoutMount(CONFIG, 'workpool'), 'workflow'))
     write('http.ts', HTTP)
     const reported = await convexConfigFinding(root)
     expect(reported).toMatchObject({ status: 'warn', fixHint: expect.stringContaining('doctor --fix') })
-    expect(reported.message).toContain('does not mount workflow, persistentTextStreaming')
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workflow, persistentTextStreaming'])
+    expect(reported.message).toContain('does not mount workflow, workpool')
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workflow, workpool'])
     expect(await missingMountsAfterFix()).toEqual([])
     // Written through a temporary file, which is gone.
     expect(readdirSync(join(root, 'backend')).filter(file => file.endsWith('.tmp'))).toEqual([])
@@ -138,8 +139,41 @@ describe('convex-config of an app\'s own', () => {
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 
+  it('expects the streaming component only once a backend file defines an ai.stream', async () => {
+    write('convex.config.ts', CONFIG)
+    write('http.ts', HTTP)
+    // The setup alone streams nothing, and neither does a comment or an agent of the AI SDK.
+    write('backend.ts', 'import { defineBackend } from \'nuxt-backend/server\'\nexport const backend = defineBackend({ ai: {} })\n// const echo = backend.ai.stream({ name: \'echo\' })\nexport const other = agent.stream({ prompt: \'Hi\' })\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+    write('echo.ts', 'import { backend } from \'./backend\'\nexport const { start, body } = backend.ai.stream({ name: \'echo\', meter: false, args: {}, handler: async () => {} })\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('persistentTextStreaming is needed by a backend file') })
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted persistentTextStreaming'])
+    expect(read('convex.config.ts')).toContain('app.use(workpool)\napp.use(persistentTextStreaming)\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+  })
+
+  it.each([
+    ['taken off the capability', 'const { stream } = backend.ai\nexport const { start, body } = stream({ allow: \'guests\', name: \'echo\' })\n'],
+    ['taken off it under another name', 'const { stream: define } = backend.ai\nexport const { start, body } = define({ name: \'echo\' })\n'],
+    ['taken off the backend', 'const { ai: { stream: define } } = backend\nexport const { start, body } = define({ name: \'echo\' })\n'],
+    ['kept under another name', 'const define = backend.ai.stream\nexport const { start, body } = define({ name: \'echo\' })\n'],
+    ['of a capability under another name', 'const tools = backend.ai\nconst { stream } = tools\nexport const { start, body } = stream({ name: \'echo\' })\n'],
+  ])('expects the streaming component for an ai.stream %s', (_, code) => {
+    write('echo.ts', `import { backend } from './backend'\n${code}`)
+    expect(definesStream(root)).toBe(true)
+  })
+
+  it.each([
+    ['an agent of the AI SDK', 'export const answer = async () => { const { stream } = await agent.stream({ prompt: \'Hi\' }); return stream }\n'],
+    ['a stream read from a call', 'const { stream } = ai.read()\nexport const body = stream\n'],
+    ['a comment', '// const { stream } = backend.ai\n'],
+  ])('expects no streaming component for %s', (_, code) => {
+    write('echo.ts', code)
+    expect(definesStream(root)).toBe(false)
+  })
+
   it('keeps a BOM and CRLF line ends', async () => {
-    write('convex.config.ts', `\uFEFF${withoutMount(CONFIG, 'persistentTextStreaming').replace(/\n/g, '\r\n')}`)
+    write('convex.config.ts', `\uFEFF${withoutMount(CONFIG, 'workpool').replace(/\n/g, '\r\n')}`)
     write('http.ts', HTTP)
     await fixConvexConfig(root)
     const fixed = read('convex.config.ts')
@@ -149,43 +183,43 @@ describe('convex-config of an app\'s own', () => {
   })
 
   it('keeps a comment on the line it annotates', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'persistentTextStreaming')
-      .replace('app.use(workpool)', 'app.use(workpool) // counts')
-      .replace('import workpool from \'@convex-dev/workpool/convex.config\'', 'import workpool from \'@convex-dev/workpool/convex.config\' // counts'))
+    write('convex.config.ts', withoutMount(CONFIG, 'workpool')
+      .replace('app.use(workflow)', 'app.use(workflow) // counts')
+      .replace('import workflow from \'@convex-dev/workflow/convex.config\'', 'import workflow from \'@convex-dev/workflow/convex.config\' // counts'))
     write('http.ts', HTTP)
     await fixConvexConfig(root)
     const fixed = read('convex.config.ts')
-    expect(fixed).toContain('app.use(workpool) // counts\napp.use(persistentTextStreaming)\n')
-    expect(fixed).toContain('import workpool from \'@convex-dev/workpool/convex.config\' // counts\nimport persistentTextStreaming from \'@convex-dev/persistent-text-streaming/convex.config\'\n')
+    expect(fixed).toContain('app.use(workflow) // counts\napp.use(workpool)\n')
+    expect(fixed).toContain('import workflow from \'@convex-dev/workflow/convex.config\' // counts\nimport workpool from \'@convex-dev/workpool/convex.config\'\n')
   })
 
   it('counts a mount inside a branch as mounted', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'persistentTextStreaming')
-      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\nif (process.env.MIGRATE) {\n  app.use(persistentTextStreaming)\n}')
-      .replace('import rateLimiter', 'import persistentTextStreaming from \'@convex-dev/persistent-text-streaming/convex.config\'\nimport rateLimiter'))
+    write('convex.config.ts', withoutMount(CONFIG, 'workpool')
+      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\nif (process.env.MIGRATE) {\n  app.use(workpool)\n}')
+      .replace('import rateLimiter', 'import workpool from \'@convex-dev/workpool/convex.config\'\nimport rateLimiter'))
     write('http.ts', HTTP)
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
     expect(await fixConvexConfig(root)).toEqual([])
   })
 
   it('leaves alone a component mounted under the scaffold\'s name from another file, and says why', async () => {
-    write('convex.config.ts', withoutMount(CONFIG, 'persistentTextStreaming')
-      .replace('import rateLimiter', 'import persistentTextStreaming from \'./persistent-text-streaming.config\'\nimport rateLimiter')
-      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\napp.use(persistentTextStreaming)'))
+    write('convex.config.ts', withoutMount(CONFIG, 'workpool')
+      .replace('import rateLimiter', 'import workpool from \'./workpool.config\'\nimport rateLimiter')
+      .replace('app.use(rateLimiter)', 'app.use(rateLimiter)\napp.use(workpool)'))
     write('http.ts', HTTP)
     const before = read('convex.config.ts')
     const reported = await convexConfigFinding(root)
     expect(reported.status).toBe('warn')
-    expect(reported.message).toContain('persistentTextStreaming is left alone')
-    expect(reported.message).toContain('./persistent-text-streaming.config')
+    expect(reported.message).toContain('workpool is left alone')
+    expect(reported.message).toContain('./workpool.config')
     expect(await fixConvexConfig(root)).toEqual([])
     expect(read('convex.config.ts')).toBe(before)
   })
 
   it('leaves alone an import that is never mounted, and says why', async () => {
-    write('convex.config.ts', CONFIG.replace('app.use(persistentTextStreaming)\n', ''))
+    write('convex.config.ts', CONFIG.replace('app.use(workpool)\n', ''))
     write('http.ts', HTTP)
-    expect((await convexConfigFinding(root)).message).toContain('imports it as persistentTextStreaming but no `use(persistentTextStreaming)` was found')
+    expect((await convexConfigFinding(root)).message).toContain('imports it as workpool but no `use(workpool)` was found')
     expect(await fixConvexConfig(root)).toEqual([])
   })
 
@@ -211,20 +245,20 @@ describe('convex-config of an app\'s own', () => {
     await fixConvexConfig(root)
     const fixed = read('convex.config.ts')
     expect(fixed).toContain('import rateLimiter from "@convex-dev/rate-limiter/convex.config";')
-    expect(fixed).toContain('project.use(persistentTextStreaming);\n\nexport default project;')
+    expect(fixed).toContain('project.use(workpool);\n\nexport default project;')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 
   it('picks another name when the scaffold\'s is taken', async () => {
-    write('convex.config.ts', `${withoutMount(CONFIG, 'persistentTextStreaming')}\nconst persistentTextStreaming = 1\n`)
+    write('convex.config.ts', `${withoutMount(CONFIG, 'workpool')}\nconst workpool = 1\n`)
     write('http.ts', HTTP)
     await fixConvexConfig(root)
-    expect(read('convex.config.ts')).toContain('import persistentTextStreaming2 from \'@convex-dev/persistent-text-streaming/convex.config\'')
-    expect(read('convex.config.ts')).toContain('app.use(persistentTextStreaming2)')
+    expect(read('convex.config.ts')).toContain('import workpool2 from \'@convex-dev/workpool/convex.config\'')
+    expect(read('convex.config.ts')).toContain('app.use(workpool2)')
   })
 
   it('reports a file that does not parse, never crashes, and never writes it', async () => {
-    const broken = `${withoutMount(CONFIG, 'persistentTextStreaming')}\nconst = ;\n`
+    const broken = `${withoutMount(CONFIG, 'workpool')}\nconst = ;\n`
     write('convex.config.ts', broken)
     write('http.ts', HTTP)
     const reported = await convexConfigFinding(root)
@@ -307,7 +341,7 @@ describe('convex-config of an app\'s own', () => {
     write('http.ts', HTTP)
     const { mounts } = await readConvexConfigDrift(root)
     expect(mounts.at(-1)).toEqual({ from: '@convex-dev/presence/convex.config', name: 'presence', mounted: true, scaffold: false })
-    expect(mounts.find(mount => mount.name === 'persistentTextStreaming')).toMatchObject({ mounted: true, scaffold: true })
+    expect(mounts.find(mount => mount.name === 'workpool')).toMatchObject({ mounted: true, scaffold: true })
   })
 
   it('reads Crons only from an import, in any file of the functions directory', async () => {
@@ -357,20 +391,20 @@ describe('convex-config of an app\'s own', () => {
   })
 
   it('keeps every line end of a file that mixes CRLF and LF', async () => {
-    const lines = withoutMount(CONFIG, 'persistentTextStreaming').split('\n')
+    const lines = withoutMount(CONFIG, 'workpool').split('\n')
     const mixed = lines.map((line, index) => index % 3 === 0 ? `${line}\r` : line).join('\n')
     write('convex.config.ts', mixed)
     write('http.ts', HTTP)
-    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted persistentTextStreaming'])
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted workpool'])
     const fixed = read('convex.config.ts')
     // Removing the two added lines gives back the original, byte for byte.
-    const added = ['import persistentTextStreaming from \'@convex-dev/persistent-text-streaming/convex.config\'', 'app.use(persistentTextStreaming)']
+    const added = ['import workpool from \'@convex-dev/workpool/convex.config\'', 'app.use(workpool)']
     expect(fixed.split('\n').filter(line => !added.includes(line.replace(/\r$/, ''))).join('\n')).toBe(mixed)
   })
 
   it('writes through a symlink to the real file, and keeps its mode', async () => {
     mkdirSync(join(root, 'shared'))
-    writeFileSync(join(root, 'shared/convex.config.ts'), withoutMount(CONFIG, 'persistentTextStreaming'))
+    writeFileSync(join(root, 'shared/convex.config.ts'), withoutMount(CONFIG, 'workpool'))
     chmodSync(join(root, 'shared/convex.config.ts'), 0o640)
     // What the file system kept of it: Windows keeps only the read-only bit.
     const mode = statSync(join(root, 'shared/convex.config.ts')).mode & 0o777
@@ -378,7 +412,7 @@ describe('convex-config of an app\'s own', () => {
     write('http.ts', HTTP)
     await fixConvexConfig(root)
     expect(lstatSync(join(root, 'backend/convex.config.ts')).isSymbolicLink()).toBe(true)
-    expect(readFileSync(join(root, 'shared/convex.config.ts'), 'utf-8')).toContain('app.use(persistentTextStreaming)')
+    expect(readFileSync(join(root, 'shared/convex.config.ts'), 'utf-8')).toContain('app.use(workpool)')
     expect(statSync(join(root, 'shared/convex.config.ts')).mode & 0o777).toBe(mode)
     expect(readdirSync(join(root, 'shared')).filter(file => file.endsWith('.tmp'))).toEqual([])
   })

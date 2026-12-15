@@ -9,8 +9,8 @@ import { repairProjectFiles } from '../../src/cli/repair'
 import { runConvex } from '#hub/convex-cli'
 import { applyProductionPosture, type PreflightFinding } from '../../src/diagnostics/findings'
 import { managedFilesFinding, managedHash, managedState, stamped, syncManagedFiles } from '../../src/managed-files'
-import { keepManagedFiles } from '../../src/scaffold'
-import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES } from '../../src/templates'
+import { keepManagedFiles, watchManagedFiles } from '../../src/scaffold'
+import { BACKEND_FILE_TEMPLATES, MANAGED_FILE_TEMPLATES, managedTemplates } from '../../src/templates'
 
 // The guards that keep the zero-scaffold CLI from losing an app's work or
 // passing what it should refuse: the managed-file states, the writes that
@@ -101,6 +101,46 @@ describe('the writes that keep the managed files', () => {
     expect(syncManagedFiles(rootDir, MANAGED_FILE_TEMPLATES).map(({ name, was }) => `${name} ${was}`)).toEqual(['backend/auth.config.ts missing', 'backend/http.ts stale'])
     expect(syncManagedFiles(rootDir, MANAGED_FILE_TEMPLATES, { force: true })).toEqual([])
     expect(read('convex.config.ts')).toBe('export { default } from \'./mine\'\n')
+  })
+})
+
+describe('the streaming component', () => {
+  const STREAM = 'import { backend } from \'./backend\'\nexport const { start, body } = backend.ai.stream({ name: \'echo\', args: {}, handler: async () => {} })\n'
+  const mounts = () => read('convex.config.ts').includes('app.use(persistentTextStreaming)\n')
+
+  it('is mounted by the managed convex.config.ts of an app that streams, and of no other', () => {
+    starter()
+    expect(mounts()).toBe(false)
+    expect(keepManagedFiles(rootDir, () => {})).toEqual([])
+    write('echo.ts', STREAM)
+    // `doctor` says so, and what it names writes it.
+    expect(managedFilesFinding(rootDir, managedTemplates(rootDir))).toEqual([expect.objectContaining({ status: 'warn', message: expect.stringContaining('backend/convex.config.ts') })])
+    expect(keepManagedFiles(rootDir, () => {})).toEqual(['backend/convex.config.ts'])
+    expect(read('convex.config.ts')).toContain('import persistentTextStreaming from \'@convex-dev/persistent-text-streaming/convex.config\'\n')
+    expect(mounts()).toBe(true)
+    // Its marker is its own text's, so no command takes it for a person's edit.
+    expect(managedFilesFinding(rootDir, managedTemplates(rootDir))).toEqual([expect.objectContaining({ status: 'pass' })])
+    expect(keepManagedFiles(rootDir, () => {})).toEqual([])
+    rmSync(join(rootDir, 'backend/echo.ts'))
+    expect(keepManagedFiles(rootDir, () => {})).toEqual(['backend/convex.config.ts'])
+    expect(mounts()).toBe(false)
+  })
+
+  it('is mounted while `nuxt-backend dev` runs, once a file defines the first stream', async () => {
+    starter()
+    const logged: string[] = []
+    const stop = watchManagedFiles(rootDir, line => logged.push(line))
+    try {
+      // The watcher of a directory may miss a write made as it starts, so the file is saved until one is seen.
+      await vi.waitFor(() => {
+        write('echo.ts', STREAM)
+        expect(mounts()).toBe(true)
+      }, { timeout: 10_000, interval: 300 })
+    }
+    finally {
+      stop()
+    }
+    expect(logged).toEqual(['[nuxt-backend] Updated backend/convex.config.ts to the package\'s text for this app'])
   })
 })
 

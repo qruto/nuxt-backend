@@ -13,6 +13,7 @@ import { setupAi } from '#hub/ai'
 import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { setupRateLimiter } from '#hub/rate-limit'
 import { installTestDoubles, testDoubles } from '../../src/convex/ai/doubles'
+import { withoutJobSweep } from '../helpers/job-sweep'
 
 // defineJobQueue where it refuses and where a job goes wrong, the way
 // backend/jobs.ts and a strips module use it: a queue it cannot build, a job
@@ -252,15 +253,24 @@ const testApp = defineBackendTestApp(appSchema, {
 })
 type App = ReturnType<typeof testApp>
 
-/** Test-only component functions: the sweep its cron runs, and a job's workflow set by hand. */
+/** Test-only component functions: the sweep, a job's workflow set by hand, and the sweep's own state. */
 const testing = {
   sweep,
+  sweeps: queryGeneric({
+    args: {},
+    handler: async (ctx) => {
+      const queue = await ctx.db.query('jobQueue' as never).first() as { sweepAt?: number } | null
+      const pending = (await ctx.db.system.query('_scheduled_functions').collect())
+        .filter(job => job.name.includes('jobs') && job.name.includes('sweep') && job.state.kind === 'pending')
+      return { sweepAt: queue?.sweepAt ?? null, pending: pending.length }
+    },
+  }),
   setWorkflow: mutationGeneric({
     args: { jobId: v.string(), workflowId: v.string() },
     handler: async (ctx, { jobId, workflowId }) => ctx.db.patch(jobId as never, { workflowId } as never),
   }),
 }
-const backendTesting = (componentsGeneric() as unknown as { backend: { testing: Record<keyof typeof testing, FunctionReference<'mutation', 'internal'>> } }).backend.testing
+const backendTesting = (componentsGeneric() as unknown as { backend: { testing: Record<Exclude<keyof typeof testing, 'sweeps'>, FunctionReference<'mutation', 'internal'>> & { sweeps: FunctionReference<'query', 'internal'> } } }).backend.testing
 
 /** The app, with the component's test-only module beside its own. */
 function withTesting(t: App): App {
@@ -338,8 +348,13 @@ async function row(t: App, jobId: string) {
 /** Pause or resume the line in the component, as the console's switch does. */
 const pause = (t: App, paused: boolean) => t.mutation(backend.jobs.setQueue as unknown as FunctionReference<'mutation'>, { paused })
 
-/** Run every scheduled function, the workflows' steps and sleeps included. */
+/** Run every scheduled function to its end, the queue's own sweep standing still. */
 async function drain(t: App) {
+  await withoutJobSweep(() => drainAll(t))
+}
+
+/** Run every scheduled function to its end, the queue's own sweep included. */
+async function drainAll(t: App) {
   await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
 }
 
@@ -791,6 +806,46 @@ describe('onJobEnd', () => {
     expect(await row(t, jobId)).toMatchObject({ status: 'failed', charged: false })
     expect(await balanceOf(t, ada.workspaceId!)).toBe(100)
     expect(await endsOf(t, jobId)).toEqual([expect.objectContaining({ status: 'failed', error: { code: 'unavailable', service: 'ai', reason: 'stalled' } })])
+  })
+
+  test('arms one sweep while jobs wait or run, and ends it once the line is empty', async () => {
+    const t = withTesting(testApp())
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    // An idle line has no sweep of its own: only the hourly backstop looks.
+    expect(await t.query(backendTesting.sweeps, {})).toEqual({ sweepAt: null, pending: 0 })
+    await running(t, ada)
+    await ada.mutation(ref.create, { idea: 'A second fox', panels: 1 })
+    expect(await t.query(backendTesting.sweeps, {})).toEqual({ sweepAt: expect.any(Number), pending: 1 })
+    // The backstop's run beside the chain starts no second one.
+    await t.mutation(backendTesting.sweep, {})
+    expect((await t.query(backendTesting.sweeps, {})).pending).toBe(1)
+    await drainAll(t)
+    expect((await t.query(backendTesting.sweeps, {})).pending).toBe(0)
+  })
+
+  test('leaves a paused line unwatched, and arms the sweep as it is switched back on or a dead letter is put back', async () => {
+    const t = withTesting(testApp())
+    const ada = await asUser(t)
+    await fund(t, ada.workspaceId!, 100)
+    const jobId = await running(t, ada)
+    const pending = async () => (await t.query(backendTesting.sweeps, {})).pending
+    vi.setSystemTime(Date.now() + 6 * MINUTE)
+    await t.mutation(backendTesting.sweep, {})
+    await drain(t)
+    expect(await row(t, jobId)).toMatchObject({ status: 'failed', deadLetter: true })
+    expect(await pending()).toBe(0)
+    // Back in line, with no new job joining it.
+    await pause(t, true)
+    await t.mutation(backend.jobs.requeue as unknown as FunctionReference<'mutation'>, { jobId, budgetCounted: 0, policy: { tiers: [], concurrency: 1, perOwner: 1, stallAfter: 5 * MINUTE } })
+    expect(await row(t, jobId)).toMatchObject({ status: 'queued' })
+    expect(await pending()).toBe(1)
+    // Nothing runs and the line is paused: the chain ends rather than tick for nothing.
+    await drainAll(t)
+    expect(await row(t, jobId)).toMatchObject({ status: 'queued' })
+    expect(await pending()).toBe(0)
+    await pause(t, false)
+    expect(await pending()).toBe(1)
   })
 
   test('names a stall as why a job failed, over an error an earlier attempt recorded', async () => {

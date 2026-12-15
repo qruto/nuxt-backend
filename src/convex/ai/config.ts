@@ -109,7 +109,11 @@ export interface AiComponents {
     /** The auth tables, where `getCosts` reads whether its caller is an administrator now. */
     adapter: { findOne: FunctionReference<'query', 'internal'> }
   }
-  persistentTextStreaming: ConstructorParameters<typeof PersistentTextStreaming>[0]
+  /**
+   * Where `ai.stream` keeps its text. An app that streams mounts it, and
+   * one that does not leaves it out, with the cron it runs every minute.
+   */
+  persistentTextStreaming?: ConstructorParameters<typeof PersistentTextStreaming>[0]
 }
 
 /**

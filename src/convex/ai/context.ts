@@ -66,7 +66,8 @@ export const AI_CONTEXTS = new WeakMap<object, AiContext>()
 
 export function createAiContext(components: AiComponents, config: SetupAiConfig): AiContext {
   const { billing, rateLimiter } = config
-  const pts = new PersistentTextStreaming(components.persistentTextStreaming)
+  // Only `ai.stream` calls it, and an app that defines one mounts it: the CLI and `doctor` see to that.
+  const pts = new PersistentTextStreaming(components.persistentTextStreaming!)
   const requests = components.backend.ai
   const cache = components.backend.billing
   const corsOrigin = config.cors?.origin

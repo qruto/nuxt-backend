@@ -12,6 +12,7 @@ import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-
 import { signingSecret } from '../helpers/secrets'
 import catalogDefinition from '../../templates/panels/backend/billing.catalog'
 import schema from '../../templates/panels/backend/schema'
+import { withoutJobSweep } from '../helpers/job-sweep'
 
 // templates/panels/backend, the tutorial's app, run as the app runs: its own
 // strips, demo and jobs modules over its backend.ts, on
@@ -164,7 +165,7 @@ function middayAhead(): number {
 async function drain() {
   held ??= []
   try {
-    await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
+    await withoutJobSweep(() => t.finishAllScheduledFunctions(vi.runAllTimers, 500))
   }
   finally {
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval'] })

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, type Dirent } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, watch, writeFileSync, type Dirent } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { readTextIfPresent } from './source-text'
 import { LOCK_FILE } from './api-lock'
@@ -7,7 +7,8 @@ import { resolveFunctionsDir, STANDARD_FUNCTIONS_DIR } from './functions-dir'
 import { onLayout06, runsConvexAuth } from './layout'
 import { MANAGED_MARKER, managedFiles, type ManagedState, syncManagedFiles } from './managed-files'
 import { BACKEND_FILE } from './backend-file'
-import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, MANAGED_FILE_TEMPLATES } from './templates'
+import { definesStream, withoutComments } from './backend-sources'
+import { BACKEND_FILE_TEMPLATES, DEFAULT_INDEX_PAGE_TEMPLATE, DEFAULT_LAYOUT_TEMPLATE, managedTemplates } from './templates'
 
 export interface ScaffoldOptions {
   /**
@@ -50,10 +51,11 @@ export function scaffoldBackendFiles(rootDir: string, options: ScaffoldOptions =
     .filter(file => writeUnlessPresent(join(functionsDirPath, file), BACKEND_FILE_TEMPLATES[file]!, options.force))
     .map(file => `${functionsDir}/${file}`)
   for (const name of created) log(`[nuxt-backend] Created ${name}`)
+  const templates = managedTemplates(rootDir)
   if (options.force) {
-    for (const { name } of managedFiles(rootDir, MANAGED_FILE_TEMPLATES).filter(file => file.state === 'own')) log(`[nuxt-backend] Kept ${name}: it has no \`${MANAGED_MARKER}\` line, so it is yours. Delete it and run init again to take the package's.`)
+    for (const { name } of managedFiles(rootDir, templates).filter(file => file.state === 'own')) log(`[nuxt-backend] Kept ${name}: it has no \`${MANAGED_MARKER}\` line, so it is yours. Delete it and run init again to take the package's.`)
   }
-  const managed = syncManagedFiles(rootDir, MANAGED_FILE_TEMPLATES, { force: options.force }).map(({ name, was }) => {
+  const managed = syncManagedFiles(rootDir, templates, { force: options.force }).map(({ name, was }) => {
     log(`[nuxt-backend] ${managedWriteLine(name, was)}`)
     return name
   })
@@ -63,7 +65,7 @@ export function scaffoldBackendFiles(rootDir: string, options: ScaffoldOptions =
 /** How a managed file's write is logged, by what it replaced. */
 function managedWriteLine(name: string, was: ManagedState): string {
   if (was === 'missing') return `Created ${name}`
-  if (was === 'stale') return `Updated ${name}: this version changed it`
+  if (was === 'stale') return `Updated ${name} to the package's text for this app`
   return `Replaced ${name}`
 }
 
@@ -78,18 +80,41 @@ function writeConvexJson(rootDir: string, functionsDir: string, log: (message: s
 
 /**
  * Keep the managed files current in an app that has its `backend.ts`:
- * write one that is missing and rewrite one that holds an earlier version's
- * text, which is what `dev` and `deploy` do before they push. One a
+ * write one that is missing and rewrite one that holds another text of the
+ * package's (an earlier version's, or the one for an app that did not
+ * stream yet), which is what `dev` and `deploy` do before they push. One a
  * person edited, or made their own, is left alone. Returns the files it
  * wrote, relative to `rootDir`.
  */
 export function keepManagedFiles(rootDir: string, log: (message: string) => void = console.log): string[] {
   const functionsDir = resolveFunctionsDir(rootDir)
   if (!existsSync(join(rootDir, functionsDir, BACKEND_FILE))) return []
-  return syncManagedFiles(rootDir, MANAGED_FILE_TEMPLATES).map(({ name, was }) => {
+  return syncManagedFiles(rootDir, managedTemplates(rootDir)).map(({ name, was }) => {
     log(`[nuxt-backend] ${managedWriteLine(name, was)}`)
     return name
   })
+}
+
+/**
+ * While `nuxt-backend dev` runs: mount the streaming component as soon as
+ * a file of the functions directory defines an `ai.stream`, so the push of
+ * that file is followed by one that mounts what it needs. The mount goes
+ * again at the next start, not in the middle of an edit. Returns the stop.
+ */
+export function watchManagedFiles(rootDir: string, log: (message: string) => void): () => void {
+  let timer: NodeJS.Timeout | undefined
+  const watcher = watch(join(rootDir, resolveFunctionsDir(rootDir)), { recursive: true, persistent: false }, () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      if (definesStream(rootDir)) keepManagedFiles(rootDir, log)
+    }, 100)
+  })
+  // A directory that is gone has nothing left to keep.
+  watcher.on('error', () => watcher.close())
+  return () => {
+    clearTimeout(timer)
+    watcher.close()
+  }
 }
 
 /**
@@ -118,10 +143,6 @@ interface SourceConfig {
   pages?: string
   extendsLayer: boolean
 }
-
-/** `code` with its comments blanked out; strings and template literals stay as written. */
-const withoutComments = (code: string) =>
-  code.replace(/(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, match => match.startsWith('/') ? ' ' : match)
 
 /** The index of the quote that closes the string opening at `code[open]`; past the end when none does. */
 function closingQuote(code: string, open: number): number {

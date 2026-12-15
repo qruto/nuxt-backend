@@ -486,6 +486,8 @@ export const jobTables = {
     plan: v.optional(v.array(v.object({ name: v.string(), feature: v.optional(v.string()), headStart: v.number() }))),
     /** The app's `jobs:runQueue`, as a function handle: the sweep wakes it to fail stalled jobs and fill free slots. */
     wake: v.optional(v.string()),
+    /** When the queue's next sweep is due. Past or absent: none is on its way, and the next job arms one. */
+    sweepAt: v.optional(v.number()),
   }),
   jobModels: defineTable({
     model: v.string(),

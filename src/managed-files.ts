@@ -39,7 +39,8 @@ export type ManagedFile = typeof MANAGED_FILES[number]
 /**
  * - `missing`: no such file.
  * - `current`: the package's text for this version.
- * - `stale`: the package's text for another version, untouched.
+ * - `stale`: another text of the package's, untouched: an earlier version's,
+ *   or the one for an app that streams (or does not, `managedTemplates`).
  * - `edited`: the marker, over text a person changed.
  * - `own`: no marker, so the app's own file.
  */
@@ -154,7 +155,7 @@ function said(names: readonly string[], one: string, many: string): string {
 function managedProblems(missing: string[], stale: string[], edited: string[]): { problems: string[], fixes: string[] } {
   const problems = [
     ...missing.length > 0 ? [`${said(missing, 'is', 'are')} missing.`] : [],
-    ...stale.length > 0 ? [`${said(stale, 'holds', 'hold')} an earlier version's text.`] : [],
+    ...stale.length > 0 ? [`${said(stale, 'holds', 'hold')} an earlier text of the package's, not the one this version writes for this app.`] : [],
     ...edited.length > 0 ? [`${said(edited, 'carries', 'carry')} the managed marker over text that was edited by hand, so no command rewrites it and a later version's changes do not arrive.`] : [],
   ]
   const fixes = [
