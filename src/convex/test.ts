@@ -1,4 +1,4 @@
-/// <reference types="vite/client" />
+/// <reference types="vite/client" preserve="true" />
 /**
  * Test helpers for an app's Convex functions — `nuxt-backend/test`:
  * {@link defineBackendTestApp}, your app in `convex-test` with the

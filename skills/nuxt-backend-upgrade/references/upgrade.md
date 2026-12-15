@@ -139,7 +139,7 @@ agent files and skills.
 | `BillingWebhookEventHandlers` | `BackendHooks` | removed | Polar's event handlers give way to the `billing:event` hook, which fires for every provider with a `BillingEvent` once the records hold the change |
 | `setupBilling({ events })` | `BackendHooks` | removed | no per-event handlers: the one pipeline reads every provider's events, and the `billing:event` hook hears each change |
 | `billing.webhookEvents` | — | removed | the pipeline keeps the records fresh by itself: nothing to spread into a handler map |
-| `setupBilling({ onUnknownEvent })` | — | removed | an event the pipeline does not read is answered `202` and logged as ignored in the delivery log; `billing sync` subscribes the endpoint to the events it reads and no others |
+| `setupBilling({ onUnknownEvent })` | — | removed | an event the pipeline does not read is answered `200`, logged `ok` and changes nothing; `billing sync` subscribes the endpoint to the events it reads and no others |
 | `billing.discounts.create` | `CatalogDiscount` | removed | a discount is declared in the catalog and pushed by `billing sync`; `discounts.list` and `discounts.remove` stay |
 | `billing.reportCost` | — | removed | Polar's cost insights are no longer fed: a job's cost stays in the app's own records |
 | `CostReport` | — | removed | went with `billing.reportCost` |

@@ -39,7 +39,7 @@ export interface ReportFormSubject {
   id: string
 }
 
-/** The functions of `admin.api` the form calls. */
+/** The functions the form calls. */
 export interface ReportFormApiRefs {
   sendNotice?: FunctionReference<'action', 'public', NoticeInput, null>
   reportContent?: FunctionReference<'mutation', 'public', { subject: ReportFormSubject, reason: ReportReason, details?: string, website?: string }, null>

@@ -36,7 +36,7 @@ quota, so a quota fails closed — or `'unlimited'`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace (or the `getFeatures` ref). |
+| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.backend` (or the `getFeatures` ref). |
 
 ***
 
@@ -68,7 +68,7 @@ function useFeatures(options?): UseFeaturesReturn;
 Reactive feature-gating for the current user — the SaaS access primitive.
 Backed by the `getFeatures` query (the component's webhook-synced cache), so it
 updates live as subscriptions/benefits change. Zero-arg via the auto-provided
-`api.billing` namespace; pass `{ api }` to override. The read never throws:
+`api.backend`; pass `{ api }` to override. The read never throws:
 a failed one shows in `error`, and gates closed. A gate in the UI is for
 the UI: enforce in the function with `billing.requireFeature` or its
 `feature` declaration, and a quota with `billing.requireQuota`, which read

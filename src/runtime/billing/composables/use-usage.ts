@@ -11,7 +11,7 @@ export interface UseUsageOptions {
    * (`'credits'`) or a raw meter id. Omit for every metered event.
    */
   meter?: MaybeRefOrGetter<string | undefined>
-  /** Override the injected `api.billing` namespace. */
+  /** Override the injected `api.backend`. */
   api?: BillingApi
   /** Events per page (reactive), from 1 to 100. Default 10. */
   limit?: MaybeRefOrGetter<number | undefined>

@@ -12,7 +12,7 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 // flags, a page at a time, through `backend/backend.ts`'s
 // `listModerationFlags`, which answers administrators only.
 
-/** The function of `ai.api` the Moderation tab reads. */
+/** The function the Moderation tab reads. */
 interface ModerationApiRefs {
   listModerationFlags?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null }, escalated?: boolean }, { page: ModerationFlag[], isDone: boolean, continueCursor: string }>
 }

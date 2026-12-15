@@ -1,8 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
-import { BACKEND_FILE } from '../backend-file'
-import { REPLACED_FILES } from '../layout'
 import { computeDeployment } from '../deployment'
 import { detectCapabilities } from '../convex/core/capabilities'
 import { appMonitoringDsn, monitoringSdkInstalled } from '../monitoring'
@@ -145,15 +143,12 @@ export function buildDevtoolsInfo(input: BuildDevtoolsInfoInput): DevtoolsServer
 }
 
 /**
- * Map a backend source file named by the panel (`"billing.ts"`, extension
+ * Map a backend source file named by the panel (`"backend.ts"`, extension
  * optional) to its path under the functions dir, for the DevTools
  * open-in-editor action. The name crosses the RPC from the iframe, so only
  * plain relative paths inside the functions dir resolve (segments split on
  * either separator, so a backslash-spelled traversal is caught on Windows
  * too); anything else returns `{}`.
- *
- * The panel names a domain's file by the domain (`email.ts`): where the app
- * has none, the domain is a key of `backend.ts`, and that is the file to open.
  */
 export function resolveBackendSource(rootDir: string, functionsDir: string, file: string): { filepath?: string } {
   if (!file || file.split(/[\\/]/).some(segment => segment === '' || segment === '.' || segment === '..')) {
@@ -163,9 +158,7 @@ export function resolveBackendSource(rootDir: string, functionsDir: string, file
   for (const candidate of [base, `${base}.ts`, `${base}.js`]) {
     if (existsSync(candidate)) return { filepath: candidate }
   }
-  const backendFile = join(rootDir, functionsDir, BACKEND_FILE)
-  const scaffoldedName = file.endsWith('.ts') ? file : `${file}.ts`
-  return (REPLACED_FILES as readonly string[]).includes(scaffoldedName) && existsSync(backendFile) ? { filepath: backendFile } : {}
+  return {}
 }
 
 /**

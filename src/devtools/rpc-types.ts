@@ -273,7 +273,7 @@ export interface ServerFunctions {
    * One run at a time; a second call joins it.
    */
   runBundles(): Promise<DevtoolsBundles>
-  /** Map a backend source file (`"billing.ts"`) to its path for open-in-editor. */
+  /** Map a backend source file (`"backend.ts"`) to its path for open-in-editor. */
   resolveBackendSource(file: string): { filepath?: string }
 }
 

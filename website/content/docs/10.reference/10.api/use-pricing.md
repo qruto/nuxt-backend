@@ -222,7 +222,7 @@ function usePricing(options?): UsePricingReturn & PromiseLike<UsePricingReturn>;
 The app's plans and credit packs as a pricing page shows them — every
 plan with its monthly and yearly price, what a year saves, its trial and
 the credits it grants per cycle; every pack with its price per credit and
-which is the best value — read through the scaffolded `getPricing`, in
+which is the best value — read through `backend:getPricing`, in
 the visitor's currency where the catalog prices it. The figures are the
 live products' (`billing sync` loads them), never a copy in the page.
 It reads and sells nothing: `useBilling().checkout` sells, and

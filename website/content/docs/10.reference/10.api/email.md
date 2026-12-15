@@ -103,7 +103,7 @@ The Announcements tab's data.
 
 ### AnnouncementsApi
 
-The announcement functions `backend/backend.ts` deploys from `email.api`.
+The announcement functions, which `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -532,7 +532,7 @@ so a change applies from the next email sent.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api` | \{ `getEmailStatus`: `RegisteredQuery`\<`"public"`\>; `getSandboxInbox`: `RegisteredAction`\<`"public"`\>; `previewEmails`: `RegisteredQuery`\<`"internal"`\>; `sendEmailPreview`: `RegisteredMutation`\<`"internal"`\>; `syncEmail`: `RegisteredAction`\<`"internal"`\>; `submitContactMessage`: `RegisteredAction`\<`"public"`\>; `getInboxConsole`: `RegisteredQuery`\<`"public"`\>; `replyToInbox`: `RegisteredAction`\<`"public"`\>; `syncInbound`: `RegisteredAction`\<`"internal"`\>; \} & [`EmailPreferencesApi`](#emailpreferencesapi) & [`AnnouncementsApi`](#announcementsapi) & [`SuppressionsApi`](#suppressionsapi) | Ready-made, client-callable functions to re-export from your `backend/backend.ts`: `getEmailStatus` (the reactive query behind `useEmailStatus`) and `getSandboxInbox` (behind `useSandboxInbox`). |
+| <a id="api"></a> `api` | \{ `getEmailStatus`: `RegisteredQuery`\<`"public"`\>; `getSandboxInbox`: `RegisteredAction`\<`"public"`\>; `previewEmails`: `RegisteredQuery`\<`"internal"`\>; `sendEmailPreview`: `RegisteredMutation`\<`"internal"`\>; `syncEmail`: `RegisteredAction`\<`"internal"`\>; `submitContactMessage`: `RegisteredAction`\<`"public"`\>; `getInboxConsole`: `RegisteredQuery`\<`"public"`\>; `replyToInbox`: `RegisteredAction`\<`"public"`\>; `syncInbound`: `RegisteredAction`\<`"internal"`\>; \} & [`EmailPreferencesApi`](#emailpreferencesapi) & [`AnnouncementsApi`](#announcementsapi) & [`SuppressionsApi`](#suppressionsapi) | Ready-made, client-callable functions, which `backend/backend.ts` deploys: `getEmailStatus` (the reactive query behind `useEmailStatus`) and `getSandboxInbox` (behind `useSandboxInbox`). |
 | <a id="locales"></a> `locales` | readonly `string`[] | The languages the emails are written in: the default locale first, then each one `messages` has, and English. |
 | <a id="brand"></a> `brand` | () => [`EmailBrand`](#emailbrand-1) | The app the emails are sent for, as the deployment names it now: `brand.name`, else the display name of `EMAIL_FROM`, else the host of `SITE_URL`; and the logo. The auth domain names the app after it where Better Auth shows a name (a passkey prompt). |
 | <a id="send"></a> `send` | (`ctx`, `options`) => `Promise`\<`string` \| `null`\> | Send an email (call from your own gated action or mutation). Without a `topic` it is transactional and always goes. With one, it goes only to a person in the topic, under the sending rules, from the marketing sender, with the one-click unsubscribe and the postal address; else it resolves `null` and logs why (`email.skipped_unsubscribed`, `email.skipped_capped`, `email.skipped_sunset`). |
@@ -811,7 +811,7 @@ What an unsubscribe or confirmation link opens: the topic it names (`null` for e
 
 ### EmailPreferencesApi
 
-The preference center's public functions, which `backend/backend.ts` re-exports from `email.api`.
+The preference center's public functions, which `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -891,7 +891,7 @@ A page of suppressed addresses, newest first.
 
 ### SuppressionsApi
 
-The functions the email domain adds to `email.api` for the Suppressions tab.
+The functions the Suppressions tab calls.
 
 #### Properties
 

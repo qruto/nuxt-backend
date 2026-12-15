@@ -208,7 +208,7 @@ interface ConsentDocuments {
   documents?: Array<{ kind: string, version: string }>
 }
 
-/** The function of `account.api` the versions come from. */
+/** The function the versions come from. */
 interface ConsentDocumentsApi {
   getConsentTerms?: FunctionReference<'query', 'public', Record<string, never>, ConsentDocuments>
 }

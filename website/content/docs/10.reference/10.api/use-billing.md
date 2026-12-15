@@ -263,8 +263,8 @@ characters.
 
 ### BillingApi
 
-The billing function references — the result of `setupBilling().api` re-exported
-from your `backend/billing.ts`. Supplied automatically from the injected `api.billing` namespace;
+The billing functions, which `backend/backend.ts` deploys once `defineBackend` has the `billing` key.
+Supplied automatically from the injected `api.backend`;
 pass `options.api` to override.
 
 #### Properties
@@ -398,7 +398,7 @@ see `billing.checkout`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`BillingApi`](#billingapi) | Override the injected `api.billing` namespace (or individual references). |
+| <a id="api"></a> `api?` | [`BillingApi`](#billingapi) | Override the injected `api.backend` (or individual references). |
 
 ***
 
@@ -456,7 +456,7 @@ Per-call options for [UseBillingReturn.cancel](#cancel).
 | <a id="atperiodend"></a> `atPeriodEnd?` | `boolean` | Keep access until the period the customer paid for ends (default `true`). `false` revokes immediately — no refund is implied either way. | - |
 | <a id="reason"></a> `reason?` | [`CancellationReason`](#cancellationreason) | Churn reason, recorded on the subscription for the provider's analytics. | - |
 | <a id="comment"></a> `comment?` | `string` | The customer's own words. Visible to them in the provider's portal. | - |
-| <a id="offer"></a> `offer?` | `false` | `false` cancels now, past the save offer the reason may have (`setupBilling({ lifecycle: { saveOffers } })`): "Cancel my plan" on the offer's screen. | - |
+| <a id="offer"></a> `offer?` | `false` | `false` cancels now, past the save offer the reason may have (`billing.lifecycle.saveOffers`): "Cancel my plan" on the offer's screen. | - |
 
 ***
 
@@ -494,8 +494,8 @@ Per-call options for [UseBillingReturn.pause](#pause-1).
 | <a id="ispending"></a> `isPending` | `ComputedRef`\<`boolean`\> | `true` while an action (checkout, portal, a lifecycle change, …) runs. |
 | <a id="capabilities-1"></a> `capabilities` | `ComputedRef`\<[`BillingCapabilities`](#billingcapabilities) \| `null`\> | What the provider supports (`pausesUntil`, `prefillName`, …), as the server reports it; `null` until known. |
 | <a id="canmanage-1"></a> `canManage` | `ComputedRef`\<`boolean`\> | Whether the caller may buy and manage the billing — check out, change, cancel, pause or resume the plan, open the portal — as the server decides it (`getBilling`), with the same fresh reads: a workspace's owner and admins may, its other members read the plan and spend the credits, an administrator impersonating someone may not, and with `billTo: 'user'` every account manages its own. `true` while that is not known (signed out, loading), so a pricing page still shows its plans to a visitor; the server refuses whoever it must either way (`forbidden`, reason `not_billing_manager`). |
-| <a id="saveoffers-1"></a> `saveOffers` | `ComputedRef`\<`boolean`\> | Whether the cancel flow has a save offer for some reason (`setupBilling({ lifecycle: { saveOffers } })`): the billing section of `/settings` then opens `<CancelFlow>` for "Cancel plan". `false` until known. |
-| <a id="softoptin-1"></a> `softOptIn` | `ComputedRef`\<`boolean`\> | Whether a paid checkout joins the topics with `softOptIn` (the EU soft opt-in, `setupEmail({ topics })`): `<PricingTable>` and `<BillingCheckoutLink>` then show the notice and its "Don't email me" box, and a checkout of yours should too (`checkout(item, { emailOptOut })`). `false` until known. |
+| <a id="saveoffers-1"></a> `saveOffers` | `ComputedRef`\<`boolean`\> | Whether the cancel flow has a save offer for some reason (`billing.lifecycle.saveOffers`): the billing section of `/settings` then opens `<CancelFlow>` for "Cancel plan". `false` until known. |
+| <a id="softoptin-1"></a> `softOptIn` | `ComputedRef`\<`boolean`\> | Whether a paid checkout joins the topics with `softOptIn` (the EU soft opt-in, `email.topics`): `<PricingTable>` and `<BillingCheckoutLink>` then show the notice and its "Don't email me" box, and a checkout of yours should too (`checkout(item, { emailOptOut })`). `false` until known. |
 | <a id="canpause"></a> `canPause` | `ComputedRef`\<`boolean`\> | Whether the provider pauses a plan until a date (`pause({ resumesAt })`), so the billing section of `/settings` offers its pause: Polar does. Stripe Managed Payments pauses nothing, and Dodo and Creem pause only until `resume()`, so it is `false` there. `true` until known. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the last action failed, else why the billing state could not be read, else `null`. An action clears its own failure when the next one starts. |
 | <a id="status-3"></a> `status` | `ComputedRef`\<[`SubscriptionStatus`](#subscriptionstatus) \| `null` \| `undefined`\> | The subscription's status (`active`, `trialing`, `past_due`, `paused`, `ended`, …): the free plan's (`active`) when it is a subscription, `null` without any subscription, `undefined` while loading. |
@@ -511,7 +511,7 @@ Per-call options for [UseBillingReturn.pause](#pause-1).
 | <a id="checkout-1"></a> `checkout` | (`item`, `options?`) => `Promise`\<`string`\> | Open a checkout for one item of the catalog — a plan at an interval (`{ plan: 'pro', interval: 'year' }`) or a credit pack (`{ pack: 'credits500' }`) — and return its URL. |
 | <a id="portal"></a> `portal` | (`options?`) => `Promise`\<`string`\> | Open the billing customer portal (returns the URL). |
 | <a id="changeplan-1"></a> `changePlan` | (`price`, `options?`) => `Promise`\<`void`\> | Switch the active subscription to another plan or interval (`{ plan: 'team', interval: 'year' }`). From a yearly price to a monthly one the switch waits for the paid year's end, whatever `proration` says: it reads back as `pendingChange`. Without `proration` the organization's default settles it; `changeOf` describes the switch made with `proration: 'invoice'`, as the packaged confirmations make it. |
-| <a id="cancel"></a> `cancel` | (`options?`) => `Promise`\<[`CancelOutcome`](#canceloutcome)\> | Cancel the active subscription — at period end by default, with the customer's optional reason and comment, which go with the cancellation itself. Where the reason has a save offer (`setupBilling({ lifecycle: { saveOffers } })`) and nothing bars one, it answers `{ offer }` instead, and cancels nothing: the next call, or one with `offer: false`, cancels. Otherwise `{ canceled: true, endsAt }` (epoch ms, when the plan ends). Rejects as `invalid_input` (reason `cancel_scheduled`) when it is already set to cancel: the provider takes one cancellation per period. |
+| <a id="cancel"></a> `cancel` | (`options?`) => `Promise`\<[`CancelOutcome`](#canceloutcome)\> | Cancel the active subscription — at period end by default, with the customer's optional reason and comment, which go with the cancellation itself. Where the reason has a save offer (`billing.lifecycle.saveOffers`) and nothing bars one, it answers `{ offer }` instead, and cancels nothing: the next call, or one with `offer: false`, cancels. Otherwise `{ canceled: true, endsAt }` (epoch ms, when the plan ends). Rejects as `invalid_input` (reason `cancel_scheduled`) when it is already set to cancel: the provider takes one cancellation per period. |
 | <a id="acceptoffer"></a> `acceptOffer` | (`offer`) => `Promise`\<`void`\> | Accept the save offer `cancel` answered with: the server applies what it made (a pause, a downgrade at the period's end, a discount), once. Rejects as `invalid_input` (`offer`) for an offer it did not make, one already taken, or one no longer open. |
 | <a id="uncancel"></a> `uncancel` | (`options?`) => `Promise`\<`void`\> | Undo a pending cancellation, putting the subscription back on renewal. Rejects as `invalid_input` (reason `no_cancel_scheduled`) when none is set. |
 | <a id="cancelplanchange-1"></a> `cancelPlanChange` | (`options?`) => `Promise`\<`void`\> | Undo the plan change scheduled for the next period (`pendingChange`), so the subscription renews on the plan it has. Rejects as `invalid_input` (reason `no_change_scheduled`) when none is scheduled. |
@@ -1130,7 +1130,7 @@ function useBilling(options?): UseBillingReturn;
 
 Reactive billing state plus the full subscription lifecycle — checkout,
 portal, plan change and undoing a scheduled one, cancel (with its save
-offer) and uncancel, pause/resume — linked to your auth user. Works with no arguments via the auto-provided `api.billing`
+offer) and uncancel, pause/resume — linked to your auth user. Works with no arguments via the auto-provided `api.backend`
 namespace; pass `{ api }` to override.
 
 Follows the composable conventions: the reads never throw (a failed read

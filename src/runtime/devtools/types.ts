@@ -217,7 +217,7 @@ export interface BackendDevtoolsSnapshot {
   /** Absent until the panel first opens and the feed answers. */
   webhookFeed?: DevtoolsWebhookFeed
   config: DevtoolsConfigSnapshot
-  /** Scaffolded function modules (`backend/<name>.ts`) the composables bind to and the app lacks. */
+  /** The domains every app has (`auth`, `email`, `webhooks`) whose functions the app's `api` lacks. */
   missingNamespaces: string[]
   /** `null` while the base module's bridge is absent. */
   connection: DevtoolsConnectionState | null

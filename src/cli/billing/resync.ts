@@ -3,8 +3,8 @@ import { deploymentFlags } from '../../env-push'
 import { BACKEND_MODULE, keepTheStar } from '../../backend-file'
 
 // `billing resync`: every billing entity's entitlements read again from the
-// provider into the deployment's cache, through the scaffold's
-// `billing:resyncEntitlements`. It starts the sweep and returns: the
+// provider into the deployment's cache, through
+// `backend:resyncEntitlements`. It starts the sweep and returns: the
 // deployment pages its entities and reads them in turn, paced under the
 // provider's rate limit, so a large app finishes after the command does;
 // each entity it gives up on is logged (`billing.resync_failed`), and the
@@ -98,7 +98,7 @@ function failureFields(rootDir: string, error: unknown, prod: boolean): Pick<Bil
 
 /**
  * Queue every billing entity's entitlement resync on the deployment
- * (`billing:resyncEntitlements '{}'`), and say what the first page queued;
+ * (`backend:resyncEntitlements '{}'`), and say what the first page queued;
  * with `entities`, read each of those again instead, one at a time. The
  * entities read before a refusal stay in the report.
  */

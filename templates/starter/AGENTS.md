@@ -2,7 +2,7 @@
 ## nuxt-backend
 
 This app runs on [nuxt-backend](https://nuxt-backend.dev): a Nuxt module plus an all-in-one Convex
-backend (passwordless auth, workspaces, email, webhooks, an agent endpoint). Every other domain is
+backend (passwordless auth, workspaces, email, webhooks). Every other domain is
 one key of `defineBackend` in `backend/backend.ts`.
 
 - Read `node_modules/nuxt-backend/skills/nuxt-backend/SKILL.md` first: the core skill, with the rules

@@ -458,7 +458,7 @@ What AI cost over a window (`getCosts`): the admin console's Costs tab.
 
 **`Experimental`**
 
-The functions the AI domain builds for the admin console, to re-export from `backend/backend.ts`.
+The functions the AI domain builds for the admin console, which `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -488,7 +488,7 @@ The functions the AI domain builds for the admin console, to re-export from `bac
 | <a id="provenanceof"></a> `provenanceOf` | (`ctx`, `storageId`) => `Promise`\< \| [`JobProvenance`](/docs/reference/api/use-job#jobprovenance) \| `null`\> | **`Experimental`** What made a stored file (`ctx.storeImage` recorded it): the models, when, and the ids of its inputs; `null` for a file nothing recorded. Reads in a query, a mutation or an action of your own. **Example** `export const panelProvenance = query({ args: { storageId: v.id('_storage') }, handler: (ctx, { storageId }) => ai.provenanceOf(ctx, storageId), })` |
 | <a id="moderate-3"></a> `moderate` | (`ctx`, `input`, `about?`) => `Promise`\<[`ModerationVerdict`](#moderationverdict)\> | **`Experimental`** Check text and images with the safety classifier (`defineBackend({ ai: { moderation } })`) and answer its verdict: `flagged`, `categories`, the classifier's own codes (Llama Guard's `S1` to `S14`), and what the policy makes of them: `blocked` and `escalate`. A flagged check is recorded for the admin console's Moderation tab, with `about`: who the content came from (default: who is signed in), and your id and stage of what was checked. Images are file storage ids, an upload not yet claimed included. In an action; the call is on the app's gateway bill, its cost recorded against `spendLimit`, and it is refused while `pause_ai` is on (`unavailable`, reason `ai_paused`). **Example** `const { blocked } = await ai.moderate(ctx, { text: title }, { subject: comicId, stage: 'title' })` |
 | <a id="requiresafe"></a> `requireSafe` | (`ctx`, `input`, `about?`) => `Promise`\<`void`\> | **`Experimental`** [Ai.moderate](#moderate-3), refusing content the policy blocks: `invalid_input` with reason `content_blocked` (on `prompt` when there is text, else on `images`). Content flagged in a category `moderation.block` leaves out passes, recorded. Call it where your code accepts an upload, before you keep it. **Example** `export const attach = authed.action({ args: { storageId: v.string() }, handler: async (ctx, { storageId }) => { await ai.requireSafe(ctx, { images: [storageId] }) // …now keep it }, })` |
-| <a id="api"></a> `api` | [`AiApi`](#aiapi) | **`Experimental`** The admin console's functions, to re-export from `backend/backend.ts`: `getCosts`, what each person's AI calls cost, which the Costs tab reads, and `listModerationFlags`, what the safety classifier flagged, which the Moderation tab reads. **Example** `export const { getCosts, listModerationFlags } = ai.api` |
+| <a id="api"></a> `api` | [`AiApi`](#aiapi) | **`Experimental`** The admin console's functions, which `backend/backend.ts` deploys: `getCosts`, what each person's AI calls cost, which the Costs tab reads, and `listModerationFlags`, what the safety classifier flagged, which the Moderation tab reads. |
 
 ***
 

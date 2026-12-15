@@ -7,7 +7,7 @@ import { tagBackendEvent } from '../report'
 
 /**
  * The server's reports about the backend: a failed call the server made
- * (`backendAuth(event)`'s calls, the agent endpoint's tools) is reported
+ * (one of `backendAuth(event)`'s) is reported
  * with the function it ran and its error code, every other event about one
  * is tagged the same way, and one about a refusal from the error catalog
  * (rethrown by a route, say) is dropped. A Nitro plugin that uses nothing of

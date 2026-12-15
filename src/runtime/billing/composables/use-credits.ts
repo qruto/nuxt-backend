@@ -24,7 +24,7 @@ export interface UseCreditsOptions {
    * configured meter.
    */
   meter?: MaybeRefOrGetter<string | null | undefined>
-  /** Override the injected `api.billing` namespace. */
+  /** Override the injected `api.backend`. */
   api?: BillingApi
 }
 
@@ -84,7 +84,7 @@ export interface UseCreditsReturn {
  * month of credits, a credit pack is a one-time product whose order tops the
  * balance up, and server-side consumption draws it down. Reads the ledger's
  * balance via `getCredits`. Zero-arg via the auto-provided
- * `api.billing` namespace; pass `{ api }` to override.
+ * `api.backend`; pass `{ api }` to override.
  *
  * Alongside the balance it exposes what a credits UI actually needs to say:
  * the current `cycle`, whether the remainder `expiresAtCycleEnd`, and the

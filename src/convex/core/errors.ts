@@ -190,7 +190,9 @@ function sentenceFor(code: BackendErrorCode, data: Record<string, unknown>, t: T
     const text = t(key, params)
     return text === key ? undefined : text
   }
-  const byReason = typeof data.reason === 'string' ? label(`${code}_${data.reason}`) : undefined
+  // `unavailable_unconfigured` is worded for email. A domain `defineBackend` leaves out refuses with that reason too.
+  const reason = data.reason === 'unconfigured' && data.service !== 'email' ? 'not_configured' : data.reason
+  const byReason = typeof reason === 'string' ? label(`${code}_${reason}`) : undefined
   const byField = code === 'invalid_input' && typeof data.field === 'string' ? label(`${code}_${data.field}`) : undefined
   const byService = code === 'unavailable' && typeof data.service === 'string' ? label(`${code}_${data.service}`) : undefined
   return sentenceWithNumbers(code, data, label) ?? byReason ?? byField ?? byService ?? label(code)

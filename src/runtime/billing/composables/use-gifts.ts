@@ -3,6 +3,7 @@ import { useAction, ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { openUrl } from '../../core/utils/open-url'
@@ -10,7 +11,7 @@ import { createGiftCheckout, notConfigured } from './billing-provider'
 import type { BillingApi, GiftOptions, ReceivedGift, SentGift } from './use-billing'
 
 export interface UseGiftsOptions {
-  /** Override the injected `api.billing` namespace. */
+  /** Override the injected `api.backend`. */
   api?: BillingApi
 }
 
@@ -135,10 +136,7 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
 
   const claim = (giftId: string, claimOptions: ClaimGiftOptions = {}): Promise<boolean> => run(async () => {
     if (!runClaim) {
-      throw new Error(
-        '[nuxt-backend] Gift claiming is unavailable — ensure `billing.ts` re-exports `claimGift` '
-        + 'from setupBilling().functions, or pass `{ api }` to useGifts().',
-      )
+      throw missingFunction('claimGift', 'useGifts()', 'billing')
     }
     const successUrl = claimOptions.successUrl ?? (typeof window === 'undefined' ? undefined : window.location.href)
     const { url } = await runClaim({ giftId, ...(successUrl ? { successUrl } : {}), ...(claimOptions.workspaceId ? { workspaceId: claimOptions.workspaceId } : {}) })

@@ -19,7 +19,7 @@ navigation:
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="meter"></a> `meter?` | `MaybeRefOrGetter`\<`string` \| `undefined`\> | Which meter's history to read (reactive): a configured credit-meter name (`'credits'`) or a raw meter id. Omit for every metered event. |
-| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace. |
+| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.backend`. |
 | <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Events per page (reactive), from 1 to 100. Default 10. |
 | <a id="immediate"></a> `immediate?` | `boolean` | Load the first page on mount. Default `true`. |
 

@@ -9,7 +9,7 @@ import type { BackendError } from '../../core/utils/backend-error'
  * 14 days, then a confirm step, "Confirm withdrawal". The server ends the
  * plan at once and emails a receipt with the date and time; the refund is
  * an administrator's. Nothing renders outside the period, for a member who
- * manages no billing, or while `setupBilling({ lifecycle: { withdrawal } })`
+ * manages no billing, or while `billing.lifecycle.withdrawal`
  * is off. Its words are the `withdrawal` labels.
  * The logic is `useWithdrawalButton`, so markup of your own can do the same.
  *

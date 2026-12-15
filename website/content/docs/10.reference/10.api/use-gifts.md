@@ -18,7 +18,7 @@ navigation:
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace. |
+| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.backend`. |
 
 ***
 

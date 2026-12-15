@@ -12,7 +12,7 @@ import type { BackendError } from '../../core/utils/backend-error'
 
 /**
  * A complete pricing table, rendered on the server: plan cards from the
- * live pricing (`usePricing`, the scaffolded `getPricing`), a monthly /
+ * live pricing (`usePricing`, which reads `backend:getPricing`), a monthly /
  * yearly switch with what a year saves, subscribe / switch / cancel
  * actions, credit packs compared credit for credit, a contact card, and a
  * customer-portal link. The app's copy — which plans, their blurbs and

@@ -4,7 +4,7 @@
 // `.d.ts` files actually compile in an app. `vue-tsc` in the `static` job checks
 // the sources. `attw` checks that the declarations resolve. Neither answers the
 // question a user has: with this tarball installed, does
-// `useBilling()` in a page — and `setupBilling(components.backend, …)` in the
+// `useBilling()` in a page — and `defineBackend({ … })` in the
 // app's Convex functions — type-check?
 //
 // It runs against the directory the pack job already installed the tarball into,

@@ -32,7 +32,7 @@ The billing period a meter's credited units belong to.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="meter"></a> `meter?` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | Which meter to read: a configured meter name (`'credits'`) or a raw meter id, as a value, ref or getter. Omitted or blank, the entity's first configured meter. |
-| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.billing` namespace. |
+| <a id="api"></a> `api?` | [`BillingApi`](/docs/reference/api/use-billing#billingapi) | Override the injected `api.backend`. |
 
 ***
 
@@ -70,7 +70,7 @@ and a `refresh()` re-sync. Credits live in the credit ledger: a plan grants its
 month of credits, a credit pack is a one-time product whose order tops the
 balance up, and server-side consumption draws it down. Reads the ledger's
 balance via `getCredits`. Zero-arg via the auto-provided
-`api.billing` namespace; pass `{ api }` to override.
+`api.backend`; pass `{ api }` to override.
 
 Alongside the balance it exposes what a credits UI actually needs to say:
 the current `cycle`, whether the remainder `expiresAtCycleEnd`, and the

@@ -235,7 +235,7 @@ function stackedSubscriptionsMessage(catalog: BillingCatalog, offered: number): 
 /** The way out of stacked subscriptions: beside the free plan, one paid plan already makes two, so only the setting helps. */
 function stackedSubscriptionsFix(catalog: BillingCatalog): string {
   return freePlanOf(catalog)
-    ? 'Turn multiple subscriptions off in the provider dashboard (or set `multipleSubscriptions` in setupBilling on purpose).'
+    ? 'Turn multiple subscriptions off in the provider dashboard (or set `billing.multipleSubscriptions` in defineBackend on purpose).'
     : 'Turn multiple subscriptions off in the provider dashboard, or keep a single plan in billing.catalog.ts.'
 }
 

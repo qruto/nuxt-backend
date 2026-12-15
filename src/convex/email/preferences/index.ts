@@ -79,7 +79,7 @@ export interface EmailLinkView {
   subscribed: boolean
 }
 
-/** The preference center's public functions, which `backend/backend.ts` re-exports from `email.api`. */
+/** The preference center's public functions, which `backend/backend.ts` deploys. */
 export interface EmailPreferencesApi {
   /** The caller's topics, with their words and the caller's choice. `null` signed out, and to an administrator acting as the caller. */
   getEmailPreferences: RegisteredQuery<'public', Record<string, never>, Promise<EmailTopicPreference[] | null>>

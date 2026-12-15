@@ -20,7 +20,7 @@ export type { AppealView } from '../../../convex/ai/reports/index.js'
  */
 export type ReportAppealState = 'none' | 'checking' | 'unknown' | 'expired' | 'form' | 'open' | 'upheld' | 'reversed'
 
-/** The functions of `admin.api` the appeal calls. */
+/** The functions the appeal calls. */
 export interface ReportAppealApiRefs {
   getAppeal?: FunctionReference<'query', 'public', { token: string }, AppealView | null>
   appealDecision?: FunctionReference<'mutation', 'public', { token: string, text: string }, null>

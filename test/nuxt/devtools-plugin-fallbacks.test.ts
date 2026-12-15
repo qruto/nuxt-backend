@@ -153,11 +153,11 @@ describe('the DevTools bridge plugin, before the app is all there', () => {
 })
 
 describe('the DevTools panel on an app without what a section reads', () => {
-  it('names every scaffolded function module as missing, and shows the content config as empty', () => {
+  it('names every domain without functions as missing, but not billing, a key an app may leave out, and shows the content config as empty', () => {
     const { app } = fakeNuxtApp()
     plugin.setup(app)
     const snapshot = published()!.getSnapshot()
-    expect(snapshot.missingNamespaces).toEqual(['auth', 'billing', 'email', 'webhooks'])
+    expect(snapshot.missingNamespaces).toEqual(['auth', 'email', 'webhooks'])
     expect(snapshot.config).toEqual({ brand: { name: undefined, logo: undefined }, plans: [], packs: [] })
     expect(snapshot.identity).toEqual({ available: true, isLoading: false, isAuthenticated: false, email: undefined, name: undefined, id: undefined })
   })

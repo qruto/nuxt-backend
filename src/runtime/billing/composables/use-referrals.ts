@@ -6,6 +6,7 @@ import { useActions } from '../../core/utils/actions'
 import { useAuthSession } from '../../auth/utils/auth-session'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { usePagePath } from '../../core/composables/use-page-path'
@@ -13,7 +14,7 @@ import { useLabels } from '../../core/composables/use-labels'
 
 export type { ClaimRefusal, ReferralCodeView, ReferralConsole, ReferralPreview, ReferralProgram, ReferralsView } from '../../../convex/billing/referrals/index'
 
-/** The functions re-exported from your `backend/referrals.ts`. */
+/** The referral program's functions, which `backend/backend.ts` deploys once `defineBackend` has the `referrals` key. */
 export interface ReferralsApiRefs {
   getReferralCode?: FunctionReference<'mutation', 'public', Record<string, never>, ReferralCodeView>
   getReferrals?: FunctionReference<'query', 'public', Record<string, never>, ReferralsView | null>
@@ -25,7 +26,7 @@ export interface ReferralsApiRefs {
 }
 
 export interface UseReferralsOptions {
-  /** Override the injected `api.referrals` namespace. */
+  /** Override the injected `api.backend`. */
   api?: ReferralsApiRefs
 }
 
@@ -200,7 +201,7 @@ export function useReferrals(options: UseReferralsOptions = {}): UseReferralsRet
       }
     },
     setSharePages: async (share) => {
-      if (!runSharing) throw new Error('[nuxt-backend] Turning the code off for share pages needs `setReferralSharing` re-exported from setupReferrals() in backend/referrals.ts, or pass `{ api }` to useReferrals().')
+      if (!runSharing) throw missingFunction('setReferralSharing', 'useReferrals()', 'referrals')
       await run(() => runSharing({ share }))
       sharePages.value = share
     },

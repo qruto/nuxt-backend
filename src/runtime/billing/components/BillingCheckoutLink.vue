@@ -55,7 +55,7 @@ const props = withDefaults(defineProps<{
    * browser may block: the tab opens only once the session exists.
    */
   redirect?: boolean
-  /** Override the injected `api.billing` namespace. */
+  /** Override the injected `api.backend`. */
   api?: BillingApi
 }>(), { plan: undefined, interval: undefined, pack: undefined, subscriptionId: undefined, metadata: undefined, locale: undefined, discountCode: undefined, discount: undefined, utm: undefined, successUrl: undefined, redirect: true, api: undefined })
 

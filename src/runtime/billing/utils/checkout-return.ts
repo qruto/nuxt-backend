@@ -115,7 +115,7 @@ export async function finishCheckoutReturn({ query, strip, sync }: CheckoutRetur
 /**
  * The refresh a return makes, bound to the app's backend client: it waits
  * for the session to settle (a return is a fresh page load, and the token
- * comes a moment later), then calls the scaffolded `syncEntitlements` for a
+ * comes a moment later), then calls `backend:syncEntitlements` for a
  * signed-in person, with the checkout's id: a gift bought in that checkout
  * is settled first. Nothing for a signed-out visitor, nor where the backend
  * exports no `syncEntitlements`. Call it inside the app's injection context.

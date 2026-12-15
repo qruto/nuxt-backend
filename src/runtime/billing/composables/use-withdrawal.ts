@@ -11,7 +11,7 @@ import type { BillingApi, WithdrawalPeriod } from './use-billing'
 
 /** Options for {@link useWithdrawal}. */
 export interface UseWithdrawalOptions {
-  /** Override the injected `api.billing` namespace. */
+  /** Override the injected `api.backend`. */
   api?: BillingApi
 }
 
@@ -20,7 +20,7 @@ export interface UseWithdrawalReturn {
   /**
    * The purchase inside its withdrawal period, for a billing manager:
    * `null` without one (none open, signed out, a member who manages no
-   * billing, or `setupBilling({ lifecycle: { withdrawal } })` off),
+   * billing, or `billing.lifecycle.withdrawal` off),
    * `undefined` while it loads. It closes by itself when the period ends.
    */
   period: ComputedRef<WithdrawalPeriod | null | undefined>

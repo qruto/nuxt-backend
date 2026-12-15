@@ -21,7 +21,7 @@ export type ContactFormState = 'ready' | 'pending' | 'sent' | 'error' | 'refused
 /** The fields a contact message is checked on. */
 export type ContactField = 'name' | 'email' | 'message'
 
-/** The functions of `email.api` the form reads. */
+/** The functions the form reads. */
 export interface ContactApiRefs {
   submitContactMessage?: FunctionReference<'action', 'public', { name?: string, email?: string, message: string, website?: string, locale?: string, human?: string | null }, { sent: true }>
 }

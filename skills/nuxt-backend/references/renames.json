@@ -809,7 +809,7 @@
       "to": null,
       "change": "removed",
       "section": "Billing keeps its own records, and every provider runs one pipeline",
-      "note": "an event the pipeline does not read is answered `202` and logged as ignored in the delivery log; `billing sync` subscribes the endpoint to the events it reads and no others",
+      "note": "an event the pipeline does not read is answered `200`, logged `ok` and changes nothing; `billing sync` subscribes the endpoint to the events it reads and no others",
       "scope": [
         "backend/**/*.ts",
         "convex/**/*.ts"

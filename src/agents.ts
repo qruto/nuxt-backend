@@ -60,7 +60,7 @@ export function agentsSection(version?: string): string {
 ## nuxt-backend
 
 This app runs on ${runsOn}: a Nuxt module plus an all-in-one Convex
-backend (passwordless auth, workspaces, email, webhooks, an agent endpoint). Every other domain is
+backend (passwordless auth, workspaces, email, webhooks). Every other domain is
 one key of \`defineBackend\` in \`backend/backend.ts\`.
 
 - Read \`${INSTALLED_SKILL}/SKILL.md\` first: the core skill, with the rules
@@ -630,7 +630,7 @@ export function agentFilesFinding(rootDir: string, version: string): PreflightFi
   if (stale) return stale
   const mcp = mergeMcpJson(readIfExists(join(rootDir, '.mcp.json')))
   if (mcp.action === 'invalid') return finding('agent-files', 'warn', '.mcp.json is not a JSON object, so agents get no developer MCP server.', 'Make .mcp.json a JSON object, then run `npx nuxt-backend init --agents`.')
-  if (mcp.action !== 'unchanged') return finding('agent-files', 'warn', '.mcp.json has no nuxt-backend server, so agents get no developer MCP server: no project state, docs or provider consoles.', REFRESH_AGENT_FILES)
+  if (mcp.action !== 'unchanged') return finding('agent-files', 'warn', '.mcp.json has no nuxt-backend server, so agents get no developer MCP server: no project state, docs or dev inbox.', REFRESH_AGENT_FILES)
   if (skills) return skills
   const held = [`AGENTS.md holds the nuxt-backend section ${version} writes`, '.mcp.json the developer MCP server', ...[heldSkills(rootDir, project)].filter(text => text !== undefined)]
   return finding('agent-files', 'pass', `${held.slice(0, -1).join(', ')}, and ${held.at(-1)}.`)

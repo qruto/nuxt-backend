@@ -47,10 +47,10 @@ const day = (time: number | undefined) => time ? new Date(time).toLocaleDateStri
       <NButton
         n="xs"
         icon="carbon-launch"
-        title="Open billing.ts in the editor"
-        @click="openBackendFile('billing.ts')"
+        title="Open backend.ts in the editor"
+        @click="openBackendFile('backend.ts')"
       >
-        billing.ts
+        backend.ts
       </NButton>
     </span>
   </NCard>
