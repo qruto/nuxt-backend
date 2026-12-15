@@ -18,7 +18,7 @@ function signInWindow(ms) {
 /** The limits a row spends, each with what its bucket is keyed by. */
 function limits(limit) {
   if (!limit) return ''
-  return Object.entries(limit).map(([key, name]) => `${code(name)} (${key})`).join(', ')
+  return Object.entries(limit).flatMap(([key, names]) => [names].flat().map(name => `${code(name)} (${key})`)).join(', ')
 }
 
 /** Whether a row asks anything of anyone. */

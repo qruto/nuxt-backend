@@ -464,20 +464,22 @@ describe('rate limiting', () => {
     return { limit: vi.fn(async () => ({ ok })) }
   }
 
-  it('burns the billingSync limit keyed by the billing entity', async () => {
+  it('burns the billingSync limit keyed by the billing entity for a plan change, and by the caller for a cancellation', async () => {
     const rateLimiter = limiter()
     const billing = make({ rateLimiter })
     withSubscriptions()
     const ctx = makeCtx()
 
+    // Spent before the product is even read: this one is outside the catalog.
+    await billing.updateSubscription(ctx as never, { productId: 'p' }).catch(() => null)
+    expect(rateLimiter.limit).toHaveBeenLastCalledWith(ctx, 'billingSync', { key: 'u1', throws: true })
     await billing.cancelSubscription(ctx as never)
-
-    expect(rateLimiter.limit).toHaveBeenCalledWith(ctx, 'billingSync', { key: 'u1', throws: true })
+    // The caller's own subject: in a workspace, no one else's calls drain the bucket a way out spends.
+    expect(rateLimiter.limit).toHaveBeenLastCalledWith(ctx, 'billingSync', { key: (await ctx.auth.getUserIdentity())!.subject, throws: true })
   })
 
   it.each([
     ['plan change', (b: Billing, ctx: unknown) => b.updateSubscription(ctx as never, { productId: 'p' })],
-    ['order read', (b: Billing, ctx: unknown) => b.getOrders(ctx as never)],
     ['invoice read', (b: Billing, ctx: unknown) => b.getInvoiceUrl(ctx as never, 'order_1')],
   ])('a tripped limit stops the %s before it reaches the provider', async (_name, call) => {
     const rateLimiter = limiter(false)
@@ -489,6 +491,16 @@ describe('rate limiting', () => {
     expect(api.calls).toEqual([])
     expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:records.ordersOf', expect.anything())
     expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:records.orderOf', expect.anything())
+  })
+
+  it('reads the orders, the backend\'s own records, whatever the billingSync bucket says', async () => {
+    const billing = make({ rateLimiter: limiter(false) })
+    withSubscriptions()
+    records.answers['records.ordersOf'] = { page: [], isDone: true, continueCursor: '' }
+    const ctx = makeCtx()
+
+    await billing.getOrders(ctx as never)
+    expect(ctx.runQuery).toHaveBeenCalledWith('ref:records.ordersOf', expect.anything())
   })
 
   it('a structural limiter\'s wait that is no number is dropped, and the call still refuses as rate_limited', async () => {

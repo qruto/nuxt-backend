@@ -262,7 +262,7 @@ describe('each packaged function\'s policy, read from the source', () => {
     const rows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/')).map(([key, row]) => [key.slice(key.indexOf(':') + 1), row] as const)
     const onTheBuilder = rows.filter(([name]) => spends.has(name))
     expect(onTheBuilder.length).toBeGreaterThan(5)
-    for (const [name, row] of onTheBuilder) expect(row.limit?.caller === 'write' ? 'write' : null, name).toBe(spends.get(name))
+    for (const [name, row] of onTheBuilder) expect([row.limit?.caller].flat().includes('write') ? 'write' : null, name).toBe(spends.get(name))
   })
 })
 

@@ -77,7 +77,6 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
   const getOrders: BillingDomain['getOrders'] = async (ctx, options = {}) => {
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.records)
     if (!accessToken) return null
-    await throttle(ctx, userId, 'order reads')
     const read = await ctx.runQuery(records.ordersOf, { entityId: userId, paginationOpts: paginationOpts(options) })
     const invoices = adapter.capabilities.invoices !== 'none'
     return pageOf(read.page.map(order => orderOf(order, invoices)), read)
@@ -115,7 +114,6 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
 
   const getUsageHistory: BillingDomain['getUsageHistory'] = async (ctx, options = {}) => {
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.read)
-    await throttle(ctx, userId, 'usage reads')
     // A friendly meter name resolves to its id; an unconfigured raw id passes straight through.
     const meterId = options.meter ? (creditMeters[options.meter] ? resolveMeter({ meter: options.meter })?.meterId : options.meter) : undefined
     const read = await ctx.runQuery(records.usageOf, {

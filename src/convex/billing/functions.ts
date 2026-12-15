@@ -65,7 +65,7 @@ const MANAGE = { access: 'user', entity: 'manage', sensitive: true } as const
 
 /** The registered queries and actions `setupBilling` hands the app in `billing.api`. */
 export function createBillingFunctions(
-  { components, config, adapter, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttle, fn }: BillingContext,
+  { components, config, adapter, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttleCaller, fn }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
   { withChanges, updateSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
   { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }: BillingHistory,
@@ -311,9 +311,10 @@ export function createBillingFunctions(
     returns: v.null(),
     handler: async (ctx, { checkoutId }) => {
       const { userId } = await requireEntity(ctx, BILLING_ACCESS.read)
-      // Guard the live provider fan-out: throttle per billing entity so a caller
-      // can't loop this to burn the access token's quota / trip provider limits.
-      await throttle(ctx, userId, 'entitlement syncs')
+      // Guard the live provider fan-out (a returning checkout is read there), per
+      // caller: any member may sync, and must not drain the bucket the entity's
+      // managers spend on their plan's changes and ways out.
+      await throttleCaller(ctx, 'entitlement syncs')
       // The return reads the checkout, and applies its order once it is paid.
       // Found by its key, and the caller's if they opened it: a gift bought for their own workspace settles with a team one active.
       if (checkoutId) await finishCheckout(ctx, userId, checkoutId.slice(0, 200), (await ctx.auth.getUserIdentity())?.subject)

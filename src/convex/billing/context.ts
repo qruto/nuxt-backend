@@ -132,7 +132,17 @@ export interface BillingContext {
    * `not_launched`), else while no token is set (`not_configured`).
    */
   requireLaunched: (operation: string) => void
-  throttle: (ctx: RunWriteCtx, userId: string, what: string) => Promise<void>
+  /**
+   * Spend `billingSync` under `key`: the billing entity for the calls its
+   * managers make at the provider, the person for their own (a gift, a sync).
+   */
+  throttle: (ctx: RunWriteCtx, key: string, what: string) => Promise<void>
+  /**
+   * Spend `billingSync` keyed by the signed-in caller alone: for a way out
+   * (a cancellation, the EU withdrawal) and a member's sync, so no one else
+   * in the entity can drain the bucket that would refuse it.
+   */
+  throttleCaller: (ctx: RunWriteCtx & { auth?: Auth }, what: string) => Promise<void>
   /**
    * The package's builders over billing: each function's policy is checked
    * before it runs, an `entity` policy through {@link requireEntity}, an
@@ -361,13 +371,24 @@ export function createBillingContext(components: BillingComponents, config: Setu
    * `rate_limited`; a structural limiter that answers `{ ok: false }`
    * instead gets the same code from here.
    */
-  const throttle = async (ctx: RunWriteCtx, userId: string, what: string): Promise<void> => {
+  const throttle = async (ctx: RunWriteCtx, key: string, what: string): Promise<void> => {
     if (!config.rateLimiter) return
-    const { ok, retryAfter } = await config.rateLimiter.limit(ctx, 'billingSync', { key: userId, throws: true })
+    const { ok, retryAfter } = await config.rateLimiter.limit(ctx, 'billingSync', { key, throws: true })
     // A structural limiter may answer a wait that is no number: refuse without one.
     if (!ok) throw backendError('rate_limited', { limit: 'billingSync', retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined }, `[nuxt-backend] Too many ${what} — try again shortly.`)
   }
 
+  const throttleCaller: BillingContext['throttleCaller'] = async (ctx, what) => {
+    const subject = (await ctx.auth?.getUserIdentity())?.subject
+    // Every caller here passed the entity check, so signed in: a missing subject refuses as one would.
+    if (!subject) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: sign in first.`)
+    await throttle(ctx, subject, what)
+  }
+
+  // 0.6's own gate would be ignored now: refuse it when the backend is defined, so no one runs on a gate they think holds.
+  if ((config as { requireAdmin?: unknown }).requireAdmin !== undefined) {
+    throw new TypeError('[nuxt-backend] billing: `requireAdmin` is gone in 0.7.0. Name your administrators once, with `defineBackend({ admin: { adminRoles, adminUserIds } })`: billing\'s administrator functions read that list (Upgrade: setupBilling({ requireAdmin })).')
+  }
   const administrators: Administrators = { roles: config.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: config.adminUserIds ?? [] }
   const fn = packagedBuilders({
     components: components as never,
@@ -410,6 +431,7 @@ export function createBillingContext(components: BillingComponents, config: Setu
     launch,
     requireLaunched,
     throttle,
+    throttleCaller,
     fn,
     requireAdministrator,
     recordEvent: createBillingActivity(components, billTo, config.audit, entityDeleting),

@@ -1310,6 +1310,17 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await ada.query(fn<'query'>('backend:getWithdrawal'), {})).toEqual({ period: null })
     })
 
+    // Any member may sync; a manager's way out must never wait on a bucket they drained.
+    test('lets the owner cancel and withdraw however often a member syncs: a member drains only their own billingSync', async () => {
+      const { ada } = await subscribedAda()
+      const member = await asUser(t, { email: 'mo@example.com', workspace: ada.workspaceId!, workspaceRole: 'member' })
+      let refused: Awaited<ReturnType<typeof refusal>> = null
+      for (let call = 0; call < 20 && !refused; call++) refused = await refusal(member.action(fn<'action'>('backend:syncEntitlements'), {}))
+      expect(refused).toMatchObject({ code: 'rate_limited', data: { limit: 'billingSync' } })
+      expect(await refusal(ada.action(fn<'action'>('backend:cancelSubscription'), { offer: false }))).toBeNull()
+      expect(await ada.action(fn<'action'>('backend:withdraw'), {})).toMatchObject({ withdrawnAt: expect.any(Number) })
+    })
+
     test('ends what is left of a plan\'s credits with its subscription, keeps a pack\'s, and grants the free plan\'s next month', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: Date.UTC(2027, 0, 10, 12) })
       try {

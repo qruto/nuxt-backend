@@ -75,7 +75,7 @@ const PLAN_CHANGES: Readonly<Record<string, string>> = {
 }
 
 export function createSubscriptions(
-  { components, adapter, reads, cache, requireEntity, requireProviderAccess, requireLaunched, throttle, recordEvent, requireCapability }: BillingContext,
+  { components, adapter, reads, cache, requireEntity, requireProviderAccess, requireLaunched, throttle, throttleCaller, recordEvent, requireCapability }: BillingContext,
   { requirePlan }: PurchaseRules,
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
   catalogDiscounts: CatalogDiscounts,
@@ -265,7 +265,9 @@ export function createSubscriptions(
     // A switch to a paid plan is a sale: refused until billing is launched.
     if (purchase) requireLaunched(operation)
     else requireProviderAccess(operation)
-    await throttle(ctx, userId, `${operation}s`)
+    // A cancellation is a way out: spent per caller, so no one else in the entity can drain the bucket that refuses it.
+    if (operation === 'cancellation') await throttleCaller(ctx, `${operation}s`)
+    else await throttle(ctx, userId, `${operation}s`)
     const subscription = await resolveSubscription(ctx, userId, options.subscriptionId)
     await refuseFreePlan(ctx, operation, subscription)
     await refuse?.(subscription)

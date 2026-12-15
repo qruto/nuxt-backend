@@ -65,7 +65,7 @@ describe('the sensitive-action table', () => {
   it('gives every row the three columns, with limits the package defines', () => {
     for (const [key, row] of Object.entries(SENSITIVE_ACTIONS) as Array<[string, SensitiveAction]>) {
       expect(Object.keys(row).sort(), key).toEqual(['impersonation', 'limit', 'recentSignIn'])
-      for (const name of Object.values(row.limit ?? {})) expect(Object.hasOwn(DEFAULT_LIMITS, name), `${key} spends ${name}`).toBe(true)
+      for (const name of Object.values(row.limit ?? {}).flat()) expect(Object.hasOwn(DEFAULT_LIMITS, name), `${key} spends ${name}`).toBe(true)
       expect(row.recentSignIn === null || row.recentSignIn === RECENT_SIGN_IN_TTL, `${key} asks in the package's one window`).toBe(true)
       // A recent sign-in is the account's own: an administrator's visit never gives one.
       if (row.recentSignIn !== null) expect(row.impersonation, key).toBe('refused')

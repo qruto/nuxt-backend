@@ -86,6 +86,10 @@ describe('getAdminBilling: for administrators', () => {
     expect(await refusal(read({ ...admin, impersonatedBy: 'admin-2' }).result)).toMatchObject({ code: 'forbidden', data: { reason: 'impersonating' } })
   })
 
+  it('refuses 0.6\'s own gate when billing is set up, so no one runs on a gate that no longer holds', () => {
+    expect(() => read(admin, { requireAdmin: async () => {} } as Partial<SetupBillingConfig>)).toThrow(/requireAdmin` is gone in 0\.7\.0.*adminRoles, adminUserIds/)
+  })
+
   it('takes the one administrators list: the roles and the accounts `admin` names', async () => {
     // The roles: `finance` is an administrator here, and `admin` is not.
     await expect(read({ ...member, role: 'finance' }, { adminRoles: ['finance'] }, {}, { role: 'finance' }).result).resolves.toEqual(empty)
