@@ -156,8 +156,8 @@ describe('maintenance', () => {
       }
     })
     await t.mutation(internal.maintenance.run, {})
-    // One sweep per task is scheduled, each deleting at most a batch.
-    await t.mutation(internal.maintenance.sweep, { task: 'sessions', startedAt: now, pruned: 0 })
+    // A sweep deletes at most a batch of a task, then hands the rest to a fresh one.
+    await t.mutation(internal.maintenance.sweep, { tasks: ['sessions'], startedAt: now, pruned: 0 })
     expect(await rows('session')).toHaveLength(total - MAINTENANCE_BATCH)
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await rows('session')).toEqual([])
@@ -188,6 +188,8 @@ describe('maintenance', () => {
     const jobs = async () => (await t.run(ctx => ctx.db.system.query('_scheduled_functions').collect()))
       .filter(job => job.name.includes('sweep') && job.state.kind === 'pending')
     const pending = (await jobs()).length
+    // The whole pass is one chain, so its sweeps never write `maintenanceTasks` at once.
+    expect(pending).toBe(1)
     await t.mutation(internal.maintenance.run, {})
     expect((await jobs()).length).toBe(pending)
   })

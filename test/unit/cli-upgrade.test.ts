@@ -157,6 +157,18 @@ describe('a 0.6 starter, which upgrade moves to backend.ts', () => {
     expect(snapshot()).toEqual(after)
   })
 
+  it('keeps the streaming component mounted in an app that streams, and takes it from one that does not', async () => {
+    const config = () => readFileSync(join(dir, 'backend/convex.config.ts'), 'utf-8')
+    expect(config()).toContain('app.use(persistentTextStreaming)')
+    writeFileSync(join(dir, 'backend/echo.ts'), 'import { ai } from \'./ai\'\nexport const { start, body } = ai.stream({ name: \'echo\', args: {}, handler: async () => {} })\n')
+    expect((await upgradeJson()).layout).toMatchObject({ moved: true, kept: [] })
+    expect(config()).toContain('app.use(persistentTextStreaming)\n')
+    expect(config()).toMatch(/^\/\/ nuxt-backend: managed /)
+    rmSync(join(dir, 'backend/echo.ts'))
+    await upgradeJson()
+    expect(config()).toBe(MANAGED_FILE_TEMPLATES['convex.config.ts'])
+  })
+
   it('keeps a file of the app\'s own that both layouts name, and says what it still reads', async () => {
     const http = `${readFileSync(join(dir, 'backend/http.ts'), 'utf-8')}// routes of our own\n`
     writeFileSync(join(dir, 'backend/http.ts'), http)

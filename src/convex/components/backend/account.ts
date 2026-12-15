@@ -24,6 +24,7 @@ import { eraseAnnouncements } from './announcements.js'
 import { eraseLifecycle } from './lifecycle.js'
 import { exportEmailPreferences, forgetEmailContact } from './preferences.js'
 import { eraseFiles, exportFiles } from './storage.js'
+import { writeEvent } from './trail.js'
 import { zipSync } from 'fflate'
 
 /**
@@ -594,9 +595,8 @@ async function markDeleting(ctx: MutationCtx, entityId: string): Promise<void> {
  * Record a participant that used up its retries on the audit trail, for
  * administrators: the account is gone, so the row names none.
  */
-async function recordFailure(ctx: MutationCtx, source: string, attempts: number): Promise<void> {
-  const id = await ctx.db.insert('auditEvents', { type: 'account.erasure_failed', data: { source, attempts }, at: Date.now() })
-  logBackend('info', 'audit.recorded', `account.erasure_failed ${id}`)
+async function recordFailure(ctx: MutationCtx, source: string, attempts: number, forward: string | undefined): Promise<void> {
+  await writeEvent(ctx, { type: 'account.erasure_failed', data: { source, attempts } }, forward)
 }
 
 /**
@@ -633,21 +633,21 @@ const vPlan = v.object({ deleted: v.array(v.string()), left: v.array(v.string())
  * a failing participant, it resumes there.
  */
 export const forget = mutation({
-  args: { userId: v.optional(v.string()), email: v.optional(v.string()) },
+  args: { userId: v.optional(v.string()), email: v.optional(v.string()), forward: v.optional(v.string()) },
   returns: vPlan,
-  handler: async (ctx, { userId, email }) => {
+  handler: async (ctx, { userId, email, forward }) => {
     const address = email?.trim().toLowerCase() || undefined
     if (!userId && !address) throw backendError('invalid_input', { field: 'userId' }, '[nuxt-backend] account.forget: pass the account\'s `userId`, or the `email` of someone without an account.')
-    return erase(ctx, userId, address)
+    return erase(ctx, userId, address, forward)
   },
 })
 
 /** Start an erasure, or answer the plan of the one under way (a stopped one resumes). */
-async function erase(ctx: MutationCtx, userId: string | undefined, address: string | undefined): Promise<typeof vPlan.type> {
+async function erase(ctx: MutationCtx, userId: string | undefined, address: string | undefined, forward: string | undefined): Promise<typeof vPlan.type> {
   const running = userId
     ? await ctx.db.query('accountErasures').withIndex('userId', q => q.eq('userId', userId)).first()
     : await ctx.db.query('accountErasures').withIndex('email', q => q.eq('email', address)).first()
-  return running ? await resume(ctx, running) : await start(ctx, userId, address)
+  return running ? await resume(ctx, running, forward) : await start(ctx, userId, address, forward)
 }
 
 /** How far ahead of its time a deletion may run, for the clock of a scheduled call that fires a moment early. */
@@ -665,11 +665,11 @@ const DUE_TOLERANCE_MS = 1000
  * ownership moved or the others left.
  */
 export const forgetDue = mutation({
-  args: { userId: v.string() },
+  args: { userId: v.string(), forward: v.optional(v.string()) },
   returns: v.union(vPlan, v.null(), v.object({ postponed: v.array(v.string()), deletesAt: v.number() })),
-  handler: async (ctx, { userId }) => {
+  handler: async (ctx, { userId, forward }) => {
     const running = await ctx.db.query('accountErasures').withIndex('userId', q => q.eq('userId', userId)).first()
-    if (running) return resume(ctx, running)
+    if (running) return resume(ctx, running, forward)
     const deletion = await ctx.db.query('accountDeletions').withIndex('userId', q => q.eq('userId', userId)).first()
     if (!deletion || deletion.deletesAt > Date.now() + DUE_TOLERANCE_MS) return null
     const blocked = await soleOwned(ctx, userId)
@@ -678,21 +678,21 @@ export const forgetDue = mutation({
       await ctx.db.patch('accountDeletions', deletion._id, { deletesAt })
       return { postponed: blocked, deletesAt }
     }
-    return erase(ctx, userId, undefined)
+    return erase(ctx, userId, undefined, forward)
   },
 })
 
 /** An erasure under way answers its plan; one that stopped at a failing participant runs again from it. */
-async function resume(ctx: MutationCtx, running: Erasure): Promise<typeof vPlan.type> {
+async function resume(ctx: MutationCtx, running: Erasure, forward: string | undefined): Promise<typeof vPlan.type> {
   if (running.failedAt !== undefined) {
-    await ctx.db.patch('accountErasures', running._id, { attempts: 0, failedAt: undefined, error: undefined })
+    await ctx.db.patch('accountErasures', running._id, { attempts: 0, failedAt: undefined, error: undefined, forward })
     await ctx.scheduler.runAfter(0, internal.account.sweep, { erasureId: running._id })
   }
   return { deleted: running.deleted, left: running.left, ...(running.email ? { email: running.email } : {}) }
 }
 
 /** Decide what goes with the account, mark its billing entities, and start the sweep. */
-async function start(ctx: MutationCtx, userId: string | undefined, address: string | undefined): Promise<typeof vPlan.type> {
+async function start(ctx: MutationCtx, userId: string | undefined, address: string | undefined, forward: string | undefined): Promise<typeof vPlan.type> {
   const id = userId ? ctx.db.normalizeId('user', userId) : null
   const user = id ? await ctx.db.get('user', id) : null
   const plan = userId ? await planOf(ctx, userId) : { deleted: [], left: [] }
@@ -706,6 +706,7 @@ async function start(ctx: MutationCtx, userId: string | undefined, address: stri
     ...plan,
     step: STEPS[0]!,
     attempts: 0,
+    ...(forward ? { forward } : {}),
     alias: pseudonym(),
     startedAt: Date.now(),
   })
@@ -754,7 +755,7 @@ export const sweep = internalMutation({
       }
       await ctx.db.patch('accountErasures', erasureId, { attempts, error: message, failedAt: Date.now() })
       logBackend('error', 'account.erasure_failed', `An account's erasure stopped at its ${erasure.step} participant after ${attempts} tries; run account.forget for the account again.`, error)
-      await recordFailure(ctx, erasure.step, attempts)
+      await recordFailure(ctx, erasure.step, attempts, erasure.forward)
       return null
     }
     if (!more) await ctx.db.patch('accountErasures', erasureId, { step: nextStep(erasure.step), attempts: 0, error: undefined })
@@ -769,11 +770,11 @@ export const sweep = internalMutation({
  * administrators.
  */
 export const reportFailure = mutation({
-  args: { source: v.string(), attempts: v.number() },
+  args: { source: v.string(), attempts: v.number(), forward: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { source, attempts }) => {
+  handler: async (ctx, { source, attempts, forward }) => {
     logBackend('error', 'account.erasure_failed', `An account's erasure gave up on its ${source} participant after ${attempts} tries; run its erasure again.`)
-    await recordFailure(ctx, source, attempts)
+    await recordFailure(ctx, source, attempts, forward)
     return null
   },
 })

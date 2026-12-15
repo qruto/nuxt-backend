@@ -5,6 +5,7 @@ import { LOCK_FILE, lockOf, packagedFunctions, renderLock } from './api-lock'
 import { CONFIG_FILE, DEFAULT_CONFIG_PARTS, renderConfigFile } from './config-file'
 import { packageDir } from './dirs'
 import { BACKEND_FILE } from './backend-file'
+import { definesStream } from './backend-sources'
 import { MANAGED_FILES, type ManagedFile, stamped } from './managed-files'
 
 /**
@@ -35,12 +36,39 @@ function lazy<Key extends string>(entries: Record<Key, () => string>): Readonly<
 
 /**
  * The managed files' text for this version, each with its marker stamped
- * (src/managed-files.ts): what the CLI writes and measures an app's own
- * against.
+ * (src/managed-files.ts): what an app that streams nothing holds, and what
+ * an app's own `convex.config.ts` is measured against.
  *
  * @internal
  */
 export const MANAGED_FILE_TEMPLATES = lazy(Object.fromEntries(MANAGED_FILES.map(file => [file, () => stamped(starter(file))])) as Record<ManagedFile, () => string>)
+
+/**
+ * The component `ai.stream` keeps its text in. It runs a cron of its own
+ * every minute, some 43,000 function calls a month, so only an app that
+ * streams mounts it.
+ */
+export const STREAMING_MOUNT = { from: '@convex-dev/persistent-text-streaming/convex.config', local: 'persistentTextStreaming' } as const
+
+/** The managed `convex.config.ts` with the streaming component mounted last. */
+function streamingConfig(): string {
+  const { from, local } = STREAMING_MOUNT
+  return stamped(starter('convex.config.ts')
+    .replace(/(?<=\nimport backend from [^\n]+\n)/, `import ${local} from '${from}'\n`)
+    .replace(/(?=\n\nexport default app\n)/, `\napp.use(${local})`))
+}
+
+/** The managed files of an app that streams. */
+const STREAMING_FILE_TEMPLATES = lazy(Object.fromEntries(MANAGED_FILES.map(file => [file, file === 'convex.config.ts' ? streamingConfig : () => MANAGED_FILE_TEMPLATES[file]])) as Record<ManagedFile, () => string>)
+
+/**
+ * The managed files' text for the app in `rootDir`: what the CLI writes
+ * there. `convex.config.ts` mounts the streaming component once a file of
+ * the functions directory defines an `ai.stream`, and not before.
+ */
+export function managedTemplates(rootDir: string): Readonly<Record<ManagedFile, string>> {
+  return definesStream(rootDir) ? STREAMING_FILE_TEMPLATES : MANAGED_FILE_TEMPLATES
+}
 
 /**
  * The files of a new app's functions directory, by name: `backend.ts`

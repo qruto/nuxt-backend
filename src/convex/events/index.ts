@@ -206,6 +206,14 @@ export interface Audit {
   api: AuditApi
 }
 
+/**
+ * The trail a domain of the package records on: {@link Audit.recordBackendEvent},
+ * and `forward`, the handle of the app's `onEvent`, for a component function
+ * that records an event by itself (the AI spend limit, an erasure that
+ * stopped). `undefined` with no `onEvent`: nothing is scheduled then.
+ */
+export type EventTrail = Pick<Audit, 'recordBackendEvent'> & { forward?: () => Promise<string | undefined> }
+
 export interface SetupAuditOptions {
   /**
    * Hear of every event once it is recorded, the package's own and yours:
@@ -327,7 +335,7 @@ function rowOf(event: BackendEventInput<BackendEventType | AppEventType>, actor:
  * })
  * ```
  */
-export function setupAudit(components: AuditComponents, options: SetupAuditOptions = {}): Audit {
+export function setupAudit(components: AuditComponents, options: SetupAuditOptions = {}): Audit & EventTrail {
   const refs = components.backend as AuditRefs
   const reads = createAccessReads(refs.adapter.findOne)
   const workspaceRoles = options.workspaceRoles ?? WORKSPACE_ROLES
@@ -344,7 +352,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
    * handle that cannot be made is logged and tried again on the next event,
    * which is recorded all the same.
    */
-  async function forward(type: string): Promise<string | undefined> {
+  async function forward(type = 'An event'): Promise<string | undefined> {
     if (!options.onEvent) return undefined
     try {
       return await (handle ??= createFunctionHandle(options.onEvent))
@@ -491,6 +499,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
 
   return {
     recordBackendEvent,
+    forward: () => forward(),
     forgetSubject: async (ctx, userId) => {
       await ctx.runMutation(refs.audit.forgetSubject, { userId })
     },

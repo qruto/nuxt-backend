@@ -23,8 +23,11 @@ import { pruneDecisions } from './reports.js'
 /**
  * The component's own housekeeping. Its cron (`crons.ts`) starts a pass every
  * hour; each task deletes what it no longer needs in batches of at most
- * {@link MAINTENANCE_BATCH} rows, one transaction each, and schedules its next
- * batch until nothing is left. A pass's cutoff is fixed when it starts, so a
+ * {@link MAINTENANCE_BATCH} rows. A pass is one chain: its sweep runs the
+ * tasks one after another while its transaction has room, and hands the
+ * rest to a fresh one when a task has more left or the room runs low. A
+ * quiet deployment's pass is a single call, and no two of its sweeps write
+ * `maintenanceTasks` at once. A pass's cutoff is fixed when it starts, so a
  * pass always ends. The app schedules nothing for it: mounting the component
  * is enough.
  *
@@ -140,6 +143,9 @@ const DECISION_BATCH = 50
 
 /** A pass that started this long ago without finishing is taken to have crashed, and the next one starts afresh. */
 const STALE_PASS_MS = 6 * 60 * 60 * 1000
+
+/** What a sweep keeps of its transaction before it runs another task's batch, past what the batch itself may use. */
+const SWEEP_RESERVE = { bytesRead: 2 * 1024 * 1024, bytesWritten: 2 * 1024 * 1024, documentsRead: 1_000, documentsWritten: 500 }
 
 /** One batch's outcome: rows deleted, and whether the task is done. */
 interface Batch {
@@ -392,8 +398,7 @@ const MAINTENANCE_SCHEDULE = { every: { minutes: MAINTENANCE_INTERVAL_MS / 60_00
 /**
  * Record a finished pass, which releases its task for the next one: when,
  * how many rows it deleted (`undefined` when the task cannot count them),
- * and the error that ended it early, if one did. The task that finishes a
- * pass last checks the pass in to its monitor.
+ * and the error that ended it early, if one did.
  */
 async function finishTask(ctx: MutationCtx, task: string, pruned: number | undefined, error?: string): Promise<void> {
   const row = await ctx.db.query('maintenanceTasks').withIndex('task', q => q.eq('task', task)).unique()
@@ -404,13 +409,11 @@ async function finishTask(ctx: MutationCtx, task: string, pruned: number | undef
     totalPruned: row.totalPruned + (pruned ?? 0),
     error,
   })
-  await checkInWhenPassEnds(ctx, row.startedAt)
 }
 
 /**
  * Check a pass in once its last task has finished: the tasks it started
- * share its start time. Two tasks that finish at once read each other's
- * rows, so only the one that commits second sees the pass whole.
+ * share its start time. A pass's chain calls it once, as it ends.
  */
 async function checkInWhenPassEnds(ctx: MutationCtx, startedAt: number): Promise<void> {
   const tasks = (await ctx.db.query('maintenanceTasks').withIndex('task').take(50)).filter(task => task.startedAt === startedAt)
@@ -418,21 +421,25 @@ async function checkInWhenPassEnds(ctx: MutationCtx, startedAt: number): Promise
   await scheduleHeartbeat(ctx, MAINTENANCE_JOB, MAINTENANCE_SCHEDULE, tasks.some(task => task.error !== undefined) ? 'error' : 'ok')
 }
 
-/** Start a maintenance pass: every task's first batch, each in a transaction of its own. The component's cron runs it every hour. */
+/** Start a maintenance pass: one chain that runs every task not still busy with an earlier pass. The component's cron runs it every hour. */
 export const run = internalMutation({
   args: {},
   returns: v.null(),
   handler: async (ctx) => {
     const now = Date.now()
+    const tasks: TaskName[] = []
     for (const task of Object.keys(MAINTENANCE_TASKS) as TaskName[]) {
-      if (await startTask(ctx, task, now)) await ctx.scheduler.runAfter(0, internal.maintenance.sweep, { task, startedAt: now, pruned: 0 })
+      if (await startTask(ctx, task, now)) tasks.push(task)
     }
+    if (tasks.length > 0) await ctx.scheduler.runAfter(0, internal.maintenance.sweep, { tasks, startedAt: now, pruned: 0 })
     if (await startTask(ctx, EMAIL_RECORDS_TASK, now)) {
       // The app's retention, as its sends last carried it, else the defaults.
       const retention = await ctx.db.query('emailSettings').first()
       await ctx.scheduler.runAfter(0, components.resend.lib.cleanupOldEmails, { olderThan: retention?.finalizedMs ?? EMAIL_RECORD_RETENTION_MS })
       await ctx.scheduler.runAfter(0, components.resend.lib.cleanupAbandonedEmails, { olderThan: retention?.abandonedMs ?? ABANDONED_EMAIL_RETENTION_MS })
       await finishTask(ctx, EMAIL_RECORDS_TASK, undefined)
+      // No chain to check the pass in as it ends: the email records were all of it.
+      if (tasks.length === 0) await checkInWhenPassEnds(ctx, now)
     }
     return null
   },
@@ -450,30 +457,51 @@ export const batch = internalMutation({
   },
 })
 
+/** Whether the sweep's transaction still has room for one more batch, the batch's own limits and the sweep's bookkeeping after it. */
+async function roomForBatch(ctx: MutationCtx): Promise<boolean> {
+  const metrics = await ctx.meta.getTransactionMetrics()
+  return (Object.keys(BATCH_TRANSACTION_LIMITS) as Array<keyof typeof BATCH_TRANSACTION_LIMITS>)
+    .every(limit => metrics[limit].remaining >= BATCH_TRANSACTION_LIMITS[limit] + SWEEP_RESERVE[limit])
+}
+
 /**
- * Run one batch of one task; schedule the next until the task is done, then
- * record the pass. A batch that throws rolls back alone: the error is
- * logged and recorded, and the pass ends, so the next one starts afresh.
+ * Run a pass's tasks in order, the first carrying `pruned` rows from its
+ * earlier batches: one batch each, recording a task's pass once it is
+ * done, while the transaction has room. A task with more left, or a
+ * transaction running low, hands the rest of the list to a fresh sweep;
+ * the last one checks the pass in. A batch that throws rolls back alone:
+ * the error is logged and recorded, that task's pass ends, and the next
+ * task runs.
  */
 export const sweep = internalMutation({
-  args: { task: vTask, startedAt: v.number(), pruned: v.number() },
+  args: { tasks: v.array(vTask), startedAt: v.number(), pruned: v.number() },
   returns: v.null(),
-  handler: async (ctx, { task, startedAt, pruned }) => {
-    let batch: Batch
-    try {
-      batch = await ctx.runMutation(internal.maintenance.batch, { task, startedAt }, { transactionLimits: BATCH_TRANSACTION_LIMITS })
+  handler: async (ctx, { tasks, startedAt, pruned }) => {
+    let total = pruned
+    for (const [index, task] of tasks.entries()) {
+      if (index > 0 && !(await roomForBatch(ctx))) {
+        await ctx.scheduler.runAfter(0, internal.maintenance.sweep, { tasks: tasks.slice(index), startedAt, pruned: 0 })
+        return null
+      }
+      let batch: Batch
+      try {
+        batch = await ctx.runMutation(internal.maintenance.batch, { task, startedAt }, { transactionLimits: BATCH_TRANSACTION_LIMITS })
+      }
+      catch (error) {
+        logBackend('error', 'maintenance.task_failed', `Maintenance task ${task} failed; its pass ends here and the next one tries again.`, error)
+        await finishTask(ctx, task, total, error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300))
+        total = 0
+        continue
+      }
+      total += batch.pruned
+      if (!batch.done) {
+        await ctx.scheduler.runAfter(0, internal.maintenance.sweep, { tasks: tasks.slice(index), startedAt, pruned: total })
+        return null
+      }
+      await finishTask(ctx, task, total)
+      total = 0
     }
-    catch (error) {
-      logBackend('error', 'maintenance.task_failed', `Maintenance task ${task} failed; its pass ends here and the next one tries again.`, error)
-      await finishTask(ctx, task, pruned, error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300))
-      return null
-    }
-    const total = pruned + batch.pruned
-    if (!batch.done) {
-      await ctx.scheduler.runAfter(0, internal.maintenance.sweep, { task, startedAt, pruned: total })
-      return null
-    }
-    await finishTask(ctx, task, total)
+    await checkInWhenPassEnds(ctx, startedAt)
     return null
   },
 })

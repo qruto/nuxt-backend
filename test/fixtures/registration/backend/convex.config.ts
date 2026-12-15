@@ -5,7 +5,6 @@
 import { defineApp } from 'convex/server'
 import { backendEnv } from 'nuxt-backend/app'
 import backend from 'nuxt-backend/convex.config'
-import persistentTextStreaming from '@convex-dev/persistent-text-streaming/convex.config'
 import rateLimiter from '@convex-dev/rate-limiter/convex.config'
 import workflow from '@convex-dev/workflow/convex.config'
 import workpool from '@convex-dev/workpool/convex.config'
@@ -36,7 +35,6 @@ app.use(backend, {
     MONITORING_DSN: app.env.MONITORING_DSN,
   },
 })
-app.use(persistentTextStreaming)
 app.use(rateLimiter)
 app.use(workflow)
 app.use(workpool)

@@ -16,15 +16,16 @@
  * come out as intended, and writes through a temporary file. A file that
  * does not parse is reported, never touched.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { definesStream, sourceFiles } from './backend-sources'
 import { FORWARDED_ENV } from './convex/core/forwarded-env'
 import { REMOVED_ENV } from './convex/core/env-registry'
 import { finding, type PreflightFinding } from './diagnostics/findings'
 import { resolveFunctionsDir } from './functions-dir'
 import { applyEdits, keyOf, type Magicast, type Node, parse, readSource, type SourceText, walk, writeSource } from './source-text'
-import { MANAGED_FILE_TEMPLATES } from './templates'
+import { MANAGED_FILE_TEMPLATES, STREAMING_MOUNT } from './templates'
 
 /** The file an app's own is measured against: the managed `convex.config.ts` of this version. */
 const reference: Readonly<Record<'convex.config.ts', string>> = MANAGED_FILE_TEMPLATES
@@ -47,6 +48,9 @@ interface ExpectedMount {
   requires?: string
 }
 
+/** What a file that defines an `ai.stream` counts as importing: the call is a method, so no import names it. */
+const AI_STREAM = 'nuxt-backend/server:ai.stream'
+
 /**
  * Components the scaffold leaves out but a backend file can ask for, by the
  * import that needs them: a file importing `Crons` from `@convex-dev/crons`
@@ -59,6 +63,7 @@ const OPTIONAL_MOUNTS = [
   { from: '@convex-dev/aggregate/convex.config', local: 'aggregate', neededBy: '@convex-dev/aggregate:TableAggregate', requires: '@convex-dev/aggregate', after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/migrations/convex.config', local: 'migrations', neededBy: '@convex-dev/migrations:Migrations', requires: '@convex-dev/migrations', after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/crons/convex.config', local: 'crons', neededBy: '@convex-dev/crons:Crons', requires: '@convex-dev/crons', after: LAST_SCAFFOLD_MOUNT },
+  { ...STREAMING_MOUNT, neededBy: AI_STREAM, after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/presence/convex.config', local: 'presence', neededBy: 'nuxt-backend/data:setupPresence', requires: '@convex-dev/presence', after: LAST_SCAFFOLD_MOUNT },
 ] as const
 
@@ -232,17 +237,6 @@ interface BackendUsage {
   components: Set<string>
 }
 
-/** Every source file under `dir`, generated code and dependencies aside. */
-function sourceFiles(dir: string): string[] {
-  if (!existsSync(dir)) return []
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.name === '_generated' || entry.name === 'node_modules' || entry.name.startsWith('.')) return []
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) return sourceFiles(path)
-    return /\.[cm]?[jt]s$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [path] : []
-  })
-}
-
 /** The `<source>:<name>` of every name a program imports. */
 function importedNames(program: Node): string[] {
   return (program.body as Node[]).filter(statement => statement.type === 'ImportDeclaration').flatMap(statement =>
@@ -276,6 +270,7 @@ function backendUsage(magicast: Magicast, rootDir: string, functionsDir: string)
     for (const name of importedNames(program)) usage.imports.add(name)
     for (const name of componentReads(program)) usage.components.add(name)
   }
+  if (definesStream(rootDir)) usage.imports.add(AI_STREAM)
   for (const [helper, mounts] of Object.entries(HELPER_MOUNTS)) {
     if (usage.imports.has(helper)) for (const mount of mounts) usage.components.add(mount)
   }
@@ -300,7 +295,7 @@ function expectedMounts(magicast: Magicast, usage: BackendUsage): ExpectedMount[
     if (!usage.imports.has(optional.neededBy)) continue
     const statement = `app.use(${optional.local})`
     const earlier = mounts.slice(0, mounts.findIndex(mount => mount.from === optional.after) + 1).map(mount => mount.from)
-    mounts.push({ from: optional.from, local: optional.local, statement, argument: { start: 8, end: 8 + optional.local.length }, earlier, neededBy: optional.neededBy, requires: optional.requires })
+    mounts.push({ from: optional.from, local: optional.local, statement, argument: { start: 8, end: 8 + optional.local.length }, earlier, neededBy: optional.neededBy, ...'requires' in optional ? { requires: optional.requires } : {} })
   }
   return mounts
 }

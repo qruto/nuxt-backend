@@ -141,7 +141,7 @@ export interface AuthorizationComponents {
 }
 
 type AdapterWhere = Array<{ field: string, value: string | number | boolean | null }>
-type AuditRecord = FunctionReference<'mutation', 'internal', { event: { type: string, subjectId: string, data: { role: string } } }, unknown>
+type AuditRecord = FunctionReference<'mutation', 'internal', { event: { type: string, subjectId: string, data: { role: string } }, forward?: string }, unknown>
 type AdapterUpdateOne = FunctionReference<'mutation', 'internal', {
   input: { model: string, update: Record<string, unknown>, where?: AdapterWhere }
 }, unknown>
@@ -332,7 +332,7 @@ export function createAuthorization(components: AuthorizationComponents): Author
  *
  * @internal
  */
-export function defineSetUserRole(components: AuthorizationComponents, fn: PackagedBuilders): RegisteredMutation<'internal', { email: string, role: string }, Promise<null>> {
+export function defineSetUserRole(components: AuthorizationComponents, fn: PackagedBuilders, forward?: () => Promise<string | undefined>): RegisteredMutation<'internal', { email: string, role: string }, Promise<null>> {
   const findOne = components.backend.adapter.findOne as AdapterFindOne
   const updateOne = components.backend.adapter.updateOne as AdapterUpdateOne
   const recordEvent = components.backend.audit.record as AuditRecord
@@ -354,7 +354,8 @@ export function defineSetUserRole(components: AuthorizationComponents, fn: Packa
       const changed = eventRole(role)
       if (changed && changed !== (eventRole(user.role) ?? 'user')) {
         try {
-          await ctx.runMutation(recordEvent, { event: { type: 'admin.role_changed', subjectId: user._id, data: { role: changed } } })
+          const handle = await forward?.()
+          await ctx.runMutation(recordEvent, { event: { type: 'admin.role_changed', subjectId: user._id, data: { role: changed } }, ...(handle ? { forward: handle } : {}) })
         }
         catch (error) {
           logBackend('warn', 'audit.record_failed', 'The role setUserRole set was not recorded on the activity trail; it is set.', error)

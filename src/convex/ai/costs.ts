@@ -35,6 +35,9 @@ export function usageOf(calls: readonly ModelCall[]) {
 /** A context that can run the component's mutation: any action's. */
 type RecordCtx = Pick<GenericActionCtx<GenericDataModel>, 'runMutation'>
 
+/** What a cost record takes of the app's `spendLimit`: the limit, and `onEvent`'s handle for the event it records once reached. Empty with no limit. */
+export interface SpendLimitArgs { spendLimitUsd?: number, forward?: string }
+
 /**
  * Record a run's cost once it ended, done or failed, as the job queue
  * records a step's: what its calls cost the app, against the person who
@@ -43,14 +46,14 @@ type RecordCtx = Pick<GenericActionCtx<GenericDataModel>, 'runMutation'>
  * that fails is logged and never fails the run: the work is done, and the
  * person has their result.
  */
-export function costRecorder(costs: AiComponents['backend']['costs'], spendLimitUsd?: number) {
+export function costRecorder(costs: AiComponents['backend']['costs'], spendLimit: () => Promise<SpendLimitArgs> = async () => ({})) {
   /** `run`: who made it (absent for the app's own) and the billing entity that paid, or `app`. */
   return async (ctx: RecordCtx, run: { userId?: string, owner: string }, calls: readonly ModelCall[]): Promise<void> => {
     const usage = usageOf(calls)
     if (!usage) return
     const { models: _models, ...spent } = usage
     try {
-      await ctx.runMutation(costs.record, { ...(run.userId ? { userId: run.userId } : {}), owner: run.owner, usage: spent, ...(spendLimitUsd === undefined ? {} : { spendLimitUsd }) })
+      await ctx.runMutation(costs.record, { ...(run.userId ? { userId: run.userId } : {}), owner: run.owner, usage: spent, ...await spendLimit() })
     }
     catch (error) {
       logBackend('warn', 'ai.cost_unrecorded', 'What a run\'s model calls cost could not be recorded: the Costs tab and the AI spend alert miss it.', error)

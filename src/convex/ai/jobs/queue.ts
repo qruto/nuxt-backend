@@ -6,11 +6,11 @@ import { backendError, getBackendError } from '../../core/errors.js'
 import { budgetPeriod, checkQueuePolicy, DEFAULT_CONCURRENCY, DEFAULT_MODEL_LIMIT, DEFAULT_STALL_AFTER, type JobTier, type QueuePolicy, windowStartOf } from '../jobs-policy.js'
 import { logBackend } from '../../core/log.js'
 import { createAccessReads } from '../../core/policy.js'
-import { setupAudit } from '../../events/index.js'
+import { type EventTrail, setupAudit } from '../../events/index.js'
 import type { SpendReservation } from '../../billing/index.js'
 import { BILLING_ACCESS } from '../../billing/context.js'
 import { requireCreditAmount } from '../../billing/credits.js'
-import type { Ai, AiModel, MeteredModel } from '../config.js'
+import type { Ai, AiModel, MeteredModel, SetupAiConfig } from '../config.js'
 import { AI_CONTEXTS } from '../context.js'
 import { catalogPayload } from '../job-errors.js'
 import type { ModerationInput, ModerationSubject } from '../moderation.js'
@@ -581,6 +581,10 @@ export const released = (hold: SpendReservation): SpendReservation => ({ ...hold
 export const holdData = (hold: SpendReservation) => defined({ externalId: hold.externalId, reserved: hold.reserved, value: hold.value, meter: hold.meter, meterId: hold.meterId })
 export const reservationOf = (job: JobRow): SpendReservation | undefined => job.hold && { ...job.hold, entityId: job.owner }
 
+/** The trail the queue records on: the app's, or the component's own for a queue built without one. */
+const trailOf = (config: SetupAiConfig, components: JobQueueComponents): EventTrail | undefined =>
+  config.audit ?? ((components.backend as JobBackend).audit ? setupAudit(components as never) : undefined)
+
 /** What the queue's parts share: the app's options, its AI and billing setup, the component's handles and the queue's policy. */
 export function createQueueCore(components: JobQueueComponents, options: DefineJobQueueOptions) {
   const context = AI_CONTEXTS.get(options.ai)
@@ -618,7 +622,7 @@ export function createQueueCore(components: JobQueueComponents, options: DefineJ
 
   const reads = createAccessReads(backend.adapter.findOne as never)
   const { administrators, fn } = context
-  const audit = backend.audit ? setupAudit(components as never) : undefined
+  const audit = trailOf(aiConfig, components)
   const record = async (ctx: Ctx, event: Parameters<NonNullable<typeof audit>['recordBackendEvent']>[1]): Promise<void> => {
     try {
       await audit?.recordBackendEvent(ctx as never, event)

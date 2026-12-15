@@ -216,6 +216,8 @@ export interface CreateFunctionsOptions {
   limitNames?: readonly string[]
   /** Who passes the `admin` tier: the app-wide roles and the accounts named by id. Default the `admin` role, nobody by id. */
   administrators?: Administrators
+  /** The handle of the app's `onEvent`, which hears of a role `setUserRole` changes. */
+  forward?: () => Promise<string | undefined>
 }
 
 type Builders<DM extends GenericDataModel> = {
@@ -358,7 +360,7 @@ export function createFunctions<DM extends GenericDataModel>(
      * make your first administrator. A role it changes is recorded on the
      * activity trail as `admin.role_changed`.
      */
-    setUserRole: defineSetUserRole(options.components, packagedBuilders({ components: options.components })),
+    setUserRole: defineSetUserRole(options.components, packagedBuilders({ components: options.components }), options.forward),
   }
 }
 

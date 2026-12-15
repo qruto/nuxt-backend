@@ -204,19 +204,6 @@ export interface MemberTicketsOptions {
    * workspace invitation does, not a chain of strangers past the waitlist.
    */
   chain?: boolean
-  /**
-   * The app's referral program (the referrals domain), so each friend a
-   * member's ticket admits counts as the member's referral: it is claimed
-   * for the member as the friend's account is made, whichever page, browser
-   * or link the friend signed up from. The ticket decides, never the
-   * address: the link carries nothing for it. The claim's own checks hold
-   * (the first referral claimed wins, an address that is the member's is
-   * refused), and the member's reward waits for the friend's first paid
-   * order and the hold, as for any referral. A claim that cannot be made
-   * never fails the sign-up. Default: none, and a member's ticket claims
-   * nothing.
-   */
-  referrals?: Pick<Referrals, 'claimFor'>
 }
 
 /** The functions `backend/backend.ts` deploys for member tickets. */
@@ -346,6 +333,8 @@ export interface SetupAccessOptions {
    * address send no email. Re-export `emailInvitations` with it.
    */
   email?: AccessEmail
+  /** The app's referral program, read as a sign-up is admitted: each friend a member's ticket admits is claimed as the member's referral. `undefined` with none. */
+  referrals?: () => Pick<Referrals, 'claimFor'> | undefined
   /** The paths the Nuxt module writes to `config.generated.ts`: an invitation email links to the sign-in page and the privacy policy there. */
   paths?: Partial<BackendPaths>
   /**
@@ -530,7 +519,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: options.rateLimiter as PackagedRateLimiter | undefined })
 
   /** The member-ticket program, once `memberTickets` declared it: what a sign-up through a member's link is checked against. */
-  let program: { enabled: MemberTicketsOptions['enabled'], chain: boolean, referrals?: MemberTicketsOptions['referrals'] } | null = null
+  let program: { enabled: MemberTicketsOptions['enabled'], chain: boolean } | null = null
   /**
    * The program as a code's check and a sign-up meet it now, for the
    * component to check a member's ticket against: none while it is off or
@@ -545,16 +534,17 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
 
   /**
    * A friend a member's ticket admitted, claimed as the member's referral
-   * with `memberTickets({ referrals })`: the ledger row names the member, so
-   * no address can name another. Logged, never thrown: the account exists.
+   * where the app runs a referral program: the ledger row names the member, so
+   * no address can name another, whichever page or browser the friend signed up from. Logged, never thrown: the account exists.
    * A throw can come after the claim is made (recording it on the member's
    * activity), so the log says the friend may not count, never that they do not.
    */
   const claimForMember = async (ctx: Pick<AccessWriteCtx, 'runQuery' | 'runMutation'>, row: { ticket: string, label?: string }, userId: string): Promise<void> => {
     const holder = holderOf(row)
-    if (!holder || !program?.referrals) return
+    const referrals = options.referrals?.()
+    if (!holder || !program || !referrals) return
     try {
-      await program.referrals.claimFor(ctx, { referrerId: holder, userId })
+      await referrals.claimFor(ctx, { referrerId: holder, userId })
     }
     catch (error) {
       logBackend('warn', 'access.referral_unclaimed', 'A friend a member\'s ticket admitted may not count as the member\'s referral: the referral program threw; the account was created.', error)
@@ -819,12 +809,8 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     if (!Number.isInteger(lifetime) || lifetime < 60_000 || lifetime > MEMBER_TICKET_LIFETIME_MAX_MS) throw new TypeError('[nuxt-backend] access.memberTickets: `lifetime` is a whole number of milliseconds, from a minute to a year.')
     // One program per access: a sign-up checks a member's link against it.
     if (program) throw new TypeError('[nuxt-backend] access.memberTickets: the program is declared once, by one `backend.access.memberTickets(…)` call in backend/backend.ts.')
-    const referrals = ticketOptions.referrals
-    if (referrals !== undefined && typeof (referrals as Partial<Referrals> | null)?.claimFor !== 'function') {
-      throw new TypeError('[nuxt-backend] access.memberTickets: `referrals` is not your backend\'s: pass `backend.referrals`, with the `referrals` key set in defineBackend.')
-    }
     const chain = ticketOptions.chain === true
-    program = { enabled: ticketOptions.enabled, chain, ...(referrals ? { referrals } : {}) }
+    program = { enabled: ticketOptions.enabled, chain }
 
     /** The ticket's token, found again: derived under a live secret, checked against the hash its row keeps under any live one. */
     const tokenOf = async (holder: string, row: { tokenHash: string, expiresAt: number }): Promise<string | null> => {

@@ -76,15 +76,15 @@ describe('scaffold templates', () => {
     expect(config).toContain(`const app = defineApp({ env })`)
     // The deployment's values reach the component through the package's own forwarding.
     expect(config).toContain(`app.use(backend, { env: forwardEnv(app.env) })`)
-    for (const name of ['persistentTextStreaming', 'rateLimiter', 'workflow', 'workpool']) {
+    for (const name of ['rateLimiter', 'workflow', 'workpool']) {
       expect(config).toContain(`import ${name} from '@convex-dev/`)
       expect(config).toContain(`app.use(${name})`)
     }
     // Billing keeps its own records and quota counts: no Polar component, no sharded counter.
     expect(config).not.toContain('@convex-dev/polar')
     expect(config).not.toContain('@convex-dev/sharded-counter')
-    // The components an app imports directly are its own to mount.
-    for (const name of ['actionCache', 'aggregate', 'migrations', 'crons']) expect(config).not.toContain(`app.use(${name})`)
+    // The components an app imports directly are its own to mount, and the one `ai.stream` needs waits until the app streams: it runs a cron every minute.
+    for (const name of ['actionCache', 'aggregate', 'migrations', 'crons', 'persistentTextStreaming']) expect(config).not.toContain(`app.use(${name})`)
     expect(config).toContain(`export default app`)
     expect(config).not.toContain('defineBackendApp')
     expect(config).not.toMatch(/for \(|\.forEach\(/)

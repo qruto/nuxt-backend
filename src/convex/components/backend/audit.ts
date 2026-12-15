@@ -1,4 +1,4 @@
-import { type FunctionHandle, paginationOptsValidator } from 'convex/server'
+import { paginationOptsValidator } from 'convex/server'
 import { v } from 'convex/values'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
@@ -13,6 +13,7 @@ import type { NotificationPlan } from '../../email/notifications/rules.js'
 import { notifyEvent } from './notifications.js'
 import { onLifecycleSignal } from './lifecycle.js'
 import { countEvent } from './funnel.js'
+import { writeEvent } from './trail.js'
 
 /**
  * The audit trail: the component's half of the shared event path. `record`
@@ -70,10 +71,8 @@ export const record = mutation({
     const problem = eventProblem(event)
     if (problem) throw backendError('invalid_input', { field: problem.field, reason: problem.reason }, `[nuxt-backend] recordBackendEvent: ${problem.field} must be ${problem.reason}.`)
     const now = Date.now()
-    const at = late?.at ?? now
-    const id = await ctx.db.insert('auditEvents', { ...event, at })
-    logBackend('info', 'audit.recorded', `${event.type} ${id}`)
-    const recorded = { ...event, id, at }
+    const recorded = await writeEvent(ctx, event, forward, late?.at ?? now)
+    const { id } = recorded
     // What the event sets off beside it; a failure of any one is logged and never fails the event.
     // The people it is for hear of it in the same transaction, unless it was overtaken: a notification is dated when it is told.
     if (!late?.overtaken) await beside(() => notifyEvent(ctx, { ...recorded, at: now }, notify as NotificationPlan | undefined, deliver ? { deliver } : {}), error => logBackend('warn', 'notifications.deliver_failed', `Notifications for ${event.type} ${id} were not delivered; the event is recorded.`, error))
@@ -83,9 +82,6 @@ export const record = mutation({
     }
     // The growth funnel counts it.
     await beside(() => countEvent(ctx, recorded, { ...(activation ? { activation } : {}), ...(forward ? { forward } : {}) }), error => logBackend('warn', 'funnel.count_failed', `The growth funnel did not count ${event.type} ${id}; the event is recorded.`, error))
-    if (forward) {
-      await beside(() => ctx.scheduler.runAfter(0, forward as FunctionHandle<'action'>, { event: recorded }), error => logBackend('warn', 'audit.forward_failed', `The app's onEvent action could not be scheduled for ${event.type} ${id}; the event is recorded.`, error))
-    }
     return { id, deliveries: deriveDeliveries(event.type, event.subjectId) }
   },
 })

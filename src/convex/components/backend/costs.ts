@@ -5,6 +5,7 @@ import { vAiCosts } from '../../ai/validators.js'
 import { internal } from './_generated/api.js'
 import type { Doc } from './_generated/dataModel.js'
 import { internalMutation, internalQuery, mutation, type MutationCtx, query, type QueryCtx } from './_generated/server.js'
+import { writeEvent } from './trail.js'
 
 /**
  * What AI cost, per person per UTC day (`aiCosts`), and for the whole app
@@ -81,8 +82,8 @@ function addSums(a: CostSums, b: CostSums): CostSums {
  * the day's total is split over a few rows picked by the person, so runs of
  * different people rarely write the same document.
  */
-export async function addAiCost(ctx: MutationCtx, run: CostRun, at: number, change: { usage?: Usage, ended?: boolean, spendLimitUsd?: number }): Promise<void> {
-  const { usage, ended, spendLimitUsd } = change
+export async function addAiCost(ctx: MutationCtx, run: CostRun, at: number, change: { usage?: Usage, ended?: boolean, spendLimitUsd?: number, forward?: string }): Promise<void> {
+  const { usage, ended, spendLimitUsd, forward } = change
   if (!usage && !ended) return
   const day = dayOf(at)
   const who = costOwnerOf(run)
@@ -95,7 +96,7 @@ export async function addAiCost(ctx: MutationCtx, run: CostRun, at: number, chan
   if (total) await ctx.db.patch('aiCostDays', total._id, addSums(total, added))
   else await ctx.db.insert('aiCostDays', { day, shard, ...added })
   // The daily limit is checked apart, so runs of different people never read each other's day rows.
-  if (spendLimitUsd !== undefined && (usage?.usd ?? 0) > 0) await ctx.scheduler.runAfter(0, internal.costs.checkSpendLimit, { day, limitUsd: spendLimitUsd })
+  if (spendLimitUsd !== undefined && (usage?.usd ?? 0) > 0) await ctx.scheduler.runAfter(0, internal.costs.checkSpendLimit, { day, limitUsd: spendLimitUsd, ...(forward ? { forward } : {}) })
 }
 
 /**
@@ -105,10 +106,10 @@ export async function addAiCost(ctx: MutationCtx, run: CostRun, at: number, chan
  * model has none, and records nothing.
  */
 export const record = mutation({
-  args: { userId: v.optional(v.string()), owner: v.string(), usage: vCostUsage, spendLimitUsd: v.optional(v.number()) },
+  args: { userId: v.optional(v.string()), owner: v.string(), usage: vCostUsage, spendLimitUsd: v.optional(v.number()), forward: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { userId, owner, usage, spendLimitUsd }) => {
-    await addAiCost(ctx, { ...(userId ? { userId } : {}), owner }, Date.now(), { usage, ended: true, ...(spendLimitUsd === undefined ? {} : { spendLimitUsd }) })
+  handler: async (ctx, { userId, owner, usage, spendLimitUsd, forward }) => {
+    await addAiCost(ctx, { ...(userId ? { userId } : {}), owner }, Date.now(), { usage, ended: true, spendLimitUsd, forward })
     return null
   },
 })
@@ -221,9 +222,9 @@ const dollars = (value: number) => `$${value.toFixed(2)}`
  * day.
  */
 export const checkSpendLimit = internalMutation({
-  args: { day: v.number(), limitUsd: v.number() },
+  args: { day: v.number(), limitUsd: v.number(), forward: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, { day, limitUsd }) => {
+  handler: async (ctx, { day, limitUsd, forward }) => {
     const now = Date.now()
     if (day !== dayOf(now)) return null
     const usd = (await dayTotals(ctx, day, day)).get(day)?.usd ?? 0
@@ -238,7 +239,7 @@ export const checkSpendLimit = internalMutation({
     else await ctx.db.insert('flagOverrides', pause)
     const figures = { usd: Number(usd.toFixed(4)), limit: limitUsd }
     // On the activity trail, by the app: no one signed in turned it on.
-    await ctx.db.insert('auditEvents', { type: 'ai.spend_limit_reached', data: figures, at: now })
+    await writeEvent(ctx, { type: 'ai.spend_limit_reached', data: figures }, forward)
     const message = `AI calls cost ${dollars(usd)} today (UTC), reaching the daily limit of ${dollars(limitUsd)}: pause_ai is on until the day ends.`
     logBackend('warn', 'ai.spend_limit_reached', message)
     await ctx.scheduler.runAfter(0, internal.alerts.raise, {

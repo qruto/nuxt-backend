@@ -29,7 +29,7 @@ import { spawnConvex } from '../convex-cli'
 import { isDevDeploymentId } from '../deployment'
 import { configuredDeployment, devPushRefusal, isEnvProvisioned, markEnvProvisioned, runEnvPush, type EnvPushRunResult } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
-import { keepManagedFiles, scaffoldBackendFiles } from '../scaffold'
+import { keepManagedFiles, scaffoldBackendFiles, watchManagedFiles } from '../scaffold'
 import { resolveFunctionsDir } from '../functions-dir'
 import { withContract } from './contract'
 
@@ -241,7 +241,8 @@ export async function runDev(rootDir: string, nuxtArgs: readonly string[], steps
     return 1
   }
   await provisionEnv(rootDir, deployment, steps)
-  return steps.convex(['dev', '--start', nuxtDevCommand(nuxtArgs)], env)
+  const stopWatching = watchManagedFiles(rootDir, steps.log)
+  return steps.convex(['dev', '--start', nuxtDevCommand(nuxtArgs)], env).finally(stopWatching)
 }
 
 export const dev = withContract('dev', {

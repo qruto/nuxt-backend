@@ -37,7 +37,7 @@ Not all of it is built yet. The **[Feature map](https://nuxt-backend.dev/docs/st
 `nuxt-backend` ships two halves that work as one:
 
 - a **Nuxt module** — the SaaS composables, scaffolding, env preflight, and `#backend/*` aliases; and
-- a **Convex backend** — a scaffolded `convex.config.ts` that mounts the package's all-in-one `backend` component (auth tables + adapter, email with the provider component nested inside, the billing entitlement cache, gifts, and the activity trail) plus the upstream Polar, rate limiter, workflow, workpool, migrations, aggregate, sharded counter, action cache, and persistent-text-streaming components, with a `nuxt-backend/*` setup helper for each.
+- a **Convex backend** — a scaffolded `convex.config.ts` that mounts the package's all-in-one `backend` component (auth tables + adapter, email with the provider component nested inside, the billing entitlement cache, gifts, and the activity trail) plus the upstream rate limiter, workflow and workpool components, and persistent text streaming once your app streams AI answers.
 
 The generic Convex ⇄ Nuxt integration underneath (live queries, mutations, SSR, auth plumbing, DevTools, Convex-aware CSP) comes from [`nuxt-convex-module`](https://github.com/qruto/nuxt-convex-module) — installed and configured automatically. Use that package directly if you only want Convex bindings without the SaaS layer. [Ecosystem](https://nuxt-backend.dev/docs/reference/ecosystem) says which other Nuxt modules and Convex components ship with the package, work beside it, or are planned.
 

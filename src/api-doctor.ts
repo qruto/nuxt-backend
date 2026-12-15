@@ -25,7 +25,7 @@ import { finding, type PreflightFinding } from './diagnostics/findings'
 import type { MeterIngested } from './cli/billing/doctor'
 import { resolveFunctionsDir } from './functions-dir'
 import { managedFilesFinding } from './managed-files'
-import { MANAGED_FILE_TEMPLATES } from './templates'
+import { managedTemplates } from './templates'
 
 /** What a packaged function the package calls by name does, by its name: an export of the app's under that name runs in its place. */
 const CALLED_BY_NAME: ReadonlyMap<string, string> = new Map([
@@ -193,7 +193,7 @@ export async function backendLayoutFindings(rootDir: string): Promise<PreflightF
   const held = readLock(rootDir)
   return [
     ...backendFileFinding(rootDir, read),
-    ...managedFilesFinding(rootDir, MANAGED_FILE_TEMPLATES),
+    ...managedFilesFinding(rootDir, managedTemplates(rootDir)),
     ...apiLockFinding(rootDir, file),
     ...file ? overrideFindings(file, lockLocation(rootDir).name, held && !('unreadable' in held) ? held.overrides : []) : [],
   ]

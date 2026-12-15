@@ -936,7 +936,7 @@ Account data, the `account` key of `defineBackend`: export, erasure, consents.
 ### AdminOptions
 
 ```ts
-type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, "email" | "paths">;
+type AdminOptions = Omit<SetupAdminOptions<RegisteredDataModel>, "audit" | "email" | "paths">;
 ```
 
 The admin console, the `admin` key of `defineBackend`. With `reports`, the content duties: the report functions exist once it is set.
