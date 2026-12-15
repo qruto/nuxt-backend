@@ -259,7 +259,8 @@ describe('an account\'s export', () => {
     await buy(ada, 'credits500')
     const [record] = await t.action(internalFn('billing:exportOf'), { userId: ada.userId, deleted: [ada.workspaceId!] }) as AccountBillingRecord[]
     expect(record!.entityId).toBe(ada.workspaceId)
-    expect(record!.subscriptions).toEqual([expect.objectContaining({ productId: product('pro'), status: 'active' })])
+    // What the records keep, its times as ISO dates like the orders': no catalog row, nothing the provider never said.
+    expect(record!.subscriptions).toEqual([{ id: expect.any(String), productId: product('pro'), status: 'active', cancelAtPeriodEnd: false, amount: expect.any(Number), currency: 'usd', createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), currentPeriodStart: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), currentPeriodEnd: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), trialEnd: null, endedAt: null }])
     expect(record!.orders).toEqual([
       { id: expect.any(String), createdAt: new Date(Date.now()).toISOString(), status: 'paid', productId: product('credits500'), amount: 2000, currency: 'usd', billingReason: 'purchase' },
       { id: expect.any(String), createdAt: new Date(Date.now() - 60_000).toISOString(), status: 'paid', productId: product('pro'), amount: 1200, currency: 'usd', billingReason: 'subscription_create' },

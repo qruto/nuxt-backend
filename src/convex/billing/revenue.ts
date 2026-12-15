@@ -2,7 +2,7 @@ import type { Auth } from 'convex/server'
 import type { BillingContext } from './context.js'
 import { createLedgerRevenue } from './ledger-revenue.js'
 import type { RunWriteCtx } from './types/base.js'
-import { REVENUE_INTERVALS, REVENUE_MAX_DAYS, type RevenueInterval, type RevenueOptions, type RevenueReport } from './types/revenue.js'
+import { REVENUE_INTERVALS, REVENUE_MAX_DAYS, type RevenueInterval, type RevenueOptions, type AdminRevenue } from './types/revenue.js'
 import { backendError } from '../core/errors.js'
 
 // The Revenue view's read (analytics), summed from the records the billing
@@ -40,7 +40,7 @@ export function createRevenue(context: BillingContext) {
   const { requireAdministrator, requireProviderAccess } = context
   const ledgerRevenue = createLedgerRevenue(context, context.adapter)
 
-  const getRevenue = async (ctx: RunWriteCtx & { auth?: Auth }, options: RevenueOptions): Promise<RevenueReport> => {
+  const getRevenue = async (ctx: RunWriteCtx & { auth?: Auth }, options: RevenueOptions): Promise<AdminRevenue> => {
     // Who is asking first: an administrator in person, the role read fresh.
     await requireAdministrator(ctx, 'getAdminRevenue')
     requireProviderAccess('revenue read')

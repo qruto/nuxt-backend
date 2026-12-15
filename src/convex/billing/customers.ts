@@ -69,7 +69,7 @@ export function createCustomers(
   const trialAllowed = async (ctx: RunWriteCtx & { auth?: Auth }, entityId: string, profile: EntityProfile | null, offers: boolean): Promise<boolean> => {
     for (const id of profile?.ownedEntityIds ?? [entityId]) {
       const subscriptions = await reads.subscriptions(ctx, id)
-      if (subscriptions.some(subscription => subscription.trialStart != null)) return false
+      if (subscriptions.some(subscription => subscription.trialEnd !== null)) return false
     }
     // A checkout that offers no trial has none to hold.
     const owner = offers ? await trialOwner(ctx, entityId, profile) : null

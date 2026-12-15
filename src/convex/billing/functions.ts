@@ -15,7 +15,7 @@ import type { BillingSubscriptions } from './subscriptions.js'
 import type { Billing, CreditBalance, EntitlementMeter, PlanPass, OpenCheckout } from './types/records.js'
 import { type HeldSubscription, planOfProduct, productOfItem, subscriptionOf } from './catalog-keys.js'
 import type { RunWriteCtx } from './types/base.js'
-import { vBilling, vBillingConsole, vCancellationReason as vReason, vCredits, vFeatures, vInterval, vOrdersPage, vRefundRecord, vRevenueReport, vUsagePage } from './validators.js'
+import { vBilling, vAdminBilling, vCancellationReason as vReason, vCredits, vFeatures, vInterval, vOrdersPage, vRefundRecord, vAdminRevenue, vUsagePage } from './validators.js'
 
 /** A save offer on the wire (types/lifecycle.ts `SaveOffer`). */
 const vSaveOffer = v.union(
@@ -90,38 +90,25 @@ export function createBillingFunctions(
    * gifted until its end date, with no card and no renewal (`pass`), so it
    * reads as that plan held, not as the free plan. `null` with none.
    */
-  const passSubscription = async (ctx: GenericQueryCtx<GenericDataModel>, entityId: string) => {
+  const passSubscription = async (ctx: GenericQueryCtx<GenericDataModel>, entityId: string): Promise<HeldSubscription | null> => {
     const pass = await heldPass(ctx, { components, catalogIds }, entityId)
     const product = pass?.productId ? await reads.product(ctx, pass.productId) : null
     if (!pass?.productId || !product) return null
-    const startedAt = new Date(pass.startedAt).toISOString()
-    const endsAt = new Date(pass.endsAt).toISOString()
-    const productKey = products ? Object.keys(products).find(key => products[key] === pass.productId) : undefined
     const gifted: PlanPass = { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: pass.startedAt, endsAt: pass.endsAt, ...(pass.trial ? { trial: true as const } : {}) }
     return {
       id: `pass:${pass.id}`,
-      customerId: entityId,
-      createdAt: startedAt,
-      modifiedAt: null,
+      productId: pass.productId,
+      status: 'active',
+      cancelAtPeriodEnd: false,
+      createdAt: pass.startedAt,
+      currentPeriodStart: pass.startedAt,
+      currentPeriodEnd: pass.endsAt,
+      trialEnd: null,
+      endedAt: null,
       amount: 0,
       currency: null,
-      recurringInterval: product.recurringInterval,
-      status: 'active' as const,
-      currentPeriodStart: startedAt,
-      currentPeriodEnd: endsAt,
-      cancelAtPeriodEnd: false,
-      startedAt,
-      endedAt: null,
-      endsAt,
-      productId: pass.productId,
-      checkoutId: null,
-      metadata: {},
-      trialStart: null,
-      trialEnd: null,
       pendingChange: null,
       resumesAt: null,
-      product,
-      productKey,
       pass: gifted,
     }
   }
@@ -152,17 +139,17 @@ export function createBillingFunctions(
   const liveSubscriptions = async (ctx: GenericQueryCtx<GenericDataModel>, userId: string): Promise<HeldSubscription[]> => {
     if (!config.multipleSubscriptions) {
       const current = await reads.current(ctx, userId)
-      if (current) return markFree(ctx, await withChanges(ctx, [current])) as Promise<HeldSubscription[]>
+      if (current) return markFree(ctx, await withChanges(ctx, [current]))
     }
     else {
-      const now = new Date().toISOString()
+      const now = Date.now()
       // The records lag the trial-end transition: a trial past its end is
       // not live here either, so both modes agree on what is subscribed.
       const live = (await reads.subscriptions(ctx, userId)).filter(subscription =>
         subscription.endedAt == null
         && LIVE_SUBSCRIPTION_STATUSES.has(subscription.status)
         && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now))
-      if (live.length > 0) return markFree(ctx, await withChanges(ctx, live)) as Promise<HeldSubscription[]>
+      if (live.length > 0) return markFree(ctx, await withChanges(ctx, live))
     }
     const pass = await passSubscription(ctx, userId)
     return pass ? [pass] : []
@@ -299,7 +286,7 @@ export function createBillingFunctions(
   const getAdminBilling = fn.query('getAdminBilling', {
     policy: { access: 'admin' },
     args: { entityId: v.optional(v.string()) },
-    returns: vBillingConsole,
+    returns: vAdminBilling,
     handler: (ctx, { entityId }) => lifecycle.consoleOf(ctx, entityId?.trim() ? entityId.trim().slice(0, 200) : undefined),
   })
 
@@ -552,7 +539,7 @@ export function createBillingFunctions(
   // over a window, for an administrator in person.
   const getAdminRevenue = fn.action('getAdminRevenue', {
     policy: { access: 'admin' },
-    returns: vRevenueReport,
+    returns: vAdminRevenue,
     args: {
       since: v.number(),
       until: v.optional(v.number()),

@@ -114,7 +114,7 @@ export interface WithdrawalPeriod {
  * Each names the billing entity: a workspace's id, or an account's with
  * `billTo: 'user'`.
  */
-export interface BillingConsole {
+export interface AdminBilling {
   /** The save offers the cancel flow made: for which reason, what, and whether it was taken. */
   saveOffers: Array<{
     id: string

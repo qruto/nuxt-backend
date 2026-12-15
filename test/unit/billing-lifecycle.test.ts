@@ -405,7 +405,8 @@ describe('the lifecycle\'s pipeline steps', () => {
   })
 
   /** Pro as the reads show it, eleven months and more after its purchase. */
-  const yearOld = { id: 'sub_1', status: 'active', productId: 'prod_pro', cancelAtPeriodEnd: false, amount: 2900, currency: 'usd', recurringInterval: 'month', createdAt: new Date(Date.now() - 340 * DAY).toISOString(), startedAt: new Date(Date.now() - 340 * DAY).toISOString(), currentPeriodEnd: new Date(periodEnd).toISOString() }
+  /** A subscription as the billing reads answer it: Pro by the month, bought 340 days ago. */
+  const yearOld = { id: 'sub_1', entityId: 'u1', status: 'active' as const, productId: 'prod_pro', product: { recurringInterval: 'month' } as never, cancelAtPeriodEnd: false, amount: 2900, currency: 'usd', createdAt: Date.now() - 340 * DAY, updatedAt: Date.now() - 340 * DAY, currentPeriodStart: periodEnd - 30 * DAY, currentPeriodEnd: periodEnd, trialEnd: null, endedAt: null, pendingChange: null, resumesAt: null }
 
   it('links the renewal reminder to the settings page where nuxt.config moved it', async () => {
     vi.stubEnv('SITE_URL', 'https://app.example.com')
@@ -422,11 +423,10 @@ describe('the lifecycle\'s pipeline steps', () => {
     expect(sent).toEqual([{ name: 'renewalReminder', data: { email: 'u1@example.com', plan: 'Pro', amount: 2900, currency: 'usd', interval: 'month', intervalCount: 1, renewsAt: periodEnd, manageUrl: 'https://app.example.com/settings' } }])
     sent.length = 0
     // Marked this year already, too young, bought a month ago on an older subscription, or a cycle the provider reminds about itself.
-    const young = new Date(Date.now() - 30 * DAY).toISOString()
     await remind(yearOld, { 'lifecycle.markOnce': false })
-    await remind({ ...yearOld, createdAt: young, startedAt: young }, { 'lifecycle.markOnce': true })
+    await remind({ ...yearOld, createdAt: Date.now() - 30 * DAY }, { 'lifecycle.markOnce': true })
     await remind(yearOld, { 'lifecycle.markOnce': true, 'lifecycle.purchasedAt': Date.now() - 30 * DAY })
-    await remind({ ...yearOld, recurringInterval: 'year' }, { 'lifecycle.markOnce': true })
+    await remind({ ...yearOld, product: { recurringInterval: 'year' } as never }, { 'lifecycle.markOnce': true })
     expect(sent).toEqual([])
   })
 })

@@ -4,7 +4,7 @@ import { componentsGeneric, defineSchema, makeFunctionReference, type FunctionRe
 import { convexTest, type TestConvex } from 'convex-test'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import type { RevenueReport } from '../../src/convex/billing/types/revenue'
+import type { AdminRevenue } from '../../src/convex/billing/types/revenue'
 import schema from '#hub/component-schema'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { seedOrder, seedRecordCustomer, seedSubscription } from '../helpers/billing-records'
@@ -36,7 +36,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
   '../fixtures/registration/backend/_generated/api.js': () => Promise.resolve({}),
 })
 
-const getRevenue = makeFunctionReference<'action'>('backend:getAdminRevenue') as FunctionReference<'action', 'public', { since: number, until?: number, interval?: 'day' | 'week' | 'month' }, RevenueReport>
+const getRevenue = makeFunctionReference<'action'>('backend:getAdminRevenue') as FunctionReference<'action', 'public', { since: number, until?: number, interval?: 'day' | 'week' | 'month' }, AdminRevenue>
 const components = componentsGeneric() as unknown as { backend: ComponentApi<'backend'> }
 
 beforeAll(() => {

@@ -431,12 +431,11 @@ export interface LifecycleUpdate {
  * the period's end (the stored row's, where the answer has none). The
  * provider's webhook brings the same into the records.
  */
-export async function applyAdapterUpdate(adapter: BillingAdapter, subscriptionId: string, update: LifecycleUpdate, operation: string, storedPeriodEnd?: unknown) {
+export async function applyAdapterUpdate(adapter: BillingAdapter, subscriptionId: string, update: LifecycleUpdate, operation: string, storedPeriodEnd: number | null = null) {
   const read = await adapterCall(operation, () => callLifecycle(adapter, subscriptionId, update, operation))
   const now = new Date()
   const periodEnd = read.currentPeriodEnd === null ? null : new Date(read.currentPeriodEnd)
-  const stored = typeof storedPeriodEnd === 'string' || storedPeriodEnd instanceof Date ? new Date(storedPeriodEnd) : null
-  const appliesAt = periodEnd ?? (stored && Number.isFinite(stored.getTime()) ? stored : null)
+  const appliesAt = periodEnd ?? (storedPeriodEnd === null ? null : new Date(storedPeriodEnd))
   return {
     id: read.id,
     productId: read.productId,

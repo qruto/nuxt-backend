@@ -2,7 +2,7 @@ import type { FunctionReference } from 'convex/server'
 import { computed, type ComputedRef, inject, ref, type Ref, watch } from 'vue'
 import { useAsyncState } from '@vueuse/core'
 import { ConvexAuthStateKey, useConvex } from 'nuxt-convex-module/client'
-import type { RevenueInterval, RevenueReport } from '../../../convex/billing/types/revenue'
+import type { RevenueInterval, AdminRevenue } from '../../../convex/billing/types/revenue'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -14,7 +14,7 @@ export type RevenueWindow = typeof REVENUE_WINDOWS[number]
 
 /** The function of `billing.api` the Revenue view reads. */
 export interface RevenueApiRefs {
-  getAdminRevenue?: FunctionReference<'action', 'public', { since: number, until?: number, interval?: RevenueInterval }, RevenueReport>
+  getAdminRevenue?: FunctionReference<'action', 'public', { since: number, until?: number, interval?: RevenueInterval }, AdminRevenue>
 }
 
 export interface UseRevenueOptions {
@@ -32,7 +32,7 @@ export interface UseRevenueReturn {
   /** How the periods are cut: set it to read again. */
   interval: Ref<RevenueInterval>
   /** The sums of billing's records over the window, as of the last read; `undefined` until one answered. */
-  report: ComputedRef<RevenueReport | undefined>
+  report: ComputedRef<AdminRevenue | undefined>
   /** `true` while a read is on its way. */
   isLoading: ComputedRef<boolean>
   /** `true` once the first read has landed without an error, telling "nothing yet" from "nothing". */
@@ -77,7 +77,7 @@ export function useRevenue(options: UseRevenueOptions = {}): UseRevenueReturn {
   const interval = ref<RevenueInterval>(options.interval ?? revenueInterval(days.value))
   // The last read's answer stays while the next one is on its way.
   const read = useAsyncState(
-    async (): Promise<RevenueReport | undefined> => (convex && api.getAdminRevenue && !signedOut.value ? await convex.action(api.getAdminRevenue, { since: revenueWindowStart(days.value), interval: interval.value }) : undefined),
+    async (): Promise<AdminRevenue | undefined> => (convex && api.getAdminRevenue && !signedOut.value ? await convex.action(api.getAdminRevenue, { since: revenueWindowStart(days.value), interval: interval.value }) : undefined),
     undefined,
     { immediate: false, resetOnExecute: false, onError: () => {} },
   )

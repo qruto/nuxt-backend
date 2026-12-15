@@ -5,6 +5,7 @@ import type { BillingContext } from './context.js'
 import type { BillingCustomers, Caller } from './customers.js'
 import type { RunQueryCtx, RunWriteCtx } from './types/base.js'
 import type { BillingEntity, EntityProfile } from './types/setup.js'
+import type { BillingSubscription } from './reads.js'
 
 // The free plan, the app's own: no subscription at the provider. Every
 // billing entity starts it when it is created, through the workpool so a
@@ -46,9 +47,6 @@ export type FreePlanStart = 'started' | 'subscribed' | 'gone' | 'not_billed' | '
 
 /** The kind of billing entity the auth layer made: one billing does not bill is no entity of it. */
 export type CreatedEntityKind = 'workspace' | 'user'
-
-/** A subscription row as the synced table keeps it. */
-interface SyncedSubscription { id: string, productId: string, status: string, endedAt?: string | null, cancelAtPeriodEnd?: boolean }
 
 /** One page of the auth adapter's `findMany`. */
 interface AdapterPage { page: Array<{ _id?: string, id?: string }>, isDone: boolean, continueCursor: string }
@@ -130,12 +128,12 @@ export function createFreePlan(
   }
 
   /** The entity's subscriptions it still holds, as the synced table lists them. */
-  const liveSubscriptions = async (ctx: RunQueryCtx, userId: string): Promise<SyncedSubscription[]> =>
-    (await reads.subscriptions(ctx, userId) as SyncedSubscription[])
+  const liveSubscriptions = async (ctx: RunQueryCtx, userId: string): Promise<BillingSubscription[]> =>
+    (await reads.subscriptions(ctx, userId))
       .filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status))
 
   /** The entity's live free subscription, if it is on one: what a checkout of a paid plan upgrades in place. */
-  const freeSubscriptionOf = async (ctx: RunQueryCtx, userId: string): Promise<SyncedSubscription | null> => {
+  const freeSubscriptionOf = async (ctx: RunQueryCtx, userId: string): Promise<BillingSubscription | null> => {
     for (const subscription of await liveSubscriptions(ctx, userId)) {
       if (await isFreeProduct(ctx, subscription.productId)) return subscription
     }

@@ -29,7 +29,7 @@ export function createLedgerEntitlements(context: BillingContext, adapter: Billi
    * the period's end writes the plan again.
    */
   const activeProducts = async (ctx: RunQueryCtx, userId: string): Promise<string[]> => {
-    const now = new Date().toISOString()
+    const now = Date.now()
     const live = (await reads.subscriptions(ctx, userId))
       .filter(subscription => subscription.endedAt == null && LIVE_STATUSES.has(subscription.status)
         && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now)

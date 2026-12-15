@@ -1,9 +1,9 @@
 import type { Infer } from 'convex/values'
 import { describe, expectTypeOf, test } from 'vitest'
-import type { BillingConsole, CancelFlowState } from '../../src/convex/billing/types/lifecycle'
+import type { AdminBilling, CancelFlowState } from '../../src/convex/billing/types/lifecycle'
 import type { Billing, BillingCapabilities, CreditBalance, OpenCheckout, PlanChange, PlanPass, Pricing, QuotaUsage, Subscription } from 'nuxt-backend/billing'
 import type { BillingOrder, RefundRecord, UsageEvent } from '../../src/convex/billing/types/options'
-import type { RevenueReport } from '../../src/convex/billing/types/revenue'
+import type { AdminRevenue } from '../../src/convex/billing/types/revenue'
 import type { ReferralCodeView, ReferralConsole, ReferralPreview, ReferralsView } from '../../src/convex/billing/referrals/index'
 import type * as validators from '../../src/convex/billing/validators'
 
@@ -28,8 +28,8 @@ describe('billing\'s return validators', () => {
   test('read what the pricing, the quotas and the console\'s types say', () => {
     expectTypeOf<Of<'vPricing'>>().toEqualTypeOf<Pricing>()
     expectTypeOf<Of<'vQuotaUsage'>>().toEqualTypeOf<QuotaUsage>()
-    expectTypeOf<Of<'vBillingConsole'>>().toEqualTypeOf<BillingConsole>()
-    expectTypeOf<Of<'vRevenueReport'>>().toEqualTypeOf<RevenueReport>()
+    expectTypeOf<Of<'vAdminBilling'>>().toEqualTypeOf<AdminBilling>()
+    expectTypeOf<Of<'vAdminRevenue'>>().toEqualTypeOf<AdminRevenue>()
     expectTypeOf<Of<'vRefundRecord'>>().toEqualTypeOf<RefundRecord>()
     expectTypeOf<Of<'vBillingOrder'>>().toEqualTypeOf<BillingOrder>()
     expectTypeOf<Of<'vUsageEvent'>>().toEqualTypeOf<UsageEvent>()

@@ -3,8 +3,8 @@ import type { CancellationReason, ClientProrationBehavior, UpdatedSubscription, 
 import type { CatalogInterval } from '../catalog.js'
 import type { BillingLaunch } from '../launch.js'
 import type { RecordBillingEvent } from '../activity.js'
-import type { CancelFlowState, CancelOutcome, BillingConsole, WithdrawalPeriod } from './lifecycle.js'
-import type { RevenueInterval, RevenueReport } from './revenue.js'
+import type { CancelFlowState, CancelOutcome, AdminBilling, WithdrawalPeriod } from './lifecycle.js'
+import type { RevenueInterval, AdminRevenue } from './revenue.js'
 import type {
   ApplyDiscountOptions,
   BillingDiscounts,
@@ -145,7 +145,7 @@ export interface BillingDomain {
      * entity's. For administrators in person, like `refundOrder`: anyone
      * else is refused.
      */
-    getAdminBilling: RegisteredQuery<'public', { entityId?: string }, Promise<BillingConsole>>
+    getAdminBilling: RegisteredQuery<'public', { entityId?: string }, Promise<AdminBilling>>
     /** Switch the caller's subscription to another plan of the catalog, by its key and interval. */
     changePlan: RegisteredAction<'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval, proration?: ClientProrationBehavior }, Promise<null>>
     /**
@@ -186,7 +186,7 @@ export interface BillingDomain {
      * hold (lifetime value, costs, margin) reads `null`, and cancellations
      * per reason read zero. Administrators in person only, the role read fresh.
      */
-    getAdminRevenue: RegisteredAction<'public', { since: number, until?: number, interval?: RevenueInterval }, Promise<RevenueReport>>
+    getAdminRevenue: RegisteredAction<'public', { since: number, until?: number, interval?: RevenueInterval }, Promise<AdminRevenue>>
   }
   /**
    * The guarded `/billing/events` endpoint `registerBackendRoutes` mounts:

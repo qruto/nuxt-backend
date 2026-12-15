@@ -6,7 +6,7 @@ import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { setupBilling } from 'nuxt-backend/billing'
 import type { BillingCatalogIds } from '#hub/billing-records'
-import type { RevenueReport } from '../../src/convex/billing/types/revenue'
+import type { AdminRevenue } from '../../src/convex/billing/types/revenue'
 import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { seedOrder } from '../helpers/billing-records'
@@ -48,7 +48,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 })
 
 type RevenueArgs = { since: number, until?: number, interval?: 'day' | 'week' | 'month' }
-const getRevenue = (module = 'billing') => makeFunctionReference<'action'>(`${module}:getAdminRevenue`) as FunctionReference<'action', 'public', RevenueArgs, RevenueReport>
+const getRevenue = (module = 'billing') => makeFunctionReference<'action'>(`${module}:getAdminRevenue`) as FunctionReference<'action', 'public', RevenueArgs, AdminRevenue>
 
 let t: TestConvex<ReturnType<typeof defineSchema>>
 
