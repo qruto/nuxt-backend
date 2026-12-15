@@ -11,7 +11,7 @@ import { grantsFeature } from '../../../convex/billing/catalog.js'
 import type { ConvexBetterAuthEvent } from 'nuxt-convex-module/better-auth/server'
 import type { AccessDeniedData, PageAccessRules } from './access-rules'
 import { accessDenial, accessDeniedError, type AccessSubject, hiddenPageError, isHidden } from './page-access'
-import { appRole } from './roles'
+import { appRole, isAdministratorSession } from './roles'
 import { shareablePath } from './session-end'
 
 // The page guard's work, loaded only once a navigation reaches a page with
@@ -99,9 +99,9 @@ export async function serverSubject(context: PageGuardContext, features: Feature
   const token = await auth.getToken()
   if (!token) return null
   const claims = tokenClaims(token)
-  const role = appRole(claims)
   return {
-    role,
+    role: appRole(claims),
+    administrator: isAdministratorSession(claims),
     banned: claims.banned === true,
     workspaceRole: async () => memberRole(await context.fetch(`${context.authRoute}/organization/get-active-member`).catch(() => null)),
     hasFeature: async feature => granted(await auth.fetchAuthQuery(features, {}).catch(() => null), feature),
@@ -125,7 +125,7 @@ async function clientSubject(nuxtApp: NuxtApp, features: FeaturesQuery): Promise
   const client = await loadAuthClient().catch(() => loadAuthClient())
   const scope = effectScope(true)
   const session = scope.run(() => client.useSession())!
-  let user: { role?: unknown, banned?: unknown } | undefined
+  let user: { role?: unknown, banned?: unknown, administrator?: unknown } | undefined
   try {
     await until(() => session.value.isPending).toBe(false)
     user = (session.value.data as { user?: typeof user } | null | undefined)?.user
@@ -134,9 +134,9 @@ async function clientSubject(nuxtApp: NuxtApp, features: FeaturesQuery): Promise
     scope.stop()
   }
   if (!user) return null
-  const role = appRole(user)
   return {
-    role,
+    role: appRole(user),
+    administrator: isAdministratorSession(user),
     banned: user.banned === true,
     workspaceRole: async () => {
       const answer = await client.organization.getActiveMember().catch(() => null)

@@ -12,7 +12,7 @@ skill's own `references/api.md` has the part it covers. The docs: https://nuxt-b
 
 | Composable | What it does |
 |---|---|
-| `useAuth()` | Who is signed in: the session, the app-wide role, whether an administrator is visiting, and signing out. |
+| `useAuth()` | Who is signed in: the session, the app-wide role, whether they are an administrator, whether an administrator is visiting, and signing out. |
 | `useConnectionState()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
 | `useBackendClient()` | The base module's, from `nuxt-convex-module/client`, under a neutral name. |
 | `useConnectionStatus()` | `<ConnectionStatus>` without its markup: the live connection's state for a person. |
@@ -155,7 +155,7 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<UploadField>` | A labelled file field that uploads through the upload URL `setupStorage` mints, then calls `claim`, where the deployment checks the file. |
 | `<NotificationInbox>` | What the app told a person, in the app: a button whose accessible name carries the unread count, and the list it opens on the browser's own popover, newest first. |
 | `<ContactForm>` | A contact form for visitors, and a feedback form for signed-in people: the same component. |
-| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it. |
+| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it, and the "Confirm it's you" dialog of a sensitive action once one needs it. |
 | `<AiLabel>` | The visible "AI-generated" label the EU AI Act (Art. 50) asks for, beside an image or a text a model made. |
 | `<LegalProcessors>` | The processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement. |
 | `<LegalStorage>` | Every cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission. |
@@ -170,7 +170,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 
 - Nitro auto-imports, in server code: `backendAuth`.
 - Route middleware:  sends a signed-out visitor to sign in.
-- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule.
+- The page guard (`backend-access`, global, so a page never names it in `middleware`): `definePageMeta({ auth: { admin, role, workspace, feature, hidden } })` opens a page only to a signed-in person who passes every rule given; a signed-out visitor goes to sign in, and a signed-in one who fails gets a 403 whose `error.data.reason` names the rule.
 
 ## Pages
 
@@ -178,7 +178,7 @@ The base module's, under neutral names: `<Authenticated>`, `<Unauthenticated>`, 
 |---|---|---|
 | `acceptInvitation` | `/accept-invitation` | Where an invited person accepts a workspace invitation (private). |
 | `accessibility` | `/legal/accessibility` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". |
-| `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone without the `admin` role). |
+| `admin` | `/admin` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). |
 | `gifts` | `/gifts` | The gifts a person sent and received, with resend, change, cancel and claim (private). |
 | `invite` | `/invite` | Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. |
 | `keepAccount` | `/account/keep` | Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). |

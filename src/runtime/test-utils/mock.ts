@@ -20,6 +20,8 @@ export interface BackendMockUser {
   image?: string | null
   /** The app-wide role (`'admin'`, or several comma-separated); `'user'` by default. */
   role: string
+  /** Whether the account is an administrator (`useAuth().isAdmin`, a page's `admin: true`). Default: whether `role` holds `'admin'`, as with the backend's default `adminRoles`. */
+  administrator?: boolean
   banned?: boolean
   /** How the account last signed in (`'passkey'`, `'email-otp'`); the built-in sign-in answers set it. */
   lastLoginMethod?: string | null

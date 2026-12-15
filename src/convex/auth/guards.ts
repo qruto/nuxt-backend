@@ -11,11 +11,13 @@ import { assertCodeBrowser, bindCodeToBrowser, clearCodeCookie, setUnboundCodeCo
 import { assertAgeBeforeCode } from './age-gate.js'
 import { assertTicketBeforeCode, codeRequestBudget } from './launch-gate.js'
 import { assertKeepsAPasskey, assertRecoveryScope, assertSandboxAdminPasskeyOnly, passkeyOnlyAccount, releaseRecoverySession, sendPasskeyOnlyNotice, stableUserHandle } from './passkey-only.js'
+import { markAdministrator } from './administrator.js'
 import { type AuthHookCtx, requestSession, type RequestSession } from './request-session.js'
 import { authRefusal } from './refusals.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter } from './runtime.js'
 import { logsOtp, UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, refusalResponse } from '../core/errors.js'
+import type { Administrators } from '../core/policy.js'
 import { logBackend } from '../core/log.js'
 import { pausedData } from '../flags/pauses.js'
 import { deploymentAudience, PROOF_HEADER, PROTECTED_AUTH_ROUTES, requestSubject, verifyProof } from '../core/proof.js'
@@ -137,6 +139,8 @@ export interface RequestPolicy {
   passwords: boolean
   /** The routes {@link disabledRoutes} turns off. */
   disabled: readonly string[]
+  /** The app's administrators: `/get-session` says whether the session is one's own. */
+  administrators: Administrators
   /**
    * The secret the bot check's proofs are signed with, when no package
    * challenge checks the protected routes (`PROTECTION_PROOF_SECRET`, and
@@ -146,7 +150,7 @@ export interface RequestPolicy {
   proof?: string
 }
 
-const DEFAULT_POLICY: RequestPolicy = { codes: true, invitations: true, passwords: false, disabled: [] }
+const DEFAULT_POLICY: RequestPolicy = { codes: true, invitations: true, passwords: false, disabled: [], administrators: { roles: [], userIds: [] } }
 
 /** A request the guards look at: the hook's context, and the function ctx they spend limits with. */
 interface Guarded<DM extends GenericDataModel> {
@@ -902,6 +906,7 @@ export function makeRequestHooks<DM extends GenericDataModel>(
         await bindCodeToBrowser(ctx)
         clearCodeCookie(ctx)
         stableUserHandle(ctx as never)
+        markAdministrator(ctx as never, policy.administrators)
         await releaseRecoverySession(ctx as never)
         await revokeSuperseded(ctx as never)
         await recordRouteEvent(runtime, ctx)

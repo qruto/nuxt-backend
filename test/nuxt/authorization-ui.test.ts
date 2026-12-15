@@ -230,12 +230,24 @@ describe('extended useAuth', () => {
   it('hands an app only the session, the role, the visit and signing out', () => {
     user.value = { id: 'u1', role: 'support,admin', banned: false }
     const auth = inSetup(() => usePublicAuth())
-    expect(Object.keys(auth).sort()).toEqual(['hasRole', 'impersonating', 'isAuthenticated', 'isLoading', 'isSignedIn', 'role', 'session', 'signOut', 'user'])
+    expect(Object.keys(auth).sort()).toEqual(['hasRole', 'impersonating', 'isAdmin', 'isAuthenticated', 'isLoading', 'isSignedIn', 'role', 'session', 'signOut', 'user'])
     expect(auth.hasRole('admin')).toBe(true)
     expect(auth.isSignedIn.value).toBe(true)
     expect(auth.isAuthenticated.value).toBe(true)
     expect(auth.impersonating.value).toBe(false)
     expect(auth.user.value).toMatchObject({ id: 'u1', banned: false })
+  })
+
+  it('takes the server\'s word on who is an administrator, never the role\'s name', () => {
+    const auth = inSetup(() => usePublicAuth())
+    user.value = { id: 'u1', role: 'support', administrator: true }
+    expect(auth.isAdmin.value).toBe(true)
+    // An app whose `adminRoles` leave `admin` out.
+    user.value = { id: 'u1', role: 'admin', administrator: false }
+    expect(auth.isAdmin.value).toBe(false)
+    expect(auth.hasRole('admin')).toBe(true)
+    user.value = null
+    expect(auth.isAdmin.value).toBe(false)
   })
 })
 

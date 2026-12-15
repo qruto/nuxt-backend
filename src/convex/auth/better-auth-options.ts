@@ -4,8 +4,9 @@ import type { BetterAuthOptions } from 'better-auth/minimal'
 import { emailOTP, organization } from 'better-auth/plugins'
 import type { GenericDataModel } from 'convex/server'
 import authConfig from '../auth.config.js'
-import { AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, OTP_EXPIRES_IN_SECONDS, RECENT_SIGN_IN_TTL, RESERVED_CLAIMS, SIGN_IN_METHOD_CLAIM, SIGN_IN_METHODS } from '../core/constants.js'
+import { ADMINISTRATOR_CLAIM, AUTH_TIME_CLAIM, IMPERSONATED_BY_CLAIM, OTP_EXPIRES_IN_SECONDS, RECENT_SIGN_IN_TTL, RESERVED_CLAIMS, SIGN_IN_METHOD_CLAIM, SIGN_IN_METHODS } from '../core/constants.js'
 import type { AdminPluginOptions, AuthBuildOptions, AuthEmail, CanSignInInput } from './types.js'
+import { isAdministratorSession } from './administrator.js'
 import { keyedCodeHash, replaceEarlierCodes } from './codes.js'
 import { announceEntity } from './entities.js'
 import { makeSendVerificationOTP } from './email.js'
@@ -22,7 +23,7 @@ import { pausedData } from '../flags/pauses.js'
 import { type DatabaseHooks, mergeDatabaseHooks } from './hooks.js'
 import { ACCOUNT_FIELDS, administratorsOf, defaultAdmin, type DefaultAuthPlugin, defaultLastLoginMethod, defaultPasskey, SESSION_FIELDS, sessionSignInMethod } from './plugins.js'
 import { defaultTwoFactor, twoFactorAfterCode } from './two-factor.js'
-import { isAdministrator } from '../core/policy.js'
+import { type Administrators, isAdministrator } from '../core/policy.js'
 import { CLIENT_IP_HEADER, protectionEnv } from '../core/proof.js'
 import { resolveBackendPaths } from '../core/paths.js'
 import { type AuthRuntime, asMutationCtx, hookAdapter, readEnv } from './runtime.js'
@@ -52,14 +53,16 @@ const CODE_SESSION_PATHS = new Set(['/sign-in/email-otp', '/email-otp/verify-ema
  * `locale` claim (`identity.language` in a Convex function), the active
  * workspace, when the person signed in to the
  * session (`authTime`, epoch milliseconds), how they signed in to it
- * (`signInMethod`, the session's own) and, while an admin impersonates
+ * (`signInMethod`, the session's own), whether it is one of
+ * `administrators`' own sessions (`administrator`, for what the app shows
+ * and never for what a function allows) and, while an admin impersonates
  * the user, that admin — Convex functions read them straight from identity
  * claims. A user field never writes a claim only the package writes
  * (`RESERVED_CLAIMS`): an app's own field named `impersonatedBy`,
  * `authTime` must not make a session read as an impersonation or a
  * recent sign-in.
  */
-export function sessionClaims({ user, session }: { user: Record<string, unknown> & { id: string }, session: Record<string, unknown> }): Record<string, unknown> {
+export function sessionClaims({ user, session }: { user: Record<string, unknown> & { id: string }, session: Record<string, unknown> }, administrators: Administrators = { roles: [], userIds: [] }): Record<string, unknown> {
   // A recovery session gets no token: no function runs as the account until
   // it saves a passkey. The Convex plugin mints one after every sign-in and
   // session read, past the request guard, so the refusal lives here; the
@@ -80,6 +83,7 @@ export function sessionClaims({ user, session }: { user: Record<string, unknown>
     ...(locale ? { locale } : {}),
     ...(activeOrganizationId ? { activeOrganizationId } : {}),
     ...(impersonatedBy ? { [IMPERSONATED_BY_CLAIM]: impersonatedBy } : {}),
+    ...(isAdministratorSession(user, session, administrators) ? { [ADMINISTRATOR_CLAIM]: true } : {}),
     ...(Number.isFinite(authTime) ? { [AUTH_TIME_CLAIM]: authTime } : {}),
     // How this session was signed in to, never the account's last sign-in: a visit has none.
     ...(!impersonatedBy && (SIGN_IN_METHODS as readonly unknown[]).includes(signInMethod) ? { [SIGN_IN_METHOD_CLAIM]: signInMethod } : {}),
@@ -181,8 +185,8 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
 
   const userPlugins = resolvedAuthOptions.plugins ?? []
   const userPluginIds = new Set(userPlugins.map(p => p.id))
-  // Whose accounts are never impersonated, and who may turn an account's
-  // passkey-only off: the administrators the admin plugin in use names, an
+  // Whose accounts are never impersonated, whose sessions say so, and who
+  // may turn an account's passkey-only off: the administrators the admin plugin in use names, an
   // app's own `admin(...)` included.
   const adminPlugin = userPlugins.find(plugin => plugin.id === 'admin') as { options?: AdminPluginOptions } | undefined
   const administrators = administratorsOf(adminPlugin ? adminPlugin.options : options.admin)
@@ -421,6 +425,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
     invitations: Boolean(sendInvitationEmail) && !userPluginIds.has('organization'),
     passwords: resolvedAuthOptions.emailAndPassword?.enabled === true,
     disabled,
+    administrators,
     ...(protection.proofSecret && !challenge ? { proof: protection.proofSecret } : {}),
   })
 
@@ -486,7 +491,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
           basePath: resolvedBasePath,
         },
         jwt: {
-          definePayload: sessionClaims,
+          definePayload: claimed => sessionClaims(claimed, administrators),
         },
       }),
       ...defaultPlugins,

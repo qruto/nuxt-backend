@@ -170,7 +170,7 @@ const DEFAULT_PAGES = [
   { name: 'backend-accept-invitation', path: '/accept-invitation', file: 'pages/accept-invitation', meta: { auth: true } },
   { name: 'backend-accessibility', path: '/legal/accessibility', file: 'pages/accessibility', meta: undefined },
   // The admin console asks the page guard for the admin role, and is hidden: anyone else gets a 404. A sign-in comes with any rule.
-  { name: 'backend-admin', path: '/admin', file: 'pages/admin', meta: { auth: { role: 'admin', hidden: true } } },
+  { name: 'backend-admin', path: '/admin', file: 'pages/admin', meta: { auth: { admin: true, hidden: true } } },
   { name: 'backend-gifts', path: '/gifts', file: 'pages/gifts', meta: { auth: true } },
   { name: 'backend-invite', path: '/invite', file: 'pages/invite', meta: undefined },
   { name: 'backend-keep-account', path: '/account/keep', file: 'pages/keep-account', meta: undefined },
@@ -804,7 +804,7 @@ describe('the admin console and the app\'s own tabs', () => {
     const admin = pages.find(page => page.name === 'backend-admin')!
     expect(pages.filter(page => page.path.startsWith('/admin')).map(page => page.path)).toEqual(['/administrators', '/admin'])
     expect(pages.map(page => page.name)).toContain('about')
-    expect(admin.meta).toEqual({ auth: { role: 'admin', hidden: true } })
+    expect(admin.meta).toEqual({ auth: { admin: true, hidden: true } })
     expect(admin.children?.map(({ name, path }) => ({ name, path }))).toEqual([
       { name: 'admin-featured', path: 'featured' },
       { name: 'admin-reports', path: 'reports' },

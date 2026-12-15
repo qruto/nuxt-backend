@@ -1,5 +1,6 @@
 import type { Passkey } from '../auth/utils/auth-session.js'
 import type { WorkspaceMember } from '../auth/composables/use-workspace.js'
+import { hasAnyRole } from '../auth/utils/roles.js'
 import { freshId, type BackendMock, type BackendMockInvitation, type BackendMockWorkspace } from './mock.js'
 
 // What each auth client method answers when no test stubbed it: the answer
@@ -31,6 +32,11 @@ export function sessionOf(mock: BackendMock) {
   const { state } = mock
   if (!state.user) return null
   return { ...state.session, id: state.session.id ?? `session-${state.user.id}`, userId: state.user.id, activeOrganizationId: state.activeWorkspace }
+}
+
+/** Whether `/get-session` calls the session an administrator's own: as the test set it, else by the default `admin` role, and never during a visit. */
+export function isAdministratorOf({ state }: BackendMock): boolean {
+  return !state.session.impersonatedBy && (state.user?.administrator ?? hasAnyRole(state.user?.role, 'admin'))
 }
 
 const workspaceById = (mock: BackendMock, id: unknown) => mock.state.workspaces.find(workspace => workspace.id === id)

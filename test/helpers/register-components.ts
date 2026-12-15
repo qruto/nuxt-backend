@@ -1,5 +1,5 @@
 import { config } from '@vue/test-utils'
-import type { Component } from 'vue'
+import { type Component, defineAsyncComponent } from 'vue'
 import { REGISTERED_UI, UI_ENTRIES, UI_INTERNALS, uiPath } from '../../src/ui/registry'
 
 // The package's components and parts, registered by name for the mounts of
@@ -36,7 +36,8 @@ function rendered(names: readonly string[]): Set<string> {
     const file = queue.shift()!
     if (seen.has(file)) continue
     seen.add(file)
-    const source = sources[file]
+    // Without its comments: a doc that names `<AppShell>` renders none.
+    const source = sources[file]?.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, '')
     if (source === undefined) throw new Error(`register-components: no source at ${file}`)
     for (const [, imported] of source.matchAll(/from '(\.{1,2}\/[^']+\.vue)'/g)) {
       const parts = file.split('/').slice(0, -1)
@@ -47,7 +48,7 @@ function rendered(names: readonly string[]): Set<string> {
       queue.push(parts.join('/'))
     }
     for (const entry of REGISTERED_UI) {
-      if (found.has(entry.name) || !new RegExp(`<${entry.name}[\\s/>]|resolveComponent\\('${entry.name}'\\)`).test(source)) continue
+      if (found.has(entry.name) || !new RegExp(`<(?:Lazy)?${entry.name}[\\s/>]|resolveComponent\\('${entry.name}'\\)`).test(source)) continue
       found.add(entry.name)
       queue.push(fileOf(entry.name))
     }
@@ -65,6 +66,8 @@ export async function registerComponents(...names: string[]): Promise<Record<str
   const registered = new Set(REGISTERED_UI.map(entry => entry.name))
   const wanted = new Set([...names.filter(name => registered.has(name)), ...rendered(names)])
   const loaded = Object.fromEntries(await Promise.all([...wanted].map(async name => [name, (await loaders[fileOf(name)]!()).default] as const)))
-  config.global.components = { ...config.global.components, ...loaded }
+  // `<LazyX>`: the same component, its code loaded once it renders.
+  const lazy = Object.fromEntries([...wanted].map(name => [`Lazy${name}`, defineAsyncComponent(loaders[fileOf(name)] as () => Promise<{ default: Component }>)]))
+  config.global.components = { ...config.global.components, ...loaded, ...lazy }
   return loaded
 }

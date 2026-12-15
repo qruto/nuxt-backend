@@ -104,7 +104,7 @@ describe('pageRouteRules', () => {
   })
 
   it('hides the admin console: a refused person gets the 404 of a page that does not exist', () => {
-    expect(BACKEND_PAGE_DEFS.find(def => def.key === 'admin')!.access).toEqual({ role: 'admin', hidden: true })
+    expect(BACKEND_PAGE_DEFS.find(def => def.key === 'admin')!.access).toEqual({ admin: true, hidden: true })
   })
 })
 

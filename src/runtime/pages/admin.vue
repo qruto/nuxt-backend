@@ -8,9 +8,10 @@ import { useLabels } from '../core/composables/use-labels'
 
 /**
  * The ready-made admin console, registered by the module at `/admin`
- * (module option `pages.admin`) for the app-wide `admin` role: it is a hidden
- * page, so the page guard answers a signed-out visitor and anyone without the
- * role with the 404 of a page that does not exist. Its built-in tabs are
+ * (module option `pages.admin`) for the app's administrators (the backend's
+ * `adminRoles` and `adminUserIds`): it is a hidden page, so the page guard
+ * answers a signed-out visitor and anyone else with the 404 of a page that
+ * does not exist. Its built-in tabs are
  * accounts, workspaces (read-only), the whole activity trail and the app's
  * health; the open one is the address's `?tab=`. The app's own tabs are its
  * pages below the console's path with `adminTab` in their page meta (the

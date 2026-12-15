@@ -75,6 +75,18 @@ describe('<AppShell> for a signed-in person', () => {
     await flushPromises()
     expect(admin.findAll('[data-shell="account-links"] a').map(link => link.attributes('href'))).toEqual(['/profile', '/security', '/settings', '/admin'])
     admin.unmount()
+
+    // An administrator the app names by a role of its own, or by id: the server says so, not the role's name.
+    const linked = async (user: Parameters<BackendMock['signIn']>[0]) => {
+      backend.signIn(user)
+      const mounted = await mountSuspended(AppShell, { slots: { brand } })
+      await flushPromises()
+      const found = mounted.findAll('[data-shell="account-links"] a').some(link => link.attributes('href') === '/admin')
+      mounted.unmount()
+      return found
+    }
+    expect(await linked({ role: 'support', administrator: true })).toBe(true)
+    expect(await linked({ role: 'admin', administrator: false })).toBe(false)
   })
 
   it('names the account by its address when it has no name yet, and draws an initial for a missing picture', async () => {

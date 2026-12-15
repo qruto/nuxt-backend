@@ -14,7 +14,15 @@
  * with their `roles` and `feature`.
  */
 export interface PageAccessRules {
-  /** An app-wide role, or several: any one passes (`useAuth().hasRole`). */
+  /**
+   * The app's administrators alone, by the server's own rule: the backend's
+   * `adminRoles` and `adminUserIds` (`useAuth().isAdmin`). For everything
+   * an administrator opens, your tabs of the admin console included: a
+   * `role: 'admin'` there leaves out the administrators the app names by
+   * another role or by id. An administrator visiting an account is not one.
+   */
+  admin?: true
+  /** An app-wide role of your own, or several: any one passes (`useAuth().hasRole`). For administrators, use `admin: true`. */
   role?: string | readonly string[]
   /**
    * The active workspace: `true` lets in any member, a built-in role or a
@@ -37,9 +45,9 @@ export interface PageAccessRules {
 export type PageAuth = true | PageAccessRules
 
 /** The rules a page can name: any other key refuses the page (a misspelled `roles` must not open it). */
-export const PAGE_ACCESS_RULE_KEYS = ['role', 'workspace', 'feature', 'hidden'] as const satisfies ReadonlyArray<keyof PageAccessRules>
+export const PAGE_ACCESS_RULE_KEYS = ['admin', 'role', 'workspace', 'feature', 'hidden'] as const satisfies ReadonlyArray<keyof PageAccessRules>
 
-/** Why the page guard refused a signed-in person: the rule they failed. */
+/** Why the page guard refused a signed-in person: the rule they failed (`role` for `admin` too). */
 export type AccessDeniedReason = 'role' | 'workspace' | 'feature' | 'banned'
 
 /** Every reason the page guard gives, in the order it checks them. */

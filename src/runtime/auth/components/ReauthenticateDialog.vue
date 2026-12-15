@@ -19,16 +19,18 @@ import type { BackendError } from '../../core/utils/backend-error'
  *
  * A native modal `<dialog>`: it takes focus on its first control, keeps it
  * inside, closes on Escape or "Cancel" (what waits then rejects with the
- * refusal), and gives focus back to the control that had it. Mount it once
- * in your layout; the packaged pages and settings components carry their
- * own, and of every one on the page only the oldest opens.
+ * refusal), and gives focus back to the control that had it. `<AppShell>`
+ * brings it when an action first needs it, and the packaged settings
+ * components and the admin console carry their own: mount one yourself only
+ * in a layout without `<AppShell>`, or to give it slots or labels of your
+ * own. Of every one on the page only one opens, yours before the shell's.
  * The logic is `useReauthenticateDialog`, so markup of your own can do the same.
  *
  * @example
  * ```vue
- * <!-- app.vue -->
+ * <!-- A layout without <AppShell>. -->
  * <template>
- *   <NuxtPage />
+ *   <slot />
  *   <ReauthenticateDialog />
  * </template>
  * ```

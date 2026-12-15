@@ -56,7 +56,7 @@ export interface ModulePagesOptions {
   acceptInvitation?: string | false
   /** The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". Default `/legal/accessibility`. */
   accessibility?: string | false
-  /** The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone without the `admin` role). Default `/admin`. */
+  /** The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). Default `/admin`. */
   admin?: string | false
   /** The gifts a person sent and received, with resend, change, cancel and claim (private). Default `/gifts`. */
   gifts?: string | false

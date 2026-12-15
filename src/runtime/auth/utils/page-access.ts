@@ -29,6 +29,8 @@ declare module '#app' {
 export interface AccessSubject {
   /** The app-wide role field (several comma-separated); `'user'` when unset. */
   role: string
+  /** Whether the server calls this session an administrator's own: what the `admin` rule asks. */
+  administrator: boolean
   banned: boolean
   /** The role in the active workspace, or `null` without one. Called only when a rule needs it. */
   workspaceRole: () => Promise<string | null>
@@ -37,7 +39,7 @@ export interface AccessSubject {
 }
 
 /**
- * Whether one record's rules pass on the app-wide role. A key that names no
+ * Whether one record's rules pass on the app-wide role and the server's administrator rule. A key that names no
  * rule (`roles`, `workspace_role`) fails: a typo closes the page rather
  * than open it to everyone signed in, and development names it.
  */
@@ -47,6 +49,8 @@ function passesAppRules(rule: PageAccessRules, subject: AccessSubject): boolean 
     if (import.meta.dev) console.warn(`[nuxt-backend] definePageMeta({ auth }) names no rule ${unknown.map(key => `\`${key}\``).join(', ')}, so the page is refused. The rules are ${PAGE_ACCESS_RULE_KEYS.join(', ')}.`)
     return false
   }
+  // Anything but `true` closes the page: a JavaScript app may write what the type refuses.
+  if (rule.admin !== undefined && !(rule.admin === true && subject.administrator)) return false
   return rule.role === undefined || hasAnyRole(subject.role, rule.role)
 }
 

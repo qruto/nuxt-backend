@@ -259,7 +259,7 @@ export interface UseAppShellReturn {
     image: ComputedRef<string | null>
     /** One or two capitals of the name, for an avatar without a picture. */
     initials: ComputedRef<string>
-    /** The account holds the app-wide `admin` role. */
+    /** The account is an administrator of the app, as `useAuth().isAdmin` says. */
     isAdmin: ComputedRef<boolean>
     /** An administrator is visiting the account. */
     impersonating: ComputedRef<boolean>
@@ -331,7 +331,6 @@ export function useAppShell(options: UseAppShellOptions = {}): UseAppShellReturn
   const user = computed(() => auth.user.value as { name?: string | null, email?: string | null, image?: string | null } | null)
   const email = computed(() => user.value?.email ?? null)
   const name = computed(() => user.value?.name?.trim() || email.value?.split('@')[0] || t('account.unnamed'))
-  const isAdmin = computed(() => auth.hasRole(['admin']))
 
   const links = computed<AccountLink[]>(() => {
     const out: AccountLink[] = []
@@ -339,7 +338,7 @@ export function useAppShell(options: UseAppShellOptions = {}): UseAppShellReturn
       const to = pages[key].value
       if (to) out.push({ key, label: t(`account.${key}`), to })
     }
-    if (isAdmin.value && pages.admin.value) out.push({ key: 'admin', label: t('account.admin'), to: pages.admin.value })
+    if (auth.isAdmin.value && pages.admin.value) out.push({ key: 'admin', label: t('account.admin'), to: pages.admin.value })
     return out
   })
 
@@ -380,7 +379,7 @@ export function useAppShell(options: UseAppShellOptions = {}): UseAppShellReturn
       email,
       image: computed(() => user.value?.image ?? null),
       initials: computed(() => initialsOf(name.value)),
-      isAdmin,
+      isAdmin: auth.isAdmin,
       impersonating: auth.isImpersonating,
       links,
       isSigningOut,

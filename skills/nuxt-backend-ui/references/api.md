@@ -24,7 +24,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 |---|---|
 | `<Gate>` | Renders its content only for the people every check it names admits: signed in (`signed-in`), an app-wide role (`role`), the active workspace or a role in it (`workspace`), a feature of the plan (`feature`), or room left on a quota (`quota`, `amount`). |
 | `<BackendNotices>` | One region for every notice that holds for the whole session, on every page: an administrator acting as the account, maintenance, a failed payment, a scheduled deletion, low credits, a gift to claim and announcements. |
-| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it. |
+| `<AppShell>` | The frame of a signed-in app, for your layout: a header with your brand and links, the workspace switcher, the notification bell and the account menu, then the app-wide notices, then your page in the `<main>` landmark, with the consent dialog and the connection status closing it, and the "Confirm it's you" dialog of a sensitive action once one needs it. |
 
 ## CLI
 

@@ -280,6 +280,7 @@ const auth = {
   role: computed(() => world.role.value),
   banned: computed(() => false),
   hasRole: (role: string | string[]) => [role].flat().includes(world.role.value),
+  isAdmin: computed(() => world.role.value === 'admin'),
   can: () => world.role.value === 'admin',
   session: ref({ data: null, isPending: false, refetch: vi.fn() }),
   updateUser: vi.fn(never),

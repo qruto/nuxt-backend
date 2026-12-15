@@ -67,18 +67,21 @@ const stub = await startConvexStub({
 
 // The page guard: a page the starter does not ship, mounted behind one rule
 // of each kind: /members-only (`role: 'admin'`), /subscribers-only
-// (`feature: 'priority-support'`, which the admin's plan includes) and
-// /owners-only (`workspace: 'owner'`). The starter has no error.vue, so
+// (`feature: 'priority-support'`, which the admin's plan includes),
+// /owners-only (`workspace: 'owner'`) and /console (`admin: true`, hidden),
+// which the support account passes: an administrator by the auth server's
+// word, as with `adminRoles: ['support']`. The starter has no error.vue, so
 // the module's own error page renders the 403 with <AccessDenied>. A session
 // cookie names who is signed in, and the stub answers the token, the
 // session, the active workspace's member and the plan's features for it;
 // every other request stays signed out, as the rest of this file expects.
 const GUARDED_PAGE = fileURLToPath(new URL('../fixtures/access/members-only.vue', import.meta.url))
-const SIGNED_IN = { member: 'user', admin: 'admin' } as const
+const SENSITIVE_PAGE = fileURLToPath(new URL('../fixtures/access/sensitive-page.vue', import.meta.url))
+const SIGNED_IN = { member: 'user', admin: 'admin', support: 'support' } as const
 /** Who a request's session cookie signs in, if anyone. */
 const whoIs = (cookie: string | string[] | undefined): keyof typeof SIGNED_IN | undefined =>
-  String(cookie ?? '').match(/better-auth\.session_token=(member|admin)\b/)?.[1] as keyof typeof SIGNED_IN | undefined
-const accountOf = (who: keyof typeof SIGNED_IN) => ({ id: `user_${who}`, name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: true, image: null, role: SIGNED_IN[who], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' })
+  String(cookie ?? '').match(/better-auth\.session_token=(member|admin|support)\b/)?.[1] as keyof typeof SIGNED_IN | undefined
+const accountOf = (who: keyof typeof SIGNED_IN) => ({ id: `user_${who}`, name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: true, image: null, role: SIGNED_IN[who], administrator: who !== 'member', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' })
 /** An unsigned JWT with the claims the auth server puts on a session's token. */
 function sessionToken(who: keyof typeof SIGNED_IN): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
@@ -157,6 +160,8 @@ await setup({
           { name: 'members-only', path: '/members-only', file: GUARDED_PAGE, meta: { auth: { role: 'admin' } } },
           { name: 'subscribers-only', path: '/subscribers-only', file: GUARDED_PAGE, meta: { auth: { feature: 'priority-support' } } },
           { name: 'owners-only', path: '/owners-only', file: GUARDED_PAGE, meta: { auth: { workspace: 'owner' } } },
+          { name: 'console', path: '/console', file: GUARDED_PAGE, meta: { auth: { admin: true, hidden: true } } },
+          { name: 'sensitive', path: '/sensitive', file: SENSITIVE_PAGE, meta: { auth: true } },
         )
       },
     },
@@ -300,6 +305,19 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     const opened = await fetch(page, { headers: { cookie: 'better-auth.session_token=admin' } })
     expect(opened.status).toBe(200)
     expect(await opened.text()).toContain('data-members-only')
+  })
+
+  it('opens a hidden page for administrators to each one the server names, and is a missing page to anyone else', async () => {
+    const opened = await fetch('/console', { headers: { cookie: 'better-auth.session_token=support' } })
+    expect(opened.status).toBe(200)
+    expect(await opened.text()).toContain('data-members-only')
+    for (const cookie of ['better-auth.session_token=member', '']) {
+      const refused = await fetch('/console', { headers: { cookie, accept: 'text/html' }, redirect: 'manual' })
+      expect(refused.status, cookie || 'signed out').toBe(404)
+      const html = await refused.text()
+      expect(html).not.toContain('data-members-only')
+      expect(html).not.toContain('data-access=')
+    }
   })
 
   it('sends a signed-out visitor from a page with rules to sign in, with the way back', async () => {
@@ -490,6 +508,28 @@ describe('the page guard in a browser', { timeout: 90_000 }, () => {
     expect(await page.$('[data-members-only]')).toBeNull()
     // A hydration mismatch names its node in a warning (`debug.hydration` above).
     expect(errors, `browser log: ${JSON.stringify(frames.filter(line => !line.startsWith('→') && !line.startsWith('←')), null, 1)}`).toEqual([])
+    await page.close()
+  })
+})
+
+describe('a sensitive action in a browser', { timeout: 90_000 }, () => {
+  it('asks in the dialog <AppShell> brings, loaded when the action needs it', async () => {
+    const page = await createPage()
+    const { errors } = collectBrowserErrors(page)
+    await signInAs(page, 'member')
+    await page.goto(url('/sensitive'), { waitUntil: 'hydration' })
+    await page.waitForLoadState('networkidle')
+    const loaded: string[] = []
+    page.on('request', request => loaded.push(new URL(request.url()).pathname))
+    expect(await page.locator('dialog[data-reauthenticate="dialog"]').count()).toBe(0)
+    await page.click('[data-sensitive]')
+    await page.waitForSelector('dialog[data-reauthenticate="dialog"][open]', { timeout: 15_000 })
+    expect(await page.locator('dialog[data-reauthenticate="dialog"]').count()).toBe(1)
+    expect(loaded.some(path => path.startsWith('/_nuxt/')), 'its code came with the first click').toBe(true)
+    await page.click('[data-reauthenticate="cancel"]')
+    await page.waitForSelector('dialog[data-reauthenticate="dialog"]', { state: 'detached' })
+    expect(await page.evaluate(() => document.activeElement?.hasAttribute('data-sensitive'))).toBe(true)
+    expect(errors).toEqual([])
     await page.close()
   })
 })

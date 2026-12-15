@@ -18,7 +18,7 @@ navigation:
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="prompt"></a> `prompt?` | `boolean` | This component asks the person itself, with markup of its own over `isRequired`, `step` and the step actions. While it is mounted, `reauthenticate()` waits for it, and a `<ReauthenticateDialog>` mounted after it stays closed. With no prompt on the page, neither one of these nor a `<ReauthenticateDialog>`, nobody can confirm: what asks is refused at once, as it came, and a development build warns. |
+| <a id="prompt"></a> `prompt?` | `boolean` | This component asks the person itself, with markup of its own over `isRequired`, `step` and the step actions. While it is mounted, `reauthenticate()` waits for it, and a `<ReauthenticateDialog>` mounted after it stays closed, as does the one `<AppShell>` brings. With no prompt on the page, nobody can confirm: what asks is refused at once, with an error that says what to add. |
 
 ***
 
@@ -41,7 +41,7 @@ navigation:
 | <a id="back"></a> `back` | () => `void` | Back to `choose`, the code cleared; a step on its way is dropped. |
 | <a id="clearerror"></a> `clearError` | () => `void` | Forget the last failure, where a form clears it as the person types. |
 | <a id="cancel"></a> `cancel` | () => `void` | Stop waiting: what waits rejects with the `reauthentication_required` refusal, and the session stays as it was. |
-| <a id="reauthenticate"></a> `reauthenticate` | () => `Promise`\<`void`\> | Ask the person to sign in again now. Resolves once they did, with a fresh session and the token that names it; rejects with the `reauthentication_required` refusal when they cancel, and at once when no prompt is mounted to ask them (`<ReauthenticateDialog>`, or a component of your own with `prompt: true`). One request at a time: a second call waits on the same sign-in. |
+| <a id="reauthenticate"></a> `reauthenticate` | () => `Promise`\<`void`\> | Ask the person to sign in again now. Resolves once they did, with a fresh session and the token that names it; rejects with the `reauthentication_required` refusal when they cancel, and at once when nothing on the page can ask them (`<AppShell>`, a `<ReauthenticateDialog>`, or a component of your own with `prompt: true`). One request at a time: a second call waits on the same sign-in. |
 | <a id="withreauthentication"></a> `withReauthentication` | \<`T`\>(`action`) => `Promise`\<`T`\> | Run `action`. When the server refuses it as `reauthentication_required` (a sensitive action, and a sign-in older than it takes), ask the person to sign in again, then run it once more and settle with that. A cancelled sign-in rejects with the first refusal; any other failure rejects as it came. |
 
 ## Type Aliases
@@ -66,9 +66,10 @@ Asking the person to confirm it is them before a sensitive action: the
 client half of `requireRecentSignIn` and of the routes that take a recent
 sign-in. A sensitive action refused as `reauthentication_required` goes
 through `withReauthentication`, which opens `<ReauthenticateDialog>`
-(mounted by the packaged pages and settings components, or once by your
-layout), waits for the person to sign in again — passkey first, or a
-code to the account's own address — and runs the action once more.
+(`<AppShell>` brings it, and the packaged settings components carry their
+own; in a layout without either, mount one yourself), waits for the
+person to sign in again — passkey first, or a code to the account's own
+address — and runs the action once more.
 
 Signing in again opens a new session for the same account: the server
 refuses another account's passkey (`forbidden`, reason `other_account`),
@@ -80,9 +81,9 @@ carries the old one, the action is tried again a moment later, a few times.
 The state is the app's: every call reads the same `isRequired`, `step`
 and `error`, so one dialog serves every action, and a component that
 builds its own dialog wires these to its markup and says `prompt: true`.
-With no prompt mounted, nobody can confirm: `withReauthentication`
-rejects with the refusal as it came. The step actions never reject;
-`reauthenticate` and `withReauthentication` resolve or reject.
+With nothing on the page to ask, `withReauthentication` rejects with a
+`reauthentication_required` error that says what to add. The step actions
+never reject; `reauthenticate` and `withReauthentication` resolve or reject.
 
 #### Parameters
 
@@ -104,7 +105,4 @@ const { remove } = usePasskeys()
 // Asks the person to confirm it is them when their sign-in is too old.
 const removePasskey = (id: string) => withReauthentication(() => remove(id))
 </script>
-<template>
-  <ReauthenticateDialog />
-</template>
 ```

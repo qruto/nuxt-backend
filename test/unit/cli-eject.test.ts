@@ -71,7 +71,7 @@ describe('eject', () => {
     expect(eject(root, 'page:settings').written).toEqual(['app/pages/settings.vue'])
     expect(read('app/pages/settings.vue')).toContain('definePageMeta({ auth: true })\ndefineOptions(')
     eject(root, 'page:admin')
-    expect(read('app/pages/admin.vue')).toContain('definePageMeta({ auth: { role: \'admin\', hidden: true } })')
+    expect(read('app/pages/admin.vue')).toContain('definePageMeta({ auth: { admin: true, hidden: true } })')
     eject(root, 'page:login')
     expect(read('app/pages/login.vue')).not.toContain('definePageMeta')
     expect(read('app/pages/login.vue')).toContain('from \'#backend/runtime/shell/components/PageFrame.vue\'')
