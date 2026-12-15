@@ -157,7 +157,7 @@ An entity's billing state, as a sync from the provider leaves it, for [seedBilli
 | ------ | ------ | ------ |
 | <a id="products"></a> `products?` | `string`[] | **`Experimental`** The provider's product ids the entity holds. Default none. |
 | <a id="features"></a> `features?` | `string`[] | **`Experimental`** The feature keys its benefits grant, as `hasFeature` reads them. Default none. |
-| <a id="credits"></a> `credits?` | `Record`\<`string`, `number`\> | **`Experimental`** The balance of each meter, by the provider's meter id. Default none. |
+| <a id="credits"></a> `credits?` | `Record`\<`string`, `number`\> | **`Experimental`** The balance of each meter, by its key in your catalog's `meters`. Default none. |
 | <a id="customer-1"></a> `customer?` | `string` \| `true` | **`Experimental`** The provider's customer the entity is: an id, or `true` for its customer (a fresh one the first time, the same one after). Default none, as before a first checkout, so nothing reaches the provider. A customer is what a charge, a refund or the portal calls. An entity has one customer: a second, different id throws. |
 
 ***
@@ -813,7 +813,7 @@ provider is called.
 | ------ | ------ | ------ | ------ |
 | `t` | `TestConvex`\<`Schema`\> | `undefined` | A test instance, e.g. from [defineBackendTestApp](#definebackendtestapp). |
 | `entityId` | `string` | `undefined` | The billing entity's id (see [seedBilling](#seedbilling)). |
-| `meterId` | `string` | `undefined` | The provider's meter id, as your catalog's `meters` hold it. |
+| `meterId` | `string` | `undefined` | The meter's key in your catalog's `meters`, which is its id in the credit ledger. |
 | `balance` | `number` | `undefined` | The units left. |
 | `name?` | `string` | `'backend'` | The name the `backend` component is mounted under. |
 

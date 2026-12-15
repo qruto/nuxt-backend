@@ -367,13 +367,17 @@ export function createLedgerEvents(context: BillingContext, adapter: BillingAdap
   const wakeSubscriptions = async (ctx: RunWriteCtx): Promise<void> => {
     const due = await ctx.runQuery(pipeline.dueWakes, { provider: adapter.name })
     if (due.length === 0) return
-    const client = adapter.client()
     const runEffectsHandle = await runnerHandle()
     for (const { subscriptionId, wakeAt } of due) {
       const receivedAt = Date.now()
-      const loop = { provider: client, now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type: 'subscription.wake', catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
-      await readAndApply(loop, { provider: adapter.name, deliveryId: `wake:${subscriptionId}:${wakeAt}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: 'subscription.wake', refetch: { kind: 'subscription', id: subscriptionId } }] }, receivedAt)
-        .catch((error: unknown) => logBackend('warn', 'billing.provider_failed', `A subscription due to change on its own could not be read from the provider; it is read again in an hour.`, error))
+      try {
+        // The client inside: without the provider's key there is none, which puts the read off like any other failure, and the batch goes on.
+        const loop = { provider: adapter.client(), now: Date.now, apply: (args: Parameters<Parameters<typeof readAndApply>[0]['apply']>[0]) => ctx.runMutation(pipeline.applyDelivery, { ...args, type: 'subscription.wake', catalog, ...(runEffectsHandle ? { runEffects: runEffectsHandle } : {}) }) }
+        await readAndApply(loop, { provider: adapter.name, deliveryId: `wake:${subscriptionId}:${wakeAt}`, sentAt: receivedAt, ordering: 'refetch', events: [{ type: 'ignored', providerType: 'subscription.wake', refetch: { kind: 'subscription', id: subscriptionId } }] }, receivedAt)
+      }
+      catch (error) {
+        logBackend('warn', 'billing.provider_failed', `A subscription due to change on its own could not be read from the provider; it is read again in an hour.`, error)
+      }
       await ctx.runMutation(pipeline.deferWake, { provider: adapter.name, subscriptionId, at: wakeAt })
     }
   }

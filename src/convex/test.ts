@@ -581,7 +581,7 @@ export interface TestBilling {
   products?: string[]
   /** The feature keys its benefits grant, as `hasFeature` reads them. Default none. */
   features?: string[]
-  /** The balance of each meter, by the provider's meter id. Default none. */
+  /** The balance of each meter, by its key in your catalog's `meters`. Default none. */
   credits?: Record<string, number>
   /**
    * The provider's customer the entity is: an id, or `true` for its
@@ -661,7 +661,7 @@ export async function seedBilling<Schema extends AnySchema>(t: TestConvex<Schema
  *
  * @param t - A test instance, e.g. from {@link defineBackendTestApp}.
  * @param entityId - The billing entity's id (see {@link seedBilling}).
- * @param meterId - The provider's meter id, as your catalog's `meters` hold it.
+ * @param meterId - The meter's key in your catalog's `meters`, which is its id in the credit ledger.
  * @param balance - The units left.
  * @param name - The name the `backend` component is mounted under.
  */

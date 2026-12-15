@@ -319,7 +319,7 @@ export function createBillingFunctions(
   // entity, a page at a time.
   const startFreePlan = fn.action('startFreePlan', {
     policy: { access: 'internal' },
-    returns: v.union(v.null(), ...(['started', 'subscribed', 'gone', 'not_billed', 'no_plan', 'not_configured', 'granted', 'granted_before', 'none'] as const).map(outcome => v.literal(outcome))),
+    returns: v.union(v.null(), ...(['started', 'subscribed', 'gone', 'not_billed', 'no_plan', 'granted', 'granted_before', 'none'] as const).map(outcome => v.literal(outcome))),
     args: { entityId: v.optional(v.string()), kind: v.optional(v.union(v.literal('workspace'), v.literal('user'))), cursor: v.optional(v.string()), welcome: v.optional(v.union(v.literal(true), v.literal('check'))) },
     handler: async (ctx, { entityId, kind, cursor, welcome }) => {
       // `welcome`: the entity's welcome credits alone (`true`), queued after its first start, or the check that follows them.

@@ -13,7 +13,7 @@ import { sha256Hex } from '../../src/convex/core/tokens'
 const WELCOME = { meter: 'credits', units: 8 }
 const OWNER = { userId: 'u_1', email: 'Ada.Lovelace+work@Example.com' }
 
-function welcome(options: { grant?: typeof WELCOME | null, token?: string, deleting?: boolean, claimed?: boolean, refund?: () => Promise<boolean>, refresh?: () => Promise<void>, queue?: () => Promise<void>, check?: () => Promise<void> } = {}) {
+function welcome(options: { grant?: typeof WELCOME | null, deleting?: boolean, claimed?: boolean, refund?: () => Promise<boolean>, refresh?: () => Promise<void>, queue?: () => Promise<void>, check?: () => Promise<void> } = {}) {
   const refund = vi.fn(options.refund ?? (async () => true))
   const refreshEntitlements = vi.fn(options.refresh ?? (async () => {}))
   const queueWelcome = vi.fn(options.queue ?? (async () => {}))
@@ -21,7 +21,6 @@ function welcome(options: { grant?: typeof WELCOME | null, token?: string, delet
   const runMutation = vi.fn(async () => options.claimed ?? true)
   const context = {
     catalogIds: options.grant === null ? {} : { welcome: options.grant ?? WELCOME },
-    accessToken: 'token' in options ? options.token : 'polar_oat_fake',
     entityDeleting: async () => options.deleting ?? false,
     cache: { claimWelcome: 'ref:claimWelcome' },
   } as unknown as BillingContext
@@ -87,8 +86,8 @@ describe('the welcome grant', () => {
     expect(credits.refund).not.toHaveBeenCalled()
   })
 
-  it('gives nothing without a grant in the catalog, without a token, or to an entity being erased', async () => {
-    for (const [options, outcome] of [[{ grant: null }, 'none'], [{ token: undefined }, 'not_configured'], [{ deleting: true }, 'gone']] as const) {
+  it('gives nothing without a grant in the catalog, or to an entity being erased', async () => {
+    for (const [options, outcome] of [[{ grant: null }, 'none'], [{ deleting: true }, 'gone']] as const) {
       const credits = welcome(options)
       expect(await credits.run(credits.ctx, 'ws_1')).toBe(outcome)
       expect(credits.refund).not.toHaveBeenCalled()
