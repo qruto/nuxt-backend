@@ -302,18 +302,18 @@ describe('delivery dates, notices and the purchaser\'s changes (component)', () 
     const endsAt = now() + 90 * DAY
     // A claim is recorded only by the one that holds the gift.
     const until = now() + 60_000
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, endsAt })).toBe(false)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, startedAt: now(), endsAt })).toBe(false)
     expect(await t.mutation(api.gifts.reservePass, { giftId, userId: 'u', entityId: 'org-r', until })).toBe('reserved')
     // A second claim waits while the first holds it, and the purchaser's refund is refused meanwhile.
     expect(await t.mutation(api.gifts.reservePass, { giftId, userId: 'u2', entityId: 'org-2', until: now() + 60_000 })).toBe('busy')
     expect(await t.mutation(api.gifts.markRefunded, { giftId })).toBe(false)
     expect(await t.mutation(api.gifts.beginCancel, { giftId, until: now() + 60_000 })).toBe(false)
     // Only with the hold it took: a claim that held it once, with another `until`, records nothing.
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until: until - 1, endsAt })).toBe(false)
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, endsAt })).toBe(true)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until: until - 1, startedAt: now(), endsAt })).toBe(false)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u', entityId: 'org-r', until, startedAt: now(), endsAt })).toBe(true)
     // A second claim finds it claimed already, and the workspace takes no other pass meanwhile.
     expect(await t.mutation(api.gifts.reservePass, { giftId, userId: 'u2', entityId: 'org-2', until: now() + 60_000 })).toBe('closed')
-    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u2', entityId: 'org-2', until, endsAt })).toBe(false)
+    expect(await t.mutation(api.gifts.startPass, { giftId, userId: 'u2', entityId: 'org-2', until, startedAt: now(), endsAt })).toBe(false)
     const other = await paidGift({ plan: 'pro', months: 1, pack: undefined, productIds: ['prod_pass'] })
     expect(await t.mutation(api.gifts.reservePass, { giftId: other, userId: 'u', entityId: 'org-r', until: now() + 60_000 })).toBe('taken')
     await t.mutation(api.gifts.markRefunded, { giftId: other })

@@ -1,7 +1,8 @@
 import type { Auth } from 'convex/server'
 import { type BillingLaunch, billingLaunch } from './launch.js'
-import { BILLING_MANAGER_ROLES, RECENT_SIGN_IN_TTL } from '../core/constants.js'
-import { type AdapterFindOne, type CallerRule, callerRefusal, createAccessReads, hasAnyRole, refuseCaller, refuseStaleSignIn, sandboxAdminRefusal } from '../core/policy.js'
+import { BILLING_MANAGER_ROLES, DEFAULT_ADMIN_ROLES } from '../core/constants.js'
+import { packagedBuilders, type PackagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
+import { type AdapterFindOne, type Administrators, callerRefusal, createAccessReads, hasAnyRole, requireAdministratorInPerson, requireAdministratorNow } from '../core/policy.js'
 import { createBillingActivity, type RecordBillingEvent } from './activity.js'
 import { adapterOf, type BillingAdapter } from './adapter.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
@@ -54,16 +55,6 @@ export const BILLING_ACCESS = {
   records: { access: 'manage' },
   provider: { access: 'manage', impersonation: 'refused' },
 } as const satisfies Record<string, BillingAccessRule>
-
-/**
- * The admin functions that move money: a sign-in from the last ten minutes,
- * never an impersonated session. Their row of
- * the sensitive-action table (`billing:refundOrder`) says the same.
- */
-export const ADMIN_WRITE: CallerRule = { impersonation: 'refused', recentSignIn: RECENT_SIGN_IN_TTL }
-
-/** The admin reads (the webhook log): an impersonated session may. */
-export const ADMIN_READ: CallerRule = {}
 
 /**
  * The provider paginates by page number, so the opaque `cursor` this package
@@ -141,8 +132,32 @@ export interface BillingContext {
    * `not_launched`), else while no token is set (`not_configured`).
    */
   requireLaunched: (operation: string) => void
-  throttle: (ctx: RunWriteCtx, userId: string, what: string) => Promise<void>
-  requireAdmin: (ctx: RunQueryCtx & { auth?: Auth }, what: string, rule: CallerRule) => Promise<void>
+  /**
+   * Spend `billingSync` under `key`: the billing entity for the calls its
+   * managers make at the provider, the person for their own (a gift, a sync).
+   */
+  throttle: (ctx: RunWriteCtx, key: string, what: string) => Promise<void>
+  /**
+   * Spend `billingSync` keyed by the signed-in caller alone: for a way out
+   * (a cancellation, the EU withdrawal) and a member's sync, so no one else
+   * in the entity can drain the bucket that would refuse it.
+   */
+  throttleCaller: (ctx: RunWriteCtx & { auth?: Auth }, what: string) => Promise<void>
+  /**
+   * The package's builders over billing: each function's policy is checked
+   * before it runs, an `entity` policy through {@link requireEntity}, an
+   * `admin` one through the one administrators list, and a `user` write
+   * spends the shared `write` limit.
+   */
+  fn: PackagedBuilders
+  /**
+   * The one administrator check, for a domain method an app calls from a
+   * function of its own (`billing.refundOrder`): an administrator by the
+   * list `admin` names, the role read fresh, in person; with
+   * `recentSignIn`, signed in within the last ten minutes. Answers the
+   * administrator's id.
+   */
+  requireAdministrator: (ctx: RunQueryCtx & { auth?: Auth }, what: string, options?: { recentSignIn?: true }) => Promise<string>
   /** Record a billing event for one entity on the shared event path, never failing the caller. */
   recordEvent: RecordBillingEvent
   /**
@@ -356,45 +371,34 @@ export function createBillingContext(components: BillingComponents, config: Setu
    * `rate_limited`; a structural limiter that answers `{ ok: false }`
    * instead gets the same code from here.
    */
-  const throttle = async (ctx: RunWriteCtx, userId: string, what: string): Promise<void> => {
+  const throttle = async (ctx: RunWriteCtx, key: string, what: string): Promise<void> => {
     if (!config.rateLimiter) return
-    const { ok, retryAfter } = await config.rateLimiter.limit(ctx, 'billingSync', { key: userId, throws: true })
+    const { ok, retryAfter } = await config.rateLimiter.limit(ctx, 'billingSync', { key, throws: true })
     // A structural limiter may answer a wait that is no number: refuse without one.
     if (!ok) throw backendError('rate_limited', { limit: 'billingSync', retryAfter: Number.isFinite(retryAfter) ? retryAfter : undefined }, `[nuxt-backend] Too many ${what} — try again shortly.`)
   }
 
-  /**
-   * The one gate of the admin-tier functions (`refundOrder`, the webhook
-   * log). The rule goes first, whoever decides the rest: for `refundOrder`
-   * no impersonated session. Then
-   * `setupBilling`'s `requireAdmin` when given; otherwise an `admin` entry
-   * in the account's role, read fresh from the user table (the admin
-   * plugin writes it comma-separated), on an account that is not banned: a
-   * demoted admin is refused on their next call, whatever their token
-   * still says. Throws `forbidden` (reason `admin_only`) to refuse. On a
-   * sandbox, whichever gate decided, the package's admin rule follows
-   * (`passkey_only_admin`): a passkey-only account, signed in to this
-   * session with a passkey.
-   */
-  const requireAdmin = async (ctx: RunQueryCtx & { auth?: Auth }, what: string, rule: CallerRule): Promise<void> => {
-    const identity = await ctx.auth?.getUserIdentity()
-    // Nobody signed in is asked to sign in, before any gate is asked.
-    if (!identity) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what} is admin-only — sign in as an admin.`)
-    const { recentSignIn, ...callerRule } = rule
-    const claims = identity as unknown as Record<string, unknown>
-    refuseCaller(claims, callerRule, what)
-    if (config.requireAdmin) await config.requireAdmin(ctx)
-    else {
-      const account = await reads.account(ctx, identity.subject)
-      if (!account || account.banned || !hasAnyRole(account.role, 'admin')) {
-        throw backendError('forbidden', { reason: 'admin_only' }, `[nuxt-backend] ${what} is admin-only — sign in as an admin, or pass \`requireAdmin\` to setupBilling to define your own gate.`)
-      }
-    }
-    const sandbox = await sandboxAdminRefusal(ctx, reads, identity, what)
-    if (sandbox) throw sandbox
-    // Last: an admin is asked for a recent sign-in, anyone else told they are none.
-    refuseStaleSignIn(claims, recentSignIn, what)
+  const throttleCaller: BillingContext['throttleCaller'] = async (ctx, what) => {
+    const subject = (await ctx.auth?.getUserIdentity())?.subject
+    // Every caller here passed the entity check, so signed in: a missing subject refuses as one would.
+    if (!subject) throw backendError('unauthenticated', {}, `[nuxt-backend] ${what}: sign in first.`)
+    await throttle(ctx, subject, what)
   }
+
+  // 0.6's own gate would be ignored now: refuse it when the backend is defined, so no one runs on a gate they think holds.
+  if ((config as { requireAdmin?: unknown }).requireAdmin !== undefined) {
+    throw new TypeError('[nuxt-backend] billing: `requireAdmin` is gone in 0.7.0. Name your administrators once, with `defineBackend({ admin: { adminRoles, adminUserIds } })`: billing\'s administrator functions read that list (Upgrade: setupBilling({ requireAdmin })).')
+  }
+  const administrators: Administrators = { roles: config.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: config.adminUserIds ?? [] }
+  const fn = packagedBuilders({
+    components: components as never,
+    administrators,
+    rateLimiter: config.rateLimiter as PackagedRateLimiter | undefined,
+    requireEntity: requireEntity as never,
+  })
+
+  const requireAdministrator: BillingContext['requireAdministrator'] = (ctx, what, options) =>
+    (options?.recentSignIn ? requireAdministratorInPerson : requireAdministratorNow)(ctx as never, reads, administrators, what)
 
   const entityDeleting = async (ctx: RunQueryCtx, entityId: string): Promise<boolean> => await ctx.runQuery(components.backend.account.isDeleting, { entityId })
 
@@ -427,7 +431,9 @@ export function createBillingContext(components: BillingComponents, config: Setu
     launch,
     requireLaunched,
     throttle,
-    requireAdmin,
+    throttleCaller,
+    fn,
+    requireAdministrator,
     recordEvent: createBillingActivity(components, billTo, config.audit, entityDeleting),
     entityDeleting,
   }

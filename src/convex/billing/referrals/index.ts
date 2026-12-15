@@ -1,4 +1,4 @@
-import { createFunctionHandle, type FunctionReference, internalActionGeneric, makeFunctionReference, mutationGeneric, queryGeneric, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
+import { createFunctionHandle, type FunctionReference, makeFunctionReference, type RegisteredAction, type RegisteredMutation, type RegisteredQuery } from 'convex/server'
 import { v } from 'convex/values'
 import { RECENT_SIGN_IN_TTL, RUN_REFERRAL_SWEEP_FUNCTION } from '../../core/constants.js'
 import { logBackend } from '../../core/log.js'
@@ -6,8 +6,8 @@ import { checkedReferralTerms, codeFromInput, type ReferralCaps, type ReferralRe
 import type { BillingDomain } from '../types/surface.js'
 import type { RunWriteCtx } from '../types/base.js'
 import { signInRefusal } from '../../core/policy.js'
-import { ADMIN_WRITE } from '../context.js'
 import { BILLING_REWARDS, type BillingRewards, type RewardRecipient } from '../rewards.js'
+import { vClaimOutcome, vReferralCodeView, vReferralConsole, vReferralPreview, vReferralsView } from '../validators.js'
 
 // The referral program: what `backend/referrals.ts` builds with
 // `setupReferrals`. The rows, the caps and the state of every referral live in
@@ -166,11 +166,11 @@ export interface ReferralsApi {
    */
   claimReferral: RegisteredMutation<'public', { code: string, fromSignIn?: boolean }, Promise<{ claimed: true } | { claimed: false, reason: ClaimRefusal }>>
   /** What a link's code offers, for the page it opens. Anyone may read it. `null` for a code that is none, or of someone who cannot invite. */
-  previewReferral: RegisteredQuery<'public', { code: string }, Promise<ReferralPreview | null>>
+  getReferralPreview: RegisteredQuery<'public', { code: string }, Promise<ReferralPreview | null>>
   /** Choose whether share pages carry the signed-in person's code. */
   setReferralSharing: RegisteredMutation<'public', { share: boolean }, Promise<null>>
   /** The admin console's referrals view. `null` for anyone who is not an administrator now. */
-  getReferralConsole: RegisteredQuery<'public', { referrerId?: string }, Promise<ReferralConsole | null>>
+  getAdminReferrals: RegisteredQuery<'public', { referrerId?: string }, Promise<ReferralConsole>>
   /** Release or void a flagged referral's reward. An administrator's, in person, with a recent sign-in. */
   resolveReferral: RegisteredMutation<'public', { id: string, resolution: 'release' | 'void' }, Promise<{ resolved: boolean }>>
   /** The sweep that rewards what is due; woken by the component's cron. Internal. */
@@ -333,8 +333,12 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     caps: terms.caps,
   })
 
-  const getReferralCode = mutationGeneric({
+  const { fn } = rewards
+
+  const getReferralCode = fn.mutation('getReferralCode', {
+    policy: { access: 'user', sensitive: true },
     args: NO_ARGS,
+    returns: vReferralCodeView,
     handler: async (ctx): Promise<ReferralCodeView> => {
       const me = await rewards.caller(ctx, 'getReferralCode', { impersonation: 'refused' })
       const { code, sharePages } = await ctx.runMutation(refs.codeFor, { userId: me.userId })
@@ -343,8 +347,10 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     },
   })
 
-  const getReferrals = queryGeneric({
+  const getReferrals = fn.query('getReferrals', {
+    policy: { access: 'user' },
     args: NO_ARGS,
+    returns: v.union(v.null(), vReferralsView),
     handler: async (ctx): Promise<ReferralsView | null> => {
       const identity = await ctx.auth.getUserIdentity()
       return identity ? await ctx.runQuery(refs.mine, { userId: identity.subject }) : null
@@ -362,8 +368,10 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     return { claimed: true }
   }
 
-  const claimReferral = mutationGeneric({
+  const claimReferral = fn.mutation('claimReferral', {
+    policy: { access: 'user', sensitive: true },
     args: { code: v.string(), fromSignIn: v.optional(v.boolean()) },
+    returns: vClaimOutcome,
     handler: async (ctx, { code: input, fromSignIn }): Promise<{ claimed: true } | { claimed: false, reason: ClaimRefusal }> => {
       const me = await rewards.caller(ctx, 'claimReferral', { impersonation: 'refused' })
       // Claiming on its own is for the sign-in the link's page started: only a sign-in that just happened.
@@ -375,8 +383,10 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     },
   })
 
-  const previewReferral = queryGeneric({
+  const getReferralPreview = fn.query('getReferralPreview', {
+    policy: { access: 'public' },
     args: { code: v.string() },
+    returns: v.union(v.null(), vReferralPreview),
     handler: async (ctx, { code: input }): Promise<ReferralPreview | null> => {
       const code = codeFromInput(input)
       const found = code ? await ctx.runQuery(refs.preview, { code }) : null
@@ -384,7 +394,10 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     },
   })
 
-  const setReferralSharing = mutationGeneric({
+  const setReferralSharing = fn.mutation('setReferralSharing', {
+    policy: { access: 'user', sensitive: true },
+    // Spends `write` turning sharing on; turning it off is a way out.
+    limit: ({ share }) => share,
     args: { share: v.boolean() },
     returns: v.null(),
     handler: async (ctx, { share }) => {
@@ -394,18 +407,20 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     },
   })
 
-  const getReferralConsole = queryGeneric({
+  const getAdminReferrals = fn.query('getAdminReferrals', {
+    policy: { access: 'admin' },
     args: { referrerId: v.optional(v.string()) },
-    handler: async (ctx, { referrerId }): Promise<ReferralConsole | null> => {
-      if (!await rewards.isAdmin(ctx, 'getReferralConsole')) return null
+    returns: vReferralConsole,
+    handler: async (ctx, { referrerId }): Promise<ReferralConsole> => {
       return { ...await ctx.runQuery(refs.consoleRows, referrerId ? { referrerId } : {}), program: await programOf(ctx) }
     },
   })
 
-  const resolveReferral = mutationGeneric({
+  const resolveReferral = fn.mutation('resolveReferral', {
+    policy: { access: 'admin', recentSignIn: true },
     args: { id: v.string(), resolution: v.union(v.literal('release'), v.literal('void')) },
+    returns: v.object({ resolved: v.boolean() }),
     handler: async (ctx, input): Promise<{ resolved: boolean }> => {
-      await rewards.requireAdmin(ctx, 'resolveReferral', ADMIN_WRITE)
       return { resolved: await ctx.runMutation(refs.resolveFlag, input) }
     },
   })
@@ -478,7 +493,9 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
     await options.billing.recordEvent(ctx, to.entityId, { type: 'referral.rewarded', actor: null, targetId: id })
   }
 
-  const runReferralSweep = internalActionGeneric({
+  const runReferralSweep = fn.action('runReferralSweep', {
+    policy: { access: 'internal' },
+    returns: v.null(),
     args: { op: v.optional(v.literal('sweep')), referralId: v.optional(v.string()) },
     handler: async (ctx, { referralId }): Promise<null> => {
       if (referralId) {
@@ -507,7 +524,7 @@ export function setupReferrals(components: ReferralComponents, options: SetupRef
   })
 
   return {
-    api: { getReferralCode, getReferrals, claimReferral, previewReferral, setReferralSharing, getReferralConsole, resolveReferral, runReferralSweep } as unknown as ReferralsApi,
+    api: { getReferralCode, getReferrals, claimReferral, getReferralPreview, setReferralSharing, getAdminReferrals, resolveReferral, runReferralSweep },
     codeFor: async (ctx, userId) => {
       const found = ctx.runMutation ? await ctx.runMutation(refs.codeFor, { userId }) : await ctx.runQuery(refs.peekCode, { userId })
       return found?.sharePages ? found.code : null

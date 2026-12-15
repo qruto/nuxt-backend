@@ -1,5 +1,6 @@
-import { actionGeneric, type Auth, createFunctionHandle, type FunctionReference, type GenericDataModel, type GenericQueryCtx, makeFunctionReference, queryGeneric, type Scheduler } from 'convex/server'
+import { type Auth, createFunctionHandle, type FunctionReference, type GenericDataModel, type GenericQueryCtx, makeFunctionReference, type Scheduler } from 'convex/server'
 import { v } from 'convex/values'
+import { vReceivedGift, vSentGift } from './validators.js'
 import { BILLING_MANAGER_ROLES, RUN_GIFT_SWEEP_FUNCTION } from '../core/constants.js'
 import { hasAnyRole } from '../core/policy.js'
 import type { BillingContext } from './context.js'
@@ -60,7 +61,7 @@ export function createGifts(
   { requireTrustedUrl, requirePack, requirePassGift, requireClientMetadata, requireCurrency }: PurchaseRules,
   freePlan: Pick<BillingFreePlan, 'start' | 'queue' | 'isFreeProduct'>,
 ) {
-  const { components, config, billTo, reads, requireEntity, account, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent } = context
+  const { components, config, billTo, reads, requireEntity, account, memberRole, requireProviderAccess, requireLaunched, throttle, recordEvent, fn } = context
   const { profileOf } = customers
   const passes = createPasses(context, customers, freePlan, ctx => registerSweep(ctx))
   const gifts = components.backend.gifts
@@ -224,7 +225,9 @@ export function createGifts(
    * currency of its pack or plan), else in the catalog's own. `deliverAt`
    * dates the notice for later, at most a year ahead.
    */
-  const createGiftCheckout = actionGeneric({
+  const createGiftCheckout = fn.action('createGiftCheckout', {
+    policy: { access: 'user', sensitive: true },
+    returns: v.object({ url: v.string() }),
     args: {
       pack: v.optional(v.string()),
       plan: v.optional(v.string()),
@@ -296,8 +299,10 @@ export function createGifts(
    * for an entity on the free plan. `url` is always `null`. A gift dated
    * for later can't be claimed before its date.
    */
-  const claimGift = actionGeneric({
+  const claimGift = fn.action('claimGift', {
+    policy: { access: 'user', sensitive: true },
     args: { giftId: v.string(), successUrl: v.optional(v.string()), workspaceId: v.optional(v.string()) },
+    returns: v.object({ url: v.union(v.string(), v.null()) }),
     handler: async (ctx, { giftId, successUrl, workspaceId }): Promise<{ url: string | null }> => {
       const recipient = await giftCaller(ctx, 'claimGift', GIFT_ACCESS.claim, account)
       if (!recipient.email || !recipient.emailVerified) {
@@ -524,8 +529,10 @@ export function createGifts(
 
   const { sentGifts, ...managed } = management
   /** The caller's gifts: the ones received (`direction: 'received'`), or the ones sent. */
-  const listGifts = queryGeneric({
+  const listGifts = fn.query('listGifts', {
+    policy: { access: 'user' },
     args: { direction: v.union(v.literal('received'), v.literal('sent')) },
+    returns: v.union(v.null(), v.array(vReceivedGift), v.array(vSentGift)),
     handler: (ctx, { direction }) => (direction === 'received' ? receivedGifts(ctx) : sentGifts(ctx)),
   })
 

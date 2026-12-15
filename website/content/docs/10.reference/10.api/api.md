@@ -422,6 +422,16 @@ const getAdminBilling: PackagedApi["getAdminBilling"];
 
 ***
 
+### getAdminReferrals
+
+```ts
+const getAdminReferrals: PackagedApi["getAdminReferrals"];
+```
+
+`backend:getAdminReferrals`: a public query of referrals, with the `referrals` key.
+
+***
+
 ### getAdminRevenue
 
 ```ts
@@ -682,13 +692,13 @@ const getReferralCode: PackagedApi["getReferralCode"];
 
 ***
 
-### getReferralConsole
+### getReferralPreview
 
 ```ts
-const getReferralConsole: PackagedApi["getReferralConsole"];
+const getReferralPreview: PackagedApi["getReferralPreview"];
 ```
 
-`backend:getReferralConsole`: a public query of referrals, with the `referrals` key.
+`backend:getReferralPreview`: a public query of referrals, with the `referrals` key.
 
 ***
 
@@ -1059,16 +1069,6 @@ const previewEmails: PackagedApi["previewEmails"];
 ```
 
 `backend:previewEmails`: an internal query of email.
-
-***
-
-### previewReferral
-
-```ts
-const previewReferral: PackagedApi["previewReferral"];
-```
-
-`backend:previewReferral`: a public query of referrals, with the `referrals` key.
 
 ***
 

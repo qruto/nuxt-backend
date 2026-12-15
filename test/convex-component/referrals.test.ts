@@ -189,9 +189,9 @@ describe('a person\'s code', () => {
     expect(await codeOf(ada)).toBe(first.code)
     // A visitor with no account reads it, a pasted link and a lower-case code included.
     for (const typed of [first.code, first.code.toLowerCase(), `${SITE}/r/${first.code}`]) {
-      expect(await t.query(fn<'query'>('backend:previewReferral'), { code: typed })).toMatchObject({ inviter: 'Ada' })
+      expect(await t.query(fn<'query'>('backend:getReferralPreview'), { code: typed })).toMatchObject({ inviter: 'Ada' })
     }
-    expect(await t.query(fn<'query'>('backend:previewReferral'), { code: 'NOSUCHCD' })).toBeNull()
+    expect(await t.query(fn<'query'>('backend:getReferralPreview'), { code: 'NOSUCHCD' })).toBeNull()
     // The code is the person's own: a signed-out caller has no referrals.
     expect(await t.query(fn<'query'>('backend:getReferrals'), {})).toBeNull()
   })
@@ -361,11 +361,11 @@ describe('abuse checks', () => {
     // The fifth claim in the hour was flagged: held, not rewarded.
     expect(await mine(ada)).toMatchObject({ held: 1, rewarded: 0 })
     const admin = await asUser(t, { email: 'root@example.com', role: 'admin' })
-    const view = await admin.query(fn<'query'>('backend:getReferralConsole'), {}) as ReferralConsole
+    const view = await admin.query(fn<'query'>('backend:getAdminReferrals'), {}) as ReferralConsole
     expect(view.totals).toMatchObject({ claimed: 4, held: 1, flagged: 1 })
     expect(view.flagged[0]).toMatchObject({ flags: ['burst'], state: 'held' })
-    // Anyone else sees no console, and cannot resolve a flag.
-    expect(await ada.query(fn<'query'>('backend:getReferralConsole'), {})).toBeNull()
+    // Anyone else is refused the console, and cannot resolve a flag.
+    expect(await refusal(ada.query(fn<'query'>('backend:getAdminReferrals'), {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     const stale = t.withIdentity({ subject: admin.userId, issuer: 'https://convex.test', email: admin.email, emailVerified: true, sessionId: admin.sessionId, [AUTH_TIME_CLAIM]: Date.now() - 2 * 60 * 60 * 1000 })
     expect(await refusal(stale.mutation(fn<'mutation'>('backend:resolveReferral'), { id: view.flagged[0]!.id, resolution: 'release' }))).toMatchObject({ code: 'reauthentication_required' })
     const fresh = t.withIdentity({ subject: admin.userId, issuer: 'https://convex.test', email: admin.email, emailVerified: true, sessionId: admin.sessionId, [AUTH_TIME_CLAIM]: Date.now() })
@@ -402,7 +402,7 @@ describe('the account\'s data', () => {
     await t.mutation(components.backend.account.forget, { userId: ada.userId })
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(await t.query(components.backend.referrals.peekCode, { userId: ada.userId })).toBeNull()
-    expect(await t.query(fn<'query'>('backend:previewReferral'), { code })).toBeNull()
+    expect(await t.query(fn<'query'>('backend:getReferralPreview'), { code })).toBeNull()
     // The friend's own side goes with it: nothing is left to claim.
     const grace = await asUser(t, { email: 'linus@example.com' })
     expect(await claim(grace, code)).toEqual({ claimed: false, reason: 'invalid' })

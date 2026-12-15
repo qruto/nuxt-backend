@@ -61,7 +61,7 @@ const stub = await startConvexStub({
     // `useCredits()` subscribes unconditionally; signed out there is no balance.
     'backend:getCredits': () => null,
     // The page a referral link opens reads this on the server too.
-    'backend:previewReferral': ({ code }: { code: string }) => (code === 'ADA123' ? { inviter: 'Ada', program: { referred: { kind: 'trial', days: 14 }, referrer: null, holdDays: 30, caps: { perReferrer: null, perMonth: null } } } : null),
+    'backend:getReferralPreview': ({ code }: { code: string }) => (code === 'ADA123' ? { inviter: 'Ada', program: { referred: { kind: 'trial', days: 14 }, referrer: null, holdDays: 30, caps: { perReferrer: null, perMonth: null } } } : null),
   },
 })
 
@@ -245,7 +245,7 @@ describe('templates/starter (production build)', { timeout: 60_000 }, () => {
     expect(html).toContain('data-state="ready"')
     expect(html).toContain('Ada invited you.')
     expect(html).not.toContain('Checking the link')
-    expect(stub.calls.some(call => call.path === 'backend:previewReferral' && call.transport === 'http')).toBe(true)
+    expect(stub.calls.some(call => call.path === 'backend:getReferralPreview' && call.transport === 'http')).toBe(true)
 
     const unknown = await $fetch<string>('/r/NOPE')
     expect(unknown).toContain('data-state="invalid"')

@@ -159,7 +159,7 @@ const codeOf = async (caller: Caller, program = 'referrals') => (await caller.mu
 const claim = (caller: Caller, code: string, program = 'referrals') => caller.mutation(fn<'mutation'>(`${program}:claimReferral`), { code }) as Promise<Claim>
 const mine = (caller: Caller) => caller.query(fn<'query'>('referrals:getReferrals'), {}) as Promise<ReferralsView>
 const sweep = (program = 'referrals', args: Record<string, unknown> = { op: 'sweep' }) => t.action(internalFn(`${program}:runReferralSweep`), args)
-const consoleOf = async (args: Record<string, unknown> = {}) => (await asUser(t, { role: 'admin', workspace: false })).query(fn<'query'>('referrals:getReferralConsole'), args) as Promise<ReferralConsole>
+const consoleOf = async (args: Record<string, unknown> = {}) => (await asUser(t, { role: 'admin', workspace: false })).query(fn<'query'>('referrals:getAdminReferrals'), args) as Promise<ReferralConsole>
 
 /** Let the fake provider's deliveries land, then run the outbox they filled, as the deployment's scheduler would. */
 async function settle(): Promise<void> {
@@ -355,7 +355,7 @@ describe('a program without a reward to give', () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const view = await ada.mutation(fn<'mutation'>('unbacked:getReferralCode'), {}) as { code: string, program: ReferralProgram }
     expect(view.program).toEqual({ referred: null, referrer: null, holdDays: 20, caps: { perReferrer: null, perMonth: null } })
-    expect(await t.query(fn<'query'>('unbacked:previewReferral'), { code: view.code })).toMatchObject({ program: { referred: null, referrer: null } })
+    expect(await t.query(fn<'query'>('unbacked:getReferralPreview'), { code: view.code })).toMatchObject({ program: { referred: null, referrer: null } })
     const friend = await friendOf(view.code, 'grace@example.com', 'unbacked')
     // The promotion's code is never put on the friend's checkout.
     const { url } = await link(friend, 'pro')
@@ -429,13 +429,13 @@ describe('the console and a share page\'s badge', () => {
     // A claim on a code five others claimed within the hour is flagged.
     for (const name of ['a', 'b', 'c', 'd', 'e', 'f']) await friendOf(code, `${name}@example.com`)
     const admin = await asUser(t, { email: 'root@example.com', role: 'admin', workspace: false })
-    const [flagged] = (await admin.query(fn<'query'>('referrals:getReferralConsole'), {}) as ReferralConsole).flagged
+    const [flagged] = (await admin.query(fn<'query'>('referrals:getAdminReferrals'), {}) as ReferralConsole).flagged
     expect(flagged).toMatchObject({ flags: ['burst'], state: 'claimed' })
-    expect(await ada.query(fn<'query'>('referrals:getReferralConsole'), {})).toBeNull()
+    expect(await refusal(ada.query(fn<'query'>('referrals:getAdminReferrals'), {}))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(await refusal(ada.mutation(fn<'mutation'>('referrals:resolveReferral'), { id: flagged!.id, resolution: 'void' }))).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(await admin.mutation(fn<'mutation'>('referrals:resolveReferral'), { id: flagged!.id, resolution: 'void' })).toEqual({ resolved: true })
     expect(await admin.mutation(fn<'mutation'>('referrals:resolveReferral'), { id: flagged!.id, resolution: 'release' })).toEqual({ resolved: false })
-    const view = await admin.query(fn<'query'>('referrals:getReferralConsole'), { referrerId: ada.userId }) as ReferralConsole
+    const view = await admin.query(fn<'query'>('referrals:getAdminReferrals'), { referrerId: ada.userId }) as ReferralConsole
     expect(view.flagged).toEqual([])
     expect(view.history.find(row => row.id === flagged!.id)).toMatchObject({ state: 'voided', voidedFor: 'administrator' })
     expect(view.totals).toMatchObject({ claimed: 5, voided: 1, flagged: 0 })

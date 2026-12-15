@@ -275,6 +275,7 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `getAccountExport` | `backend:getAccountExport`: a public query of account. |
 | `getActivation` | `backend:getActivation`: a public query of events. |
 | `getAdminBilling` | `backend:getAdminBilling`: a public query of billing, with the `billing` key. |
+| `getAdminReferrals` | `backend:getAdminReferrals`: a public query of referrals, with the `referrals` key. |
 | `getAdminRevenue` | `backend:getAdminRevenue`: a public action of billing, with the `billing` key. |
 | `getAnnouncements` | `backend:getAnnouncements`: a public query of email. |
 | `getAnnouncementsConsole` | `backend:getAnnouncementsConsole`: a public query of email. |
@@ -301,7 +302,7 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `getPricing` | `backend:getPricing`: a public query of billing, with the `billing` key. |
 | `getPushConfig` | `backend:getPushConfig`: a public query of notifications. |
 | `getReferralCode` | `backend:getReferralCode`: a public mutation of referrals, with the `referrals` key. |
-| `getReferralConsole` | `backend:getReferralConsole`: a public query of referrals, with the `referrals` key. |
+| `getReferralPreview` | `backend:getReferralPreview`: a public query of referrals, with the `referrals` key. |
 | `getReferrals` | `backend:getReferrals`: a public query of referrals, with the `referrals` key. |
 | `getReports` | `backend:getReports`: a public query of admin, with the `admin.reports` key. |
 | `getSandboxInbox` | `backend:getSandboxInbox`: a public action of email. |
@@ -339,7 +340,6 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `planWaitlistWave` | `backend:planWaitlistWave`: a public mutation of waitlist. |
 | `previewAnnouncement` | `backend:previewAnnouncement`: a public mutation of email. |
 | `previewEmails` | `backend:previewEmails`: an internal query of email. |
-| `previewReferral` | `backend:previewReferral`: a public query of referrals, with the `referrals` key. |
 | `publishAnnouncement` | `backend:publishAnnouncement`: a public mutation of email. |
 | `recordSource` | `backend:recordSource`: a public mutation of events. |
 | `recordTimeZone` | `backend:recordTimeZone`: a public mutation of email. |

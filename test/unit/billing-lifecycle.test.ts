@@ -507,7 +507,8 @@ describe('the Billing tab', () => {
       consents: [{ entityId: 'org_1', subscriptionId: 'sub_1', userId: 'u1', plan: 'Starter', amount: 900, currency: 'eur', interval: 'month', intervalCount: 1, termsVersion: null, consentedAt: 30 }],
     })
     const member = makeCtx({ 'lifecycle.lifecycleConsole': rows })
-    expect(await invoke(make({}).api.getAdminBilling)(member, {})).toBeNull()
+    const refused = await invoke(make({}).api.getAdminBilling)(member, {}).catch((error: unknown) => error)
+    expect(getBackendError(refused)).toMatchObject({ code: 'forbidden', data: { reason: 'admin_only' } })
     expect(member.calls.some(([name]) => name.includes('lifecycleConsole'))).toBe(false)
   })
 })

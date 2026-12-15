@@ -24,7 +24,7 @@ export const billingPolicies: Record<string, Policy> = {
   'backend:changeGiftRecipient': { access: 'authed', owned: true, impersonation: 'refused' },
   'backend:rescheduleGift': { access: 'authed', owned: true, impersonation: 'refused' },
   'backend:cancelGift': { access: 'authed', owned: true, impersonation: 'refused', recentSignIn: true },
-  'backend:getAdminBilling': { access: 'admin' },
+  'backend:getAdminBilling': { access: 'admin', impersonation: 'refused' },
   'backend:changePlan': { access: 'manage', owned: true, impersonation: 'refused', inputs: ['catalog'] },
   'backend:cancelSubscription': { access: 'manage', owned: true, impersonation: 'refused' },
   'backend:acceptSaveOffer': { access: 'manage', owned: 'provider', impersonation: 'refused' },

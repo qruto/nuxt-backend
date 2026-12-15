@@ -140,8 +140,10 @@ export function createPasses(
     const held = await ctx.runMutation(gifts.reservePass, hold)
     if (held === 'taken') throw taken
     if (held !== 'reserved') throw await holdRefusal(ctx, gift.id)
-    const endsAt = addMonths(Date.now(), gift.months)
-    if (!await ctx.runMutation(gifts.startPass, { giftId: gift.id, userId: recipient.userId, entityId, until: hold.until, endsAt })) {
+    // One reading of the clock for both ends: the pass lasts exactly its months.
+    const startedAt = Date.now()
+    const endsAt = addMonths(startedAt, gift.months)
+    if (!await ctx.runMutation(gifts.startPass, { giftId: gift.id, userId: recipient.userId, entityId, until: hold.until, startedAt, endsAt })) {
       // This claim's own hold only: one that lapsed meanwhile may be another claim's now.
       await ctx.runMutation(gifts.releasePass, hold)
       throw backendError('forbidden', { reason: 'gift_claimed' }, '[nuxt-backend] claimGift: this gift was claimed, or is being claimed right now.')

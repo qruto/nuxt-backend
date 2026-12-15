@@ -1,4 +1,4 @@
-import { actionGeneric, type Auth, createFunctionHandle, type GenericActionCtx, type GenericDataModel, makeFunctionReference } from 'convex/server'
+import { type Auth, createFunctionHandle, type GenericActionCtx, type GenericDataModel, makeFunctionReference } from 'convex/server'
 import { v } from 'convex/values'
 import { planPricesByCurrency, providerTrialOf, trialDaysOf } from './catalog.js'
 import { adapterCall, adapterFailure, type CatalogProduct, catalogProductOf, pricesManyCurrencies } from './adapter.js'
@@ -138,7 +138,7 @@ const REUSE_READS = 3
 
 /** The checkout link: the entity's own provider customer, then a checkout session by its external id. */
 export function createCheckoutFunctions(
-  { components, config, adapter, capabilities, reads, billTo, cache, catalogIds, requireEntity, requireLaunched, requireCapability, throttle, recordEvent }: BillingContext,
+  { components, config, adapter, capabilities, reads, billTo, cache, catalogIds, requireEntity, requireLaunched, requireCapability, throttle, recordEvent, fn }: BillingContext,
   { requireTrustedUrl, requireCatalogProducts, requireClientMetadata, requireCurrency }: PurchaseRules,
   { profileOf, trialAllowed }: BillingCustomers,
   { isFreeProduct }: Pick<BillingFreePlan, 'isFreeProduct'>,
@@ -462,7 +462,8 @@ export function createCheckoutFunctions(
    * client fails clearly instead of silently getting the product's
    * defaults. A second call for the same item gets the open checkout back.
    */
-  const createCheckout = actionGeneric({
+  const createCheckout = fn.action('createCheckout', {
+    policy: { access: 'user', entity: 'manage', sensitive: true },
     args: {
       plan: v.optional(v.string()),
       interval: v.optional(v.union(v.literal('month'), v.literal('year'))),

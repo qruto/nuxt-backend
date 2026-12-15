@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import { DOCS_VERSION } from '../../website/shared/docs-version'
 import { GROUPS, INVARIANTS, invariantStatus } from '../../src/guidance/invariants'
-import { ADMIN_GATE_EXEMPTIONS, DOMAIN_EXEMPTIONS } from './exemptions'
 
 // The registry of guarantees (src/guidance/invariants.ts), held to itself:
 // fifteen ids, each in a group, each naming the test files that hold it or
@@ -38,19 +37,5 @@ describe('the guarantees', () => {
   test('are none of them pending once the release line is released', () => {
     const pending = DOCS_VERSION.released ? INVARIANTS.filter(item => item.pending !== undefined).map(item => `${item.id} (${item.pending})`) : []
     expect(pending, 'land the pull request, or hold `released` until it does').toEqual([])
-  })
-
-  // An exemption of test/security/functions.test.ts lets a guarantee break
-  // for some functions: the guarantee is not whole until it goes, so it stays
-  // pending on the pull request that removes it.
-  test('stay pending on the pull request of every exemption that names them', () => {
-    const exempted = [
-      ...DOMAIN_EXEMPTIONS.flatMap(exemption => Object.keys(exemption.functions).map(id => [id, exemption.removedBy] as const)),
-      ...ADMIN_GATE_EXEMPTIONS.map(exemption => ['S5', exemption.removedBy] as const),
-    ]
-    for (const [id, removedBy] of exempted) {
-      expect(removedBy, id).toMatch(PULL_REQUEST)
-      expect(INVARIANTS.find(item => item.id === id)?.pending, `${id} is exempted until ${removedBy}`).toBe(removedBy)
-    }
   })
 })

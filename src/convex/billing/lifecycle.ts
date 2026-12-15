@@ -80,7 +80,7 @@ function offerRuleProblem(rule: SaveOfferRule): string | undefined {
 
 /** The billing lifecycle of one `setupBilling` call. */
 export function createLifecycle(
-  { components, config, catalogIds, requireEntity, allowedEntity, throttle, recordEvent, cache, adapter, capabilities, reads }: BillingContext,
+  { components, config, catalogIds, requireEntity, allowedEntity, throttleCaller, recordEvent, cache, adapter, capabilities, reads }: BillingContext,
   subscriptions: BillingSubscriptions,
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'managersOf' | 'planName'>,
@@ -309,7 +309,8 @@ export function createLifecycle(
     const { userId: entityId, subscription } = await subscriptions.subscriptionToChange(ctx, 'withdrawal', options)
     const open = await openWithdrawal(ctx, entityId, { subscriptionId: subscription.id, now: Date.now() })
     if (!open) throw backendError('invalid_input', { field: 'subscriptionId', reason: 'withdrawal_closed' }, '[nuxt-backend] withdraw: no purchase of this billing account is inside its withdrawal period.')
-    await throttle(ctx, entityId, 'withdrawals')
+    // Per caller: a legal right no one else in the entity can use up.
+    await throttleCaller(ctx, 'withdrawals')
     const identity = await ctx.auth?.getUserIdentity()
     const caller = { userId: identity?.subject ?? entityId, email: typeof (identity as { email?: unknown } | null)?.email === 'string' ? (identity as unknown as { email: string }).email : '' }
     // The provider's own immediate cancellation; its delivery ends the plan's credits.

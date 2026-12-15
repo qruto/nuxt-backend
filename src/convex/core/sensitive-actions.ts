@@ -23,8 +23,10 @@ export interface SensitiveLimit {
    * Per signed-in caller, by user id: opening more sessions does not multiply
    * it. `write` is the shared limit every `user` and `member` write of the
    * package spends, unless it opts out (`limit: false` in core/packaged.ts).
+   * `billingSync` is billing's, for a person's own call at the provider. A
+   * list names each limit the caller spends, in the order they are spent.
    */
-  caller?: AuthRateLimitName | 'write'
+  caller?: AuthRateLimitName | 'write' | 'billingSync' | readonly (AuthRateLimitName | 'write' | 'billingSync')[]
   /** Per address the request names, by a digest of it. */
   address?: AuthRateLimitName
   /** Per client network address, by an HMAC of it under the auth secret. */
@@ -60,6 +62,10 @@ const ADMIN_STEP_UP = { ...STEP_UP, limit: { caller: 'admin' } } as const satisf
 const OWN = { recentSignIn: null, impersonation: 'refused', limit: null } as const satisfies SensitiveAction
 /** The shared limit a packaged `user` or `member` write spends, per account. */
 const WRITE = { caller: 'write' } as const satisfies SensitiveLimit
+/** A manager's billing call that reaches the live provider: `write` per caller, and `billingSync` per billing entity. */
+const BILLING_SYNC = { caller: 'write', entity: 'billingSync' } as const satisfies SensitiveLimit
+/** A person's own billing call at the provider (a gift, a sync): `write` and `billingSync`, both per caller. */
+const CALLER_SYNC = { caller: ['write', 'billingSync'] } as const satisfies SensitiveLimit
 /** Anything a visit may do: a read, or the support work an impersonation is for. */
 const VISIT = { recentSignIn: null, impersonation: 'allowed', limit: null } as const satisfies SensitiveAction
 
@@ -233,30 +239,34 @@ const ROWS = {
   'notifications:subscribePush': { ...OWN, limit: WRITE },
   'notifications:unsubscribePush': OWN,
   'ai:transform': { ...OWN, limit: { entity: 'ai' } },
-  'billing:syncEntitlements': { ...VISIT, limit: { entity: 'billingSync' } },
-  'billing:listOrders': VISIT,
-  'billing:getInvoiceUrl': VISIT,
-  'billing:listUsageEvents': VISIT,
+  // Billing's reads spend `write` per caller. A sync, which any member may run, spends `billingSync` per caller too,
+  // and an invoice read at the provider per billing entity; the orders and the usage are the backend's own records.
+  'billing:syncEntitlements': { ...VISIT, limit: CALLER_SYNC },
+  'billing:listOrders': { ...VISIT, limit: WRITE },
+  'billing:getInvoiceUrl': { ...VISIT, limit: BILLING_SYNC },
+  'billing:listUsageEvents': { ...VISIT, limit: WRITE },
   // The whole business's numbers, for an administrator in person: a visit to someone's account reads none.
   'billing:getAdminRevenue': OWN,
-  'billing:createCheckout': OWN,
-  'billing:createGiftCheckout': OWN,
-  'billing:createPortal': OWN,
-  'billing:claimGift': OWN,
+  'billing:createCheckout': { ...OWN, limit: BILLING_SYNC },
+  'billing:createGiftCheckout': { ...OWN, limit: CALLER_SYNC },
+  'billing:createPortal': { ...OWN, limit: BILLING_SYNC },
+  'billing:claimGift': { ...OWN, limit: CALLER_SYNC },
   // The purchaser's side of a gift: its notice, its address and its date are their own to change, and a cancel moves money back.
-  'billing:resendGift': OWN,
-  'billing:changeGiftRecipient': OWN,
-  'billing:rescheduleGift': OWN,
-  'billing:cancelGift': STEP_UP,
-  'billing:changePlan': OWN,
-  'billing:cancelSubscription': OWN,
+  'billing:resendGift': { ...OWN, limit: WRITE },
+  'billing:changeGiftRecipient': { ...OWN, limit: CALLER_SYNC },
+  'billing:rescheduleGift': { ...OWN, limit: CALLER_SYNC },
+  'billing:cancelGift': { ...STEP_UP, limit: CALLER_SYNC },
+  'billing:changePlan': { ...OWN, limit: BILLING_SYNC },
+  // Cancelling, and the EU withdrawal, are ways out: no `write`, and `billingSync` per caller, so no one else in the
+  // entity can drain the bucket that would keep a plan running.
+  'billing:cancelSubscription': { ...OWN, limit: { caller: 'billingSync' } },
   // The cancel flow's offer, taken by the entity it was made to, and the EU withdrawal: never behind a recent sign-in, which would stand in a legal right's way.
-  'billing:acceptSaveOffer': OWN,
-  'billing:withdraw': OWN,
-  'billing:uncancelSubscription': OWN,
-  'billing:cancelPlanChange': OWN,
-  'billing:pauseSubscription': OWN,
-  'billing:resumeSubscription': OWN,
+  'billing:acceptSaveOffer': { ...OWN, limit: BILLING_SYNC },
+  'billing:withdraw': { ...OWN, limit: { caller: 'billingSync' } },
+  'billing:uncancelSubscription': { ...OWN, limit: BILLING_SYNC },
+  'billing:cancelPlanChange': { ...OWN, limit: BILLING_SYNC },
+  'billing:pauseSubscription': { ...OWN, limit: BILLING_SYNC },
+  'billing:resumeSubscription': { ...OWN, limit: BILLING_SYNC },
   // An administrator's writes: money back to a customer, and a flag or a kill
   // switch, which changes the app for everyone.
   'billing:refundOrder': STEP_UP,

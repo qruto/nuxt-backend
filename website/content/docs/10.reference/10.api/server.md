@@ -412,7 +412,7 @@ dependencies the package now hands over itself.
 | <a id="access"></a> `access?` | [`AccessOptions`](/docs/reference/api/access#accessoptions) | Launch phases, invites, the waitlist. Without it the app is open: the one phase `public`. | - |
 | <a id="flags"></a> `flags?` | [`FlagDefinitions`](/docs/reference/api/flags#flagdefinitions) | The app's flags, by key. Checked when `backend.ts` is evaluated: a key or a definition that cannot work fails the push, naming the flag. | - |
 | <a id="storage-1"></a> `storage?` | [`StorageOptions`](/docs/reference/api/data#storageoptions) | Files: accepted types, sizes, quotas. | - |
-| <a id="billing"></a> `billing?` | `Omit`\<[`SetupBillingConfig`](/docs/reference/api/billing#setupbillingconfig), `"email"` \| `"audit"` \| `"paths"` \| `"hooks"`\> | Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. | - |
+| <a id="billing"></a> `billing?` | `Omit`\<[`SetupBillingConfig`](/docs/reference/api/billing#setupbillingconfig), \| `"email"` \| `"audit"` \| `"paths"` \| `"rateLimiter"` \| `"adminRoles"` \| `"adminUserIds"` \| `"hooks"`\> | Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. | - |
 | <a id="ai"></a> `ai?` | [`AiOptions`](/docs/reference/api/ai#aioptions) | AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. | - |
 | <a id="referrals"></a> `referrals?` | `Omit`\<[`SetupReferralsOptions`](/docs/reference/api/billing#setupreferralsoptions), `"billing"`\> | Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. | - |
 | <a id="builders"></a> `builders?` | [`BackendBuilders`](#backendbuilders) | Only query, mutation and action builders of your own. | - |
@@ -1446,7 +1446,7 @@ count per identity and are enforced before the route runs.
 | `emailChange.rate` | `5` | `5` | - |
 | `emailChange.period` | `number` | `HOUR` | - |
 | `emailChange.capacity` | `5` | `5` | - |
-| <a id="property-billingsync"></a> `billingSync` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \} | - | Entitlement syncs — 10 per minute per billing entity, small burst for the back-to-back syncs after checkout / top-up. Guards the live provider fan-out `syncEntitlements` performs (see `setupBilling`'s `rateLimiter`). |
+| <a id="property-billingsync"></a> `billingSync` | \{ `kind`: `"token bucket"`; `rate`: `10`; `period`: `number`; `capacity`: `5`; \} | - | Billing calls that reach the provider — 10 per minute, small burst for the back-to-back syncs after checkout / top-up: per billing entity for a manager's (checkout, the plan's lifecycle, invoices), per person for their own (syncs, gifts, a cancellation, the EU withdrawal). Guards the live provider fan-out, so a loop can't burn the provider's quota. |
 | `billingSync.kind` | `"token bucket"` | `'token bucket'` | - |
 | `billingSync.rate` | `10` | `10` | - |
 | `billingSync.period` | `number` | `MINUTE` | - |

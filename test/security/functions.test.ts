@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import manifest from '../../src/convex/api.manifest.json'
 import { OPT_IN_POLICIES, POLICIES } from '../convex-component/authorization-policies'
 import { type Kind, ownModules, readScaffoldFunctions, SCAFFOLD, type ScaffoldFunction, scaffoldModules } from '../helpers/scaffold-world'
-import { ADMIN_GATE_EXEMPTIONS, DOMAIN_EXEMPTIONS, EXEMPTION_CEILING } from './exemptions'
 
 // The guarantees every public function holds by what it carries, read off
 // the scaffold an app gets with every option on (test/helpers/scaffold-world.ts,
@@ -19,8 +18,8 @@ import { ADMIN_GATE_EXEMPTIONS, DOMAIN_EXEMPTIONS, EXEMPTION_CEILING } from './e
 // the limit a function spends on the registered function. A packaged
 // function is deployed as a forwarder (src/convex/core/forward.ts), so the
 // policy is read off the function the instance built, which the forwarder
-// calls. Billing and its referrals are not on the builder yet: the
-// exemptions (./exemptions.ts) name them, and only shrink.
+// calls. Every domain is on it, billing and its referrals included: no
+// function is exempt from any guarantee.
 
 vi.mock('../fixtures/registration/backend/billing.generated', async () => (await import('../helpers/scaffold-world')).scaffoldProducts())
 vi.mock('../fixtures/registration/backend/config.generated', async original => (await import('../helpers/scaffold-world')).scaffoldConfig(await original()))
@@ -53,6 +52,8 @@ const SPENDS_NO_WRITE: Record<string, string> = {
   'backend:unsubscribeAllTopics': 'a way out',
   'backend:unsubscribePush': 'a way out',
   'backend:revokeShareLink': 'a way out: takes a shared link back',
+  'backend:cancelSubscription': 'a way out: ends the plan',
+  'backend:withdraw': 'a way out: the EU withdrawal right',
   'ai:transform': 'a metered AI call: spends the meter\'s own limit',
 }
 
@@ -94,11 +95,6 @@ function functions(): Promise<Read[]> {
 /** The validator JSON a function exports, or `null` for none. */
 function validator(json: string): { type: string } | null {
   return json === 'null' ? null : JSON.parse(json) as { type: string }
-}
-
-/** Whether a domain exemption lets this function break `id`. */
-function exempt(entry: Read, id: 'S2' | 'S3' | 'S12'): boolean {
-  return DOMAIN_EXEMPTIONS.some(exemption => exemption.domain === entry.domain && exemption.functions[id] !== undefined)
 }
 
 const breaks = {
@@ -152,15 +148,15 @@ describe('every public function of the scaffold', () => {
   })
 
   test('declares what it returns with a validator that is not `v.any()` (S2)', async () => {
-    expect((await functions()).filter(entry => breaks.S2(entry) && !exempt(entry, 'S2')).map(entry => entry.path)).toEqual([])
+    expect((await functions()).filter(breaks.S2).map(entry => entry.path)).toEqual([])
   })
 
   test('carries exactly one policy, with one access and only the keys a policy has (S3)', async () => {
-    expect((await functions()).filter(entry => breaks.S3(entry) && !exempt(entry, 'S3')).map(entry => entry.path)).toEqual([])
+    expect((await functions()).filter(breaks.S3).map(entry => entry.path)).toEqual([])
   })
 
   test('spends the `write` limit, as a `user` or `member` write, unless it declares `limit: false` (S12)', async () => {
-    expect((await functions()).filter(entry => breaks.S12(entry) && !exempt(entry, 'S12')).map(entry => entry.path)).toEqual([])
+    expect((await functions()).filter(breaks.S12).map(entry => entry.path)).toEqual([])
   })
 
   test('opts out of the `write` limit only where SPENDS_NO_WRITE says why (S12)', async () => {
@@ -177,36 +173,12 @@ describe('every public function of the scaffold', () => {
 
 describe('one administrator gate (S5)', () => {
   test('every function the probes call admin-only is the builder\'s `admin`, through its one check', async () => {
-    const exempted = new Set(ADMIN_GATE_EXEMPTIONS.map(exemption => exemption.fn))
     const all = await functions()
     const adminOnly = all.filter(entry => probeAccess(entry.path) === 'admin')
     expect(adminOnly.length).toBeGreaterThan(40)
-    expect(adminOnly.filter(entry => entry.policy?.access !== 'admin' && !exempted.has(entry.path)).map(entry => entry.path), 'an admin function with a gate of its own').toEqual([])
+    expect(adminOnly.filter(entry => entry.policy?.access !== 'admin').map(entry => entry.path), 'an admin function with a gate of its own').toEqual([])
     // And the other way: the builder's admin policy only on what the probes hold to it.
     expect(all.filter(entry => entry.policy?.access === 'admin' && probeAccess(entry.path) !== 'admin').map(entry => entry.path)).toEqual([])
-  })
-})
-
-describe('the exemptions', () => {
-  test('stay at or under their ceiling', () => {
-    expect(DOMAIN_EXEMPTIONS.length + ADMIN_GATE_EXEMPTIONS.length, 'the list only shrinks: put the function on the builder').toBeLessThanOrEqual(EXEMPTION_CEILING)
-    expect(new Set(ADMIN_GATE_EXEMPTIONS.map(exemption => exemption.fn)).size).toBe(ADMIN_GATE_EXEMPTIONS.length)
-    expect(new Set(DOMAIN_EXEMPTIONS.map(exemption => exemption.domain)).size).toBe(DOMAIN_EXEMPTIONS.length)
-  })
-
-  test.each(DOMAIN_EXEMPTIONS.map(exemption => [exemption.domain, exemption] as const))('of %s count exactly the functions that still break each guarantee', async (domain, exemption) => {
-    const ofDomain = (await functions()).filter(entry => entry.domain === domain)
-    const counted = Object.fromEntries(Object.keys(exemption.functions).map(id => [id, ofDomain.filter(breaks[id as 'S2' | 'S3' | 'S12']).length]))
-    // Lower: lower the count, and drop a guarantee at 0. Higher: put the new function on the builder instead.
-    expect(counted, `${domain}'s functions breaking each guarantee`).toEqual(exemption.functions)
-    expect(Object.values(exemption.functions).every(count => count! > 0), 'a guarantee at 0 leaves the entry').toBe(true)
-  })
-
-  test.each(ADMIN_GATE_EXEMPTIONS.map(exemption => [exemption.fn, exemption] as const))('let %s keep its own gate only while it is off the builder', async (path) => {
-    const entry = (await functions()).find(found => found.path === path)
-    expect(entry, `${path} is no public function of the scaffold: drop it`).toBeDefined()
-    expect(probeAccess(path), `${path} is no admin function: drop it`).toBe('admin')
-    expect(entry!.policy, `${path} is on the builder: drop it`).toBeUndefined()
   })
 })
 

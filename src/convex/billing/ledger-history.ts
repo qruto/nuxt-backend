@@ -1,7 +1,7 @@
 import { backendError, getBackendError } from '../core/errors.js'
 import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
 import { ProviderAnswerError } from './providers/types.js'
-import { ADMIN_WRITE, BILLING_ACCESS, type BillingContext, resolveLimit } from './context.js'
+import { BILLING_ACCESS, type BillingContext, resolveLimit } from './context.js'
 import type { BillingOrder, UsageEvent } from './types/options.js'
 import type { BillingDomain } from './types/surface.js'
 
@@ -71,13 +71,12 @@ function pageOf<T>(items: T[], read: { isDone: boolean, continueCursor: string }
 
 /** The history of one billing setup on a provider whose records the backend keeps, in the shape {@link createHistory} returns. */
 export function createLedgerHistory(context: BillingContext, adapter: BillingAdapter) {
-  const { components, accessToken, creditMeters, resolveMeter, requireEntity, requireAdmin, requireProviderAccess, requireCapability, throttle, recordEvent } = context
+  const { components, accessToken, creditMeters, resolveMeter, requireEntity, requireAdministrator, requireProviderAccess, requireCapability, throttle, recordEvent } = context
   const records = components.backend.records
 
   const getOrders: BillingDomain['getOrders'] = async (ctx, options = {}) => {
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.records)
     if (!accessToken) return null
-    await throttle(ctx, userId, 'order reads')
     const read = await ctx.runQuery(records.ordersOf, { entityId: userId, paginationOpts: paginationOpts(options) })
     const invoices = adapter.capabilities.invoices !== 'none'
     return pageOf(read.page.map(order => orderOf(order, invoices)), read)
@@ -115,7 +114,6 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
 
   const getUsageHistory: BillingDomain['getUsageHistory'] = async (ctx, options = {}) => {
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.read)
-    await throttle(ctx, userId, 'usage reads')
     // A friendly meter name resolves to its id; an unconfigured raw id passes straight through.
     const meterId = options.meter ? (creditMeters[options.meter] ? resolveMeter({ meter: options.meter })?.meterId : options.meter) : undefined
     const read = await ctx.runQuery(records.usageOf, {
@@ -133,7 +131,7 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
   }
 
   const refundOrder: BillingDomain['refundOrder'] = async (ctx, options) => {
-    await requireAdmin(ctx, 'refundOrder', ADMIN_WRITE)
+    await requireAdministrator(ctx, 'refundOrder', { recentSignIn: true })
     requireCapability('refunds', 'refund an order')
     if (options.amount !== undefined) requireCapability('refunds', 'refund part of an order (refund it in the provider\'s dashboard)', ['partial'])
     requireProviderAccess('refund')

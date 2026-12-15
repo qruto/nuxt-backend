@@ -59,7 +59,7 @@ export const ADMIN_TABS: readonly AdminTab[] = [
   { key: 'announcements', order: 80, panel: () => import('./AdminAnnouncements.vue'), needs: 'email' },
   // What people sent through the contact form and by email (`getInboxConsole`, `replyToInbox`), once backend/email.ts re-exports them.
   { key: 'inbox', order: 90, panel: () => import('./AdminInbox.vue'), needs: 'email', has: 'getInboxConsole' },
-  // The referral program's totals, top referrers and flagged queue (`getReferralConsole`, `resolveReferral`).
+  // The referral program's totals, top referrers and flagged queue (`getAdminReferrals`, `resolveReferral`).
   { key: 'referrals', order: 100, panel: () => import('./AdminReferrals.vue'), needs: 'referrals' },
   // The billing lifecycle's records: save offers, withdrawals and renewal consent proofs (`getAdminBilling`).
   { key: 'billing', order: 110, panel: () => import('./AdminBilling.vue'), needs: 'billing', has: 'getAdminBilling' },

@@ -4981,6 +4981,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           endsAt: number;
           entityId: string;
           giftId: string;
+          startedAt: number;
           until: number;
           userId: string;
         },

@@ -5,7 +5,7 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import type { BillingConsole } from '../../../../convex/billing/index'
 import { formatMoney, formatDate } from '../../../core/utils/format'
 import { type BackendLabels, type LabelKey, useLabels, valueLabel } from '../../../core/composables/use-labels'
-import { useAdminQuery } from '../../../core/utils/admin-query'
+import { useLiveQuery } from '../../../core/utils/live-query'
 import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Billing tab's state, headless: `AdminBilling.vue` renders it. The
@@ -17,7 +17,7 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 
 /** The billing function the tab reads, re-exported from `backend/billing.ts`. */
 interface BillingAdminRefs {
-  getAdminBilling?: FunctionReference<'query', 'public', { entityId?: string }, BillingConsole | null>
+  getAdminBilling?: FunctionReference<'query', 'public', { entityId?: string }, BillingConsole>
 }
 
 type SaveOfferRow = BillingConsole['saveOffers'][number]
@@ -35,7 +35,7 @@ export function useBillingTab() {
   /** The billing entity to narrow to, as typed: a workspace's id, or an account's with `billTo: 'user'`. */
   const entity = ref('')
   const entityId = refDebounced(computed(() => entity.value.trim()), 300)
-  const read = useAdminQuery(api.getAdminBilling, () => (signedOut.value ? 'skip' : (entityId.value ? { entityId: entityId.value } : {})))
+  const read = useLiveQuery(api.getAdminBilling, () => (signedOut.value ? 'skip' : (entityId.value ? { entityId: entityId.value } : {})))
   const { t, errorMessage, locale } = useLabels('admin')
   // The cancellation reasons in the cancel flow's own words.
   const reasons = useLabels('cancelFlow')

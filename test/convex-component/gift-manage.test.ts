@@ -345,11 +345,13 @@ describe('moving the date', () => {
 })
 
 describe('cancelling a gift', () => {
-  test('is refused to anyone but its purchaser, before a recent sign-in is even asked', async () => {
+  // The policy asks for the recent sign-in first, for anyone: a stale session learns nothing of the gift.
+  test('asks a stale session to sign in again, and refuses anyone but its purchaser', async () => {
     const ada = await purchaser()
     const gift = await send(ada, 'delivered+friend@resend.dev')
     const stranger = await asUser(t, { email: 'linus@example.com' })
-    expect(await refusal(signedInAgo(stranger, 2 * HOUR).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_owner' } })
+    expect(await refusal(signedInAgo(stranger, 2 * HOUR).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id }))).toMatchObject({ code: 'reauthentication_required' })
+    expect(await refusal(signedInAgo(stranger, 0).action(fn<'action'>('billing:cancelGift'), { giftId: gift.id }))).toMatchObject({ code: 'forbidden', data: { reason: 'not_owner' } })
   })
 
   test('leaves the gift as it was when the refund fails, so its recipient can still claim it', async () => {

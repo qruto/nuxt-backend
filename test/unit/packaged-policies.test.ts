@@ -14,24 +14,17 @@ import { OPT_IN_POLICIES, POLICIES, type Policy as ProbePolicy } from '../convex
 interface Row { name: string, domain: string, kind: 'query' | 'mutation' | 'action', visibility: 'public' | 'internal', returns: string | null, policy: { access: string, sensitive?: true, recentSignIn?: true | number, roles?: string[], feature?: string, entity?: string } | null }
 const rows = manifest.functions as Row[]
 
-/** The domains whose functions are all on the package's builder. */
-const ON_THE_BUILDER = ['access', 'account', 'admin', 'ai', 'auth', 'email', 'events', 'flags', 'notifications', 'storage', 'waitlist', 'webhooks']
-/** The domains still to move: billing and its referrals (B2c). */
-const TO_MOVE = ['billing', 'referrals']
+/** The domains, every one of whose functions is on the package's builder. */
+const ON_THE_BUILDER = ['access', 'account', 'admin', 'ai', 'auth', 'billing', 'email', 'events', 'flags', 'notifications', 'referrals', 'storage', 'waitlist', 'webhooks']
 
 describe('the package\'s functions on its builder', () => {
-  it('sorts every domain into one of the two lists', () => {
-    const domains = [...new Set(rows.map(row => row.domain))].sort()
-    expect(domains).toEqual([...ON_THE_BUILDER, ...TO_MOVE].sort())
+  it('lists every domain', () => {
+    expect([...new Set(rows.map(row => row.domain))].sort()).toEqual(ON_THE_BUILDER)
   })
 
   it.each(ON_THE_BUILDER)('gives every function of %s a policy and a return validator', (domain) => {
     const missing = rows.filter(row => row.domain === domain && (row.policy === null || row.returns === null)).map(row => row.name)
     expect(missing).toEqual([])
-  })
-
-  it('keeps the domains still to move off the builder, so the list above is the truth', () => {
-    expect(rows.filter(row => TO_MOVE.includes(row.domain) && row.policy !== null).map(row => row.name)).toEqual([])
   })
 
   it('registers an internal function exactly where its policy says internal', () => {
@@ -46,12 +39,15 @@ describe('the package\'s functions on its builder', () => {
 /**
  * The probe suite's words for the policy's: `authed` is `user`; `manage` is a
  * `member` policy that names workspace roles (the workspace's own trail), or a
- * `user` one acting for the billing entity. An impersonation it refuses is
- * `sensitive`, except for an administrator's, which always refuses one.
+ * `user` one acting for the billing entity (`entity: 'manage'`), and
+ * billing's `member` is a `user` one reading it (`entity: 'read'`). An
+ * impersonation it refuses is `sensitive`, except for an administrator's,
+ * which always refuses one.
  */
 function probeAccess(probe: ProbePolicy, policy: NonNullable<Row['policy']>): string {
   if (probe.access === 'authed') return 'user'
-  if (probe.access === 'manage') return policy.roles ? 'member' : 'user'
+  if (probe.access === 'manage') return policy.roles ? 'member' : policy.entity === 'manage' ? 'user' : 'manage'
+  if (probe.access === 'member' && policy.entity !== undefined) return policy.entity === 'read' ? 'user' : 'member'
   return probe.access
 }
 
@@ -85,17 +81,28 @@ describe('the probe suite and the manifest', () => {
  * from the code as it stands, before any build or generated file.
  */
 const EXPECTED: Record<string, string> = {
+  acceptSaveOffer: 'user+entity=manage+sensitive',
   admitEmails: 'admin+recentSignIn',
   admitWaitlist: 'admin+recentSignIn',
   appealDecision: 'public',
   authConfig: 'public',
   cancelAccountDeletion: 'public',
   cancelAnnouncement: 'admin+recentSignIn',
+  cancelGift: 'user+recentSignIn',
+  cancelPlanChange: 'user+entity=manage+sensitive',
+  cancelSubscription: 'user+entity=manage+sensitive',
+  changeGiftRecipient: 'user+sensitive',
+  changePlan: 'user+entity=manage+sensitive',
   checkInvite: 'public',
   chooseStorage: 'user+sensitive',
+  claimGift: 'user+sensitive',
+  claimReferral: 'user+sensitive',
   completeOnboarding: 'user+sensitive',
   confirmEmailTopic: 'public',
+  createCheckout: 'user+entity=manage+sensitive',
+  createGiftCheckout: 'user+sensitive',
   createInvite: 'admin+recentSignIn',
+  createPortal: 'user+entity=manage+sensitive',
   decideAppeal: 'admin+recentSignIn',
   decideReport: 'admin+recentSignIn',
   declineWaitlist: 'admin+recentSignIn',
@@ -114,24 +121,36 @@ const EXPECTED: Record<string, string> = {
   getAccountDeletion: 'user+sensitive',
   getAccountExport: 'user+sensitive',
   getActivation: 'user',
+  getAdminBilling: 'admin',
+  getAdminReferrals: 'admin',
+  getAdminRevenue: 'admin',
   getAnnouncements: 'public',
   getAnnouncementsConsole: 'admin',
   getAppeal: 'public',
   getAuthUser: 'user',
+  getBilling: 'user+entity=read',
+  getCancelFlow: 'user+entity=manage+sensitive',
   getConsentTerms: 'public',
   getConsents: 'user+sensitive',
   getCosts: 'admin',
+  getCredits: 'user+entity=read',
   getEmailLink: 'public',
   getEmailPreferences: 'user+sensitive',
   getEmailStatus: 'user',
+  getFeatures: 'user+entity=read',
   getFileUrl: 'user',
   getFlags: 'public',
   getFunnel: 'admin',
   getInboxConsole: 'admin',
+  getInvoiceUrl: 'user+entity=manage',
   getModerationStatement: 'user',
   getNotificationChannels: 'user+sensitive',
   getOnboarding: 'user',
+  getPricing: 'public',
   getPushConfig: 'public',
+  getReferralCode: 'user+sensitive',
+  getReferralPreview: 'public',
+  getReferrals: 'user',
   getReports: 'admin',
   getSandboxInbox: 'public',
   getShareLink: 'user',
@@ -143,6 +162,7 @@ const EXPECTED: Record<string, string> = {
   getWaitlistConsole: 'admin',
   getWaitlistQuestions: 'public',
   getWebhookDeliveries: 'admin',
+  getWithdrawal: 'user+entity=manage+sensitive',
   getWorkspace: 'admin',
   grantConsent: 'user+sensitive',
   joinWaitlist: 'public',
@@ -151,27 +171,40 @@ const EXPECTED: Record<string, string> = {
   listActivity: 'user',
   listAllActivity: 'admin',
   listFlags: 'admin',
+  listGifts: 'user',
   listModerationFlags: 'admin',
   listNotifications: 'user+sensitive',
+  listOrders: 'user+entity=manage',
   listSessions: 'user',
   listSignInAlerts: 'user',
+  listUsageEvents: 'user+entity=read',
   listUsers: 'admin',
   listWorkspaceActivity: 'member+roles=admin,owner',
   listWorkspaces: 'admin',
   markNotificationsRead: 'user+sensitive',
   noteWaitlist: 'admin+recentSignIn',
+  pauseSubscription: 'user+entity=manage+sensitive',
   planWaitlistWave: 'admin+recentSignIn',
   previewAnnouncement: 'admin+recentSignIn',
   previewEmails: 'internal',
   publishAnnouncement: 'admin+recentSignIn',
   recordSource: 'user+sensitive',
   recordTimeZone: 'user+sensitive',
+  refundOrder: 'admin+recentSignIn',
   replayWebhookDelivery: 'admin+recentSignIn',
   replyToInbox: 'admin+recentSignIn',
   reportContent: 'user+sensitive',
+  rescheduleGift: 'user+sensitive',
+  resendGift: 'user+sensitive',
+  resolveReferral: 'admin+recentSignIn',
+  resumeSubscription: 'user+entity=manage+sensitive',
+  resyncEntitlements: 'internal',
   revokeInvite: 'admin+recentSignIn',
   revokeSession: 'user+sensitive',
   revokeShareLink: 'user',
+  runBillingEffects: 'internal',
+  runGiftSweep: 'internal',
+  runReferralSweep: 'internal',
   sendAnnouncement: 'admin+recentSignIn',
   sendEmailPreview: 'internal',
   sendNotice: 'public',
@@ -179,16 +212,21 @@ const EXPECTED: Record<string, string> = {
   setEmailTopic: 'user+sensitive',
   setFlag: 'admin+recentSignIn',
   setNotificationChannel: 'user+sensitive',
+  setReferralSharing: 'user+sensitive',
   setUserRole: 'internal',
+  startFreePlan: 'internal',
   submitContactMessage: 'public',
   subscribePush: 'user+sensitive',
   syncEmail: 'internal',
+  syncEntitlements: 'user+entity=read',
   syncInbound: 'internal',
+  uncancelSubscription: 'user+entity=manage+sensitive',
   unsubscribeAllTopics: 'user+sensitive',
   unsubscribeByLink: 'public',
   unsubscribePush: 'user+sensitive',
   updateProfile: 'user',
   waitlistStatus: 'public',
+  withdraw: 'user+entity=manage+sensitive',
   withdrawConsent: 'user+sensitive',
 }
 
@@ -224,7 +262,7 @@ describe('each packaged function\'s policy, read from the source', () => {
     const rows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/')).map(([key, row]) => [key.slice(key.indexOf(':') + 1), row] as const)
     const onTheBuilder = rows.filter(([name]) => spends.has(name))
     expect(onTheBuilder.length).toBeGreaterThan(5)
-    for (const [name, row] of onTheBuilder) expect(row.limit?.caller === 'write' ? 'write' : null, name).toBe(spends.get(name))
+    for (const [name, row] of onTheBuilder) expect([row.limit?.caller].flat().includes('write') ? 'write' : null, name).toBe(spends.get(name))
   })
 })
 

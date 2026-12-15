@@ -62,6 +62,13 @@ export interface PackagedDeps {
   /** The plan-feature check a `feature` policy asks; without it, defining one throws. */
   requireFeature?: (ctx: AuthorizationCtx, feature: string) => Promise<void>
   /**
+   * The billing entity check an `entity` policy asks (billing's
+   * `requireEntity`): `member` for anyone in the entity, `manage` for a
+   * billing manager of it, either refusing an administrator's visit where
+   * the rule says. Without it, defining one throws.
+   */
+  requireEntity?: (ctx: AuthorizationCtx, rule: { access: 'member' | 'manage', impersonation?: 'refused' }) => Promise<unknown>
+  /**
    * The backend's one rate limiter: every `user` and `member` mutation and
    * action spends its `write` limit, keyed by the caller, as an app's own
    * writes do. Without it, the package's writes spend only what their
@@ -112,7 +119,7 @@ export async function callerId(ctx: { auth: { getUserIdentity: () => Promise<{ s
 }
 
 /** A policy's optional fields, whatever its access and kind. */
-function guardsOf(policy: Policy<Kind>): { recentSignIn?: true | number, sensitive?: true, feature?: string, roles?: readonly string[] } {
+function guardsOf(policy: Policy<Kind>): { recentSignIn?: true | number, sensitive?: true, feature?: string, roles?: readonly string[], entity?: 'read' | 'manage' } {
   return policy as never
 }
 
@@ -128,18 +135,25 @@ function checkPolicy(policy: Policy<Kind>, kind: Kind, deps: PackagedDeps, name:
   if (!['public', 'internal', 'user', 'member', 'admin'].includes(access as string)) {
     throw new TypeError(`[nuxt-backend] ${name}: a policy's access is 'public', 'internal', 'user', 'member' or 'admin', not ${JSON.stringify(access)}.`)
   }
-  const window = guardsOf(policy).recentSignIn
-  if (window !== undefined) {
-    if (kind === 'query') throw new TypeError(`[nuxt-backend] ${name}: recentSignIn is for mutations and actions: a query is not rerun as time passes.`)
-    if (window !== true && (!Number.isFinite(window) || window <= 0)) throw new TypeError(`[nuxt-backend] ${name}: recentSignIn is true or a number of milliseconds above 0, not ${String(window)}.`)
-  }
-  // `entity` is the spec's billing-entity check; until it is enforced, a policy that asks for it is refused rather than passed.
-  if ((policy as { entity?: unknown }).entity !== undefined) {
-    throw new TypeError(`[nuxt-backend] ${name}: a policy's entity is not checked yet: check the billing entity in the handler.`)
-  }
+  checkSignInWindow(guardsOf(policy).recentSignIn, kind, name)
+  checkEntity((policy as { entity?: unknown }).entity, access, deps, name)
   if (guardsOf(policy).feature !== undefined && !deps.requireFeature) {
     throw new TypeError(`[nuxt-backend] ${name}: a feature policy needs billing.`)
   }
+}
+
+/** Refuse a recent sign-in a query asks, or one that is no window. */
+function checkSignInWindow(window: true | number | undefined, kind: Kind, name: string): void {
+  if (window === undefined) return
+  if (kind === 'query') throw new TypeError(`[nuxt-backend] ${name}: recentSignIn is for mutations and actions: a query is not rerun as time passes.`)
+  if (window !== true && (!Number.isFinite(window) || window <= 0)) throw new TypeError(`[nuxt-backend] ${name}: recentSignIn is true or a number of milliseconds above 0, not ${String(window)}.`)
+}
+
+/** Refuse an entity policy that is not a `user` one, names no access, or has no billing to check it. */
+function checkEntity(entity: unknown, access: unknown, deps: PackagedDeps, name: string): void {
+  if (entity === undefined) return
+  if (access !== 'user' || (entity !== 'read' && entity !== 'manage')) throw new TypeError(`[nuxt-backend] ${name}: a policy's entity is 'read' or 'manage', on a 'user' policy, not ${JSON.stringify(entity)}.`)
+  if (!deps.requireEntity) throw new TypeError(`[nuxt-backend] ${name}: an entity policy needs billing.`)
 }
 
 /**
@@ -151,28 +165,37 @@ function checkPolicy(policy: Policy<Kind>, kind: Kind, deps: PackagedDeps, name:
  */
 async function enforce(ctx: AuthorizationCtx, policy: Policy<Kind>, kind: Kind, deps: Required<Pick<PackagedDeps, 'administrators'>> & PackagedDeps, name: string): Promise<void> {
   if (policy.access === 'public' || policy.access === 'internal') return
-  const write = kind !== 'query'
   const within = signInWindow(policy)
-  const { sensitive, feature, roles } = guardsOf(policy)
-  const inPerson = within !== undefined || sensitive === true
-  const authorization = authorizationOf(deps.components)
   if (policy.access === 'admin') {
     // In person always: an administrator acting as someone is refused here, whatever the function.
-    const reads = readsOf(deps.components)
-    await requireAdministratorNow(ctx, reads, deps.administrators, name)
-    if (within !== undefined) refuseStaleSignIn(((await ctx.auth.getUserIdentity()) ?? {}) as Record<string, unknown>, within, name)
+    await requireAdministratorNow(ctx, readsOf(deps.components), deps.administrators, name)
+    if (within !== undefined) refuseStaleSignIn(await identityClaims(ctx), within, name)
     return
   }
-  const rule = { fresh: write, ...(inPerson ? { impersonation: 'refused' as const } : {}) }
-  if (policy.access === 'member') {
-    const { user } = await authorization.requireWorkspace(ctx, { ...rule, ...(roles ? { role: [...roles] } : {}) })
-    if (feature !== undefined) await deps.requireFeature!(ctx, feature)
-    refuseStaleSignIn(user.claims, within, name)
-    return
-  }
-  const user = await authorization.requireUser(ctx, rule)
+  const claims = await admittedClaims(ctx, policy, kind, deps, within)
+  const { feature } = guardsOf(policy)
   if (feature !== undefined) await deps.requireFeature!(ctx, feature)
-  refuseStaleSignIn(user.claims, within, name)
+  refuseStaleSignIn(claims, within, name)
+}
+
+/** The token's claims, as the caller's session holds them. */
+async function identityClaims(ctx: AuthorizationCtx): Promise<Record<string, unknown>> {
+  return ((await ctx.auth.getUserIdentity()) ?? {}) as Record<string, unknown>
+}
+
+/** The claims of the caller a `user` or `member` policy admits, or the refusal: a workspace's member, the billing entity's, or a signed-in account. */
+async function admittedClaims(ctx: AuthorizationCtx, policy: Policy<Kind>, kind: Kind, deps: PackagedDeps, within: number | undefined): Promise<Record<string, unknown>> {
+  const { sensitive, roles, entity } = guardsOf(policy)
+  const visit = within !== undefined || sensitive === true ? { impersonation: 'refused' as const } : {}
+  if (entity !== undefined) {
+    // The billing entity's own check: signed in, not banned, and in the entity (a billing manager of it for `manage`), read fresh.
+    await deps.requireEntity!(ctx, { access: entity === 'read' ? 'member' : 'manage', ...visit })
+    return identityClaims(ctx)
+  }
+  const authorization = authorizationOf(deps.components)
+  const rule = { fresh: kind !== 'query', ...visit }
+  if (policy.access === 'member') return (await authorization.requireWorkspace(ctx, { ...rule, ...(roles ? { role: [...roles] } : {}) })).user.claims
+  return (await authorization.requireUser(ctx, rule)).claims
 }
 
 // One authorization and one set of reads per component handle: the reads

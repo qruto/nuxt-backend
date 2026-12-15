@@ -3,7 +3,7 @@ import { ConvexAuthStateKey, useMutation } from 'nuxt-convex-module/client'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
-import { useAdminQuery } from '../../core/utils/admin-query'
+import { useLiveQuery } from '../../core/utils/live-query'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { ReferralConsole, ReferralsApiRefs } from './use-referrals'
@@ -41,7 +41,7 @@ export function useAdminReferrals(options: UseAdminReferralsOptions = {}): UseAd
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  const read = useAdminQuery(api.getReferralConsole, () => (signedOut.value ? 'skip' : (toValue(options.referrerId) ? { referrerId: toValue(options.referrerId)! } : {})))
+  const read = useLiveQuery(api.getAdminReferrals, () => (signedOut.value ? 'skip' : (toValue(options.referrerId) ? { referrerId: toValue(options.referrerId)! } : {})))
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   if (!api.resolveReferral && diagnostics.enabled) console.warn('[nuxt-backend] useAdminReferrals(): the backend exports no `resolveReferral`: re-export it from backend/referrals.ts with the rest of `referrals.api`.')

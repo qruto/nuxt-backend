@@ -109,9 +109,11 @@ export const DEFAULT_LIMITS = {
    */
   emailChange: { kind: 'token bucket', rate: 5, period: HOUR, capacity: 5 },
   /**
-   * Entitlement syncs — 10 per minute per billing entity, small burst for the
-   * back-to-back syncs after checkout / top-up. Guards the live provider
-   * fan-out `syncEntitlements` performs (see `setupBilling`'s `rateLimiter`).
+   * Billing calls that reach the provider — 10 per minute, small burst for
+   * the back-to-back syncs after checkout / top-up: per billing entity for a
+   * manager's (checkout, the plan's lifecycle, invoices), per person for
+   * their own (syncs, gifts, a cancellation, the EU withdrawal). Guards the
+   * live provider fan-out, so a loop can't burn the provider's quota.
    */
   billingSync: { kind: 'token bucket', rate: 10, period: MINUTE, capacity: 5 },
   /**

@@ -12,7 +12,7 @@ import { backendError } from './errors.js'
 // roles are read fresh from the component's tables, never from the token: a
 // removed member or a demoted admin is refused on their next call, not when
 // their token expires. The runtime rows live beside the functions they gate
-// (`BILLING_ACCESS` and `ADMIN_WRITE` in billing, the tiers of
+// (`BILLING_ACCESS` in billing, the tiers of
 // `createFunctions`, each auth function's own); the probe suite's registry
 // (test/convex-component/authorization-policies/) mirrors them for every
 // public function the scaffold ships, and calls each one as every kind of
@@ -184,23 +184,6 @@ export function passkeyOnlyAdminRefusal(account: { passkeyOnly?: boolean | null 
 /** The session's own sign-in method, as its token's claims say; none for an administrator's visit. */
 export function claimedSignInMethod(claims: Record<string, unknown>): unknown {
   return typeof claims[IMPERSONATED_BY_CLAIM] === 'string' ? null : claims[SIGN_IN_METHOD_CLAIM]
-}
-
-/**
- * The sandbox rule ({@link passkeyOnlyAdminRefusal}) for a caller a gate
- * already found to be an administrator, reading their account fresh: for
- * the gates that decide the role their own way (billing's, the audit
- * trail's). `null` off a sandbox, without a read.
- */
-export async function sandboxAdminRefusal(
-  ctx: ReadCtx,
-  reads: Pick<ReturnType<typeof createAccessReads>, 'account'>,
-  identity: { subject: string },
-  what: string,
-): Promise<Error | null> {
-  if (!requiresPasskeyOnlyAdmins(backendEnvironment())) return null
-  const account = await reads.account(ctx, identity.subject)
-  return passkeyOnlyAdminRefusal(account ?? {}, claimedSignInMethod(identity as unknown as Record<string, unknown>), what)
 }
 
 /**

@@ -1,7 +1,8 @@
 import type { Auth, FunctionReference } from 'convex/server'
 import { backendError } from '../core/errors.js'
 import type { CallerRule } from '../core/policy.js'
-import { ADMIN_READ, type BillingContext } from './context.js'
+import type { PackagedBuilders } from '../core/packaged.js'
+import type { BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { CatalogDiscounts, KeyedDiscount } from './discounts.js'
 import { giftCaller } from './gift-access.js'
@@ -35,10 +36,8 @@ export interface BillingRewards {
   packName: (ctx: RunQueryCtx, key: string) => Promise<string>
   /** The signed-in caller: refused when nobody is, when banned, or when the rule refuses the session. */
   caller: (ctx: RunQueryCtx & { auth: Auth }, what: string, rule: CallerRule) => Promise<{ userId: string, email: string, name?: string }>
-  /** Refuse anyone but an administrator (the rule's recent sign-in included). */
-  requireAdmin: (ctx: RunQueryCtx & { auth?: Auth }, what: string, rule: CallerRule) => Promise<void>
-  /** Whether the caller is an administrator now: the admin console's reads answer `null` to anyone else. */
-  isAdmin: (ctx: RunQueryCtx & { auth?: Auth }, what: string) => Promise<boolean>
+  /** Billing's builders: the referral functions check their policies through the same administrators list and limits. */
+  fn: PackagedBuilders
   /** The billing entity that owns an order's customer: the workspace's owner, or the account itself. */
   ownerOf: (ctx: RunQueryCtx, entityId: string) => Promise<string | null>
   /** Where a person's rewards land: their own billing entity (their personal workspace, or the account itself) and the address it is billed to. `null` for an account that is gone or banned. */
@@ -64,7 +63,7 @@ export function createRewards(
   discounts: CatalogDiscounts,
   passes: Pick<BillingPasses, 'rewardMonths'>,
 ): BillingRewards {
-  const { components, config, billTo, adapter, reads, account, requireAdmin, requireProviderAccess } = context
+  const { components, config, billTo, adapter, reads, account, fn, requireProviderAccess } = context
   const findOne = components.backend.adapter.findOne as FunctionReference<'query', 'internal'>
 
   const ownerOf: BillingRewards['ownerOf'] = async (ctx, entityId) => {
@@ -122,16 +121,7 @@ export function createRewards(
       const found = await giftCaller(ctx, what, rule, account)
       return { userId: found.userId, email: found.email, ...(found.name ? { name: found.name } : {}) }
     },
-    requireAdmin,
-    isAdmin: async (ctx, what) => {
-      try {
-        await requireAdmin(ctx, what, ADMIN_READ)
-        return true
-      }
-      catch {
-        return false
-      }
-    },
+    fn,
     ownerOf,
     recipientOf,
     orderIsSound,

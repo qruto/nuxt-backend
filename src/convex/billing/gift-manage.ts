@@ -1,11 +1,9 @@
-import { actionGeneric, type Auth, type FunctionReference, type GenericDataModel, type GenericQueryCtx, internalActionGeneric, type Scheduler } from 'convex/server'
+import type { Auth, FunctionReference, GenericDataModel, GenericQueryCtx, Scheduler } from 'convex/server'
 import { v } from 'convex/values'
-import { RECENT_SIGN_IN_TTL } from '../core/constants.js'
 import { UNDELIVERABLE_CAUSES, undeliverableReason } from '../core/delivery.js'
 import { backendError, getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { normalizeEmail } from '../core/tokens.js'
-import { refuseStaleSignIn } from '../core/policy.js'
 import type { BillingContext } from './context.js'
 import { GIFT_ACCESS, giftCaller } from './gift-access.js'
 import { giftDeliverAt } from './gift-rules.js'
@@ -71,18 +69,17 @@ function sentOf(gift: GiftRecord, delivered: GiftKit['delivered']) {
 
 /** The purchaser's side of gifts, and the sweep. */
 export function createGiftManagement(context: BillingContext, kit: GiftKit) {
-  const { components, account, requireProviderAccess, throttle } = context
+  const { components, account, requireProviderAccess, throttle, fn } = context
   const gifts = components.backend.gifts
 
-  /** The caller as the gift's purchaser, or the refusal; `stepUp` also asks for a recent sign-in, after the gift is known to be theirs. */
-  const purchaserOf = async (ctx: RunQueryCtx & { auth: Auth }, what: string, giftId: string, stepUp = false) => {
+  /** The caller as the gift's purchaser, or the refusal. */
+  const purchaserOf = async (ctx: RunQueryCtx & { auth: Auth }, what: string, giftId: string) => {
     const caller = await giftCaller(ctx, what, GIFT_ACCESS.buy, account)
     const gift = await ctx.runQuery(gifts.get, { giftId })
     // A gift that does not exist refuses like someone else's.
     if (!gift || gift.purchaserUserId !== caller.userId) {
       throw backendError('forbidden', { reason: 'not_owner' }, `[nuxt-backend] ${what}: this gift was not sent by you.`)
     }
-    if (stepUp) refuseStaleSignIn(caller.claims, RECENT_SIGN_IN_TTL, what)
     return { caller, gift }
   }
 
@@ -122,7 +119,9 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * Send a delivered gift's notice again, for a recipient who lost it: at
    * most one an hour and six in all, so nobody can use it to flood an inbox.
    */
-  const resendGift = actionGeneric({
+  const resendGift = fn.action('resendGift', {
+    policy: { access: 'user', sensitive: true },
+    returns: v.null(),
     args: { giftId: v.string() },
     handler: async (ctx, { giftId }) => {
       const what = 'resendGift'
@@ -145,7 +144,7 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * the gift is delivered. The same checks as a new gift, the purchaser's own
    * address, the app's \`canGift\` and the address's daily limit included.
    */
-  const changeGiftRecipient = actionGeneric({ args: { giftId: v.string(), recipientEmail: v.string() }, handler: async (ctx, { giftId, recipientEmail: typed }) => {
+  const changeGiftRecipient = fn.action('changeGiftRecipient', { policy: { access: 'user', sensitive: true }, returns: v.null(), args: { giftId: v.string(), recipientEmail: v.string() }, handler: async (ctx, { giftId, recipientEmail: typed }) => {
     const what = 'changeGiftRecipient'
     const { caller, gift } = await purchaserOf(ctx, what, giftId)
     requireOpen(gift, what)
@@ -176,7 +175,7 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * Move the delivery date of a gift not delivered yet, up to a year ahead; a
    * date that is now or past delivers it at once.
    */
-  const rescheduleGift = actionGeneric({ args: { giftId: v.string(), deliverAt: v.number() }, handler: async (ctx, { giftId, deliverAt }) => {
+  const rescheduleGift = fn.action('rescheduleGift', { policy: { access: 'user', sensitive: true }, returns: v.null(), args: { giftId: v.string(), deliverAt: v.number() }, handler: async (ctx, { giftId, deliverAt }) => {
     const what = 'rescheduleGift'
     const { caller, gift } = await purchaserOf(ctx, what, giftId)
     requireOpen(gift, what)
@@ -201,9 +200,9 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * operator to refund outside the provider: ledger-gifts.ts). A claimed
    * gift can't be taken back.
    */
-  const cancelGift = actionGeneric({ args: { giftId: v.string() }, handler: async (ctx, { giftId }) => {
+  const cancelGift = fn.action('cancelGift', { policy: { access: 'user', recentSignIn: true }, returns: v.null(), args: { giftId: v.string() }, handler: async (ctx, { giftId }) => {
     const what = 'cancelGift'
-    const { caller, gift } = await purchaserOf(ctx, what, giftId, true)
+    const { caller, gift } = await purchaserOf(ctx, what, giftId)
     requireOpen(gift, what)
     await requireUnstarted(gift, what)
     requireProviderAccess('gift cancellation')
@@ -245,7 +244,9 @@ export function createGiftManagement(context: BillingContext, kit: GiftKit) {
    * it runs again a minute later; a run where everything failed (the
    * provider down, say) leaves the rest to the hourly sweep.
    */
-  const runGiftSweep = internalActionGeneric({
+  const runGiftSweep = fn.action('runGiftSweep', {
+    policy: { access: 'internal' },
+    returns: v.null(),
     args: { op: v.optional(v.literal('sweep')), giftId: v.optional(v.string()) },
     handler: async (ctx, { giftId }) => {
       if (giftId) {

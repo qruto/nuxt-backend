@@ -25,8 +25,8 @@
 // - `input:<rule>`: the principal, choosing what `inputs` says only the server
 //   may choose.
 //
-// The runtime rows live beside the functions (`BILLING_ACCESS`,
-// `ADMIN_WRITE`, each auth function's own); this registry mirrors them, and
+// The runtime rows live beside the functions (their policies, billing's
+// `BILLING_ACCESS`, each auth function's own); this registry mirrors them, and
 // the probes hold the two together.
 //
 // One file per domain of the package (and per setup an app opts into), so a

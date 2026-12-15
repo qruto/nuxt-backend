@@ -88,6 +88,8 @@ export const getAccountExport: PackagedApi['getAccountExport'] = /* @__PURE__ */
 export const getActivation: PackagedApi['getActivation'] = /* @__PURE__ */ forward('events', 'getActivation', 'query', 'public')
 /** `backend:getAdminBilling`: a public query of billing, with the `billing` key. */
 export const getAdminBilling: PackagedApi['getAdminBilling'] = /* @__PURE__ */ forward('billing', 'getAdminBilling', 'query', 'public', 'billing')
+/** `backend:getAdminReferrals`: a public query of referrals, with the `referrals` key. */
+export const getAdminReferrals: PackagedApi['getAdminReferrals'] = /* @__PURE__ */ forward('referrals', 'getAdminReferrals', 'query', 'public', 'referrals')
 /** `backend:getAdminRevenue`: a public action of billing, with the `billing` key. */
 export const getAdminRevenue: PackagedApi['getAdminRevenue'] = /* @__PURE__ */ forward('billing', 'getAdminRevenue', 'action', 'public', 'billing')
 /** `backend:getAnnouncements`: a public query of email. */
@@ -140,8 +142,8 @@ export const getPricing: PackagedApi['getPricing'] = /* @__PURE__ */ forward('bi
 export const getPushConfig: PackagedApi['getPushConfig'] = /* @__PURE__ */ forward('notifications', 'getPushConfig', 'query', 'public')
 /** `backend:getReferralCode`: a public mutation of referrals, with the `referrals` key. */
 export const getReferralCode: PackagedApi['getReferralCode'] = /* @__PURE__ */ forward('referrals', 'getReferralCode', 'mutation', 'public', 'referrals')
-/** `backend:getReferralConsole`: a public query of referrals, with the `referrals` key. */
-export const getReferralConsole: PackagedApi['getReferralConsole'] = /* @__PURE__ */ forward('referrals', 'getReferralConsole', 'query', 'public', 'referrals')
+/** `backend:getReferralPreview`: a public query of referrals, with the `referrals` key. */
+export const getReferralPreview: PackagedApi['getReferralPreview'] = /* @__PURE__ */ forward('referrals', 'getReferralPreview', 'query', 'public', 'referrals')
 /** `backend:getReferrals`: a public query of referrals, with the `referrals` key. */
 export const getReferrals: PackagedApi['getReferrals'] = /* @__PURE__ */ forward('referrals', 'getReferrals', 'query', 'public', 'referrals')
 /** `backend:getReports`: a public query of admin, with the `admin.reports` key. */
@@ -216,8 +218,6 @@ export const planWaitlistWave: PackagedApi['planWaitlistWave'] = /* @__PURE__ */
 export const previewAnnouncement: PackagedApi['previewAnnouncement'] = /* @__PURE__ */ forward('email', 'previewAnnouncement', 'mutation', 'public')
 /** `backend:previewEmails`: an internal query of email. */
 export const previewEmails: PackagedApi['previewEmails'] = /* @__PURE__ */ forward('email', 'previewEmails', 'query', 'internal')
-/** `backend:previewReferral`: a public query of referrals, with the `referrals` key. */
-export const previewReferral: PackagedApi['previewReferral'] = /* @__PURE__ */ forward('referrals', 'previewReferral', 'query', 'public', 'referrals')
 /** `backend:publishAnnouncement`: a public mutation of email. */
 export const publishAnnouncement: PackagedApi['publishAnnouncement'] = /* @__PURE__ */ forward('email', 'publishAnnouncement', 'mutation', 'public')
 /** `backend:recordSource`: a public mutation of events. */

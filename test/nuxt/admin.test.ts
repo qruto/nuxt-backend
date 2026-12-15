@@ -1265,7 +1265,7 @@ describe('the Billing tab', () => {
   })
 
   it('says the tab is for administrators to anyone else', async () => {
-    answers.set(key('billing:getAdminBilling', {}), null)
+    answers.set(key('billing:getAdminBilling', {}), REFUSED)
     const wrapper = billingTab()
     await flushPromises()
     expect(wrapper.text()).toContain('Only administrators see billing records.')

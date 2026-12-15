@@ -170,7 +170,7 @@ export interface BackendOptions extends BackendConfig {
   /** Files: accepted types, sizes, quotas. */
   storage?: StorageOptions
   /** Billing. Optional: without it billing is not built, and its functions and its webhook answer `unavailable`. */
-  billing?: Omit<SetupBillingConfig, 'email' | 'audit' | 'paths' | 'hooks'>
+  billing?: Omit<SetupBillingConfig, 'email' | 'audit' | 'paths' | 'hooks' | 'rateLimiter' | 'adminRoles' | 'adminUserIds'>
   /** AI. Optional, and needs `billing` beside it: without it, AI's functions and its stream answer `unavailable`. */
   ai?: AiOptions
   /** Referrals. Optional, and needs `billing` beside it: without it, the referral functions answer `unavailable`. */
@@ -434,7 +434,7 @@ export function defineBackend(options: BackendOptions = {}): Backend {
   // An optional domain is built only once its key is here. Building billing
   // reads the deployment's env (`BILLING_PROVIDER`, the provider's keys), and
   // an app without billing must not fail its push over a variable it never uses.
-  const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, email, audit: events, paths, hooks: billingHooks(options.hooks) } as SetupBillingConfig) : undefined
+  const billing = configured.has('billing') ? setupBilling(components, { ...options.billing, ...administrators, email, audit: events, paths, rateLimiter: limits, hooks: billingHooks(options.hooks) } as SetupBillingConfig) : undefined
   // Left out as a key, not passed as undefined: a factory reads an undefined dependency as an import cycle.
   const ownBilling = billing ? { billing } : {}
   const account = setupAccount(components, { ...options.account, audit: events, ...ownBilling, email, paths, rateLimiter: limiter })

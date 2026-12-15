@@ -48,7 +48,7 @@ const PREVIEW: ReferralPreview = { inviter: 'Ada', program: { referred: { kind: 
 
 /** The backend of a public app (the phase read) with this link's preview. */
 function backendWith(preview: ReferralPreview | null = PREVIEW, user?: Record<string, unknown>): BackendMock {
-  const backend = createBackendMock({ ...(user ? { user } : {}), queries: { 'access:getAccessPhase': { phase: 'public' }, 'referrals:previewReferral': (args: { code: string }) => (args.code === 'ADA123' ? preview : null) } })
+  const backend = createBackendMock({ ...(user ? { user } : {}), queries: { 'access:getAccessPhase': { phase: 'public' }, 'referrals:getReferralPreview': (args: { code: string }) => (args.code === 'ADA123' ? preview : null) } })
   backend.stub('referrals:claimReferral', () => ({ claimed: true }))
   return backend
 }
@@ -78,12 +78,12 @@ describe('useReferralInvite', () => {
     const invite = await withInvite()
     expect([invite.isLoading.value, invite.isReady.value, invite.preview.value?.inviter]).toEqual([false, true, 'Ada'])
 
-    backend.state.queries['referrals:previewReferral'] = (args: { code: string }) => (args.code === 'ADA123' ? PREVIEW : undefined)
+    backend.state.queries['referrals:getReferralPreview'] = (args: { code: string }) => (args.code === 'ADA123' ? PREVIEW : undefined)
     Object.assign(route, { path: '/r/GRACE1', fullPath: '/r/GRACE1', params: { code: 'GRACE1' } })
     await flushPromises()
     expect([invite.isLoading.value, invite.isReady.value]).toEqual([true, false])
 
-    backend.state.queries['referrals:previewReferral'] = (args: { code: string }) => (args.code === 'GRACE1' ? { ...PREVIEW, inviter: 'Grace' } : PREVIEW)
+    backend.state.queries['referrals:getReferralPreview'] = (args: { code: string }) => (args.code === 'GRACE1' ? { ...PREVIEW, inviter: 'Grace' } : PREVIEW)
     await flushPromises()
     expect([invite.isLoading.value, invite.isReady.value, invite.preview.value?.inviter]).toEqual([false, true, 'Grace'])
   })
@@ -100,7 +100,7 @@ describe('the referral link\'s page', () => {
     expect(part(wrapper, 'landing').attributes('aria-busy')).toBe('true')
     expect(part(wrapper, 'landing-status').attributes('role')).toBe('status')
     expect(part(wrapper, 'landing-status').text()).toBe('Checking the link…')
-    backend.state.queries['referrals:previewReferral'] = PREVIEW
+    backend.state.queries['referrals:getReferralPreview'] = PREVIEW
     await flushPromises()
     expect(state(wrapper)).toBe('ready')
     expect(part(wrapper, 'landing').attributes('aria-busy')).toBeUndefined()
@@ -216,7 +216,7 @@ describe('the referral link\'s page', () => {
     backendWith()
     required.length = 0
     // The app's function tree with its referral program and no access functions.
-    const api = { referrals: { previewReferral: makeFunctionReference('referrals:previewReferral'), claimReferral: makeFunctionReference('referrals:claimReferral') } }
+    const api = { referrals: { getReferralPreview: makeFunctionReference('referrals:getReferralPreview'), claimReferral: makeFunctionReference('referrals:claimReferral') } }
     const wrapper = await mountSuspended(defineComponent({
       setup() {
         provide(BackendApiKey, api)
@@ -265,7 +265,7 @@ describe('the referral link\'s page', () => {
 
   it('says a link that cannot be read no longer works, and keeps the reason', async () => {
     const backend = backendWith()
-    backend.fail('referrals:previewReferral', backendError('rate_limited'))
+    backend.fail('referrals:getReferralPreview', backendError('rate_limited'))
     const wrapper = await landing()
     expect(state(wrapper)).toBe('invalid')
     expect(part(wrapper, 'landing-status').text()).toBe('This link no longer works.')
@@ -290,10 +290,10 @@ describe('the referral link\'s page', () => {
   })
 
   it('reads another backend through `api`', async () => {
-    const backend = createBackendMock({ queries: { 'partners:previewReferral': () => PREVIEW } })
-    const invite = await withInvite({ api: { previewReferral: makeFunctionReference<'query'>('partners:previewReferral') } as never })
+    const backend = createBackendMock({ queries: { 'partners:getReferralPreview': () => PREVIEW } })
+    const invite = await withInvite({ api: { getReferralPreview: makeFunctionReference<'query'>('partners:getReferralPreview') } as never })
     expect(invite.preview.value).toEqual(PREVIEW)
-    expect(backend.callsTo('referrals:previewReferral')).toEqual([])
+    expect(backend.callsTo('referrals:getReferralPreview')).toEqual([])
   })
 
   it('lets a signed-in person claim with a button, then go on', async () => {
@@ -350,7 +350,7 @@ describe('the referral link\'s page', () => {
     expect(backend.callsTo('referrals:claimReferral')).toEqual([{ code: 'ADA123', fromSignIn: true }])
     expect(state(wrapper)).toBe('claimed')
     // Never twice, whatever reads again.
-    backend.state.queries['referrals:previewReferral'] = { ...PREVIEW }
+    backend.state.queries['referrals:getReferralPreview'] = { ...PREVIEW }
     await flushPromises()
     expect(backend.callsTo('referrals:claimReferral')).toHaveLength(1)
   })
