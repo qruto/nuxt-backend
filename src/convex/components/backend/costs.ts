@@ -212,12 +212,13 @@ const dollars = (value: number) => `$${value.toFixed(2)}`
  * once the UTC day's spend reaches `limitUsd`, turn the `pause_ai` kill
  * switch on, marked as the limit's, record `ai.spend_limit_reached` and
  * raise the `ai_spend_limit` alert, and lift it again when the next UTC day
- * begins. A day already over, a `pause_ai` the limit already turned on,
- * and any override of `pause_ai` an administrator set are left as they
- * are: an administrator who paused AI, targeted a pause, or resumed AI
- * (`enabled: false`) after the limit tripped keeps that decision, and the
- * limit records and schedules nothing over it. Scheduled by the mutation
- * that recorded a cost, so it alone reads every row of the day.
+ * begins. A `pause_ai` that is on already, the limit's or an
+ * administrator's, is left as it is, and so is one an administrator turned
+ * off after the limit tripped: AI stays on until that day ends. Any other
+ * override pauses nothing, so the limit takes its place; left alone, one
+ * "off" from months ago would switch the limit off for good. Scheduled by
+ * the mutation that recorded a cost, so it alone reads every row of the
+ * day.
  */
 export const checkSpendLimit = internalMutation({
   args: { day: v.number(), limitUsd: v.number() },
@@ -229,9 +230,12 @@ export const checkSpendLimit = internalMutation({
     if (usd < limitUsd) return null
     const key = PAUSE_FLAGS.ai
     const row = await ctx.db.query('flagOverrides').withIndex('key', q => q.eq('key', key)).unique()
-    // An administrator's override, whatever it says, is theirs; the limit's own is already on.
-    if (row) return null
-    await ctx.db.insert('flagOverrides', { key, override: { enabled: true }, updatedAt: now, setBy: SPEND_LIMIT })
+    if (row?.override.enabled) return null
+    // Tripped today already, and off again since: an administrator resumed AI for the rest of the day.
+    if (row?.limitReachedAt !== undefined && dayOf(row.limitReachedAt) === day) return null
+    const pause = { key, override: { enabled: true }, updatedAt: now, setBy: SPEND_LIMIT, limitReachedAt: now } as const
+    if (row) await ctx.db.replace('flagOverrides', row._id, pause)
+    else await ctx.db.insert('flagOverrides', pause)
     const figures = { usd: Number(usd.toFixed(4)), limit: limitUsd }
     // On the activity trail, by the app: no one signed in turned it on.
     await ctx.db.insert('auditEvents', { type: 'ai.spend_limit_reached', data: figures, at: now })
@@ -247,8 +251,9 @@ export const checkSpendLimit = internalMutation({
 
 /**
  * Lift the `pause_ai` the spend limit turned on, once its day is over: only
- * an override the limit set, never one an administrator set or changed
- * since. Answers whether it lifted one.
+ * an override the limit set (or holds off since an administrator resumed
+ * AI), never one an administrator stored since. Answers whether it lifted
+ * one.
  */
 export const resetSpendLimit = internalMutation({
   args: {},

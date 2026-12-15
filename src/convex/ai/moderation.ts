@@ -7,7 +7,7 @@ import type { RecordCost } from './costs.js'
 import { upstreamErrorOf } from './job-errors.js'
 import { DEFAULT_MODERATION_MODEL } from './model-id.js'
 import { convexGatewayModel, FALLBACK_NAME, loadSdk, meteredModel, modelIdOf, type ModelCall, modelRefusal, type ModelRoute, type ModelRouting, noticeConvexGateway, requireModelId, routeModel } from './models.js'
-import type { KnownAbuseProvider, ModerationImage, ModerationProvider } from './moderation-providers.js'
+import { type KnownAbuseProvider, type ModerationImage, type ModerationProvider, providerRefused } from './moderation-providers.js'
 import { type CategoryScore, classifierReading, combineReadings, flaggedCategories, inGrayBand, llamaGuardCategory, llamaGuardCode, MODERATION_CATEGORIES, type ModerationCategory, type ProviderReading, requireThresholds, thresholdsFor } from './moderation-taxonomy.js'
 
 // Content safety's check (`ai.moderate`, `ai.requireSafe`, `moderate` on a
@@ -516,6 +516,8 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 async function matchKnownAbuse(provider: KnownAbuseProvider, images: readonly ModerationImage[]): Promise<(Omit<ModerationVerdict, 'blocked' | 'escalate'> & { hash: string }) | undefined> {
   for (const image of images) {
     const { matched, code } = await provider.match(image, runtimeEnv())
+    // Only a plain `false` clears an image: an answer that says neither is none.
+    if (typeof matched !== 'boolean') throw providerRefused(provider.id, 'did not say whether the image matched')
     if (!matched) continue
     return {
       flagged: true,
@@ -641,11 +643,19 @@ export function createModeration(config: { moderation?: ModerationConfig, routin
     return { flagged: categories.length > 0 || unsafe, categories, codes, scores, providers: [...new Set(readings.map(reading => reading.provider))], decision: { model, thresholds } }
   }
 
+  /** Whether a second opinion could change the verdict: no score reached its threshold, and one sits just under it. */
+  const undecided = (readings: readonly ProviderReading[], thresholds: Record<string, number>): boolean => {
+    const scores = combineReadings(readings)
+    return flaggedCategories(scores, thresholds).length === 0 && inGrayBand(scores, thresholds)
+  }
+
   /**
    * Every provider's reading but a known-abuse match's: the text through the
    * classifier; the images through the image providers, or the classifier
    * when the app names none; and a second opinion only where a score sits
-   * just under its threshold, which can raise a score, never lower one.
+   * just under its threshold and nothing is flagged yet. It can raise a
+   * score, never lower one, so on flagged content it would change nothing
+   * but send suspected abuse material to one more provider.
    */
   const readingsOf = async (ctx: ModerationCtx, text: string, images: ModerationImage[], thresholds: Record<string, number>, chosen: Classifier | undefined, stage: string | undefined): Promise<{ readings: ProviderReading[], unsafe: boolean, model: string }> => {
     const readings: ProviderReading[] = []
@@ -656,7 +666,7 @@ export function createModeration(config: { moderation?: ModerationConfig, routin
       for (const provider of imageProviders) readings.push(await provider.check({ images, stage }, runtimeEnv()))
       const minors = await minorsReading(ctx, images)
       if (minors) readings.push(minors)
-      if (secondOpinion && inGrayBand(combineReadings(readings), thresholds)) readings.push(await secondOpinion.check({ images, stage }, runtimeEnv()))
+      if (secondOpinion && !read?.flagged && undecided(readings, thresholds)) readings.push(await secondOpinion.check({ images, stage }, runtimeEnv()))
     }
     return { readings, unsafe: read?.flagged ?? false, model: read?.model ?? modelIdOf(named) ?? DEFAULT_MODERATION_MODEL }
   }
@@ -665,13 +675,16 @@ export function createModeration(config: { moderation?: ModerationConfig, routin
    * The classifier's reading of the images for `minors_sexual` alone, when
    * no image provider judges it and the classifier reads images (Llama
    * Guard 4 does): so a sexual image of a minor no hash list knows still
-   * escalates as `S4`. Its other codes are left to the image providers.
+   * escalates as `S4`. Its other codes are left to the image providers; an
+   * unsafe verdict with no code at all may mean `S4`, so it is refused as
+   * unchecked.
    */
   const minorsReading = async (ctx: ModerationCtx, images: readonly ModerationImage[]): Promise<ProviderReading | undefined> => {
     if (imageProviders.some(provider => provider.imageCategories?.includes('minors_sexual'))) return undefined
     const chosen = await classifier()
     if (!readsImages(named ?? chosen.id)) return undefined
     const read = await askClassifier(ctx, '', images, chosen)
+    if (read.flagged && read.codes.length === 0) throw providerRefused(read.model, 'called an image unsafe and named no category')
     const reading = classifierReading(read.model, read.codes)
     return { provider: read.model, scores: { minors_sexual: reading.scores.minors_sexual ?? { score: 0, supported: true } }, codes: read.codes.filter(code => llamaGuardCategory(code) === 'minors_sexual') }
   }

@@ -335,6 +335,7 @@ describe('receiving', () => {
       html: '<p>I agree with you.</p>',
       attachments: [{ name: 'a.png', size: 10 }],
       receivedAt: Date.parse('2026-10-27T08:59:58.000Z'),
+      authentication: { spf: 'pass', dkim: 'pass', dmarc: 'pass' },
     })
     const admin = await asUser(t, { role: 'admin' })
     expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'reply', thread: 'strip:1', text: 'I agree with you.', account: expect.objectContaining({ id: ana.userId }), canReply: false })])
@@ -417,6 +418,21 @@ describe('receiving', () => {
     expect(event.message).toMatchObject({ from: 'receipts@vendor.example', text: 'Your receipt.' })
     const admin = await asUser(t, { role: 'admin' })
     expect((await admin.query(inboxOf, {}))!.rows).toEqual([expect.objectContaining({ kind: 'workspace', workspaceId })])
+  })
+
+  test('tells onWorkspaceMail what the sender\'s checks answered, since mail that merely did not fail DMARC gets through', async () => {
+    const workspaceId = await seedWorkspace(t, { name: 'Studio' })
+    const slug = ((await t.query(components.backend.adapter.findOne, { model: 'organization', where: [{ field: '_id', value: workspaceId }] })) as { slug: string }).slug
+    const heard = async (authentication: Record<string, string> | null) => {
+      hooks.onWorkspaceMail.mockClear()
+      readAs(authentication)
+      await post('email.received', mail([`${slug}@in.panels.example`], 'receipts@vendor.example'))
+      expect(hooks.onWorkspaceMail).toHaveBeenCalledTimes(1)
+      return (hooks.onWorkspaceMail.mock.calls[0] as [unknown, { message: InboundMessage }])[1].message.authentication
+    }
+    expect(await heard({ spf: 'pass', dkim: 'gray', dmarc: 'gray' })).toEqual({ spf: 'pass', dkim: 'gray', dmarc: 'gray' })
+    // The provider gave no results: nothing is claimed about the sender.
+    expect(await heard(null)).toBeNull()
   })
 
   test('drops mail past the inbound rate limit', async () => {

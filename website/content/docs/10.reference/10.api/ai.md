@@ -147,9 +147,10 @@ A ceiling on what AI costs the whole app in one UTC day, in US dollars, as
 the gateway reports each call's cost. Once the day's spend reaches it, the
 `pause_ai` kill switch turns on: every metered call, stream, job, chat
 reply and safety check is refused (`unavailable`, reason `ai_paused`) until the next UTC
-day begins, when the pause lifts by itself. An override of `pause_ai` an
-administrator set (a pause, a targeted one, or a resume) is never written
-over, and the lift leaves it. The `ai.spend_limit_reached`
+day begins, when the pause lifts by itself. A pause an administrator set
+stays until they lift it. One who turns the limit's pause off resumes AI
+until that day ends, and the next day is limited again: no other override
+of `pause_ai` switches the limit off. The `ai.spend_limit_reached`
 event and the `ai_spend_limit` alert record it. A call already running
 finishes, so the day can end a little over.
 

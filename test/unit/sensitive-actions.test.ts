@@ -41,7 +41,7 @@ const UNLIMITED: Record<string, string> = {
   confirmEmailTopic: 'The emailed link is signed under the auth secret, and confirms the one topic it names: a forged one reads and writes nothing.',
   getSandboxInbox: 'Answers nothing on production, nor where EMAIL_DEV_INBOX is not set: it writes nothing, and its reads of the provider are cached whatever address is asked for.',
   leaveWaitlist: 'The status link is signed under the auth secret, and takes out its one entry once: a forged or used one writes nothing. Leaving is a way out.',
-  unsubscribeByLink: 'The emailed link is signed under the auth secret, and only takes mail away: a forged one reads and writes nothing. A limit could keep mail coming that a person refused.',
+  unsubscribeByLink: 'The emailed link is signed under the auth secret, and only takes mail away: a forged one reads and writes nothing. A limiter could keep mail coming that a person refused: the component alone counts, and only what the links of one contact change (20 a minute).',
 }
 
 const routeRows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => key.startsWith('/')) as Array<[string, SensitiveAction]>

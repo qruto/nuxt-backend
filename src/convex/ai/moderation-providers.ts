@@ -110,6 +110,16 @@ async function send(provider: string, request: ProviderRequest): Promise<unknown
   }
 }
 
+/**
+ * A score as a provider answers one: a number from 0. Anything else (none,
+ * `null`, a string) is an answer the check cannot read, so the content is
+ * refused as unchecked: read as 0, it would pass as clean.
+ */
+function scoreIn(provider: string, what: string, value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw providerRefused(provider, `answered without a score for ${what}`)
+  return value
+}
+
 /** How long a check waits for a provider: past it, the content is refused as unchecked. */
 const PROVIDER_TIMEOUT_MS = 30_000
 
@@ -158,8 +168,13 @@ const UNSUPPORTED: CategoryScore = { score: 0, supported: false }
 
 // ── Azure AI Content Safety ──────────────────────────────────────────────
 
+const AZURE = 'azure-content-safety'
+
 /** The most an image Azure AI Content Safety reads may weigh, and its longest side. */
 export const AZURE_IMAGE_LIMITS = { bytes: 4 * 1024 * 1024, side: 7200, minSide: 50 } as const
+
+/** The categories Azure AI Content Safety is asked for: an answer without one of them is no answer. */
+const AZURE_CATEGORIES = ['Hate', 'SelfHarm', 'Sexual', 'Violence'] as const
 
 /** The Azure AI Content Safety API version the adapter speaks. */
 const AZURE_API_VERSION = '2024-09-01'
@@ -192,10 +207,16 @@ function requireAzureImage(image: ModerationImage, stage: string | undefined): v
   }
 }
 
-/** Azure's severities as a reading: text on 0 to 7, images on 0, 2, 4 and 6. */
-export function azureReading(analysis: ReadonlyArray<{ category: string, severity?: number }>, input: 'text' | 'image'): ProviderReading {
+/**
+ * Azure's severities as a reading: text on 0 to 7, images on 0, 2, 4 and 6.
+ * An answer without a severity for each category it was asked for is
+ * refused as unchecked.
+ */
+export function azureReading(analysis: unknown, input: 'text' | 'image'): ProviderReading {
   const top = input === 'text' ? 7 : 6
-  const severity = (name: string) => analysis.find(entry => entry.category === name)?.severity ?? 0
+  const entries: Array<{ category?: unknown, severity?: unknown } | null> = Array.isArray(analysis) ? analysis : []
+  const found = AZURE_CATEGORIES.map(name => [name, scoreIn(AZURE, name, entries.find(entry => entry?.category === name)?.severity)] as const)
+  const severity = (name: typeof AZURE_CATEGORIES[number]) => found.find(([category]) => category === name)![1]
   const sexual = severity('Sexual')
   const scores: Partial<Record<ModerationCategory, CategoryScore>> = {
     // A sexual severity of 4 or more is sexual; 2 and 3 are suggestive.
@@ -209,8 +230,8 @@ export function azureReading(analysis: ReadonlyArray<{ category: string, severit
     weapons: UNSUPPORTED,
     drugs: UNSUPPORTED,
   }
-  const codes = analysis.filter(entry => (entry.severity ?? 0) > 0).map(entry => `${entry.category}:${entry.severity}`)
-  return { provider: 'azure-content-safety', scores, codes }
+  const codes = found.filter(([, value]) => value > 0).map(([category, value]) => `${category}:${value}`)
+  return { provider: AZURE, scores, codes }
 }
 
 /**
@@ -224,12 +245,13 @@ export function azureReading(analysis: ReadonlyArray<{ category: string, severit
  * checked at: downscale it first, a model's output included.
  */
 export function azureContentSafety(options: AzureContentSafetyOptions): ModerationProvider {
-  const id = 'azure-content-safety'
+  const id = AZURE
   if (typeof options?.region !== 'string' || !options.region.trim()) throw new TypeError('[nuxt-backend] azureContentSafety: name the `region` your Content Safety resource runs in, such as \'francecentral\'.')
-  const call = async (env: Env, path: string, body: unknown) => {
+  const call = async (env: Env, path: string, body: object): Promise<unknown> => {
     const endpoint = withoutTrailingSlashes(envOf(env, 'CONTENT_SAFETY_ENDPOINT', id))
     const key = envOf(env, 'CONTENT_SAFETY_KEY', id)
-    return await send(id, { url: `${endpoint}/contentsafety/${path}?api-version=${AZURE_API_VERSION}`, headers: { 'Ocp-Apim-Subscription-Key': key }, body }) as { categoriesAnalysis?: Array<{ category: string, severity?: number }> }
+    const answer = await send(id, { url: `${endpoint}/contentsafety/${path}?api-version=${AZURE_API_VERSION}`, headers: { 'Ocp-Apim-Subscription-Key': key }, body: { ...body, categories: AZURE_CATEGORIES } }) as { categoriesAnalysis?: unknown } | null
+    return answer?.categoriesAnalysis
   }
   return {
     kind: 'classifier',
@@ -240,10 +262,10 @@ export function azureContentSafety(options: AzureContentSafetyOptions): Moderati
     region: options.region.trim(),
     check: async ({ text, images, stage }, env) => {
       const readings: ProviderReading[] = []
-      if (text) readings.push(azureReading((await call(env, 'text:analyze', { text, outputType: 'EightSeverityLevels' })).categoriesAnalysis ?? [], 'text'))
+      if (text) readings.push(azureReading(await call(env, 'text:analyze', { text, outputType: 'EightSeverityLevels' }), 'text'))
       for (const image of images) {
         requireAzureImage(image, stage)
-        readings.push(azureReading((await call(env, 'image:analyze', { image: { content: base64(image.bytes) }, outputType: 'FourSeverityLevels' })).categoriesAnalysis ?? [], 'image'))
+        readings.push(azureReading(await call(env, 'image:analyze', { image: { content: base64(image.bytes) }, outputType: 'FourSeverityLevels' }), 'image'))
       }
       return mergeReadings(id, readings)
     },
@@ -256,6 +278,8 @@ function mergeReadings(provider: string, readings: readonly ProviderReading[]): 
 }
 
 // ── OpenAI moderation ────────────────────────────────────────────────────
+
+const OPENAI = 'openai-moderation'
 
 /** The OpenAI moderation model the adapter asks. */
 const OPENAI_MODERATION_MODEL = 'omni-moderation-latest'
@@ -278,23 +302,29 @@ const OPENAI_CATEGORIES: ReadonlyArray<[ModerationCategory, readonly string[]]> 
   ['drugs', ['illicit']],
 ]
 
+/** The categories OpenAI judges in an image; in text it judges every one. */
+const OPENAI_IMAGE_CATEGORIES: readonly ModerationCategory[] = ['sexual', 'violence', 'self_harm']
+
 /**
  * OpenAI's answer as a reading. A category is judged only for the input
  * types it applied to (`category_applied_input_types`): for an image,
  * OpenAI reads sexual, violence and self-harm alone, and answers 0 for the
  * rest, `sexual/minors` included, which reads as unjudged, never as safe.
+ * An answer that leaves out a score, or says it did not judge a category it
+ * judges in this input, is refused as unchecked.
  */
-export function openAiReading(result: OpenAiResult, input: 'text' | 'image'): ProviderReading {
+export function openAiReading(result: OpenAiResult | null | undefined, input: 'text' | 'image'): ProviderReading {
   const scores: Partial<Record<ModerationCategory, CategoryScore>> = {}
-  const applied = result.category_applied_input_types
   for (const [category, names] of OPENAI_CATEGORIES) {
-    const judged = names.filter(name => applied?.[name]?.includes(input) ?? input === 'text')
+    const judged = names.filter(name => result?.category_applied_input_types?.[name]?.includes(input))
+    const judges = input === 'text' || OPENAI_IMAGE_CATEGORIES.includes(category)
+    if (judges && judged.length < names.length) throw providerRefused(OPENAI, `did not say it judged ${category} in the ${input}`)
     scores[category] = judged.length === 0
       ? UNSUPPORTED
-      : { score: Math.max(...judged.map(name => result.category_scores?.[name] ?? 0)), supported: true }
+      : { score: Math.max(...judged.map(name => scoreIn(OPENAI, name, result?.category_scores?.[name]))), supported: true }
   }
-  const codes = Object.entries(result.categories ?? {}).filter(([, found]) => found).map(([name]) => name)
-  return { provider: 'openai-moderation', scores, codes }
+  const codes = Object.entries(result?.categories ?? {}).filter(([, found]) => found).map(([name]) => name)
+  return { provider: OPENAI, scores, codes }
 }
 
 /**
@@ -305,17 +335,17 @@ export function openAiReading(result: OpenAiResult, input: 'text' | 'image'): Pr
  * suspected abuse material. Reads `SECOND_OPINION_KEY`.
  */
 export function openaiModeration(): ModerationProvider {
-  const id = 'openai-moderation'
-  const call = async (env: Env, input: unknown): Promise<OpenAiResult> => {
+  const id = OPENAI
+  const call = async (env: Env, input: unknown): Promise<OpenAiResult | undefined> => {
     const key = envOf(env, 'SECOND_OPINION_KEY', id)
-    const answer = await send(id, { url: 'https://api.openai.com/v1/moderations', headers: { authorization: `Bearer ${key}` }, body: { model: OPENAI_MODERATION_MODEL, input } }) as { results?: OpenAiResult[] }
-    return answer.results?.[0] ?? {}
+    const answer = await send(id, { url: 'https://api.openai.com/v1/moderations', headers: { authorization: `Bearer ${key}` }, body: { model: OPENAI_MODERATION_MODEL, input } }) as { results?: OpenAiResult[] } | null
+    return answer?.results?.[0]
   }
   return {
     kind: 'classifier',
     id,
     reads: ['text', 'image'],
-    imageCategories: ['sexual', 'violence', 'self_harm'],
+    imageCategories: OPENAI_IMAGE_CATEGORIES,
     env: ['SECOND_OPINION_KEY'],
     check: async ({ text, images }, env) => {
       const readings: ProviderReading[] = []

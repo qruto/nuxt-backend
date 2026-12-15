@@ -125,25 +125,49 @@ describe('the daily spend limit', () => {
     expect(await pauseRow()).toMatchObject({ override: { enabled: true, message: 'Holding AI for the review.' } })
   })
 
-  test('never overwrites an administrator\'s resume or targeted pause, and the lift leaves both', async () => {
-    // The limit trips, and an administrator resumes AI for the rest of the day.
+  // The console's switch writes no override when it is turned off; a call of the app's own may store one that says off.
+  test.each([['the console\'s switch', null], ['a stored override', { enabled: false }]])('keeps AI on for the rest of the day once an administrator resumes it by %s, and limits the next day again', async (_how, off) => {
     await spend(11)
-    await t.mutation(api.flags.set, { key: 'pause_ai', override: { enabled: false, message: 'Resumed for the launch.' } })
+    expect(await pauseRow()).toMatchObject({ override: { enabled: true } })
+    await t.mutation(api.flags.set, { key: 'pause_ai', override: off })
     await spend(2)
-    expect(await t.run(ctx => ctx.db.query('flagOverrides').unique())).toMatchObject({ override: { enabled: false, message: 'Resumed for the launch.' } })
-    expect(await t.run(ctx => ctx.db.query('flagOverrides').unique())).not.toHaveProperty('setBy')
+    expect((await pauseRow())?.override.enabled ?? false).toBe(false)
     expect(await events()).toHaveLength(1)
-    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
-    expect(await pauseRow()).toMatchObject({ override: { enabled: false, message: 'Resumed for the launch.' } })
 
-    // A pause an administrator aimed at some workspaces keeps its fields when the limit is reached.
-    await t.mutation(api.flags.set, { key: 'pause_ai', override: { workspaces: ['workspace-9'], message: 'Paused for one team.' } })
+    // The next UTC day: the lift runs, AI stays on, and the limit works again.
+    vi.setSystemTime(NOW + DAY_MS)
+    await t.mutation(internal.costs.resetSpendLimit, {})
+    expect((await pauseRow())?.override.enabled ?? false).toBe(false)
+    await spend(9)
+    expect((await pauseRow())?.override.enabled ?? false).toBe(false)
+    await spend(2)
+    expect(await pauseRow()).toMatchObject({ override: { enabled: true } })
+    expect(await events()).toHaveLength(2)
+    vi.setSystemTime(NOW + 2 * DAY_MS)
+    expect(await t.mutation(internal.costs.resetSpendLimit, {})).toBe(true)
+    expect(await pauseRow()).toBeNull()
+  })
+
+  test('limits the day whatever was left on the switch before: paused once and turned on again, or an override that pauses nothing', async () => {
+    for (const left of [{ enabled: false }, { workspaces: ['workspace-9'] }]) {
+      await t.mutation(api.flags.set, { key: 'pause_ai', override: { enabled: true } })
+      await t.mutation(api.flags.set, { key: 'pause_ai', override: left })
+      await spend(11)
+      expect(await pauseRow()).toMatchObject({ override: { enabled: true } })
+      expect(await t.run(ctx => ctx.db.query('flagOverrides').unique())).toMatchObject({ setBy: 'spend_limit' })
+      await t.mutation(api.flags.set, { key: 'pause_ai', override: null })
+      vi.setSystemTime(Date.now() + DAY_MS)
+    }
+    expect(await events()).toHaveLength(2)
+  })
+
+  test('a pause an administrator sets and lifts after the limit tripped is theirs to lift: AI stays on that day', async () => {
     await spend(11)
-    expect(await pauseRow()).toMatchObject({ override: { workspaces: ['workspace-9'], message: 'Paused for one team.' } })
-    expect((await pauseRow())!.override).not.toHaveProperty('enabled')
-    vi.setSystemTime(Date.now() + DAY_MS)
-    expect(await t.mutation(internal.costs.resetSpendLimit, {})).toBe(false)
-    expect(await pauseRow()).toMatchObject({ override: { workspaces: ['workspace-9'] } })
+    await t.mutation(api.flags.set, { key: 'pause_ai', override: { enabled: true, message: 'Holding AI for the review.' } })
+    await t.mutation(api.flags.set, { key: 'pause_ai', override: null })
+    await spend(2)
+    expect((await pauseRow())?.override.enabled ?? false).toBe(false)
+    expect(await events()).toHaveLength(1)
   })
 
   test('the hourly check lifts a pause the limit left on past its day', async () => {

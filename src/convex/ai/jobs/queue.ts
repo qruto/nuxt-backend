@@ -483,7 +483,7 @@ export interface JobQueue {
    * view, with its owner and args, and its place in line while it waits.
    * `null` for an id that is no job. Decide in your function who may see it.
    */
-  get: (ctx: GenericQueryCtx<GenericDataModel>, jobId: string) => Promise<JobRecord | null>
+  get: (ctx: Pick<GenericQueryCtx<GenericDataModel>, 'runQuery'>, jobId: string) => Promise<JobRecord | null>
   /**
    * Cancel a job from a mutation of yours, whoever started it: a waiting job
    * leaves the line and its hold goes back; a running one stops after its
@@ -497,7 +497,8 @@ export interface JobQueue {
 
 export type Ctx = GenericMutationCtx<GenericDataModel>
 export type ActionCtx = GenericActionCtx<GenericDataModel>
-export type ReadCtx = GenericQueryCtx<GenericDataModel>
+/** A read's ctx: only its `runQuery`, so a ctx typed by the app's own schema fits. */
+export type ReadCtx = Parameters<JobQueue['get']>[0]
 export type StepOutcome = { value?: unknown, ok: true } | { wait: number } | { retry: number } | { fail: Record<string, unknown> }
 export type JobRow = {
   _id: string

@@ -43,12 +43,15 @@ type RunQueryCtx = Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>
 /** The topic a call passes the component: its key, its default, and the words a consent records. */
 interface TopicArg { key: string, subscribedByDefault: boolean, consent?: { version: string, text: string } }
 
+/** What an unsubscribe answers: `null` with nothing left to leave, or how long to wait, in milliseconds, past the limit. */
+type Unsubscribed = { retryAfter: number } | null
+
 interface PreferencesRefs {
   read: FunctionReference<'query', 'internal', { userId?: string, email?: string, topics: Array<{ key: string, subscribedByDefault: boolean }> }, { contactId: string | null, topics: Array<{ key: string, state: TopicState }> }>
   readContact: FunctionReference<'query', 'internal', { contactId: string, topics: Array<{ key: string, subscribedByDefault: boolean }> }, Array<{ key: string, state: TopicState }> | null>
   choose: FunctionReference<'mutation', 'internal', { email: string, userId?: string, topic: TopicArg & { doubleOptIn: boolean }, subscribe: boolean, source: string, reference?: string }, { contactId: string, state: TopicState, changed: boolean }>
   confirm: FunctionReference<'mutation', 'internal', { contactId: string, topic: TopicArg }, 'confirmed' | 'nothing'>
-  unsubscribe: FunctionReference<'mutation', 'internal', { contactId?: string, userId?: string, topic: string, topics: TopicArg[], source: string }, boolean>
+  unsubscribe: FunctionReference<'mutation', 'internal', { contactId?: string, userId?: string, topic: string, topics: TopicArg[], source: string }, Unsubscribed>
   providerTopics: FunctionReference<'mutation', 'internal', { email: string, at?: number, topics: Array<{ id: string, subscription: string }> }, number>
   providerContact: FunctionReference<'mutation', 'internal', { email: string, unsubscribed: boolean, at?: number, topics: TopicArg[] }, number>
   gate: FunctionReference<'mutation', 'internal', { email: string, userId?: string, topic?: { key: string, subscribedByDefault: boolean }, caps: ResolvedCaps, sunset?: boolean }, { outcome: 'send', contactId: string, at: number | null } | { outcome: 'skipped', reason: 'unsubscribed' | 'capped' | 'sunset' }>
@@ -270,10 +273,10 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     await ctx.runMutation(refs.providerContact, { email: normalizeEmail(email), unsubscribed, ...(at !== undefined ? { at } : {}), topics: await allArgs() })
   }
 
-  /** Leave the topic a verified token names, or every topic. */
-  const leaveByToken = async (ctx: RunMutationCtx, token: string, all: boolean, source: string): Promise<boolean> => {
+  /** Leave the topic a verified token names, or every topic; a token that names nobody leaves nothing. */
+  const leaveByToken = async (ctx: RunMutationCtx, token: string, all: boolean, source: string): Promise<Unsubscribed> => {
     const named = await readUnsubscribe(token)
-    if (!named) return false
+    if (!named) return null
     const topic = all || named.topic === ALL_TOPICS || !Object.hasOwn(topics, named.topic) ? ALL_TOPICS : named.topic
     return ctx.runMutation(refs.unsubscribe, { contactId: named.contactId, topic, topics: await allArgs(), source })
   }
@@ -286,7 +289,9 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
       return new Response(null, { status: 302, headers: { 'Location': pageUrl(deps.unsubscribePath, token ? `token=${encodeURIComponent(token)}` : ''), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } })
     }
     try {
-      if (token.length > 0 && token.length <= 256) await leaveByToken(ctx, token, false, 'one-click')
+      const limited = token.length > 0 && token.length <= 256 ? await leaveByToken(ctx, token, false, 'one-click') : null
+      // The person is still subscribed: a 200 would tell the mail client the opposite.
+      if (limited) return new Response(null, { status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(Math.ceil(limited.retryAfter / 1000)) } })
     }
     catch (error) {
       // The status says nothing about an address; the failure is logged, and the mail client may try again.
@@ -396,7 +401,8 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
     handler: async (ctx, { token, all }): Promise<boolean> => {
       if (token.length > 256) throw backendError('invalid_input', { field: 'token' }, '[nuxt-backend] unsubscribeByLink: this link does not work.')
       if (!await readUnsubscribe(token)) throw backendError('invalid_input', { field: 'token' }, '[nuxt-backend] unsubscribeByLink: this link does not work.')
-      await leaveByToken(ctx, token, all === true, 'unsubscribe-page')
+      const limited = await leaveByToken(ctx, token, all === true, 'unsubscribe-page')
+      if (limited) throw backendError('rate_limited', limited, '[nuxt-backend] unsubscribeByLink: this contact left topics too often within a minute; nothing changed.')
       return true
     },
   })
