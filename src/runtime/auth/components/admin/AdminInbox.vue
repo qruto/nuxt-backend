@@ -6,8 +6,7 @@
  * opens to its message, and a thread of the support inbox to a reply form: the
  * reply goes out from the support address and stays on the thread. Every
  * reply asks for a recent sign-in through the tab's own
- * `<ReauthenticateDialog>`. The console shows it once `backend/email.ts`
- * re-exports `getInboxConsole`.
+ * `<ReauthenticateDialog>`.
  *
  * Internal: the console's tab, built on `useAdminInbox`.
  *

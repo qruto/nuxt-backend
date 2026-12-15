@@ -1,17 +1,17 @@
 // What the storage layer knows about a file's bytes, runtime-neutral: the
 // type read from its signature (never from its name or the type a browser
 // declared), the metadata stripped from an image before it is kept, and the
-// signature of an expiring URL. The component's checks (`storage.ts`), the
-// app's `setupStorage` and the HTTP route that serves a signed URL all read
+// signature of an expiring URL. The component's checks (components/backend/storage.ts), the
+// app's storage domain and the HTTP route that serves a signed URL all read
 // it; it needs only Web Crypto.
 
 import { concatBytes } from '../core/bytes.js'
 import { base64url } from '../core/tokens.js'
 
-/** The largest file `setupStorage` keeps by default: 10 MB. */
+/** The largest file the storage domain keeps by default: 10 MB. */
 export const DEFAULT_MAX_FILE_SIZE = 10 * 1024 * 1024
 
-/** The types `setupStorage` keeps by default: raster images whose metadata it strips. */
+/** The types the storage domain keeps by default: raster images whose metadata it strips. */
 export const DEFAULT_ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
 
 /** An upload nobody claimed is deleted by the component's maintenance once it is this old. */

@@ -12,7 +12,7 @@ navigation:
 
 ## Interfaces
 
-### DefineBackendAuthConfigOptions
+### AuthConfigOptions
 
 Where the backend's tokens come from.
 
@@ -20,7 +20,7 @@ Where the backend's tokens come from.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, from the `paths.generated.ts` the Nuxt module writes: `auth`, where the token signer's JWKS is served, is the one read here. Default `/api/auth`. |
+| <a id="paths"></a> `paths?` | `Partial`\<[`BackendPaths`](/docs/reference/api/auth#backendpaths)\> | The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes: `auth`, where the token signer's JWKS is served, is the one read here. Default `/api/auth`. |
 | <a id="jwks"></a> `jwks?` | `string` | A static JWKS, for a deployment that sets its signing keys itself instead of storing them. |
 
 ## Variables
@@ -33,54 +33,23 @@ default: AuthConfig;
 
 ## Functions
 
-### defineBackendAuthConfig()
-
-```ts
-function defineBackendAuthConfig(options?): AuthConfig;
-```
-
-The Convex auth config that trusts the backend's tokens: the session JWTs
-the `backend` component signs, verified against its JWKS on the
-deployment's site URL, under the auth route nuxt.config names
-(`backend.pages.auth`). The scaffolded `backend/auth.config.ts` calls it
-with the generated paths; pass `jwks` only to pin the keys.
-
-#### Parameters
-
-| Parameter | Type |
-| ------ | ------ |
-| `options?` | [`DefineBackendAuthConfigOptions`](#definebackendauthconfigoptions) |
-
-#### Returns
-
-`AuthConfig`
-
-#### Example
-
-```ts [backend/auth.config.ts]
-import { defineBackendAuthConfig } from 'nuxt-backend/auth.config'
-import { paths } from './paths.generated'
-
-export default defineBackendAuthConfig({ paths })
-```
-
-***
-
 ### defineAuthConfig()
 
 ```ts
 function defineAuthConfig(config?): AuthConfig;
 ```
 
-The Convex auth config of an app `defineBackend` wires: the managed
-`backend/auth.config.ts` hands it the generated config, whose paths name
-the auth route.
+The Convex auth config that trusts the backend's tokens: the session JWTs
+the `backend` component signs, verified against its JWKS on the
+deployment's site URL, under the auth route nuxt.config names
+(`backend.pages.auth`). The managed `backend/auth.config.ts` hands it the
+generated config, whose paths name that route.
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `config?` | [`DefineBackendAuthConfigOptions`](#definebackendauthconfigoptions) | The generated `config`; `jwks` beside it pins the signing keys. |
+| `config?` | [`AuthConfigOptions`](#authconfigoptions) | The generated `config`; `jwks` beside it pins the signing keys. |
 
 #### Returns
 

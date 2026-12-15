@@ -11,7 +11,7 @@ import { setupEmail } from '#hub/email'
 import { confirmationToken, unsubscribeToken } from '../../src/convex/email/preferences/rules'
 import catalog from '../fixtures/registration/backend/billing.catalog'
 import { products } from '../fixtures/registration/backend/billing.generated'
-import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/core/sensitive-actions'
+import { SENSITIVE_ACTIONS } from '../../src/convex/core/sensitive-actions'
 import { sha256Hex } from '../../src/convex/core/tokens'
 import { billingPolicies } from './authorization-policies/billing'
 import { CALLERS, type InputRule, OPT_IN_POLICIES, type Policy, POLICIES, type Probe, refusingRule } from './authorization-policies'
@@ -530,13 +530,9 @@ describe('the authorization policy registry', () => {
 
   test('gives every public mutation and action a row of the sensitive-action table, which its policy agrees with', async () => {
     const functions = await publicFunctions()
-    // The table names a function by its domain (`billing:checkout`); the app deploys each packaged one as `backend:<name>`.
-    const rows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/')).map(([key, row]) => {
-      const name = key.slice(key.indexOf(':') + 1)
-      return [functions.has(`backend:${name}`) ? `backend:${name}` : key, row] as [string, SensitiveAction]
-    })
-    // The table holds the scaffold's writes; those of the setups beyond it (OPT_IN_POLICIES) keep their gates without a row.
-    const writes = [...functions].filter(([path, kind]) => kind !== 'query' && Object.hasOwn(POLICIES, path)).map(([path]) => path)
+    const rows = Object.entries(SENSITIVE_ACTIONS).filter(([key]) => !key.startsWith('/'))
+    // The table holds the package's writes, not the fixture's own (`ai:transform`); those of the setups beyond it (OPT_IN_POLICIES) keep their gates without a row.
+    const writes = [...functions].filter(([path, kind]) => kind !== 'query' && path.startsWith('backend:') && Object.hasOwn(POLICIES, path)).map(([path]) => path)
     expect(writes.filter(path => !rows.some(([row]) => row === path)), 'a public write without a row').toEqual([])
     for (const [path, row] of rows) {
       const policy = POLICIES[path]

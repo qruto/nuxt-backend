@@ -13,7 +13,7 @@ import { mutation, type MutationCtx, query, type QueryCtx } from './_generated/s
 /** What storage counts for a quota key it registered. */
 type Source = 'files' | 'bytes'
 
-/** The quota keys storage's file counts answer to, as `setupStorage` names them. */
+/** The quota keys storage's file counts answer to, as the storage domain names them. */
 export type QuotaCounters = { files?: string, bytes?: string }
 
 /** The storage registrations: the rows without a `userId`. */

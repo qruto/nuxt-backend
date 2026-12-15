@@ -27,7 +27,7 @@ import type { Email } from '../../email/index.js'
 import { verifyHuman } from '../../core/functions.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
 
-// Content duties, the app's half (`setupAdmin({ email, reports })`): the
+// Content duties, the app's half (`defineBackend({ admin: { reports } })`): the
 // one-click report a signed-in person makes (`reportContent`), the public
 // notice form behind the `report` page (`sendNotice`, DSA Art. 16, with the
 // TAKE IT DOWN Act's removal request among its reasons), the Reports tab
@@ -42,7 +42,7 @@ export type { ReportReason } from './rules.js'
 
 /**
  * A reported thing of the app's: the table it is in and its row id, an id of
- * that table. With the app's `DataModel` (`setupAdmin<DataModel>`), checking
+ * that table. With the app's `DataModel` registered (the generated `config.generated.ts` does it), checking
  * `table` narrows `id` to that table's.
  */
 export type ReportSubject<DM extends GenericDataModel = GenericDataModel> = {
@@ -58,14 +58,14 @@ export interface DescribedSubject {
   /** Whose it is: the account that gets the statement of reasons when it is hidden. */
   authorId?: string
   /**
-   * The ids of the files it shows (`setupStorage` uploads). When it is
+   * The ids of the files it shows (the storage domain uploads). When it is
    * hidden on an intimate-image removal request, every identical copy of
    * them is removed too, and the same bytes are never kept again.
    */
   files?: string[]
 }
 
-/** `setupAdmin({ reports })`: how the Reports tab shows and acts on the app's content. */
+/** `defineBackend({ admin: { reports } })`: how the Reports tab shows and acts on the app's content. */
 export interface ReportsOptions<DM extends GenericDataModel = GenericDataModel> {
   /**
    * What a reported thing is, read in a query or a mutation: its title,
@@ -192,7 +192,7 @@ export type NoticeInput = {
   website?: string
 }
 
-/** The report functions `backend/admin.ts` re-exports beside the console's reads. */
+/** The report functions `backend/backend.ts` deploys beside the console's reads. */
 export interface ReportsApi {
   /** Report a thing, signed in: one open report per person and thing, at most 10 an hour (the `report` limit). A filled `website`, the honeypot, files nothing. */
   reportContent: RegisteredMutation<'public', { subject: { table: string, id: string }, reason: ReportReason, details?: string, website?: string }, Promise<null>>
@@ -383,17 +383,14 @@ export interface ReportsRateLimiter {
 }
 
 /**
- * Build the report functions over the backend component. `setupAdmin`
+ * Build the report functions over the backend component. The admin domain
  * calls it when the app passes `reports`.
  *
  * @internal
  */
 export function createReports(components: { backend: unknown, rateLimiter?: unknown }, options: ReportsOptions, deps: { email: Pick<Email, 'sendTemplate'>, administrators: Administrators, reportPath: string, rateLimiter?: ReportsRateLimiter }) {
   if (typeof options?.describe !== 'function' || typeof options.hide !== 'function') {
-    throw new TypeError('[nuxt-backend] setupAdmin({ reports }): `describe` and `hide` are functions: what a reported thing is, and how it is hidden.')
-  }
-  if (typeof (deps.email as Partial<Email> | undefined)?.sendTemplate !== 'function') {
-    throw new TypeError('[nuxt-backend] setupAdmin({ reports }) emails receipts, outcomes and statements of reasons: pass the app\'s setupEmail instance as `email`.')
+    throw new TypeError('[nuxt-backend] defineBackend({ admin: { reports } }): `describe` and `hide` are functions: what a reported thing is, and how it is hidden.')
   }
   const backend = components.backend as { reports: ReportRefs, storage: StorageRemoval, adapter: { findOne: AdapterFindOne } }
   const refs = backend.reports

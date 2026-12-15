@@ -9,6 +9,7 @@ import { defineBindings } from '../../core/utils/bindings'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { missingFunction } from '../../core/utils/missing-function'
 
 /**
  * Where a contact form is: waiting for a message, sending one, done,
@@ -26,7 +27,7 @@ export interface ContactApiRefs {
 }
 
 export interface UseContactFormOptions {
-  /** Override the injected `api.email` namespace. */
+  /** Override the injected `api.backend`. */
   api?: ContactApiRefs
   /** Copy for this form, over app config and the translations. */
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'contact'> | undefined>
@@ -92,8 +93,8 @@ export interface UseContactFormReturn {
  * the message alone for a signed-in account (so the same form on a page
  * behind sign-in is a feedback form), the bot check, a honeypot, and the
  * deployment's refusals. `<ContactForm>` is this with the package's markup.
- * Needs `submitContactMessage` re-exported from `email.api` in
- * `backend/email.ts`.
+ * Needs `defineBackend({ email: { contact } })` in
+ * `backend/backend.ts`.
  *
  * @example
  * ```vue
@@ -149,7 +150,7 @@ export function useContactForm(options: UseContactFormOptions = {}): UseContactF
     error.value = null
     const problem = contactProblem({ name: name.value, email: email.value, message: message.value }, { signedIn: isSignedIn.value })
     if (problem) return fail(failureOf(backendError('invalid_input', { field: problem.field, reason: problem.reason }, `[nuxt-backend] <ContactForm>: ${problem.field} is ${problem.reason.replace('_', ' ')}.`)))
-    if (!run) return fail(failureOf(new Error('[nuxt-backend] <ContactForm> needs `submitContactMessage` re-exported from setupEmail() in backend/email.ts (`export const { submitContactMessage } = email.api`).')))
+    if (!run) return fail(failureOf(missingFunction('submitContactMessage', '<ContactForm>', 'email.contact')))
     phase.value = 'pending'
     try {
       const token = await human.token('contact', isSignedIn.value ? undefined : email.value.trim().toLowerCase())

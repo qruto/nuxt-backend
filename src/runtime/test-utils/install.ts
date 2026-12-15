@@ -72,7 +72,7 @@ export const mockClient = {
 
 const references = new Map<string, AnyReference>()
 
-/** A function namespace (`api.billing`) where every name is a function, so a composable finds each export it looks for. */
+/** A function namespace (`api.backend`) where every name is a function, so a composable finds each export it looks for. */
 function namespaceOf(module: string): Record<string, AnyReference | undefined> {
   return new Proxy({}, {
     get: (_target, property) => {

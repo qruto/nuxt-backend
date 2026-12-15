@@ -7,7 +7,7 @@
  * component's, and the one the Resend component ships — so a new
  * table is covered the day it is declared. Each is emptied with an empty
  * `convex import --replace`, Convex's own way to clear a table. Uploads are
- * the backend component's (`setupStorage`): the `backend` scope empties their
+ * the backend component's (`defineBackend({ storage })`): the `backend` scope empties their
  * rows. The visitors' counters live in the sharded counter component, whose
  * one table is emptied the same way.
  *

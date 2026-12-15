@@ -28,11 +28,11 @@ import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
 import { callerId } from '../../core/packaged.js'
 import { vWaitlistCaps, vWaitlistConsole, vWaitlistQuestions, vWaitlistStatus, vWaitlistStatusView } from './validators.js'
 
-// The waitlist: what `backend/waitlist.ts` builds with `setupWaitlist`. The
+// The waitlist: what `backend/backend.ts` builds with the waitlist domain. The
 // rows, the queue and the launch-news mirror live in the `backend`
 // component (`components/backend/waitlist.ts`); the sign-in hooks record an
 // entry when a new address's code checks in early access
-// (`auth/launch-gate.ts`, through `setupAccess`'s gate). This file holds
+// (`auth/launch-gate.ts`, through the access domain's gate). This file holds
 // what the app serves: the join, a place by its signed link, leaving, and
 // the Waitlist tab's functions.
 
@@ -119,7 +119,7 @@ export interface WaitlistCaps {
   emails: { used: number, limit: number | null } | null
 }
 
-/** The public functions `backend/waitlist.ts` re-exports. */
+/** The public functions `backend/backend.ts` deploys. */
 export interface WaitlistApi {
   /** The questions the form asks beside the address, with their choices, for `useWaitlist` and `<WaitlistForm>`. Anyone may read them. */
   getWaitlistQuestions: RegisteredQuery<'public', Record<string, never>, Promise<WaitlistQuestions>>
@@ -159,9 +159,9 @@ export interface WaitlistApi {
 export interface Waitlist {
   /** The questions asked beside the address. */
   questions: WaitlistQuestions
-  /** The rule the line runs on, from `setupAccess({ waitlist })`: how sharing moves people, and whether a person reads their rank. */
+  /** The rule the line runs on, from `defineBackend({ access: { waitlist } })`: how sharing moves people, and whether a person reads their rank. */
   rule: WaitlistRule
-  /** The public functions `backend/waitlist.ts` re-exports. */
+  /** The public functions `backend/backend.ts` deploys. */
   api: WaitlistApi
   /**
    * The people who asked for launch news, as the email provider holds them:
@@ -172,20 +172,20 @@ export interface Waitlist {
 }
 
 export interface SetupWaitlistOptions {
-  /** The `setupAccess` instance the waitlist is built on: its phases, its administrators and its tickets. */
+  /** The access domain the waitlist is built on: its phases, its administrators and its tickets. */
   access: Access
-  /** The app's `setupEmail` instance: the "You're in" email goes through it, so its overrides restyle it. */
+  /** The app's email domain: the "You're in" email goes through it, so its overrides restyle it. */
   email: Pick<Email, 'sendTemplate'>
   /** Questions asked beside the address: each key holds the choices an answer must be one of (at most 5 questions of 20 choices). */
   questions?: WaitlistQuestions
   /**
-   * Your `setupRateLimiter` instance, for the join's limits (`waitlistJoin`,
+   * The app's rate limiter, for the join's limits (`waitlistJoin`,
    * `waitlistJoinGlobal`). Default: the rate limiter component mounted as
    * `rateLimiter`, with the package's limits.
    */
   rateLimiter?: { limit: (ctx: { runQuery: never, runMutation: never }, name: 'waitlistJoin' | 'waitlistJoinGlobal', options?: { key?: string, throws?: boolean }) => Promise<{ ok: boolean, retryAfter?: number }> }
   /**
-   * The app's paths, from the `paths.generated.ts` the Nuxt module writes
+   * The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes
    * from nuxt.config: the "You're in" email links an admitted person to
    * `{SITE_URL}{paths.login}` (`pages.login`, `/login` by default).
    */
@@ -246,36 +246,23 @@ const siteUrl = (): string | undefined => readEnv('SITE_URL')?.replace(/\/+$/, '
  * checks, and an admitted entry is a ticket.
  *
  * @example
- * ```ts [backend/waitlist.ts]
- * import { setupWaitlist } from 'nuxt-backend/access'
- * import { components } from './_generated/api'
- * import { access } from './access'
- * import { email } from './email'
- * import { paths } from './paths.generated'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const waitlist = setupWaitlist(components, {
- *   access,
- *   email,
- *   paths,
- *   questions: { role: ['Writer', 'Illustrator', 'Reader'] },
+ * export const backend = defineBackend({
+ *   ...config,
+ *   access: { waitlist: { questions: { role: ['Writer', 'Illustrator', 'Reader'] } } },
  * })
- *
- * export const { getWaitlistQuestions, joinWaitlist, waitlistStatus, leaveWaitlist, getWaitlistConsole, admitWaitlist, declineWaitlist, noteWaitlist, getWaitlistCaps, planWaitlistWave } = waitlist.api
  * ```
  */
 export function setupWaitlist(components: AccessComponents, options: SetupWaitlistOptions): Waitlist {
-  if (!options.access?.internals) {
-    throw new TypeError('[nuxt-backend] setupWaitlist: `access` is not a setupAccess instance. Pass the app\'s, from access.ts: `setupWaitlist(components, { access, email })`.')
-  }
-  if (typeof (options.email as Partial<Email> | undefined)?.sendTemplate !== 'function') {
-    throw new TypeError('[nuxt-backend] setupWaitlist: `email` is not a setupEmail instance. Pass the app\'s, from email.ts: `setupWaitlist(components, { access, email })`.')
-  }
   const { access, email } = options
   const questions = checkedQuestions(options.questions)
-  // The rule is the access's (setupAccess({ waitlist })): the sign-in page records entries by it too.
+  // The rule is the access's (defineBackend({ access: { waitlist } })): the sign-in page records entries by it too.
   const rule: WaitlistRule = access.internals.waitlistRule
   // Where an admitted person signs up: the sign-in page, wherever nuxt.config moves it.
-  const signInPath = resolveBackendPaths(options.paths, 'setupWaitlist').login
+  const signInPath = resolveBackendPaths(options.paths).login
   const refs = access.internals.refs as WaitlistRefs & Record<string, unknown>
   const { secrets, builders: fn } = access.internals
   const audit = access.internals.audit

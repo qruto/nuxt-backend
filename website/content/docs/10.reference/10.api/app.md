@@ -136,7 +136,7 @@ observable way until configured (`nuxt-backend doctor` reports each):
   provider that reads one refuses every check, and the content is refused
   as unchecked.
 - `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE` — the key that signs
-  the content credentials `ctx.storeImage` writes (`setupAi({ provenance })`)
+  the content credentials `ctx.storeImage` writes (`defineBackend({ ai: { provenance } })`)
   and its certificate chain. Unset, generated images carry the IPTC source
   type and no signed manifest. `env push` generates both.
 - `PROTECTION_PROOF_SECRET` — the auth routes that send a code take no

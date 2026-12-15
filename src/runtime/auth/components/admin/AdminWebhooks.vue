@@ -5,8 +5,7 @@
  * a Replay button that asks the provider to send it again, signed, to the
  * same route. A replay asks for a recent sign-in through the tab's own
  * `<ReauthenticateDialog>`. A row counting requests refused before any
- * signature verified has nothing to replay. The console shows it once the
- * app has `backend/webhooks.ts`.
+ * signature verified has nothing to replay.
  *
  * Internal: the console's tab, built on `useWebhookLog`.
  *

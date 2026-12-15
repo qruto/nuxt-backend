@@ -1,7 +1,7 @@
 import type { FindingEntries } from './types'
 
 /**
- * Metered AI: the stream route, once setupAi is deployed, the key the
+ * Metered AI: the stream route, once the AI domain is deployed, the key the
  * models the backend names need, and the key content credentials are
  * signed with once the backend turns provenance on; under `--prod`, what
  * caps production's model spend.
@@ -12,7 +12,7 @@ export const AI_FINDINGS = {
   'ai-components': { title: 'Chat and knowledge components', prod: 'fail' },
   // A sandbox (a public demo) makes no model call without a daily spend limit.
   'ai-spend-limit': { title: 'AI spend limit on a sandbox', prod: 'fail' },
-  // --prod only, off a sandbox: setupAi's daily spendLimit, and the cap of each gateway the order sends calls through, which doctor does not read.
+  // --prod only, off a sandbox: the AI domain's daily spendLimit, and the cap of each gateway the order sends calls through, which doctor does not read.
   'ai-gateway-budget': { title: 'AI gateway budget' },
   // The default classifier through the Vercel AI Gateway reads text only: a check with images is refused.
   'ai-moderation-images': { title: 'Image checks and the safety classifier' },

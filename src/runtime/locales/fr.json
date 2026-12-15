@@ -797,7 +797,7 @@
         "refused": "Seuls les administrateurs consultent la boîte de réception.",
         "empty": "Rien n’est encore arrivé.",
         "support": "Les réponses partent de {address}.",
-        "noSupport": "Il n’y a pas de boîte de support : définissez `inbound.support` dans setupEmail pour répondre d’ici.",
+        "noSupport": "Il n’y a pas de boîte de support : définissez `email.inbound.support` dans defineBackend pour répondre d’ici.",
         "filter": "Afficher",
         "all": "Tout",
         "kinds": {
@@ -1166,7 +1166,7 @@
         "cancelling": "Annulation…",
         "cancelled": "L’e-mail est annulé.",
         "testMode": "Les e-mails ne partent qu’en production. Ici, envoyez-vous un aperçu.",
-        "noAddress": "Ajoutez votre adresse postale (brand.address dans setupEmail) avant d’envoyer : chaque e-mail marketing la contient.",
+        "noAddress": "Ajoutez votre adresse postale (`backend.brand.address` dans app.config) avant d’envoyer : chaque e-mail marketing la contient.",
         "notSynced": "Exécutez d’abord npx nuxt-backend email sync : l’audience n’est pas encore chez le prestataire d’e-mail."
       },
       "billing": {
@@ -1376,8 +1376,8 @@
         "switchesTitle": "Interrupteurs d’urgence",
         "switchesHint": "Chacun s’applique à tout le monde, dès la requête suivante. L’activer ou le désactiver vous demande de confirmer votre identité.",
         "flagsTitle": "Feature flags",
-        "flagsHint": "Déclarés dans backend/flags.ts. Un flag désactivé pour tout le monde peut rester activé pour certains.",
-        "empty": "Cette application ne déclare encore aucun flag : ajoutez-les dans backend/flags.ts avec defineFlags.",
+        "flagsHint": "Déclarés sous `flags` dans backend/backend.ts. Un flag désactivé pour tout le monde peut rester activé pour certains.",
+        "empty": "Cette application ne déclare encore aucun flag : ajoutez-les sous `flags` dans backend/backend.ts.",
         "refused": "Seuls les administrateurs voient et modifient les flags.",
         "names": {
           "pause_signups": "Suspendre les inscriptions",
@@ -2033,7 +2033,7 @@
           "kept": "Tant que le prestataire bloque l’adresse ; une semaine après la levée du blocage."
         },
         "files": {
-          "holds": "Les fichiers qu’un compte a envoyés via setupStorage et les images que ses tâches ont générées, avec leurs enregistrements de propriété (compte, espace de travail, taille, type) et leurs décomptes de quota, et les liens de partage qu’il a activés (la ligne partagée, jamais le jeton).",
+          "holds": "Les fichiers qu’un compte a envoyés et les images que ses tâches ont générées, avec leurs enregistrements de propriété (compte, espace de travail, taille, type) et leurs décomptes de quota, et les liens de partage qu’il a activés (la ligne partagée, jamais le jeton).",
           "kept": "Jusqu’à leur libération par l’application ou leur effacement ; un envoi que personne n’a réclamé, un jour."
         },
         "exports": {
@@ -2168,7 +2168,7 @@
         }
       },
       "version": "Version {version}",
-      "versionUnset": "Aucune version : déclarez le consentement {kind} dans backend/account.ts.",
+      "versionUnset": "Aucune version : déclarez le consentement {kind} sous `account.consents` dans backend/backend.ts.",
       "contactPoints": {
         "title": "Points de contact",
         "authorities": "Pour les autorités des États membres de l’UE, la Commission et le Comité",

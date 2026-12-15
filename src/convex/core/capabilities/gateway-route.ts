@@ -6,8 +6,8 @@
 /**
  * The fix hint of `deployment-ai-gateway-api-key` when the key is what the
  * named models lack, in dev and under `--prod`: `status` reads it to tell a
- * missing key from an order that never reads one (`setupAi({ gateway:
- * 'convex' })`, or a region pin with no `'vercel'`).
+ * missing key from an order that never reads one (`defineBackend({ ai: { gateway:
+ * 'convex' } })`, or a region pin with no `'vercel'`).
  */
 export const GATEWAY_KEY_FIX = {
   dev: 'Add AI_GATEWAY_API_KEY to .env.local and run `npx nuxt-backend env push`.',

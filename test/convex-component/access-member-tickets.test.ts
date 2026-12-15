@@ -373,7 +373,7 @@ describe('a member\'s ticket', () => {
     expect(() => fresh().memberTickets({ uses: 0 })).toThrow(/uses/)
     expect(() => fresh().memberTickets({ uses: 1.5 })).toThrow(/uses/)
     expect(() => fresh().memberTickets({ lifetime: 400 * DAY })).toThrow(/lifetime/)
-    expect(() => fresh().memberTickets({ referrals: true as never })).toThrow(/`referrals` is not a setupReferrals instance/)
+    expect(() => fresh().memberTickets({ referrals: true as never })).toThrow(/`referrals` is not your backend's: pass `backend\.referrals`/)
     const access = fresh()
     expect(access.memberTickets()).toMatchObject({ uses: 3, lifetime: 60 * DAY })
     expect(() => access.memberTickets()).toThrow(/once/)

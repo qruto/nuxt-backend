@@ -48,7 +48,7 @@ One entry of a page of activity.
 
 ### AuditLogApi
 
-The reads re-exported from your `backend/audit.ts`.
+The reads `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -68,7 +68,7 @@ The reads re-exported from your `backend/audit.ts`.
 | ------ | ------ | ------ |
 | <a id="scope"></a> `scope?` | `MaybeRefOrGetter`\<[`AuditScope`](#auditscope) \| `undefined`\> | Whose activity (reactive). Default `'mine'`. Changing it, or who reads it (another account signed in, another workspace made active), goes back to the first page. |
 | <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Events per page (reactive), at most 100. Default 20. Changing it goes back to the first page. |
-| <a id="api"></a> `api?` | [`AuditLogApi`](#auditlogapi) | Override the injected `api.audit` namespace. |
+| <a id="api"></a> `api?` | [`AuditLogApi`](#auditlogapi) | Override the injected `api.backend`. |
 
 ***
 
@@ -137,7 +137,7 @@ The activity trail, a page at a time: the signed-in account's own (sign-ins,
 passkeys, email and session changes, workspaces joined, an administrator's
 actions on it), the active workspace's for its owners and admins, or every
 event for administrators. Each page is a live query over
-`backend/audit.ts`; older pages are read by a cursor, so they hold still
+`backend/backend.ts`; older pages are read by a cursor, so they hold still
 while new events arrive at the top of the first.
 
 Entries carry names, never addresses: who acted (`you`, another account,

@@ -64,7 +64,7 @@ function cloudRouteFinding(id: FindingId, models: readonly string[], { keyed, pr
 
 /**
  * The route through the Convex AI Gateway, where the order leaves it alone
- * (`setupAi({ gateway: 'convex' })`) or where the Vercel AI Gateway before it
+ * (`defineBackend({ ai: { gateway: 'convex' } })`) or where the Vercel AI Gateway before it
  * has no key: on Convex Cloud with the provider installed, a paid plan has it
  * and a free plan refuses it; a local deployment linked to a project has it
  * the same way, through that project's team; an anonymous local deployment
@@ -72,10 +72,10 @@ function cloudRouteFinding(id: FindingId, models: readonly string[], { keyed, pr
  */
 function convexRouteFinding(id: FindingId, models: readonly string[], { cloud, linked, local, provider, keyed, alone, flag }: RouteFacts & { alone: boolean }): PreflightFinding {
   const how = alone
-    ? `setupAi({ gateway: 'convex' }) sends ${listed(models)} through the Convex AI Gateway alone`
-    : `AI_GATEWAY_API_KEY is not set on the deployment, so ${listed(models)} go through the Convex AI Gateway, next in setupAi({ gateway })`
+    ? `defineBackend({ ai: { gateway: 'convex' } }) sends ${listed(models)} through the Convex AI Gateway alone`
+    : `AI_GATEWAY_API_KEY is not set on the deployment, so ${listed(models)} go through the Convex AI Gateway, next in defineBackend({ ai: { gateway } })`
   const elsewhere = alone
-    ? `Add 'vercel' to setupAi({ gateway }), then: ${keyFix(flag)}`
+    ? `Add 'vercel' to defineBackend({ ai: { gateway } }), then: ${keyFix(flag)}`
     : keyFix(flag)
   const install = `Install ${CONVEX_GATEWAY_PROVIDER} (\`pnpm add ${CONVEX_GATEWAY_PROVIDER}\`)`
   if (!provider) {
@@ -105,17 +105,17 @@ interface ModelRouteInput {
   /** The app installs the Convex AI Gateway's provider package. */
   provider: boolean
   prod: boolean
-  /** The region `setupAi({ inferenceRegion })` pins every call to: only the Vercel AI Gateway serves it. */
+  /** The region `defineBackend({ ai: { inferenceRegion } })` pins every call to: only the Vercel AI Gateway serves it. */
   region?: string
-  /** The order `setupAi({ gateway })` names as a literal; the default order (`['convex', 'vercel']`) without one; `unread` when it is no literal doctor reads. */
+  /** The order `defineBackend({ ai: { gateway } })` names as a literal; the default order (`['convex', 'vercel']`) without one; `unread` when it is no literal doctor reads. */
   gateways?: readonly NamedGateway[] | 'unread'
-  /** The orders `setupAi({ routes })` gives some models, as a literal map; `unread` when it is no literal doctor reads. */
+  /** The orders `defineBackend({ ai: { routes } })` gives some models, as a literal map; `unread` when it is no literal doctor reads. */
   routes?: Readonly<Record<string, readonly NamedGateway[]>> | 'unread'
 }
 
 /**
  * The route the backend's `provider/model` ids take, through the order
- * `setupAi({ gateway })` names. By default: the Convex AI Gateway, on Convex
+ * `defineBackend({ ai: { gateway } })` names. By default: the Convex AI Gateway, on Convex
  * Cloud with the provider package installed (a paid plan has it; a free plan
  * refuses it when called); the Vercel AI Gateway with `AI_GATEWAY_API_KEY`;
  * anywhere else those models are refused when called. Unset with none named,
@@ -140,7 +140,7 @@ export function gatewayKeyFinding(deployed: readonly string[], { models, local, 
 /**
  * The route of an order doctor cannot read: `gateway` or `routes` from a
  * variable or a shorthand, an empty list, a computed key, options spread
- * in, or two `setupAi` calls that differ. Nothing is assumed, so nothing
+ * in, or two `defineBackend` calls that differ. Nothing is assumed, so nothing
  * is checked.
  */
 function unreadOrderFinding(id: FindingId, models: readonly string[], option: 'gateway' | 'routes'): PreflightFinding {
@@ -148,15 +148,15 @@ function unreadOrderFinding(id: FindingId, models: readonly string[], option: 'g
   return finding(
     id,
     'warn',
-    `${GATEWAY_ORDER_UNREAD}: setupAi({ ${option} }) is no literal it reads (a variable, the shorthand { ${option} }, ${option === 'gateway' ? 'an empty list' : 'a computed key'}, spread options, or two setupAi calls that differ), so the route of ${listed(models)} is not checked.`,
-    `Write \`${option}\` in setupAi as ${literal}, in one setupAi call, then run doctor again.`,
+    `${GATEWAY_ORDER_UNREAD}: defineBackend({ ai: { ${option} } }) is no literal it reads (a variable, the shorthand { ${option} }, ${option === 'gateway' ? 'an empty list' : 'a computed key'}, spread options, or two defineBackend calls that differ), so the route of ${listed(models)} is not checked.`,
+    `Write \`${option}\` under the \`ai\` key of defineBackend as ${literal}, then run doctor again.`,
   )
 }
 
-/** The models one order sends: `setupAi({ gateway })`'s, or a route's (`key`). */
+/** The models one order sends: `defineBackend({ ai: { gateway } })`'s, or a route's (`key`). */
 interface RouteGroup { key?: string, order: readonly NamedGateway[], models: string[] }
 
-/** The named models by the order each takes: its `routes` key's, else `setupAi({ gateway })`'s. */
+/** The named models by the order each takes: its `routes` key's, else `defineBackend({ ai: { gateway } })`'s. */
 function routedGroups(models: readonly string[], gateways: readonly NamedGateway[], routes: Readonly<Record<string, readonly NamedGateway[]>> | undefined): RouteGroup[] {
   const groups = new Map<string | undefined, RouteGroup>()
   for (const model of models) {
@@ -171,15 +171,15 @@ function routedGroups(models: readonly string[], gateways: readonly NamedGateway
 const STATUS_RANK = { pass: 0, warn: 1, fail: 2 } as const
 
 /**
- * The route finding under `setupAi({ routes })`: each route beside the
+ * The route finding under `defineBackend({ ai: { routes } })`: each route beside the
  * order, with the finding of the models it sends, worded for the route; the
  * worst of them decides. A route to the Convex AI Gateway alone says the key
  * is never read for its models.
  */
 function routesFinding(id: FindingId, parts: ReadonlyArray<{ group: RouteGroup, found: PreflightFinding }>): PreflightFinding {
-  const routed = (text: string, key: string) => text.replace(/setupAi\(\{ gateway(?:: '[a-z]+')? \}\)/g, `its route '${key}' in setupAi({ routes })`)
+  const routed = (text: string, key: string) => text.replace(/defineBackend\(\{ ai: \{ gateway(?:: '[a-z]+')? \} \}\)/g, `its route '${key}' in defineBackend({ ai: { routes } })`)
   const said = parts.map(({ group, found }) => {
-    if (group.key === undefined) return { ...found, message: `Under setupAi({ gateway })'s order: ${found.message}` }
+    if (group.key === undefined) return { ...found, message: `Under defineBackend({ ai: { gateway } })'s order: ${found.message}` }
     const unread = group.order.length === 1 && group.order[0] === 'convex' ? ` AI_GATEWAY_API_KEY is never read for ${listed(group.models)}.` : ''
     return { ...found, message: `Routed by '${group.key}' (${group.order.join(', then ')}): ${routed(found.message, group.key)}${unread}`, fixHint: routed(found.fixHint, group.key) }
   })
@@ -193,22 +193,22 @@ function routesFinding(id: FindingId, parts: ReadonlyArray<{ group: RouteGroup, 
 interface RouteFacts { cloud: boolean, linked: boolean, local: boolean, provider: boolean, keyed: boolean, flag: string }
 
 /**
- * The route through `setupAi({ gateway })`'s order, with no region pinned:
+ * The route through `defineBackend({ ai: { gateway } })`'s order, with no region pinned:
  * the Vercel AI Gateway alone, the Convex AI Gateway alone, the Vercel one
  * first, or the default order.
  */
 function orderRouteFinding(id: FindingId, models: readonly string[], { gateways, ...facts }: RouteFacts & { gateways: readonly NamedGateway[] }): PreflightFinding {
   const vercelFirst = gateways[0] === 'vercel'
   if (!gateways.includes('convex')) return vercelRouteFinding(id, models, facts)
-  if (vercelFirst && facts.keyed) return finding(id, 'pass', `AI_GATEWAY_API_KEY is set on the deployment: ${listed(models)} go through the Vercel AI Gateway, first in setupAi({ gateway }).`)
+  if (vercelFirst && facts.keyed) return finding(id, 'pass', `AI_GATEWAY_API_KEY is set on the deployment: ${listed(models)} go through the Vercel AI Gateway, first in defineBackend({ ai: { gateway } }).`)
   if (vercelFirst || !gateways.includes('vercel')) return convexRouteFinding(id, models, { ...facts, alone: !vercelFirst })
   return defaultRouteFinding(id, models, facts)
 }
 
-/** The route through the Vercel AI Gateway alone (`setupAi({ gateway: 'vercel' })`): the key decides. */
+/** The route through the Vercel AI Gateway alone (`defineBackend({ ai: { gateway: 'vercel' } })`): the key decides. */
 function vercelRouteFinding(id: FindingId, models: readonly string[], { keyed, flag }: RouteFacts): PreflightFinding {
-  if (keyed) return finding(id, 'pass', `AI_GATEWAY_API_KEY is set on the deployment: ${listed(models)} go through the Vercel AI Gateway (setupAi({ gateway: 'vercel' })).`)
-  return finding(id, 'warn', `setupAi({ gateway: 'vercel' }) sends ${listed(models)} through the Vercel AI Gateway alone, but AI_GATEWAY_API_KEY is not set on the deployment: those model calls are refused.`, keyFix(flag))
+  if (keyed) return finding(id, 'pass', `AI_GATEWAY_API_KEY is set on the deployment: ${listed(models)} go through the Vercel AI Gateway (defineBackend({ ai: { gateway: 'vercel' } })).`)
+  return finding(id, 'warn', `defineBackend({ ai: { gateway: 'vercel' } }) sends ${listed(models)} through the Vercel AI Gateway alone, but AI_GATEWAY_API_KEY is not set on the deployment: those model calls are refused.`, keyFix(flag))
 }
 
 /** The route through the default order: the Convex AI Gateway, then the Vercel one with the key. */
@@ -225,16 +225,16 @@ function defaultRouteFinding(id: FindingId, models: readonly string[], { cloud, 
 }
 
 /**
- * The route of calls pinned to a region (`setupAi({ inferenceRegion })`):
+ * The route of calls pinned to a region (`defineBackend({ ai: { inferenceRegion } })`):
  * only the Vercel AI Gateway serves one, so the key decides, and an order
- * without `'vercel'` is refused by `setupAi` itself.
+ * without `'vercel'` is refused by the AI domain itself.
  */
 function regionRouteFinding(id: FindingId, models: readonly string[], { region, keyed, vercel, routeless, flag }: { region: string, keyed: boolean, vercel: boolean, routeless?: string, flag: string }): PreflightFinding {
   if (!vercel) {
-    return finding(id, 'warn', `The backend pins its model calls to the '${region}' inference region, which only the Vercel AI Gateway serves, but setupAi({ gateway }) does not name 'vercel': setupAi refuses the pin, and the push fails.`, 'Add \'vercel\' to setupAi({ gateway }), or drop inferenceRegion.')
+    return finding(id, 'warn', `The backend pins its model calls to the '${region}' inference region, which only the Vercel AI Gateway serves, but defineBackend({ ai: { gateway } }) does not name 'vercel': defineBackend refuses the pin, and the push fails.`, 'Add \'vercel\' to defineBackend({ ai: { gateway } }), or drop inferenceRegion.')
   }
   if (routeless) {
-    return finding(id, 'warn', `The backend pins its model calls to the '${region}' inference region, which only the Vercel AI Gateway serves, but the route for '${routeless}' in setupAi({ routes }) does not name 'vercel': setupAi refuses the pin, and the push fails.`, `Add 'vercel' to the route for '${routeless}', or drop inferenceRegion.`)
+    return finding(id, 'warn', `The backend pins its model calls to the '${region}' inference region, which only the Vercel AI Gateway serves, but the route for '${routeless}' in defineBackend({ ai: { routes } }) does not name 'vercel': defineBackend refuses the pin, and the push fails.`, `Add 'vercel' to the route for '${routeless}', or drop inferenceRegion.`)
   }
   if (keyed) return finding(id, 'pass', `AI_GATEWAY_API_KEY is set on the deployment: ${listed(models)} go through the Vercel AI Gateway, pinned to the '${region}' inference region.`)
   return finding(id, 'warn', `The backend pins its model calls to the '${region}' inference region, which only the Vercel AI Gateway serves, but AI_GATEWAY_API_KEY is not set on the deployment: ${listed(models)} are refused.`, keyFix(flag))
@@ -242,7 +242,7 @@ function regionRouteFinding(id: FindingId, models: readonly string[], { region, 
 
 /**
  * The content-credentials signing pair, once the backend turns provenance on
- * (`setupAi({ provenance })` or a `ctx.storeImage` call): without both,
+ * (`defineBackend({ ai: { provenance } })` or a `ctx.storeImage` call): without both,
  * generated images carry the IPTC source type and no signed manifest, which
  * production cannot ship with.
  */
@@ -285,7 +285,7 @@ export function aiComponentsFinding(rootDir: string): PreflightFinding {
 const EU_AZURE_REGIONS = new Set(['austriaeast', 'belgiumcentral', 'denmarkeast', 'francecentral', 'francesouth', 'germanynorth', 'germanywestcentral', 'italynorth', 'northeurope', 'polandcentral', 'spaincentral', 'swedencentral', 'swedensouth', 'westeurope'])
 
 /**
- * The moderation providers the backend names (`setupAi({ moderation })`):
+ * The moderation providers the backend names (`defineBackend({ ai: { moderation } })`):
  * a known-abuse match beside image checks, and an Azure region in the EU
  * where the app pins its processing there. Each key has its own finding
  * ({@link moderationKeyFinding}).
@@ -337,7 +337,7 @@ export function moderationKeyFinding(name: string, providers: readonly NamedMode
 /** Image checks with no known-abuse match before them. */
 function unmatchedImages(rootDir: string, knownAbuse: boolean): ProviderProblem | undefined {
   if (knownAbuse || !checksImages(rootDir)) return undefined
-  return { message: 'The backend checks images with no known-abuse match: no hash list stands between an upload of known child sexual abuse material and the other providers.', fix: 'Add `knownAbuse: arachnidShield()` to setupAi({ moderation }) (free once your organization is vetted).' }
+  return { message: 'The backend checks images with no known-abuse match: no hash list stands between an upload of known child sexual abuse material and the other providers.', fix: 'Add `knownAbuse: arachnidShield()` to defineBackend({ ai: { moderation } }) (free once your organization is vetted).' }
 }
 
 /** An Azure resource outside the EU, where the app pins its processing to the EU. */
@@ -363,13 +363,13 @@ function answeringGateway(order: readonly NamedGateway[], { keyed, convex }: { k
 export function moderationImagesFinding(rootDir: string, deployed: readonly string[], { cloud, linked, prod }: { cloud: boolean, linked: boolean, prod: boolean }): PreflightFinding {
   const id = 'ai-moderation-images'
   if (!checksImages(rootDir)) return finding(id, 'pass', 'No backend file checks images with the safety classifier.')
-  if (namesModerationModel(rootDir)) return finding(id, 'pass', 'The backend checks images with the classifier it names in setupAi({ moderation: { model } }).')
+  if (namesModerationModel(rootDir)) return finding(id, 'pass', 'The backend checks images with the classifier it names in defineBackend({ ai: { moderation: { model } } }).')
   const order = chosenGateways(rootDir)
   const routes = chosenRoutes(rootDir)
   if (order === 'unread' || routes === 'unread') return finding(id, 'pass', `${GATEWAY_ORDER_UNREAD}, so which classifier checks the backend's images is not known.`)
   const pinned = pinnedRegion(rootDir) !== undefined
   const convex = (cloud || linked || prod) && convexGatewayProviderInstalled(rootDir)
-  // A route for the default classifier's id goes before setupAi({ gateway })'s order.
+  // A route for the default classifier's id goes before defineBackend({ ai: { gateway } })'s order.
   const routed = routes ? routeKeyFor(DEFAULT_MODERATION_MODEL, routes) : undefined
   const classifierOrder = routed === undefined ? order ?? ['convex', 'vercel'] : routes![routed]!
   const answers = pinned ? 'vercel' : answeringGateway(classifierOrder, { keyed: deployed.includes('AI_GATEWAY_API_KEY'), convex })
@@ -378,24 +378,24 @@ export function moderationImagesFinding(rootDir: string, deployed: readonly stri
     id,
     'warn',
     `The backend checks images, but its default safety classifier goes through the Vercel AI Gateway here${pinned ? ' (inference is pinned to a region)' : ''}, which serves none that reads images: openai/gpt-oss-safeguard-20b reads text only, so every check with images is refused as unchecked.`,
-    'Route moderation through the Convex AI Gateway (a paid Convex plan, @convex-dev/ai-sdk-provider installed, and \'convex\' first in setupAi({ gateway })), or name a classifier that reads images in setupAi({ moderation: { model } }).',
+    'Route moderation through the Convex AI Gateway (a paid Convex plan, @convex-dev/ai-sdk-provider installed, and \'convex\' first in defineBackend({ ai: { gateway } })), or name a classifier that reads images in defineBackend({ ai: { moderation: { model } } }).',
   )
 }
 
 /**
  * A sandbox production, a public demo anyone may sign up to, refuses every
- * model call (`not_ready`, reason `no_budget`) until `setupAi` names a
+ * model call (`not_ready`, reason `no_budget`) until the AI domain names a
  * `spendLimit`. No finding off a sandbox, or for a backend with no AI.
  */
 export function aiSpendLimitFinding(rootDir: string, posture: ProductionPosture): PreflightFinding[] {
   if (posture.environment !== 'sandbox') return []
-  const { setupAi, spendLimit } = aiFeatures(rootDir)
-  if (!setupAi) return []
-  if (spendLimit) return [finding('ai-spend-limit', 'pass', 'Production is a sandbox, and setupAi sets a daily spendLimit: AI pauses itself once a day costs that much.')]
+  const { ai, spendLimit } = aiFeatures(rootDir)
+  if (!ai) return []
+  if (spendLimit) return [finding('ai-spend-limit', 'pass', 'Production is a sandbox, and the `ai` key of defineBackend sets a daily spendLimit: AI pauses itself once a day costs that much.')]
   return [finding(
     'ai-spend-limit',
     'warn',
-    'Production is a sandbox (BACKEND_ENVIRONMENT=sandbox), and setupAi sets no spendLimit: every metered call, stream, job and chat reply is refused (not_ready, reason no_budget).',
+    'Production is a sandbox (BACKEND_ENVIRONMENT=sandbox), and the `ai` key of defineBackend sets no spendLimit: every metered call, stream, job and chat reply is refused (not_ready, reason no_budget).',
     `Pass \`spendLimit: { usdPerDay }\` to ${aiOptionsAt(rootDir)}: once a UTC day costs that much, pause_ai turns on until the day ends.`,
   )]
 }
@@ -421,7 +421,7 @@ const GATEWAY_CAP: Readonly<Record<NamedGateway, { name: string, cap: string, fi
 
 /**
  * The gateways production's model calls go through: in each order
- * `setupAi({ gateway, routes })` gives the backend's models, the first that
+ * `defineBackend({ ai: { gateway, routes } })` gives the backend's models, the first that
  * answers there; the Vercel AI Gateway alone for calls pinned to a region,
  * once production holds its key. None when no model is named, the order is
  * no literal doctor reads, or nothing answers (the route finding says each
@@ -441,7 +441,7 @@ function productionGateways(rootDir: string, deployed: readonly string[], cloud:
 }
 
 /**
- * Under --prod, what caps production's model spend in dollars: setupAi's
+ * Under --prod, what caps production's model spend in dollars: the AI domain's
  * daily `spendLimit`, which pauses AI alone, read from the backend; each
  * gateway's own cap, which doctor reads no account for, is named with how
  * to set it. A sandbox is `ai-spend-limit`'s; no finding for a backend with
@@ -449,17 +449,17 @@ function productionGateways(rootDir: string, deployed: readonly string[], cloud:
  */
 export function aiGatewayBudgetFinding(rootDir: string, posture: ProductionPosture, { deployed, cloud }: { deployed: readonly string[], cloud: boolean }): PreflightFinding[] {
   if (posture.environment === 'sandbox') return []
-  const { setupAi, spendLimit } = aiFeatures(rootDir)
-  const gateways = setupAi ? productionGateways(rootDir, deployed, cloud) : []
+  const { ai, spendLimit } = aiFeatures(rootDir)
+  const gateways = ai ? productionGateways(rootDir, deployed, cloud) : []
   if (gateways.length === 0) return []
   const through = `Production's model calls go through ${gateways.map(gateway => GATEWAY_CAP[gateway].name).join(' and ')}`
   const unchecked = `Not checked: ${gateways.map(gateway => `${GATEWAY_CAP[gateway].name}'s own cap, ${GATEWAY_CAP[gateway].cap}`).join('; ')}, as doctor reads no account of ${gateways.length === 1 ? 'it' : 'theirs'}.`
   const fixes = gateways.map(gateway => GATEWAY_CAP[gateway].fix).join(' ')
-  if (spendLimit) return [finding('ai-gateway-budget', 'pass', `${through}, and setupAi's daily spendLimit pauses AI once a UTC day's spend reaches it. ${unchecked}`, fixes)]
+  if (spendLimit) return [finding('ai-gateway-budget', 'pass', `${through}, and its daily spendLimit pauses AI once a UTC day's spend reaches it. ${unchecked}`, fixes)]
   return [finding(
     'ai-gateway-budget',
     'warn',
-    `${through}, and setupAi sets no spendLimit: nothing doctor can read caps what they cost in dollars. ${unchecked}`,
+    `${through}, and the \`ai\` key of defineBackend sets no spendLimit: nothing doctor can read caps what they cost in dollars. ${unchecked}`,
     `Pass \`spendLimit: { usdPerDay }\` to ${aiOptionsAt(rootDir)}: once a UTC day costs that much, AI pauses itself until the day ends. And cap the gateway: ${fixes}`,
   )]
 }

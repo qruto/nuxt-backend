@@ -5,6 +5,7 @@ import { assertReauthentication, disabledRoutes, reauthenticatedWorkspace, revok
 import { getBackendError } from '#hub/errors'
 import { DEFAULT_LIMITS } from 'nuxt-backend/server'
 import { SENSITIVE_ACTIONS, type SensitiveAction } from '../../src/convex/core/sensitive-actions'
+import manifest from '../../src/convex/api.manifest.json'
 import { authFlow, memoryLimiter, ORIGIN } from '../helpers/auth-flow'
 
 // The sensitive-action table (src/convex/core/sensitive-actions.ts) against the
@@ -62,6 +63,13 @@ describe('the sensitive-action table', () => {
     expect(routeRows.map(([path]) => path).filter(path => !mounted.has(path)), 'a row for a route nothing mounts').toEqual([])
   })
 
+  it('names each function as an app deploys it: a public write of the package', () => {
+    const writes = manifest.functions.filter(entry => entry.visibility === 'public' && entry.kind !== 'query').map(entry => `backend:${entry.name}`)
+    const rows = Object.keys(SENSITIVE_ACTIONS).filter(key => !key.startsWith('/'))
+    expect(rows.length).toBeGreaterThan(40)
+    expect(rows.filter(key => !writes.includes(key))).toEqual([])
+  })
+
   it('gives every row the three columns, with limits the package defines', () => {
     for (const [key, row] of Object.entries(SENSITIVE_ACTIONS) as Array<[string, SensitiveAction]>) {
       expect(Object.keys(row).sort(), key).toEqual(['impersonation', 'limit', 'recentSignIn'])
@@ -73,7 +81,7 @@ describe('the sensitive-action table', () => {
     // `write` is what the package's functions spend; a route spends the auth limits the request guard knows.
     expect(routeRows.filter(([, row]) => row.limit?.caller === 'write').map(([path]) => path)).toEqual([])
     // Signing devices out is the account's defence: it never waits on a sign-in.
-    for (const key of ['/revoke-session', '/revoke-sessions', '/revoke-other-sessions', '/admin/revoke-user-session', '/admin/revoke-user-sessions', 'auth:revokeSession']) {
+    for (const key of ['/revoke-session', '/revoke-sessions', '/revoke-other-sessions', '/admin/revoke-user-session', '/admin/revoke-user-sessions', 'backend:revokeSession']) {
       expect(SENSITIVE_ACTIONS[key]?.recentSignIn, key).toBeNull()
     }
   })

@@ -546,7 +546,7 @@ describe('a chat the app pays for', () => {
 
   test('is refused where it is defined when setupAi has no rateLimiter to cap it', () => {
     const uncapped = setupAi(components as never, { billing, model: 'openai/gpt-5-mini' })
-    expect(() => uncapped.chat({ name: 'uncapped', billTo: 'app' })).toThrow(/needs a `rateLimiter`/)
+    expect(() => uncapped.chat({ name: 'uncapped', billTo: 'app' })).toThrow(/this AI has no rate limiter to count it/)
   })
 
   test('is refused once the app-wide aiGlobal window is spent', async () => {

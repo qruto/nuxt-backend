@@ -372,12 +372,12 @@ afterEach(() => {
 
 describe('defineJobQueue', () => {
   test('refuses a queue it cannot run: no setupAi instance, no Workflow component, a guest rule it cannot keep, a model limit out of order', () => {
-    expect(() => defineJobQueue(components as never, { ai: {} as never })).toThrow(/`ai` is not a setupAi instance/)
+    expect(() => defineJobQueue(components as never, { ai: {} as never })).toThrow(/`ai` is not your backend's\. Pass `backend\.ai`/)
     expect(() => defineJobQueue({ backend: components.backend }, { ai })).toThrow(/no Workflow component/)
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 0 } })).toThrow(/`guest.perVisitor` is a whole number of 1 or more/)
     expect(() => defineJobQueue(components as never, { ai, guest: { perVisitor: 1.5 } })).toThrow(/`guest.perVisitor`/)
     const unlimited = setupAi(components as never, { billing })
-    expect(() => defineJobQueue(components as never, { ai: unlimited, guest: { perVisitor: 1 } })).toThrow(/setupAi needs a `rateLimiter`/)
+    expect(() => defineJobQueue(components as never, { ai: unlimited, guest: { perVisitor: 1 } })).toThrow(/this AI has no rate limiter to count it/)
     expect(() => defineJobQueue(components as never, { ai, models: { 'test/image': { perMinute: 5, min: 10 } } })).toThrow(/needs 1 ≤ min ≤ perMinute ≤ max/)
     expect(() => defineJobQueue(components as never, { ai, models: { 'test/image': { perMinute: 50, max: 40 } } })).toThrow(/needs 1 ≤ min ≤ perMinute ≤ max/)
   })

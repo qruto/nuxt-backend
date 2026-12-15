@@ -244,7 +244,7 @@ describe('syncEmailOnFix', () => {
     expect(ids.asked).toEqual(['Sync the dev email provider account: store the provider\'s id for the topic product on the deployment.'])
     const retired = run({ plan: { ...synced, flows: { declared: ['welcome'], unsynced: [], retired: ['winBack'] } } as EmailSyncReport })
     expect(await retired.outcome).toBe('applied')
-    expect(retired.asked).toEqual(['Sync the dev email provider account: stop the flow winBack, which backend/email.ts no longer declares.'])
+    expect(retired.asked).toEqual(['Sync the dev email provider account: stop the flow winBack, which `email.lifecycle` no longer declares.'])
   })
 
   it('plans the support inbox too, and syncs when only it would change', async () => {

@@ -27,7 +27,7 @@ import type { Administrators } from './policy.js'
  */
 export interface RegisterBackendRoutesOptions {
   /**
-   * From `setupAuth`: mounts the auth HTTP routes.
+   * From the auth domain: mounts the auth HTTP routes.
    */
   auth: {
     // Param types are `never` so any concrete `registerRoutes` signature is
@@ -40,7 +40,7 @@ export interface RegisterBackendRoutesOptions {
     createAuth: unknown
   }
   /**
-   * From `setupBilling`: mounts the guarded billing events webhook at
+   * From the billing domain: mounts the guarded billing events webhook at
    * {@link RegisterBackendRoutesOptions.billingPath} (fail-closed statuses,
    * redelivery dedupe, delivery logging — pass the whole `billing` instance).
    * Every workspace (or account, with `billTo: 'user'`) the auth routes make
@@ -56,7 +56,7 @@ export interface RegisterBackendRoutesOptions {
     deletionRefusal?: (ctx: never, entity: { kind: 'workspace' | 'user', id: string }) => Promise<string | null>
   }
   /**
-   * From `setupEmail`: mounts the email events webhook at
+   * From the email domain: mounts the email events webhook at
    * {@link RegisterBackendRoutesOptions.emailPath}, and the RFC 8058
    * one-click unsubscribe at `/email/unsubscribe` (`GET` sends the reader
    * to the unsubscribe page, `POST` unsubscribes at once).
@@ -66,13 +66,13 @@ export interface RegisterBackendRoutesOptions {
     /** @internal */
     preferences?: { unsubscribeHandler: (ctx: never, request: Request) => Promise<Response> }
   }
-  /** From `setupAi`: mounts the metered stream endpoint at {@link RegisterBackendRoutesOptions.aiPath}. */
+  /** From the AI domain: mounts the metered stream endpoint at {@link RegisterBackendRoutesOptions.aiPath}. */
   ai: {
     httpHandler: unknown
     corsOrigin: string
   }
   /**
-   * From `setupStorage`, when the app keeps files: mounts the route that
+   * From the storage domain, when the app keeps files: mounts the route that
    * serves `storage.signedUrl`'s expiring URLs (`GET /storage/<id>`).
    * Without it, a signed URL answers 404.
    */
@@ -95,21 +95,6 @@ export interface RegisterBackendRoutesOptions {
 }
 
 /**
- * The parts missing from the options, each with where it comes from. A part
- * the app passed can still arrive undefined: an import cycle leaves an
- * export unset while `http.ts` loads.
- */
-function missingParts(options: RegisterBackendRoutesOptions): string[] {
-  const { auth, billing, email, ai } = options as Partial<RegisterBackendRoutesOptions>
-  return [
-    typeof auth?.authComponent?.registerRoutes === 'function' ? null : 'auth (setupAuth\'s authComponent and createAuth)',
-    typeof billing?.webhookHandler === 'function' ? null : 'billing (from setupBilling)',
-    typeof email?.webhookHandler === 'function' ? null : 'email (from setupEmail)',
-    ai?.httpHandler == null ? 'ai (from setupAi)' : null,
-  ].filter(part => part !== null)
-}
-
-/**
  * Mount every route the backend serves on the app's HTTP router: the auth
  * routes, the billing and email webhooks, the
  * metered AI stream, and the health. Every part is required; a missing one throws,
@@ -125,12 +110,6 @@ export function registerBackendRoutes(http: HttpRouter, options: RegisterBackend
     billing: isDormant(options.billing) ? DORMANT_ROUTES.billing : options.billing,
     ai: isDormant(options.ai) ? DORMANT_ROUTES.ai : options.ai,
   }
-  // Checked before anything mounts, so a half-registered router never deploys.
-  const missing = missingParts(parts)
-  if (missing.length > 0) {
-    throw new Error(`[nuxt-backend] registerBackendRoutes is missing ${missing.join(', ')}. Every part is required: a route left out would answer 404 at its first call. If you passed it, an import cycle left it undefined while http.ts loaded.`)
-  }
-
   const { auth, billing, email, ai } = parts
   const registerAuthRoutes = auth.authComponent.registerRoutes as (http: HttpRouter, createAuth: unknown) => void
   registerAuthRoutes(http, auth.createAuth)

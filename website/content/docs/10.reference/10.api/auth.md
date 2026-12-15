@@ -110,7 +110,7 @@ static from(
 
 ### ConsentDeclaration
 
-One consent an app declares in `setupAccount({ consents })`.
+One consent an app declares in `defineBackend({ account: { consents } })`.
 
 #### Properties
 
@@ -151,15 +151,19 @@ of an account for an export, and the internal mutation that erases them.
 
 #### Example
 
-```ts [backend/account.ts]
-export const account = setupAccount(components, {
-  billing,
-  email,
-  sources: {
-    todos: {
-      description: 'The to-dos the account wrote.',
-      export: internal.todos.exportFor,
-      forget: internal.todos.forgetFor,
+```ts [backend/backend.ts]
+import { defineBackend } from 'nuxt-backend/server'
+import { config } from './config.generated'
+
+export const backend = defineBackend({
+  ...config,
+  account: {
+    sources: {
+      todos: {
+        description: 'The to-dos the account wrote.',
+        export: internal.todos.exportFor,
+        forget: internal.todos.forgetFor,
+      },
     },
   },
 })
@@ -390,7 +394,7 @@ What [CanSignIn](#cansignin) is asked about.
 | <a id="email-4"></a> `email` | `string` | The address, as Better Auth holds it (lower-cased). |
 | <a id="isnewuser"></a> `isNewUser` | `boolean` | `true` when no account exists for the address yet. |
 | <a id="purpose"></a> `purpose` | [`CanSignInPurpose`](#cansigninpurpose) | - |
-| <a id="ticket"></a> `ticket` | [`AccessTicket`](/docs/reference/api/access#accessticket) \| `null` | At `user-create`, the ticket that admits the address while the app is closed (`setupAuth({ access })`): `invite-code`, `access-link`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or `administrator`. `null` in an open phase, without `access`, for an existing account and at the other purposes. |
+| <a id="ticket"></a> `ticket` | [`AccessTicket`](/docs/reference/api/access#accessticket) \| `null` | At `user-create`, the ticket that admits the address while the app is closed (the `access` key): `invite-code`, `access-link`, `invitation`, `waitlist`, `workspace-invitation`, `gift`, `domain` or `administrator`. `null` in an open phase, without `access`, for an existing account and at the other purposes. |
 
 ***
 
@@ -540,10 +544,7 @@ Sign-in, the `auth` key of `defineBackend`: methods, gates, workspaces.
 
 The app paths the backend links to or serves on, as nuxt.config declares
 them (`backend.pages`). The Nuxt module writes them
-to `paths.generated.ts` in the functions directory on every `nuxt prepare`,
-`dev` and `build`, and the scaffold passes that file's `paths` to
-`defineBackendAuthConfig`, `setupAuth`, `setupAccount` and `setupWaitlist`:
-nuxt.config stays the one place an app writes a path.
+to `config.generated.ts` in the functions directory on every `nuxt prepare`, `dev` and `build`, and `defineBackend` and `defineAuthConfig` read that file's `config`: nuxt.config stays the one place an app writes a path.
 
 #### Properties
 
@@ -784,7 +785,7 @@ type OnUserDeleted<DM> = (ctx, user) => Promise<void>;
 Fired once after a user account is deleted (`/delete-user`, immediate
 after a recent sign-in and the account's address typed to confirm) — a
 side effect of yours: tell a team channel, stop a workflow. Erasing your
-own tables belongs in `setupAccount({ sources })`, which retries and
+own tables belongs in `defineBackend({ account: { sources } })`, which retries and
 also runs for a deletion from server code. Runs after a consumer-supplied
 `user.deleteUser.afterDelete`.
 
@@ -1189,7 +1190,7 @@ const ACCOUNT_DATA_SOURCES: {
      capability: "ai";
      where: "component";
      tables: readonly ["aiFlags"];
-     holds: "What the safety classifier flagged in content an account sent (`setupAi({ moderation })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content.";
+     holds: "What the safety classifier flagged in content an account sent (`defineBackend({ ai: { moderation } })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content.";
      keyedBy: readonly ["account", "entity"];
      erasure: "deleted";
      erasureNote: "Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire.";
@@ -1325,7 +1326,7 @@ const ACCOUNT_DATA_SOURCES: {
      keyedBy: readonly ["email"];
      erasure: "expires";
      erasureNote: "Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention.";
-     retention: "7 days after a final status, 30 days without one (`setupEmail({ retention })`).";
+     retention: "7 days after a final status, 30 days without one (`defineBackend({ email: { retention } })`).";
      exported: false;
   };
   emailPreferences: {
@@ -1365,7 +1366,7 @@ const ACCOUNT_DATA_SOURCES: {
      capability: "data";
      where: "component";
      tables: readonly ["files", "fileUsage", "shareLinks"];
-     holds: "The files an account uploaded through setupStorage and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).";
+     holds: "The files an account uploaded and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).";
      keyedBy: readonly ["account", "entity"];
      erasure: "deleted";
      erasureNote: "Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym.";
@@ -1420,7 +1421,7 @@ const ACCOUNT_DATA_SOURCES: {
 ```
 
 The package's participants, by key, in the order an erasure runs them.
-An app's own tables join through `setupAccount({ sources })`.
+An app's own tables join through `defineBackend({ account: { sources } })`.
 
 #### Type Declaration
 
@@ -1606,11 +1607,11 @@ An app's own tables join through `setupAccount({ sources })`.
 | `aiDocuments.erasureNote` | `"Every document of a workspace deleted with the account goes with its passages, and the workspace's namespace in the RAG component goes once they are gone; a document it added to a workspace that stays keeps its place, its adder the pseudonym."` | 'Every document of a workspace deleted with the account goes with its passages, and the workspace\\'s namespace in the RAG component goes once they are gone; a document it added to a workspace that stays keeps its place, its adder the pseudonym.' |
 | `aiDocuments.retention` | `"Until a member removes it, or its workspace goes."` | `'Until a member removes it, or its workspace goes.'` |
 | `aiDocuments.exported` | `true` | `true` |
-| <a id="property-aiflags"></a> `aiFlags` | \{ `capability`: `"ai"`; `where`: `"component"`; `tables`: readonly \[`"aiFlags"`\]; `holds`: `` "What the safety classifier flagged in content an account sent (`setupAi({ moderation })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content." ``; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire."`; `retention`: `` "The days the app keeps flags (`moderation.log.days`, 183 by default), or none with `log: false`." ``; `exported`: `false`; \} | - |
+| <a id="property-aiflags"></a> `aiFlags` | \{ `capability`: `"ai"`; `where`: `"component"`; `tables`: readonly \[`"aiFlags"`\]; `holds`: `` "What the safety classifier flagged in content an account sent (`defineBackend({ ai: { moderation } })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content." ``; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire."`; `retention`: `` "The days the app keeps flags (`moderation.log.days`, 183 by default), or none with `log: false`." ``; `exported`: `false`; \} | - |
 | `aiFlags.capability` | `"ai"` | `'ai'` |
 | `aiFlags.where` | `"component"` | `'component'` |
 | `aiFlags.tables` | readonly \[`"aiFlags"`\] | - |
-| `aiFlags.holds` | `` "What the safety classifier flagged in content an account sent (`setupAi({ moderation })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content." `` | 'What the safety classifier flagged in content an account sent (\`setupAi(\{ moderation \})\`): the categories, whether it was refused or escalated, the classifier and the policy, and the app\\'s id and stage of what was checked, never the content.' |
+| `aiFlags.holds` | `` "What the safety classifier flagged in content an account sent (`defineBackend({ ai: { moderation } })`): the categories, whether it was refused or escalated, the classifier and the policy, and the app's id and stage of what was checked, never the content." `` | 'What the safety classifier flagged in content an account sent (\`defineBackend(\{ ai: \{ moderation \} \})\`): the categories, whether it was refused or escalated, the classifier and the policy, and the app\\'s id and stage of what was checked, never the content.' |
 | `aiFlags.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
 | `aiFlags.erasure` | `"deleted"` | `'deleted'` |
 | `aiFlags.erasureNote` | `"Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire."` | `'Every flag about the account, and every flag of a workspace deleted with it, is removed, but for those on legal hold (escalated, or child sexual exploitation refused): kept as evidence the app may be obliged to keep (GDPR Art. 17(3)(b) and (e)), under the pseudonym, until they expire.'` |
@@ -1726,7 +1727,7 @@ An app's own tables join through `setupAccount({ sources })`.
 | `email.erasureNote` | `"Every message held for the address is removed."` | `'Every message held for the address is removed.'` |
 | `email.retention` | `"A code email until the provider answers, at most ten minutes; a held email until the quiet hours end."` | `'A code email until the provider answers, at most ten minutes; a held email until the quiet hours end.'` |
 | `email.exported` | `false` | `false` |
-| <a id="property-emailrecords"></a> `emailRecords` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"emails"`\]; `holds`: `"The emails sent to the address: recipients, subject, body and delivery status."`; `keyedBy`: readonly \[`"email"`\]; `erasure`: `"expires"`; `erasureNote`: `"Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention."`; `retention`: `` "7 days after a final status, 30 days without one (`setupEmail({ retention })`)." ``; `exported`: `false`; \} | - |
+| <a id="property-emailrecords"></a> `emailRecords` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"emails"`\]; `holds`: `"The emails sent to the address: recipients, subject, body and delivery status."`; `keyedBy`: readonly \[`"email"`\]; `erasure`: `"expires"`; `erasureNote`: `"Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention."`; `retention`: `` "7 days after a final status, 30 days without one (`defineBackend({ email: { retention } })`)." ``; `exported`: `false`; \} | - |
 | `emailRecords.capability` | `"email"` | `'email'` |
 | `emailRecords.where` | `"component"` | `'component'` |
 | `emailRecords.tables` | readonly \[`"emails"`\] | - |
@@ -1734,7 +1735,7 @@ An app's own tables join through `setupAccount({ sources })`.
 | `emailRecords.keyedBy` | readonly \[`"email"`\] | - |
 | `emailRecords.erasure` | `"expires"` | `'expires'` |
 | `emailRecords.erasureNote` | `"Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention."` | `'Not erased one by one: the email component nested in the backend keeps its records with no index by recipient, and every one goes with its retention.'` |
-| `emailRecords.retention` | `` "7 days after a final status, 30 days without one (`setupEmail({ retention })`)." `` | `` '7 days after a final status, 30 days without one (`setupEmail({ retention })`).' `` |
+| `emailRecords.retention` | `` "7 days after a final status, 30 days without one (`defineBackend({ email: { retention } })`)." `` | `` '7 days after a final status, 30 days without one (`defineBackend({ email: { retention } })`).' `` |
 | `emailRecords.exported` | `false` | `false` |
 | <a id="property-emailpreferences"></a> `emailPreferences` | \{ `capability`: `"email"`; `where`: `"component"`; `tables`: readonly \[`"emailContacts"`, `"emailTopicChoices"`, `"emailContactAliases"`\]; `holds`: `"The address's choice for each email topic and how it was made, its time zone, when it last clicked an email or used the app, and when marketing mail went to it in the last 7 days."`; `keyedBy`: readonly \[`"account"`, `"email"`\]; `erasure`: `"deleted"`; `erasureNote`: `"The contact and every choice of it are removed; the consents it gave stay on the consent ledger until the ledger's own erasure."`; `retention`: `"Until the account is erased."`; `exported`: `true`; \} | - |
 | `emailPreferences.capability` | `"email"` | `'email'` |
@@ -1766,11 +1767,11 @@ An app's own tables join through `setupAccount({ sources })`.
 | `suppressions.erasureNote` | `"The address's row is removed. The provider keeps its own suppression, which is what keeps mail from going to it."` | 'The address\\'s row is removed. The provider keeps its own suppression, which is what keeps mail from going to it.' |
 | `suppressions.retention` | `"While the provider suppresses the address; a week after it lifts the suppression."` | `'While the provider suppresses the address; a week after it lifts the suppression.'` |
 | `suppressions.exported` | `false` | `false` |
-| <a id="property-files"></a> `files` | \{ `capability`: `"data"`; `where`: `"component"`; `tables`: readonly \[`"files"`, `"fileUsage"`, `"shareLinks"`\]; `holds`: `` "The files an account uploaded through setupStorage and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token)." ``; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym."`; `retention`: `"Until released by the app or erased; an upload nobody claimed a day."`; `exported`: `true`; \} | - |
+| <a id="property-files"></a> `files` | \{ `capability`: `"data"`; `where`: `"component"`; `tables`: readonly \[`"files"`, `"fileUsage"`, `"shareLinks"`\]; `holds`: `` "The files an account uploaded and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token)." ``; `keyedBy`: readonly \[`"account"`, `"entity"`\]; `erasure`: `"deleted"`; `erasureNote`: `"Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym."`; `retention`: `"Until released by the app or erased; an upload nobody claimed a day."`; `exported`: `true`; \} | - |
 | `files.capability` | `"data"` | `'data'` |
 | `files.where` | `"component"` | `'component'` |
 | `files.tables` | readonly \[`"files"`, `"fileUsage"`, `"shareLinks"`\] | - |
-| `files.holds` | `` "The files an account uploaded through setupStorage and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token)." `` | `` 'The files an account uploaded through setupStorage and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).' `` |
+| `files.holds` | `` "The files an account uploaded and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token)." `` | `` 'The files an account uploaded and the images its jobs generated (`ctx.storeImage`), with their owner records (account, workspace, size, type) and quota counts, and the share links it turned on (the shared row, never the token).' `` |
 | `files.keyedBy` | readonly \[`"account"`, `"entity"`\] | - |
 | `files.erasure` | `"deleted"` | `'deleted'` |
 | `files.erasureNote` | `"Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym."` | `'Its own files and every file of a workspace deleted with it are removed with their counts, and so are the links it shared; a file it uploaded to a workspace others keep stays with that workspace, its uploader the pseudonym.'` |
@@ -1854,7 +1855,7 @@ const SENSITIVE_ACTIONS: Readonly<Record<string, SensitiveAction>> = ROWS;
 ```
 
 The table, by Better Auth route (its path under the auth base path) or by
-scaffold function (`module:export`, as the client calls it). Reads appear
+packaged function (`backend:<name>`, as `backend.ts` deploys it). Reads appear
 where their impersonation rule or limit says something: an impersonated
 session may use only the routes whose row allows it.
 

@@ -66,7 +66,7 @@ import { FORWARDED_ENV } from './core/forwarded-env.js'
  *   provider that reads one refuses every check, and the content is refused
  *   as unchecked.
  * - `PROVENANCE_PRIVATE_KEY`, `PROVENANCE_CERTIFICATE` — the key that signs
- *   the content credentials `ctx.storeImage` writes (`setupAi({ provenance })`)
+ *   the content credentials `ctx.storeImage` writes (`defineBackend({ ai: { provenance } })`)
  *   and its certificate chain. Unset, generated images carry the IPTC source
  *   type and no signed manifest. `env push` generates both.
  * - `PROTECTION_PROOF_SECRET` — the auth routes that send a code take no
@@ -117,7 +117,7 @@ export const backendEnv = {
   // AI provenance — optional: the key content credentials are signed with, and its certificate chain.
   PROVENANCE_PRIVATE_KEY: v.optional(v.string()),
   PROVENANCE_CERTIFICATE: v.optional(v.string()),
-  // Web push — optional: the deployment's VAPID key pair, which env push generates; read by the app's own setupNotifications, never forwarded.
+  // Web push — optional: the deployment's VAPID key pair, which env push generates; read by the app's own notifications domain, never forwarded.
   PUSH_PUBLIC_KEY: v.optional(v.string()),
   PUSH_PRIVATE_KEY: v.optional(v.string()),
   // Bot protection — optional: the proof the app's server signs once its bot

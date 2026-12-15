@@ -28,7 +28,7 @@ export type BackendCronSchedule
  * browser, the Nuxt server or the backend itself.
  */
 export const MONITORING_TAGS = {
-  /** The function the call ran, `billing:checkout`, or the webhook it came in on, `billing webhook`. */
+  /** The function the call ran, `backend:createCheckout`, or the webhook it came in on, `billing webhook`. */
   function: 'backend.function',
   /** Its catalog code (`unavailable`), or `none` for a crash or an app's own error. */
   code: 'backend.code',
@@ -81,7 +81,7 @@ export type BackendCallKind = 'query' | 'mutation' | 'action'
 
 /** The function a failed call ran, as the browser client names it in the error it throws. */
 export interface BackendCall {
-  /** `module:export`, such as `billing:checkout`. */
+  /** `module:export`, such as `backend:createCheckout`. */
   function: string
   kind?: BackendCallKind
 }
@@ -93,7 +93,7 @@ const CALL_KIND: Record<string, BackendCallKind | undefined> = { Q: 'query', M: 
 
 /**
  * The function a failed call ran, read from the prefix the base module's
- * clients write on every failure (`[CONVEX M(billing:checkout)] …`): the
+ * clients write on every failure (`[CONVEX A(backend:createCheckout)] …`): the
  * browser's, and on the Nuxt server `fetchQuery`, `fetchMutation` and
  * `fetchAction` (nuxt-convex-module 0.14 and later); `null` for an error
  * that is not a failed call. A call site that knows the function may still

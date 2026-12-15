@@ -28,6 +28,8 @@ agent files and skills.
 |---|---|
 | `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` |
 | `backendTestAliases` | `backendVitest` |
+| `defineBackendAuthConfig` | `defineAuthConfig` |
+| `DefineBackendAuthConfigOptions` | `AuthConfigOptions` |
 | `defineBillingCatalog` | `defineCatalog` |
 | `PROVIDER_CAPABILITIES` | `BILLING_CAPABILITIES` |
 | `NeutralSubscription` | `ProviderSubscription` |
@@ -99,6 +101,8 @@ agent files and skills.
 |---|---|---|---|
 | `RECENT_SIGN_IN_SECONDS` | `RECENT_SIGN_IN_TTL` | renamed | milliseconds, where it was seconds, as is every `recentSignIn` the package takes, `billing.requireEntity`'s rule included: a number of seconds there is now that many milliseconds; from `nuxt-backend/auth` |
 | `backendTestAliases` | `backendVitest` | renamed | one Vitest preset, `plugins: [backendVitest()]`: it sets the aliases and inlines the package |
+| `defineBackendAuthConfig` | `defineAuthConfig` | renamed | takes the generated `config` whole: `export default defineAuthConfig(config)`, which is all the managed `auth.config.ts` says |
+| `DefineBackendAuthConfigOptions` | `AuthConfigOptions` | renamed |  |
 | `ExperimentResult` | — | removed | A/B experiments are cut |
 | `ExperimentVariantResult` | — | removed | A/B experiments are cut |
 | `ExperimentVerdict` | — | removed | A/B experiments are cut |
@@ -217,6 +221,7 @@ agent files and skills.
 | `impersonation: 'refused'` | `sensitive: true` | renamed | beside a function's `args`; `impersonation: 'allowed'` goes, as every function not `admin`, `sensitive` or `recentSignIn` lets a visit in. `billing.requireEntity` keeps its own `impersonation` |
 | `withFeature(key)` | `feature: key` | renamed | beside `args` of a `user` or `member` function: `member.query({ feature: 'reports', args, handler })` |
 | `withRole(role)` | `roles` | removed | an app-wide role of yours is checked in the handler, on `ctx.user.role`; workspace roles go beside `args` of a `member` function: `roles: ['owner']` |
+| `SENSITIVE_ACTIONS` | `SENSITIVE_ACTIONS` | reshaped | a function's row is under the name it deploys as, `backend:setFlag` where it was `flags:setFlag`; the scaffold's own `ai:transform` has none, and the auth routes keep their paths |
 
 ## [Composables take their subject first, and billing reads one query](https://nuxt-backend.dev/docs/ship/releases/upgrade#composables-take-their-subject-first-and-billing-reads-one-query)
 
@@ -395,7 +400,7 @@ agent files and skills.
 | `backend.authRoute` | `backend.pages.auth` | renamed | a path only: the auth route cannot be turned off |
 | `runtimeConfig.public.backend.jobs` | `runtimeConfig.public.backend.capabilities.jobs` | renamed | the domains the build detected, in one object |
 | `runtimeConfig.public.backend.reports` | `runtimeConfig.public.backend.capabilities.reports` | renamed | the domains the build detected, in one object |
-| `paths.authRoute` | `paths.auth` | renamed | the generated config's paths, which the module rewrites; a `paths` object of your own passed to `defineBackend` or `defineBackendAuthConfig` renames the key |
+| `paths.authRoute` | `paths.auth` | renamed | the generated config's paths, which the module rewrites; a `paths` object of your own passed to `defineBackend` or `defineAuthConfig` renames the key |
 
 ## [The site URL variable is `NUXT_PUBLIC_BACKEND_SITE_URL`](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-site-url-variable-is-nuxt_public_backend_site_url)
 

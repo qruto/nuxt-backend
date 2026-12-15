@@ -128,7 +128,7 @@ export const BACKEND_EVENTS = {
     data: {},
     channels: [],
     description: 'A session of the account was signed out from elsewhere: by its owner, or by an administrator. `targetId` is the session.',
-    recordedBy: '`/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/admin/revoke-user-session(s)` and `auth:revokeSession`',
+    recordedBy: '`/revoke-session`, `/revoke-sessions`, `/revoke-other-sessions`, `/admin/revoke-user-session(s)` and `backend:revokeSession`',
   },
 
   // ── Workspaces ────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ export const BACKEND_EVENTS = {
     data: { flag: STRING, enabled: 'boolean?', rollout: 'number?', targets: 'number?', reset: 'boolean?' },
     channels: [],
     description: 'An administrator (the actor) changed a feature flag or a kill switch: `flag` is its key, `enabled` its value for everyone when the change sets one, `rollout` the percentage it rolls out to, `targets` how many accounts, workspaces and plans it names (never which), and `reset` that its override was removed, so it holds its default from code.',
-    recordedBy: '`flags:setFlag` (`setupFlags`), from the admin console\'s Flags tab',
+    recordedBy: '`backend:setFlag`, from the admin console\'s Flags tab',
   },
 
   // ── Announcements ─────────────────────────────────────────────────────
@@ -220,28 +220,28 @@ export const BACKEND_EVENTS = {
     data: { announcement: STRING, broadcast: 'boolean' },
     channels: [],
     description: 'An administrator (the actor) published an announcement: `announcement` is its id, and `broadcast` whether an email waits to go with it. Never its words.',
-    recordedBy: '`email:publishAnnouncement` (`setupEmail`), from the admin console\'s Announcements tab',
+    recordedBy: '`backend:publishAnnouncement`, from the admin console\'s Announcements tab',
   },
   'announcement.ended': {
     scope: 'account',
     data: { announcement: STRING },
     channels: [],
     description: 'An administrator (the actor) took an announcement\'s notice down before it expired.',
-    recordedBy: '`email:endAnnouncement` (`setupEmail`), from the admin console\'s Announcements tab',
+    recordedBy: '`backend:endAnnouncement`, from the admin console\'s Announcements tab',
   },
   'announcement.sent': {
     scope: 'account',
     data: { announcement: STRING, audience: STRING, topic: 'string?', scheduled: 'boolean' },
     channels: [],
     description: 'An administrator (the actor) sent an announcement\'s broadcast: `audience` is `accounts` (under `topic`) or `waitlist`, and `scheduled` that it goes out later.',
-    recordedBy: '`email:sendAnnouncement` (`setupEmail`), from the admin console\'s Announcements tab',
+    recordedBy: '`backend:sendAnnouncement`, from the admin console\'s Announcements tab',
   },
   'announcement.cancelled': {
     scope: 'account',
     data: { announcement: STRING },
     channels: [],
     description: 'An administrator (the actor) cancelled an announcement\'s broadcast before it went out.',
-    recordedBy: '`email:cancelAnnouncement` (`setupEmail`), from the admin console\'s Announcements tab',
+    recordedBy: '`backend:cancelAnnouncement`, from the admin console\'s Announcements tab',
   },
 
   // ── Launch access ─────────────────────────────────────────────────────
@@ -250,7 +250,7 @@ export const BACKEND_EVENTS = {
     data: { phase: STRING, from: STRING },
     channels: [],
     description: 'An administrator (the actor) moved the app to another launch phase: `phase` is the new one, `from` the one before (`early-access`, `invite-only`, `public`).',
-    recordedBy: '`access:setAccessPhase` (`setupAccess`), from the admin console\'s Access tab',
+    recordedBy: '`backend:setAccessPhase`, from the admin console\'s Access tab',
   },
   'access.ticket_used': {
     scope: 'account',
@@ -264,21 +264,21 @@ export const BACKEND_EVENTS = {
     data: { kind: STRING, label: STRING, maxUses: NUMBER },
     channels: [],
     description: 'An administrator (the actor) or server code made an invite code (`kind` `code`) or an access link (`link`) for the cohort `label`, good for `maxUses` sign-ups, or a member (the actor) asked for their member ticket (`link`, label `member`). Never the code itself.',
-    recordedBy: '`access:createInvite`, `access.invites.create` and `issueMemberTicket` (`access.memberTickets`)',
+    recordedBy: '`backend:createInvite`, `access.invites.create` and `issueMemberTicket` (`access.memberTickets`)',
   },
   'access.invite_revoked': {
     scope: 'account',
     data: { kind: STRING },
     channels: [],
     description: 'An administrator (the actor) closed a code or a link (`kind` `invite`), or deleted an unused invitation by address (`admission`).',
-    recordedBy: '`access:revokeInvite`',
+    recordedBy: '`backend:revokeInvite`',
   },
   'access.admitted': {
     scope: 'account',
     data: { count: NUMBER, label: OPTIONAL_STRING },
     channels: [],
     description: 'An administrator (the actor) or server code invited `count` addresses by address, for the cohort `label`. Never the addresses.',
-    recordedBy: '`access:admitEmails` and `access.admit`',
+    recordedBy: '`backend:admitEmails` and `access.admit`',
   },
 
   // ── Waitlist ──────────────────────────────────────────────────────────
@@ -287,70 +287,70 @@ export const BACKEND_EVENTS = {
     data: { source: STRING, referred: 'boolean', news: 'boolean' },
     channels: [],
     description: 'An address\'s sign-in code checked while the app was in early access, so it is on the waitlist: `source` is where it joined (`sign-in`, or the form\'s source), `referred` that it came through a friend\'s link, `news` that it asked for launch news. Never the address. The person has no account, so there is no actor.',
-    recordedBy: 'The code check of a new address in early access (`setupAccess`\'s sign-in hooks)',
+    recordedBy: 'The code check of a new address in early access (the access domain\'s sign-in hooks)',
   },
   'waitlist.admitted': {
     scope: 'account',
     data: { count: NUMBER },
     channels: [],
     description: 'An administrator (the actor) admitted `count` waitlist entries, each given a ticket and a "You\'re in" email. Never the addresses.',
-    recordedBy: '`waitlist:admitWaitlist` (`setupWaitlist`), from the admin console\'s Waitlist tab',
+    recordedBy: '`backend:admitWaitlist`, from the admin console\'s Waitlist tab',
   },
   'waitlist.declined': {
     scope: 'account',
     data: { count: NUMBER, abuse: 'boolean' },
     channels: [],
     description: 'An administrator (the actor) declined `count` waitlist entries; `abuse` that they were removed as abuse, which takes back what each gave the friend who shared with it.',
-    recordedBy: '`waitlist:declineWaitlist` (`setupWaitlist`), from the admin console\'s Waitlist tab',
+    recordedBy: '`backend:declineWaitlist`, from the admin console\'s Waitlist tab',
   },
   'waitlist.friend_joined': {
     scope: 'account',
     data: { friends: NUMBER },
     channels: [],
     description: 'A new waitlist entry came through a waiting person\'s share link and moved them up the line: `friends` is how many friends count for that person now. Never either address. Neither has an account, so there is no actor.',
-    recordedBy: 'The code check of a new address in early access (`setupAccess`\'s sign-in hooks)',
+    recordedBy: 'The code check of a new address in early access (the access domain\'s sign-in hooks)',
   },
   'waitlist.wave_planned': {
     scope: 'account',
     data: { size: OPTIONAL_NUMBER, opensAt: OPTIONAL_NUMBER },
     channels: [],
     description: 'An administrator (the actor) planned the next wave: `size` people from the front of the line, opening at `opensAt` (epoch ms) when a date was set. No `size` means the plan was cleared.',
-    recordedBy: '`waitlist:planWaitlistWave` (`setupWaitlist`), from the admin console\'s Waitlist tab',
+    recordedBy: '`backend:planWaitlistWave`, from the admin console\'s Waitlist tab',
   },
   'report.decided': {
     scope: 'account',
     data: { action: STRING, ground: STRING, reports: NUMBER, reason: STRING, table: OPTIONAL_STRING },
     channels: [],
     description: 'An administrator (the actor) decided reported content (`targetId`, a row of `table`): `action` is `hidden` or `dismissed`, `ground` `illegal` or `terms`, `reports` how many open reports and notices it closed, `reason` the start of the reason given. About its author, when `reports.describe` names one. Never who reported it.',
-    recordedBy: '`admin:decideReport` (`setupAdmin({ reports })`), from the admin console\'s Reports tab',
+    recordedBy: '`backend:decideReport` (`defineBackend({ admin: { reports } })`), from the admin console\'s Reports tab',
   },
   'report.crime_flagged': {
     scope: 'account',
     data: { table: OPTIONAL_STRING },
     channels: [],
     description: 'An administrator (the actor) flagged reported content (`targetId`) as a suspected crime that threatens someone\'s life or safety, to be told to the authorities (DSA Art. 18). The package tells no one.',
-    recordedBy: '`admin:flagCrime` (`setupAdmin({ reports })`), from the admin console\'s Reports tab',
+    recordedBy: '`backend:flagCrime` (`defineBackend({ admin: { reports } })`), from the admin console\'s Reports tab',
   },
   'report.appealed': {
     scope: 'account',
     data: {},
     channels: [],
     description: 'The author of hidden content appealed the decision through the link in its statement of reasons. The appeal waits in the Reports tab.',
-    recordedBy: '`admin:appealDecision` (`setupAdmin({ reports })`), from the `report` page',
+    recordedBy: '`backend:appealDecision` (`defineBackend({ admin: { reports } })`), from the `report` page',
   },
   'report.appeal_decided': {
     scope: 'account',
     data: { outcome: STRING, reason: STRING },
     channels: [],
     description: 'An administrator (the actor) decided an appeal about content (`targetId`): `outcome` is `upheld` or `reversed`, `reason` the start of the reason given. About the content\'s author.',
-    recordedBy: '`admin:decideAppeal` (`setupAdmin({ reports })`), from the admin console\'s Reports tab',
+    recordedBy: '`backend:decideAppeal` (`defineBackend({ admin: { reports } })`), from the admin console\'s Reports tab',
   },
   'waitlist.left': {
     scope: 'account',
     data: {},
     channels: [],
     description: 'A person left the waitlist from their status page: their entry and contact were removed.',
-    recordedBy: '`waitlist:leaveWaitlist` (`setupWaitlist`)',
+    recordedBy: '`backend:leaveWaitlist`',
   },
 
   // ── Jobs ──────────────────────────────────────────────────────────────
@@ -382,7 +382,7 @@ export const BACKEND_EVENTS = {
     data: { usd: NUMBER, limit: NUMBER },
     channels: [],
     description: 'What AI cost the whole app today (UTC), `usd`, reached the daily spend limit, `limit` (US dollars), so the app turned the `pause_ai` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators\' view shows it.',
-    recordedBy: 'The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)',
+    recordedBy: 'The cost record that reached `defineBackend({ ai: { spendLimit } })` (`costs.checkSpendLimit` in the `backend` component)',
   },
 
   // ── Billing ───────────────────────────────────────────────────────────
@@ -456,42 +456,42 @@ export const BACKEND_EVENTS = {
     data: { amount: OPTIONAL_NUMBER, reason: STRING },
     channels: [],
     description: 'An administrator (the actor) refunded an order: `amount` when it was a part of it, `reason` the provider\'s reason. `targetId` is the order.',
-    recordedBy: '`billing:refundOrder`',
+    recordedBy: '`backend:refundOrder`',
   },
   'billing.credits_low': {
     scope: 'entity',
     data: { balance: NUMBER, threshold: NUMBER, meter: OPTIONAL_STRING },
     channels: ['in-app'],
-    description: 'A spend took the credit balance to `threshold` or below (`setupAi({ credits: { lowBalanceThreshold } })`): once per crossing. The actor is the member whose spend crossed it.',
-    recordedBy: 'A metered AI call\'s settle (`setupAi`)',
+    description: 'A spend took the credit balance to `threshold` or below (`defineBackend({ ai: { credits: { lowBalanceThreshold } } })`): once per crossing. The actor is the member whose spend crossed it.',
+    recordedBy: 'A metered AI call\'s settle',
   },
   'billing.save_offer_made': {
     scope: 'entity',
     data: { reason: STRING, offer: STRING },
     channels: [],
     description: 'The cancel flow made a billing manager (the actor) a save offer instead of cancelling at once: `reason` is the cancellation reason, `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription.',
-    recordedBy: '`billing:cancelSubscription`, with `setupBilling({ lifecycle: { saveOffers } })`',
+    recordedBy: '`backend:cancelSubscription`, with `defineBackend({ billing: { lifecycle: { saveOffers } } })`',
   },
   'billing.save_offer_accepted': {
     scope: 'entity',
     data: { reason: STRING, offer: STRING },
     channels: ['in-app'],
     description: 'A billing manager (the actor) accepted the cancel flow\'s save offer and kept the plan: `offer` is `pause`, `downgrade` or `discount`. `targetId` is the subscription.',
-    recordedBy: '`billing:acceptSaveOffer`',
+    recordedBy: '`backend:acceptSaveOffer`',
   },
   'billing.checkout_abandoned': {
     scope: 'entity',
     data: { productId: STRING },
     channels: [],
     description: 'A checkout expired unpaid, once per checkout: the actor is the person who opened it. The `checkoutAbandoned` lifecycle email starts from it. `targetId` is the checkout.',
-    recordedBy: 'The billing webhook\'s `checkout.expired`, with `setupBilling({ lifecycle: { abandonedCheckout: true } })`',
+    recordedBy: 'The billing webhook\'s `checkout.expired`, with `defineBackend({ billing: { lifecycle: { abandonedCheckout: true } } })`',
   },
   'billing.contract_withdrawn': {
     scope: 'entity',
     data: { productId: STRING },
     channels: ['in-app'],
     description: 'A billing manager (the actor) withdrew from a purchase inside its 14 days with the withdrawal button: the subscription ended at once and a receipt went out. Refund what is due with `billing.refundOrder`. `targetId` is the subscription.',
-    recordedBy: '`billing:withdraw`, with `setupBilling({ lifecycle: { withdrawal: true } })`',
+    recordedBy: '`backend:withdraw`, with `defineBackend({ billing: { lifecycle: { withdrawal: true } } })`',
   },
   'billing.trial_pass_started': {
     scope: 'entity',
@@ -505,7 +505,7 @@ export const BACKEND_EVENTS = {
     data: { balance: NUMBER, meter: OPTIONAL_STRING },
     channels: ['in-app'],
     description: 'A spend took the credit balance from above zero to zero or below: once per crossing. The actor is the member whose spend crossed it.',
-    recordedBy: 'A metered AI call\'s settle (`setupAi`)',
+    recordedBy: 'A metered AI call\'s settle',
   },
 
   // ── Gifts ─────────────────────────────────────────────────────────────
@@ -558,14 +558,14 @@ export const BACKEND_EVENTS = {
     data: {},
     channels: ['in-app'],
     description: 'Someone signed up through a referral link, on the referrer\'s billing entity, by the app: never who signed up. `targetId` is the referral.',
-    recordedBy: '`referrals:claimReferral` (`setupReferrals`)',
+    recordedBy: '`backend:claimReferral`',
   },
   'referral.rewarded': {
     scope: 'entity',
     data: {},
     channels: ['in-app'],
     description: 'A referral\'s reward was granted, once its hold passed. `targetId` is the referral.',
-    recordedBy: 'The referral sweep (`referrals:runReferralSweep`, `setupReferrals`), when a hold ends',
+    recordedBy: 'The referral sweep (`backend:runReferralSweep`), when a hold ends',
   },
 
   // ── Email ─────────────────────────────────────────────────────────────
@@ -582,7 +582,7 @@ export const BACKEND_EVENTS = {
     data: { origin: STRING },
     channels: [],
     description: 'An administrator (the actor) lifted the email provider\'s suppression of an address, so mail reaches it again: `origin` is why it was suppressed (`bounce`, `complaint`, `manual`, `dropped`). The account that holds the address is the subject, when one does; the address is never kept here.',
-    recordedBy: '`email:liftSuppression` (`setupEmail`), from the admin console\'s Suppressions tab',
+    recordedBy: '`backend:liftSuppression`, from the admin console\'s Suppressions tab',
   },
 
   // ── Webhooks ──────────────────────────────────────────────────────────
@@ -591,7 +591,7 @@ export const BACKEND_EVENTS = {
     data: { service: STRING, delivery: STRING, type: OPTIONAL_STRING },
     channels: [],
     description: 'An administrator (the actor) asked a provider to send a webhook delivery again: `service` is `billing` or `email`, `delivery` the provider\'s delivery id and `type` its event type. The replay arrives at the route like any delivery.',
-    recordedBy: '`webhooks:replayWebhookDelivery` (`setupWebhooks`), from the admin console\'s Webhooks tab or DevTools',
+    recordedBy: '`backend:replayWebhookDelivery`, from the admin console\'s Webhooks tab or DevTools',
   },
 
   // ── Consents ──────────────────────────────────────────────────────────
@@ -600,14 +600,14 @@ export const BACKEND_EVENTS = {
     data: { kind: STRING, version: STRING, source: STRING },
     channels: [],
     description: 'The account agreed to a document or an opt-in, chose optional storage, or passed the age check: the `kind`, the `version` it agreed to (for `storage`, the purposes it allowed; for `age`, the minimum it passed) and where it came from (`sign-up`, `prompt` or `settings`). Never the age typed.',
-    recordedBy: 'Account creation (`setupAccount`\'s required consents), `account:grantConsent` and `account:chooseStorage`',
+    recordedBy: 'Account creation (the required kinds of `account.consents`), `backend:grantConsent` and `backend:chooseStorage`',
   },
   'consent.withdrawn': {
     scope: 'account',
     data: { kind: STRING, version: STRING, source: STRING },
     channels: [],
     description: 'The account withdrew a consent, or chose to allow no optional storage: the `kind` and the `version` it had agreed to. A required consent can\'t be withdrawn.',
-    recordedBy: '`account:withdrawConsent` and `account:chooseStorage`',
+    recordedBy: '`backend:withdrawConsent` and `backend:chooseStorage`',
   },
 
   // ── The account ───────────────────────────────────────────────────────
@@ -622,7 +622,7 @@ export const BACKEND_EVENTS = {
     scope: 'account',
     data: { kind: STRING },
     channels: [],
-    description: 'The account reached activation, once: `kind` is the event that counted, the one `setupAudit({ activation })` names, or the account\'s first event of the app\'s own (`app.*`) when none is named. An event recorded while an administrator acted as the account never counts. The `reviewAsk` lifecycle email starts from it.',
+    description: 'The account reached activation, once: `kind` is the event that counted, the one `defineBackend({ events: { activation } })` names, or the account\'s first event of the app\'s own (`app.*`) when none is named. An event recorded while an administrator acted as the account never counts. The `reviewAsk` lifecycle email starts from it.',
     recordedBy: 'The event path itself, as it records the activation event',
   },
   'account.data_exported': {
@@ -630,21 +630,21 @@ export const BACKEND_EVENTS = {
     data: {},
     channels: [],
     description: 'The account exported its data: a file behind a link that expires within the hour.',
-    recordedBy: '`account:exportAccountData`',
+    recordedBy: '`backend:exportAccountData`',
   },
   'account.deletion_scheduled': {
     scope: 'account',
     data: {},
     channels: [],
     description: 'The account asked to be deleted: the deletion waits out its grace period, and the account can cancel it until then.',
-    recordedBy: '`/delete-user`, once `setupAccount` is the app\'s account instance',
+    recordedBy: '`/delete-user`',
   },
   'account.deletion_canceled': {
     scope: 'account',
     data: {},
     channels: [],
     description: 'The account kept itself: it cancelled a scheduled deletion from the app, or with the link in the email.',
-    recordedBy: '`account:cancelAccountDeletion`',
+    recordedBy: '`backend:cancelAccountDeletion`',
   },
   'account.erasure_failed': {
     scope: 'account',

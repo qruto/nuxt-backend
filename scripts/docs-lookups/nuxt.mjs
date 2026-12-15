@@ -32,7 +32,7 @@ export const USE_FOR = {
   './events': 'The event registry: the options of the `events` key, the catalog of the audit log, the funnel and `defineActivation`',
   './convex.config': 'The all-in-one `backend` component, which `convex.config.ts` mounts',
   './_generated/component': 'The `ComponentApi` type of the `backend` component (types only)',
-  './auth.config': '`defineBackendAuthConfig`: the default export of `auth.config.ts`; `defineAuthConfig` takes the generated config of an app `defineBackend` wires',
+  './auth.config': '`defineAuthConfig`: the default export of `auth.config.ts`, from the generated `config`',
   './test': '`defineBackendTestApp`, `asUser`, `seedWorkspace`, `upload`, `drain`, `seedBilling`, `seedCredits`, `stubStorageFetch` and `register` for `convex-test`',
   './test-utils': '`createBackendMock` and `backendVitest`: a fake backend under the composables in component and page tests',
   './eslint': '`backendEslint`: the platform\'s lint rules for the functions directory',

@@ -10,7 +10,7 @@ import { mutation, type MutationCtx, query } from './_generated/server.js'
  * with it, which the provider holds. Its id is kept here once the provider
  * made it, so a retried send sends that one broadcast and never a second.
  *
- * Every function trusts its caller, the app's `setupEmail`, which checks
+ * Every function trusts its caller, the app's email domain, which checks
  * the administrator and the deployment before it calls.
  */
 

@@ -2,7 +2,7 @@ import { backendError } from '../core/errors.js'
 import { testDoubles } from './doubles.js'
 import { type CategoryScore, combineReadings, type ModerationCategory, type ProviderReading } from './moderation-taxonomy.js'
 
-// The moderation providers `setupAi({ moderation })` takes beside its text
+// The moderation providers `defineBackend({ ai: { moderation } })` takes beside its text
 // classifier: an image checker (`images`), a second opinion asked only in a
 // gray band (`secondOpinion`), and a known-abuse hash match run on every
 // image before anything else sees it (`knownAbuse`). Each is a small
@@ -42,7 +42,7 @@ export interface ModerationProvider {
   readonly reads: readonly ('text' | 'image')[]
   /**
    * The categories it judges in an image. One it leaves out reads as not
-   * judged; without `minors_sexual` here, `setupAi` asks the classifier
+   * judged; without `minors_sexual` here, the AI domain asks the classifier
    * about the images for it, and has `block` cover `sexual`.
    */
   readonly imageCategories?: readonly ModerationCategory[]

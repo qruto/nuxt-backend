@@ -141,7 +141,7 @@ export interface AppNotificationLabels {
  * keys where a group reads them: a kind of its own in `notifications`
  * (`strip_ready: { title, body }`), a refusal's sentence `<code>_<reason>`
  * in `errors`, a checklist task's label in `activation`. The module carries
- * them to the backend as `labels.generated.ts`, which `setupEmail({ labels })`
+ * them to the backend in `config.generated.ts`, which `defineBackend`
  * reads, so the emails and notifications say what the pages say.
  */
 export type AppLabels = LabelOverrides<Omit<BackendLabels, 'notifications' | 'errors' | 'activation'>> & {

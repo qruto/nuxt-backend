@@ -374,7 +374,7 @@ describe('useSessions', () => {
     diagnostics.enabled = true
     try {
       await expect(sessions.revoke('s-other')).rejects.toThrow('needs `revokeSession`')
-      expect(sessions.error.value?.message).toContain('[nuxt-backend] Revoking a session needs `revokeSession`')
+      expect(sessions.error.value?.message).toContain('[nuxt-backend] useSessions() needs `revokeSession`, which backend/backend.ts deploys')
     }
     finally {
       diagnostics.enabled = false

@@ -129,7 +129,7 @@ export interface PushConfig {
 /** One notification's email or push, as the component hands it to `deliverNotification`. */
 export type ScheduledDelivery = typeof vScheduledDelivery.type
 
-/** The reads and writes `backend/notifications.ts` re-exports, behind `useNotifications` and `<NotificationInbox>`. */
+/** The reads and writes `backend/backend.ts` deploys, behind `useNotifications` and `<NotificationInbox>`. */
 export interface NotificationsApi {
   /** The caller's notifications, newest first, a page at a time: a paginated query. Refused for a caller who has none to read: signed out (`unauthenticated`), or an administrator acting as the account (`forbidden`). */
   listNotifications: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<NotificationsPage>>
@@ -155,18 +155,18 @@ export interface NotificationsApi {
   deliverNotification: RegisteredAction<'internal', ScheduledDelivery, Promise<null>>
 }
 
-/** What the inbox needs of the app's `setupAudit`: the plan for an event of the app's own. */
+/** What the inbox needs of the app's events domain: the plan for an event of the app's own. */
 export interface Notifications {
   /**
    * What an event of your own becomes, by `notify`: the channels it may use
-   * and where it links. `setupAudit({ notifications })` asks it as each event
+   * and where it links. The events domain asks it as each event
    * is recorded; `null` for an event `notify` does not name.
    */
   plan: (event: NotifyEvent) => NotificationPlan | null
   /**
    * The handle the component schedules a notification's email and push
    * through (`deliverNotification`); `undefined` without an `email`
-   * instance, when only the inbox delivers. `setupAudit` passes it on.
+   * instance, when only the inbox delivers. The events domain passes it on.
    */
   deliver: () => Promise<string | undefined>
   /**
@@ -179,7 +179,7 @@ export interface Notifications {
    * left, so call again, or from a scheduled function, until it is `true`.
    */
   forget: (ctx: NotificationsWriteCtx, notifications: { kind: string, target: string }) => Promise<ForgottenNotifications>
-  /** The public reads and writes `backend/notifications.ts` re-exports. */
+  /** The public reads and writes `backend/backend.ts` deploys. */
   api: NotificationsApi
 }
 
@@ -192,7 +192,7 @@ export interface ForgottenNotifications {
   done: boolean
 }
 
-/** What the notifications need of `setupEmail`'s instance: the layout and words, the templates, and the sending rules. */
+/** What the notifications need of the email domain: the layout and words, the templates, and the sending rules. */
 export interface NotificationsEmail {
   compose: <Message extends EmailMessage | null>(build: (context: EmailRenderContext) => Message | Promise<Message>, options?: { locale?: string | null }) => Promise<Message>
   /** Render one of the package's emails, the app's override in effect: a notification's email is the `notification` template. */
@@ -222,13 +222,13 @@ export interface SetupNotificationsOptions {
    */
   notify?: NotifyOptions
   /**
-   * The email instance (`setupEmail`), which email and push notifications
+   * The email instance (the email domain), which email and push notifications
    * are worded and rendered with: your messages, your brand and layout,
    * and the weekly cap and quiet hours, which a transactional kind skips. Without it, notifications reach the
    * inbox alone. Re-export `deliverNotification` with it.
    */
   email?: NotificationsEmail
-  /** The paths the Nuxt module writes to `paths.generated.ts`: a package kind's email links to its ready-made page there. */
+  /** The paths the Nuxt module writes to `config.generated.ts`: a package kind's email links to its ready-made page there. */
   paths?: Partial<BackendPaths>
   /**
    * The package's kinds your app sends, for the channel list
@@ -337,28 +337,29 @@ const IDS_MAX = 200
  *
  * Every event of the package that concerns a person (a role, a passkey, an
  * invitation, a payment, a gift, a bounce) reaches the inbox with nothing
- * set up. Your own kinds join through `notify`, and pass the instance to
- * `setupAudit({ notifications })` so the events you record reach it.
+ * set up. Your own kinds join through
+ * `notify`.
  *
  * @example
- * ```ts [backend/notifications.ts]
- * import { setupNotifications } from 'nuxt-backend/email'
- * import { components } from './_generated/api'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const notifications = setupNotifications(components, {
- *   notify: { 'app.strip_ready': { channels: ['app'], link: event => `/strips/${event.targetId}` } },
+ * export const backend = defineBackend({
+ *   ...config,
+ *   notifications: {
+ *     notify: { 'app.strip_ready': { channels: ['app'], link: event => `/strips/${event.targetId}` } },
+ *   },
  * })
- *
- * export const { listNotifications, getUnreadCount, markNotificationsRead } = notifications.api
  * ```
  */
 export function setupNotifications(components: NotificationsComponents, options: SetupNotificationsOptions = {}): Notifications {
   const refs = components.backend as NotificationsRefs
   const notify = options.notify ?? {}
   const problem = notifyProblem(notify)
-  if (problem) throw new TypeError(`[nuxt-backend] setupNotifications({ notify }): ${problem}`)
+  if (problem) throw new TypeError(`[nuxt-backend] defineBackend({ notifications: { notify } }): ${problem}`)
   const unknownKind = options.kinds?.find(type => !notificationKind(type))
-  if (unknownKind !== undefined) throw new TypeError(`[nuxt-backend] setupNotifications({ kinds }): ${JSON.stringify(unknownKind)} is no kind of the package that notifies. List the package's kinds (\`billing.order_paid\`); your own kinds of \`notify\` are always on the list.`)
+  if (unknownKind !== undefined) throw new TypeError(`[nuxt-backend] defineBackend({ notifications: { kinds } }): ${JSON.stringify(unknownKind)} is no kind of the package that notifies. List the package's kinds (\`billing.order_paid\`); your own kinds of \`notify\` are always on the list.`)
   const kinds = options.kinds ? new Set<string>(options.kinds) : null
   const fn = packagedBuilders({ components: components as never, rateLimiter: options.rateLimiter })
 
@@ -473,7 +474,7 @@ export function setupNotifications(components: NotificationsComponents, options:
   // ── Delivery by email and push ───────────────────────────────────────
 
   const email = options.email
-  const pages = resolveBackendPaths(options.paths, 'setupNotifications')
+  const pages = resolveBackendPaths(options.paths)
   const self = makeFunctionReference<'action', ScheduledDelivery>(NOTIFICATION_DELIVERY_FUNCTION)
 
   /** Where a notification opens, as an absolute URL of the app. */
@@ -601,7 +602,7 @@ export function setupNotifications(components: NotificationsComponents, options:
   }
 
   const forget: Notifications['forget'] = async (ctx, { kind, target }) => {
-    if (!Object.hasOwn(notify, kind)) throw new TypeError(`[nuxt-backend] notifications.forget: ${JSON.stringify(kind)} is no kind setupNotifications({ notify }) names.`)
+    if (!Object.hasOwn(notify, kind)) throw new TypeError(`[nuxt-backend] notifications.forget: ${JSON.stringify(kind)} is no kind defineBackend({ notifications: { notify } }) names.`)
     if (typeof target !== 'string' || target === '') throw new TypeError('[nuxt-backend] notifications.forget: `target` is the targetId the events were recorded with.')
     return ctx.runMutation(refs.notifications.forget, { type: kind, targetId: target })
   }

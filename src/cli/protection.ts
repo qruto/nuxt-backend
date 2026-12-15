@@ -25,7 +25,7 @@ export interface ProtectionDoctorInput {
   vercel?: boolean
   /** The deployment's site origin, where the proof probe goes; none skips it. */
   siteUrl?: string
-  /** The app has `backend/waitlist.ts`: its join passes the bot check. */
+  /** The app deploys `joinWaitlist`: its join passes the bot check. */
   waitlist?: boolean
   /** `defineBackend` turns the contact form on (`email.contact`), so `submitContactMessage` deploys: its form passes the bot check. */
   contact?: boolean

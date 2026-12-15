@@ -107,7 +107,7 @@ One invitation by address as the Access tab lists it.
 
 ### AccessApi
 
-The public functions `backend/access.ts` re-exports.
+The public functions `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -119,7 +119,7 @@ The public functions `backend/access.ts` re-exports.
 | <a id="setaccessphase"></a> `setAccessPhase` | `RegisteredMutation`\<`"public"`, \{ `phase`: [`AccessPhase`](/docs/reference/api/use-access#accessphase); \}, `Promise`\<`null`\>\> | Move the app to a phase it lists. An administrator's, in person, with a recent sign-in; recorded as `access.phase_changed`. |
 | <a id="createinvite"></a> `createInvite` | `RegisteredMutation`\<`"public"`, \{ `kind`: [`InviteKind`](/docs/reference/api/use-access#invitekind); `label`: `string`; `maxUses`: `number`; `expiresAt?`: `number`; \}, `Promise`\<\{ `id`: `string`; `code`: `string`; \}\>\> | Make an invite code (`kind: 'code'`) or an access link (`'link'`, which needs `expiresAt`), answering it once: the database keeps only a hash. An administrator's, in person, with a recent sign-in. |
 | <a id="revokeinvite"></a> `revokeInvite` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; \}, `Promise`\<`null`\>\> | Close a code, a link or a member's ticket at once, or delete an unused invitation by address; an id nothing has does nothing. An administrator's, in person, with a recent sign-in. |
-| <a id="admitemails"></a> `admitEmails` | `RegisteredMutation`\<`"public"`, \{ `emails`: `string`[]; `label?`: `string`; `email?`: `boolean`; \}, `Promise`\<[`AdmitResult`](/docs/reference/api/use-access#admitresult)\>\> | Invite addresses (at most 500 at a time). No email unless `email` asks for one: then each person gets a plain "You're invited" email with a one-click unsubscribe, about a hundred an hour (`setupAccess({ email })` needed). An administrator's, in person, with a recent sign-in. |
+| <a id="admitemails"></a> `admitEmails` | `RegisteredMutation`\<`"public"`, \{ `emails`: `string`[]; `label?`: `string`; `email?`: `boolean`; \}, `Promise`\<[`AdmitResult`](/docs/reference/api/use-access#admitresult)\>\> | Invite addresses (at most 500 at a time). No email unless `email` asks for one: then each person gets a plain "You're invited" email with a one-click unsubscribe, about a hundred an hour (needs `EMAIL_API_KEY`). An administrator's, in person, with a recent sign-in. |
 | <a id="emailinvitations"></a> `emailInvitations` | `RegisteredAction`\<`"internal"`, \{ `ids`: `string`[]; \}, `Promise`\<`null`\>\> | Internal: sends the invitation emails "Email them" asked for, by the invitations' ids; scheduled by `admitEmails` under this name. |
 
 ***
@@ -136,13 +136,13 @@ Options for [Access.memberTickets](/docs/reference/api/server#membertickets).
 | <a id="lifetime"></a> `lifetime?` | `number` | How long a ticket works from when the member asks for it, in milliseconds. Default 60 days, at most a year. |
 | <a id="enabled"></a> `enabled?` | (`ctx`) => `boolean` \| `Promise`\<`boolean`\> | Whether the program runs now, for a switch of the app's own (a flag, say): `false` answers `off`, issues nothing, and the links already shared admit nobody (`revoked`) until it is on again. Default: while the app is closed. **Guarantee** - Runs: in the query or mutation that reads or mints a member's ticket, and in each code check and sign-up that brings a code or link (nobody signed in), in its transaction - Delivery: once per read, per mint and per code checked; a live read runs it again whenever what it read changes - Order: a read or a mint asks it after the phase (a public app answers `open` without asking), before the member's ticket; a code check or a sign-up, before the code's row is read - When it throws: the read, the mint, the check or the sign-up fails with its error, and nothing is minted or taken - Idempotency: a read: it may run many times for one member or code, and writes nothing |
 | <a id="chain"></a> `chain?` | `boolean` | Let an account a member ticket admitted hold one of its own (default `false`). Without it, such an account reads `off`, and a ticket it held from before admits nobody: one member brings their friends, as a workspace invitation does, not a chain of strangers past the waitlist. |
-| <a id="referrals"></a> `referrals?` | `Pick`\<[`Referrals`](/docs/reference/api/billing#referrals-1), `"claimFor"`\> | The app's referral program (`setupReferrals`), so each friend a member's ticket admits counts as the member's referral: it is claimed for the member as the friend's account is made, whichever page, browser or link the friend signed up from. The ticket decides, never the address: the link carries nothing for it. The claim's own checks hold (the first referral claimed wins, an address that is the member's is refused), and the member's reward waits for the friend's first paid order and the hold, as for any referral. A claim that cannot be made never fails the sign-up. Default: none, and a member's ticket claims nothing. |
+| <a id="referrals"></a> `referrals?` | `Pick`\<[`Referrals`](/docs/reference/api/billing#referrals-1), `"claimFor"`\> | The app's referral program (the referrals domain), so each friend a member's ticket admits counts as the member's referral: it is claimed for the member as the friend's account is made, whichever page, browser or link the friend signed up from. The ticket decides, never the address: the link carries nothing for it. The claim's own checks hold (the first referral claimed wins, an address that is the member's is refused), and the member's reward waits for the friend's first paid order and the hold, as for any referral. A claim that cannot be made never fails the sign-up. Default: none, and a member's ticket claims nothing. |
 
 ***
 
 ### MemberTicketsApi
 
-The functions `backend/access.ts` re-exports for member tickets.
+The functions `backend/backend.ts` deploys for member tickets.
 
 #### Properties
 
@@ -163,7 +163,7 @@ Member tickets, from [Access.memberTickets](/docs/reference/api/server#membertic
 | ------ | ------ | ------ |
 | <a id="uses-3"></a> `uses` | `number` | How many new addresses one ticket admits. |
 | <a id="lifetime-1"></a> `lifetime` | `number` | How long a ticket works, in milliseconds. |
-| <a id="api"></a> `api` | [`MemberTicketsApi`](#memberticketsapi) | The functions `backend/access.ts` re-exports. |
+| <a id="api"></a> `api` | [`MemberTicketsApi`](#memberticketsapi) | The functions `backend/backend.ts` deploys. |
 
 ***
 
@@ -184,9 +184,9 @@ The app's launch access: `backend.access`, from the `access` key of `defineBacke
 | <a id="invites"></a> `invites` | \{ `create`: (`ctx`, `input`) => `Promise`\<`string`\>; \} | - |
 | `invites.create` | (`ctx`, `input`) => `Promise`\<`string`\> | Make an invite code from server code and answer it, once: the database keeps only a hash. `kind: 'link'` makes an access link's token instead, for `/invite#<token>`. Recorded as `access.invite_created`. |
 | <a id="admit"></a> `admit` | (`ctx`, `input`) => `Promise`\<[`AdmitResult`](/docs/reference/api/use-access#admitresult)\> | Invite addresses from server code, with no email: each signs up while the app is closed, for 30 days. Existing accounts, malformed addresses and reserved domains are skipped. Recorded as `access.admitted`. |
-| <a id="membertickets-1"></a> `memberTickets` | (`options?`) => [`MemberTickets`](#membertickets) | Member tickets: while the app is closed, every member can hold one access link that admits `uses` new addresses for `lifetime`, minted the first time they ask and read back after, to share with friends. A sign-up through one is the `member-ticket` ticket, labelled `member:<userId>`, and is checked against its member then: a banned member's link, or one while the program is off, admits nobody. Declare it once, in `backend/access.ts`, and re-export its `api` there for `useMemberTicket`. Recorded as `access.invite_created` (label `member`) on each mint. With `referrals`, each friend a ticket admits is claimed as its member's referral when their account is made. **Example** `[backend/access.ts] export const memberTickets = access.memberTickets({ uses: 3, lifetime: 60 * DAY }) export const { getMemberTicket, issueMemberTicket } = memberTickets.api` |
-| <a id="api-1"></a> `api` | [`AccessApi`](#accessapi) | The public functions `backend/access.ts` re-exports. |
-| <a id="gate"></a> `gate` | `AccessGate` | What `setupAuth({ access })` asks while a new address signs up. |
+| <a id="membertickets-1"></a> `memberTickets` | (`options?`) => [`MemberTickets`](#membertickets) | Member tickets: while the app is closed, every member can hold one access link that admits `uses` new addresses for `lifetime`, minted the first time they ask and read back after, to share with friends. A sign-up through one is the `member-ticket` ticket, labelled `member:<userId>`, and is checked against its member then: a banned member's link, or one while the program is off, admits nobody. Declare it once, in `backend/backend.ts`, and export the two functions of its `api` there for `useMemberTicket`. Recorded as `access.invite_created` (label `member`) on each mint. With `referrals`, each friend a ticket admits is claimed as its member's referral when their account is made. **Example** `[backend/backend.ts] export const { getMemberTicket, issueMemberTicket } = backend.access.memberTickets({ uses: 3, lifetime: 60 * DAY }).api` |
+| <a id="api-1"></a> `api` | [`AccessApi`](#accessapi) | The public functions `backend/backend.ts` deploys. |
+| <a id="gate"></a> `gate` | `AccessGate` | What the auth domain asks while a new address signs up. |
 
 ***
 
@@ -206,7 +206,7 @@ Where a waiting person stands against the next wave an administrator planned: in
 
 ### WaitlistApi
 
-The public functions `backend/waitlist.ts` re-exports.
+The public functions `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -234,8 +234,8 @@ The app's waitlist: `backend.access.waitlist`, from the `access.waitlist` key of
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="questions"></a> `questions` | [`WaitlistQuestions`](#waitlistquestions-1) | The questions asked beside the address. |
-| <a id="rule"></a> `rule` | [`WaitlistRule`](#waitlistrule-1) | The rule the line runs on, from `setupAccess({ waitlist })`: how sharing moves people, and whether a person reads their rank. |
-| <a id="api-2"></a> `api` | [`WaitlistApi`](#waitlistapi) | The public functions `backend/waitlist.ts` re-exports. |
+| <a id="rule"></a> `rule` | [`WaitlistRule`](#waitlistrule-1) | The rule the line runs on, from `defineBackend({ access: { waitlist } })`: how sharing moves people, and whether a person reads their rank. |
+| <a id="api-2"></a> `api` | [`WaitlistApi`](#waitlistapi) | The public functions `backend/backend.ts` deploys. |
 | <a id="launchaudience"></a> `launchAudience` | (`ctx`) => `Promise`\< \| \{ `segmentId`: `string`; `topicId`: `string`; \} \| `null`\> | The people who asked for launch news, as the email provider holds them: the ids of the segment and the topic the mirror writes to, for a launch announcement. `null` before the first contact is written. |
 
 ***
@@ -258,7 +258,7 @@ who came through a link starts up the line themselves. Durations in ms.
 
 ### WaitlistRule
 
-The waitlist's rule, checked, as the sign-in gate and `setupWaitlist`
+The waitlist's rule, checked, as the sign-in gate and the waitlist domain
 read it: how sharing moves people, whether a person may read their place
 and the size of the list, and whether a sharer hears of a friend.
 
@@ -274,7 +274,7 @@ and the size of the list, and whether a sharer hears of a friend.
 
 ### WaitlistBoostOptions
 
-How sharing moves people up the line, as `setupAccess({ waitlist: { boost } })` takes it. Durations in milliseconds.
+How sharing moves people up the line, as `defineBackend({ access: { waitlist: { boost } } })` takes it. Durations in milliseconds.
 
 #### Properties
 
@@ -289,7 +289,7 @@ How sharing moves people up the line, as `setupAccess({ waitlist: { boost } })` 
 
 ### WaitlistOptions
 
-The waitlist's rule as `setupAccess({ waitlist })` takes it.
+The waitlist's rule as `defineBackend({ access: { waitlist } })` takes it.
 
 #### Properties
 
@@ -351,7 +351,7 @@ ledger, the activity trail and `canSignIn` name it:
 - `waitlist`: an administrator admitted the address's waitlist entry.
 - `workspace-invitation`: a pending, unexpired invitation to a workspace.
 - `gift`: a paid, unclaimed gift addressed to it.
-- `domain`: its domain is one of `setupAccess`'s `domains`.
+- `domain`: its domain is one of the `access.domains` key.
 - `administrator`: an administrator created the account.
 
 ***

@@ -38,7 +38,7 @@ import { setupNotifications } from '#hub/notifications'
 import { type AiRateLimiter, setupAi } from '#hub/ai'
 import { type ImageStoreContext, priceTokens, type MeteredContext, type ModelStatus, type ReportedCost, type StepResult } from 'nuxt-backend/ai'
 import backendComponent from 'nuxt-backend/convex.config'
-import authConfig, { defineAuthConfig, defineBackendAuthConfig } from 'nuxt-backend/auth.config'
+import authConfig, { defineAuthConfig } from 'nuxt-backend/auth.config'
 import backendTest, { asUser, type BackendTestApp, defineBackendTestApp, drain, register, seedBilling, seedCredits, seedWorkspace, stubStorageFetch, upload } from 'nuxt-backend/test'
 import { BACKEND_ESLINT_RULES, backendEslint } from 'nuxt-backend/eslint'
 import { backendMockProvides, backendVitest, type BackendMock, type BackendMockUser, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
@@ -452,7 +452,6 @@ describe('integrations', () => {
   // The two files a scaffold re-exports verbatim.
   test('nuxt-backend/auth.config', () => {
     expectTypeOf(authConfig).toEqualTypeOf<AuthConfig>()
-    expectTypeOf(defineBackendAuthConfig).returns.toEqualTypeOf<AuthConfig>()
     expectTypeOf(defineAuthConfig).returns.toEqualTypeOf<AuthConfig>()
   })
 

@@ -22,7 +22,7 @@ export interface OnboardingApi {
 }
 
 export interface UseOnboardingOptions {
-  /** Override the injected `api.account` namespace. */
+  /** Override the injected `api.backend`. */
   api?: OnboardingApi
   /**
    * The steps in order: the built-in ones by name (`profile`, `workspace`,
@@ -49,7 +49,7 @@ export interface UseOnboardingReturn {
   isFirst: ComputedRef<boolean>
   /** The current step is the last: `next()` finishes the first run. */
   isLast: ComputedRef<boolean>
-  /** When the account finished or skipped the first run, epoch ms. `null` while it has not, `undefined` while that is read (and without `getOnboarding` re-exported). */
+  /** When the account finished or skipped the first run, epoch ms. `null` while it has not, `undefined` while that is read (and while the app's api is not generated). */
   onboardedAt: ComputedRef<number | null | undefined>
   /** Whether the account finished or skipped the first run; `undefined` while that is read. */
   isOnboarded: ComputedRef<boolean | undefined>
@@ -90,8 +90,8 @@ function plainStep(step: string): string {
 /**
  * The first run at `/welcome` without its markup: the steps in order, where
  * the person is, moving between them, and the stamp that ends it. Needs
- * `getOnboarding` and `completeOnboarding` re-exported from `account.api` in
- * `backend/account.ts`. `useOnboardingFlow` is this with the package's steps, which `<OnboardingFlow>` renders.
+ * `getOnboarding` and `completeOnboarding` of
+ * `backend/backend.ts`. `useOnboardingFlow` is this with the package's steps, which `<OnboardingFlow>` renders.
  *
  * @example
  * ```vue

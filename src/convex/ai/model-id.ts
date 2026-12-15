@@ -10,7 +10,7 @@
 export const MODEL_ID = /^[a-z0-9][a-z0-9-]*\/[^\s'"`]+$/i
 
 /**
- * The `setupAi({ routes })` key an id takes its order from: its own, else
+ * The `defineBackend({ ai: { routes } })` key an id takes its order from: its own, else
  * the longest pattern ending in `*` it matches (`google/*`,
  * `google/gemini-3-*`); `undefined` when none does. The runtime routes by
  * it, and doctor reads a backend's routes with it.
@@ -26,7 +26,7 @@ export function routeKeyFor(id: string, routes: Readonly<Record<string, unknown>
 
 /**
  * The safety classifier a check calls through the Convex AI Gateway when the
- * app names none (`setupAi({ moderation })`): Llama Guard 4.
+ * app names none (`defineBackend({ ai: { moderation } })`): Llama Guard 4.
  */
 export const DEFAULT_MODERATION_MODEL = 'meta-llama/llama-guard-4-12b'
 

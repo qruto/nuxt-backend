@@ -16,7 +16,7 @@ export interface UseNotificationInboxOptions {
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'notifications'> | undefined>
   /** Notifications per page (reactive), at most 50. Default 20. */
   limit?: MaybeRefOrGetter<number | undefined>
-  /** Override the injected `api.notifications` namespace. */
+  /** Override the injected `api.backend`. */
   api?: NotificationsApiRefs
 }
 

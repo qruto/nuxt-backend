@@ -313,7 +313,7 @@ describe('a kind of the app\'s own', () => {
   })
 
   test('forgets only a kind notify names, never a package kind', async () => {
-    await expect(t.mutation(forgetRef, { kind: 'member.role_changed', target: 's1' })).rejects.toThrow('is no kind setupNotifications({ notify }) names')
+    await expect(t.mutation(forgetRef, { kind: 'member.role_changed', target: 's1' })).rejects.toThrow('is no kind defineBackend({ notifications: { notify } }) names')
     await expect(t.mutation(forgetRef, { kind: 'app.strip_archived', target: 's1' })).rejects.toThrow('is no kind')
     await expect(t.mutation(forgetRef, { kind: 'app.strip_ready', target: '' })).rejects.toThrow('targetId')
   })

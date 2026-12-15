@@ -54,11 +54,11 @@ export function servesAgentDocs(config: AppConfig | null): boolean {
   return config?.llms !== undefined || (config?.modules ?? []).some(entry => (Array.isArray(entry) ? entry[0] : entry) === 'nuxt-llms')
 }
 
-/** The paths the deployment links to and serves on, as `auth:authConfig` reports them. */
+/** The paths the deployment links to and serves on, as `backend:authConfig` reports them. */
 export type DeployedAuthConfig = Partial<BackendPaths>
 
 /**
- * The deployment's view of the auth config (`auth:authConfig`): the paths
+ * The deployment's view of the auth config (`backend:authConfig`): the paths
  * it links to and serves on. Null when unreadable.
  */
 export async function deployedAuthConfig(rootDir: string, prod: boolean): Promise<DeployedAuthConfig | null> {

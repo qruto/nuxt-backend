@@ -15,7 +15,7 @@ import { vActivationView, vAuditPage } from './validators.js'
 // The shared event path, for the app: one call records an event on the
 // audit trail, and the trail reads back as three pages of activity.
 
-/** The activation checklist: `defineActivation` declares it, `setupAudit({ checklist })` serves it. */
+/** The activation checklist: `defineActivation` declares it, `defineBackend({ events: { checklist } })` serves it. */
 export { defineActivation } from './activation.js'
 /** The UTM values of a campaign link, as `recordSource` takes them. */
 export type { CampaignTouch } from './funnel.js'
@@ -51,7 +51,7 @@ export type RecordedBackendEvent = typeof vBackendEvent.type
 /**
  * Your internal action that hears of every event once it is recorded: an
  * `internalAction` taking `{ event: vBackendEvent }`, passed by its
- * reference (`internal.audit.onEvent`).
+ * reference (`internal.growth.onEvent`, from a `backend/growth.ts` of yours).
  */
 export type OnBackendEvent = FunctionReference<'action', 'internal', { event: RecordedBackendEvent }>
 
@@ -135,7 +135,7 @@ export interface AuditPage {
   continueCursor: string
 }
 
-/** The reads behind `useAuditLog`, re-exported by `backend/audit.ts`. */
+/** The reads behind `useAuditLog`, re-exported by `backend/backend.ts`. */
 export interface AuditApi {
   /** The caller's own activity: what happened to their account, and in it. `null` for a caller who has none to read (signed out). */
   listActivity: RegisteredQuery<'public', { paginationOpts: PaginationArgs }, Promise<AuditPage | null>>
@@ -202,7 +202,7 @@ export interface Audit {
    * deletion removes. The auth layer runs it when an account is deleted.
    */
   forgetSubject: (ctx: Pick<AuditCtx, 'runMutation'>, userId: string) => Promise<void>
-  /** The public reads `backend/audit.ts` re-exports. */
+  /** The public reads `backend/backend.ts` deploys. */
   api: AuditApi
 }
 
@@ -212,7 +212,7 @@ export interface SetupAuditOptions {
    * an internal action of yours, by its reference, taking
    * `{ event: vBackendEvent }`. Forward an event to a chat channel, an
    * analytics pipeline, a SIEM. The auth layer's events reach it when
-   * `setupAuth` gets this instance as `audit`.
+   * the auth domain gets this instance as `audit`.
    *
    * @guarantee
    * - Runs: in an action of its own, scheduled by the transaction that recorded the event, once it commits
@@ -223,7 +223,7 @@ export interface SetupAuditOptions {
    */
   onEvent?: OnBackendEvent
   /**
-   * The inbox (`setupNotifications`), so an event of your own that its `notify`
+   * The inbox (the notifications domain), so an event of your own that its `notify`
    * names reaches the people it is about as it is recorded, and email and
    * push notifications go out through its `deliverNotification`. The
    * package's own kinds reach the inbox without it.
@@ -317,12 +317,14 @@ function rowOf(event: BackendEventInput<BackendEventType | AppEventType>, actor:
  * `recordBackendEvent`. Rows are kept 365 days.
  *
  * @example
- * ```ts [backend/audit.ts]
- * import { setupAudit } from 'nuxt-backend/events'
- * import { components } from './_generated/api'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const audit = setupAudit(components)
- * export const { listActivity, listWorkspaceActivity, listAllActivity } = audit.api
+ * export const backend = defineBackend({
+ *   ...config,
+ *   events: { activation: 'app.strip_published', onEvent: internal.growth.onEvent },
+ * })
  * ```
  */
 export function setupAudit(components: AuditComponents, options: SetupAuditOptions = {}): Audit {
@@ -331,7 +333,7 @@ export function setupAudit(components: AuditComponents, options: SetupAuditOptio
   const workspaceRoles = options.workspaceRoles ?? WORKSPACE_ROLES
   const fn = packagedBuilders({ components: components as never, administrators: { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }, rateLimiter: options.rateLimiter })
   if (options.activation !== undefined && !isEventKind(options.activation)) {
-    throw new TypeError(`[nuxt-backend] setupAudit: \`activation\` ${options.activation} is no event kind: one of yours under \`app.\` (app.strip_published), or one the package records.`)
+    throw new TypeError(`[nuxt-backend] defineBackend({ events }): \`activation\` ${options.activation} is no event kind: one of yours under \`app.\` (app.strip_published), or one the package records.`)
   }
   const activation = options.activation
   // A handle names the function, so one per isolate does.

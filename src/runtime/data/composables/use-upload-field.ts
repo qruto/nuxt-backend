@@ -5,6 +5,7 @@ import { defineBindings } from '../../core/utils/bindings'
 import { warnSubjectFirst } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import { type LabelGroupOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
+import { missingFunction } from '../../core/utils/missing-function'
 
 /**
  * Where an upload field is: waiting for a file, preparing and sending it,
@@ -32,7 +33,7 @@ export interface UseUploadFieldOptions {
   accept?: MaybeRefOrGetter<string | undefined>
   /** Copy for this field, over app config and the translations. */
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'upload'> | undefined>
-  /** The upload URL mutation. Default: `generateUploadUrl` of `backend/storage.ts`. */
+  /** The upload URL mutation. Default: `generateUploadUrl` of `backend/backend.ts`. */
   generateUploadUrl?: GenerateUploadUrl
   /** Called with the storage id once the claim went through. */
   onClaimed?: (storageId: string) => void
@@ -95,7 +96,7 @@ export interface UseUploadFieldReturn {
 /**
  * The upload field without its markup: pick a file (by the button or by
  * dropping it), run your `prepare` on it, upload it with the base module's
- * `useUploadQueue` through the upload URL `setupStorage` mints, then hand
+ * `useUploadQueue` through the upload URL the storage domain mints, then hand
  * the storage id to your `claim`, the first argument, where the deployment
  * checks it. A refusal
  * (the claim's or `prepare`'s) ends in `refused`, for another file; a
@@ -201,7 +202,7 @@ export function useUploadField(claim: UploadClaim, options: UseUploadFieldOption
     canceled.value = false
     if (!queue) {
       unusable.value = true
-      fail(failureOf(new Error('[nuxt-backend] <UploadField> needs `generateUploadUrl` re-exported from setupStorage() in backend/storage.ts (`export const { generateUploadUrl } = storage.api`).')))
+      fail(failureOf(missingFunction('generateUploadUrl', '<UploadField>')))
       return null
     }
     forget()

@@ -11,8 +11,8 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 
 | Composable | What it does |
 |---|---|
-| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/flags.ts` declares the flag and the admin console overrides it. |
-| `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/flags.ts`. |
+| `useFlag()` | Whether a feature flag is on for whoever is looking: their account, their active workspace and their plan, as `backend/backend.ts` declares the flag and the admin console overrides it. |
+| `useAdminFlags()` | The admin console's Flags tab, as data: every flag with its default and its override, and the change an administrator makes, through `listFlags` and `setFlag` of `backend/backend.ts`. |
 | `useReportForm()` | A report about content of the app's, without its markup. |
 | `useReportAppeal()` | The appeal of a content decision, without its markup: the decision a `#appeal=<token>` link names, the appeal's state, and sending it once. |
 | `useLegalProcessors()` | `<LegalProcessors>` without its markup: the processors an app hands personal data to, each with what it handles, where, and its agreement. |
@@ -29,7 +29,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `<LegalProcessors>` | The processors an app on the package hands personal data to, as a table: who, what each handles, where, and its agreement. |
 | `<LegalStorage>` | Every cookie and storage key the package writes for the capabilities the app uses, then the app's own (`appConfig.backend.legal.storage`), as a table: its name, where it lives, what it is for, how long it lasts, and whether it waits for the person's permission. |
 | `<LegalDetail>` | One of the company details `appConfig.backend.legal` holds, inside a sentence of yours: the company, its address and phone, the contact, the data protection officer, the registration number, the share capital, the VAT line, the publication director, the host or the consumer mediator. |
-| `<LegalVersion>` | The version of one of your documents, as `setupAccount({ consents })` declares it in `backend/account.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
+| `<LegalVersion>` | The version of one of your documents, as `defineBackend({ account: { consents } })` declares it in `backend/backend.ts`: the version the consent ledger records when someone agrees, so the page and the record never disagree. |
 | `<LegalContactPoints>` | The single points of contact the EU Digital Services Act asks every host to name: one for the authorities of the member states, the Commission and the Board (Art. 11), one for the people who use the app (Art. 12, `legal.contact` unless you name another), and the languages you answer in, from `appConfig.backend.legal.contactPoints`. |
 | `<LegalModeration>` | How content is moderated, as the EU Digital Services Act asks a host's terms to say (Art. 14): a person on your team decides every report, every notice and every appeal, through the admin console's Reports tab; and the automated tools that check content (`appConfig.backend.legal.moderation`), each with what it checks and whether its verdict takes effect on its own or waits for a person. |
 
@@ -84,7 +84,7 @@ Types: `ComponentTestKit`, `BackendTestAppOptions`, `TestFile`, `TestUploadOptio
 | Export | What it is |
 |---|---|
 | `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `createBackendMock`. |
-| `renderEmail()` | Render one of the emails the package sends, as `setupEmail` with the same options would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
+| `renderEmail()` | Render one of the emails the package sends, as the email domain with the same options would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
 | `backendMockProvides()` | The mock's client and auth state under the base module's keys and its function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the Nuxt app, where each new mock is provided, but `mount()` starts an app of its own. |
 | `createBackendMock()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
 | `resetBackendMock()` | Forget every mock: the active one, the signed-out fallback and the session token the auth layer cached. |
@@ -203,9 +203,9 @@ Run the developer MCP server for your coding agent over stdio: doctor, the capab
 |---|---|---|---|---|
 | `MONITORING_DSN` | monitoring | deployment | optional | the backend reports nothing: errors in its actions and its cron check-ins go nowhere (the browser and the Nuxt server report on the DSN the app reads, and in dev a local error log stands in) |
 
-## The scaffold's function contract
+## Packaged functions
 
-The composables call these functions by name; keep them exported from the scaffolded files.
+The composables call these functions by name, `api.backend.<name>`. `export * from 'nuxt-backend/api'` in `backend/backend.ts` deploys them: keep that line.
 
-- `backend/flags.ts`: `getFlags`, `listFlags`, `setFlag`
-- `backend/webhooks.ts`: `getWebhookDeliveries`, `replayWebhookDelivery`
+- flags: `getFlags`, `listFlags`, `setFlag`
+- webhooks: `getWebhookDeliveries`, `replayWebhookDelivery`

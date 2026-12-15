@@ -48,8 +48,8 @@ const registered: Record<string, Component | string> = {
   AdminWorkspaces: resolveComponent('AdminWorkspaces'),
   AuditLog: resolveComponent('AuditLog'),
 }
-// The built-in tabs this app has: one that reads a backend file of its own
-// (`needs`, or a view's of `anyOf`) shows once the app has it, one that
+// The built-in tabs this app has: one that reads a domain (`needs`, or a
+// view's of `anyOf`) shows once the domain is on, one that
 // needs a setting (`when`, the Queue tab's job queue) once the public
 // runtime config says so.
 const config = (useRuntimeConfig().public.backend ?? {}) as Record<string, unknown>

@@ -91,7 +91,7 @@ continues reactively. A failed or aborted stream releases its credits.
 ```vue
 <script setup lang="ts">
 import { api } from '#backend/_generated/api'
-const echo = useAiStream({ start: api.ai.startEcho, body: api.ai.echoBody })
+const echo = useAiStream({ start: api.echo.start, body: api.echo.body })
 </script>
 <template>
   <button @click="echo.start({ prompt: 'hello' })">Generate</button>

@@ -123,6 +123,41 @@
     },
     {
       "release": "0.7.0",
+      "kind": "export",
+      "from": "defineBackendAuthConfig",
+      "to": "defineAuthConfig",
+      "change": "renamed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "takes the generated `config` whole: `export default defineAuthConfig(config)`, which is all the managed `auth.config.ts` says",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts"
+      ],
+      "match": "\\bdefineBackendAuthConfig\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "DefineBackendAuthConfigOptions",
+      "to": "AuthConfigOptions",
+      "change": "renamed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bDefineBackendAuthConfigOptions\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
       "from": "workflow.list",
       "to": "workflow.list",
       "change": "reshaped",
@@ -2023,6 +2058,23 @@
         "convex/**/*.ts"
       ],
       "match": "\\bwithRole\\(",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "SENSITIVE_ACTIONS",
+      "to": "SENSITIVE_ACTIONS",
+      "change": "reshaped",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "a function's row is under the name it deploys as, `backend:setFlag` where it was `flags:setFlag`; the scaffold's own `ai:transform` has none, and the auth routes keep their paths",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "test/**/*.ts",
+        "tests/**/*.ts"
+      ],
+      "match": "\\bSENSITIVE_ACTIONS\\b",
       "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
     },
     {
@@ -4809,7 +4861,7 @@
       "to": "paths.auth",
       "change": "renamed",
       "section": "The module drops `auth`, and `authRoute` moves into `pages`",
-      "note": "the generated config's paths, which the module rewrites; a `paths` object of your own passed to `defineBackend` or `defineBackendAuthConfig` renames the key",
+      "note": "the generated config's paths, which the module rewrites; a `paths` object of your own passed to `defineBackend` or `defineAuthConfig` renames the key",
       "scope": [
         "backend/**/*.ts",
         "convex/**/*.ts"

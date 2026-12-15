@@ -15,7 +15,7 @@ import { accountExists, forgetWaitlist, markJoined } from './waitlist.js'
  * takes the ticket in one transaction too, so two sign-ups racing for a
  * code's last use cannot both have it.
  *
- * Reachable only through the app (`setupAccess` and `setupAuth` in
+ * Reachable only through the app (the access domain and the auth domain in
  * `src/convex/access/index.ts` and `src/convex/auth/`).
  */
 
@@ -70,7 +70,7 @@ async function liveAdmission(ctx: QueryCtx, email: string, now: number): Promise
   return rows.find(row => row.usedAt === undefined && row.expiresAt > now) ?? null
 }
 
-/** How many new addresses one account's workspace invitations admit in a closed phase, unless `setupAccess` says otherwise. */
+/** How many new addresses one account's workspace invitations admit in a closed phase, unless the access domain says otherwise. */
 const WORKSPACE_INVITATIONS_DEFAULT = 10
 
 /**

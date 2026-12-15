@@ -13,7 +13,7 @@ export const vAnnouncementAudience = v.union(v.literal('accounts'), v.literal('w
 /** The email an administrator wrote to go with a notice. */
 export const vBroadcastDraft = v.object({
   audience: vAnnouncementAudience,
-  /** The topic's key (`setupEmail({ topics })`), for the accounts' audience. */
+  /** The topic's key (`defineBackend({ email: { topics } })`), for the accounts' audience. */
   topic: v.optional(v.string()),
   subject: v.string(),
   body: v.string(),

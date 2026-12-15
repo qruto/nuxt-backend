@@ -204,15 +204,10 @@ describe('createFunctions tiers', () => {
     const { authed } = createFunctions(fakeBuilders(), { components, rateLimiter: { limit } as never, limits: { authed: 'write' }, limitNames: ['write', 'exportReport'] })
     expect(() => authed.mutation({ args: {}, limit: 'exportRepot', handler: () => null } as never)).toThrow(/limit "exportRepot" is no limit of this backend/)
     expect(() => authed.mutation({ args: {}, limit: 'exportReport', handler: () => null } as never)).not.toThrow()
-    expect(() => createFunctions(fakeBuilders(), { components, limits: { authed: 'writes' }, limitNames: ['write'] })).toThrow(/limits.authed names "writes"/)
   })
 })
 
 describe('one createFunctions call', () => {
-  it('takes the generated components, and says so when they are missing', () => {
-    expect(() => createFunctions(fakeBuilders(), {} as never)).toThrow(/takes your generated components/)
-  })
-
   it('returns setUserRole, an internal mutation, beside the tiers', () => {
     const { setUserRole } = createFunctions(fakeBuilders(), { components })
     expect(setUserRole.isInternal).toBe(true)

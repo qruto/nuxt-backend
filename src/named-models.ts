@@ -2,7 +2,7 @@
  * The `provider/model` ids an app's backend names: what `doctor` reads to
  * tell which route they take (the Convex AI Gateway, or the Vercel AI Gateway
  * with `AI_GATEWAY_API_KEY`) and whether one is ready. A model is named in
- * a `model` option (`setupAi`, an action, a stream) or a `ctx.model()` call,
+ * a `model` option (the `ai` key of `defineBackend`, an action, a stream) or a `ctx.model()` call,
  * as a string literal; a model object of the app's own carries its provider's
  * key and needs none.
  *
@@ -48,7 +48,7 @@ export function namedModels(rootDir: string): string[] {
   return [...ids].sort()
 }
 
-/** `setupAi({ inferenceRegion: 'eu' })`, as a literal: the region every call is pinned to. */
+/** `defineBackend({ ai: { inferenceRegion: 'eu' } })`, as a literal: the region every call is pinned to. */
 const INFERENCE_REGION = /\binferenceRegion\s*:\s*(['"`])([a-z]+)\1/
 
 /** The inference region the backend in `rootDir` pins its model calls to, when it names one. */
@@ -60,7 +60,7 @@ export function pinnedRegion(rootDir: string): string | undefined {
   return undefined
 }
 
-/** A gateway `setupAi({ gateway })` may name. */
+/** A gateway `defineBackend({ ai: { gateway } })` may name. */
 export type NamedGateway = 'convex' | 'vercel'
 
 /** What a list of gateways holds: quoted names, and commas between them. */
@@ -112,50 +112,67 @@ function topLevelParts(bare: string, from: number, to: number): Array<[number, n
   return parts
 }
 
-/** A gateway order as `setupAi` was given it, or `'unread'` when doctor cannot read it as a literal. */
+/** A gateway order as the `ai` key was given it, or `'unread'` when doctor cannot read it as a literal. */
 type ReadOrder = NamedGateway[] | 'unread' | undefined
 
-/** The `setupAi` options doctor reads, as a property's key: quoted or not, before its value or alone (the shorthand). */
-const OPTION_KEY = {
-  gateway: /^(['"`]?)gateway\1\s*(:|$)/,
-  routes: /^(['"`]?)routes\1\s*(:|$)/,
-} as const
+/** A property's key as written: quoted or not, before its value (`:`) or alone (the shorthand). */
+const PROPERTY_KEY = /^(['"`]?)([\w$]+)\1\s*(:|$)/
+
+/** A property's value: where it starts, `'shorthand'` for `{ ai }`, `'unread'` when the object may hold it unseen, `undefined` when it does not hold it. */
+type ReadProperty = number | 'shorthand' | 'unread' | undefined
 
 /**
- * One option of a `setupAi(…)` call, as written: its value's source,
- * `undefined` when the options leave it out, or `'unread'` when they are
- * no object literal, spread another object in, or give it as the shorthand
- * (`{ gateway }`).
+ * One property of the object literal that opens at `start` (its `{`).
+ * `'unread'` when there is no object literal there, or when it spreads in
+ * anything but the generated `config`, whose keys are known.
  */
-function optionOfCall(plain: string, bare: string, open: number, name: keyof typeof OPTION_KEY): string | 'unread' | undefined {
-  const close = closing(bare, open)
-  if (close < 0) return 'unread'
-  const options = topLevelParts(bare, open, close)[1]
-  if (!options) return undefined
-  const start = options[0] + (bare.slice(options[0], options[1]).length - bare.slice(options[0], options[1]).trimStart().length)
+function propertyAt(plain: string, bare: string, start: number, name: string): ReadProperty {
   if (bare[start] !== '{') return 'unread'
-  const end = closing(bare, start)
-  let value: string | undefined
-  for (const [from, to] of topLevelParts(bare, start, end)) {
-    if (bare.slice(from, to).trim().startsWith('...')) return 'unread'
+  let value: ReadProperty
+  for (const [from, to] of topLevelParts(bare, start, closing(bare, start))) {
+    const text = bare.slice(from, to).trim()
+    if (text === '...config') continue
+    if (text.startsWith('...')) return 'unread'
     // The key read off `plain`, where a quoted key keeps its name.
-    const text = plain.slice(from, to).trim()
-    const key = OPTION_KEY[name].exec(text)
-    if (!key) continue
-    if (!key[2]) return 'unread'
-    value = text.slice(key[0].length).trim()
+    const key = PROPERTY_KEY.exec(plain.slice(from, to).trimStart())
+    if (key?.[2] !== name) continue
+    const at = from + (bare.slice(from, to).length - bare.slice(from, to).trimStart().length) + key[0].length
+    value = key[3] ? at + (bare.slice(at).length - bare.slice(at).trimStart().length) : 'shorthand'
   }
   return value
 }
 
+/** A `defineBackend(` call, to where its options start. */
+const DEFINE_BACKEND_CALL = /\bdefineBackend\s*\(\s*/g
+
+/** The `ai` key of each `defineBackend(…)` call in a file; the generated `config` passed alone sets none. */
+function aiKeys(plain: string, bare: string): ReadProperty[] {
+  return [...bare.matchAll(DEFINE_BACKEND_CALL)].map((call) => {
+    const start = call.index + call[0].length
+    return /^(?:config\s*)?\)/.test(bare.slice(start)) ? undefined : propertyAt(plain, bare, start, 'ai')
+  })
+}
+
 /**
- * The order one `setupAi(…)` call names: `undefined` when its options
- * leave `gateway` out, `'unread'` when doctor cannot read them
- * ({@link optionOfCall}) or `gateway` is anything but a quoted name or a
- * list of them (a variable, an empty list).
+ * One option under the `ai` key, as written: its value's source,
+ * `undefined` when the key or the option is left out, or `'unread'` when
+ * either is given as anything but an object literal and a value in it (a
+ * variable, a spread, the shorthand `{ gateway }`).
  */
-function orderOfCall(plain: string, bare: string, open: number): ReadOrder {
-  const value = optionOfCall(plain, bare, open, 'gateway')
+function aiOption(plain: string, bare: string, ai: ReadProperty, name: 'gateway' | 'routes'): string | 'unread' | undefined {
+  if (typeof ai !== 'number') return ai === undefined ? undefined : 'unread'
+  const at = propertyAt(plain, bare, ai, name)
+  if (typeof at !== 'number') return at === undefined ? undefined : 'unread'
+  return plain.slice(at, valueEnd(bare, at)).trim()
+}
+
+/**
+ * The order an `ai` key names: `undefined` when it leaves `gateway` out,
+ * `'unread'` when doctor cannot read it ({@link aiOption}) or `gateway` is
+ * anything but a quoted name or a list of them (a variable, an empty list).
+ */
+function orderOf(plain: string, bare: string, ai: ReadProperty): ReadOrder {
+  const value = aiOption(plain, bare, ai, 'gateway')
   if (value === undefined || value === 'unread') return value
   const single = GATEWAY_LITERAL.exec(value)
   if (single) return [single[2] as NamedGateway]
@@ -165,15 +182,15 @@ function orderOfCall(plain: string, bare: string, open: number): ReadOrder {
 
 /**
  * The gateways the backend in `rootDir` sends its model ids through, in
- * order, read off its `setupAi(…)` calls: `undefined` when none names one
- * (the default order), `'unread'` when doctor cannot read it as a literal
- * (see {@link orderOfCall}) or two calls name different orders.
+ * order, read off `defineBackend({ ai: { gateway } })`: `undefined` when it
+ * names none (the default order), `'unread'` when doctor cannot read it as a
+ * literal (see {@link orderOf}) or two calls name different orders.
  */
 export function chosenGateways(rootDir: string): NamedGateway[] | 'unread' | undefined {
   const orders: ReadOrder[] = []
   for (const code of backendSources(rootDir)) {
     const { plain, bare } = blanked(code)
-    for (const call of bare.matchAll(/\bsetupAi\s*\(/g)) orders.push(orderOfCall(plain, bare, call.index + call[0].length - 1))
+    orders.push(...aiKeys(plain, bare).map(ai => orderOf(plain, bare, ai)))
   }
   if (orders.includes('unread')) return 'unread'
   const named = new Set(orders.map(order => (order as NamedGateway[] | undefined)?.join(',') ?? 'convex,vercel'))
@@ -210,7 +227,7 @@ export function checksImages(rootDir: string): boolean {
   })
 }
 
-/** Whether the backend in `rootDir` names its own safety classifier: `moderation: { model }` in `setupAi`. */
+/** Whether the backend in `rootDir` names its own safety classifier: `defineBackend({ ai: { moderation: { model } } })`. */
 export function namesModerationModel(rootDir: string): boolean {
   return backendSources(rootDir).some((code) => {
     const { bare } = blanked(code)
@@ -239,9 +256,9 @@ function routeEntries(body: string): Record<string, NamedGateway[]> | undefined 
   return Object.keys(routes).length === 0 ? undefined : routes
 }
 
-/** The routes of one `setupAi(…)` call: a literal map read, none, or `'unread'`. */
-function routesOfCall(plain: string, bare: string, open: number): Record<string, NamedGateway[]> | 'unread' | undefined {
-  const value = optionOfCall(plain, bare, open, 'routes')
+/** The routes an `ai` key names: a literal map read, none, or `'unread'`. */
+function routesOf(plain: string, bare: string, ai: ReadProperty): Record<string, NamedGateway[]> | 'unread' | undefined {
+  const value = aiOption(plain, bare, ai, 'routes')
   if (value === undefined || value === 'unread') return value
   if (!value.startsWith('{') || !value.endsWith('}')) return 'unread'
   const body = value.slice(1, -1)
@@ -251,15 +268,15 @@ function routesOfCall(plain: string, bare: string, open: number): Record<string,
 
 /**
  * The gateway orders the backend in `rootDir` gives some models
- * (`setupAi({ routes })`): `undefined` when no `setupAi` call names any,
- * `'unread'` when one names them as anything but a literal map (a
+ * (`defineBackend({ ai: { routes } })`): `undefined` when it names none,
+ * `'unread'` when it names them as anything but a literal map (a
  * constant, the shorthand `{ routes }`, a computed key) or two calls differ.
  */
 export function chosenRoutes(rootDir: string): Record<string, NamedGateway[]> | 'unread' | undefined {
   const found: Array<Record<string, NamedGateway[]> | 'unread' | undefined> = []
   for (const code of backendSources(rootDir)) {
     const { plain, bare } = blanked(code)
-    for (const call of bare.matchAll(/\bsetupAi\s*\(/g)) found.push(routesOfCall(plain, bare, call.index + call[0].length - 1))
+    found.push(...aiKeys(plain, bare).map(ai => routesOf(plain, bare, ai)))
   }
   if (found.includes('unread')) return 'unread'
   const named = found.filter((routes): routes is Record<string, NamedGateway[]> => routes !== undefined)
@@ -300,7 +317,7 @@ export function moderationProviders(rootDir: string): NamedModerationProvider[] 
   return [...named.values()]
 }
 
-/** `setupAi({ provenance })` turned on (anything but `false`), or a `ctx.storeImage(…)` call. */
+/** `defineBackend({ ai: { provenance } })` turned on (anything but `false`), or a `ctx.storeImage(…)` call. */
 const PROVENANCE_ON = /\bprovenance\s*:(?!\s*(?:false|undefined)\b)|\.storeImage\s*\(/
 
 /** Whether the backend in `rootDir` writes content credentials: what `env push` generates a signing key for, and `doctor` checks. */
@@ -308,11 +325,7 @@ export function usesProvenance(rootDir: string): boolean {
   return backendSources(rootDir).some(code => PROVENANCE_ON.test(code.replace(STRINGS_AND_COMMENTS, token => token.startsWith('/') ? '' : token)))
 }
 
-/**
- * The AI domain turned on: `setupAi(...)` in a 0.6 app, the `ai` key of
- * `defineBackend({ … })` in `backend.ts`; and the `spendLimit` option of either.
- */
-const SETUP_AI_CALL = /\bsetupAi\s*\(|\bdefineBackend\s*\(\s*\{[\s\S]*?(?:^|[\s,{])ai\s*:/m
+/** The `spendLimit` option of the `ai` key. */
 const SPEND_LIMIT = /\bspendLimit\s*:/
 
 /** `ai.chat(...)` / `ai.knowledge(...)`: the calls that need Convex's Agent and RAG components mounted. */
@@ -323,17 +336,21 @@ const GUEST_JOBS = /\bguest\s*:\s*(?:true\b|\{)/
 
 /**
  * What the backend in `rootDir` declares that needs more than the backend
- * component: chats, knowledge stores, guest jobs; and whether it calls
- * `setupAi` with a daily `spendLimit`, which a sandbox needs before it makes
- * model calls.
+ * component: chats, knowledge stores, guest jobs; and whether it sets the
+ * `ai` key of `defineBackend`, and a daily `spendLimit` under it, which a
+ * sandbox needs before it makes model calls. Options doctor cannot read set
+ * nothing it would warn about.
  */
-export function aiFeatures(rootDir: string): { chat: boolean, knowledge: boolean, guestJobs: boolean, setupAi: boolean, spendLimit: boolean } {
+export function aiFeatures(rootDir: string): { chat: boolean, knowledge: boolean, guestJobs: boolean, ai: boolean, spendLimit: boolean } {
   const sources = backendSources(rootDir).map(code => code.replace(STRINGS_AND_COMMENTS, token => token.startsWith('/') ? '' : token))
   return {
     chat: sources.some(code => CHAT_CALL.test(code)),
     knowledge: sources.some(code => KNOWLEDGE_CALL.test(code)),
     guestJobs: sources.some(code => GUEST_JOBS.test(code)),
-    setupAi: sources.some(code => SETUP_AI_CALL.test(code)),
+    ai: backendSources(rootDir).some((code) => {
+      const { plain, bare } = blanked(code)
+      return aiKeys(plain, bare).some(ai => ai !== undefined && ai !== 'unread')
+    }),
     spendLimit: sources.some(code => SPEND_LIMIT.test(code)),
   }
 }

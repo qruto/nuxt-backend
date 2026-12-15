@@ -73,7 +73,7 @@ describe('ai-components', () => {
     expect(mountsComponent(rootDir, '@convex-dev/rag')).toBe(true)
     expect(await findingOf('ai-components', ['ai'])).toMatchObject({ status: 'pass' })
     rmSync(join(rootDir, 'backend'), { recursive: true, force: true })
-    app({ 'ai.ts': 'export const ai = setupAi(components, {})\n' })
+    app({ 'backend.ts': 'export const backend = defineBackend({ ...config, billing: {}, ai: {} })\n' })
     expect(await findingOf('ai-components', ['ai'])).toMatchObject({ status: 'pass' })
   })
 
@@ -89,22 +89,22 @@ describe('ai-spend-limit', () => {
   const posture = (environment: string) => Promise.resolve({ environment, siteOrigin: 'unset', email: 'unset' } as never)
   const prodFinding = async (environment: string) => (await runDoctorChecks(rootDir, { prod: true, only: ['ai'], deployedNames: ['AUTH_SECRET', 'SITE_URL'], posture: posture(environment) })).find(entry => entry.id === 'ai-spend-limit')
 
-  it('fails a sandbox production whose setupAi sets no spendLimit, and passes once it does', async () => {
-    app({ 'ai.ts': 'export const ai = setupAi(components, { billing })\n' })
+  it('fails a sandbox production whose `ai` key sets no spendLimit, and passes once it does', async () => {
+    app({ 'backend.ts': 'export const backend = defineBackend({ ...config, billing: {}, ai: {} })\n' })
     const found = await prodFinding('sandbox')
     expect(found).toMatchObject({ status: 'fail' })
     expect(found!.message).toContain('no_budget')
     expect(found!.fixHint).toContain('spendLimit: { usdPerDay }')
-    app({ 'ai.ts': 'export const ai = setupAi(components, { billing, spendLimit: { usdPerDay: 20 } })\n' })
+    app({ 'backend.ts': 'export const backend = defineBackend({ ...config, billing: {}, ai: { spendLimit: { usdPerDay: 20 } } })\n' })
     expect(await prodFinding('sandbox')).toMatchObject({ status: 'pass' })
   })
 
-  it('says nothing off a sandbox, without setupAi, or in dev', async () => {
-    app({ 'ai.ts': 'export const ai = setupAi(components, { billing })\n' })
+  it('says nothing off a sandbox, without an `ai` key, or in dev', async () => {
+    app({ 'backend.ts': 'export const backend = defineBackend({ ...config, billing: {}, ai: {} })\n' })
     expect(await prodFinding('production')).toBeUndefined()
     expect(await findingOf('ai-spend-limit', ['ai'])).toBeUndefined()
     rmSync(join(rootDir, 'backend'), { recursive: true, force: true })
-    app({ 'billing.ts': '// setupAi({ spendLimit }) comes later\nexport const billing = setupBilling(components, {})\n' })
+    app({ 'billing.ts': '// defineBackend({ ai: { spendLimit } }) comes later\nexport const billing = setupBilling(components, {})\n' })
     expect(await prodFinding('sandbox')).toBeUndefined()
   })
 })
@@ -116,9 +116,9 @@ describe('ai-gateway-budget', () => {
     (await runDoctorChecks(rootDir, { prod: true, only: ['ai'], deployedNames: names, posture: posture(environment) })).find(entry => entry.id === 'ai-gateway-budget')
   const DRAFT = 'export const draft = ai.action({ model: \'openai/gpt-5-mini\' })\n'
 
-  it('warns a live production whose setupAi sets no spendLimit, naming the gateway its calls take and how to cap it', async () => {
+  it('warns a live production whose `ai` key sets no spendLimit, naming the gateway its calls take and how to cap it', async () => {
     // No Convex AI Gateway provider in this project: the key's Vercel AI Gateway answers.
-    app({ 'ai.ts': `export const ai = setupAi(components, { billing })\n${DRAFT}` })
+    app({ 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: {} })\n${DRAFT}` })
     const found = await prodFinding('production')
     expect(found).toMatchObject({ status: 'warn', capability: 'ai' })
     expect(found!.message).toContain('go through the Vercel AI Gateway')
@@ -128,34 +128,34 @@ describe('ai-gateway-budget', () => {
     expect(found!.fixHint).toContain('vercel ai-gateway budgets set api-key')
   })
 
-  it('passes once setupAi sets a spendLimit, still naming the gateway\'s own cap as not checked', async () => {
-    app({ 'ai.ts': `export const ai = setupAi(components, { billing, spendLimit: { usdPerDay: 20 } })\n${DRAFT}` })
+  it('passes once `ai` key sets a spendLimit, still naming the gateway\'s own cap as not checked', async () => {
+    app({ 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { spendLimit: { usdPerDay: 20 } } })\n${DRAFT}` })
     const found = await prodFinding('production')
     expect(found).toMatchObject({ status: 'pass' })
     expect(found!.message).toContain('spendLimit pauses AI')
     expect(found!.message).toContain('Not checked')
   })
 
-  it('follows setupAi\'s order and routes, and a region pin to the Vercel AI Gateway', async () => {
+  it('follows the `ai` key\'s order and routes, and a region pin to the Vercel AI Gateway', async () => {
     // The Convex AI Gateway alone, with no provider package here: no call answers, so no budget to name.
-    app({ 'ai.ts': `export const ai = setupAi(components, { billing, gateway: 'convex' })\n${DRAFT}` })
+    app({ 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { gateway: 'convex' } })\n${DRAFT}` })
     expect(await prodFinding('production')).toBeUndefined()
     // A route sends the named model through the Vercel AI Gateway, whose key production holds.
-    app({ 'ai.ts': `export const ai = setupAi(components, { billing, gateway: 'convex', routes: { 'openai/gpt-5-mini': 'vercel' } })\n${DRAFT}` })
+    app({ 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { gateway: 'convex', routes: { 'openai/gpt-5-mini': 'vercel' } } })\n${DRAFT}` })
     expect((await prodFinding('production'))!.message).toContain('go through the Vercel AI Gateway')
     // A region pin goes through the Vercel AI Gateway, whatever answers first otherwise, once production holds its key.
-    app({ 'ai.ts': `export const ai = setupAi(components, { billing, inferenceRegion: 'eu' })\n${DRAFT}` })
+    app({ 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { inferenceRegion: 'eu' } })\n${DRAFT}` })
     expect((await prodFinding('production'))!.message).toContain('go through the Vercel AI Gateway')
     // Without it every pinned call is refused, which the key's finding says: no budget to name.
     expect(await prodFinding('production', ['AUTH_SECRET', 'SITE_URL'])).toBeUndefined()
   })
 
-  it('says nothing on a sandbox (ai-spend-limit\'s), without setupAi, with no model named, or when no gateway answers', async () => {
-    app({ 'ai.ts': `export const ai = setupAi(components, { billing })\n${DRAFT}` })
+  it('says nothing on a sandbox (ai-spend-limit\'s), without an `ai` key, with no model named, or when no gateway answers', async () => {
+    app({ 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: {} })\n${DRAFT}` })
     expect(await prodFinding('sandbox')).toBeUndefined()
     expect(await prodFinding('production', ['AUTH_SECRET', 'SITE_URL'])).toBeUndefined()
     rmSync(join(rootDir, 'backend'), { recursive: true, force: true })
-    app({ 'ai.ts': 'export const ai = setupAi(components, { billing })\n' })
+    app({ 'backend.ts': 'export const backend = defineBackend({ ...config, billing: {}, ai: {} })\n' })
     expect(await prodFinding('production')).toBeUndefined()
     rmSync(join(rootDir, 'backend'), { recursive: true, force: true })
     app({ 'draft.ts': DRAFT })

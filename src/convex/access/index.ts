@@ -39,7 +39,7 @@ import { vAccessConsole, vAccessPhase, vAccessPhaseState, vAdmitResult, vInviteS
 import { DEFAULT_LIMITS } from '../core/rate-limit.js'
 
 // Launch phases, invite codes, access links and invitations by address:
-// what `backend/access.ts` builds with `setupAccess`, and what `setupAuth`
+// what `backend.access` holds, and what the auth domain
 // asks while a new address signs up (`access`). The rows live in the
 // `backend` component (`components/backend/access.ts`); the keyed hashes
 // are computed here, where the auth secret is.
@@ -59,7 +59,7 @@ export interface AccessWriteCtx extends AccessCtx {
 export interface AccessPhaseState {
   /** The phase the app is in now. */
   phase: AccessPhase
-  /** The phases the app goes through, in order (`setupAccess`'s `phases`). */
+  /** The phases the app goes through, in order (`access.phases`). */
   phases: AccessPhase[]
 }
 
@@ -122,7 +122,7 @@ export interface AdmitResult {
   skipped: Array<{ email: string, reason: 'malformed' | 'reserved' | 'account' }>
 }
 
-/** The public functions `backend/access.ts` re-exports. */
+/** The public functions `backend/backend.ts` deploys. */
 export interface AccessApi {
   /** The launch phase now, for `useAccessPhase`. Anyone may read it, signed in or not. */
   getAccessPhase: RegisteredQuery<'public', Record<string, never>, Promise<AccessPhaseState>>
@@ -148,8 +148,8 @@ export interface AccessApi {
   /**
    * Invite addresses (at most 500 at a time). No email unless `email` asks
    * for one: then each person gets a plain "You're invited" email with a
-   * one-click unsubscribe, about a hundred an hour (`setupAccess({ email })`
-   * needed). An administrator's, in person, with a recent sign-in.
+   * one-click unsubscribe, about a hundred an hour (needs
+   * `EMAIL_API_KEY`). An administrator's, in person, with a recent sign-in.
    */
   admitEmails: RegisteredMutation<'public', { emails: string[], label?: string, email?: boolean }, Promise<AdmitResult>>
   /** Internal: sends the invitation emails "Email them" asked for, by the invitations' ids; scheduled by `admitEmails` under this name. */
@@ -204,7 +204,7 @@ export interface MemberTicketsOptions {
    */
   chain?: boolean
   /**
-   * The app's referral program (`setupReferrals`), so each friend a
+   * The app's referral program (the referrals domain), so each friend a
    * member's ticket admits counts as the member's referral: it is claimed
    * for the member as the friend's account is made, whichever page, browser
    * or link the friend signed up from. The ticket decides, never the
@@ -218,7 +218,7 @@ export interface MemberTicketsOptions {
   referrals?: Pick<Referrals, 'claimFor'>
 }
 
-/** The functions `backend/access.ts` re-exports for member tickets. */
+/** The functions `backend/backend.ts` deploys for member tickets. */
 export interface MemberTicketsApi {
   /** The signed-in member's ticket, for `useMemberTicket`: `null` for a visitor, a banned account, and an administrator acting as the member. Never mints one. */
   getMemberTicket: RegisteredQuery<'public', Record<string, never>, Promise<MemberTicket | null>>
@@ -232,7 +232,7 @@ export interface MemberTickets {
   uses: number
   /** How long a ticket works, in milliseconds. */
   lifetime: number
-  /** The functions `backend/access.ts` re-exports. */
+  /** The functions `backend/backend.ts` deploys. */
   api: MemberTicketsApi
 }
 
@@ -263,24 +263,23 @@ export interface Access {
    * through one is the `member-ticket` ticket, labelled `member:<userId>`,
    * and is checked against its member then: a banned member's link, or one
    * while the program is off, admits nobody. Declare it once, in
-   * `backend/access.ts`, and re-export its `api` there for `useMemberTicket`.
+   * `backend/backend.ts`, and export the two functions of its `api` there for `useMemberTicket`.
    * Recorded as `access.invite_created` (label `member`) on each mint. With
    * `referrals`, each friend a ticket admits is claimed as its member's
    * referral when their account is made.
    *
    * @example
-   * ```ts [backend/access.ts]
-   * export const memberTickets = access.memberTickets({ uses: 3, lifetime: 60 * DAY })
-   * export const { getMemberTicket, issueMemberTicket } = memberTickets.api
+   * ```ts [backend/backend.ts]
+   * export const { getMemberTicket, issueMemberTicket } = backend.access.memberTickets({ uses: 3, lifetime: 60 * DAY }).api
    * ```
    */
   memberTickets: (options?: MemberTicketsOptions) => MemberTickets
-  /** The public functions `backend/access.ts` re-exports. */
+  /** The public functions `backend/backend.ts` deploys. */
   api: AccessApi
-  /** What `setupAuth({ access })` asks while a new address signs up. */
+  /** What the auth domain asks while a new address signs up. */
   gate: AccessGate
   /**
-   * What the waitlist (`setupWaitlist`) shares with the access it is
+   * What the waitlist shares with the access it is
    * built on: its component functions, the secret statuses are signed with,
    * the audit trail, and the administrators' checks (who runs them is
    * `adminRoles` and `adminUserIds`).
@@ -295,7 +294,7 @@ export interface Access {
     audit: Pick<Audit, 'recordBackendEvent'>
     /** The package's function builders over this access's components and administrators. */
     builders: PackagedBuilders
-    /** The waitlist's rule, checked (`setupAccess({ waitlist })`): the sign-in gate and setupWaitlist read it. */
+    /** The waitlist's rule, checked (`defineBackend({ access: { waitlist } })`): the sign-in gate and the waitlist domain read it. */
     waitlistRule: WaitlistRule
   }
 }
@@ -330,7 +329,7 @@ export interface SetupAccessOptions {
   /** The app's audit trail: phase changes, codes, links, invitations and used tickets are recorded on it. */
   audit: Pick<Audit, 'recordBackendEvent'>
   /**
-   * Your `setupRateLimiter` instance, for the invite check's limits
+   * The app's rate limiter, for the invite check's limits
    * (`inviteCheck`, `inviteCheckGlobal`). Default: the rate limiter
    * component mounted as `rateLimiter`, with the package's limits.
    */
@@ -340,18 +339,18 @@ export interface SetupAccessOptions {
   /** Accounts that run the Access tab whatever their role, by id. */
   adminUserIds?: readonly string[]
   /**
-   * The email instance (`setupEmail`), for "Email them": the invitation is
+   * The email instance (the email domain), for "Email them": the invitation is
    * rendered in its layout, with the brand and a one-click unsubscribe,
    * under the weekly cap and quiet hours. Without it, invitations by
    * address send no email. Re-export `emailInvitations` with it.
    */
   email?: AccessEmail
-  /** The paths the Nuxt module writes to `paths.generated.ts`: an invitation email links to the sign-in page and the privacy policy there. */
+  /** The paths the Nuxt module writes to `config.generated.ts`: an invitation email links to the sign-in page and the privacy policy there. */
   paths?: Partial<BackendPaths>
   /**
    * The rule the waitlist's line runs on, in early access. It lives here,
-   * not on `setupWaitlist`, because the sign-in page records entries
-   * through this access, in code that never loads `backend/waitlist.ts`.
+   * not on the waitlist domain, because the sign-in page records entries
+   * through this access, in code that never loads `backend/backend.ts`.
    *
    * - `boost`: how sharing moves people. Each friend who joins through a
    *   person's link moves them `perFriend` up the line (ms, a day by
@@ -374,7 +373,7 @@ export interface SetupAccessOptions {
   waitlist?: WaitlistOptions
 }
 
-/** What "Email them" needs of `setupEmail`'s instance: the layout and words, and the sending rules. */
+/** What "Email them" needs of the email domain: the layout and words, and the sending rules. */
 export interface AccessEmail {
   compose: <Message extends EmailMessage | null>(build: (context: EmailRenderContext) => Message | Promise<Message>, options?: { locale?: string | null }) => Promise<Message>
   /**
@@ -482,39 +481,31 @@ const usedTicket = (row: { ticket: string, label?: string }): { ticket: AccessTi
  * closed, a new address needs a ticket: an invite code or an access link,
  * an invitation by address, an admitted waitlist entry, a pending
  * workspace invitation, a paid gift addressed to it, or a domain of
- * `domains`. Pass the result to `setupAuth({ access })`: its sign-in
- * hooks ask the phase and take the ticket. An administrator changes the
+ * `domains`. The auth domain's sign-in hooks ask the phase and take the ticket. An administrator changes the
  * phase and hands out tickets from the admin console's Access tab.
  *
  * @example
- * ```ts [backend/access.ts]
- * import { setupAccess } from 'nuxt-backend/access'
- * import { components } from './_generated/api'
- * import { audit } from './audit'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const access = setupAccess(components, {
- *   phases: ['early-access', 'invite-only', 'public'],
- *   domains: ['panels.example'],
- *   audit,
+ * export const backend = defineBackend({
+ *   ...config,
+ *   access: { phases: ['early-access', 'invite-only', 'public'], domains: ['panels.example'] },
  * })
- *
- * export const { getAccessPhase, checkInvite, getAccessConsole, setAccessPhase, createInvite, revokeInvite, admitEmails } = access.api
  * ```
  */
 export function setupAccess(components: AccessComponents, options: SetupAccessOptions): Access {
   const refs = components.backend as AccessRefs
   const phases = [...(options.phases ?? ACCESS_PHASES)]
-  // Checked once, here: the sign-in gate and setupWaitlist both read it.
+  // Checked once, here: the sign-in gate and the waitlist domain both read it.
   const waitlistRule = checkedWaitlistRule(options.waitlist)
   const domains = options.domains ?? []
   // A workspace invitation's share of sign-ups per inviter; 0 turns them off as tickets.
   const perInviter = options.workspaceInvitations === false ? 0 : (options.workspaceInvitations ?? WORKSPACE_INVITATIONS)
-  if (!Number.isInteger(perInviter) || perInviter < 0) throw new TypeError('[nuxt-backend] setupAccess: `workspaceInvitations` is a whole number of zero or more, or false.')
+  if (!Number.isInteger(perInviter) || perInviter < 0) throw new TypeError('[nuxt-backend] defineBackend({ access }): `workspaceInvitations` is a whole number of zero or more, or false.')
   if (!phases.length || phases.some(phase => !ACCESS_PHASES.includes(phase)) || new Set(phases).size !== phases.length) {
-    throw new TypeError(`[nuxt-backend] setupAccess: phases lists each of ${ACCESS_PHASES.join(', ')} at most once, at least one.`)
-  }
-  if (typeof (options.audit as Partial<Audit> | undefined)?.recordBackendEvent !== 'function') {
-    throw new TypeError('[nuxt-backend] setupAccess: `audit` is not a setupAudit instance. Pass the app\'s, from audit.ts: `setupAccess(components, { audit })`.')
+    throw new TypeError(`[nuxt-backend] defineBackend({ access }): \`phases\` lists each of ${ACCESS_PHASES.join(', ')} at most once, at least one.`)
   }
   const audit = options.audit
   const reads = createAccessReads(refs.adapter.findOne)
@@ -616,7 +607,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
   }
 
   const emailInvitationsRef = makeFunctionReference<'action', { ids: string[] }>(ACCESS_INVITATION_FUNCTION) as unknown as FunctionReference<'action', 'internal', { ids: string[] }>
-  const { login: signInPath, privacy: privacyPath } = resolveBackendPaths(options.paths, 'setupAccess')
+  const { login: signInPath, privacy: privacyPath } = resolveBackendPaths(options.paths)
 
   /** One invitation email, in the layout: who invites, the sign-in link (no token, no address), why it came and the privacy page. */
   const invitationMessage = (to: string) => options.email!.compose(({ t, brand, link }) => {
@@ -816,7 +807,7 @@ export function setupAccess(components: AccessComponents, options: SetupAccessOp
     if (program) throw new TypeError('[nuxt-backend] access.memberTickets: the program is declared once, by one `backend.access.memberTickets(…)` call in backend/backend.ts.')
     const referrals = ticketOptions.referrals
     if (referrals !== undefined && typeof (referrals as Partial<Referrals> | null)?.claimFor !== 'function') {
-      throw new TypeError('[nuxt-backend] access.memberTickets: `referrals` is not a setupReferrals instance. Pass the app\'s, from referrals.ts: `access.memberTickets({ referrals })`.')
+      throw new TypeError('[nuxt-backend] access.memberTickets: `referrals` is not your backend\'s: pass `backend.referrals`, with the `referrals` key set in defineBackend.')
     }
     const chain = ticketOptions.chain === true
     program = { enabled: ticketOptions.enabled, chain, ...(referrals ? { referrals } : {}) }

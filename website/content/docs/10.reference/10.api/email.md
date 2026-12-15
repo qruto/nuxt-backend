@@ -103,7 +103,7 @@ The Announcements tab's data.
 
 ### AnnouncementsApi
 
-The announcement functions `backend/email.ts` re-exports from `email.api`.
+The announcement functions `backend/backend.ts` deploys from `email.api`.
 
 #### Properties
 
@@ -142,7 +142,7 @@ A message as the hooks receive it, once it is verified and stored.
 
 ### InboundOptions
 
-What `setupEmail({ inbound })` takes.
+What `defineBackend({ email: { inbound } })` takes.
 
 #### Properties
 
@@ -157,7 +157,7 @@ What `setupEmail({ inbound })` takes.
 
 ### ContactOptions
 
-What `setupEmail({ contact })` takes.
+What `defineBackend({ email: { contact } })` takes.
 
 #### Properties
 
@@ -213,7 +213,7 @@ What `syncInbound` reports to `nuxt-backend email sync`, and to `doctor --fix`, 
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="support-2"></a> `support` | `string` \| `null` | The support address, or `null` when `setupEmail` names none. |
+| <a id="support-2"></a> `support` | `string` \| `null` | The support address, or `null` when the email domain names none. |
 | <a id="inbox"></a> `inbox` | `"created"` \| `"would-create"` \| `"found"` \| `null` | The inbox: found, made now (`would-create` on a dry run), or `null` without a support address or a domain to make it on. |
 | <a id="domain-1"></a> `domain` | \| \{ `name`: `string`; `status`: `string`; `receiving`: `boolean`; \} \| `null` | The receiving domain's state at the provider, or `null` when the address names a domain the account does not hold. |
 | <a id="webhook"></a> `webhook` | \{ `state`: `"missing"` \| `"ok"` \| `"updated"` \| `"would-update"`; `id`: `string` \| `null`; `added`: `string`[]; \} | The webhook that carries the events: found, its events completed (`would-update` on a dry run, with the events it would add), or missing (it needs the route's URL and secret, which only you can set). |
@@ -515,13 +515,13 @@ so a change applies from the next email sent.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api` | \{ `getEmailStatus`: `RegisteredQuery`\<`"public"`\>; `getSandboxInbox`: `RegisteredAction`\<`"public"`\>; `previewEmails`: `RegisteredQuery`\<`"internal"`\>; `sendEmailPreview`: `RegisteredMutation`\<`"internal"`\>; `syncEmail`: `RegisteredAction`\<`"internal"`\>; `submitContactMessage`: `RegisteredAction`\<`"public"`\>; `getInboxConsole`: `RegisteredQuery`\<`"public"`\>; `replyToInbox`: `RegisteredAction`\<`"public"`\>; `syncInbound`: `RegisteredAction`\<`"internal"`\>; \} & [`EmailPreferencesApi`](#emailpreferencesapi) & [`AnnouncementsApi`](#announcementsapi) & [`SuppressionsApi`](#suppressionsapi) | Ready-made, client-callable functions to re-export from your `backend/email.ts`: `getEmailStatus` (the reactive query behind `useEmailStatus`) and `getSandboxInbox` (behind `useSandboxInbox`). |
+| <a id="api"></a> `api` | \{ `getEmailStatus`: `RegisteredQuery`\<`"public"`\>; `getSandboxInbox`: `RegisteredAction`\<`"public"`\>; `previewEmails`: `RegisteredQuery`\<`"internal"`\>; `sendEmailPreview`: `RegisteredMutation`\<`"internal"`\>; `syncEmail`: `RegisteredAction`\<`"internal"`\>; `submitContactMessage`: `RegisteredAction`\<`"public"`\>; `getInboxConsole`: `RegisteredQuery`\<`"public"`\>; `replyToInbox`: `RegisteredAction`\<`"public"`\>; `syncInbound`: `RegisteredAction`\<`"internal"`\>; \} & [`EmailPreferencesApi`](#emailpreferencesapi) & [`AnnouncementsApi`](#announcementsapi) & [`SuppressionsApi`](#suppressionsapi) | Ready-made, client-callable functions to re-export from your `backend/backend.ts`: `getEmailStatus` (the reactive query behind `useEmailStatus`) and `getSandboxInbox` (behind `useSandboxInbox`). |
 | <a id="locales"></a> `locales` | readonly `string`[] | The languages the emails are written in: the default locale first, then each one `messages` has, and English. |
-| <a id="brand"></a> `brand` | () => [`EmailBrand`](#emailbrand-1) | The app the emails are sent for, as the deployment names it now: `brand.name`, else the display name of `EMAIL_FROM`, else the host of `SITE_URL`; and the logo. `setupAuth` names the app after it where Better Auth shows a name (a passkey prompt). |
+| <a id="brand"></a> `brand` | () => [`EmailBrand`](#emailbrand-1) | The app the emails are sent for, as the deployment names it now: `brand.name`, else the display name of `EMAIL_FROM`, else the host of `SITE_URL`; and the logo. The auth domain names the app after it where Better Auth shows a name (a passkey prompt). |
 | <a id="send"></a> `send` | (`ctx`, `options`) => `Promise`\<`string` \| `null`\> | Send an email (call from your own gated action or mutation). Without a `topic` it is transactional and always goes. With one, it goes only to a person in the topic, under the sending rules, from the marketing sender, with the one-click unsubscribe and the postal address; else it resolves `null` and logs why (`email.skipped_unsubscribed`, `email.skipped_capped`, `email.skipped_sunset`). |
-| <a id="topics-2"></a> `topics` | [`EmailTopics`](#emailtopics-1) | The topics `setupEmail` declares. |
+| <a id="topics-2"></a> `topics` | [`EmailTopics`](#emailtopics-1) | The topics the email domain declares. |
 | <a id="automations"></a> `automations` | [`EmailAutomations`](#emailautomations-1) | Events your code sends the email provider's automations: `track(ctx, { event, userId, data })`. |
-| <a id="replyaddress"></a> `replyAddress` | (`ctx`, `options`) => `Promise`\<`string`\> | An address on the receiving domain (`setupEmail({ inbound: { domain } })`) that carries a person and a thread, for an email's `replyTo`. The same pair always gets the same address. A reply to it reaches `inbound.onReply`, once the sender passes DMARC and is that person's own address. |
+| <a id="replyaddress"></a> `replyAddress` | (`ctx`, `options`) => `Promise`\<`string`\> | An address on the receiving domain (`defineBackend({ email: { inbound: { domain } } })`) that carries a person and a thread, for an email's `replyTo`. The same pair always gets the same address. A reply to it reaches `inbound.onReply`, once the sender passes DMARC and is that person's own address. |
 | <a id="render"></a> `render` | \<`Name`\>(`name`, `data`, `options?`) => `Promise`\<[`EmailMessage`](#emailmessage)\> | Render one of the package's emails, your override or the packaged default, without sending it: what a preview page or a test shows, in `locale` (the default locale without one). Resolves once an async override has rendered. |
 | <a id="previews"></a> `previews` | (`options?`) => `Promise`\<[`EmailPreview`](#emailpreview)[]\> | Every email the package sends, rendered with sample data in `locale`: one entry per template, and per purpose of the `otp` template, as the DevTools Email tab and the playground show them. Experimental, with the DevTools tab (STABILITY.md): the samples and what a preview carries may still change. |
 | <a id="compose"></a> `compose` | \<`Message`\>(`build`, `options?`) => `Promise`\<`Message`\> | Build an email of your own in the layout the package's emails use: the brand's header, a card, the footer, light and dark, in the `theme`. `build` gets the render context of `locale` (its `t` reads `messages`), and returns the message with its body as `blocks` (a kicker, a heading, paragraphs, a code, a button, a note: themed, escaped, with the text version written for you) or as an HTML fragment in `html` (build it with the `html` tag, which escapes what it interpolates; `text` then gets the footer's words). Send the result with `send`. A `build` that returns `null` (nothing to send) resolves with `null`. **Example** `const message = await email.compose(({ t, brand }) => ({ to: user.email, subject: t('digest.subject'), blocks: [ { heading: t('digest.subject') }, { paragraph: t('digest.intro', { name: user.name }) }, { button: { label: t('digest.open'), url: `${brand.url}/digest` } }, ], }), { locale: user.locale }) await email.send(ctx, message)` |
@@ -545,7 +545,7 @@ so a change applies from the next email sent.
 | <a id="broadcasts"></a> `broadcasts` | \{ `create`: (`payload`) => `Promise`\<`unknown`\>; `send`: (`id`, `payload?`) => `Promise`\<`unknown`\>; \} | Marketing broadcasts: create / send (optionally scheduled). A broadcast with no `from` goes from `EMAIL_MARKETING_FROM`, else `EMAIL_FROM`, else the provider's onboarding sender: marketing mail keeps to the subdomain apart from the transactional one when the deployment names it. |
 | `broadcasts.create` | (`payload`) => `Promise`\<`unknown`\> | - |
 | `broadcasts.send` | (`id`, `payload?`) => `Promise`\<`unknown`\> | - |
-| <a id="forgetcontact"></a> `forgetContact` | (`email`) => `Promise`\<`void`\> | The email part of an account's erasure, which `setupAccount` runs: the address's contact at the provider is removed, with the segments and topics it was in. Nothing to remove without `EMAIL_API_KEY`, and a contact already gone is fine, so it is safe to run again; any other refusal throws `unavailable` (reason `provider_refused`). |
+| <a id="forgetcontact"></a> `forgetContact` | (`email`) => `Promise`\<`void`\> | The email part of an account's erasure, which the account domain runs: the address's contact at the provider is removed, with the segments and topics it was in. Nothing to remove without `EMAIL_API_KEY`, and a contact already gone is fine, so it is safe to run again; any other refusal throws `unavailable` (reason `provider_refused`). |
 
 ***
 
@@ -557,7 +557,7 @@ One flow's options: the topic a lifecycle or marketing flow goes under, the app'
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="topic"></a> `topic?` | `string` | The topic (`setupEmail({ topics })`) a lifecycle or marketing flow goes under: required for them. |
+| <a id="topic"></a> `topic?` | `string` | The topic (`defineBackend({ email: { topics } })`) a lifecycle or marketing flow goes under: required for them. |
 | <a id="event"></a> `event?` | `string` | The app's own event that starts it (`firstResult`, `reviewAsk`), as `email.automations.track` sends it: `app.strip_ready`. `reviewAsk` starts on the account's activation without one. |
 | <a id="until"></a> `until?` | `string` | For `activationNudge`: the app's event that says the person created something, which stops the nudge. Default: `firstResult`'s event. |
 | <a id="days"></a> `days?` | `number`[] | For `winBack`: the days after the plan ended each email goes, 1 to 3 of them. Default `[7, 30]`. |
@@ -794,7 +794,7 @@ What an unsubscribe or confirmation link opens: the topic it names (`null` for e
 
 ### EmailPreferencesApi
 
-The preference center's public functions, which `backend/email.ts` re-exports from `email.api`.
+The preference center's public functions, which `backend/backend.ts` re-exports from `email.api`.
 
 #### Properties
 
@@ -874,7 +874,7 @@ A page of suppressed addresses, newest first.
 
 ### SuppressionsApi
 
-The functions `setupEmail` adds to `email.api` for the Suppressions tab.
+The functions the email domain adds to `email.api` for the Suppressions tab.
 
 #### Properties
 
@@ -937,9 +937,9 @@ What `email sync` found and did. `webhook.secret` is the new endpoint's signing 
 | <a id="region"></a> `region` | \{ `expected`: `string` \| `null`; `actual`: `string` \| `null`; \} | `EMAIL_REGION` against the transactional sender's domain. |
 | `region.expected` | `string` \| `null` | - |
 | `region.actual` | `string` \| `null` | - |
-| <a id="topics-3"></a> `topics` | `number` | How many topics `setupEmail` declares, and whether the brand has a postal address. |
+| <a id="topics-3"></a> `topics` | `number` | How many topics the email domain declares, and whether the brand has a postal address. |
 | <a id="postaladdress-1"></a> `postalAddress` | `boolean` | - |
-| <a id="flows"></a> `flows` | \{ `declared`: `string`[]; `unsynced`: `string`[]; `retired?`: `string`[]; \} | The lifecycle flows `setupEmail` turns on, those the deployment does not run as the code declares them, and those it still runs that the code no longer declares (`retired`): `email sync` has not run since they changed. `retired` is absent from a backend older than it. |
+| <a id="flows"></a> `flows` | \{ `declared`: `string`[]; `unsynced`: `string`[]; `retired?`: `string`[]; \} | The lifecycle flows the email domain turns on, those the deployment does not run as the code declares them, and those it still runs that the code no longer declares (`retired`): `email sync` has not run since they changed. `retired` is absent from a backend older than it. |
 | `flows.declared` | `string`[] | - |
 | `flows.unsynced` | `string`[] | - |
 | `flows.retired?` | `string`[] | - |
@@ -974,9 +974,9 @@ show it.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="name-7"></a> `name` | `string` | The app's name: `setupEmail`'s `brand.name`, else the display name of `EMAIL_FROM` (`Acme` in `Acme <hello@acme.com>`), else the host of `SITE_URL`. |
+| <a id="name-7"></a> `name` | `string` | The app's name: the `brand.name` key, else the display name of `EMAIL_FROM` (`Acme` in `Acme <hello@acme.com>`), else the host of `SITE_URL`. |
 | <a id="url"></a> `url` | `string` | `SITE_URL`: where the footer links to. Empty without one. |
-| <a id="logo"></a> `logo?` | `string` | An absolute URL of the logo the layout's header shows in place of the name: `setupEmail`'s `brand.logo`, a path read against `SITE_URL`. Absent without one. |
+| <a id="logo"></a> `logo?` | `string` | An absolute URL of the logo the layout's header shows in place of the name: the `brand.logo` key, a path read against `SITE_URL`. Absent without one. |
 
 ***
 
@@ -988,10 +988,10 @@ What every template renders with, beside its own data.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="t"></a> `t` | [`Translate`](#translate) | The words, in the recipient's language: a package label by its key (`t('email.welcome.subject')`, read from `backend.email.welcome.subject` in `setupEmail`'s `messages`), or a key of the app's own from the root of those messages (`t('digest.subject')`). A key the language leaves out reads English. |
-| <a id="locale"></a> `locale` | `string` | The language the email is written in: the recipient's, matched against the locales `setupEmail` has messages for, else the default locale (`'en'` unless `defaultLocale` says otherwise). |
+| <a id="t"></a> `t` | [`Translate`](#translate) | The words, in the recipient's language: a package label by its key (`t('email.welcome.subject')`, read from `backend.email.welcome.subject` in the `email.messages` key), or a key of the app's own from the root of those messages (`t('digest.subject')`). A key the language leaves out reads English. |
+| <a id="locale"></a> `locale` | `string` | The language the email is written in: the recipient's, matched against the locales the email domain has messages for, else the default locale (`'en'` unless `defaultLocale` says otherwise). |
 | <a id="brand-1"></a> `brand` | [`EmailBrand`](#emailbrand-1) | - |
-| <a id="theme"></a> `theme` | [`ResolvedEmailTheme`](#resolvedemailtheme) | The look the layout renders with: both color schemes and the fonts, the package's defaults under `setupEmail`'s `theme`. For an email of your own built as `html`; `blocks` use it for you. |
+| <a id="theme"></a> `theme` | [`ResolvedEmailTheme`](#resolvedemailtheme) | The look the layout renders with: both color schemes and the fonts, the package's defaults under the `email.theme` key. For an email of your own built as `html`; `blocks` use it for you. |
 | <a id="link-6"></a> `link` | (`url`) => `string` | An app URL as a reader of `locale` opens it: under a prefixing `localePaths`, `https://acme.com/accept-invitation` becomes `https://acme.com/fr/accept-invitation`. Any other URL comes back as it was. |
 
 ***
@@ -1245,7 +1245,7 @@ Data for the `topicConfirmation` template.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="email-20"></a> `email` | `string` | - |
-| <a id="topic-2"></a> `topic` | `string` | The topic's name, as `setupEmail({ topics })` declares it. |
+| <a id="topic-2"></a> `topic` | `string` | The topic's name, as `defineBackend({ email: { topics } })` declares it. |
 | <a id="confirmurl"></a> `confirmUrl` | `string` | The confirmation link: it joins the topic, once, within 7 days. |
 
 ***
@@ -1368,7 +1368,7 @@ message or a promise of it, so an async renderer (`@vue-email/render`,
 | <a id="renewalreminder"></a> `renewalReminder` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | The yearly reminder of a renewing subscription's terms, where the billing provider sends none. |
 | <a id="withdrawalreceipt"></a> `withdrawalReceipt` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | The receipt of an EU withdrawal, with its date and time. |
 | <a id="waitlistconfirmation"></a> `waitlistConfirmation` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | Sent once to a person whose sign-in code checked while the app is in early access: their place, and the link that shows it again. |
-| <a id="waitlistfriendjoined"></a> `waitlistFriendJoined` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | Sent to a waiting person, at most once a day, when a friend joins with their link (`setupAccess({ waitlist: { boost: { notify: true } } })`). |
+| <a id="waitlistfriendjoined"></a> `waitlistFriendJoined` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | Sent to a waiting person, at most once a day, when a friend joins with their link (`defineBackend({ access: { waitlist: { boost: { notify: true } } } })`). |
 | <a id="waitlistadmitted"></a> `waitlistAdmitted` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | Sent once when an administrator admits a waitlist entry: a plain "You're in", with no token and no promotion. |
 | <a id="topicconfirmation"></a> `topicConfirmation` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | A double opt-in's confirmation: one button that joins the topic the person asked for. |
 | <a id="noticereceived"></a> `noticeReceived` | (`data`, `context`) => \| [`EmailMessage`](#emailmessage) \| `Promise`\<[`EmailMessage`](#emailmessage)\> | Confirms to a notifier that their notice through the `report` page arrived (DSA Art. 16(4)). |
@@ -1451,7 +1451,7 @@ The font stacks of the layout: CSS `font-family` values.
 ### EmailTheme
 
 The look of the emails the package sends and the ones you compose, as
-`setupEmail`'s `theme` takes it. Every key is optional: what you leave out
+the `email.theme` key takes it. Every key is optional: what you leave out
 keeps the package's default.
 
 #### Properties
@@ -1694,7 +1694,7 @@ type EmailWebhookEventHandlers = { [K in EmailWebhookEventType]?: (ctx: AnyActio
 ```
 
 Per-event email webhook handlers, keyed by the provider's event names —
-the complete catalog, uniform with `setupBilling({ events })`.
+the complete catalog, uniform with `defineBackend({ billing: { events } })`.
 
 ***
 
@@ -1724,7 +1724,7 @@ type LifecycleFlow =
   | "reviewAsk";
 ```
 
-One ready-made flow, by its key on `setupEmail({ lifecycle })`.
+One ready-made flow, by its key on `defineBackend({ email: { lifecycle } })`.
 
 ***
 
@@ -1819,7 +1819,7 @@ The billing feature a kind comes from, which an app may never use:
 - `gifts`: a gift someone bought (a credit pack, or a plan as a pass);
 - `passes`: a plan pass, gifted, a reverse trial's or a referral reward's;
 - `trialPasses`: a reverse trial (a catalog plan's `trial: { pass: true }`);
-- `referrals`: the referral program (`setupReferrals`).
+- `referrals`: the referral program (the referrals domain).
 
 ***
 
@@ -2094,7 +2094,7 @@ group and key of [BackendLabels](/docs/reference/api/use-labels#backendlabels), 
 keys where a group reads them: a kind of its own in `notifications`
 (`strip_ready: { title, body }`), a refusal's sentence `<code>_<reason>`
 in `errors`, a checklist task's label in `activation`. The module carries
-them to the backend as `labels.generated.ts`, which `setupEmail({ labels })`
+them to the backend in `config.generated.ts`, which `defineBackend`
 reads, so the emails and notifications say what the pages say.
 
 #### Type Declaration

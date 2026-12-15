@@ -41,7 +41,7 @@ const vSendArgs = v.object(sendArgs)
 /** What a send under a topic that the quiet hours hold carries, so its release asks the topic again: the contact and the topic. */
 const vHold = v.object({ contactId: v.string(), topic: v.object({ key: v.string(), subscribedByDefault: v.boolean() }) })
 
-/** How long the email records are kept: see `setupEmail({ retention })`. */
+/** How long the email records are kept: see `defineBackend({ email: { retention } })`. */
 export const vEmailRetention = v.object({
   /** After an email's final status: delivered, bounced, failed or cancelled. */
   finalizedMs: v.optional(v.number()),
@@ -55,7 +55,7 @@ export const vEmailRetention = v.object({
  * row, written only on a change, so sends do not contend on it.
  */
 async function recordRetention(ctx: MutationCtx, retention: Infer<typeof vEmailRetention> | undefined): Promise<void> {
-  // No retention is no opinion: a send made without setupEmail (a workflow
+  // No retention is no opinion: a send made without the email domain (a workflow
   // step calling the component directly) leaves the app's setting alone.
   if (retention === undefined) return
   const current = await ctx.db.query('emailSettings').first()
@@ -102,7 +102,7 @@ function sendMutation(deliver: (ctx: MutationCtx, args: Infer<typeof vSendArgs>,
  * Enqueue a transactional email through the nested Resend component.
  *
  * Exposed as a `public` component function so the parent app (e.g. the auth
- * flows, or `setupEmail`) can call it via `components.backend.email.send`.
+ * flows, or the email domain) can call it via `components.backend.email.send`.
  * Component functions are only reachable through the parent — never directly by
  * browser clients.
  */
@@ -218,8 +218,7 @@ function onlySandboxAddresses(args: Infer<typeof vSendArgs>): boolean {
  * email leaves no record, so it has no id and no status. A caller-supplied
  * `idempotencyKey` dedupes against a message still waiting, and only then.
  * `expiresAt` is when the secret stops working: the message is not sent
- * after it (nor after SECRET_OUTBOX_TTL_MS). Called by `setupEmail`'s
- * `sendTemplate` for the `otp` template.
+ * after it (nor after SECRET_OUTBOX_TTL_MS). Called by `sendTemplate` for the `otp` template.
  */
 export const sendSecret = sendMutation(async (ctx, args, from, secretExpiresAt) => {
   if (!args.template && (args.subject === undefined || (args.html === undefined && args.text === undefined))) {
@@ -418,7 +417,7 @@ const inboxCache = createSandboxInboxCache()
  * for five seconds by everyone who asks for the address.
  * Exposed to the app as `components.backend.email.inbox`, and to the CLI as
  * `nuxt-backend email inbox`; the app decides whether to publish it
- * (`setupEmail(…).api.getSandboxInbox`).
+ * (`backend:getSandboxInbox`).
  */
 export const inbox = action({
   args: { address: v.string() },
@@ -586,7 +585,7 @@ const TRACKED_EMAIL_EVENTS = new Set([
 /**
  * Verify, claim and track an email-provider event webhook. The mounting app
  * routes its public `/email/events` endpoint here (via
- * `setupEmail().webhookHandler`), passing the raw body + headers.
+ * `backend.email.webhookHandler`), passing the raw body + headers.
  *
  * In order, nothing of the body read before its signature verifies (S6):
  *

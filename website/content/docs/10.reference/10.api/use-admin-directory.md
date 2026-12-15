@@ -65,7 +65,7 @@ An account in full, for the console's drawer.
 | <a id="workspaces"></a> `workspaces` | [`AdminMembership`](/docs/reference/api/auth#adminmembership)[] | - |
 | <a id="sessions"></a> `sessions` | [`AdminSession`](#adminsession)[] | Latest expiry first. |
 | <a id="truncated"></a> `truncated` | `boolean` | Whether the account has more workspaces or sessions than the first 100 of each listed here. |
-| <a id="ticket"></a> `ticket` | \| \{ `kind`: `string`; `label?`: `string`; \} \| `null` | The ticket that admitted the account while the app was closed (`setupAccess`): its kind (`invite-code`, `access-link`, `invitation`, …) and the cohort's label; `null` for an account that needed none. |
+| <a id="ticket"></a> `ticket` | \| \{ `kind`: `string`; `label?`: `string`; \} \| `null` | The ticket that admitted the account while the app was closed (the access domain): its kind (`invite-code`, `access-link`, `invitation`, …) and the cohort's label; `null` for an account that needed none. |
 
 ***
 
@@ -120,7 +120,7 @@ A workspace in full, read-only.
 
 ### AdminApiRefs
 
-The reads re-exported from your `backend/admin.ts`.
+The reads `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -157,7 +157,7 @@ How long a ban lasts, and why.
 | <a id="limit"></a> `limit?` | `MaybeRefOrGetter`\<`number` \| `undefined`\> | Rows per page (reactive), at most 100. Default 20. Changing it goes back to the first page. |
 | <a id="userid-1"></a> `userId?` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The account `user` reads in full (reactive); nothing while `null`. |
 | <a id="workspaceid"></a> `workspaceId?` | `MaybeRefOrGetter`\<`string` \| `null` \| `undefined`\> | The workspace `workspace` reads in full (reactive); nothing while `null`. |
-| <a id="api"></a> `api?` | [`AdminApiRefs`](#adminapirefs) | Override the injected `api.admin` namespace. |
+| <a id="api"></a> `api?` | [`AdminApiRefs`](#adminapirefs) | Override the injected `api.backend`. |
 
 ***
 
@@ -235,7 +235,7 @@ function useAdminDirectory(options?): UseAdminDirectoryReturn;
 The admin console's data and actions: a paged, searchable list of every
 account or every workspace, one account or workspace in full, and the
 administrator's actions on an account. The reads are live queries over
-`backend/admin.ts` (`setupAdmin`), each answering only an administrator
+`backend/backend.ts`, each answering only an administrator
 whose role is read fresh; the actions are Better Auth's admin routes,
 which the server holds to the sensitive-action table: setting a role,
 banning, lifting a ban and impersonating take a recent sign-in

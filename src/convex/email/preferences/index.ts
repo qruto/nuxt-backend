@@ -33,7 +33,7 @@ import { vEmailLink, vEmailPreferences, vTopicState } from '../validators.js'
 // The preference center, for the app: the reads and writes the profile's
 // Email section, the unsubscribe page and `useEmailPreferences` call, the
 // gate every send under a topic passes, and the RFC 8058 one-click route.
-// `setupEmail` builds it from its `topics` and `caps` and returns its parts.
+// the email domain builds it from its `topics` and `caps` and returns its parts.
 
 export type { EmailCaps, EmailTopics, TopicState } from './rules.js'
 
@@ -76,7 +76,7 @@ export interface EmailLinkView {
   subscribed: boolean
 }
 
-/** The preference center's public functions, which `backend/email.ts` re-exports from `email.api`. */
+/** The preference center's public functions, which `backend/backend.ts` re-exports from `email.api`. */
 export interface EmailPreferencesApi {
   /** The caller's topics, with their words and the caller's choice. `null` signed out, and to an administrator acting as the caller. */
   getEmailPreferences: RegisteredQuery<'public', Record<string, never>, Promise<EmailTopicPreference[] | null>>
@@ -94,7 +94,7 @@ export interface EmailPreferencesApi {
   recordTimeZone: RegisteredMutation<'public', { timeZone: string }, Promise<null>>
 }
 
-/** What `setupEmail` builds from its `topics` and `caps`. */
+/** What the email domain builds from its `topics` and `caps`. */
 export interface EmailPreferences {
   topics: EmailTopics
   caps: ResolvedCaps
@@ -113,7 +113,7 @@ export interface EmailPreferences {
   api: EmailPreferencesApi
 }
 
-/** What the preference center needs from `setupEmail`. */
+/** What the preference center needs from the email domain. */
 export interface EmailPreferencesDeps {
   refs: PreferencesRefs
   topics: EmailTopics
@@ -177,7 +177,7 @@ function pageUrl(path: string, query: string): string {
 
 /**
  * The preference center over the component's copy of each person's choices.
- * Internal: `setupEmail` calls it with its own `topics` and `caps`.
+ * Internal: the email domain calls it with its own `topics` and `caps`.
  *
  * @internal
  */
@@ -200,7 +200,7 @@ export function createEmailPreferences(deps: EmailPreferencesDeps): EmailPrefere
   const allArgs = () => Promise.all(keys.map(topicArg))
   const declared = (key: string, what: string): EmailTopic => {
     if (!Object.hasOwn(topics, key)) {
-      throw backendError('invalid_input', { field: 'topic' }, `[nuxt-backend] ${what}: \`${key}\` is no topic \`setupEmail({ topics })\` declares${keys.length ? ` (${keys.map(k => `\`${k}\``).join(', ')})` : ''}.`)
+      throw backendError('invalid_input', { field: 'topic' }, `[nuxt-backend] ${what}: \`${key}\` is no topic \`defineBackend({ email: { topics } })\` declares${keys.length ? ` (${keys.map(k => `\`${k}\``).join(', ')})` : ''}.`)
     }
     return topics[key]!
   }

@@ -9,6 +9,7 @@ import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 import type { WaitlistApiRefs, WaitlistCaps, WaitlistConsole } from './use-waitlist'
 import type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
+import { missingFunction } from '../../core/utils/missing-function'
 
 export type { WaitlistCaps, WaitlistConsole, WaitlistEntryRow } from './use-waitlist'
 export type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
@@ -25,7 +26,7 @@ export interface WaitlistFilter {
 }
 
 export interface UseAdminWaitlistOptions {
-  /** Override the injected `api.waitlist` namespace. */
+  /** Override the injected `api.backend`. */
   api?: WaitlistApiRefs
   /** What to narrow the list by, live. */
   filter?: MaybeRefOrGetter<WaitlistFilter>
@@ -57,7 +58,7 @@ export interface UseAdminWaitlistReturn {
 /**
  * The admin console's Waitlist tab, as data: the waiting people (the oldest
  * first, narrowed by a filter) with a count per status, and the changes an
- * administrator makes, through `backend/waitlist.ts`. Every change is an
+ * administrator makes, through `backend/backend.ts`. Every change is an
  * administrator's in person and takes a recent sign-in
  * (`useReauthentication().withReauthentication` asks for one). A caller
  * who is no administrator reads `null` and `forbidden` in `error`.
@@ -72,10 +73,10 @@ export function useAdminWaitlist(options: UseAdminWaitlistOptions = {}): UseAdmi
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {
-    if (!ref && diagnostics.enabled) console.warn(`[nuxt-backend] useAdminWaitlist(): the backend exports no \`${name}\`: re-export it from backend/waitlist.ts with the rest of \`waitlist.api\`.`)
+    if (!ref && diagnostics.enabled) console.warn(missingFunction(name, 'useAdminWaitlist()').message)
     const mutate = ref ? useMutation(ref) : null
     return (args: A) => run(async () => {
-      if (!mutate) throw new Error(`[nuxt-backend] The Waitlist tab needs \`${name}\` re-exported from setupWaitlist() in backend/waitlist.ts, or pass \`{ api }\` to useAdminWaitlist().`)
+      if (!mutate) throw missingFunction(name, 'useAdminWaitlist()')
       return await mutate(args as never) as R
     })
   }

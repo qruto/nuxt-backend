@@ -25,7 +25,7 @@ The launch phase as `getAccessPhase` answers it.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="phase"></a> `phase` | [`AccessPhase`](#accessphase) | The phase the app is in now. |
-| <a id="phases"></a> `phases` | [`AccessPhase`](#accessphase)[] | The phases the app goes through, in order (`setupAccess`'s `phases`). |
+| <a id="phases"></a> `phases` | [`AccessPhase`](#accessphase)[] | The phases the app goes through, in order (`access.phases`). |
 
 ***
 
@@ -42,7 +42,7 @@ Everything the Access tab shows.
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
 | <a id="phase-1"></a> `phase` | [`AccessPhase`](#accessphase) | The phase the app is in now. | [`AccessPhaseState`](#accessphasestate).[`phase`](#phase) |
-| <a id="phases-1"></a> `phases` | [`AccessPhase`](#accessphase)[] | The phases the app goes through, in order (`setupAccess`'s `phases`). | [`AccessPhaseState`](#accessphasestate).[`phases`](#phases) |
+| <a id="phases-1"></a> `phases` | [`AccessPhase`](#accessphase)[] | The phases the app goes through, in order (`access.phases`). | [`AccessPhaseState`](#accessphasestate).[`phases`](#phases) |
 | <a id="invites"></a> `invites` | [`AccessInvite`](/docs/reference/api/access#accessinvite)[] | The newest codes and links, at most 200: the administrators' and server code's, never a member's ticket. | - |
 | <a id="membertickets"></a> `memberTickets` | [`AccessMemberTicket`](/docs/reference/api/access#accessmemberticket)[] | The member tickets that end last, at most 200 (`access.memberTickets`); none without the program. | - |
 | <a id="admissions"></a> `admissions` | [`AccessAdmission`](/docs/reference/api/access#accessadmission)[] | The newest invitations by address, at most 200. | - |
@@ -64,7 +64,7 @@ What an admission did with each address it was given.
 
 ### AccessApiRefs
 
-The functions re-exported from your `backend/access.ts`.
+The functions `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -88,7 +88,7 @@ The functions re-exported from your `backend/access.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`AccessApiRefs`](#accessapirefs) | Override the injected `api.access` namespace. |
+| <a id="api"></a> `api?` | [`AccessApiRefs`](#accessapirefs) | Override the injected `api.backend`. |
 
 ***
 
@@ -98,10 +98,10 @@ The functions re-exported from your `backend/access.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="phase-2"></a> `phase` | `ComputedRef`\<[`AccessPhase`](#accessphase) \| `undefined`\> | The app's launch phase, live: `'early-access'`, `'invite-only'` or `'public'`. `'public'` for an app without `backend/access.ts`. |
+| <a id="phase-2"></a> `phase` | `ComputedRef`\<[`AccessPhase`](#accessphase) \| `undefined`\> | The app's launch phase, live: `'early-access'`, `'invite-only'` or `'public'`. `'public'` for an app whose api is not generated yet. |
 | <a id="ispublic"></a> `isPublic` | `ComputedRef`\<`boolean`\> | `true` once the app is public: anyone signs up. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` until the phase is first read. |
-| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the phase is known: read, or `'public'` in an app without `backend/access.ts`. |
+| <a id="isready"></a> `isReady` | `ComputedRef`\<`boolean`\> | `true` once the phase is known: read, or `'public'` while the app's api is not generated. |
 | <a id="error"></a> `error` | `ComputedRef`\<[`BackendError`](/docs/reference/api/server#backenderror) \| `null`\> | Why the phase could not be read, else `null`. The read never throws. |
 
 ***
@@ -112,7 +112,7 @@ The functions re-exported from your `backend/access.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api-1"></a> `api?` | [`AccessApiRefs`](#accessapirefs) | Override the injected `api.access` namespace. |
+| <a id="api-1"></a> `api?` | [`AccessApiRefs`](#accessapirefs) | Override the injected `api.backend`. |
 | <a id="fromaddress"></a> `fromAddress?` | `boolean` | Open the access link the page was reached by (default `false`), for the page an access link opens: `/invite`, or an app's own page there. Once the page mounts, the token leaves the address's fragment (`#<token>`) at once and the tab keeps it, so a reload while the session settles still has it. Once the session settles, a signed-in visitor's is forgotten, as there is no sign-up to hand it to, and anyone else's, or the one the tab kept, is checked. `linkChecked` says when that is done. |
 
 ***
@@ -142,7 +142,7 @@ The functions re-exported from your `backend/access.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api-2"></a> `api?` | [`AccessApiRefs`](#accessapirefs) | Override the injected `api.access` namespace. |
+| <a id="api-2"></a> `api?` | [`AccessApiRefs`](#accessapirefs) | Override the injected `api.backend`. |
 
 ***
 
@@ -170,7 +170,7 @@ The functions re-exported from your `backend/access.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api-3"></a> `api?` | [`AccessApiRefs`](#accessapirefs) | Override the injected `api.access` namespace. |
+| <a id="api-3"></a> `api?` | [`AccessApiRefs`](#accessapirefs) | Override the injected `api.backend`. |
 
 ***
 
@@ -336,7 +336,7 @@ function useAdminAccess(options?): UseAdminAccessReturn;
 
 The admin console's Access tab, as data: the launch phase and its
 change, the invite codes and access links, the member tickets, and
-the invitations by address, through `backend/access.ts`. Every change is an
+the invitations by address, through `backend/backend.ts`. Every change is an
 administrator's in person and takes a recent sign-in
 (`useReauthentication().withReauthentication` asks for one). A caller
 who is no administrator reads `null` and `forbidden` in `error`.

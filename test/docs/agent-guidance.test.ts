@@ -234,8 +234,9 @@ describe('the wrong-name list', () => {
       case 'command': return text.slice('npx nuxt-backend '.length) in manifest.cli
       case 'import': return text in manifest.entrypoints || manifest.aliases.includes(text)
       case 'function': {
+        // Every packaged function deploys from backend.ts: `api.backend.<name>`.
         const [, module, name] = text.split('.')
-        return manifest.functions[module!]?.includes(name!) ?? false
+        return module === 'backend' && Object.values(manifest.functions).flat().includes(name!)
       }
     }
   }

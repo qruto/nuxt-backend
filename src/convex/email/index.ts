@@ -108,7 +108,7 @@ export type { AnnouncementAudience, AnnouncementBroadcastState, AnnouncementRow,
 export type { ContactOptions, InboundMessage, InboundOptions, InboundRateLimiter, InboundSyncReport, InboxConsole, InboxRow } from './inbound/index.js'
 
 /**
- * The component handle `setupEmail` reads from your generated `components`
+ * The component handle the email domain reads from your generated `components`
  * object: the package's all-in-one `backend` component, whose email functions
  * the app reaches as `components.backend.email.*` (see
  * `src/convex/components/backend/email.ts`). Pass the whole `components`
@@ -134,7 +134,7 @@ export interface EmailComponents {
       inbox: FunctionReference<'action', 'internal', { address: string }, SandboxMessage[]>
     }
     webhooks: WebhookLogRefs
-    /** Each person's topic choices and the sending rules' counts (`setupEmail({ topics, caps })`). */
+    /** Each person's topic choices and the sending rules' counts (`defineBackend({ email: { topics, caps } })`). */
     preferences?: unknown
     /** The announcements the admin console publishes, and their broadcasts. */
     announcements?: unknown
@@ -144,7 +144,7 @@ export interface EmailComponents {
     waitlist?: unknown
     /** Each person's runs of the lifecycle flows, and the events `email.automations.track` sends. */
     lifecycle?: unknown
-    /** The contact form and inbound mail, in a backend component that has them; `setupEmail({ inbound, contact })` needs it. */
+    /** The contact form and inbound mail, in a backend component that has them; `defineBackend({ email: { inbound, contact } })` needs it. */
     inbound?: Record<string, unknown>
     /**
      * The auth tables' reader, where the recipient's language and the
@@ -366,7 +366,7 @@ export interface EmailWebhookEvent<T extends EmailWebhookEventType = EmailWebhoo
 
 /**
  * Per-event email webhook handlers, keyed by the provider's event names —
- * the complete catalog, uniform with `setupBilling({ events })`.
+ * the complete catalog, uniform with `defineBackend({ billing: { events } })`.
  */
 export type EmailWebhookEventHandlers = {
   [K in EmailWebhookEventType]?: (ctx: AnyActionCtx, event: EmailWebhookEvent<K>) => Promise<void>
@@ -486,9 +486,8 @@ export interface SetupEmailOptions {
    */
   messages?: EmailMessages
   /**
-   * The labels app config sets (`appConfig.backend.labels`): pass the
-   * `labels` of `labels.generated.ts`, which the module rewrites from app
-   * config, as the scaffold does. Every email, notification email and push
+   * The labels app config sets (`appConfig.backend.labels`): `config`
+   * of `config.generated.ts` carries them, which the module rewrites from app config. Every email, notification email and push
    * reads them before `messages`, as the app's pages read them before its
    * i18n messages, so copy written once in app config reaches both: the
    * `email` group's words, a package notification kind's, and your own
@@ -557,7 +556,7 @@ export interface SetupEmailOptions {
   /** The contact form (`<ContactForm>`, `submitContactMessage`): where a message is copied when there is no support inbox. */
   contact?: ContactOptions
   /**
-   * Your `setupRateLimiter` instance, for the limits the contact form and
+   * The app's rate limiter, for the limits the contact form and
    * inbound mail spend (`contact`, `contactGlobal`, `inboundMail`,
    * `inboundMailGlobal`, and `admin` for a reply from the Inbox tab), so
    * your overrides of them apply. Default: the rate limiter component
@@ -565,7 +564,7 @@ export interface SetupEmailOptions {
    */
   rateLimiter?: InboundRateLimiter
   /**
-   * The app's `setupAudit` instance (`backend/audit.ts`): a bounce to an
+   * The app's events domain: a bounce to an
    * account's address is recorded through it (`email.bounced`), so it
    * reaches its `onEvent` too. Without it, on the component's own trail.
    */
@@ -573,13 +572,13 @@ export interface SetupEmailOptions {
   /**
    * The app-wide roles that run the admin console's email tabs
    * (Announcements, and the Inbox's reads and replies), read fresh. Default
-   * `['admin']`: pass the same as `setupAdmin` and `setupAuth({ admin })`.
+   * `['admin']`: `defineBackend` passes its `admin` key's `adminRoles`.
    */
   adminRoles?: readonly string[]
-  /** Accounts that run the email tabs whatever their role, by id: pass the same as `setupAdmin`. */
+  /** Accounts that run the email tabs whatever their role, by id: `defineBackend` passes its `admin` key's `adminUserIds`. */
   adminUserIds?: readonly string[]
   /**
-   * The app's paths, from the `paths.generated.ts` the Nuxt module writes
+   * The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes
    * from nuxt.config: an email's unsubscribe and confirmation links open
    * `{SITE_URL}{paths.unsubscribe}` (`pages.unsubscribe`, `/unsubscribe` by
    * default).
@@ -610,7 +609,7 @@ function marketingSender(): string {
 
 export interface Email {
   /**
-   * Ready-made, client-callable functions to re-export from your `backend/email.ts`:
+   * Ready-made, client-callable functions to re-export from your `backend/backend.ts`:
    * `getEmailStatus` (the reactive query behind `useEmailStatus`) and
    * `getSandboxInbox` (behind `useSandboxInbox`).
    */
@@ -674,7 +673,7 @@ export interface Email {
   /**
    * The app the emails are sent for, as the deployment names it now:
    * `brand.name`, else the display name of `EMAIL_FROM`, else the host of
-   * `SITE_URL`; and the logo. `setupAuth` names the app after it where
+   * `SITE_URL`; and the logo. The auth domain names the app after it where
    * Better Auth shows a name (a passkey prompt).
    */
   brand: () => EmailBrand
@@ -687,7 +686,7 @@ export interface Email {
    * `email.skipped_capped`, `email.skipped_sunset`).
    */
   send: (ctx: RunMutationCtx & Partial<RunQueryCtx>, options: SendEmailOptions & { topic?: string }) => Promise<string | null>
-  /** The topics `setupEmail` declares. */
+  /** The topics the email domain declares. */
   topics: EmailTopics
   /** Events your code sends the email provider's automations: `track(ctx, { event, userId, data })`. */
   automations: EmailAutomations
@@ -700,14 +699,14 @@ export interface Email {
   lifecycle: EmailLifecycleRunner
   /**
    * The preference center's parts the other helpers use: the RFC 8058
-   * route (`registerBackendRoutes` mounts it), the soft opt-in at checkout
-   * (`setupBilling` calls it), and engagement for the sunset rule.
+   * route (`nuxt-backend/http` mounts it), the soft opt-in at checkout
+   * (the billing domain calls it), and engagement for the sunset rule.
    *
    * @internal
    */
   preferences: EmailPreferences
   /**
-   * An address on the receiving domain (`setupEmail({ inbound: { domain } })`)
+   * An address on the receiving domain (`defineBackend({ email: { inbound: { domain } } })`)
    * that carries a person and a thread, for an email's `replyTo`. The same pair
    * always gets the same address. A reply to it reaches `inbound.onReply`,
    * once the sender passes DMARC and is that person's own address.
@@ -838,7 +837,7 @@ export interface Email {
     send: (id: string, payload?: Parameters<ResendSdk['broadcasts']['send']>[1]) => Promise<unknown>
   }
   /**
-   * The email part of an account's erasure, which `setupAccount` runs: the
+   * The email part of an account's erasure, which the account domain runs: the
    * address's contact at the provider is removed, with the segments and
    * topics it was in. Nothing to remove without `EMAIL_API_KEY`, and a
    * contact already gone is fine, so it is safe to run again; any other
@@ -857,7 +856,7 @@ const SECRET_TEMPLATES: ReadonlySet<string> = new Set<EmailTemplateName>(['otp']
 function checkedRetention(retention: EmailRetention | undefined): EmailRetention | undefined {
   for (const [name, value] of Object.entries(retention ?? {})) {
     if (value !== undefined && !(typeof value === 'number' && Number.isFinite(value) && value > 0)) {
-      throw new Error(`[nuxt-backend] setupEmail: retention.${name} must be a positive number of milliseconds.`)
+      throw new Error(`[nuxt-backend] defineBackend({ email }): \`retention.${name}\` must be a positive number of milliseconds.`)
     }
   }
   return retention && Object.keys(retention).length > 0 ? retention : undefined
@@ -894,29 +893,29 @@ function verdictOf(result: ComponentWebhookAnswer, body: string): WebhookVerdict
  * App-facing email helper over the `backend` component's email module: both
  * **transactional** email (send / status / cancel + webhook) and **marketing**
  * email (segments / contacts / broadcasts via the provider SDK). It also
- * holds the templates of every email the package sends: `setupAuth` and
- * `setupBilling` take this instance as their `email` option and send through
+ * holds the templates of every email the package sends: the auth domain and
+ * the billing domain take this instance as their `email` option and send through
  * it, so an override here restyles all of them.
  *
  * Both use the required `EMAIL_API_KEY` env var. While it's missing (e.g. a
  * mid-configuration preview), transactional `send` logs instead of delivering.
  *
  * @example
- * ```ts
- * import { setupEmail } from 'nuxt-backend/email'
- * import { components } from './_generated/api'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const email = setupEmail(components, {
- *   templates: { invite: (data, { byDefault }) => ({ ...byDefault(data), subject: 'Join the team' }) },
+ * export const backend = defineBackend({
+ *   ...config,
+ *   email: { templates: { invite: (data, { byDefault }) => ({ ...byDefault(data), subject: 'Join the team' }) } },
  * })
- * export const { getEmailStatus } = email.api
  * ```
  */
 export function setupEmail(components: EmailComponents, options: SetupEmailOptions = {}): Email {
   const refs = components.backend.email
   const events = options.events
   const renderer = createEmailRenderer(options, () => ({ siteUrl: readProcessEnv('SITE_URL'), from: readProcessEnv('EMAIL_FROM') }))
-  const unsubscribePath = resolveBackendPaths(options.paths, 'setupEmail').unsubscribe
+  const unsubscribePath = resolveBackendPaths(options.paths).unsubscribe
   const findUser = components.backend.adapter?.findOne as FunctionReference<'query', 'internal', { model: string, where: Array<{ field: string, value: string }> }, unknown> | undefined
 
   // Always explicit, `{}` for the defaults: a send without one means no
@@ -931,7 +930,7 @@ export function setupEmail(components: EmailComponents, options: SetupEmailOptio
     const flowProblem = options.lifecycle ? lifecycleProblem(options.lifecycle, topics) : null
     return flowProblem ? `lifecycle: ${flowProblem}` : null
   })()
-  if (problem) throw new TypeError(`[nuxt-backend] setupEmail: ${problem}`)
+  if (problem) throw new TypeError(`[nuxt-backend] defineBackend({ email }): ${problem}`)
   const address = () => options.brand?.address?.trim() || undefined
 
   const render: Email['render'] = (name, data, renderOptions = {}) => renderer.render(name, data, renderOptions.locale)

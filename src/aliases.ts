@@ -21,7 +21,7 @@ export function hasGeneratedApi(rootDir: string, functionsDir: string = resolveF
  * `api` rather than hiding namespaces it could not see.
  *
  * Codegen's runtime `api` is `anyApi`, a proxy that answers every name, so
- * it can't tell an app without `backend/access.ts` from one with it. This
+ * it can't tell an app without `backend/jobs.ts` from one with it. This
  * list can.
  */
 export function generatedModules(rootDir: string, functionsDir: string = resolveFunctionsDir(rootDir)): string[] | null {

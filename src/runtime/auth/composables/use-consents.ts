@@ -14,11 +14,12 @@ import { useLastSignInState } from '../utils/last-sign-in'
 import { allowedBy, useStorageChoice, writeStorageChoice } from '../utils/storage-choice'
 import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useLabels } from '../../core/composables/use-labels'
+import { missingFunction } from '../../core/utils/missing-function'
 
 export type { ConsentsView, ConsentTerms } from '../../../convex/auth/account/index'
 export type { StorageChoice } from '../../../convex/auth/account/consent'
 
-/** The consent functions re-exported from your `backend/account.ts`. */
+/** The consent functions `backend/backend.ts` deploys. */
 export interface ConsentsApi {
   getConsents?: FunctionReference<'query', 'public', Record<string, never>, ConsentsView | null>
   getConsentTerms?: FunctionReference<'query', 'public', Record<string, never>, ConsentTerms>
@@ -28,7 +29,7 @@ export interface ConsentsApi {
 }
 
 export interface UseConsentsOptions {
-  /** Override the injected `api.account` namespace. */
+  /** Override the injected `api.backend`. */
   api?: ConsentsApi
 }
 
@@ -140,7 +141,7 @@ function plain(kind: string): string {
 
 /**
  * What a signed-in person agreed to, and the consent manager for optional
- * storage. Declare the kinds in `setupAccount({ consents })`; read them
+ * storage. Declare the kinds in `defineBackend({ account: { consents } })`; read them
  * here for a settings page of your own, grant and withdraw opt-ins, and
  * read or change which optional storage this browser allows.
  * `<ConsentPrompt>` is built on it.
@@ -267,11 +268,11 @@ export function useConsents(options: UseConsentsOptions = {}): UseConsentsReturn
     minimumAge: computed(() => termsRead.data.value?.minimumAge ?? view.value?.minimumAge ?? null),
     asks,
     grant: (kind, grantOptions = {}) => run(async () => {
-      if (!grantCall) throw new Error('[nuxt-backend] Granting a consent needs `grantConsent` re-exported from setupAccount() in backend/account.ts, or pass `{ api }` to useConsents().')
+      if (!grantCall) throw missingFunction('grantConsent', 'useConsents()')
       await grantCall({ kind, ...(grantOptions.age !== undefined ? { age: grantOptions.age } : {}), source: kind === AGE_KIND ? 'prompt' : 'settings' })
     }),
     withdraw: kind => run(async () => {
-      if (!withdrawCall) throw new Error('[nuxt-backend] Withdrawing a consent needs `withdrawConsent` re-exported from setupAccount() in backend/account.ts, or pass `{ api }` to useConsents().')
+      if (!withdrawCall) throw missingFunction('withdrawConsent', 'useConsents()')
       await withdrawCall({ kind })
     }),
     isLoading: reading.isLoading,

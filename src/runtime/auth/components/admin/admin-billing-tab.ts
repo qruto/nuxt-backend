@@ -15,7 +15,7 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 // California's automatic renewal law asks a seller to keep, all of them or
 // one billing entity's.
 
-/** The billing function the tab reads, re-exported from `backend/billing.ts`. */
+/** The billing function the tab reads, `backend/backend.ts` deploys. */
 interface BillingAdminRefs {
   getAdminBilling?: FunctionReference<'query', 'public', { entityId?: string }, AdminBilling>
 }

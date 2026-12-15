@@ -33,8 +33,8 @@ export function alertDevice(alert: Pick<SignInAlert, 'browser' | 'os'>, t: (key:
 }
 
 /**
- * The Alerts section, as state: `listSignInAlerts` from `backend/auth.ts`,
- * live. An app whose auth.ts does not re-export it reads an empty list.
+ * The Alerts section, as state: `listSignInAlerts` from `backend/backend.ts`,
+ * live. An app whose api is not generated yet reads an empty list.
  *
  * @internal
  */

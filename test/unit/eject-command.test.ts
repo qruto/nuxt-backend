@@ -69,7 +69,7 @@ describe('nuxt-backend eject, the command', () => {
   })
 
   it('names the line to add by hand when backend.ts has a shape it does not edit', async () => {
-    writeFileSync(join(root, 'backend/backend.ts'), 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\nexport const backend = defineBackend(config)\n')
+    writeFileSync(join(root, 'backend/backend.ts'), 'import { defineBackend } from \'nuxt-backend/server\'\nimport { config } from \'./config.generated\'\n\nexport * from \'nuxt-backend/api\'\nconst options = { ...config }\nexport const backend = defineBackend(options)\n')
     await run('email:invite')
     expect(stdout.at(-1)).toBe('  ↳ Add `invite` to `defineBackend({ email: { templates } })` in backend/backend.ts: `import { invite } from \'./emails/invite\'`.')
     expect(readFileSync(join(root, 'backend/backend.ts'), 'utf8')).not.toContain('./emails/invite')

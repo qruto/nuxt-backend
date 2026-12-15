@@ -61,7 +61,7 @@ export interface ChatReply {
 export interface ChatConfig {
   /** The chat's name, unique per app; each reply's usage event records it. */
   name: string
-  /** The model that replies; defaults to `setupAi`'s. */
+  /** The model that replies; defaults to the AI domain's. */
   model?: AiModel
   /** The system prompt every reply starts from. */
   instructions?: string
@@ -81,10 +81,10 @@ export interface ChatConfig {
   maxOutputTokens?: number
   /** A knowledge store each reply searches first, putting the closest passages in the model's context. */
   knowledge?: Knowledge
-  /** Who pays for a reply: the billing entity (the default), or the app itself, which needs setupAi's `rateLimiter`. */
+  /** Who pays for a reply: the billing entity (the default), or the app itself, which spends the app-wide `aiGlobal` limit. */
   billTo?: 'entity' | 'app'
   /**
-   * Check each message with the safety classifier (`setupAi({ moderation })`)
+   * Check each message with the safety classifier (`defineBackend({ ai: { moderation } })`)
    * in the reply's action, before the model: a flagged message gets no
    * reply, its reservation is released, and it is hidden from the thread
    * and from later replies' context.
@@ -234,11 +234,11 @@ export function createChats(context: AiContext, metering: AiMetering, agentCompo
       throw new Error(`[nuxt-backend] ai.chat('${name}'): \`billTo\` is 'entity' or 'app'.`)
     }
     // No credits cap a chat the app pays for: its limits do, so they must be there.
-    if (app && !rateLimiter) throw new Error(`[nuxt-backend] ai.chat('${name}'): a chat the app pays for spends the app-wide \`aiGlobal\` limit, so setupAi needs a \`rateLimiter\`.`)
+    if (app && !rateLimiter) throw new Error(`[nuxt-backend] ai.chat('${name}'): a chat the app pays for spends the app-wide \`aiGlobal\` limit, and this AI has no rate limiter to count it.`)
     requireModelId(definition.model, `ai.chat('${name}')`)
     requireReportedCost(definition.cost, `ai.chat('${name}')`)
     if (definition.model === undefined && config.model === undefined) {
-      throw new Error(`[nuxt-backend] ai.chat('${name}'): set \`model\` on the chat or on setupAi.`)
+      throw new Error(`[nuxt-backend] ai.chat('${name}'): set \`model\` on the chat, or under the \`ai\` key of defineBackend.`)
     }
     const maxOutputTokens = definition.maxOutputTokens ?? 1000
     if (!(Number.isInteger(maxOutputTokens) && maxOutputTokens > 0)) throw new Error(`[nuxt-backend] ai.chat('${name}'): \`maxOutputTokens\` is a whole number above zero.`)

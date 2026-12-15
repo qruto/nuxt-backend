@@ -35,7 +35,7 @@ declare global {
 }
 
 // The delivery feed and its replay ride the webhooks namespace (the
-// scaffolded `webhooks.ts` re-exports them). Admin-only: the feed and a
+// packaged functions of `backend.ts` hold them). Admin-only: the feed and a
 // replay refuse anyone else as `forbidden`.
 interface DevtoolsWebhooksNamespace {
   getWebhookDeliveries?: FunctionReference<
@@ -313,7 +313,7 @@ function replayWebhook(patch: BackendDevtoolsBridgeHost['patch'], service: strin
   const replay = useApiNamespace<DevtoolsWebhooksNamespace>('webhooks')?.replayWebhookDelivery
   const settle = (state: 'pending' | 'done' | 'error', message?: string) => patch('webhookReplay', { service, deliveryId, state, ...(message ? { message } : {}) })
   if (!replay || (service !== 'billing' && service !== 'email')) {
-    settle('error', 'backend/webhooks.ts does not export replayWebhookDelivery.')
+    settle('error', 'The app\'s api has no replayWebhookDelivery: keep `export * from \'nuxt-backend/api\'` in backend/backend.ts.')
     return
   }
   const convex = useConvex()

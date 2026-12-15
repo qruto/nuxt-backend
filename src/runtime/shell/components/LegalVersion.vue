@@ -3,8 +3,8 @@ import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { useLegalVersion } from '../composables/use-legal'
 
 /**
- * The version of one of your documents, as `setupAccount({ consents })`
- * declares it in `backend/account.ts`: the version the consent ledger
+ * The version of one of your documents, as `defineBackend({ account: { consents } })`
+ * declares it in `backend/backend.ts`: the version the consent ledger
  * records when someone agrees, so the page and the record never disagree.
  * Raise it there, and every page that prints it follows, a Content page
  * included: it is globally registered for Markdown. Until the deployment

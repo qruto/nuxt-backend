@@ -12,17 +12,18 @@ import { createStreams } from './stream.js'
  * Configure the AI rails over billing + rate limiting + streaming.
  *
  * @example
- * ```ts
- * // backend/ai.ts
- * import { setupAi } from 'nuxt-backend/ai'
- * import { components } from './_generated/api'
- * import { billing } from './billing'
- * import { rateLimiter } from './rateLimiter'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const ai = setupAi(components, { billing, rateLimiter, model: 'openai/gpt-5-mini' })
- * export const generate = ai.meteredAction({ ... })
- * export const { start: startEcho, body: echoBody } = ai.stream({ name: 'echo', ... })
- * export const { getCosts } = ai.api
+ * export const backend = defineBackend({
+ *   ...config,
+ *   billing: { catalog, products },
+ *   ai: { model: 'openai/gpt-5-mini' },
+ * })
+ *
+ * export const generate = backend.ai.meteredAction({ ... })
+ * export const { start: startEcho, body: echoBody } = backend.ai.stream({ name: 'echo', ... })
  * ```
  */
 export function setupAi(components: AiComponents, config: SetupAiConfig): Ai {

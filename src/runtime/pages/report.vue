@@ -16,7 +16,7 @@ import { useLabels } from '../core/composables/use-labels'
  * the decision's token in the fragment (`#appeal=<token>`), and the page
  * shows the appeal instead. An app page at the same path replaces it; build
  * one on `sendNotice`, `getAppeal` and `appealDecision` from
- * `backend/admin.ts`.
+ * `backend/backend.ts`.
  */
 defineOptions({ name: 'ReportPage' })
 const { t } = useLabels('report')

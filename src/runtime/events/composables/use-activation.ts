@@ -20,7 +20,7 @@ export interface ActivationApi {
 }
 
 export interface UseActivationOptions {
-  /** Override the injected `api.audit` namespace. */
+  /** Override the injected `api.backend`. */
   api?: ActivationApi
   /** Copy for the checklist, over app config and the translations. */
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'activation'> | undefined>
@@ -77,8 +77,8 @@ export interface UseActivationReturn {
 /**
  * The activation checklist without its markup: the first tasks
  * `defineActivation` declares, which of them are done, the progress, and
- * dismissing it. Needs `getActivation` and `dismissActivation` re-exported
- * from `audit.api` in `backend/audit.ts`, and a `checklist` on `setupAudit`.
+ * dismissing it. Needs a `checklist` under the `events` key of
+ * `defineBackend`.
  * Reads nothing for a signed-out visitor and shows no tasks without a
  * checklist. `<ActivationChecklist>` is this with the package's markup.
  *
@@ -102,7 +102,7 @@ export interface UseActivationReturn {
  * ```
  */
 export function useActivation(options: UseActivationOptions = {}): UseActivationReturn {
-  // Silent without the functions: a page may place the checklist before the app re-exports them.
+  // Silent without the functions: a page may place the checklist before the app's api is generated.
   const api = options.api ?? useApiNamespace<ActivationApi>('audit') ?? {}
   const labels = useLabels('activation', () => toValue(options.labels))
   const auth = useAuthSession()

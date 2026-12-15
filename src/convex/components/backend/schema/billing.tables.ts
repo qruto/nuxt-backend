@@ -3,7 +3,7 @@ import { v } from 'convex/values'
 
 /**
  * Billing entitlement cache — the current user's active plans, granted benefits
- * (feature-gating) and credit-meter balances, synced from Polar by `setupBilling`
+ * (feature-gating) and credit-meter balances, synced from Polar by the billing domain
  * (see `src/convex/billing/index.ts`) and served reactively to
  * `useFeatures()` / `useCredits()`.
  *
@@ -585,8 +585,8 @@ export const billingTables = {
     // An adapter provider's refund names only its order: the gift it bought.
     .index('billingOrderId', ['billingOrderId']),
   /**
-   * Where the gift sweep wakes the app: the handle of the scaffold's
-   * `billing:runGiftSweep`, kept by a gift dated for later and by every
+   * Where the gift sweep wakes the app: the handle of the app's
+   * `backend:runGiftSweep`, kept by a gift dated for later and by every
    * plan pass that starts (a gift's, a reward's, a reverse trial's). The
    * component sweeps on its own cron, and the app does the work that needs
    * its email and its billing provider.
@@ -798,7 +798,7 @@ export const vReferralTerms = v.object({
  * The referral program (see `referrals.ts`): the share codes, program-wide
  * (an account's and a waitlist entry's are one kind), each referral from
  * its claim to its reward, and the counters the caps read. The program's own
- * options live in the app (`setupReferrals`); each referral keeps the terms
+ * options live in the app (the referrals domain); each referral keeps the terms
  * it was claimed under.
  */
 export const referralTables = {
@@ -874,7 +874,7 @@ export const referralTables = {
   })
     .index('referrerId', ['referrerId'])
     .index('rewarded_referrals', ['rewarded', 'referrals']),
-  /** Where the referral sweep wakes the app: the handle of its `referrals:runReferralSweep`. */
+  /** Where the referral sweep wakes the app: the handle of its `backend:runReferralSweep`. */
   referralSweep: defineTable({
     wake: v.string(),
     updatedAt: v.number(),

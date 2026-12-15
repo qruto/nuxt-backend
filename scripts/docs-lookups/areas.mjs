@@ -188,7 +188,6 @@ export const PAGE_AREAS = {
 export const HELPER_AREAS = {
   defineBackend: 'start',
   defineAuthConfig: 'auth',
-  defineBackendAuthConfig: 'auth',
   defineActivation: 'auth',
   defineFlags: 'ship',
   setupBilling: 'billing',

@@ -32,7 +32,7 @@ One of the signed-in user's device sessions (mirrors the `listSessions` query).
 
 ### SessionsApi
 
-The session functions re-exported from your `backend/auth.ts`.
+The session functions `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -49,7 +49,7 @@ The session functions re-exported from your `backend/auth.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`SessionsApi`](#sessionsapi) | Override the injected `api.auth` namespace. |
+| <a id="api"></a> `api?` | [`SessionsApi`](#sessionsapi) | Override the injected `api.backend`. |
 
 ***
 
@@ -87,7 +87,7 @@ function useSessions(options?): UseSessionsReturn;
 ```
 
 Device-session management: list, revoke one, revoke the rest. The list is
-a live query over `listSessions` from `backend/auth.ts`, so a session
+a live query over `listSessions` from `backend/backend.ts`, so a session
 signed out anywhere drops off without a reload; it works for sessions of
 any age (Better Auth's own `/list-sessions` demands a sign-in from the
 last ten minutes). Rows carry ids, never session tokens. The list never throws: a

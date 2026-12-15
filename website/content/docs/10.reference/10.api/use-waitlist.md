@@ -121,7 +121,7 @@ The room a wave has, read from the services that bound it.
 
 ### WaitlistApiRefs
 
-The functions re-exported from your `backend/waitlist.ts`.
+The functions `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -146,7 +146,7 @@ The functions re-exported from your `backend/waitlist.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api?` | [`WaitlistApiRefs`](#waitlistapirefs) | Override the injected `api.waitlist` namespace. |
+| <a id="api"></a> `api?` | [`WaitlistApiRefs`](#waitlistapirefs) | Override the injected `api.backend`. |
 | <a id="source-1"></a> `source?` | `string` | Where this form is, for the Source column of the Waitlist tab (letters, digits and `. : / - _`, up to 64). Default `form`. |
 | <a id="campaign"></a> `campaign?` | `boolean` | Record the campaign the visitor came with beside `source` (default `true`): the page address's `utm_source` and `utm_campaign`, as `form:newsletter/launch`, read as the person joins. `false` records `source` alone. |
 | <a id="ref"></a> `ref?` | `string` \| `null` | The share code of the friend whose link the visitor came through. Default: the page address's `?ref=`, read once and never stored on the device. `null` asks for none. |

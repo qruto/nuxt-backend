@@ -68,7 +68,7 @@ failed read shows in `error`.
 import { useWorkflowStatus } from '#imports'
 import { api } from '#backend/api'
 
-const status = useWorkflowStatus(api.workflows.status, workflowId)
+const status = useWorkflowStatus(api.onboarding.status, workflowId)
 // status.data.value?.type: 'inProgress' | 'completed' | 'failed' | 'canceled'
 </script>
 ```

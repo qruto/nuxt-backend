@@ -7,6 +7,7 @@ import { formatDate } from '../../../core/utils/format'
 import { useAdminChanges } from '../../utils/admin-changes'
 import type { ConfirmFn } from '../../../core/utils/confirmation'
 import { useLiveQuery } from '../../../core/utils/live-query'
+import { missingFunction } from '../../../core/utils/missing-function'
 import { useBackendNamespace } from '../../../core/utils/namespace'
 
 // The Reports tab's state and actions, headless: `AdminReports.vue` renders
@@ -16,7 +17,7 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 
 type Subject = { table: string, id: string }
 
-/** The report functions re-exported from your `backend/admin.ts`. */
+/** The report functions `backend/backend.ts` deploys. */
 interface ReportsAdminRefs {
   getReports?: FunctionReference<'query', 'public', Record<string, never>, ReportsConsole>
   decideReport?: FunctionReference<'mutation', 'public', { subject?: Subject, notice?: string, action: 'hide' | 'dismiss', reason: string, ground?: 'illegal' | 'terms' }, null>
@@ -81,7 +82,7 @@ export function useReportsTab(confirm?: () => ConfirmFn | undefined) {
     return drafts.get(key)!
   }
 
-  const missing = (name: string) => new Error(`[nuxt-backend] The Reports tab needs \`${name}\` re-exported from setupAdmin({ reports }) in backend/admin.ts.`)
+  const missing = (name: string) => missingFunction(name, 'The Reports tab', 'admin.reports')
 
   async function decide(target: { subject?: Subject, notice?: string }, action: 'hide' | 'dismiss') {
     const form = draft(target)

@@ -1,7 +1,7 @@
 // Feature flags and the package's kill switches: what a flag is, how it is
 // evaluated for one caller, and what an override may hold. Runtime-neutral
 // (no Vue, no Convex runtime), so the component that stores the overrides,
-// `setupFlags` that reads them inside queries and mutations, the admin tab
+// the flags domain that reads them inside queries and mutations, the admin tab
 // that edits them and the docs read one definition.
 //
 // A flag is declared in code (`defineFlags`), with its default; an

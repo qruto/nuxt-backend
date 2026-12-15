@@ -1,10 +1,10 @@
 /**
  * `nuxt-backend email sync`: what `billing sync` does for the catalog, for
  * email. The deployment does the provider's side with its own
- * `EMAIL_API_KEY` (the `email:syncEmail` internal action `backend/email.ts`
- * re-exports from `setupEmail(…).api`), so the key never leaves it:
+ * `EMAIL_API_KEY` (the internal action
+ * `backend:syncEmail`), so the key never leaves it:
  *
- * - the topics `setupEmail({ topics })` declares, the segment that holds the
+ * - the topics `defineBackend({ email: { topics } })` declares, the segment that holds the
  *   app's accounts and the contact properties `contactProperties` declares
  *   are created at the provider, or found and brought up to date; their ids
  *   stay on the deployment, none in the app's code;
@@ -12,9 +12,9 @@
  *   package reads. A webhook it creates has its signing secret stored on the
  *   deployment as `EMAIL_WEBHOOK_SECRET`, here, never printed;
  * - each sender's domain is read for its region and its DMARC policy;
- * - the support inbox (`email:syncInbound`, when `backend/email.ts`
- *   re-exports it) is found or created, its domain read, and the webhook
- *   given the inbound events, with what is left to do by hand.
+ * - the support inbox (`backend:syncInbound`) is found or created, its domain
+ *   read, and the webhook given the inbound events, with what is left to do
+ *   by hand.
  *
  * It changes nothing that is right already, so run it after each change.
  * `doctor` reads its dry run for findings; `doctor --fix` runs it.
@@ -40,7 +40,7 @@ export interface EmailSyncOutput {
   webhook: { url: string | null, action: EmailSyncReport['webhook']['action'], secret: 'stored' | 'not-stored' | 'none' }
   senders: EmailSyncReport['senders']
   region: EmailSyncReport['region']
-  /** The support inbox's sync: `null` when it did not run (a dry run, a key that cannot manage the account, or no `email:syncInbound` on the deployment). */
+  /** The support inbox's sync: `null` when it did not run (a dry run, a key that cannot manage the account, or no `backend:syncInbound` on the deployment). */
   inbound: InboundSyncReport | null
 }
 
@@ -74,7 +74,7 @@ export function noEmailSync(rootDir: string): string {
   return `The deployment has no ${BACKEND_MODULE}:syncEmail: ${keepTheStar(rootDir)}.`
 }
 
-/** Run the deployment's email sync: `null` when it has no `email:syncEmail` (no `backend/email.ts`, or one from before 0.2.0). */
+/** Run the deployment's email sync: `null` when it has no `backend:syncEmail` (nothing pushed yet, or a push from before 0.7.0). */
 export async function runEmailSync(rootDir: string, { prod = false, dryRun = false, webhook, enableWebhook, rotateWebhookSecret }: EmailSyncCommandOptions = {}, run: typeof runConvex = runConvex): Promise<EmailSyncReport | null> {
   let stdout: string
   try {
@@ -89,7 +89,7 @@ export async function runEmailSync(rootDir: string, { prod = false, dryRun = fal
 
 /**
  * Run the deployment's inbound sync (the support inbox, its domain, the
- * webhook's inbound events): `null` when it has no `email:syncInbound`. A
+ * webhook's inbound events): `null` when it has no `backend:syncInbound`. A
  * dry run (`doctor --fix`'s plan) changes nothing; the sync itself passes
  * no argument, which a backend from before the dry run takes too.
  */
@@ -107,7 +107,7 @@ export async function runInboundSync(rootDir: string, { prod = false, dryRun = f
 
 /** The inbound sync's report as lines a person reads. */
 export function inboundSyncLines(report: InboundSyncReport): string[] {
-  if (!report.support) return ['  ·             inbox     none: setupEmail({ inbound: { support } }) names no support address']
+  if (!report.support) return ['  ·             inbox     none: defineBackend({ email: { inbound: { support } } }) names no support address']
   const lines = [`  ${(report.inbox ?? 'missing').padEnd(13)} inbox     ${report.support}`]
   if (report.domain) lines.push(`  ·             domain    ${report.domain.name}: ${report.domain.status}, receiving ${report.domain.receiving ? 'on' : 'off'}`)
   const { webhook } = report
@@ -120,7 +120,7 @@ export function inboundSyncLines(report: InboundSyncReport): string[] {
  * The support inbox's part of `email sync`, after the rest: skipped on a
  * dry run (`doctor --fix` plans it with the inbound sync's own) and without
  * a full-access key, said in one line when the deployment has no
- * `email:syncInbound`. Answers its report, and whether it failed.
+ * `backend:syncInbound`. Answers its report, and whether it failed.
  */
 async function syncInbound(rootDir: string, report: EmailSyncReport, prod: boolean, print: (line: string) => void): Promise<{ inbound: InboundSyncReport | null, failed: boolean }> {
   if (report.key !== 'full') return { inbound: null, failed: false }
@@ -153,7 +153,7 @@ export function emailSyncLines(report: EmailSyncReport): string[] {
   if (report.key === 'missing') return ['EMAIL_API_KEY is not set on the deployment: nothing to sync. Add it to .env.local and run `npx nuxt-backend env push`.']
   if (report.key === 'restricted') return ['EMAIL_API_KEY may only send: topics, segments and webhooks need a full-access key. Create one at the email provider and run `npx nuxt-backend env push --force`.']
   const lines = report.log.map(entry => `  ${entry.action.padEnd(13)} ${entry.kind.padEnd(9)} ${entry.key}${entry.note ? ` — ${entry.note}` : ''}`)
-  if (report.topics === 0) lines.push('  ·             topic     none declared on setupEmail({ topics })')
+  if (report.topics === 0) lines.push('  ·             topic     none declared on defineBackend({ email: { topics } })')
   lines.push(...webhookLines(report.webhook))
   for (const sender of report.senders) {
     lines.push(`  ·             sender    ${sender.variable} ${sender.domain}: region ${sender.region ?? 'unknown'}, DMARC ${sender.dmarc ? `p=${sender.dmarc}` : 'missing'}`)
@@ -202,7 +202,7 @@ export function emailSyncFindings(report: EmailSyncReport, { prod }: { prod: boo
   findings.push(...webhookFindings(report.webhook))
   findings.push(...regionFindings(report))
   if (prod && report.topics > 0 && !report.postalAddress) {
-    findings.push(finding('email-postal-address', 'fail', 'Topics are declared and the brand has no postal address: marketing email must carry one.', 'Set `brand.address` in app config (`appConfig.backend.brand`) or on setupEmail.'))
+    findings.push(finding('email-postal-address', 'fail', 'Topics are declared and the brand has no postal address: marketing email must carry one.', 'Set `backend.brand.address` in app.config.'))
   }
   if (prod && report.topics > 0 && !report.senders.some(sender => sender.variable === 'EMAIL_MARKETING_FROM')) {
     findings.push(finding('email-marketing-from', 'warn', 'Topics are declared and EMAIL_MARKETING_FROM is not set: marketing mail goes from EMAIL_FROM, so a complaint about it can hold up sign-in codes.', 'Set EMAIL_MARKETING_FROM to an address on a subdomain of its own, then run `npx nuxt-backend env push --prod`.'))
@@ -298,10 +298,10 @@ export const emailSync = withContract('email sync', {
   json: '`{ deployment, dryRun, log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret: "stored" | "not-stored" | "none" }, senders, region, inbound: { support, inbox, domain, webhook, todo } | null }`, the secret never in it',
   exitCodes: {
     0: 'synced, or a dry run',
-    1: 'refused or failed: no `EMAIL_API_KEY`, a key restricted to sending, a deploy key for the other kind of deployment, no `email:syncEmail` on the deployment, a provider error, a webhook secret that could not be stored, or a support inbox sync that failed',
+    1: 'refused or failed: no `EMAIL_API_KEY`, a key restricted to sending, a deploy key for the other kind of deployment, no `backend:syncEmail` on the deployment, a provider error, a webhook secret that could not be stored, or a support inbox sync that failed',
   },
 }, defineCommand({
-  meta: { name: 'sync', description: 'Create the email topics, the accounts\' segment and the contact properties backend/email.ts declares at the email provider, point the deployment\'s webhook at every event the package reads (storing a new webhook\'s secret), read each sender\'s region and DMARC, and sync the support inbox' },
+  meta: { name: 'sync', description: 'Create the email topics, the accounts\' segment and the contact properties the `email` key of defineBackend declares at the email provider, point the deployment\'s webhook at every event the package reads (storing a new webhook\'s secret), read each sender\'s region and DMARC, and sync the support inbox' },
   args: {
     'cwd': { type: 'string', description: 'Project directory', default: '.' },
     'prod': { type: 'boolean', description: 'Sync production\'s email account and write the production deployment', default: false },

@@ -16,7 +16,7 @@ Feature flags: the names of `nuxt-backend/flags`. The flags are the `flags` key 
 
 ### FlagsApi
 
-The public functions `backend/flags.ts` re-exports.
+The public functions `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -58,7 +58,7 @@ The app's flags: `backend.flags`, from the `flags` key of `defineBackend`.
 | <a id="definitions"></a> `definitions` | `F` | The flags as declared. |
 | <a id="isenabled"></a> `isEnabled` | (`ctx`, `key`, `subject?`) => `Promise`\<`boolean`\> | Whether a flag is on: for the caller (its account, its active workspace and the plans its billing entity is on), or for the `subject` you name, such as in a webhook or a job. One of the package's own flags reads as on while its switch is. |
 | <a id="requireflag"></a> `requireFlag` | (`ctx`, `key`, `subject?`) => `Promise`\<`void`\> | Refuse the call unless the flag is on for the caller (or `subject`): `forbidden`, reason `flag_off`. |
-| <a id="api"></a> `api` | [`FlagsApi`](#flagsapi) | The public functions `backend/flags.ts` re-exports. |
+| <a id="api"></a> `api` | [`FlagsApi`](#flagsapi) | The public functions `backend/backend.ts` deploys. |
 
 ***
 

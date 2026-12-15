@@ -19,7 +19,7 @@ export type AdminList = 'users' | 'workspaces'
 /** A page request, as the list reads take it: the search, how many rows, and the cursor the page before ended at. */
 export type AdminPageArgs = { search?: string, paginationOpts: { numItems: number, cursor: string | null } }
 
-/** The reads re-exported from your `backend/admin.ts`. */
+/** The reads `backend/backend.ts` deploys. */
 export interface AdminApiRefs {
   listUsers?: FunctionReference<'query', 'public', AdminPageArgs, AdminUserPage>
   getUser?: FunctionReference<'query', 'public', { userId: string }, AdminUserDetail | null>
@@ -50,7 +50,7 @@ export interface UseAdminDirectoryOptions {
   userId?: MaybeRefOrGetter<string | null | undefined>
   /** The workspace `workspace` reads in full (reactive); nothing while `null`. */
   workspaceId?: MaybeRefOrGetter<string | null | undefined>
-  /** Override the injected `api.admin` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AdminApiRefs
 }
 
@@ -128,7 +128,7 @@ const MAX_LIMIT = 100
  * The admin console's data and actions: a paged, searchable list of every
  * account or every workspace, one account or workspace in full, and the
  * administrator's actions on an account. The reads are live queries over
- * `backend/admin.ts` (`setupAdmin`), each answering only an administrator
+ * `backend/backend.ts`, each answering only an administrator
  * whose role is read fresh; the actions are Better Auth's admin routes,
  * which the server holds to the sensitive-action table: setting a role,
  * banning, lifting a ban and impersonating take a recent sign-in

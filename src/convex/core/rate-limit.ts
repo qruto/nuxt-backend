@@ -5,7 +5,7 @@ import type { RateLimitConfig } from '@convex-dev/rate-limiter'
 type RateLimiterComponent = ConstructorParameters<typeof RateLimiter>[0]
 
 /**
- * The component handle `setupRateLimiter` reads from your generated
+ * The component handle the rate limiter reads from your generated
  * `components` object (the key is picked structurally — pass the whole object).
  */
 export interface RateLimiterComponents {
@@ -35,7 +35,7 @@ export interface RateLimiterComponents {
  * `admin`/`invitation`/`emailChange` cover the signed-in routes where one
  * caller acts on *other* people or addresses, `workspaceCreate` the route
  * that makes a billing entity, `accountDelete` an account's own deletion —
- * see `setupAuth`'s route
+ * see the auth domain's route
  * limits — and `passkeySignIn`/
  * `passkeySignInGlobal` the routes anyone may call without a session. The package is passwordless: there are no password limits, and an
  * app that turns passwords on brings its own.
@@ -63,12 +63,15 @@ export interface RateLimiterComponents {
  * with a durable storage, straight from your auth options:
  *
  * ```ts
- * setupAuth(components, query, {
- *   authOptions: {
- *     rateLimit: {
- *       enabled: true,
- *       storage: 'database',
- *       customRules: { '/organization/create': { window: 60, max: 5 } },
+ * defineBackend({
+ *   ...config,
+ *   auth: {
+ *     authOptions: {
+ *       rateLimit: {
+ *         enabled: true,
+ *         storage: 'database',
+ *         customRules: { '/organization/create': { window: 60, max: 5 } },
+ *       },
  *     },
  *   },
  * })
@@ -117,19 +120,19 @@ export const DEFAULT_LIMITS = {
    */
   billingSync: { kind: 'token bucket', rate: 10, period: MINUTE, capacity: 5 },
   /**
-   * Metered AI calls (`setupAi`'s default limit) — 30 per minute per billing
+   * Metered AI calls (the AI domain's default limit) — 30 per minute per billing
    * entity with a burst of 10. Reference by name (`limit: 'ai'`) or declare
    * your own per-feature limits and name them in `meteredAction`.
    */
   ai: { kind: 'token bucket', rate: 30, period: MINUTE, capacity: 10 },
   /**
-   * Per-entity credit budget for metered AI (`setupAi({ budget })`) — a fixed
+   * Per-entity credit budget for metered AI (`defineBackend({ ai: { budget } })`) — a fixed
    * window counting **credits**, not calls: each spend consumes its cost in
    * tokens, so the window is "credits per period per billing entity". A fixed
    * window (not a bucket) because a budget is a period allowance that resets,
    * not a smoothed rate.
    *
-   * The default is a generous ceiling — `setupAi({ budget: { units, period } })`
+   * The default is a generous ceiling — `defineBackend({ ai: { budget: { units, period } } })`
    * passes the app's own numbers inline and overrides it. It exists so the
    * name resolves even when a caller names the limit without configuring one.
    */
@@ -216,7 +219,7 @@ export const DEFAULT_LIMITS = {
   /**
    * Sign-in codes to addresses with no account yet — 200 per hour across
    * the deployment, a fixed window. Spent in place of `emailOtpGlobal` by a
-   * code that would create an account while `setupAccess` is wired, so a
+   * code that would create an account while the access domain is wired, so a
    * rush of joins on a launch day never holds up existing people's codes.
    * Raise it for a launch that signs up more than that in an hour.
    */
@@ -259,7 +262,7 @@ export const DEFAULT_LIMITS = {
    */
   contactGlobal: { kind: 'fixed window', rate: 500, period: HOUR },
   /**
-   * Inbound mail (`setupEmail({ inbound })`) — 30 per hour per sender, burst
+   * Inbound mail (`defineBackend({ email: { inbound } })`) — 30 per hour per sender, burst
    * 10, keyed by a hash of the sender's address. Mail past it is dropped and
    * logged (`email.inbound_rejected`, reason `rate_limited`), never answered.
    */
@@ -295,8 +298,7 @@ export const DEFAULT_LIMITS = {
    * Upload URLs — 100 per hour per account, burst 20. An upload URL takes a
    * file of any size and the size is checked only once it has arrived, so
    * this rate is what bounds the bytes one account can push into storage
-   * before `storage.claim` refuses them (`setupStorage`'s
-   * `generateUploadUrl`). The burst lets one batch of `useUploadQueue` through.
+   * before `storage.claim` refuses them (`generateUploadUrl`). The burst lets one batch of `useUploadQueue` through.
    */
   upload: { kind: 'token bucket', rate: 100, period: HOUR, capacity: 20 },
 } as const satisfies Record<string, RateLimitConfig>
@@ -309,12 +311,12 @@ export const DEFAULT_LIMITS = {
  *
  * @example
  * ```ts
- * import { setupRateLimiter } from 'nuxt-backend/server'
- * import { components } from './_generated/api'
- * import { MINUTE } from '@convex-dev/rate-limiter'
+ * import { defineBackend, MINUTE } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const rateLimiter = setupRateLimiter(components, {
- *   sendMessage: { kind: 'token bucket', rate: 30, period: MINUTE, capacity: 5 },
+ * export const backend = defineBackend({
+ *   ...config,
+ *   limits: { sendMessage: { kind: 'token bucket', rate: 30, period: MINUTE, capacity: 5 } },
  * })
  * ```
  */

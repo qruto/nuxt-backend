@@ -246,7 +246,7 @@ How a table's rows are shared, for [Storage.shareable](/docs/reference/api/serve
 
 ### UploadSafety
 
-The content check [Storage.acceptUpload](/docs/reference/api/server#acceptupload) runs: the app's `ai`, from `setupAi`.
+The content check [Storage.acceptUpload](/docs/reference/api/server#acceptupload) runs: the app's `ai`, from the AI domain.
 
 #### Properties
 
@@ -271,7 +271,7 @@ What [Storage.acceptUpload](/docs/reference/api/server#acceptupload) runs around
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="check"></a> `check?` | () => `boolean` \| `void` \| `Promise`\<`boolean` \| `void` \| `null`\> \| `null` | Your check that the upload may go where it is headed, before the content check reads it: the caller's row, room on it, not a file kept already. A check that refuses here costs no classifier call. Refuse by throwing, or by returning `false`, which refuses the upload as `invalid_input` on `file`; pass by returning nothing, `null` or `true`. A query that returns a row doesn't type as a check, since the row is never read: wrap it, `check: async () => { await ctx.runQuery(…) }`. **Guarantee** - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (an internal query of yours, a rate limit) - Delivery: once per `acceptUpload`; a person's retry calls `acceptUpload` again, and with it this - Order: first, before the content check and `keep` - When it throws: `acceptUpload` throws its error, and neither the content check nor `keep` runs; an `invalid_input` on `file` or `images`, or a `quota_exceeded`, discards the upload, any other error keeps it for a retry. A check that returns `false` is refused as `invalid_input` on `file`, so the upload is discarded - Idempotency: a check: it may run again for the same upload, so it should write nothing a second run would trip over |
-| <a id="safety"></a> `safety` | `false` \| [`UploadSafety`](#uploadsafety) | The content check: your `ai` (`setupAi`), whose `requireSafe` reads the upload as an image; a file that is no image is refused `unsupported_type` on `images`, and discarded. `false` keeps the upload with no content check, for files that are no images. |
+| <a id="safety"></a> `safety` | `false` \| [`UploadSafety`](#uploadsafety) | The content check: your `ai` (the AI domain), whose `requireSafe` reads the upload as an image; a file that is no image is refused `unsupported_type` on `images`, and discarded. `false` keeps the upload with no content check, for files that are no images. |
 | <a id="about"></a> `about?` | [`ModerationSubject`](/docs/reference/api/ai#moderationsubject) | What the content check records about the upload, for its flag: `{ subject, stage }`, and `userId` or `owner` when it is not the signed-in person's. Default stage `'upload'`. |
 | <a id="keep"></a> `keep` | () => `Kept` \| `Promise`\<`Kept`\> | Keep the upload: your internal mutation that claims it with `storage.claim` and writes your row, in one transaction. What it returns, `acceptUpload` returns. **Guarantee** - Runs: in the action that calls `acceptUpload`, through the `ctx` your callback closed over (`ctx.runMutation` of your mutation) - Delivery: once per `acceptUpload` whose check and content check passed - Order: last, after `check` and the content check passed - When it throws: `acceptUpload` throws its error; your mutation rolled back, the claim with it, so a refusal of the file (the claim's own `invalid_input` on `file`, the type or the size, or the quota's `quota_exceeded`) discards the upload, and any other error, an `invalid_input` on a field of yours among them, keeps it for a retry - Idempotency: your mutation's transaction: its claim and your row commit together or not at all, and a second keep of a claimed upload is refused `upload_claimed` |
 
@@ -396,7 +396,7 @@ A quota: a number, or a quota key of the billing catalog.
 const DEFAULT_MAX_FILE_SIZE: number;
 ```
 
-The largest file `setupStorage` keeps by default: 10 MB.
+The largest file the storage domain keeps by default: 10 MB.
 
 ***
 
@@ -406,7 +406,7 @@ The largest file `setupStorage` keeps by default: 10 MB.
 const DEFAULT_ACCEPTED_TYPES: readonly ["image/png", "image/jpeg", "image/webp"];
 ```
 
-The types `setupStorage` keeps by default: raster images whose metadata it strips.
+The types the storage domain keeps by default: raster images whose metadata it strips.
 
 ***
 
@@ -631,7 +631,7 @@ since sign-up), and hands the step the account's current `email` and
 Every step's email goes into the layout the package's own emails use, in
 the recipient's language: the account's (`user.locale`), else a
 `locale` the sequence was started with. Pass the app's `email` (from
-`backend/email.ts`) for its brand and its `messages`; without it, the
+`backend/backend.ts`) for its brand and its `messages`; without it, the
 brand comes from `EMAIL_FROM` and `SITE_URL`, and `t` reads English.
 
 A run replays its steps each time it wakes. A step's email may render
@@ -655,7 +655,7 @@ passed it.
 | `options` | \{ `args`: `Args`; `steps`: [`EmailSequenceStep`](/docs/reference/api/email#emailsequencestep)\<`ObjectType`\<`Args`\>\>[]; `email?`: `Pick`\<[`Email`](/docs/reference/api/email#email-5), `"compose"`\>; \} | - |
 | `options.args` | `Args` | - |
 | `options.steps` | [`EmailSequenceStep`](/docs/reference/api/email#emailsequencestep)\<`ObjectType`\<`Args`\>\>[] | - |
-| `options.email?` | `Pick`\<[`Email`](/docs/reference/api/email#email-5), `"compose"`\> | The app's `setupEmail` instance: its brand and `messages` reach every step. |
+| `options.email?` | `Pick`\<[`Email`](/docs/reference/api/email#email-5), `"compose"`\> | The app's email domain: its brand and `messages` reach every step. |
 
 #### Returns
 
@@ -663,19 +663,16 @@ passed it.
 
 #### Example
 
-```ts
-// backend/workflows.ts
+```ts [backend/backend.ts]
 import { html } from 'nuxt-backend/email'
-import { email } from './email'
 
-export const onboardingSequence = defineEmailSequence(workflow, components, {
-  email,
+export const onboardingSequence = backend.email.defineSequence({
   args: { userId: v.string(), email: v.string(), name: v.string() },
   steps: [
     { after: 24 * 60 * 60 * 1000, email: ({ email, name }, { t }) => ({ to: email, subject: t('onboarding.day1', { name }), html: html`<p>${t('onboarding.day1Body')}</p>` }) },
     { after: 3 * 24 * 60 * 60 * 1000, email: ({ email }) => ({ to: email, subject: 'Getting the most out of it', text: '…' }) },
   ],
 })
-// started from auth's onUserCreated:
-//   await workflow.start(ctx, internal.workflows.onboardingSequence, { userId, email, name })
+// started from the user:created hook:
+//   await backend.workflows.start(ctx, internal.backend.onboardingSequence, { userId, email, name })
 ```

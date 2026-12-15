@@ -6,12 +6,11 @@ import { BACKEND_FILE, backendFileName } from '../backend-file'
 import { resolveFunctionsDir } from '../functions-dir'
 
 // doctor's consent half: every required consent the app declares
-// (`defineBackend({ account: { consents } })` in `backend/backend.ts`;
-// `setupAccount` in a 0.6 app's `backend/account.ts`) links its document. The sign-up form's agreement line and the
-// prompt that asks again after a change link each kind to its `url`, so a
-// required kind without one points nowhere. The declaration is read from the
-// source, not run: a `consents` that is not an object literal in the call to
-// `setupAccount` or `defineBackend` is left alone.
+// (`defineBackend({ account: { consents } })` in `backend/backend.ts`) links its
+// document. The sign-up form's agreement line and the prompt that asks again
+// after a change link each kind to its `url`, so a required kind without one
+// points nowhere. The declaration is read from the source, not run: a `consents` that is not an object literal in the `defineBackend`
+// call is left alone.
 
 /** A node's children that are nodes. */
 function children(node: Node): Node[] {
@@ -30,17 +29,16 @@ function propertyOf(object: Node, name: string): Node | undefined {
   return (object.properties as Node[] | undefined)?.find(property => property.type === 'ObjectProperty' && keyOf(property) === name)
 }
 
-/** Every call to `setupAccount` or `defineBackend` in a tree. */
+/** Every `defineBackend` call in a tree. */
 function* declaringCalls(node: Node): Generator<Node> {
   const callee = node.callee as Node | undefined
-  if (node.type === 'CallExpression' && callee?.type === 'Identifier' && (callee.name === 'setupAccount' || callee.name === 'defineBackend')) yield node
+  if (node.type === 'CallExpression' && callee?.type === 'Identifier' && callee.name === 'defineBackend') yield node
   for (const child of children(node)) yield* declaringCalls(child)
 }
 
-/** The account options of a call: `setupAccount`'s second argument, the `account` key of `defineBackend`'s first. */
+/** The account options of a call: the `account` key of its argument. */
 function accountOptionsOf(call: Node): Node | undefined {
   const args = call.arguments as Node[] | undefined
-  if ((call.callee as Node).name === 'setupAccount') return args?.[1]
   return args?.[0]?.type === 'ObjectExpression' ? propertyOf(args[0], 'account')?.value as Node | undefined : undefined
 }
 
@@ -64,7 +62,7 @@ function lacksUrl(declaration: Node): boolean {
 }
 
 /**
- * The required kinds a `setupAccount` or `defineBackend` call declares, and which of them have
+ * The required kinds the `defineBackend` call declares, and which of them have
  * no `url`; `null` when the declaration can't be read from the source.
  */
 export function requiredConsentUrls(program: Node): { required: string[], withoutUrl: string[] } | null {
