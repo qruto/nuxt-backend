@@ -30,6 +30,12 @@
     "website/components/**/*.vue",
     "website/server/**/*.ts",
     "website/backend/**/*.ts",
+    // The website's dev-only layer (website/dev), which nuxt.config.ts extends
+    // under `$development` by path: its page by convention, and the try kit's
+    // runtime files, which its module names with `resolve()`.
+    "website/dev/nuxt.config.ts",
+    "website/dev/pages/**/*.vue",
+    "website/dev/modules/*/runtime/**/*.{ts,vue,css}",
     "test/setup/websocket.ts",
     "test/helpers/nuxt-imports.ts",
     // `nuxt/server` in the unit project (vitest.config.ts aliases it): the

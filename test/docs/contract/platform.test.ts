@@ -454,7 +454,8 @@ describe('the monitoring pages', () => {
 
   it('states how long a report may take, and the rate the package\'s config traces at', () => {
     expect(page).toContain(`within ${seconds(REPORT_TIMEOUT_MS)}`)
-    for (const file of ['src/runtime/monitoring/sdk/sentry.client.config.ts', 'src/runtime/monitoring/sdk/sentry.server.config.ts']) {
+    // The package's starts of the SDK, which its config files call.
+    for (const file of ['src/runtime/monitoring/sdk/start.ts', 'src/runtime/monitoring/sdk/start-server.ts']) {
       expect(read(file), file).toContain('tracesSampleRate: tracesSampleRate(import.meta.dev),')
     }
     expect([tracesSampleRate(true), tracesSampleRate(false)]).toEqual([1, 0.1])

@@ -16,7 +16,7 @@
     "@convex-dev/workpool": "^0.5.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@nuxt/content": "^3.16.2",
-    "@nuxt/fonts": "^0.14.0",
+    "@nuxt/fonts": "^1.2.2",
     "@nuxtjs/mcp-toolkit": "^0.24.3",
     "@sentry/nuxt": "^11.10.0",
     "@vercel/analytics": "^2.0.1",

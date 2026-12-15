@@ -33,6 +33,8 @@ export declare function headerLine(page: { route: string, kind?: string, status?
 
 /** The redirects both twins of every moved route must answer: each straight to the target's twin. */
 export declare function twinRedirects(): Array<{ from: string, to: string, status: 301 | 302 }>
+/** The redirects every moved route, alias and short link must answer: each straight to its target, the query kept. */
+export declare function pageRedirects(): Array<{ from: string, to: string, status: 301 | 302 }>
 
 /** The checks, against a site answering at `origin`. Returns what failed, one line each. */
 export declare function checkSurfaces(origin: string, options?: { live?: boolean, root?: string }): Promise<string[]>

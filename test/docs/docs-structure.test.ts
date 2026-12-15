@@ -5,7 +5,8 @@ import {
   DOCS_REDIRECTS,
   DOCS_SHORT_LINKS,
   DOCS_TABS,
-  docsRedirectRules,
+  docsPageRedirects,
+  docsRedirect,
   docsTwinRedirects,
 } from '../../website/shared/docs-routes'
 import { DOCS_FRAGMENT_MOVES } from '../../website/shared/docs-fragment-moves'
@@ -129,24 +130,33 @@ describe('the route table', () => {
   })
 
   it('redirects both Markdown twins of every route it redirects, on the server alone', () => {
-    const rules = docsRedirectRules()
+    const rules = docsPageRedirects()
     const twins = docsTwinRedirects()
     for (const from of redirectSources) {
       expect(rules[from], from).toBeDefined()
       expect(twins[`${from}.md`], `${from}.md`).toBeDefined()
       expect(twins[`/raw${from}.md`], `/raw${from}.md`).toBeDefined()
     }
-    // The browser gets every route rule: no twin is one.
+    // A twin is no HTML route.
     expect(Object.keys(rules).filter(route => route.endsWith('.md'))).toEqual([])
     // One hop: no twin redirects to another twin that redirects again.
     expect(Object.values(twins).filter(({ to }) => twins[to]).map(({ to }) => to)).toEqual([])
   })
 
+  it('keeps a request\'s query on the way, before the target\'s fragment', () => {
+    const [from, { to, statusCode }] = Object.entries(docsPageRedirects()).find(([, target]) => target.to.includes('#'))!
+    const [page, fragment] = to.split('#')
+    expect(docsRedirect(from)).toEqual({ to, statusCode })
+    expect(docsRedirect(`${from}?ref=news&utm_source=x`)).toEqual({ to: `${page}?ref=news&utm_source=x#${fragment}`, statusCode })
+    expect(docsRedirect(`${from}.md?ref=news`)?.to).toBe(`${page}.md?ref=news`)
+    expect(docsRedirect('/docs/start?ref=news')).toBeUndefined()
+  })
+
   it('keeps temporary redirects temporary, and the pending list only shrinks', () => {
-    const rules = docsRedirectRules()
+    const rules = docsPageRedirects()
     const pending = [...DOCS_REDIRECTS.filter(redirect => redirect.pending), ...DOCS_SHORT_LINKS.filter(link => link.pending)]
     // Short links stay temporary whether or not their home has landed: the page they name can move.
-    for (const { from } of [...pending, ...DOCS_SHORT_LINKS]) expect(rules[from]?.redirect.statusCode, from).toBe(302)
+    for (const { from } of [...pending, ...DOCS_SHORT_LINKS]) expect(rules[from]?.statusCode, from).toBe(302)
     // A ratchet: lower it as each pending home lands — the group landings,
     // split pages (D3c), the Diagnostics page (D6), the Start pages (D5); the
     // 0.2.0 docs pass (D11) brings it to zero.

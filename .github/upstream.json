@@ -36,15 +36,6 @@
       "dependency": "h3",
       "version": "2.0.0",
       "unblocks": "Nuxt 5 and h3 2 for the server handlers (lift the h3 hold in dependabot.yml)"
-    },
-    {
-      "id": "og-image-fonts-1",
-      "title": "Docus moves to nuxt-og-image 7, which reads @nuxt/fonts 1",
-      "package": "docus",
-      "field": "dependencies",
-      "dependency": "nuxt-og-image",
-      "version": "7.0.0",
-      "unblocks": "#94 — the docs site on @nuxt/fonts 1 (lift the @nuxt/fonts hold in dependabot.yml): social cards that read its fonts, and app.css fallback faces reworked for the ones it writes itself"
     }
   ],
   "decisions": [],

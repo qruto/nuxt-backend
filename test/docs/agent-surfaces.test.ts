@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AGENT_SKILLS, CORE_SKILL, TASK_SKILLS } from '../../src/guidance/skills'
-import { checkSurfaces, contentPages, headerLine, LLMS_HEADINGS, MANIFESTS, NOT_FOUND_LINKS, parseLlms, rawTwin, twinFrontmatter, twinRedirects } from '../../scripts/check-website-agents.mjs'
+import { checkSurfaces, contentPages, headerLine, LLMS_HEADINGS, MANIFESTS, NOT_FOUND_LINKS, parseLlms, pageRedirects, rawTwin, twinFrontmatter, twinRedirects } from '../../scripts/check-website-agents.mjs'
 import { readDocsPages } from '../../website/modules/docs-pages'
 import { openTwin } from '../../website/shared/agent-markdown'
 import { AGENT_LINKS, CORE_SKILL_URL, DOCS_FOR_AGENTS, isGeneratedReference, journeyOrder, LLMS_DETAILS, LLMS_SECTIONS, llmsSectionOf, llmsSections, RENAMES_URL, SITEMAP_LABELS, sitemapByTab, skillsAddCommand, SURFACE_URL, tabOf, twinRoute, VERSION_LINE, type AgentPage } from '../../website/shared/agent-surfaces'
@@ -441,10 +441,12 @@ describe('the build-output check', () => {
     expect(weekly).toMatch(/needs:\n(?:\s+- \w+\n)*\s+- agents\n/)
   })
 
-  it('reads the pages the docs build reads, and every twin redirect the route table makes', () => {
+  it('reads the pages the docs build reads, and every redirect the route table makes', () => {
     expect(contentPages().map(page => page.route).sort()).toEqual(['/', ...pages.map(page => page.route)].sort())
     expect(twinRedirects()).toHaveLength(DOCS_REDIRECTS.length * 2)
     expect(twinRedirects()).toContainEqual({ from: '/raw/getting-started/installation.md', to: '/raw/docs/start/installation.md', status: 301 })
+    expect(pageRedirects().length).toBeGreaterThanOrEqual(DOCS_REDIRECTS.length)
+    expect(pageRedirects()).toContainEqual({ from: '/getting-started/installation?ref=agents-check', to: '/docs/start/installation?ref=agents-check', status: 301 })
   })
 
   it('expects llms.txt\'s sections as the site builds them', () => {

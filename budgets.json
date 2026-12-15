@@ -30,30 +30,30 @@
   "website": {
     "measured": {
       "home": {
-        "bytes": 288213
+        "bytes": 261167
       },
       "docs": {
-        "bytes": 338378
+        "bytes": 311421
       },
       "demo": {
-        "bytes": 332457
+        "bytes": 305504
       },
       "demo-start": {
-        "bytes": 57576
+        "bytes": 59536
       }
     },
     "ceiling": {
       "home": {
-        "bytes": 303000
+        "bytes": 275000
       },
       "docs": {
-        "bytes": 356000
+        "bytes": 327000
       },
       "demo": {
-        "bytes": 350000
+        "bytes": 321000
       },
       "demo-start": {
-        "bytes": 60500
+        "bytes": 62600
       }
     }
   },

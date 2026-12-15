@@ -84,7 +84,6 @@ export const OWNED = [
   /^nuxt\.config\.ts$/,
   /^app\.config\.ts$/,
   /^pages\/login\.vue$/,
-  /^pages\/__parts\.vue$/,
   /^pages\/\[\[lang\]\]\//,
   /^pages\/playground\/offline\.vue$/,
   /^middleware\/playground-offline\.global\.ts$/,
