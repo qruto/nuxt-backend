@@ -327,9 +327,6 @@ importers:
 
   website:
     dependencies:
-      '@convex-dev/persistent-text-streaming':
-        specifier: ^0.3.5
-        version: 0.3.5(convex@1.51.0(react@19.3.0))(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@convex-dev/polar':
         specifier: ^0.9.2
         version: 0.9.3(@polar-sh/checkout@0.6.0(@stripe/react-stripe-js@5.6.1(@stripe/stripe-js@8.11.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(@stripe/stripe-js@8.11.0)(react@19.3.0))(@polar-sh/sdk@0.49.0)(@standard-schema/spec@1.1.0)(convex@1.51.0(react@19.3.0))(hono@4.13.18)(prettier@3.9.10)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(typescript@6.0.3)(zod@4.6.7)
@@ -955,6 +952,7 @@ packages:
   '@convex-dev/bundle-analyzer@0.1.1':
     resolution: {integrity: sha512-JqA4w9sXOVuUA3zc2xDWHwPZAvNrvrkw2AnfHdRxfD5R3/sqgezew2WXh4XMLQefpDkuCHudSE7SyPbF8IKUqQ==}
     engines: {node: '>=22.0.0'}
+    deprecated: Outdated guidance; use @convex-dev/bundle-analyzer@latest
     hasBin: true
 
   '@convex-dev/crons@0.2.4':
@@ -7243,6 +7241,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   glob@14.0.6:
     resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
@@ -7982,6 +7981,7 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
+    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 
