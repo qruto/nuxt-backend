@@ -153,10 +153,6 @@ overrides:
   # 14.0.6. js-beautify loads glob only in its CLI, which the test utils never
   # run, and glob 14 keeps `globSync`. Remove when js-beautify allows ^14.
   'js-beautify>glob': ^14.0.7
-  # vue-router 5.5.2 reads a bare `__VUE_OPTIONS_API__` from its Node entry, so
-  # every server render throws (fixed in 5.5.3, inside the cooldown when this
-  # was written). Remove once the lockfile holds 5.5.3 or later.
-  vue-router: '>=5.5.1 <5.5.2 || >=5.5.3'
 
 # better-auth declares an optional vitest ^4 peer (for its test utils, which this
 # repository never imports). Unmatched, pnpm auto-installed a second vitest 4.1.11

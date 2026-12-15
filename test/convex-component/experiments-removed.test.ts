@@ -35,7 +35,7 @@ beforeEach(() => {
   migrationsComponent.register(t, 'migrations')
   aggregateComponent.register(t, 'funnelCounts')
   batchWorkerComponent.register(t, 'funnelCounts/batchWorker')
-  counts = new DirectAggregate((componentsGeneric() as unknown as { funnelCounts: never }).funnelCounts)
+  counts = new DirectAggregate((componentsGeneric() as unknown as { funnelCounts: never }).funnelCounts, { name: undefined })
 })
 
 afterEach(() => {
