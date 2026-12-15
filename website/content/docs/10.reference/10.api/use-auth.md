@@ -23,7 +23,8 @@ What `useAuth()` returns: the session, the role, an administrator's visit, and s
 | <a id="user"></a> `user` | `ComputedRef`\<[`BackendUser`](#backenduser) \| `null`\> | The signed-in account, or `null` when signed out or still loading. |
 | <a id="session"></a> `session` | `ComputedRef`\<`any`\> | The session this browser holds, or `null`. |
 | <a id="role"></a> `role` | `ComputedRef`\<`string`\> | The app-wide role; `'user'` when signed out or unset. |
-| <a id="hasrole"></a> `hasRole` | (`role`) => `boolean` | Whether the account holds the app-wide role, or any one of several. |
+| <a id="isadmin"></a> `isAdmin` | `ComputedRef`\<`boolean`\> | Whether this is an administrator of the app, by the server's own rule: the backend's `adminRoles` (default `admin`) and `adminUserIds`. Use it for what administrators see, a link to the admin console first. It is `false` while an administrator is visiting an account. For the screen only: your functions' `admin` builder checks the caller on every call. |
+| <a id="hasrole"></a> `hasRole` | (`role`) => `boolean` | Whether the account holds the app-wide role, or any one of several: for roles of your own. For administrators, use `isAdmin`. |
 | <a id="issignedin"></a> `isSignedIn` | `ComputedRef`\<`boolean`\> | Whether someone is signed in, read from the base module's auth state. |
 | <a id="isauthenticated"></a> `isAuthenticated` | `ComputedRef`\<`boolean`\> | Whether a signed-in read can go: someone is signed in, and the backend connection holds their token. On every page load `isSignedIn` turns `true` a moment sooner, from the session, while the token is still on its way, and a query of a signed-in builder (`user`, `member`, `admin`) started in that moment is refused `unauthenticated`. Skip such a query until this is `true`: `useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))`. |
 | <a id="isloading"></a> `isLoading` | `ComputedRef`\<`boolean`\> | `true` while the session is still resolving. |
@@ -66,8 +67,8 @@ The session this browser holds: its `id`, `expiresAt`, the active workspace, and
 function useAuth(): UseAuthReturn;
 ```
 
-Who is signed in: the session, the app-wide role, whether an
-administrator is visiting, and signing out. Nothing else: sign-in is
+Who is signed in: the session, the app-wide role, whether they are an
+administrator, whether an administrator is visiting, and signing out. Nothing else: sign-in is
 `useLoginFlow`'s, passkeys are `usePasskeys`', the profile, the export and
 the deletion are `useAccount`'s, and ending a visit is `useAdminDirectory`'s.
 
@@ -79,7 +80,7 @@ the deletion are `useAccount`'s, and ending a visit is `useAdminDirectory`'s.
 
 ```vue
 <script setup lang="ts">
-const { user, isSignedIn, isAuthenticated, hasRole, signOut } = useAuth()
+const { user, isSignedIn, isAuthenticated, isAdmin, signOut } = useAuth()
 // A read of your own signed-in functions waits for the backend to hold the token.
 const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))
 </script>
@@ -87,7 +88,7 @@ const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'sk
 <template>
   <p v-if="isSignedIn">
     {{ user?.name }}
-    <NuxtLink v-if="hasRole('admin')" to="/admin">Admin</NuxtLink>
+    <NuxtLink v-if="isAdmin" to="/admin">Admin</NuxtLink>
     <button @click="signOut().then(() => navigateTo('/'))">Sign out</button>
   </p>
 </template>

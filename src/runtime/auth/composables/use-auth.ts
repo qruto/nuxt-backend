@@ -20,7 +20,15 @@ export interface UseAuthReturn {
   session: ComputedRef<BackendSession | null>
   /** The app-wide role; `'user'` when signed out or unset. */
   role: ComputedRef<string>
-  /** Whether the account holds the app-wide role, or any one of several. */
+  /**
+   * Whether this is an administrator of the app, by the server's own rule:
+   * the backend's `adminRoles` (default `admin`) and `adminUserIds`. Use it
+   * for what administrators see, a link to the admin console first. It is
+   * `false` while an administrator is visiting an account. For the screen
+   * only: your functions' `admin` builder checks the caller on every call.
+   */
+  isAdmin: ComputedRef<boolean>
+  /** Whether the account holds the app-wide role, or any one of several: for roles of your own. For administrators, use `isAdmin`. */
   hasRole: (role: string | string[]) => boolean
   /** Whether someone is signed in, read from the base module's auth state. */
   isSignedIn: ComputedRef<boolean>
@@ -52,15 +60,15 @@ export interface UseAuthReturn {
 }
 
 /**
- * Who is signed in: the session, the app-wide role, whether an
- * administrator is visiting, and signing out. Nothing else: sign-in is
+ * Who is signed in: the session, the app-wide role, whether they are an
+ * administrator, whether an administrator is visiting, and signing out. Nothing else: sign-in is
  * `useLoginFlow`'s, passkeys are `usePasskeys`', the profile, the export and
  * the deletion are `useAccount`'s, and ending a visit is `useAdminDirectory`'s.
  *
  * @example
  * ```vue
  * <script setup lang="ts">
- * const { user, isSignedIn, isAuthenticated, hasRole, signOut } = useAuth()
+ * const { user, isSignedIn, isAuthenticated, isAdmin, signOut } = useAuth()
  * // A read of your own signed-in functions waits for the backend to hold the token.
  * const strips = useQuery(api.strips.list, () => (isAuthenticated.value ? {} : 'skip'))
  * </script>
@@ -68,7 +76,7 @@ export interface UseAuthReturn {
  * <template>
  *   <p v-if="isSignedIn">
  *     {{ user?.name }}
- *     <NuxtLink v-if="hasRole('admin')" to="/admin">Admin</NuxtLink>
+ *     <NuxtLink v-if="isAdmin" to="/admin">Admin</NuxtLink>
  *     <button @click="signOut().then(() => navigateTo('/'))">Sign out</button>
  *   </p>
  * </template>
@@ -82,6 +90,7 @@ export function useAuth(): UseAuthReturn {
     user: computed(() => auth.user.value as BackendUser | null),
     session: computed(() => (auth.session.value.data?.session ?? null) as BackendSession | null),
     role: auth.role,
+    isAdmin: auth.isAdmin,
     hasRole: auth.hasRole,
     isSignedIn: auth.isAuthenticated,
     isAuthenticated: computed(() => auth.isAuthenticated.value && (connection ? connection.isAuthenticated.value : !auth.isLoading.value)),

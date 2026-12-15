@@ -83,6 +83,7 @@ The signed-in account: Better Auth's user fields, with the admin plugin's `role`
 | <a id="emailverified"></a> `emailVerified` | `boolean` | **`Experimental`** Default: `true`. |
 | <a id="image"></a> `image?` | `string` \| `null` | **`Experimental`** |
 | <a id="role"></a> `role` | `string` | **`Experimental`** The app-wide role (`'admin'`, or several comma-separated); `'user'` by default. |
+| <a id="administrator"></a> `administrator?` | `boolean` | **`Experimental`** Whether the account is an administrator (`useAuth().isAdmin`, a page's `admin: true`). Default: whether `role` holds `'admin'`, as with the backend's default `adminRoles`. |
 | <a id="banned"></a> `banned?` | `boolean` | **`Experimental`** |
 | <a id="lastloginmethod"></a> `lastLoginMethod?` | `string` \| `null` | **`Experimental`** How the account last signed in (`'passkey'`, `'email-otp'`); the built-in sign-in answers set it. |
 

@@ -17,11 +17,11 @@ export interface BackendPageDef<K extends string = string> {
   auth: boolean
   /**
    * The page guard's rules beyond a sign-in (`definePageMeta({ auth })`):
-   * the admin console asks for the app-wide `admin` role, and is `hidden`,
+   * the admin console asks for an administrator, and is `hidden`,
    * so anyone who fails the rules gets the 404 of a page that does not exist.
    * Otherwise a signed-in person who fails them gets the 403 page.
    */
-  access?: { role?: string | string[], hidden?: boolean }
+  access?: { admin?: true, role?: string | string[], hidden?: boolean }
   /**
    * A public page that is still kept out of search indexes and sitemaps: one
    * that reads a token from its link (a sign-in code, a signed link). Every

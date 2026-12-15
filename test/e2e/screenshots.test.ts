@@ -27,7 +27,7 @@ const WIDTHS = [390, 1280] as const
 const SCHEMES = ['light', 'dark'] as const
 
 // An administrator on the admin console, a plain account everywhere else.
-const USER = { id: 'user_ada', name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: true, image: null, role: 'user' as string, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }
+const USER = { id: 'user_ada', name: 'Ada Lovelace', email: 'ada@example.com', emailVerified: true, image: null, role: 'user' as string, administrator: false, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }
 const SESSION = { id: 'session_1', userId: USER.id, token: 'session-token', expiresAt: '2099-01-01T00:00:00.000Z', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', userAgent: 'Mozilla/5.0 (Macintosh) Chrome/140', activeOrganizationId: 'org_acme' }
 // A second workspace, so /settings shows a row with its switch button.
 const SIDE = { id: 'org_labs', name: 'Acme Labs', slug: 'acme-labs', createdAt: '2026-02-01T00:00:00.000Z' }
@@ -36,7 +36,7 @@ const WORKSPACE = { id: 'org_acme', name: 'Acme', slug: 'acme', createdAt: '2026
 /** An unsigned JWT the Convex client can read the expiry of; the stub accepts any token. */
 function convexToken(): string {
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
-  return `${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub: USER.id, iss: 'stub', aud: 'convex', role: USER.role, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 })}.`
+  return `${encode({ alg: 'none', typ: 'JWT' })}.${encode({ sub: USER.id, iss: 'stub', aud: 'convex', role: USER.role, ...(USER.administrator ? { administrator: true } : {}), iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 3600 })}.`
 }
 
 const CATALOG: BackendAppConfigInput = {
@@ -137,6 +137,7 @@ describe('module pages, photographed', { timeout: 120_000 }, () => {
   it.each(shots)('$key at $width px, $scheme', async ({ key, path, width, scheme }) => {
     signedIn = key !== 'login'
     USER.role = key === 'admin' ? 'admin' : 'user'
+    USER.administrator = key === 'admin'
     const page = await createPage()
     await page.setViewportSize({ width, height: 900 })
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })

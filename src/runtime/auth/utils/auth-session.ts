@@ -8,7 +8,7 @@ import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import type { SignInMethod } from '../../../convex/core/constants.js'
 import { backendError } from '../../../convex/core/errors.js'
-import { appRole, hasAnyRole } from './roles'
+import { appRole, hasAnyRole, isAdministratorSession } from './roles'
 import { credentialIdOf, signalUnknownCredential, signalUserDetails } from './passkey-signals'
 
 /**
@@ -178,6 +178,8 @@ export interface AuthSession extends UseBetterAuthReturn {
   role: ComputedRef<string>
   /** Whether the user has (any of) the given app-wide role(s). */
   hasRole: (role: string | string[]) => boolean
+  /** Whether the server says this session is an administrator's own. */
+  isAdmin: ComputedRef<boolean>
   /** Whether the account is banned. */
   banned: ComputedRef<boolean>
   // ── An administrator's visit ───────────────────────────────────────────
@@ -365,6 +367,7 @@ export function useAuthSession(): AuthSession {
     }),
     role,
     hasRole: required => hasAnyRole(role.value, required),
+    isAdmin: computed(() => isAdministratorSession(base.user.value)),
     banned: computed(() => base.user.value?.banned === true),
     isImpersonating: computed(() => impersonatedBy.value !== null),
     impersonatedBy,

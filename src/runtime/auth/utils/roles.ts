@@ -13,6 +13,15 @@ export function appRole(user: object | null | undefined): string {
   return typeof value === 'string' && value ? value : 'user'
 }
 
+/**
+ * Whether the server says the session is an administrator's own: the
+ * session's user, or the token's claims, carry `administrator`. Never
+ * worked out here from a role, which `adminRoles` and `adminUserIds` change.
+ */
+export function isAdministratorSession(user: object | null | undefined): boolean {
+  return (user as { administrator?: unknown } | null | undefined)?.administrator === true
+}
+
 /** Whether a role field (several comma-separated, or none) holds one of `required`. */
 export function hasAnyRole(roles: string | null | undefined, required: string | readonly string[]): boolean {
   const wanted = typeof required === 'string' ? [required] : required

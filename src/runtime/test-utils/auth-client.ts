@@ -1,5 +1,5 @@
 import { computed, type ComputedRef } from 'vue'
-import { activeWorkspaceOf, BUILT_IN, fullWorkspace, memberOf, Refusal, sessionOf, workspaceFields } from './auth-answers.js'
+import { activeWorkspaceOf, BUILT_IN, fullWorkspace, isAdministratorOf, memberOf, Refusal, sessionOf, workspaceFields } from './auth-answers.js'
 import { activeBackendMock, internalsOf, type BackendMock } from './mock.js'
 // Provides the mock on the Nuxt app as soon as the session layer loads.
 import './install.js'
@@ -64,7 +64,7 @@ function authRead<T>(name: string, data: (mock: BackendMock) => T | null): Compu
   })
 }
 
-const sessionRead = authRead('useSession', mock => ({ user: mock.state.user!, session: sessionOf(mock)! }))
+const sessionRead = authRead('useSession', mock => ({ user: { ...mock.state.user!, administrator: isAdministratorOf(mock) }, session: sessionOf(mock)! }))
 
 /** The hooks the session and workspace composables read through, as computed refs over the active mock. */
 const READS: Record<string, () => ComputedRef<AuthRead<unknown>>> = {

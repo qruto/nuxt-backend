@@ -75,7 +75,7 @@ nothing there. `auth` is the auth route's path, never `false`.
 | <a id="auth"></a> `auth?` | `string` | The same-origin auth proxy and the auth routes behind it, which the backend serves under the same path and its emails link through. A path only: auth is always on. Default `/api/auth`. |
 | <a id="acceptinvitation"></a> `acceptInvitation?` | `string` \| `false` | Where an invited person accepts a workspace invitation (private). Default `/accept-invitation`; the module writes it into the functions directory's `paths.generated.ts`, which invitation emails link from. |
 | <a id="accessibility"></a> `accessibility?` | `string` \| `false` | The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". Default `/legal/accessibility`. |
-| <a id="admin"></a> `admin?` | `string` \| `false` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone without the `admin` role). Default `/admin`. |
+| <a id="admin"></a> `admin?` | `string` \| `false` | The admin console: accounts, workspaces, the activity trail and the app's health (private and hidden: it answers 404 to anyone who is not an administrator). Default `/admin`. |
 | <a id="gifts"></a> `gifts?` | `string` \| `false` | The gifts a person sent and received, with resend, change, cancel and claim (private). Default `/gifts`. |
 | <a id="invite"></a> `invite?` | `string` \| `false` | Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. Default `/invite`. |
 | <a id="keepaccount"></a> `keepAccount?` | `string` \| `false` | Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). Default `/account/keep`; the module writes it into the functions directory's `paths.generated.ts`, which the deletion email links from. |
@@ -127,7 +127,8 @@ with their `roles` and `feature`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="role"></a> `role?` | `string` \| readonly `string`[] | An app-wide role, or several: any one passes (`useAuth().hasRole`). |
+| <a id="admin-1"></a> `admin?` | `true` | The app's administrators alone, by the server's own rule: the backend's `adminRoles` and `adminUserIds` (`useAuth().isAdmin`). For everything an administrator opens, your tabs of the admin console included: a `role: 'admin'` there leaves out the administrators the app names by another role or by id. An administrator visiting an account is not one. |
+| <a id="role"></a> `role?` | `string` \| readonly `string`[] | An app-wide role of your own, or several: any one passes (`useAuth().hasRole`). For administrators, use `admin: true`. |
 | <a id="workspace"></a> `workspace?` | `string` \| `true` \| readonly `string`[] | The active workspace: `true` lets in any member, a built-in role or a list of them (`'owner'`, `['owner', 'admin']`) only those who hold one there. Read fresh from the auth server on each guarded navigation. Without an active workspace the page is refused. |
 | <a id="feature"></a> `feature?` | `string` | A feature the active workspace's plan includes, by its catalog key (`useFeatures().has`). |
 | <a id="hidden"></a> `hidden?` | `boolean` | Changes no check: a person the rules refuse gets a 404 instead of the 403, and a signed-out visitor one too instead of the sign-in page, so the page's existence stays private. |
@@ -153,7 +154,7 @@ What the guard's 403 carries in `error.data`.
 type AccessDeniedReason = "role" | "workspace" | "feature" | "banned";
 ```
 
-Why the page guard refused a signed-in person: the rule they failed.
+Why the page guard refused a signed-in person: the rule they failed (`role` for `admin` too).
 
 ## Variables
 

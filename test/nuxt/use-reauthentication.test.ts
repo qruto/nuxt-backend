@@ -173,23 +173,24 @@ describe('useReauthentication', () => {
     expect(refetch).not.toHaveBeenCalled()
   })
 
-  it('refuses at once, as it came, when no prompt is mounted to ask', async () => {
-    // A development build also warns that the dialog is missing.
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  it('refuses at once, saying what to add, when nothing on the page can ask', async () => {
     const { reauth, wrapper } = setup({})
     mounted.push(wrapper)
     const first = refusal()
     const action = vi.fn().mockRejectedValue(first)
-    await expect(reauth.withReauthentication(action)).rejects.toBe(first)
+    const failure = await reauth.withReauthentication(action).catch((error: Error) => error) as Error
+    expect(getBackendError(failure)?.code).toBe('reauthentication_required')
+    expect(failure.message).toContain('<AppShell>')
+    expect(failure.message).toContain('<ReauthenticateDialog />')
+    expect(failure.cause).toBe(first)
     expect(action).toHaveBeenCalledOnce()
     expect(reauth.isRequired.value).toBe(false)
-    await expect(reauth.reauthenticate()).rejects.toMatchObject({ data: {} })
-    warn.mockRestore()
+    await expect(reauth.reauthenticate()).rejects.toThrow('<AppShell>')
 
     // A prompt that came and went leaves nobody to ask either.
     const prompt = setup()
     prompt.wrapper.unmount()
-    await expect(reauth.withReauthentication(vi.fn().mockRejectedValue(first))).rejects.toBe(first)
+    await expect(reauth.withReauthentication(vi.fn().mockRejectedValue(first))).rejects.toThrow('<AppShell>')
   })
 
   it('refuses what waits when the last prompt leaves the page', async () => {

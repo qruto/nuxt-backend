@@ -1,25 +1,24 @@
-import { computed, effectScope, getCurrentInstance, inject, nextTick, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from 'vue'
-import { tryUseNuxtApp } from '#imports'
+import { computed, effectScope, inject, nextTick, watch, type ComputedRef, type Ref } from 'vue'
 import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { REAUTHENTICATE_HEADER, type SignInMethod } from '../../../convex/core/constants.js'
 import { backendError } from '../../../convex/core/errors.js'
 import { unwrapAuth } from '../utils/auth-result'
-import { type StepState, stepState } from '../utils/auth-steps'
+import { stepState } from '../utils/auth-steps'
+import { canAsk, coordinator, type ReauthenticationStep, registerPrompt, settle } from '../utils/reauthentication'
 import { type BackendError, getBackendError } from '../../core/utils/backend-error'
 import { useLastSignInState } from '../utils/last-sign-in'
 import { useAuthSession } from '../utils/auth-session'
 
-/** Where a re-authentication is: choosing a passkey or a code, then entering the code. */
-export type ReauthenticationStep = 'choose' | 'verify-code'
+export type { ReauthenticationStep } from '../utils/reauthentication'
 
 export interface UseReauthenticationOptions {
   /**
    * This component asks the person itself, with markup of its own over
    * `isRequired`, `step` and the step actions. While it is mounted,
    * `reauthenticate()` waits for it, and a `<ReauthenticateDialog>`
-   * mounted after it stays closed. With no prompt on the page, neither one
-   * of these nor a `<ReauthenticateDialog>`, nobody can confirm: what asks
-   * is refused at once, as it came, and a development build warns.
+   * mounted after it stays closed, as does the one `<AppShell>` brings.
+   * With no prompt on the page, nobody can confirm: what asks is refused at
+   * once, with an error that says what to add.
    */
   prompt?: boolean
 }
@@ -65,9 +64,10 @@ export interface UseReauthenticationReturn {
    * Ask the person to sign in again now. Resolves once they did, with a
    * fresh session and the token that names it; rejects with the
    * `reauthentication_required` refusal when they cancel, and at once when
-   * no prompt is mounted to ask them (`<ReauthenticateDialog>`, or a
-   * component of your own with `prompt: true`). One request at a time: a
-   * second call waits on the same sign-in.
+   * nothing on the page can ask them (`<AppShell>`, a
+   * `<ReauthenticateDialog>`, or a component of your own with
+   * `prompt: true`). One request at a time: a second call waits on the same
+   * sign-in.
    */
   reauthenticate: () => Promise<void>
   /**
@@ -80,91 +80,8 @@ export interface UseReauthenticationReturn {
   withReauthentication: <T>(action: () => Promise<T>) => Promise<T>
 }
 
-/** One app's re-authentication: every call of the composable and every dialog read the same. */
-interface Coordinator {
-  required: Ref<boolean>
-  step: Ref<ReauthenticationStep>
-  otp: Ref<string>
-  steps: StepState
-  waiting: Array<{ resolve: () => void, reject: (reason: unknown) => void }>
-  /** The prompts on the page (dialogs, and components with `prompt: true`), oldest first: only the oldest dialog opens. */
-  prompts: Ref<number[]>
-  /** How the last wait ended, for the dialog's event. */
-  outcome: 'confirmed' | 'cancelled' | null
-}
-
-const coordinators = new WeakMap<object, Coordinator>()
-/** Outside a Nuxt app (a unit test of a component), one for the module. */
-let standalone: Coordinator | undefined
-
-function createCoordinator(): Coordinator {
-  return {
-    required: ref(false),
-    step: ref<ReauthenticationStep>('choose'),
-    otp: ref(''),
-    // The app's, not the first caller's: it outlives the component that made it.
-    steps: effectScope(true).run(stepState)!,
-    waiting: [],
-    prompts: ref([]),
-    outcome: null,
-  }
-}
-
-let promptIds = 0
-
-/**
- * Count the calling component as a prompt while it is mounted; its id,
- * oldest lowest. When the last prompt leaves the page while someone waits
- * (the person navigated away from the dialog), nobody is left to ask:
- * what waits is refused, as on a cancel.
- */
-function registerPrompt(state: Coordinator): number {
-  const id = ++promptIds
-  if (!getCurrentInstance()) return id
-  state.prompts.value = [...state.prompts.value, id]
-  onBeforeUnmount(() => {
-    state.prompts.value = state.prompts.value.filter(other => other !== id)
-    if (state.prompts.value.length === 0 && state.waiting.length > 0) settle(state, 'cancelled')
-  })
-  return id
-}
-
-/** Settle everything waiting, and close: resolved once confirmed, else refused. */
-function settle(state: Coordinator, outcome: 'confirmed' | 'cancelled'): void {
-  const waiting = state.waiting.splice(0)
-  state.outcome = outcome
-  state.required.value = false
-  state.step.value = 'choose'
-  state.otp.value = ''
-  // A step still on its way, the sign-in a cancel interrupted, is dropped.
-  state.steps.restart()
-  for (const waiter of waiting) {
-    if (outcome === 'confirmed') waiter.resolve()
-    else waiter.reject(cancelled())
-  }
-}
-
-/**
- * Whether this `<ReauthenticateDialog>` is the one that opens (`active`):
- * the oldest prompt still mounted, so a page with one in its layout and one
- * in a settings component shows a single dialog. `outcome` says how the
- * last wait ended.
- *
- * @internal
- */
-export function useDialogTurn(): { active: ComputedRef<boolean>, outcome: () => 'confirmed' | 'cancelled' | null } {
-  const state = coordinator()
-  const id = registerPrompt(state)
-  return { active: computed(() => state.prompts.value[0] === id), outcome: () => state.outcome }
-}
-
-function coordinator(): Coordinator {
-  const app = tryUseNuxtApp()
-  if (!app) return standalone ??= createCoordinator()
-  let found = coordinators.get(app)
-  if (!found) coordinators.set(app, found = createCoordinator())
-  return found
-}
+/** What a call says when nothing on the page can ask: what to add. */
+const NO_PROMPT = '[nuxt-backend] This action needs the person to confirm it is them, and nothing on the page can ask. Put your pages in <AppShell>, which brings the dialog, or add <ReauthenticateDialog /> to your layout.'
 
 /** The headers that mark a sign-in as a re-authentication of this browser's session. */
 const MARKED = { headers: { [REAUTHENTICATE_HEADER]: '1' } }
@@ -180,19 +97,15 @@ const TOKEN_WAIT_MS = 10_000
 const RETRIES = 6
 const RETRY_DELAY_MS = 500
 
-/** The refusal a cancelled sign-in rejects with, or one nobody was asked for. */
-function cancelled(detail = '[nuxt-backend] The person cancelled the sign-in this action needed.'): Error {
-  return backendError('reauthentication_required', {}, detail)
-}
-
 /**
  * Asking the person to confirm it is them before a sensitive action: the
  * client half of `requireRecentSignIn` and of the routes that take a recent
  * sign-in. A sensitive action refused as `reauthentication_required` goes
  * through `withReauthentication`, which opens `<ReauthenticateDialog>`
- * (mounted by the packaged pages and settings components, or once by your
- * layout), waits for the person to sign in again — passkey first, or a
- * code to the account's own address — and runs the action once more.
+ * (`<AppShell>` brings it, and the packaged settings components carry their
+ * own; in a layout without either, mount one yourself), waits for the
+ * person to sign in again — passkey first, or a code to the account's own
+ * address — and runs the action once more.
  *
  * Signing in again opens a new session for the same account: the server
  * refuses another account's passkey (`forbidden`, reason `other_account`),
@@ -204,9 +117,9 @@ function cancelled(detail = '[nuxt-backend] The person cancelled the sign-in thi
  * The state is the app's: every call reads the same `isRequired`, `step`
  * and `error`, so one dialog serves every action, and a component that
  * builds its own dialog wires these to its markup and says `prompt: true`.
- * With no prompt mounted, nobody can confirm: `withReauthentication`
- * rejects with the refusal as it came. The step actions never reject;
- * `reauthenticate` and `withReauthentication` resolve or reject.
+ * With nothing on the page to ask, `withReauthentication` rejects with a
+ * `reauthentication_required` error that says what to add. The step actions
+ * never reject; `reauthenticate` and `withReauthentication` resolve or reject.
  *
  * @example
  * ```vue
@@ -217,9 +130,6 @@ function cancelled(detail = '[nuxt-backend] The person cancelled the sign-in thi
  * // Asks the person to confirm it is them when their sign-in is too old.
  * const removePasskey = (id: string) => withReauthentication(() => remove(id))
  * </script>
- * <template>
- *   <ReauthenticateDialog />
- * </template>
  * ```
  */
 export function useReauthentication(options: UseReauthenticationOptions = {}): UseReauthenticationReturn {
@@ -228,7 +138,9 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
   if (options.prompt) registerPrompt(state)
   const connection = inject(ConvexAuthStateKey, null)
   const lastMethod = useLastSignInState()
-  const { run, clearError, restart } = state.steps
+  // The app's, not the first caller's: it outlives the component that made it.
+  const steps = state.steps ??= effectScope(true).run(stepState)!
+  const { run, clearError, restart } = steps
 
   const email = computed(() => {
     const address = (auth.user.value as { email?: unknown } | null)?.email
@@ -278,11 +190,16 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
     await confirmed(live, 'email-otp')
   })
 
+  /** The refusal of a call nobody on the page can be asked about; development says it in the console too, where an app's own error text hides it. */
+  function nobodyAsks(cause?: unknown): Error {
+    if (import.meta.dev) console.warn(NO_PROMPT)
+    return Object.assign(backendError('reauthentication_required', {}, NO_PROMPT), cause === undefined ? {} : { cause })
+  }
+
   const reauthenticate = () => new Promise<void>((resolve, reject) => {
-    // Nobody on the page can ask: refused as it came, never left waiting.
-    if (state.prompts.value.length === 0) {
-      if (import.meta.dev) console.warn('[nuxt-backend] An action needs the person to confirm it is them, and no <ReauthenticateDialog /> is mounted to ask (nor a component with useReauthentication({ prompt: true })): mount one in your layout. The action is refused as it came.')
-      reject(cancelled('[nuxt-backend] No prompt is mounted to ask the person to confirm it is them.'))
+    // Nobody on the page can ask: refused at once, never left waiting.
+    if (!canAsk(state)) {
+      reject(nobodyAsks())
       return
     }
     state.waiting.push({ resolve, reject })
@@ -300,6 +217,8 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
     }
     catch (refusal) {
       if (getBackendError(refusal)?.code !== 'reauthentication_required') throw refusal
+      // Nobody can ask: the same refusal, saying what the app is missing, with the server's as its cause.
+      if (!canAsk(state)) throw nobodyAsks(refusal)
       try {
         await reauthenticate()
       }
@@ -325,9 +244,9 @@ export function useReauthentication(options: UseReauthenticationOptions = {}): U
     step: state.step,
     email,
     otp: state.otp,
-    isPending: state.steps.isPending,
-    error: state.steps.error,
-    retryAfter: state.steps.retryAfter,
+    isPending: steps.isPending,
+    error: steps.error,
+    retryAfter: steps.retryAfter,
     withPasskey,
     sendCode,
     verifyCode,

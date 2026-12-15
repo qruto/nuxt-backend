@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { anyApi } from 'convex/server'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
+import { ADMINISTRATOR_CLAIM, AUTH_TIME_CLAIM } from '#hub/constants'
 import { getBackendError } from '#hub/errors'
 import { signDelivery } from '../fixtures/polar-fake/deliver'
 import { signingSecret } from '../helpers/secrets'
@@ -222,6 +223,15 @@ describe('the app\'s builders', () => {
     expect(await operator.query(api.notes.countAllNotes, {})).toBe(0)
     const ada = await asUser(t)
     expect(await refusal(ada.query(api.backend.listAllActivity, page))).toMatchObject({ code: 'forbidden' })
+  })
+
+  test('the token\'s `administrator` claim opens nothing: an account that lost the role is refused at once', async () => {
+    // The role went after the token was minted: the token still says both, the account no longer does.
+    const demoted = await asUser(t, { role: 'user' })
+    const stale = t.withIdentity({ subject: demoted.userId, issuer: process.env.CONVEX_SITE_URL!, email: demoted.email, role: 'operator', [ADMINISTRATOR_CLAIM]: true, sessionId: demoted.sessionId, [AUTH_TIME_CLAIM]: Date.now() })
+    const page = { paginationOpts: { numItems: 10, cursor: null } }
+    expect(await refusal(stale.query(api.backend.listUsers, page))).toMatchObject({ code: 'forbidden', reason: 'admin_only' })
+    expect(await refusal(stale.query(api.notes.countAllNotes, {}))).toMatchObject({ code: 'forbidden' })
   })
 
   test('`admin` asks for the role', async () => {

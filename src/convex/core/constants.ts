@@ -19,6 +19,13 @@ export const AUTH_TIME_CLAIM = 'authTime'
  * person signed in to with either (an administrator's visit, a recovery).
  */
 export const SIGN_IN_METHOD_CLAIM = 'signInMethod'
+/**
+ * The session-token claim saying the session is an administrator's own:
+ * `true`, or absent. For the app's server render, which shows or hides the
+ * admin pages by it. No function authorizes from it: the `admin` policy
+ * reads the account fresh on every call.
+ */
+export const ADMINISTRATOR_CLAIM = 'administrator'
 /** How a session was signed in to: what `ctx.user.signInMethod` reads. */
 export const SIGN_IN_METHODS = ['passkey', 'email-otp'] as const
 export type SignInMethod = (typeof SIGN_IN_METHODS)[number]
@@ -53,7 +60,7 @@ export const REAUTHENTICATE_HEADER = 'x-backend-reauthenticate'
  */
 export const RESERVED_CLAIMS: readonly string[] = [
   // The package's own.
-  IMPERSONATED_BY_CLAIM, AUTH_TIME_CLAIM, SIGN_IN_METHOD_CLAIM, 'activeOrganizationId', 'sessionId',
+  IMPERSONATED_BY_CLAIM, AUTH_TIME_CLAIM, SIGN_IN_METHOD_CLAIM, ADMINISTRATOR_CLAIM, 'activeOrganizationId', 'sessionId',
   // The token's frame, and the identity fields Convex derives from it.
   'sub', 'iss', 'aud', 'exp', 'nbf', 'iat', 'jti', 'subject', 'issuer', 'tokenIdentifier',
   // The OpenID Connect standard claims, which Convex maps onto identity fields.
@@ -122,7 +129,7 @@ export const DEFAULT_GIFTS_PATH = '/gifts'
 export const DEFAULT_REFERRAL_PATH = '/r/:code'
 export const DEFAULT_PROFILE_PATH = '/profile'
 export const DEFAULT_SECURITY_PATH = '/security'
-/** The admin console, for the app-wide `admin` role only (module option `pages.admin`). */
+/** The admin console, for the app's administrators only (module option `pages.admin`). */
 export const DEFAULT_ADMIN_PATH = '/admin'
 /**
  * The app-wide roles the package treats as administrators unless an app

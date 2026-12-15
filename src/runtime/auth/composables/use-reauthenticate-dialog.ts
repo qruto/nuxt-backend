@@ -1,6 +1,7 @@
 import { computed, type ComputedRef, type MaybeRefOrGetter, onMounted, readonly, ref, type Ref, toValue } from 'vue'
 import { type BackendLabels, type LabelOverrides, useLabels, type UseLabelsReturn } from '../../core/composables/use-labels'
-import { useDialogTurn, useReauthentication, type UseReauthenticationReturn } from './use-reauthentication'
+import { useDialogTurn } from '../utils/reauthentication'
+import { useReauthentication, type UseReauthenticationReturn } from './use-reauthentication'
 
 export interface UseReauthenticateDialogOptions {
   /** Copy, over `appConfig.backend.labels.reauthenticate` and the translations. */

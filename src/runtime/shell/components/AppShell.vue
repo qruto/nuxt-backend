@@ -2,6 +2,7 @@
 import { computed, provide, resolveComponent } from 'vue'
 import { useRuntimeConfig } from '#imports'
 import { useAppShell } from '../composables/use-app-shell'
+import { useShellReauthentication } from '../../auth/utils/reauthentication'
 import type { LabelGroupOverrides } from '../../core/composables/use-labels'
 import { type AppShellSlots, IN_APP_SHELL } from './app-shell'
 
@@ -9,7 +10,8 @@ import { type AppShellSlots, IN_APP_SHELL } from './app-shell'
  * The frame of a signed-in app, for your layout: a header with your brand
  * and links, the workspace switcher, the notification bell and the account
  * menu, then the app-wide notices, then your page in the `<main>` landmark,
- * with the consent dialog and the connection status closing it. Signed out
+ * with the consent dialog and the connection status closing it, and the
+ * "Confirm it's you" dialog of a sensitive action once one needs it. Signed out
  * it shows your brand, your links and a sign-in link. The menus are
  * disclosures on the browser's native popover, placed with CSS anchor
  * positioning. The packaged pages inside it leave the header, the notices
@@ -47,6 +49,9 @@ const { t } = shell.labels
 // detected, so an app without one renders no bell and resolves nothing.
 const registered = (useRuntimeConfig().public.backend as { capabilities?: { notifications?: boolean } } | undefined)?.capabilities?.notifications === true
 const inbox = registered ? resolveComponent('NotificationInbox') : null
+
+// Loaded the first time an action needs it, on a page that mounts none of its own.
+const confirms = useShellReauthentication()
 
 const state = computed(() => (shell.isLoading.value ? 'loading' : 'ready'))
 </script>
@@ -114,6 +119,7 @@ const state = computed(() => (shell.isLoading.value ? 'loading' : 'ready'))
       <slot />
       <!-- A required consent waits behind a dialog on every page: the dialog is modal, so it sits anywhere in the page. -->
       <ConsentPrompt />
+      <LazyReauthenticateDialog v-if="confirms" />
       <div
         data-shell="status-region"
         data-backend-region="status"

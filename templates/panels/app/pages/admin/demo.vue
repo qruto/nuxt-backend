@@ -6,7 +6,7 @@ import { api } from '#backend/api'
 // free job per idea not drawn yet (backend/demo.ts). The console's guard
 // holds for the page, and the seed function is admin-tier itself.
 definePageMeta({
-  auth: { role: 'admin', hidden: true },
+  auth: { admin: true, hidden: true },
   adminTab: { label: 'Demo', order: 175 },
 })
 
