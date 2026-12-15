@@ -21,8 +21,7 @@ const BROKEN_BY: Readonly<Record<keyof BackendPaths, string>> = {
 /**
  * Cross-check each path the deployment links to or serves on against what
  * nuxt.config declares: they differ when the deployed code does not carry
- * the generated paths file (an old push, or an auth.ts or account.ts that
- * does not pass `paths` on). A path the deployment does not report is not
+ * the generated paths (an old push, or a `defineBackend` or `defineAuthConfig` call without `config`). A path the deployment does not report is not
  * checked; nothing when nuxt.config does not load.
  */
 export async function pagePathFindings(appConfig: () => Promise<AppConfig | null>, deployed: DeployedAuthConfig): Promise<PreflightFinding[]> {
@@ -37,6 +36,6 @@ export async function pagePathFindings(appConfig: () => Promise<AppConfig | null
     'page-paths',
     'fail',
     `The deployment's paths differ from nuxt.config's: ${apart.map(key => `${key} is ${deployed[key]} there and ${wanted[key]} in ${pathOption(key)}, so ${BROKEN_BY[key]}`).join('; ')}.`,
-    'Pass the `paths` of paths.generated.ts to defineBackendAuthConfig (auth.config.ts), setupAuth (auth.ts) and setupAccount (account.ts), then let `npx convex dev` push or deploy.',
+    'Keep `config` of config.generated.ts in the defineBackend call (backend.ts) and in defineAuthConfig (auth.config.ts), then push the backend: `npx nuxt-backend dev`, or deploy.',
   )]
 }

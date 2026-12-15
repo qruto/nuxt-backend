@@ -62,7 +62,7 @@ export function activePendings(pendings: PendingSpend[] | undefined, now: number
  * above zero — or, for a settle's `finalAmount`, zero or more. `v.number()`
  * admits `NaN` and the infinities, a negative debit is a credit, and a balance
  * that once turns `NaN` compares false against every amount. The app layer
- * checks first (`setupBilling`'s spends); this holds the same line for any
+ * checks first (the billing domain's spends); this holds the same line for any
  * other caller, before anything is written.
  */
 function assertAmount(value: number, label: string, { orZero = false } = {}): void {
@@ -74,7 +74,7 @@ function assertAmount(value: number, label: string, { orZero = false } = {}): vo
  * Reactive billing-entitlement cache served by the `backend` component itself
  * (the `billingEntitlements` table lives in this component's schema). Consumers
  * get feature-gating + credit balances out of the box without adding anything to
- * their own schema — the app-level `setupBilling` (see
+ * their own schema — the app-level billing domain (see
  * `src/convex/billing/index.ts`) syncs Polar's customer state into this
  * cache and reads it back reactively.
  *
@@ -320,7 +320,7 @@ export const settle = mutation({
 /**
  * {@link settle}, reporting what it did: how much of the reservation went back
  * to the balance, where the balance landed, and the auto-release job the
- * caller can now cancel. `setupAi` settles through this one — it needs the
+ * caller can now cancel. The AI domain settles through this one — it needs the
  * balance to fire the low-balance hook and the job id to cancel the abandoned
  * stream timer.
  */
@@ -596,7 +596,7 @@ export const clear = mutation({
 /**
  * Forget one billing entity: delete its entitlement cache row(s). The
  * erasure half of account deletion (`billing.forgetEntity`, typically from
- * the `onUserDeleted` auth hook) — the provider keeps its own customer
+ * the `user:deleted` hook) — the provider keeps its own customer
  * record; this only drops the cache derived from it. A no-op for an unknown
  * entity.
  */

@@ -2,10 +2,10 @@
 // reads against the latest version, the two kinds the package keeps for its
 // own (`storage`, `age`), the storage purposes, and the checks on what an app
 // declares. Pure (no Convex, no Better Auth, no Vue), so the `backend`
-// component's rows, the app's `setupAccount`, the sign-in hooks and the
+// component's rows, the app's account domain, the sign-in hooks and the
 // browser's consent manager read the same names.
 
-/** One consent an app declares in `setupAccount({ consents })`. */
+/** One consent an app declares in `defineBackend({ account: { consents } })`. */
 export interface ConsentDeclaration {
   /** The document's or opt-in's version. Raise it when the text changes, and everyone is asked again. */
   version: string

@@ -105,7 +105,7 @@ function openedSession(session: Record<string, unknown>, activeOrganizationId: s
 }
 
 /**
- * The one place the auth options are assembled: `setupAuth` builds every
+ * The one place the auth options are assembled: the auth domain builds every
  * auth instance through it, per request ctx. Tests call it with a memory
  * adapter to run real flows.
  *
@@ -118,7 +118,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
 ) {
   const resolvedAuthConfig = options.authConfig ?? authConfig
   const resolvedAuthOptions = options.authOptions ?? {}
-  const paths = resolveBackendPaths(options.paths, 'setupAuth')
+  const paths = resolveBackendPaths(options.paths)
   const resolvedBasePath = paths.auth
   // Better Auth needs an explicit baseURL or it warns and derives the origin
   // from each incoming request. The app proxies /api/auth to the Convex site,
@@ -143,7 +143,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
 
   // Deliver the sign-in, verification and email-change codes, and the
   // welcome and workspace-invitation emails through the app's email
-  // instance, which holds the templates (`setupEmail({ templates })`).
+  // instance, which holds the templates (`defineBackend({ email: { templates } })`).
   // User-supplied options win.
   // Note: this package is passwordless (passkey + OTP): the password-reset
   // code routes are off unless the app turns passwords on (disabledRoutes).
@@ -235,11 +235,11 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
 
   const onUserCreated = runtime?.onUserCreated
   // After a user is created: send the welcome email (if a transport is wired)
-  // and run the consumer's onUserCreated hook (workflows, analytics). The
+  // and run the app's user:created hook (workflows, analytics). The
   // account exists by now, so a welcome that cannot go out (test mode refusing
   // a real address, an override that renders no body) is logged, not thrown:
   // a throw would fail the sign-up the person just completed and skip
-  // onUserCreated.
+  // the user:created hook.
   const createAfterHook = emailCtx
     ? async (user: { id: string, email: string, name: string, locale?: string | null }, hookCtx: unknown) => {
       // The ticket that admitted it, on its ledger row and the activity trail;
@@ -261,11 +261,11 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
         }
         try {
           // Better Auth runs an after-hook again when it throws (a failing
-          // onUserCreated, say); the key keeps the welcome to one.
+          // user:created hook, say); the key keeps the welcome to one.
           if (!flows.welcome) await email!.sendTemplate(emailCtx, 'welcome', { email: user.email, name: user.name }, { locale: user.locale, idempotencyKey: `nuxt-backend:welcome:${user.id}` })
         }
         catch (error) {
-          logBackend('warn', 'auth.welcome_unsent', 'A new account\'s welcome email was not sent; the account was created and onUserCreated still runs.', error)
+          logBackend('warn', 'auth.welcome_unsent', 'A new account\'s welcome email was not sent; the account was created and the user:created hook still runs.', error)
         }
       }
       // An account is a billing entity with `billTo: 'user'`: billing's free plan hears of it.
@@ -375,7 +375,7 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
   // recent sign-in and for the account's address typed to confirm, and
   // refuses the only owner of a workspace others belong to — merged with
   // the consumer's own `deleteUser` options (theirs win field by field),
-  // and `onUserDeleted` chained after their `afterDelete`.
+  // and the user:deleted hook chained after their `afterDelete`.
   const consumerDeleteUser = resolvedAuthOptions.user?.deleteUser
   const onUserDeleted = runtime?.onUserDeleted
   const afterDelete = onUserDeleted && emailCtx
@@ -501,8 +501,8 @@ export function buildAuthOptions<DM extends GenericDataModel = GenericDataModel>
 }
 
 /**
- * The name the emails sign with: the email instance's brand (`setupEmail`'s
- * `brand.name`, else the display name of `EMAIL_FROM`, else the `SITE_URL`
+ * The name the emails sign with: the email instance's brand (the
+ * `brand.name` key, else the display name of `EMAIL_FROM`, else the `SITE_URL`
  * host), or, for a stand-in that only sends, the same names without the
  * configured one. Empty without any of them.
  */

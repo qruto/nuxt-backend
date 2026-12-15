@@ -428,10 +428,6 @@
         {
           "name": "defineAuthConfig",
           "to": "/docs/reference/api/auth-config"
-        },
-        {
-          "name": "defineBackendAuthConfig",
-          "to": "/docs/reference/api/auth-config"
         }
       ]
     },
@@ -1753,9 +1749,9 @@
       "kind": "Setup helpers",
       "items": [
         {
-          "name": "13 in all",
+          "name": "12 in all",
           "to": "/docs/reference/backend",
-          "label": "13 setup helpers in all"
+          "label": "12 setup helpers in all"
         }
       ]
     },

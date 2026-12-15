@@ -3,7 +3,7 @@ export default defineAppConfig({
     // <BackendNotices> in the shell offers more credits below this balance.
     billing: { lowCreditsThreshold: 30 },
     // A notification's words are labels: the inbox reads them here, its email and its
-    // push from labels.generated.ts, which the module writes from this file. App
+    // push from config.generated.ts, which the module writes from this file. App
     // config is one language's copy, and Panels speaks one. A multi-language app
     // gives its words per language in its i18n messages instead:
     // https://nuxt-backend.dev/docs/build/ui/customize/labels#one-language-or-many

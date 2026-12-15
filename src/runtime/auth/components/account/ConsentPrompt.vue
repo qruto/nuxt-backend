@@ -8,7 +8,7 @@ import type { BackendError } from '../../../core/utils/backend-error'
 
 /**
  * Asks for the consents a person has not given at their current version,
- * and nothing else: the required kinds `setupAccount({ consents })`
+ * and nothing else: the required kinds `defineBackend({ account: { consents } })`
  * declares after a version rises (the page waits behind a dialog until they
  * are accepted), the age of an account that never answered the minimum age,
  * and, while the app uses optional storage, one question per browser with

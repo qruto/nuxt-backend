@@ -58,15 +58,19 @@ const SOURCE_BATCHES_MAX = 1000
  * of an account for an export, and the internal mutation that erases them.
  *
  * @example
- * ```ts [backend/account.ts]
- * export const account = setupAccount(components, {
- *   billing,
- *   email,
- *   sources: {
- *     todos: {
- *       description: 'The to-dos the account wrote.',
- *       export: internal.todos.exportFor,
- *       forget: internal.todos.forgetFor,
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
+ *
+ * export const backend = defineBackend({
+ *   ...config,
+ *   account: {
+ *     sources: {
+ *       todos: {
+ *         description: 'The to-dos the account wrote.',
+ *         export: internal.todos.exportFor,
+ *         forget: internal.todos.forgetFor,
+ *       },
  *     },
  *   },
  * })
@@ -91,14 +95,14 @@ export interface AccountDataSource {
   forget?: FunctionReference<'mutation', 'internal', { userId?: string, email?: string }, { done: boolean } | null>
 }
 
-/** What `setupAccount` takes: the instances whose records it erases and exports, and your own sources. */
+/** What the account domain takes: the instances whose records it erases and exports, and your own sources. */
 export interface SetupAccountOptions {
   /** The backend's rate limiter: each of the account's writes spends its `write` limit, keyed by the account. */
   rateLimiter?: PackagedRateLimiter
-  /** Your `setupBilling` instance: the provider customers of the account's billing entities are deleted with it, and their orders exported. */
+  /** The app's billing domain: the provider customers of the account's billing entities are deleted with it, and their orders exported. */
   billing?: { forgetAccount: AccountBillingErasure, exportAccount: AccountBillingExport }
   /**
-   * Your `setupEmail` instance: the address's contact at the email provider
+   * The app's email domain: the address's contact at the email provider
    * is removed, and the emails of a scheduled and a cancelled deletion go
    * through it. Without it a deletion is still scheduled, but nothing is
    * emailed (`account.deletion_email_unsent`).
@@ -111,13 +115,13 @@ export interface SetupAccountOptions {
    */
   graceMs?: number
   /**
-   * The app's paths, from the `paths.generated.ts` the Nuxt module writes
+   * The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes
    * from nuxt.config: `keepAccount` is the page the "keep my account" link
    * opens, `{SITE_URL}{paths.keepAccount}?token=…` (`pages.keepAccount`,
    * default `/account/keep`).
    */
   paths?: Partial<BackendPaths>
-  /** Your `setupAudit` instance: an export is recorded through it (`account.data_exported`); without it, on the component's own trail. */
+  /** The app's events domain: an export is recorded through it (`account.data_exported`); without it, on the component's own trail. */
   audit?: Pick<Audit, 'recordBackendEvent'>
   /** Your own tables, by a key of yours: what each holds, and how it is exported and erased. */
   sources?: Record<string, AccountDataSource>
@@ -149,10 +153,9 @@ export interface OnboardingState {
 export type AccountConsentCtx = Pick<GenericMutationCtx<GenericDataModel>, 'runQuery' | 'runMutation'>
 
 /**
- * What `setupAuth` reads of the account at sign-up: the minimum age to ask
- * a new account, and the writer that records what it agreed to. Pass the
- * whole `setupAccount` instance as `setupAuth({ account })`; nothing else
- * calls it.
+ * What the auth domain reads of the account at sign-up: the minimum age to ask
+ * a new account, and the writer that records what it agreed to. Nothing
+ * else calls it.
  */
 export interface AccountGate {
   /** The youngest age a new account may be; `undefined` when the app sets none. */
@@ -275,7 +278,7 @@ const vErasureArgs = v.object({
   failed: v.optional(v.array(v.string())),
   /** The late round this run belongs to, from 1; absent in an erasure's first run. */
   round: v.optional(v.number()),
-  /** Run every erasure whose app part gave up again, from its kept plan (`npx convex run account:eraseAccountData '{"retryFailed":true}'`). */
+  /** Run every erasure whose app part gave up again, from its kept plan (`npx convex run backend:eraseAccountData '{"retryFailed":true}'`). */
   retryFailed: v.optional(v.boolean()),
   /** The call scheduled for the end of a grace period: the account to erase unless its deletion was cancelled. */
   due: v.optional(v.string()),
@@ -288,7 +291,7 @@ const vExportStatus = v.object({ latest: v.union(vExport, v.null()), remaining: 
 
 /** Export and complete erasure for one app: `backend.account`, from the `account` key of `defineBackend`. */
 export interface Account {
-  /** The functions `backend/account.ts` re-exports, behind `useAccount` and `<AccountData>`. */
+  /** The functions `backend/backend.ts` deploys, behind `useAccount` and `<AccountData>`. */
   api: {
     /**
      * Export the caller's data: everything the package keeps of the
@@ -324,7 +327,7 @@ export interface Account {
      * email contact, your own sources), retried with a growing wait, and
      * the call scheduled for the end of a grace period, which starts the
      * erasure unless the deletion was cancelled.
-     * Exported from `backend/account.ts`, where an erasure finds it by name.
+     * Exported from `backend/backend.ts`, where an erasure finds it by name.
      */
     eraseAccountData: RegisteredAction<'internal', ErasureArgs, Promise<null>>
     /**
@@ -381,7 +384,7 @@ export interface Account {
    * component's tables in batches, then the providers' records and your
    * own sources, each retried, until nothing is left. The account's own
    * deletion (`/delete-user`, `/admin/remove-user`) runs it once
-   * `setupAuth` gets this instance as `account`; call it yourself to
+   * the auth domain gets this instance as `account`; call it yourself to
    * delete an account from server code, which deletes the account itself
    * too. Refuse it first for an owner whose workspaces would be left
    * without one ({@link Account.soleOwnerships}).
@@ -441,12 +444,12 @@ export interface Account {
    * run before the terms are accepted.
    */
   requireConsent: (ctx: AccountReadCtx, input: { userId: string, kinds?: string[] }) => Promise<void>
-  /** What `setupAuth` reads at sign-up: pass the whole instance as `setupAuth({ account })`. */
+  /** What the auth domain reads at sign-up. */
   gate: AccountGate
   /**
    * The page the "keep my account" link opens, as resolved from `paths`
-   * (`pages.keepAccount`). `setupAuth({ account })` reports it through
-   * `auth:authConfig`, so `doctor`'s `page-paths` compares the path the
+   * (`pages.keepAccount`). The auth domain reports it through
+   * `backend:authConfig`, so `doctor`'s `page-paths` compares the path the
    * link really uses with nuxt.config.
    */
   keepPath: string
@@ -547,26 +550,25 @@ interface ExportedFile {
  * the account page calls (`useAccount`, `<AccountData>`) and the app's
  * part of an erasure; `forget` erases an account, or someone without one by
  * address; `soleOwnerships` says whose deletion would leave a workspace
- * without an owner. Pass the instance to `setupAuth({ account })`, so an
- * account's own deletion erases everything.
+ * without an owner. An account's own deletion erases everything through
+ * it.
  *
  * @example
- * ```ts [backend/account.ts]
- * import { setupAccount } from 'nuxt-backend/auth'
- * import { components } from './_generated/api'
- * import { audit } from './audit'
- * import { billing } from './billing'
- * import { email } from './email'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const account = setupAccount(components, { billing, email, audit })
- * export const { exportAccountData, getAccountExport, eraseAccountData } = account.api
+ * export const backend = defineBackend({
+ *   ...config,
+ *   account: { graceMs: 30 * DAY, minimumAge: 16 },
+ * })
  * ```
  */
 export function setupAccount(components: AccountComponents, options: SetupAccountOptions = {}): Account {
-  assertDeclarations(options.consents, 'setupAccount({ consents })')
+  assertDeclarations(options.consents, 'defineBackend({ account: { consents } })')
   const { minimumAge } = options
   if (minimumAge !== undefined && (!Number.isInteger(minimumAge) || minimumAge < 1 || minimumAge > 99)) {
-    throw new Error('[nuxt-backend] setupAccount({ minimumAge }): pass a whole number of years from 1 to 99.')
+    throw new Error('[nuxt-backend] defineBackend({ account: { minimumAge } }): pass a whole number of years from 1 to 99.')
   }
   const declared = options.consents ?? {}
   const fn = packagedBuilders({ components: components as never, rateLimiter: options.rateLimiter })
@@ -664,7 +666,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     const plan = { ...target, deleted: args.deleted ?? [], left: args.left ?? [] }
     await ctx.runMutation(refs.erasures.keepFailure, { ...plan, done, failed, rounds: round })
     if (round <= LATE_ROUNDS) await ctx.scheduler.runAfter(LATE_RETRY_MS * 4 ** (round - 1), eraseByName, { ...plan, done, round: round + 1 })
-    else logBackend('error', 'account.erasure_failed', `An account's erasure still fails at ${failed.join(', ')} after ${round} rounds; its plan is kept: run account:eraseAccountData with { retryFailed: true } once the cause is fixed.`)
+    else logBackend('error', 'account.erasure_failed', `An account's erasure still fails at ${failed.join(', ')} after ${round} rounds; its plan is kept: run \`npx convex run backend:eraseAccountData '{"retryFailed":true}'\` once the cause is fixed.`)
   }
 
   /** Run every kept plan again, from the participants it has left, with its late rounds afresh. */
@@ -704,11 +706,8 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
   }
 
   const graceMs = options.graceMs ?? DEFAULT_GRACE_MS
-  if (!Number.isFinite(graceMs) || graceMs < 0) throw new TypeError(`[nuxt-backend] setupAccount: graceMs is a number of milliseconds from zero up, not ${String(options.graceMs)}.`)
-  if ('keepPath' in options) {
-    throw new TypeError('[nuxt-backend] setupAccount no longer takes `keepPath`: set `backend.pages.keepAccount` in nuxt.config, and pass the `paths` of paths.generated.ts, which the Nuxt module writes from it.')
-  }
-  const keepPath = resolveBackendPaths(options.paths, 'setupAccount').keepAccount
+  if (!Number.isFinite(graceMs) || graceMs < 0) throw new TypeError(`[nuxt-backend] defineBackend({ account }): \`graceMs\` is a number of milliseconds from zero up, not ${String(options.graceMs)}.`)
+  const keepPath = resolveBackendPaths(options.paths).keepAccount
 
   /** The account's address and language, for the emails of its deletion. */
   const recipientOf = async (ctx: Pick<AccountWriteCtx, 'runQuery'>, userId: string) => {
@@ -723,7 +722,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
       const recipient = await recipientOf(ctx, userId)
       const payload = recipient ? data(recipient.email) : null
       if (!sendTemplate || !recipient || !payload) {
-        logBackend('warn', 'account.deletion_email_unsent', 'An account\'s deletion notice was not emailed: setupAccount has no email instance, or the deployment has no SITE_URL.')
+        logBackend('warn', 'account.deletion_email_unsent', 'An account\'s deletion notice was not emailed: the deployment has no SITE_URL, or the account no address.')
         return
       }
       await sendTemplate(ctx as never, name, payload, { locale: recipient.locale, idempotencyKey })
@@ -851,7 +850,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   const declaredKind = (kind: string, what: string): ConsentDeclaration => {
     const declaration = Object.hasOwn(declared, kind) ? declared[kind] : undefined
-    if (!declaration) throw backendError('invalid_input', { field: 'kind' }, `[nuxt-backend] ${what}: \`${kind}\` is no kind \`setupAccount({ consents })\` declares.`)
+    if (!declaration) throw backendError('invalid_input', { field: 'kind' }, `[nuxt-backend] ${what}: \`${kind}\` is no kind \`defineBackend({ account: { consents } })\` declares.`)
     return declaration
   }
 

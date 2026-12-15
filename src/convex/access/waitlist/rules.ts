@@ -1,7 +1,7 @@
 // The waitlist's vocabulary and arithmetic: the statuses an entry goes
 // through, the order people wait in, the signed link that shows a person
 // their place, and the checks on what a join carries. Pure (no Convex, no
-// Better Auth), so the `backend` component's rows, the app's `setupWaitlist`
+// Better Auth), so the `backend` component's rows, the app's waitlist domain
 // and the sign-in hooks read the same names.
 
 import { base64url, sameText, taggedHmacKey } from '../../core/tokens.js'
@@ -63,7 +63,7 @@ export const DEFAULT_BOOST: WaitlistBoostRule = { perFriend: DAY_MS, cap: 10, we
 export const WAITLIST_BOOST_MAX_MS = 365 * DAY_MS
 
 /**
- * The waitlist's rule, checked, as the sign-in gate and `setupWaitlist`
+ * The waitlist's rule, checked, as the sign-in gate and the waitlist domain
  * read it: how sharing moves people, whether a person may read their place
  * and the size of the list, and whether a sharer hears of a friend.
  */
@@ -75,7 +75,7 @@ export interface WaitlistRule {
   notify: boolean
 }
 
-/** How sharing moves people up the line, as `setupAccess({ waitlist: { boost } })` takes it. Durations in milliseconds. */
+/** How sharing moves people up the line, as `defineBackend({ access: { waitlist: { boost } } })` takes it. Durations in milliseconds. */
 export interface WaitlistBoostOptions {
   /** How far each friend who joins through a person's link moves them up the line. Default a day; at most a year. */
   perFriend?: number
@@ -87,7 +87,7 @@ export interface WaitlistBoostOptions {
   notify?: boolean
 }
 
-/** The waitlist's rule as `setupAccess({ waitlist })` takes it. */
+/** The waitlist's rule as `defineBackend({ access: { waitlist } })` takes it. */
 export interface WaitlistOptions {
   /** How sharing moves people; `false` turns it off. Default: a day a friend, up to ten, nothing for the friend. */
   boost?: WaitlistBoostOptions | false
@@ -95,7 +95,7 @@ export interface WaitlistOptions {
   place?: { rank?: boolean }
 }
 
-/** The rule `setupAccess({ waitlist })` names, checked: whole milliseconds, a positive step, a cap of at least one friend or none. */
+/** The rule `defineBackend({ access: { waitlist } })` names, checked: whole milliseconds, a positive step, a cap of at least one friend or none. */
 export function checkedWaitlistRule(options: WaitlistOptions | undefined): WaitlistRule {
   const rank = options?.place?.rank !== false
   const boost = options?.boost
@@ -103,9 +103,9 @@ export function checkedWaitlistRule(options: WaitlistOptions | undefined): Waitl
   const perFriend = boost?.perFriend ?? DEFAULT_BOOST.perFriend
   const cap = boost?.cap === undefined ? DEFAULT_BOOST.cap : boost.cap
   const welcome = boost?.welcome ?? DEFAULT_BOOST.welcome
-  if (!Number.isInteger(perFriend) || perFriend < 60_000 || perFriend > WAITLIST_BOOST_MAX_MS) throw new TypeError('[nuxt-backend] setupAccess: `waitlist.boost.perFriend` is a whole number of milliseconds, from a minute to a year.')
-  if (cap !== null && (!Number.isInteger(cap) || cap < 1)) throw new TypeError('[nuxt-backend] setupAccess: `waitlist.boost.cap` is a whole number of friends, at least 1, or `null` for no limit. To turn sharing off, pass `boost: false`.')
-  if (!Number.isInteger(welcome) || welcome < 0 || welcome > WAITLIST_BOOST_MAX_MS) throw new TypeError('[nuxt-backend] setupAccess: `waitlist.boost.welcome` is a whole number of milliseconds, from 0 to a year.')
+  if (!Number.isInteger(perFriend) || perFriend < 60_000 || perFriend > WAITLIST_BOOST_MAX_MS) throw new TypeError('[nuxt-backend] defineBackend({ access }): `waitlist.boost.perFriend` is a whole number of milliseconds, from a minute to a year.')
+  if (cap !== null && (!Number.isInteger(cap) || cap < 1)) throw new TypeError('[nuxt-backend] defineBackend({ access }): `waitlist.boost.cap` is a whole number of friends, at least 1, or `null` for no limit. To turn sharing off, pass `boost: false`.')
+  if (!Number.isInteger(welcome) || welcome < 0 || welcome > WAITLIST_BOOST_MAX_MS) throw new TypeError('[nuxt-backend] defineBackend({ access }): `waitlist.boost.welcome` is a whole number of milliseconds, from 0 to a year.')
   return { boost: { perFriend, cap, welcome }, rank, notify: boost?.notify === true }
 }
 
@@ -165,14 +165,14 @@ export function answersProblem(questions: WaitlistQuestions | undefined, answers
   return null
 }
 
-/** The questions as `setupWaitlist` takes them, checked: a few keys, each with a few distinct, non-empty choices. */
+/** The questions as the waitlist domain takes them, checked: a few keys, each with a few distinct, non-empty choices. */
 export function checkedQuestions(questions: WaitlistQuestions | undefined): WaitlistQuestions {
   const entries = Object.entries(questions ?? {})
-  if (entries.length > WAITLIST_QUESTIONS_MAX) throw new TypeError(`[nuxt-backend] setupWaitlist: at most ${WAITLIST_QUESTIONS_MAX} questions.`)
+  if (entries.length > WAITLIST_QUESTIONS_MAX) throw new TypeError(`[nuxt-backend] defineBackend({ access }): \`waitlist.questions\` takes at most ${WAITLIST_QUESTIONS_MAX} questions.`)
   for (const [key, choices] of entries) {
-    if (!/^[\w-]{1,32}$/.test(key)) throw new TypeError(`[nuxt-backend] setupWaitlist: the question "${key}" needs a key of letters, digits, "_" or "-", up to 32 characters.`)
+    if (!/^[\w-]{1,32}$/.test(key)) throw new TypeError(`[nuxt-backend] defineBackend({ access }): \`waitlist.questions\`: the question "${key}" needs a key of letters, digits, "_" or "-", up to 32 characters.`)
     if (!choices.length || choices.length > WAITLIST_CHOICES_MAX || new Set(choices).size !== choices.length || choices.some(choice => !choice.trim() || choice.length > 64)) {
-      throw new TypeError(`[nuxt-backend] setupWaitlist: the question "${key}" needs 1-${WAITLIST_CHOICES_MAX} distinct choices of up to 64 characters.`)
+      throw new TypeError(`[nuxt-backend] defineBackend({ access }): \`waitlist.questions\`: the question "${key}" needs 1-${WAITLIST_CHOICES_MAX} distinct choices of up to 64 characters.`)
     }
   }
   return Object.fromEntries(entries)

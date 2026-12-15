@@ -1,8 +1,8 @@
 // Email topics and the sending rules: what an app declares on
-// `setupEmail({ topics, caps })`, the checks on it, the signed links of the
+// `defineBackend({ email: { topics, caps } })`, the checks on it, the signed links of the
 // unsubscribe route and of a double opt-in, and the time arithmetic of the
 // weekly cap and quiet hours. Runtime-neutral (no Vue, no Convex runtime):
-// the app's `setupEmail`, the component that keeps each person's choices and
+// the app's email domain, the component that keeps each person's choices and
 // the pages that show them read one definition.
 
 import { v } from 'convex/values'

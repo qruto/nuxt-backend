@@ -183,15 +183,15 @@ const DECLARATION_CHECKS: ReadonlyArray<(declared: Declaration, site: Declaratio
   },
 ]
 
-/** A rate limiter compatible with `setupRateLimiter(...)` from `nuxt-backend/server`. */
+/** A rate limiter compatible with `backend.limits`. */
 export interface FunctionsRateLimiter {
   // A method signature, not a function-typed property: methods are compared
-  // bivariantly, so `setupRateLimiter`'s limiter, whose names and options are
+  // bivariantly, so the package's limiter, whose names and options are
   // typed by its own limits, still assigns to this shape.
   limit(ctx: never, name: never, options?: never): Promise<unknown>
 }
 
-/** What a `feature` declaration needs of the app's billing: `setupBilling`'s return satisfies it. */
+/** What a `feature` declaration needs of the app's billing: `backend.billing` satisfies it. */
 export interface FunctionsBilling {
   requireFeature(ctx: AuthorizationCtx, feature: string): Promise<void>
 }
@@ -204,7 +204,7 @@ export interface CreateFunctionsOptions {
   components: FunctionsComponents
   /** The app's billing: a function's `feature` is checked against it. */
   billing?: FunctionsBilling
-  /** Your `setupRateLimiter` instance, to guard the tiers' writes with `limits`. */
+  /** The app's rate limiter, to guard the tiers' writes with `limits`. */
   rateLimiter?: FunctionsRateLimiter
   /**
    * The limit each builder's **mutations and actions** spend unless a
@@ -263,8 +263,8 @@ function reportingActions<Builder>(builder: Builder): Builder {
  *
  * Every builder's action reports a crash of its handler, or an
  * `unavailable` refusal, to the monitoring service `MONITORING_DSN` names,
- * then rethrows it. Pass your trigger-wrapped `mutation` to keep aggregate
- * triggers composing.
+ * then rethrows it. Your trigger-wrapped `mutation`, under the `builders`
+ * key, keeps aggregate triggers composing.
  *
  * `setUserRole` is the internal mutation that sets an app-wide role by
  * email: `npx nuxt-backend doctor --fix` runs it to make your first
@@ -274,15 +274,9 @@ export function createFunctions<DM extends GenericDataModel>(
   builders: Builders<DM>,
   options: CreateFunctionsOptions,
 ) {
-  if (!options?.components?.backend?.adapter) {
-    throw new TypeError('[nuxt-backend] createFunctions takes your generated components: createFunctions({ query, mutation, action }, { components }), with components from ./_generated/api.')
-  }
   const authorization = createAuthorization(options.components)
   const administrators: Administrators = options.administrators ?? { roles: DEFAULT_ADMIN_ROLES, userIds: [] }
   const known = options.limitNames ? new Set(options.limitNames) : undefined
-  for (const [tierName, limit] of Object.entries(options.limits ?? {})) {
-    if (known && limit && !known.has(limit)) throw new TypeError(`[nuxt-backend] createFunctions: limits.${tierName} names ${JSON.stringify(limit)}, which the rate limiter does not define.`)
-  }
 
   // The limit a write spends: the function's own, none for `false`, or its builder's.
   const consumeLimit = async (ctx: AuthorizationCtx, tierName: keyof NonNullable<CreateFunctionsOptions['limits']>, declared: FunctionDeclaration, user: AuthorizationUser) => {

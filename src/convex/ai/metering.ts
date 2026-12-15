@@ -23,7 +23,7 @@ type ActionRunCtx = RunCtx & GenericActionCtx<GenericDataModel>
  * An unmetered call's cost moves nothing, so it is left alone.
  */
 function requireMeteredCost({ meter, cost }: { meter: string | false, cost: number }): void {
-  if (meter !== false) requireCreditAmount(cost, 'setupAi: a metered call\'s `cost`')
+  if (meter !== false) requireCreditAmount(cost, 'a metered call\'s `cost`')
 }
 
 /**
@@ -75,7 +75,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
 
   /**
    * The model a call must be able to reach before anything is counted: the
-   * one it names, or setupAi's when its cost is the model's to report. Any
+   * one it names, or the AI domain's when its cost is the model's to report. Any
    * other model is checked when the handler calls it, and the reservation
    * released when it cannot be reached.
    */
@@ -153,7 +153,7 @@ export function createMetering({ config, billing, rateLimiter, cache, refuseAi, 
   const modelPicker = (own: AiModel | undefined, calls: ModelCall[]) => (model?: AiModel): MeteredModel => {
     const chosen = model ?? own ?? config.model
     if (chosen === undefined) {
-      throw new Error('[nuxt-backend] ctx.model(): no model to call — set `model` on setupAi or on the action, or pass one.')
+      throw new Error('[nuxt-backend] ctx.model(): no model to call — set `model` on the action or under the `ai` key of defineBackend, or pass one.')
     }
     requireModelId(chosen, 'ctx.model()')
     return meteredModel(routeModel(chosen, undefined, routing), calls, routing.region)

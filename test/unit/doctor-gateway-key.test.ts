@@ -32,7 +32,7 @@ function app({ deployment, backend }: { deployment: string, backend: Record<stri
 }
 
 const NAMES_A_MODEL = {
-  'ai.ts': `export const ai = setupAi(components, { billing, model: 'openai/gpt-5-mini' })\n`,
+  'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { model: 'openai/gpt-5-mini' } })\n`,
   'chat.ts': `export const chat = ai.stream({ name: 'chat', model: "anthropic/claude-sonnet-4.5", handler: async (ctx) => {} })\n`,
 }
 
@@ -121,7 +121,7 @@ describe('doctor\'s gateway key finding', () => {
   })
 
   it('passes when no model is named: nothing needs the key', async () => {
-    app({ deployment: 'dev:happy-otter-123', backend: { 'ai.ts': 'export const ai = setupAi(components, { billing })\n' } })
+    app({ deployment: 'dev:happy-otter-123', backend: { 'backend.ts': 'export const backend = defineBackend({ ...config, billing: {}, ai: {} })\n' } })
     expect(await keyFinding()).toMatchObject({ status: 'pass' })
   })
 
@@ -170,7 +170,7 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
   })
 
   it('needs the key once the backend pins inference to the EU: only the Vercel AI Gateway serves it', async () => {
-    app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, 'ai.ts': `export const ai = setupAi(components, { billing, model: 'openai/gpt-5-mini', inferenceRegion: 'eu' })\n` } })
+    app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { model: 'openai/gpt-5-mini', inferenceRegion: 'eu' } })\n` } })
     installProvider()
     const found = await keyFinding()
     expect(found.status).toBe('warn')
@@ -191,9 +191,9 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
     expect(found.message).not.toContain('Convex AI Gateway')
   })
 
-  describe('with the order setupAi({ gateway }) names', () => {
-    /** A backend whose setupAi names `gateway` as written. */
-    const withGateway = (gateway: string, extra = '') => ({ ...NAMES_A_MODEL, 'ai.ts': `export const ai = setupAi(components, { billing, model: 'openai/gpt-5-mini', gateway: ${gateway}${extra} })\n` })
+  describe('with the order defineBackend({ ai: { gateway } }) names', () => {
+    /** A backend whose `ai` key names `gateway` as written. */
+    const withGateway = (gateway: string, extra = '') => ({ ...NAMES_A_MODEL, 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { model: 'openai/gpt-5-mini', gateway: ${gateway}${extra} } })\n` })
 
     it('reads the order from a literal, and nothing else', () => {
       app({ deployment: 'dev:happy-otter-123', backend: withGateway(`'vercel'`) })
@@ -202,29 +202,29 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
       expect(chosenGateways(rootDir)).toEqual(['vercel', 'convex'])
       for (const code of [
         `generateText({ model, providerOptions: { gateway: { order: ['vertex'] } } })`,
-        `// setupAi(components, { billing, gateway: 'vercel' })`,
-        `setupAi(components, { billing, providerOptions: { gateway: { order: ['vertex'] } } })`,
-        `const help = "setupAi(components, { gateway: 'vercel' })"`,
+        `// defineBackend({ ...config, billing: {}, ai: { gateway: 'vercel' } })`,
+        `defineBackend({ ...config, billing: {}, ai: { providerOptions: { gateway: { order: ['vertex'] } } } })`,
+        `const help = "defineBackend({ ...config, billing: {}, ai: { gateway: 'vercel' } })"`,
       ]) {
-        app({ deployment: 'dev:happy-otter-123', backend: { 'ai.ts': `${code}\n` } })
+        app({ deployment: 'dev:happy-otter-123', backend: { 'backend.ts': `${code}\n` } })
         expect(chosenGateways(rootDir)).toBeUndefined()
       }
     })
 
     it('says when the order is no literal it reads, rather than assume the default', () => {
       for (const code of [
-        `setupAi(components, { billing, gateway: process.env.AI_ROUTE })`,
-        `const gateway = 'vercel'\nsetupAi(components, { billing, gateway })`,
-        `setupAi(components, { billing, gateway: [] })`,
-        `setupAi(components, { ...options, billing })`,
-        `setupAi(components, options)`,
+        `defineBackend({ ...config, billing: {}, ai: { gateway: process.env.AI_ROUTE } })`,
+        `const gateway = 'vercel'\ndefineBackend({ ...config, billing: {}, ai: { gateway } })`,
+        `defineBackend({ ...config, billing: {}, ai: { gateway: [] } })`,
+        `defineBackend({ ...config, billing: {}, ai: { ...options } })`,
+        `defineBackend({ ...config, billing: {}, ai: options })`,
       ]) {
-        app({ deployment: 'dev:happy-otter-123', backend: { 'ai.ts': `${code}\n` } })
+        app({ deployment: 'dev:happy-otter-123', backend: { 'backend.ts': `${code}\n` } })
         expect(chosenGateways(rootDir), code).toBe('unread')
       }
-      app({ deployment: 'dev:happy-otter-123', backend: { 'ai.ts': `setupAi(components, { gateway: 'vercel' })\n`, 'other.ts': `setupAi(components, { gateway: 'convex' })\n` } })
+      app({ deployment: 'dev:happy-otter-123', backend: { 'backend.ts': `defineBackend({ ...config, billing: {}, ai: { gateway: 'vercel' } })\n`, 'other.ts': `defineBackend({ ...config, billing: {}, ai: { gateway: 'convex' } })\n` } })
       expect(chosenGateways(rootDir)).toBe('unread')
-      app({ deployment: 'dev:happy-otter-123', backend: { 'ai.ts': `setupAi(components, { gateway: 'vercel' })\n`, 'other.ts': `setupAi(components, { "gateway": ['vercel'] })\n` } })
+      app({ deployment: 'dev:happy-otter-123', backend: { 'backend.ts': `defineBackend({ ...config, billing: {}, ai: { gateway: 'vercel' } })\n`, 'other.ts': `defineBackend({ ...config, billing: {}, ai: { "gateway": ['vercel'] } })\n` } })
       expect(chosenGateways(rootDir)).toEqual(['vercel'])
     })
 
@@ -263,11 +263,11 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
       writeFileSync(join(rootDir, '.env.local'), 'CONVEX_SELF_HOSTED_URL=https://convex.example.com\n')
       mkdirSync(join(rootDir, 'backend'), { recursive: true })
       for (const gateway of [`'convex'`, `'convex', inferenceRegion: 'eu'`]) {
-        writeFileSync(join(rootDir, 'backend/ai.ts'), `export const ai = setupAi(components, { billing, model: 'openai/gpt-5-mini', gateway: ${gateway} })\n`)
+        writeFileSync(join(rootDir, 'backend/backend.ts'), `export const backend = defineBackend({ ...config, billing: {}, ai: { model: 'openai/gpt-5-mini', gateway: ${gateway} } })\n`)
         installProvider()
         const found = await keyFinding()
         expect(found.status).toBe('warn')
-        expect(CAPABILITIES.ai.detect({ ...context, findings: [found] })).toEqual({ state: 'missing', reason: 'its models are refused: no gateway in setupAi({ gateway }) or a route of setupAi({ routes }) can serve this deployment' })
+        expect(CAPABILITIES.ai.detect({ ...context, findings: [found] })).toEqual({ state: 'missing', reason: 'its models are refused: no gateway in defineBackend({ ai: { gateway } }) or a route of defineBackend({ ai: { routes } }) can serve this deployment' })
         expect(capabilityStatus('ai', { ...context, findings: [found] }).missingEnv).toEqual([])
       }
     })
@@ -305,7 +305,7 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
       expect(found.message).not.toContain('go through the Convex AI Gateway')
       expect((await keyFinding({ prod: true })).status).toBe('fail')
       deployed.names = 'AUTH_SECRET\nSITE_URL\nAI_GATEWAY_API_KEY\n'
-      expect(await keyFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('setupAi({ gateway: \'vercel\' })') })
+      expect(await keyFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('defineBackend({ ai: { gateway: \'vercel\' } })') })
     })
 
     it('passes the Convex AI Gateway alone on Convex Cloud, and names a key it never reads', async () => {
@@ -329,7 +329,7 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
       const selfHosted = await keyFinding()
       expect(selfHosted.status).toBe('warn')
       expect(selfHosted.message).toContain('a self-hosted deployment never has')
-      expect(selfHosted.fixHint).toContain('Add \'vercel\' to setupAi({ gateway })')
+      expect(selfHosted.fixHint).toContain('Add \'vercel\' to defineBackend({ ai: { gateway } })')
     })
 
     it('takes the Vercel AI Gateway first with the key, and the Convex one without it', async () => {
@@ -337,13 +337,13 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
       installProvider()
       const unkeyed = await keyFinding()
       expect(unkeyed.status).toBe('pass')
-      expect(unkeyed.message).toContain('go through the Convex AI Gateway, next in setupAi({ gateway })')
+      expect(unkeyed.message).toContain('go through the Convex AI Gateway, next in defineBackend({ ai: { gateway } })')
       deployed.names = 'AUTH_SECRET\nSITE_URL\nAI_GATEWAY_API_KEY\n'
-      expect(await keyFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('first in setupAi({ gateway })') })
+      expect(await keyFinding()).toMatchObject({ status: 'pass', message: expect.stringContaining('first in defineBackend({ ai: { gateway } })') })
     })
 
-    describe('and the routes setupAi({ routes }) gives some models', () => {
-      const withRoutes = (routes: string, extra = '') => ({ ...NAMES_A_MODEL, 'ai.ts': `export const ai = setupAi(components, { billing, model: 'openai/gpt-5-mini'${extra}, routes: ${routes} })\n` })
+    describe('and the routes defineBackend({ ai: { routes } }) gives some models', () => {
+      const withRoutes = (routes: string, extra = '') => ({ ...NAMES_A_MODEL, 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { model: 'openai/gpt-5-mini'${extra}, routes: ${routes} } })\n` })
 
       it('reads the routes from a literal map, and says when they are none it reads', () => {
         app({ deployment: 'dev:happy-otter-123', backend: withRoutes(`{ 'anthropic/*': 'vercel', "openai/gpt-image-2": ['vercel', 'convex', 'vercel'] }`) })
@@ -354,7 +354,7 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
           app({ deployment: 'dev:happy-otter-123', backend: withRoutes(routes) })
           expect(chosenRoutes(rootDir), routes).toBe('unread')
         }
-        app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, 'ai.ts': `const routes = { 'anthropic/*': 'vercel' }\nexport const ai = setupAi(components, { billing, routes })\n` } })
+        app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, 'backend.ts': `const routes = { 'anthropic/*': 'vercel' }\nexport const backend = defineBackend({ ...config, billing: {}, ai: { routes } })\n` } })
         expect(chosenRoutes(rootDir)).toBe('unread')
       })
 
@@ -362,8 +362,8 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
         app({ deployment: 'dev:happy-otter-123', backend: withRoutes('ROUTES') })
         installProvider()
         const found = await keyFinding()
-        expect(found).toMatchObject({ status: 'warn', message: expect.stringContaining('Doctor cannot read the gateway order: setupAi({ routes })') })
-        expect(found.fixHint).toContain('Write `routes` in setupAi')
+        expect(found).toMatchObject({ status: 'warn', message: expect.stringContaining('Doctor cannot read the gateway order: defineBackend({ ai: { routes } })') })
+        expect(found.fixHint).toContain('Write `routes` under the `ai` key of defineBackend')
       })
 
       it('reads a model named only in ctx.image(), and checks it by its route', async () => {
@@ -383,8 +383,8 @@ describe('doctor\'s model route on Convex Cloud, with the Convex AI Gateway\'s p
         installProvider()
         const unkeyed = await keyFinding()
         expect(unkeyed.status).toBe('warn')
-        expect(unkeyed.message).toContain('Under setupAi({ gateway })\'s order: openai/gpt-5-mini go through the Convex AI Gateway')
-        expect(unkeyed.message).toContain('Routed by \'anthropic/*\' (vercel): its route \'anthropic/*\' in setupAi({ routes }) sends anthropic/claude-sonnet-4.5 through the Vercel AI Gateway alone')
+        expect(unkeyed.message).toContain('Under defineBackend({ ai: { gateway } })\'s order: openai/gpt-5-mini go through the Convex AI Gateway')
+        expect(unkeyed.message).toContain('Routed by \'anthropic/*\' (vercel): its route \'anthropic/*\' in defineBackend({ ai: { routes } }) sends anthropic/claude-sonnet-4.5 through the Vercel AI Gateway alone')
         expect((await keyFinding({ prod: true })).status).toBe('fail')
         deployed.names = 'AUTH_SECRET\nSITE_URL\nAI_GATEWAY_API_KEY\n'
         expect((await keyFinding()).status).toBe('pass')
@@ -427,9 +427,9 @@ describe('the ai capability and its models', () => {
 
   it('is missing when the order cannot serve the deployment, though the key is set', async () => {
     deployed.names = 'AUTH_SECRET\nSITE_URL\nAI_GATEWAY_API_KEY\n'
-    app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, 'ai.ts': `export const ai = setupAi(components, { billing, model: 'openai/gpt-5-mini', gateway: 'convex' })\n` } })
+    app({ deployment: 'dev:happy-otter-123', backend: { ...NAMES_A_MODEL, 'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { model: 'openai/gpt-5-mini', gateway: 'convex' } })\n` } })
     const keyed = { ...context, deployed: new Set(['BILLING_ACCESS_TOKEN', 'AI_GATEWAY_API_KEY']) }
-    expect(CAPABILITIES.ai.detect({ ...keyed, findings: [await keyFinding()] })).toEqual({ state: 'missing', reason: 'its models are refused: no gateway in setupAi({ gateway }) or a route of setupAi({ routes }) can serve this deployment' })
+    expect(CAPABILITIES.ai.detect({ ...keyed, findings: [await keyFinding()] })).toEqual({ state: 'missing', reason: 'its models are refused: no gateway in defineBackend({ ai: { gateway } }) or a route of defineBackend({ ai: { routes } }) can serve this deployment' })
   })
 
   it('is test on a local deployment while no finding says its models are refused: billing decides', () => {
@@ -457,7 +457,7 @@ describe('the ai capability and its models', () => {
 describe('doctor\'s moderation providers', () => {
   const providersFinding = async () => (await runDoctorChecks(rootDir, { prod: false, only: ['ai'] })).find(found => found.id === 'ai-moderation-providers')!
   const withProviders = (moderation: string, extra = '') => ({
-    'ai.ts': `export const ai = setupAi(components, { billing${extra}, moderation: ${moderation} })\n`,
+    'backend.ts': `export const backend = defineBackend({ ...config, billing: {}, ai: { moderation: ${moderation}${extra} } })\n`,
     'uploads.ts': `export const check = action({ handler: async (ctx, { id }) => ai.requireSafe(ctx, { images: [id] }) })\n`,
   })
 

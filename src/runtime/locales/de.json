@@ -797,7 +797,7 @@
         "refused": "Nur Administratoren lesen den Posteingang.",
         "empty": "Noch nichts eingegangen.",
         "support": "Antworten werden von {address} gesendet.",
-        "noSupport": "Es gibt keinen Support-Posteingang: Setzen Sie `inbound.support` in setupEmail, um von hier aus zu antworten.",
+        "noSupport": "Es gibt keinen Support-Posteingang: Setzen Sie `email.inbound.support` in defineBackend, um von hier aus zu antworten.",
         "filter": "Anzeigen",
         "all": "Alles",
         "kinds": {
@@ -1166,7 +1166,7 @@
         "cancelling": "Wird abgebrochen…",
         "cancelled": "Die E-Mail ist abgebrochen.",
         "testMode": "E-Mails werden nur aus der Produktion gesendet. Senden Sie sich hier eine Vorschau.",
-        "noAddress": "Fügen Sie vor dem Senden Ihre Postanschrift hinzu (brand.address in setupEmail): Jede Marketing-E-Mail enthält sie.",
+        "noAddress": "Fügen Sie vor dem Senden Ihre Postanschrift hinzu (`backend.brand.address` in app.config): Jede Marketing-E-Mail enthält sie.",
         "notSynced": "Führen Sie zuerst npx nuxt-backend email sync aus: Die Zielgruppe ist noch nicht beim E-Mail-Anbieter."
       },
       "billing": {
@@ -1376,8 +1376,8 @@
         "switchesTitle": "Notschalter",
         "switchesHint": "Jeder gilt für alle, ab der nächsten Anfrage. Zum Ein- oder Ausschalten müssen Sie Ihre Identität bestätigen.",
         "flagsTitle": "Feature-Flags",
-        "flagsHint": "Deklariert in backend/flags.ts. Solange ein Flag für alle aus ist, kann es für einige an sein.",
-        "empty": "Diese App deklariert noch keine Flags: Fügen Sie sie mit defineFlags in backend/flags.ts hinzu.",
+        "flagsHint": "Deklariert unter `flags` in backend/backend.ts. Solange ein Flag für alle aus ist, kann es für einige an sein.",
+        "empty": "Diese App deklariert noch keine Flags: Fügen Sie sie unter `flags` in backend/backend.ts hinzu.",
         "refused": "Nur Administratoren sehen und ändern Flags.",
         "names": {
           "pause_signups": "Registrierungen pausieren",
@@ -2033,7 +2033,7 @@
           "kept": "Solange der Anbieter die Adresse sperrt; eine Woche, nachdem er die Sperre aufhebt."
         },
         "files": {
-          "holds": "Die Dateien, die ein Konto über setupStorage hochgeladen hat, und die Bilder, die seine Jobs erzeugt haben, mit ihren Eigentümereinträgen (Konto, Workspace, Größe, Typ) und Kontingentzählern sowie den Freigabelinks, die es aktiviert hat (die freigegebene Zeile, nie das Token).",
+          "holds": "Die Dateien, die ein Konto hochgeladen hat, und die Bilder, die seine Jobs erzeugt haben, mit ihren Eigentümereinträgen (Konto, Workspace, Größe, Typ) und Kontingentzählern sowie den Freigabelinks, die es aktiviert hat (die freigegebene Zeile, nie das Token).",
           "kept": "Bis die App sie freigibt oder sie gelöscht werden; ein Upload, den niemand übernommen hat, einen Tag."
         },
         "exports": {
@@ -2168,7 +2168,7 @@
         }
       },
       "version": "Version {version}",
-      "versionUnset": "Keine Version: Deklarieren Sie die Einwilligung {kind} in backend/account.ts.",
+      "versionUnset": "Keine Version: Deklarieren Sie die Einwilligung {kind} unter `account.consents` in backend/backend.ts.",
       "contactPoints": {
         "title": "Kontaktstellen",
         "authorities": "Für Behörden der EU-Mitgliedstaaten, die Kommission und das Gremium",

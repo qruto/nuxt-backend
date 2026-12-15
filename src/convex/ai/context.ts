@@ -22,7 +22,7 @@ import { type PauseCheck, pauseCheck, refusePaused } from '../flags/pauses.js'
 const DEFAULT_STREAM_TIMEOUT_MS = 5 * 60 * 1000
 
 /**
- * What the metering and streaming modules share, resolved once per `setupAi`
+ * What the metering and streaming modules share, resolved once per AI domain
  * call: the configuration, the billing and rate-limiter instances it composes,
  * the streaming client and component handles, and the registry the HTTP
  * dispatcher routes streams by.
@@ -45,11 +45,11 @@ export interface AiContext {
   corsOrigin: string
   streamTimeout: number | false
   streamRegistry: Map<string, MeteredStreamConfig<PropertyValidators, unknown>>
-  /** The safety classifier's check (`setupAi({ moderation })`). */
+  /** The safety classifier's check (`defineBackend({ ai: { moderation } })`). */
   moderation: Moderation
   /** Record what a run's model calls cost, against who made it: the Costs tab and the AI spend alert read it. */
   recordCost: RecordCost
-  /** Who counts as an administrator: `setupAi`'s `adminRoles` and `adminUserIds`. */
+  /** Who counts as an administrator: the `admin` key's `adminRoles` and `adminUserIds`. */
   administrators: Administrators
   /**
    * The package's builder, over these administrators and this limiter: the
@@ -57,11 +57,11 @@ export interface AiContext {
    * by it, each with its policy and its return validator.
    */
   fn: PackagedBuilders
-  /** The gateways a `provider/model` id goes through, in order, and the region its calls are pinned to (`setupAi`'s `gateway` and `inferenceRegion`). */
+  /** The gateways a `provider/model` id goes through, in order, and the region its calls are pinned to (the `ai.gateway` and `ai.inferenceRegion` keys). */
   routing: ModelRouting
 }
 
-/** Each `setupAi` instance's context, for the job queue built on it (`defineJobQueue({ ai })`). */
+/** Each AI domain's context, for the job queue built on it (`defineJobQueue({ ai })`). */
 export const AI_CONTEXTS = new WeakMap<object, AiContext>()
 
 export function createAiContext(components: AiComponents, config: SetupAiConfig): AiContext {
@@ -76,17 +76,17 @@ export function createAiContext(components: AiComponents, config: SetupAiConfig)
 
   const streamRegistry = new Map<string, MeteredStreamConfig<PropertyValidators, unknown>>()
 
-  requireModelId(config.model, 'setupAi')
+  requireModelId(config.model, 'defineBackend({ ai })')
   if (config.inferenceRegion !== undefined && config.inferenceRegion !== 'eu') {
-    throw new Error(`[nuxt-backend] setupAi({ inferenceRegion }): '${String(config.inferenceRegion)}' is no region the gateway pins; use 'eu'.`)
+    throw new Error(`[nuxt-backend] defineBackend({ ai: { inferenceRegion } }): '${String(config.inferenceRegion)}' is no region the gateway pins; use 'eu'.`)
   }
   const routing = routingOf(config)
   const usdPerDay = config.spendLimit?.usdPerDay
   if (config.spendLimit !== undefined && !(typeof usdPerDay === 'number' && Number.isFinite(usdPerDay) && usdPerDay > 0)) {
-    throw new TypeError(`[nuxt-backend] setupAi({ spendLimit }): \`usdPerDay\` is the most the app may spend on AI in a UTC day, in US dollars above 0, not ${String(usdPerDay)}.`)
+    throw new TypeError(`[nuxt-backend] defineBackend({ ai: { spendLimit } }): \`usdPerDay\` is the most the app may spend on AI in a UTC day, in US dollars above 0, not ${String(usdPerDay)}.`)
   }
   if (config.budget && !rateLimiter) {
-    throw new Error('[nuxt-backend] setupAi({ budget }) needs a `rateLimiter` — the budget is a fixed window on it, not a table of its own.')
+    throw new Error('[nuxt-backend] defineBackend({ ai: { budget } }) needs a `rateLimiter` — the budget is a fixed window on it, not a table of its own.')
   }
 
   // The component's storage, where an upload not yet claimed waits for the check.
@@ -98,13 +98,13 @@ export function createAiContext(components: AiComponents, config: SetupAiConfig)
   const refuseAi: AiContext['refuseAi'] = async (ctx) => {
     // A public demo pays for every call anyone makes: it makes none without a ceiling.
     if (usdPerDay === undefined && backendEnvironment() === 'sandbox') {
-      throw backendError('not_ready', { reason: 'no_budget' }, '[nuxt-backend] AI is off on this sandbox deployment: setupAi needs a `spendLimit: { usdPerDay }` before a public demo makes model calls.')
+      throw backendError('not_ready', { reason: 'no_budget' }, '[nuxt-backend] AI is off on this sandbox deployment: it needs `defineBackend({ ai: { spendLimit: { usdPerDay } } })` before a public demo makes model calls.')
     }
     await refusePaused(paused, ctx, 'ai')
   }
 
   const administrators: Administrators = { roles: config.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: config.adminUserIds ?? [] }
-  // The builders touch no auth table until the first call: setupAi itself reads none.
+  // The builders touch no auth table until the first call: the AI domain itself reads none.
   const fn = packagedBuilders({ components: components as never, administrators, rateLimiter: rateLimiter as never })
   return { config, billing, rateLimiter, pts, requests, cache, paused, refuseAi, corsOrigin, streamTimeout, streamRegistry, moderation, recordCost, routing, administrators, fn }
 }

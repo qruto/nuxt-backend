@@ -58,7 +58,7 @@ const personMessage = v.optional(v.string())
  * - `not_ready` — there is nothing to act on yet, and retrying will not
  *   change that: `reason` says what has to happen first (`no_customer`,
  *   `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a
- *   sandbox deployment whose `setupAi` sets no `spendLimit`).
+ *   sandbox deployment whose AI domain sets no `spendLimit`).
  * - `unavailable` — a service can't serve the call; `service` and
  *   `reason` say which and why. Only `provider_refused` may pass on a retry;
  *   the others need the deployment fixed, but a kill switch's

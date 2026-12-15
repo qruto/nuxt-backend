@@ -1,6 +1,6 @@
 /**
  * The files the module writes into the functions directory from the app's
- * config (`brand.generated.ts`, `labels.generated.ts`): where each one is,
+ * config (`config.generated.ts`): where each one is,
  * and writing it only when its text changes, so a start that finds it
  * current touches nothing and the dev server reloads nothing.
  */

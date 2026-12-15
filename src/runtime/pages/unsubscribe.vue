@@ -13,7 +13,7 @@ import { useLabels } from '../core/composables/use-labels'
  * link (`?confirm=`) open it, signed in or not. One press leaves the topic,
  * or every topic, or confirms; opening the page changes nothing. An app
  * page at the same path replaces it: call `getEmailLink`,
- * `unsubscribeByLink` and `confirmEmailTopic` from `backend/email.ts`.
+ * `unsubscribeByLink` and `confirmEmailTopic` from `backend/backend.ts`.
  */
 defineOptions({ name: 'UnsubscribePage' })
 const route = useRoute()

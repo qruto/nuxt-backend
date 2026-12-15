@@ -7,7 +7,8 @@ import { BACKEND_PAGE_DEFS } from '../pages'
 import { REGISTERED_UI, uiEntry, uiPath } from '../ui/registry'
 import { installedVersion } from '../agents'
 import { resolveFunctionsDir } from '../functions-dir'
-import { BACKEND_FILE } from '../backend-file'
+import { BACKEND_FILE, backendCall, generatedConfigNames, programOf } from '../backend-file'
+import { applyEdits, type Edit, keyOf, type Node, parse, sourceText, walk } from '../source-text'
 import { withContract } from './contract'
 
 // `nuxt-backend eject <Part|page:<key>|email:<name>>`: the packaged source
@@ -16,7 +17,7 @@ import { withContract } from './contract'
 // component lands in app/components/ under its own name (a same-named app
 // component replaces the packaged one everywhere), a page at its path in
 // app/pages/, an email in emails/ of the functions directory (backend/,
-// or the one convex.json names), added to `setupEmail`'s `templates`.
+// or the one convex.json names), added to `defineBackend({ email: { templates } })` in backend.ts.
 
 /** The stamp an ejected file starts with: which packaged source, at which version. */
 const STAMP = /nuxt-backend eject: ([^@\s]+)@([\w.+-]+)/
@@ -143,21 +144,78 @@ function emailCopy(name: EmailTemplateName, text: string, stamp: string, listedI
   ].join('\n')
 }
 
+/** The module an ejected email is imported from in backend.ts. */
+const emailModule = (name: string): string => `./emails/${emailTemplateFile(name as EmailTemplateName).replace(/\.ts$/, '')}`
+
+/** Whether a file already uses `name` for something of its own: an import of that name would clash with it. Keys and members of that name do not count. */
+function usesName(program: Node, name: string): boolean {
+  let used = false
+  walk(program, (node, parent) => {
+    if (node.type !== 'Identifier' || node.name !== name) return
+    const label = !parent?.computed && !parent?.shorthand && (parent?.key === node || parent?.property === node)
+    if (!label) used = true
+  })
+  return used
+}
+
+/** The line break and indent an object's entries are on, or `undefined` for an object on one line. */
+const entryLine = (code: string, entry: Node): string | undefined => /\n[ \t]*$/.exec(code.slice(0, entry.start as number))?.[0]
+
+/** `text` as a new entry of an object literal: the first, or the last. */
+function entryEdit(code: string, object: Node, text: string, place: 'first' | 'last'): Edit {
+  const entries = object.properties as Node[]
+  const inside = (object.start as number) + 1
+  if (entries.length === 0) return { start: inside, end: inside, text: ` ${text}${/^\s/.test(code.slice(inside)) ? '' : ' '}` }
+  const entry = place === 'first' ? entries[0]! : entries.at(-1)!
+  const line = entryLine(code, entry) ?? ' '
+  const at = place === 'first' ? inside : entry.end as number
+  return { start: at, end: at, text: place === 'first' ? `${line}${text},` : `,${line}${text}` }
+}
+
+/** An object literal's entry by name; `null` when something in it hides its keys (a spread, a computed key). */
+function entryOf(object: Node, name: string, known: (entry: Node) => boolean = () => false): Node | undefined | null {
+  const entries = object.properties as Node[]
+  if (entries.some(entry => !known(entry) && (entry.type === 'SpreadElement' || keyOf(entry) === undefined))) return null
+  return entries.find(entry => keyOf(entry) === name)
+}
+
+/** The edit that lists a template in the options `defineBackend` takes, or `undefined` when they are not spelled out here. */
+function templateEdit(code: string, call: Node, name: string, config: ReadonlySet<string>): Edit | undefined {
+  const isConfig = (node: Node) => node.type === 'Identifier' && config.has(node.name as string)
+  const options = (call.arguments as Node[])[0]
+  if (options && isConfig(options)) return { start: options.start as number, end: options.end as number, text: `{ ...${options.name as string}, email: { templates: { ${name} } } }` }
+  if (options?.type !== 'ObjectExpression') return undefined
+  const email = entryOf(options, 'email', entry => entry.type === 'SpreadElement' && isConfig(entry.argument as Node))
+  if (email === null) return undefined
+  if (!email) return entryEdit(code, options, `email: { templates: { ${name} } }`, 'last')
+  const emailOptions = email.value as Node | undefined
+  if (emailOptions?.type !== 'ObjectExpression') return undefined
+  const templates = entryOf(emailOptions, 'templates')
+  if (templates === null) return undefined
+  if (!templates) return entryEdit(code, emailOptions, `templates: { ${name} }`, 'first')
+  const listed = templates.value as Node | undefined
+  return listed?.type === 'ObjectExpression' && entryOf(listed, name) === undefined ? entryEdit(code, listed, name, 'first') : undefined
+}
+
 /**
- * Add an ejected email to `setupEmail`'s `templates` in the functions directory's email.ts.
- * `false` when the file's call has a shape this cannot edit safely: the
+ * List an ejected email in `defineBackend({ email: { templates } })` of backend.ts's text.
+ * `false` when the file has a shape this cannot edit safely: the
  * caller then names the line to add.
  */
-export function addEmailTemplate(text: string, name: string): string | false {
-  const file = emailTemplateFile(name as EmailTemplateName).replace(/\.ts$/, '')
-  if (text.includes(`from './emails/${file}'`)) return text
-  const imported = `import { ${name} } from './emails/${file}'\n`
-  const lastImport = [...text.matchAll(/^import .+$/gm)].at(-1)
-  const withImport = lastImport ? `${text.slice(0, lastImport.index + lastImport[0].length + 1)}${imported}${text.slice(lastImport.index + lastImport[0].length + 1)}` : `${imported}${text}`
-  if (/templates: \{/.test(withImport)) return withImport.replace(/templates: \{/, `templates: { ${name},`)
-  if (/setupEmail\(components\)/.test(withImport)) return withImport.replace(/setupEmail\(components\)/, `setupEmail(components, { templates: { ${name} } })`)
-  if (/setupEmail\(components, \{/.test(withImport)) return withImport.replace(/setupEmail\(components, \{/, `setupEmail(components, { templates: { ${name} },`)
-  return false
+export async function addEmailTemplate(text: string, name: string): Promise<string | false> {
+  const source = sourceText(text)
+  const parsed = parse(await import('magicast'), source.code)
+  if (typeof parsed === 'string') return false
+  const program = programOf(parsed)
+  const imports = (program.body as Node[]).filter(statement => statement.type === 'ImportDeclaration')
+  if (imports.some(statement => ((statement.source as Node).value as string).replace(/\.[cm]?[jt]s$/, '') === emailModule(name))) return text
+  const call = backendCall(program)
+  const edit = call && !usesName(program, name) ? templateEdit(source.code, call, name, generatedConfigNames(program)) : undefined
+  if (!edit) return false
+  const statement = `import { ${name} } from '${emailModule(name)}'`
+  const last = imports.at(-1)
+  const at = last ? last.end as number : 0
+  return `${source.bom ? '\uFEFF' : ''}${applyEdits(source, [{ start: at, end: at, text: last ? `\n${statement}` : `${statement}\n` }, edit])}`
 }
 
 /** What `eject` wrote, or why it wrote nothing. */
@@ -165,7 +223,7 @@ export interface EjectReport {
   target: string
   version: string
   written: string[]
-  /** A step left to do by hand: the email template to add when `email.ts` has a shape `eject` does not edit. */
+  /** A step left to do by hand: the email template to add when `backend.ts` has a shape `eject` does not edit. */
   todo?: string
 }
 
@@ -177,20 +235,19 @@ export class EjectError extends Error {
 /** Writes a file of the app's, recording what it wrote. */
 type Write = (destination: string, text: string) => void
 
-/** Copy an email template: its override file, and its place in `setupEmail`'s templates; the step left when `email.ts` has a shape this cannot edit. */
-function copyEmail(rootDir: string, found: Ejectable, stamp: string, write: Write): string | undefined {
+/** Copy an email template: its override file, and its place in `defineBackend({ email: { templates } })`; the step left when `backend.ts` has a shape this cannot edit. */
+async function copyEmail(rootDir: string, found: Ejectable, stamp: string, write: Write): Promise<string | undefined> {
   const name = found.target.slice('email:'.length) as EmailTemplateName
   const file = found.files[0]!
   const source = packaged(file.source)
   if (!source) throw new EjectError(`The installed nuxt-backend ships no ${file.source}: reinstall it, then eject again.`)
-  // Where the app lists its templates: the `email` key of defineBackend, or setupEmail in a 0.6 app's email.ts.
   const call = '`defineBackend({ email: { templates } })`'
   const emailPath = posix.join(resolveFunctionsDir(rootDir), BACKEND_FILE)
   write(file.destination, emailCopy(name, readFileSync(source, 'utf8'), stamp, `../${posix.basename(emailPath)} lists it in ${call}`))
   const emailFile = join(rootDir, emailPath)
   const before = existsSync(emailFile) ? readFileSync(emailFile, 'utf8') : undefined
-  const edited = before === undefined ? false : addEmailTemplate(before, name)
-  if (edited === false) return `Add \`${name}\` to ${call} in ${emailPath}: \`import { ${name} } from './emails/${emailTemplateFile(name).replace(/\.ts$/, '')}'\`.`
+  const edited = before === undefined ? false : await addEmailTemplate(before, name)
+  if (edited === false) return `Add \`${name}\` to ${call} in ${emailPath}: \`import { ${name} } from '${emailModule(name)}'\`.`
   if (edited !== before) write(emailPath, edited)
   return undefined
 }
@@ -214,7 +271,7 @@ function find(rootDir: string, target: string): Ejectable {
 }
 
 /** Copy one packaged part, component, page or email into the app at `rootDir`. */
-export function eject(rootDir: string, target: string, options: { force?: boolean } = {}): EjectReport {
+export async function eject(rootDir: string, target: string, options: { force?: boolean } = {}): Promise<EjectReport> {
   const found = find(rootDir, target)
   const version = installedVersion(rootDir)
   const stamp = `nuxt-backend eject: ${found.target}@${version}`
@@ -228,7 +285,7 @@ export function eject(rootDir: string, target: string, options: { force?: boolea
     written.push(destination)
   }
   if (found.kind === 'email') {
-    const todo = copyEmail(rootDir, found, stamp, write)
+    const todo = await copyEmail(rootDir, found, stamp, write)
     return { target: found.target, version, written, ...(todo ? { todo } : {}) }
   }
   for (const file of found.files) {
@@ -330,7 +387,7 @@ export const ejectCommand = withContract('eject', {
     force: { type: 'boolean', description: 'Overwrite a file of that name already in the app', default: false },
     json: { type: 'boolean', description: 'Machine-readable output', default: false },
   },
-  run({ args }) {
+  async run({ args }) {
     const rootDir = resolve(process.cwd(), args.cwd)
     if (args.list || !args.target) {
       const ejected = new Set(ejectedFiles(rootDir).map(file => file.target))
@@ -340,7 +397,7 @@ export const ejectCommand = withContract('eject', {
       return
     }
     try {
-      const report = eject(rootDir, args.target, { force: args.force })
+      const report = await eject(rootDir, args.target, { force: args.force })
       if (args.json) {
         console.log(JSON.stringify(report, null, 2))
         return

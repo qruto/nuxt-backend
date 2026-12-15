@@ -6,6 +6,7 @@ import type { WebhookDeliveryRow, WebhookReplay } from '../../../convex/auth/adm
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -15,14 +16,14 @@ export type { WebhookDeliveryRow, WebhookReplay } from '../../../convex/auth/adm
 /** The rows the Webhooks tab reads: the whole ring. */
 const LOG_SIZE = 200
 
-/** The functions `backend/webhooks.ts` re-exports. */
+/** The functions `backend/backend.ts` deploys. */
 export interface WebhookLogApiRefs {
   getWebhookDeliveries?: FunctionReference<'query', 'public', { limit?: number }, WebhookDeliveryRow[]>
   replayWebhookDelivery?: FunctionReference<'action', 'public', { service: WebhookService, deliveryId: string }, WebhookReplay>
 }
 
 export interface UseWebhookLogOptions {
-  /** Override the injected `api.webhooks` namespace. */
+  /** Override the injected `api.backend`. */
   api?: WebhookLogApiRefs
 }
 
@@ -42,7 +43,7 @@ export interface UseWebhookLogReturn {
 
 /**
  * The admin console's Webhooks tab, as data: the delivery log of both
- * providers through `backend/webhooks.ts`, which answers administrators
+ * providers through `backend/backend.ts`, which answers administrators
  * only, and a replay through the provider's own redelivery. A replay is an
  * administrator's in person and takes a recent sign-in
  * (`useReauthentication().withReauthentication` asks for one).
@@ -71,7 +72,7 @@ export function useWebhookLog(options: UseWebhookLogOptions = {}): UseWebhookLog
     isPending,
     error: state.error,
     replay: row => run(async () => {
-      if (!send) throw new Error('[nuxt-backend] Replaying a delivery needs `replayWebhookDelivery` re-exported from setupWebhooks() in backend/webhooks.ts (`export const { getWebhookDeliveries, replayWebhookDelivery } = webhooks.api`), or pass `{ api }` to useWebhookLog().')
+      if (!send) throw missingFunction('replayWebhookDelivery', 'useWebhookLog()')
       return await send({ service: row.service as WebhookService, deliveryId: row.deliveryId })
     }),
   }

@@ -13,7 +13,7 @@ import { vConsent } from './schema.js'
  * (the waitlist's launch-news box), to a hash of the address; the rows of an
  * address move to the account when it signs up (`recordSignUp`).
  *
- * `setupAccount` checks every kind against what the app declares and writes
+ * the account domain checks every kind against what the app declares and writes
  * through `record`; the reads (`state`, `latest`) answer the latest decision
  * per kind, which the app compares with the latest version it declares.
  */

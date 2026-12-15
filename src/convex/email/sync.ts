@@ -9,7 +9,7 @@ import { flowAutomationName, type FlowSettings, flowTemplateAlias, type Lifecycl
 
 // `nuxt-backend email sync`, run on the deployment with its own key: what
 // `billing sync` does for the catalog, for email. The topics
-// `setupEmail({ topics })` declares, the segment that holds the app's
+// `defineBackend({ email: { topics } })` declares, the segment that holds the app's
 // accounts and the contact properties `contactProperties` declares are made
 // at the provider (or found by name and brought up to date), their ids kept
 // on the deployment; the webhook is pointed at every event the package
@@ -82,11 +82,11 @@ export interface EmailSyncReport {
   senders: Array<{ variable: 'EMAIL_FROM' | 'EMAIL_MARKETING_FROM', domain: string, region: string | null, dmarc: string | null }>
   /** `EMAIL_REGION` against the transactional sender's domain. */
   region: { expected: string | null, actual: string | null }
-  /** How many topics `setupEmail` declares, and whether the brand has a postal address. */
+  /** How many topics the email domain declares, and whether the brand has a postal address. */
   topics: number
   postalAddress: boolean
   /**
-   * The lifecycle flows `setupEmail` turns on, those the deployment does not
+   * The lifecycle flows the email domain turns on, those the deployment does not
    * run as the code declares them, and those it still runs that the code no
    * longer declares (`retired`): `email sync` has not run since they
    * changed. `retired` is absent from a backend older than it.
@@ -110,7 +110,7 @@ export interface EmailSyncArgs {
   /**
    * Turn the webhook back on when the provider turned it off, and do
    * nothing else (`doctor --fix`, once the route answers its probe): its
-   * events and what `setupEmail` declares are the plain sync's.
+   * events and what the email domain declares are the plain sync's.
    */
   enableWebhook?: boolean
   /**
@@ -400,7 +400,7 @@ async function rotateWebhookSecret(run: SyncRun, url: string): Promise<EmailSync
   return { url, action: 'exists', missingEvents: [], enabled, changed: 'secret-rotated', secret: rotated.data.signing_secret }
 }
 
-/** The lifecycle flows `setupEmail` declares, with what `email sync` makes of each at the provider. */
+/** The lifecycle flows the email domain declares, with what `email sync` makes of each at the provider. */
 export interface LifecycleSyncDeclared {
   flows: FlowSettings[]
   caps: ResolvedCaps
@@ -558,7 +558,7 @@ function webhookOnly({ enableWebhook, rotateWebhookSecret: rotate }: EmailSyncAr
 }
 
 /**
- * Sync what `setupEmail` declares to the provider.
+ * Sync what the email domain declares to the provider.
  *
  * @internal
  */
@@ -598,10 +598,10 @@ export async function syncEmail(
   return { ...report, key: 'full' }
 }
 
-/** What `email:syncEmail` takes from the CLI. */
+/** What `backend:syncEmail` takes from the CLI. */
 export type EmailSyncActionArgs = { dryRun?: boolean, webhook?: string, enableWebhook?: boolean, rotateWebhookSecret?: boolean }
 
-/** The internal action `backend/email.ts` re-exports for `npx nuxt-backend email sync` and `doctor`. */
+/** The internal action behind `npx nuxt-backend email sync` and `doctor`. */
 export function syncEmailAction(fn: PackagedBuilders, refs: SyncRefs, declared: { topics: EmailTopics, contactProperties: Readonly<Record<string, EmailContactProperty>>, address: () => string | undefined, lifecycle?: LifecycleSyncDeclared }): RegisteredAction<'internal', EmailSyncActionArgs, Promise<EmailSyncReport>> {
   return fn.action('syncEmail', {
     policy: { access: 'internal' },

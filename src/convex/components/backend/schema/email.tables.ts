@@ -54,8 +54,8 @@ export const emailTables = {
   })
     .index('email', ['email']),
   /**
-   * How long the email records are kept, as the app's `setupEmail({
-   * retention })` last sent it with an email. One row at most; absent, the
+   * How long the email records are kept, as the app's `email.retention`
+   * last sent it with an email. One row at most; absent, the
    * defaults hold.
    */
   emailSettings: defineTable({
@@ -175,7 +175,7 @@ export const notificationTables = {
 }
 
 /**
- * Email preferences (`setupEmail({ topics, caps })`): a copy of each
+ * Email preferences (`defineBackend({ email: { topics, caps } })`): a copy of each
  * person's topic choices, kept beside the deployment so every send reads it
  * in its own transaction, and the few values the sending rules need. The
  * provider keeps the choices too; the two stay in step through its
@@ -211,7 +211,7 @@ export const preferenceTables = {
   /** One per contact and topic it decided about: no row reads as the topic's default. */
   emailTopicChoices: defineTable({
     contactId: v.id('emailContacts'),
-    /** The topic's key, as `setupEmail({ topics })` names it. */
+    /** The topic's key, as `defineBackend({ email: { topics } })` names it. */
     topic: v.string(),
     state: v.union(v.literal('subscribed'), v.literal('unsubscribed'), v.literal('pending')),
     /** How the choice was made: `profile`, `double-opt-in`, `soft-opt-in`, `unsubscribe-page`, `one-click` or `provider`. */
@@ -249,7 +249,7 @@ export const preferenceTables = {
 }
 
 /**
- * Announcements (`setupEmail` → the admin console's Announcements tab): the
+ * Announcements (the email domain → the admin console's Announcements tab): the
  * notice every signed-in person sees until it expires or they dismiss it,
  * and the broadcast that may go with it, created once at the provider and
  * sent by its id.
@@ -291,7 +291,7 @@ export const announcementTables = {
 }
 
 /**
- * Lifecycle email (`setupEmail({ lifecycle })`): the flows' settings as
+ * Lifecycle email (`defineBackend({ email: { lifecycle } })`): the flows' settings as
  * `email sync` kept them, and each person's run of a flow, one row per
  * email step, checked against the sending rules when it is due.
  */

@@ -27,17 +27,14 @@ Yarn and Bun ignore it.
 | `backend/schema.ts` | The `strips` table, one row per strip, per workspace | 1 |
 | `backend/strips.ts` | The strip functions: list, create, the photo, the drawing job, the share page | 1, 3, 4, 5 |
 | `backend/billing.catalog.ts` | The credit meter, the Free and Studio plans, two packs | 2 |
-| `backend/billing.ts`, `backend/billing.generated.ts` | Billing, and each product's id at the provider, as `billing sync` writes it | 2 |
-| `backend/storage.ts` | Checked photo uploads and share links | 3, 5 |
-| `backend/ai.ts`, `backend/admin.ts` | Moderation, content credentials and the Reports tab | 3, 4 |
+| `backend/billing.generated.ts` | Each product's id at the provider, as `billing sync` writes it | 2 |
+| `backend/backend.ts` | The one `defineBackend` call: billing (part 2), checked photo uploads and share links (3, 5), moderation, content credentials and the Reports tab (3, 4), the brand of every email and the "strip ready" notification (5), and the public demo's accounts, generated sandbox addresses only | 2, 3, 4, 5 |
 | `backend/jobs.ts` | The generation queue, with a head start for Studio | 4 |
-| `backend/email.ts`, `backend/notifications.ts` | The brand of every email, and the "strip ready" notification | 5 |
 | `backend/presence.ts`, `app/components/StripViewers.vue` | Who else in the workspace has a strip open | 5 |
 | `app/pages/strips/` | The list of strips, and one strip as it draws | 1, 3, 4, 5 |
 | `app/pages/s/[token].vue` | A shared strip, for anyone with the link | 5 |
 | `backend/routes.ts` | Panels' own paths, for the links the backend writes and for sign-in | |
 | `backend/demo.ts`, `backend/crons.ts`, `app/pages/admin/demo.vue` | The public demo: canned ideas, the nightly reset, the admin tab that draws them | |
-| `backend/auth.ts` | The public demo's accounts: generated sandbox addresses only | |
 | `backend/strips.test.ts`, `test/app/`, `e2e/` | The backend, page and browser tests | 6 |
 
 Every other file in `backend/` is what `npx nuxt-backend init` writes.
@@ -83,9 +80,9 @@ npx nuxt-backend deploy --sandbox
 
 `--sandbox` runs the production deployment as a demo: every provider stays in its test mode, and
 nobody is charged or mailed for real. There Panels holds itself to a public demo (`backend/demo.ts`):
-accounts use generated sandbox addresses (`delivered+<label>@resend.dev`, `backend/auth.ts`); strips start from canned ideas, copied for free once an administrator draws them from the admin
+accounts use generated sandbox addresses (`delivered+<label>@resend.dev`, `backend/backend.ts`); strips start from canned ideas, copied for free once an administrator draws them from the admin
 console's Demo tab; an idea of one's own needs a passkey sign-in; share links are off; strips older
-than a day go each night; and `spendLimit` in `backend/ai.ts` pauses AI for the rest of a costly day.
+than a day go each night; and `spendLimit` under the `ai` key in `backend/backend.ts` pauses AI for the rest of a costly day.
 [Deploy a demo or staging app](https://nuxt-backend.dev/docs/ship/deploy/staging) lists the limits
 a public demo needs. Deploy without `--sandbox`, on a project of its own, when you are ready to
 charge real customers.

@@ -12,6 +12,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 import { formatMoney } from '../../core/utils/format'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
+import { missingFunction } from '../../core/utils/missing-function'
 
 export type { NotificationEntry, NotificationParty } from '../../../convex/email/notifications/index'
 
@@ -42,7 +43,7 @@ export interface NotificationItem {
   data: NotificationEntry['data']
 }
 
-/** The notification functions re-exported from your `backend/notifications.ts`. */
+/** The notification functions `backend/backend.ts` deploys. */
 export interface NotificationsApiRefs {
   listNotifications?: FunctionReference<'query', 'public', { paginationOpts: { numItems: number, cursor: string | null } }, NotificationsPage>
   getUnreadCount?: FunctionReference<'query', 'public', Record<string, never>, UnreadCount>
@@ -54,7 +55,7 @@ export interface UseNotificationsOptions {
   limit?: MaybeRefOrGetter<number | undefined>
   /** Words for the notifications, over app config and the translations: `{ strip_shared: { title: '…' } }`. */
   labels?: MaybeRefOrGetter<LabelGroupOverrides<'notifications'> | undefined>
-  /** Override the injected `api.notifications` namespace. */
+  /** Override the injected `api.backend`. */
   api?: NotificationsApiRefs
 }
 
@@ -200,7 +201,7 @@ export function useNotifications(options: UseNotificationsOptions = {}): UseNoti
   const isLoadingMore = computed(() => !noInbox.value && Boolean(page) && page!.value.status === 'pending' && entries.value.length > 0)
 
   const needs = (name: string): never => {
-    throw new Error(`[nuxt-backend] useNotifications() needs \`${name}\` re-exported from setupNotifications() in backend/notifications.ts (\`export const { ${name} } = notifications.api\`), or pass { api }.`)
+    throw missingFunction(name, 'useNotifications()')
   }
 
   return {

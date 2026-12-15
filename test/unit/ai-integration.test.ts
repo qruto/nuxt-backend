@@ -395,7 +395,7 @@ describe('setupAi() refuses a metered cost that is not a positive amount', () =>
     const ai = setupAi(components, { billing, rateLimiter: limiter as never, budget: { units: 100, period: 60_000 } })
     const action = ai.meteredAction({ meter: 'credits', cost: () => cost, args: {}, returns: v.string(), handler: async () => 'ran' })
 
-    await expect(invoke(action, identityCtx(), {})).rejects.toThrow(/setupAi: a metered call's `cost` must be a finite number above zero/)
+    await expect(invoke(action, identityCtx(), {})).rejects.toThrow(/a metered call's `cost` must be a finite number above zero/)
     expect(limiter.limit).not.toHaveBeenCalled()
     expect(billing.reserveCredits).not.toHaveBeenCalled()
   })

@@ -11,15 +11,15 @@ import type { TokenPriceTable } from './pricing.js'
 import type { ModerationConfig, ModerationCtx, ModerationFlag, ModerationInput, ModerationStatement, ModerationSubject, ModerationVerdict } from './moderation.js'
 import type { ImageStoreContext, JobProvenance, ProvenanceConfig } from './provenance/index.js'
 
-// What `setupAi` is configured with and what it hands back: every public type
+// What the AI domain is configured with and what it hands back: every public type
 // of `nuxt-backend/ai` except the token-pricing ones (pricing.ts). Named to
 // sort before pricing.ts — the API reference lists symbols by declaring file.
 
 export type RunCtx = Parameters<BillingDomain['reserveCredits']>[0]
 
 /**
- * The rate limiter shape `setupAi` consumes — satisfied by a
- * `setupRateLimiter(...)` instance, which seeds the `ai` and `aiBudget` limits
+ * The rate limiter shape the AI domain consumes — satisfied by
+ * `backend.limits`, which seeds the `ai` and `aiBudget` limits
  * by default. Typed against the literal default names (the limiter's
  * conditional rest-tuple signature only resolves for known names — the same
  * pattern as `BillingRateLimiter`); custom `limit:` names pass through a cast
@@ -48,7 +48,7 @@ export interface AiRateLimiter {
   ): Promise<void>
 }
 
-/** The component handles `setupAi` reads from your generated `components` object. */
+/** The component handles the AI domain reads from your generated `components` object. */
 export interface AiComponents {
   backend: {
     ai: {
@@ -79,7 +79,7 @@ export interface AiComponents {
       markReleased: FunctionReference<'mutation', 'internal', { streamId: string }, null>
     }
     /**
-     * The entitlement cache's reservation protocol. `setupAi` closes its own
+     * The entitlement cache's reservation protocol. The AI domain closes its own
      * spends here rather than through `settleSpend`: only `finalize` can drop
      * a reservation *and* hand back the unspent remainder atomically, and it
      * reports the balance the low-balance hooks read.
@@ -180,7 +180,7 @@ export interface CreditsBalanceEvent {
 /**
  * Credit-side reactions to a settled spend.
  *
- * The threshold lives here — on `setupAi` — rather than in
+ * The threshold lives here — on the AI domain — rather than in
  * `appConfig.backend.*`: that is the client-side content layer (labels, plan
  * copy), and these hooks fire inside a Convex action where no Nuxt app config
  * exists. Keep them thin: send nothing from here (the lifecycle emails own
@@ -223,7 +223,7 @@ export interface AiCreditsConfig {
  * object from any AI SDK provider package, called with that provider's own
  * key. The AI SDK (`ai`) is an optional peer: install it to name one.
  *
- * An id goes through the gateways `setupAi({ gateway })` names, in order. By
+ * An id goes through the gateways `defineBackend({ ai: { gateway } })` names, in order. By
  * default that is the Convex AI Gateway first, on Convex Cloud with a paid
  * plan (install `@convex-dev/ai-sdk-provider`, an optional peer too), then
  * the Vercel AI Gateway with the deployment's `AI_GATEWAY_API_KEY`. When no
@@ -233,7 +233,7 @@ export interface AiCreditsConfig {
 export type AiModel = LanguageModel
 
 /**
- * A gateway a `provider/model` id goes through (`setupAi({ gateway })`):
+ * A gateway a `provider/model` id goes through (`defineBackend({ ai: { gateway } })`):
  *
  * - `convex`: the Convex AI Gateway. Convex holds the providers' keys and
  *   bills the team: no key to keep, paid plans only, no region pinning.
@@ -245,16 +245,16 @@ export type AiModel = LanguageModel
  *
  * @example
  * ```ts
- * setupAi(components, { billing, gateway: 'convex' })             // the Convex AI Gateway alone: the key is never read
- * setupAi(components, { billing, gateway: 'vercel' })             // the Vercel AI Gateway alone, even on a paid Convex plan
- * setupAi(components, { billing, gateway: ['vercel', 'convex'] }) // the Vercel AI Gateway where the key is set, else the Convex one
+ * defineBackend({ ...config, billing, ai: { gateway: 'convex' } })             // the Convex AI Gateway alone: the key is never read
+ * defineBackend({ ...config, billing, ai: { gateway: 'vercel' } })             // the Vercel AI Gateway alone, even on a paid Convex plan
+ * defineBackend({ ...config, billing, ai: { gateway: ['vercel', 'convex'] } }) // the Vercel AI Gateway where the key is set, else the Convex one
  * ```
  */
 export type AiGateway = 'convex' | 'vercel'
 
 /**
- * The gateways some models go through instead of `setupAi({ gateway })`'s
- * order (`setupAi({ routes })`), keyed by a `provider/model` id or by a
+ * The gateways some models go through instead of `defineBackend({ ai: { gateway } })`'s
+ * order (`defineBackend({ ai: { routes } })`), keyed by a `provider/model` id or by a
  * pattern ending in `*`: `google/*` for every model of a provider,
  * `google/gemini-3-*` for a family. One {@link AiGateway} sends them to
  * that gateway alone, a list in that order. An id's own key beats a
@@ -262,11 +262,14 @@ export type AiGateway = 'convex' | 'vercel'
  *
  * @example
  * ```ts
- * setupAi(components, {
+ * defineBackend({
+ *   ...config,
  *   billing,
- *   routes: {
- *     'google/*': 'vercel',                       // a provider the Vercel AI Gateway serves better
- *     'openai/gpt-image-2': ['vercel', 'convex'], // the Vercel AI Gateway first for one model
+ *   ai: {
+ *     routes: {
+ *       'google/*': 'vercel',                       // a provider the Vercel AI Gateway serves better
+ *       'openai/gpt-image-2': ['vercel', 'convex'], // the Vercel AI Gateway first for one model
+ *     },
  *   },
  * })
  * ```
@@ -294,7 +297,7 @@ export interface ModelStatus {
    *   goes on to the Vercel AI Gateway and `AI_GATEWAY_API_KEY` is set),
    *   through the Vercel AI Gateway with `AI_GATEWAY_API_KEY`, or with a
    *   model object's own provider key;
-   * - `missing`: no gateway in `setupAi({ gateway })`'s order can serve
+   * - `missing`: no gateway in `defineBackend({ ai: { gateway } })`'s order can serve
    *   this deployment, or no model is configured: calls are refused
    *   `unavailable` (reason `not_configured`).
    */
@@ -309,7 +312,7 @@ export interface ModelStatus {
 }
 
 export interface SetupAiConfig {
-  /** The `setupBilling(...)` instance — supplies entity resolution + the credit spend. */
+  /** The billing domain — supplies entity resolution + the credit spend. */
   billing: BillingDomain
   /**
    * The model `ctx.model()` calls when an action names none: a
@@ -317,7 +320,7 @@ export interface SetupAiConfig {
    */
   model?: AiModel
   /**
-   * Your `setupRateLimiter(...)` instance. Metered actions/streams check
+   * The app's rate limiter. Metered actions/streams check
    * their named limit (default `'ai'`) per billing entity before reserving.
    * Omit to leave them unthrottled.
    */
@@ -381,7 +384,7 @@ export interface SetupAiConfig {
    *
    * @example
    * ```ts
-   * setupAi(components, { billing, routes: { 'google/*': 'vercel', 'openai/gpt-image-2': 'vercel' } })
+   * defineBackend({ ...config, billing, ai: { routes: { 'google/*': 'vercel', 'openai/gpt-image-2': 'vercel' } } })
    * ```
    */
   routes?: ModelRoutes
@@ -411,10 +414,10 @@ export interface SetupAiConfig {
   spendLimit?: AiSpendLimit
 }
 
-/** A region the Vercel AI Gateway pins inference to (`setupAi({ inferenceRegion })`). */
+/** A region the Vercel AI Gateway pins inference to (`defineBackend({ ai: { inferenceRegion } })`). */
 export type InferenceRegion = 'eu'
 
-/** What the guest jobs' claim at sign-up runs (`setupAi({ guest })`). */
+/** What the guest jobs' claim at sign-up runs (`defineBackend({ ai: { guest } })`). */
 export interface AiGuestConfig {
   /**
    * An internal mutation of yours that moves your own rows to the new
@@ -426,7 +429,7 @@ export interface AiGuestConfig {
   claim?: FunctionReference<'mutation', 'internal', GuestClaim>
 }
 
-/** What `setupAi({ guest: { claim } })`'s mutation receives. */
+/** What `defineBackend({ ai: { guest: { claim } } })`'s mutation receives. */
 export type GuestClaim = {
   /** The visitor's jobs, now the new account's. */
   jobIds: string[]
@@ -536,7 +539,7 @@ export interface MeteredContext extends ImageStoreContext {
   usage: MeteredUsage
   /**
    * The model to call: the call's own (`model` on the action, else on
-   * `setupAi`), or another by id or object. Every call made through what it
+   * the AI domain), or another by id or object. Every call made through what it
    * returns counts toward the run's cost: a {@link ReportedCost} settles from
    * what those calls report.
    *
@@ -550,7 +553,7 @@ export interface MeteredContext extends ImageStoreContext {
 
 export interface MeteredActionConfig<Args extends PropertyValidators, Result = unknown> {
   /**
-   * The configured credit meter to charge (`setupBilling({ credits })` /
+   * The configured credit meter to charge (`defineBackend({ billing: { credits } })` /
    * catalog key) — or `false` for a rate-limit-only action.
    */
   meter: string | false
@@ -576,7 +579,7 @@ export interface MeteredActionConfig<Args extends PropertyValidators, Result = u
    */
   charge?: 'success' | 'start'
   /**
-   * The model `ctx.model()` calls, over `setupAi`'s. Naming one also
+   * The model `ctx.model()` calls, over the AI domain's. Naming one also
    * refuses the call before anything is counted when this deployment cannot
    * reach it.
    */
@@ -612,7 +615,7 @@ export interface MeteredStreamConfig<Args extends PropertyValidators, Result = u
   limit?: string | false
   /** Let this spend take the balance negative (pay-as-you-go meters). */
   allowOverage?: boolean
-  /** The model `ctx.model()` calls, over `setupAi`'s; refused at `start` when unreachable. */
+  /** The model `ctx.model()` calls, over the AI domain's; refused at `start` when unreachable. */
   model?: AiModel
   /**
    * What to check with the safety classifier before the reservation: the
@@ -665,7 +668,7 @@ export interface AiCosts {
   truncated: boolean
 }
 
-/** The functions `setupAi` builds for the admin console, to re-export from `backend/ai.ts`. */
+/** The functions the AI domain builds for the admin console, to re-export from `backend/backend.ts`. */
 export interface AiApi {
   /**
    * What AI cost per person from `since` (a moment; its UTC day counts
@@ -738,8 +741,8 @@ export interface Ai {
   /**
    * A metered, persisted token stream. Returns `{ start, body }` to re-export
    * from your module — `useAiStream` drives them: `start` reserves credits and
-   * creates the stream, the HTTP endpoint (`registerBackendRoutes({ ai })`)
-   * runs your handler and streams chunks, `body` serves the persisted text
+   * creates the stream, the HTTP endpoint (`/ai/stream`, which the managed
+   * `http.ts` mounts) runs your handler and streams chunks, `body` serves the persisted text
    * reactively (reload mid-stream and it continues).
    *
    * A started stream that is never delivered (the browser closed before the
@@ -750,12 +753,12 @@ export interface Ai {
     start: ReturnType<typeof actionGeneric>
     body: ReturnType<typeof queryGeneric>
   }
-  /** The stream endpoint for `registerBackendRoutes({ ai })` (POST + CORS preflight). */
+  /** The stream endpoint the managed `http.ts` mounts (POST + CORS preflight). */
   httpHandler: ReturnType<typeof httpActionGeneric>
-  /** CORS headers for the stream route (used by `registerBackendRoutes`). */
+  /** CORS headers for the stream route (used by `nuxt-backend/http`). */
   corsOrigin: string
   /**
-   * Where calls to a model go on this deployment — `setupAi`'s `model` when
+   * Where calls to a model go on this deployment — the `ai.model` key when
    * none is passed: `live` or `missing`. Reads
    * only the env, so a query can show it.
    *
@@ -817,7 +820,7 @@ export interface Ai {
   provenanceOf: (ctx: { runQuery: GenericActionCtx<GenericDataModel>['runQuery'] }, storageId: string) => Promise<JobProvenance | null>
   /**
    * Check text and images with the safety classifier
-   * (`setupAi({ moderation })`) and answer its verdict: `flagged`,
+   * (`defineBackend({ ai: { moderation } })`) and answer its verdict: `flagged`,
    * `categories`, the classifier's own codes (Llama Guard's `S1` to
    * `S14`), and what the policy makes of them: `blocked` and `escalate`.
    * A flagged check is recorded for the admin console's Moderation tab, with
@@ -853,7 +856,7 @@ export interface Ai {
    */
   requireSafe: (ctx: ModerationCtx, input: ModerationInput, about?: ModerationSubject) => Promise<void>
   /**
-   * The admin console's functions, to re-export from `backend/ai.ts`:
+   * The admin console's functions, to re-export from `backend/backend.ts`:
    * `getCosts`, what each person's AI calls cost, which the Costs tab
    * reads, and `listModerationFlags`, what the safety classifier flagged,
    * which the Moderation tab reads.

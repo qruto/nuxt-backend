@@ -5,7 +5,7 @@ export const vRecipient = v.union(v.string(), v.array(v.string()))
 
 /**
  * The argument validators of a transactional send, shared verbatim by the
- * component's `email.send` and the app-side `setupEmail` wrapper: the app
+ * component's `email.send` and the app-side email domain wrapper: the app
  * validates what it forwards, the component validates what it receives, and
  * one definition keeps the two from drifting.
  */

@@ -152,9 +152,8 @@ export function buildDevtoolsInfo(input: BuildDevtoolsInfoInput): DevtoolsServer
  * either separator, so a backslash-spelled traversal is caught on Windows
  * too); anything else returns `{}`.
  *
- * The panel still names a domain's file as 0.6 scaffolded it (`email.ts`):
- * where the app has none, the domain is set up in `backend.ts`, and that
- * is the file to open.
+ * The panel names a domain's file by the domain (`email.ts`): where the app
+ * has none, the domain is a key of `backend.ts`, and that is the file to open.
  */
 export function resolveBackendSource(rootDir: string, functionsDir: string, file: string): { filepath?: string } {
   if (!file || file.split(/[\\/]/).some(segment => segment === '' || segment === '.' || segment === '..')) {

@@ -33,7 +33,7 @@ import { vInboundSyncReport, vInboxConsole } from './validators.js'
 import { verifyHuman } from '../../core/functions.js'
 import { DEFAULT_LIMITS } from '../../core/rate-limit.js'
 
-// The contact form and inbound mail, behind `setupEmail`: the form's write
+// The contact form and inbound mail, behind the email domain: the form's write
 // and its protections, the receiving webhook's routing (reply addresses,
 // workspace addresses, the support inbox), the Inbox tab's two functions and
 // the sync that prepares the provider. The rows live in the `backend`
@@ -62,7 +62,7 @@ export interface InboundMessage {
 /** A minimal action context (just the `run*` callers), so any app action or HTTP action ctx fits. */
 type HookCtx = Pick<GenericActionCtx<GenericDataModel>, 'runQuery' | 'runMutation' | 'runAction'>
 
-/** What `setupEmail({ inbound })` takes. */
+/** What `defineBackend({ email: { inbound } })` takes. */
 export interface InboundOptions {
   /**
    * The receiving domain: a subdomain whose MX records point at the email
@@ -104,7 +104,7 @@ export interface InboundOptions {
   onWorkspaceMail?: (ctx: HookCtx, event: { workspaceId: string, slug: string, message: InboundMessage }) => Promise<void>
 }
 
-/** What `setupEmail({ contact })` takes. */
+/** What `defineBackend({ email: { contact } })` takes. */
 export interface ContactOptions {
   /**
    * The team's mailbox: a contact message is copied there with the sender's
@@ -151,7 +151,7 @@ export interface InboxConsole {
 
 /** What `syncInbound` reports to `nuxt-backend email sync`, and to `doctor --fix`, which plans it with a dry run (`{ dryRun: true }`). */
 export interface InboundSyncReport {
-  /** The support address, or `null` when `setupEmail` names none. */
+  /** The support address, or `null` when the email domain names none. */
   support: string | null
   /** The inbox: found, made now (`would-create` on a dry run), or `null` without a support address or a domain to make it on. */
   inbox: 'found' | 'created' | 'would-create' | null
@@ -233,7 +233,7 @@ interface ReceivedData {
   attachments?: Array<{ id?: string, filename?: string | null, size?: number | null }>
 }
 
-/** The rate limits the contact form, inbound mail and the Inbox tab's replies spend, as `setupEmail({ rateLimiter })` takes them. */
+/** The rate limits the contact form, inbound mail and the Inbox tab's replies spend, as `backend.limits` holds them. */
 export interface InboundRateLimiter {
   limit: (ctx: never, name: 'contact' | 'contactGlobal' | 'inboundMail' | 'inboundMailGlobal' | 'admin', options?: { key?: string, count?: number, throws?: boolean }) => Promise<{ ok: boolean, retryAfter?: number }>
 }
@@ -282,7 +282,7 @@ function addressesOf(...lists: Array<string[] | undefined>) {
 }
 
 /**
- * The contact form and inbound mail for `setupEmail`. Everything is built
+ * The contact form and inbound mail for the email domain. Everything is built
  * lazily from the options: an app without `inbound` or `contact` pays for
  * none of it.
  */
@@ -313,7 +313,7 @@ export function createInbound(deps: InboundDeps) {
    * for an email's `replyTo`: the same one every time for the same pair.
    */
   async function replyAddress(ctx: Pick<HookCtx, 'runMutation'>, options: { userId: string, thread: string }): Promise<string> {
-    if (!domain) throw new TypeError('[nuxt-backend] email.replyAddress needs `setupEmail({ inbound: { domain } })`: the receiving domain the address lives on.')
+    if (!domain) throw new TypeError('[nuxt-backend] email.replyAddress needs `defineBackend({ email: { inbound: { domain } } })`: the receiving domain the address lives on.')
     if (!options.userId || !options.thread) throw new TypeError('[nuxt-backend] email.replyAddress: name the person (`userId`) and the thread.')
     const token = await ctx.runMutation(component().replyToken, { userId: options.userId, thread: options.thread })
     return replyAddressFor(token, domain)
@@ -717,7 +717,7 @@ export function createInbound(deps: InboundDeps) {
     handler: async (_ctx, { dryRun = false }): Promise<InboundSyncReport> => {
       const report: InboundSyncReport = { support: support ?? null, inbox: null, domain: null, webhook: { state: 'ok', id: null, added: [] }, todo: [] }
       if (!support) {
-        report.todo.push('Set `inbound.support` on setupEmail to name the support inbox.')
+        report.todo.push('Set `email.inbound.support` in defineBackend to name the support inbox.')
         return report
       }
       const client = providerClient()

@@ -11,7 +11,7 @@ import { useLabels } from '../core/composables/use-labels'
  * the email of a scheduled deletion opens it, signed in or not. One button
  * cancels the deletion the link's `?token=` names; opening the page changes
  * nothing. An app page at the same path replaces it: call
- * `cancelAccountDeletion({ token })` from `backend/account.ts` yourself.
+ * `cancelAccountDeletion({ token })` from `backend/backend.ts` yourself.
  */
 defineOptions({ name: 'KeepAccountPage' })
 const route = useRoute()

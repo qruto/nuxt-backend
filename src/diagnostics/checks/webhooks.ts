@@ -44,7 +44,7 @@ export async function webhookRouteFindings(siteUrl: string, { ai, wants, prod }:
   const routes: Array<{ id: 'billing-webhook-route' | 'email-webhook-route' | 'ai-stream-route', path: string, group: FindingGroup, secret: string | null }> = [
     { id: 'billing-webhook-route', path: '/billing/events', group: 'billing', secret: 'BILLING_WEBHOOK_SECRET' },
     { id: 'email-webhook-route', path: '/email/events', group: 'email', secret: 'EMAIL_WEBHOOK_SECRET' },
-    // The stream route only matters once setupAi is deployed; a project
+    // The stream route only matters once the AI domain is deployed; a project
     // without an `ai` module has nothing to mount. It has no secret.
     ...(ai ? [{ id: 'ai-stream-route', path: '/ai/stream', group: 'ai', secret: null } as const] : []),
   ]

@@ -1,6 +1,6 @@
 // Inbound mail and the contact form: the vocabulary and arithmetic they
 // share. Pure (no Convex, no provider SDK), so the `backend` component's rows,
-// the app's `setupEmail` and the tests read the same names, limits and
+// the app's email domain and the tests read the same names, limits and
 // checks.
 
 /** The shortest message the contact form takes, in characters (after trimming). */

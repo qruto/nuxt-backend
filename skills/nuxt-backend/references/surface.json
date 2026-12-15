@@ -887,12 +887,11 @@
     "nuxt-backend/auth.config": {
       "values": [
         "default",
-        "defineAuthConfig",
-        "defineBackendAuthConfig"
+        "defineAuthConfig"
       ],
       "types": [
-        "BackendPaths",
-        "DefineBackendAuthConfigOptions"
+        "AuthConfigOptions",
+        "BackendPaths"
       ]
     },
     "nuxt-backend/test": {

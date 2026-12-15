@@ -797,7 +797,7 @@
         "refused": "Solo los administradores leen la bandeja de entrada.",
         "empty": "Aún no ha llegado nada.",
         "support": "Las respuestas se envían desde {address}.",
-        "noSupport": "No hay bandeja de soporte: configura `inbound.support` en setupEmail para responder desde aquí.",
+        "noSupport": "No hay bandeja de soporte: configura `email.inbound.support` en defineBackend para responder desde aquí.",
         "filter": "Mostrar",
         "all": "Todo",
         "kinds": {
@@ -1166,7 +1166,7 @@
         "cancelling": "Cancelando…",
         "cancelled": "Se canceló el correo.",
         "testMode": "Los correos solo se envían desde producción. Aquí, envíate una vista previa.",
-        "noAddress": "Añade tu dirección postal (brand.address en setupEmail) antes de enviar: todos los correos de marketing la incluyen.",
+        "noAddress": "Añade tu dirección postal (`backend.brand.address` en app.config) antes de enviar: todos los correos de marketing la incluyen.",
         "notSynced": "Ejecuta primero npx nuxt-backend email sync: la audiencia aún no está en el proveedor de correo."
       },
       "billing": {
@@ -1376,8 +1376,8 @@
         "switchesTitle": "Interruptores de emergencia",
         "switchesHint": "Cada uno se aplica a todo el mundo a partir de la siguiente solicitud. Para activarlo o desactivarlo tendrás que confirmar que eres tú.",
         "flagsTitle": "Indicadores de funciones",
-        "flagsHint": "Declarados en backend/flags.ts. Mientras un indicador está desactivado para todo el mundo, puede estar activado para algunos.",
-        "empty": "Esta app aún no declara indicadores: añádelos a backend/flags.ts con defineFlags.",
+        "flagsHint": "Declarados en `flags`, en backend/backend.ts. Mientras un indicador está desactivado para todo el mundo, puede estar activado para algunos.",
+        "empty": "Esta app aún no declara indicadores: añádelos en `flags`, en backend/backend.ts.",
         "refused": "Solo los administradores ven y cambian los indicadores.",
         "names": {
           "pause_signups": "Pausar registros",
@@ -2033,7 +2033,7 @@
           "kept": "Mientras el proveedor suprima la dirección; una semana después de que levante la supresión."
         },
         "files": {
-          "holds": "Los archivos que una cuenta subió mediante setupStorage y las imágenes que generaron sus trabajos, con sus registros de titularidad (cuenta, espacio de trabajo, tamaño, tipo) y recuentos de cuota, y los enlaces para compartir que activó (la fila compartida, nunca el token).",
+          "holds": "Los archivos que una cuenta subió y las imágenes que generaron sus trabajos, con sus registros de titularidad (cuenta, espacio de trabajo, tamaño, tipo) y recuentos de cuota, y los enlaces para compartir que activó (la fila compartida, nunca el token).",
           "kept": "Hasta que la aplicación los libere o se supriman; una subida que nadie reclamó, un día."
         },
         "exports": {
@@ -2168,7 +2168,7 @@
         }
       },
       "version": "Versión {version}",
-      "versionUnset": "Sin versión: declara el consentimiento {kind} en backend/account.ts.",
+      "versionUnset": "Sin versión: declara el consentimiento {kind} en `account.consents`, en backend/backend.ts.",
       "contactPoints": {
         "title": "Puntos de contacto",
         "authorities": "Para las autoridades de los Estados miembros de la UE, la Comisión y la Junta",

@@ -2,7 +2,7 @@ import type { GenericDataModel, GenericQueryCtx } from 'convex/server'
 import type { AdapterRefs } from './component.js'
 
 // The caller's device sessions, read from the component's session table for
-// `setupAuth`'s `listSessions` and `revokeSession`.
+// `listSessions` and `revokeSession`.
 
 /** Sessions read per page; every page is read. */
 const SESSION_PAGE_SIZE = 100

@@ -1,6 +1,6 @@
 /** What `<ConsentPrompt>`'s `consent` slot receives for one kind. */
 export interface ConsentSlotContext {
-  /** The kind, as `setupAccount({ consents })` names it. */
+  /** The kind, as `defineBackend({ account: { consents } })` names it. */
   kind: string
   /** Its latest version. */
   version: string

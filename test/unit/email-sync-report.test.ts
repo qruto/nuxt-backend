@@ -97,7 +97,7 @@ describe('email sync at a terminal', () => {
     expect(lines).toEqual([
       '  created       segment   accounts',
       '  drift         topic     news — subscribes by opt_in at the provider',
-      '  ·             topic     none declared on setupEmail({ topics })',
+      '  ·             topic     none declared on defineBackend({ email: { topics } })',
       `  exists        webhook   ${WEBHOOK}`,
     ])
   })
@@ -250,7 +250,7 @@ describe('email sync, the command', () => {
   it('says a support address that is not declared, and passes the flags it was given to the deployment', async () => {
     const { exitCode } = await runEmailSyncCommand(rootDir, { prod: true, webhook: 'https://panels.example/email/events' }, print)
     expect(exitCode).toBe(0)
-    expect(printed).toContain('  ·             inbox     none: setupEmail({ inbound: { support } }) names no support address')
+    expect(printed).toContain('  ·             inbox     none: defineBackend({ email: { inbound: { support } } }) names no support address')
     const sync = deployment.calls[0]!.args
     expect(sync.slice(0, 3)).toEqual(['run', '--prod', 'backend:syncEmail'])
     expect(JSON.parse(sync[3]!)).toEqual({ dryRun: false, webhook: 'https://panels.example/email/events' })

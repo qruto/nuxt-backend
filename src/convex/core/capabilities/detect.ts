@@ -103,7 +103,7 @@ export function emailMode(context: CapabilityContext): CapabilityDetection {
  * The models, when they decide the ai capability's state: missing once doctor
  * found the backend naming models the deployment cannot reach; `null` when
  * the models are as real as the billing they spend. A key that is set
- * decides nothing alone: `setupAi({ gateway: 'convex' })` never reads it.
+ * decides nothing alone: `defineBackend({ ai: { gateway: 'convex' } })` never reads it.
  */
 export function modelMode(context: CapabilityContext): CapabilityDetection | null {
   const route = context.findings.find(finding => finding.id === 'deployment-ai-gateway-api-key')
@@ -111,7 +111,7 @@ export function modelMode(context: CapabilityContext): CapabilityDetection | nul
   // An order doctor cannot read leaves the route unknown, not missing.
   if (route.message.startsWith(GATEWAY_ORDER_UNREAD)) return null
   // The key is to blame only where it is the fix: an order of the Convex AI Gateway alone never reads it.
-  const why = gatewayKeyIsTheFix(route) && !isSet(context, 'AI_GATEWAY_API_KEY') ? unsetReason(context, ['AI_GATEWAY_API_KEY']) : 'no gateway in setupAi({ gateway }) or a route of setupAi({ routes }) can serve this deployment'
+  const why = gatewayKeyIsTheFix(route) && !isSet(context, 'AI_GATEWAY_API_KEY') ? unsetReason(context, ['AI_GATEWAY_API_KEY']) : 'no gateway in defineBackend({ ai: { gateway } }) or a route of defineBackend({ ai: { routes } }) can serve this deployment'
   return { state: 'missing', reason: `its models are refused: ${why}` }
 }
 

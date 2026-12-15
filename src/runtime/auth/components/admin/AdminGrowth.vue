@@ -5,8 +5,7 @@
  * recorded. Each step with its share of the step before; the person steps
  * broken down by invite, campaign, referral, promotion or the answer to
  * "How did you hear about us?"; what people wrote under "Somewhere else";
- * and each sign-up week's retention. Live. Shown once `backend/admin.ts`
- * re-exports `getFunnel`.
+ * and each sign-up week's retention. Live.
  *
  * Internal: the console's view, built on `useFunnel`.
  *

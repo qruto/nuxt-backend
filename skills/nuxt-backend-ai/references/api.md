@@ -64,7 +64,7 @@ Types: `AdminJobView`, `Ai`, `AiApi`, `AiBudget`, `AiCosts`, `AiCreditsConfig`, 
 
 | Name | Capability | Read on | Tier | Without it |
 |---|---|---|---|---|
-| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under setupAi({ gateway: 'vercel' }) it is refused everywhere |
+| `AI_GATEWAY_API_KEY` | ai | deployment | optional | a provider/model id the backend names goes through the Convex AI Gateway alone, on Convex Cloud with a paid plan and @convex-dev/ai-sdk-provider installed; anywhere else (a free plan, a self-hosted deployment) it is refused when called. Under defineBackend({ ai: { gateway: 'vercel' } }) it is refused everywhere |
 | `CONTENT_SAFETY_ENDPOINT` | ai | deployment | optional | azureContentSafety() refuses every check it is asked for (`unavailable`, reason `not_configured`), so content it would check is refused as unchecked |
 | `CONTENT_SAFETY_KEY` | ai | deployment | optional | as without CONTENT_SAFETY_ENDPOINT: the two call the resource together |
 | `SECOND_OPINION_KEY` | ai | deployment | optional | openaiModeration() refuses every check it is asked for, so a score in the gray band is refused as unchecked |

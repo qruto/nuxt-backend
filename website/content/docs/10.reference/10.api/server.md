@@ -20,12 +20,12 @@ Export and complete erasure for one app: `backend.account`, from the `account` k
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api"></a> `api` | \{ `exportAccountData`: `RegisteredAction`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccountExport`](/docs/reference/api/use-account#accountexport)\>\>; `getAccountExport`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountExportStatus`](/docs/reference/api/use-account#accountexportstatus) \| `null`\>\>; `getAccountDeletion`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountDeletion`](/docs/reference/api/use-account#accountdeletion) \| `null`\>\>; `cancelAccountDeletion`: `RegisteredMutation`\<`"public"`, \{ `token?`: `string`; \}, `Promise`\<`boolean`\>\>; `eraseAccountData`: `RegisteredAction`\<`"internal"`, \{ `email?`: `string`; `failed?`: `string`[]; `left?`: `string`[]; `done?`: `string`[]; `deleted?`: `string`[]; `userId?`: `string`; `attempt?`: `number`; `round?`: `number`; `retryFailed?`: `boolean`; `due?`: `string`; \}, `Promise`\<`null`\>\>; `getConsents`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentsView`](/docs/reference/api/auth#consentsview) \| `null`\>\>; `getConsentTerms`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentTerms`](/docs/reference/api/auth#consentterms)\>\>; `grantConsent`: `RegisteredMutation`\<`"public"`, \{ `kind`: `string`; `age?`: `number`; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\>; `withdrawConsent`: `RegisteredMutation`\<`"public"`, \{ `kind`: `string`; \}, `Promise`\<`null`\>\>; `chooseStorage`: `RegisteredMutation`\<`"public"`, \{ `purposes`: `string`[]; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\>; `getOnboarding`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate) \| `null`\>\>; `completeOnboarding`: `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate)\>\>; \} | The functions `backend/account.ts` re-exports, behind `useAccount` and `<AccountData>`. |
+| <a id="api"></a> `api` | \{ `exportAccountData`: `RegisteredAction`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccountExport`](/docs/reference/api/use-account#accountexport)\>\>; `getAccountExport`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountExportStatus`](/docs/reference/api/use-account#accountexportstatus) \| `null`\>\>; `getAccountDeletion`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountDeletion`](/docs/reference/api/use-account#accountdeletion) \| `null`\>\>; `cancelAccountDeletion`: `RegisteredMutation`\<`"public"`, \{ `token?`: `string`; \}, `Promise`\<`boolean`\>\>; `eraseAccountData`: `RegisteredAction`\<`"internal"`, \{ `email?`: `string`; `failed?`: `string`[]; `left?`: `string`[]; `done?`: `string`[]; `deleted?`: `string`[]; `userId?`: `string`; `attempt?`: `number`; `round?`: `number`; `retryFailed?`: `boolean`; `due?`: `string`; \}, `Promise`\<`null`\>\>; `getConsents`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentsView`](/docs/reference/api/auth#consentsview) \| `null`\>\>; `getConsentTerms`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentTerms`](/docs/reference/api/auth#consentterms)\>\>; `grantConsent`: `RegisteredMutation`\<`"public"`, \{ `kind`: `string`; `age?`: `number`; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\>; `withdrawConsent`: `RegisteredMutation`\<`"public"`, \{ `kind`: `string`; \}, `Promise`\<`null`\>\>; `chooseStorage`: `RegisteredMutation`\<`"public"`, \{ `purposes`: `string`[]; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\>; `getOnboarding`: `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate) \| `null`\>\>; `completeOnboarding`: `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate)\>\>; \} | The functions `backend/backend.ts` deploys, behind `useAccount` and `<AccountData>`. |
 | `api.exportAccountData` | `RegisteredAction`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`AccountExport`](/docs/reference/api/use-account#accountexport)\>\> | Export the caller's data: everything the package keeps of the account, its billing records at the provider and your own sources, in one JSON file behind a link that expires within the hour. At most three a day (`rate_limited`, limit `accountExport`); refused to an administrator impersonating the account (`forbidden`). |
 | `api.getAccountExport` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountExportStatus`](/docs/reference/api/use-account#accountexportstatus) \| `null`\>\> | The caller's exports: the newest whose link still works, and how many more they may make today. `null` for nobody signed in and an administrator acting as the account. |
 | `api.getAccountDeletion` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\< \| [`AccountDeletion`](/docs/reference/api/use-account#accountdeletion) \| `null`\>\> | The caller's deletion waiting out its grace period, live: when it was asked for and when the account is erased. `null` for none, for nobody signed in and for an administrator acting as the account. |
 | `api.cancelAccountDeletion` | `RegisteredMutation`\<`"public"`, \{ `token?`: `string`; \}, `Promise`\<`boolean`\>\> | Cancel a scheduled deletion and keep the account; a second email confirms. With no argument it is the signed-in caller's own (refused to an administrator acting as the account). With the `token` of the "keep my account" link it needs no sign-in. Resolves with whether a deletion was cancelled: `false` when none was scheduled, or the link was used or replaced by a newer one. |
-| `api.eraseAccountData` | `RegisteredAction`\<`"internal"`, \{ `email?`: `string`; `failed?`: `string`[]; `left?`: `string`[]; `done?`: `string`[]; `deleted?`: `string`[]; `userId?`: `string`; `attempt?`: `number`; `round?`: `number`; `retryFailed?`: `boolean`; `due?`: `string`; \}, `Promise`\<`null`\>\> | Internal: the app's part of an erasure (the billing customers, the email contact, your own sources), retried with a growing wait, and the call scheduled for the end of a grace period, which starts the erasure unless the deletion was cancelled. Exported from `backend/account.ts`, where an erasure finds it by name. |
+| `api.eraseAccountData` | `RegisteredAction`\<`"internal"`, \{ `email?`: `string`; `failed?`: `string`[]; `left?`: `string`[]; `done?`: `string`[]; `deleted?`: `string`[]; `userId?`: `string`; `attempt?`: `number`; `round?`: `number`; `retryFailed?`: `boolean`; `due?`: `string`; \}, `Promise`\<`null`\>\> | Internal: the app's part of an erasure (the billing customers, the email contact, your own sources), retried with a growing wait, and the call scheduled for the end of a grace period, which starts the erasure unless the deletion was cancelled. Exported from `backend/backend.ts`, where an erasure finds it by name. |
 | `api.getConsents` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentsView`](/docs/reference/api/auth#consentsview) \| `null`\>\> | What the caller agreed to, against what `consents` declares now: each kind with its latest version and whether they accepted it, the required kinds they have not (`missing`), the optional storage they allowed and the minimum age. `null` for nobody signed in and an administrator acting as the account. |
 | `api.getConsentTerms` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`ConsentTerms`](/docs/reference/api/auth#consentterms)\>\> | The required kinds an app declares, with their versions and links, for the agreement line of a sign-in form. Nothing about a person, so it answers anyone, signed in or not, with `minimumAge` beside it. |
 | `api.grantConsent` | `RegisteredMutation`\<`"public"`, \{ `kind`: `string`; `age?`: `number`; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\> | The caller agrees to a declared kind at its latest version, or passes the age check (`kind: 'age'` with the `age` typed, which is never kept). Refused to an administrator acting as the account (`forbidden`, `impersonating`), for a kind `consents` doesn't declare (`invalid_input`, field `kind`) and for an age under `minimumAge` (`forbidden`, `under_age`). |
@@ -33,15 +33,15 @@ Export and complete erasure for one app: `backend.account`, from the `account` k
 | `api.chooseStorage` | `RegisteredMutation`\<`"public"`, \{ `purposes`: `string`[]; `source?`: `"settings"` \| `"prompt"`; \}, `Promise`\<`null`\>\> | The caller chooses which optional storage to allow: the purposes (`preferences`, `replay`, `analytics`) they allow, and none for declining all. Joins their ledger as kind `storage`. |
 | `api.getOnboarding` | `RegisteredQuery`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate) \| `null`\>\> | Whether the caller finished or skipped the first run at `/welcome`: `{ onboardedAt }`, epoch ms, or `null` while they have not. `null` when nobody is signed in. An administrator's visit reads the account's own state. Read by `useOnboarding`, and by the one redirect that leads a new account to `/welcome`. |
 | `api.completeOnboarding` | `RegisteredMutation`\<`"public"`, `Record`\<`string`, `never`\>, `Promise`\<[`OnboardingState`](/docs/reference/api/auth#onboardingstate)\>\> | The caller finished or skipped the first run: stamps `onboardedAt` once, and keeps the first time on a second call. Refused as `forbidden` (reason `impersonating`) for an administrator's visit. |
-| <a id="forget"></a> `forget` | (`ctx`, `target`) => `Promise`\<`AccountErasurePlan`\> | Erase an account completely, or someone without one by address: the component's tables in batches, then the providers' records and your own sources, each retried, until nothing is left. The account's own deletion (`/delete-user`, `/admin/remove-user`) runs it once `setupAuth` gets this instance as `account`; call it yourself to delete an account from server code, which deletes the account itself too. Refuse it first for an owner whose workspaces would be left without one ([Account.soleOwnerships](#soleownerships)). **Guarantee** - Runs: in the caller's transaction (the component's start), then in transactions and actions of its own - Delivery: every participant until it is done; a failing one is retried five times with a growing wait, then logged as `account.erasure_failed` and recorded for administrators - Order: the component's participants in the registry's order; the app's after it started, in parallel to them - When it throws: only when the erasure can't start; nothing is erased then - Idempotency: safe to repeat; an erasure under way returns its plan, a stopped one resumes |
+| <a id="forget"></a> `forget` | (`ctx`, `target`) => `Promise`\<`AccountErasurePlan`\> | Erase an account completely, or someone without one by address: the component's tables in batches, then the providers' records and your own sources, each retried, until nothing is left. The account's own deletion (`/delete-user`, `/admin/remove-user`) runs it once the auth domain gets this instance as `account`; call it yourself to delete an account from server code, which deletes the account itself too. Refuse it first for an owner whose workspaces would be left without one ([Account.soleOwnerships](#soleownerships)). **Guarantee** - Runs: in the caller's transaction (the component's start), then in transactions and actions of its own - Delivery: every participant until it is done; a failing one is retried five times with a growing wait, then logged as `account.erasure_failed` and recorded for administrators - Order: the component's participants in the registry's order; the app's after it started, in parallel to them - When it throws: only when the erasure can't start; nothing is erased then - Idempotency: safe to repeat; an erasure under way returns its plan, a stopped one resumes |
 | <a id="forgetemail"></a> `forgetEmail` | (`ctx`, `email`) => `Promise`\<`void`\> | Erase someone without an account, by address: the invitations, gifts and mail held for it, its contact at the email provider and your own sources' rows of it. Refuses an address an account holds (`invalid_input`, reason `has_account`): delete that account instead. |
 | <a id="scheduledeletion"></a> `scheduleDeletion` | (`ctx`, `userId`) => `Promise`\<[`AccountDeletion`](/docs/reference/api/use-account#accountdeletion)\> | Schedule an account's deletion, as `/delete-user` does after the person confirmed: the account works as before until `graceMs` passed, its address gets an email with the "keep my account" link, and the erasure runs at the end unless it is cancelled. Asking again keeps the date and sends a new link. It checks nothing: refuse the only owner of a workspace others belong to first ([Account.soleOwnerships](#soleownerships)). **Guarantee** - Runs: in the caller's transaction, and schedules the erasure for the end of the grace period - Delivery: the email is best effort (`account.deletion_email_unsent`); the deletion stands without it - Idempotency: safe to repeat; the date does not move |
 | <a id="canceldeletion"></a> `cancelDeletion` | (`ctx`, `userId`) => `Promise`\<`boolean`\> | Cancel an account's scheduled deletion from server code, with the confirmation email. Resolves with whether one was scheduled. |
 | <a id="soleownerships"></a> `soleOwnerships` | (`ctx`, `userId`) => `Promise`\<`string`[]\> | The workspaces the account is the only owner of while others belong to them: its deletion is refused (`forbidden`, reason `sole_owner`) while any is left. |
 | <a id="consented"></a> `consented` | (`ctx`, `input`) => `Promise`\<`boolean`\> | Whether the account agreed to the latest version of a kind: `true` only when it was granted at that version and not withdrawn since. Read it where a consent gates what your app does with someone's data. A kind `consents` doesn't declare is `invalid_input` (field `kind`), so a typo fails loudly instead of reading `false`. |
 | <a id="requireconsent"></a> `requireConsent` | (`ctx`, `input`) => `Promise`\<`void`\> | Refuse an account that has not accepted every required kind at its latest version (`forbidden`, reason `consent_required`, with the `kind` missing), or the kinds named. Call it first in a function that must not run before the terms are accepted. |
-| <a id="gate"></a> `gate` | `AccountGate` | What `setupAuth` reads at sign-up: pass the whole instance as `setupAuth({ account })`. |
-| <a id="keeppath"></a> `keepPath` | `string` | The page the "keep my account" link opens, as resolved from `paths` (`pages.keepAccount`). `setupAuth({ account })` reports it through `auth:authConfig`, so `doctor`'s `page-paths` compares the path the link really uses with nuxt.config. |
+| <a id="gate"></a> `gate` | `AccountGate` | What the auth domain reads at sign-up. |
+| <a id="keeppath"></a> `keepPath` | `string` | The page the "keep my account" link opens, as resolved from `paths` (`pages.keepAccount`). The auth domain reports it through `backend:authConfig`, so `doctor`'s `page-paths` compares the path the link really uses with nuxt.config. |
 
 ***
 
@@ -57,7 +57,7 @@ The admin console's server half: `backend.admin`, from the `admin` key of `defin
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api-1"></a> `api` | `AdminApi` | The public reads `backend/admin.ts` re-exports. |
+| <a id="api-1"></a> `api` | `AdminApi` | The public reads `backend/backend.ts` deploys. |
 | <a id="adminroles"></a> `adminRoles` | readonly `string`[] | The app-wide roles the reads let in. |
 | <a id="adminuserids"></a> `adminUserIds` | readonly `string`[] | The accounts the reads let in by id, whatever their role. |
 
@@ -77,7 +77,7 @@ The admin console with content duties on: its `api` holds the report functions t
 | ------ | ------ | ------ | ------ | ------ |
 | <a id="adminroles-1"></a> `adminRoles` | readonly `string`[] | The app-wide roles the reads let in. | - | [`Admin`](#admin).[`adminRoles`](#adminroles) |
 | <a id="adminuserids-1"></a> `adminUserIds` | readonly `string`[] | The accounts the reads let in by id, whatever their role. | - | [`Admin`](#admin).[`adminUserIds`](#adminuserids) |
-| <a id="api-2"></a> `api` | `AdminApi` & `ReportsApi` | The public reads `backend/admin.ts` re-exports. | [`Admin`](#admin).[`api`](#api-1) | - |
+| <a id="api-2"></a> `api` | `AdminApi` & `ReportsApi` | The public reads `backend/backend.ts` deploys. | [`Admin`](#admin).[`api`](#api-1) | - |
 
 ***
 
@@ -285,22 +285,22 @@ The app's storage: `backend.storage`, from the `storage` key of `defineBackend`.
 | <a id="shareable"></a> `shareable` | \<`T`\>(`table`, `options`) => `void` | Mark a table's rows shareable by link: where the public page lives, who may share a row, and its preview card's image. |
 | <a id="resolvesharelink"></a> `resolveShareLink` | (`ctx`, `table`, `token`) => `Promise`\<[`ResolvedShareLink`](/docs/reference/api/data#resolvedsharelink) \| `null`\> | The row a token opens in a table, who shared it, and its preview card's URL; `null` for an unknown, rotated or revoked token. |
 | <a id="revokesharelink"></a> `revokeShareLink` | (`ctx`, `table`, `id`) => `Promise`\<`void`\> | Turn a row's link off, in the mutation that deletes the row. |
-| <a id="api-3"></a> `api` | `StorageApi` | The public functions `backend/storage.ts` re-exports. |
+| <a id="api-3"></a> `api` | `StorageApi` | The public functions `backend/backend.ts` deploys. |
 
 ***
 
 ### Notifications
 
-What the inbox needs of the app's `setupAudit`: the plan for an event of the app's own.
+What the inbox needs of the app's events domain: the plan for an event of the app's own.
 
 #### Properties
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="plan"></a> `plan` | (`event`) => `NotificationPlan` \| `null` | What an event of your own becomes, by `notify`: the channels it may use and where it links. `setupAudit({ notifications })` asks it as each event is recorded; `null` for an event `notify` does not name. |
-| <a id="deliver"></a> `deliver` | () => `Promise`\<`string` \| `undefined`\> | The handle the component schedules a notification's email and push through (`deliverNotification`); `undefined` without an `email` instance, when only the inbox delivers. `setupAudit` passes it on. |
+| <a id="plan"></a> `plan` | (`event`) => `NotificationPlan` \| `null` | What an event of your own becomes, by `notify`: the channels it may use and where it links. The events domain asks it as each event is recorded; `null` for an event `notify` does not name. |
+| <a id="deliver"></a> `deliver` | () => `Promise`\<`string` \| `undefined`\> | The handle the component schedules a notification's email and push through (`deliverNotification`); `undefined` without an `email` instance, when only the inbox delivers. The events domain passes it on. |
 | <a id="forget-1"></a> `forget` | (`ctx`, `notifications`) => `Promise`\<`ForgottenNotifications`\> | Delete the notifications of one kind of your own about one target, every recipient's, read or not, in your mutation's transaction: call it where you delete the thing they point at, so no inbox keeps a link to a page that is gone. `kind` is a type `notify` names, `target` the `targetId` the events were recorded with. The events stay on the audit trail. One call deletes up to 200: `done` is `false` while more are left, so call again, or from a scheduled function, until it is `true`. |
-| <a id="api-4"></a> `api` | `NotificationsApi` | The public reads and writes `backend/notifications.ts` re-exports. |
+| <a id="api-4"></a> `api` | `NotificationsApi` | The public reads and writes `backend/backend.ts` deploys. |
 
 ***
 
@@ -314,7 +314,7 @@ The shared event path for one app: `backend.events`, from the `events` key of `d
 | ------ | ------ | ------ |
 | <a id="recordbackendevent"></a> `recordBackendEvent` | \<`T`\>(`ctx`, `event`) => `Promise`\<`RecordedEventResult`\> | Record one event on the audit trail, in the caller's transaction when the caller is a mutation: its row, one log line naming only its type and id, and `onEvent`, scheduled once it commits. Refuses an event the catalog does not allow (`invalid_input`, the field named). |
 | <a id="forgetsubject"></a> `forgetSubject` | (`ctx`, `userId`) => `Promise`\<`void`\> | The audit trail's part of an account's erasure: the account's own record is removed (its personal workspace's with it), and its id becomes a pseudonym in the rows that stay: a workspace's trail, what it did to someone else, and every row an administrator took part in, which no deletion removes. The auth layer runs it when an account is deleted. |
-| <a id="api-5"></a> `api` | `AuditApi` | The public reads `backend/audit.ts` re-exports. |
+| <a id="api-5"></a> `api` | `AuditApi` | The public reads `backend/backend.ts` deploys. |
 
 ***
 
@@ -469,13 +469,13 @@ The email domain, with the sequences it sends.
 
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
-| <a id="api-6"></a> `api` | \{ `getEmailStatus`: `RegisteredQuery`\<`"public"`\>; `getSandboxInbox`: `RegisteredAction`\<`"public"`\>; `previewEmails`: `RegisteredQuery`\<`"internal"`\>; `sendEmailPreview`: `RegisteredMutation`\<`"internal"`\>; `syncEmail`: `RegisteredAction`\<`"internal"`\>; `submitContactMessage`: `RegisteredAction`\<`"public"`\>; `getInboxConsole`: `RegisteredQuery`\<`"public"`\>; `replyToInbox`: `RegisteredAction`\<`"public"`\>; `syncInbound`: `RegisteredAction`\<`"internal"`\>; \} & [`EmailPreferencesApi`](/docs/reference/api/email#emailpreferencesapi) & [`AnnouncementsApi`](/docs/reference/api/email#announcementsapi) & [`SuppressionsApi`](/docs/reference/api/email#suppressionsapi) | Ready-made, client-callable functions to re-export from your `backend/email.ts`: `getEmailStatus` (the reactive query behind `useEmailStatus`) and `getSandboxInbox` (behind `useSandboxInbox`). | [`Email`](/docs/reference/api/email#email-5).[`api`](/docs/reference/api/email#api) |
+| <a id="api-6"></a> `api` | \{ `getEmailStatus`: `RegisteredQuery`\<`"public"`\>; `getSandboxInbox`: `RegisteredAction`\<`"public"`\>; `previewEmails`: `RegisteredQuery`\<`"internal"`\>; `sendEmailPreview`: `RegisteredMutation`\<`"internal"`\>; `syncEmail`: `RegisteredAction`\<`"internal"`\>; `submitContactMessage`: `RegisteredAction`\<`"public"`\>; `getInboxConsole`: `RegisteredQuery`\<`"public"`\>; `replyToInbox`: `RegisteredAction`\<`"public"`\>; `syncInbound`: `RegisteredAction`\<`"internal"`\>; \} & [`EmailPreferencesApi`](/docs/reference/api/email#emailpreferencesapi) & [`AnnouncementsApi`](/docs/reference/api/email#announcementsapi) & [`SuppressionsApi`](/docs/reference/api/email#suppressionsapi) | Ready-made, client-callable functions to re-export from your `backend/backend.ts`: `getEmailStatus` (the reactive query behind `useEmailStatus`) and `getSandboxInbox` (behind `useSandboxInbox`). | [`Email`](/docs/reference/api/email#email-5).[`api`](/docs/reference/api/email#api) |
 | <a id="locales"></a> `locales` | readonly `string`[] | The languages the emails are written in: the default locale first, then each one `messages` has, and English. | [`Email`](/docs/reference/api/email#email-5).[`locales`](/docs/reference/api/email#locales) |
-| <a id="brand-2"></a> `brand` | () => [`EmailBrand`](/docs/reference/api/email#emailbrand-1) | The app the emails are sent for, as the deployment names it now: `brand.name`, else the display name of `EMAIL_FROM`, else the host of `SITE_URL`; and the logo. `setupAuth` names the app after it where Better Auth shows a name (a passkey prompt). | [`Email`](/docs/reference/api/email#email-5).[`brand`](/docs/reference/api/email#brand) |
+| <a id="brand-2"></a> `brand` | () => [`EmailBrand`](/docs/reference/api/email#emailbrand-1) | The app the emails are sent for, as the deployment names it now: `brand.name`, else the display name of `EMAIL_FROM`, else the host of `SITE_URL`; and the logo. The auth domain names the app after it where Better Auth shows a name (a passkey prompt). | [`Email`](/docs/reference/api/email#email-5).[`brand`](/docs/reference/api/email#brand) |
 | <a id="send"></a> `send` | (`ctx`, `options`) => `Promise`\<`string` \| `null`\> | Send an email (call from your own gated action or mutation). Without a `topic` it is transactional and always goes. With one, it goes only to a person in the topic, under the sending rules, from the marketing sender, with the one-click unsubscribe and the postal address; else it resolves `null` and logs why (`email.skipped_unsubscribed`, `email.skipped_capped`, `email.skipped_sunset`). | [`Email`](/docs/reference/api/email#email-5).[`send`](/docs/reference/api/email#send) |
-| <a id="topics"></a> `topics` | [`EmailTopics`](/docs/reference/api/email#emailtopics-1) | The topics `setupEmail` declares. | [`Email`](/docs/reference/api/email#email-5).[`topics`](/docs/reference/api/email#topics-2) |
+| <a id="topics"></a> `topics` | [`EmailTopics`](/docs/reference/api/email#emailtopics-1) | The topics the email domain declares. | [`Email`](/docs/reference/api/email#email-5).[`topics`](/docs/reference/api/email#topics-2) |
 | <a id="automations"></a> `automations` | [`EmailAutomations`](/docs/reference/api/email#emailautomations-1) | Events your code sends the email provider's automations: `track(ctx, { event, userId, data })`. | [`Email`](/docs/reference/api/email#email-5).[`automations`](/docs/reference/api/email#automations) |
-| <a id="replyaddress"></a> `replyAddress` | (`ctx`, `options`) => `Promise`\<`string`\> | An address on the receiving domain (`setupEmail({ inbound: { domain } })`) that carries a person and a thread, for an email's `replyTo`. The same pair always gets the same address. A reply to it reaches `inbound.onReply`, once the sender passes DMARC and is that person's own address. | [`Email`](/docs/reference/api/email#email-5).[`replyAddress`](/docs/reference/api/email#replyaddress) |
+| <a id="replyaddress"></a> `replyAddress` | (`ctx`, `options`) => `Promise`\<`string`\> | An address on the receiving domain (`defineBackend({ email: { inbound: { domain } } })`) that carries a person and a thread, for an email's `replyTo`. The same pair always gets the same address. A reply to it reaches `inbound.onReply`, once the sender passes DMARC and is that person's own address. | [`Email`](/docs/reference/api/email#email-5).[`replyAddress`](/docs/reference/api/email#replyaddress) |
 | <a id="render"></a> `render` | \<`Name`\>(`name`, `data`, `options?`) => `Promise`\<[`EmailMessage`](/docs/reference/api/email#emailmessage)\> | Render one of the package's emails, your override or the packaged default, without sending it: what a preview page or a test shows, in `locale` (the default locale without one). Resolves once an async override has rendered. | [`Email`](/docs/reference/api/email#email-5).[`render`](/docs/reference/api/email#render) |
 | <a id="previews"></a> `previews` | (`options?`) => `Promise`\<[`EmailPreview`](/docs/reference/api/email#emailpreview)[]\> | Every email the package sends, rendered with sample data in `locale`: one entry per template, and per purpose of the `otp` template, as the DevTools Email tab and the playground show them. Experimental, with the DevTools tab (STABILITY.md): the samples and what a preview carries may still change. | [`Email`](/docs/reference/api/email#email-5).[`previews`](/docs/reference/api/email#previews) |
 | <a id="compose"></a> `compose` | \<`Message`\>(`build`, `options?`) => `Promise`\<`Message`\> | Build an email of your own in the layout the package's emails use: the brand's header, a card, the footer, light and dark, in the `theme`. `build` gets the render context of `locale` (its `t` reads `messages`), and returns the message with its body as `blocks` (a kicker, a heading, paragraphs, a code, a button, a note: themed, escaped, with the text version written for you) or as an HTML fragment in `html` (build it with the `html` tag, which escapes what it interpolates; `text` then gets the footer's words). Send the result with `send`. A `build` that returns `null` (nothing to send) resolves with `null`. **Example** `const message = await email.compose(({ t, brand }) => ({ to: user.email, subject: t('digest.subject'), blocks: [ { heading: t('digest.subject') }, { paragraph: t('digest.intro', { name: user.name }) }, { button: { label: t('digest.open'), url: `${brand.url}/digest` } }, ], }), { locale: user.locale }) await email.send(ctx, message)` | [`Email`](/docs/reference/api/email#email-5).[`compose`](/docs/reference/api/email#compose) |
@@ -499,7 +499,7 @@ The email domain, with the sequences it sends.
 | <a id="broadcasts"></a> `broadcasts` | \{ `create`: (`payload`) => `Promise`\<`unknown`\>; `send`: (`id`, `payload?`) => `Promise`\<`unknown`\>; \} | Marketing broadcasts: create / send (optionally scheduled). A broadcast with no `from` goes from `EMAIL_MARKETING_FROM`, else `EMAIL_FROM`, else the provider's onboarding sender: marketing mail keeps to the subdomain apart from the transactional one when the deployment names it. | [`Email`](/docs/reference/api/email#email-5).[`broadcasts`](/docs/reference/api/email#broadcasts) |
 | `broadcasts.create` | (`payload`) => `Promise`\<`unknown`\> | - | - |
 | `broadcasts.send` | (`id`, `payload?`) => `Promise`\<`unknown`\> | - | - |
-| <a id="forgetcontact"></a> `forgetContact` | (`email`) => `Promise`\<`void`\> | The email part of an account's erasure, which `setupAccount` runs: the address's contact at the provider is removed, with the segments and topics it was in. Nothing to remove without `EMAIL_API_KEY`, and a contact already gone is fine, so it is safe to run again; any other refusal throws `unavailable` (reason `provider_refused`). | [`Email`](/docs/reference/api/email#email-5).[`forgetContact`](/docs/reference/api/email#forgetcontact) |
+| <a id="forgetcontact"></a> `forgetContact` | (`email`) => `Promise`\<`void`\> | The email part of an account's erasure, which the account domain runs: the address's contact at the provider is removed, with the segments and topics it was in. Nothing to remove without `EMAIL_API_KEY`, and a contact already gone is fine, so it is safe to run again; any other refusal throws `unavailable` (reason `provider_refused`). | [`Email`](/docs/reference/api/email#email-5).[`forgetContact`](/docs/reference/api/email#forgetcontact) |
 | <a id="definesequence"></a> `defineSequence` | \<`Args`\>(`options`) => `RegisteredMutation`\<`"internal"`\> | A durable email drip: an internal workflow of this app. Export what it returns from `backend.ts`. | - |
 
 ***
@@ -521,9 +521,9 @@ The access domain, with its waitlist.
 | <a id="invites"></a> `invites` | \{ `create`: (`ctx`, `input`) => `Promise`\<`string`\>; \} | - | [`Access`](/docs/reference/api/access#access).[`invites`](/docs/reference/api/access#invites) |
 | `invites.create` | (`ctx`, `input`) => `Promise`\<`string`\> | Make an invite code from server code and answer it, once: the database keeps only a hash. `kind: 'link'` makes an access link's token instead, for `/invite#<token>`. Recorded as `access.invite_created`. | - |
 | <a id="admit"></a> `admit` | (`ctx`, `input`) => `Promise`\<[`AdmitResult`](/docs/reference/api/use-access#admitresult)\> | Invite addresses from server code, with no email: each signs up while the app is closed, for 30 days. Existing accounts, malformed addresses and reserved domains are skipped. Recorded as `access.admitted`. | [`Access`](/docs/reference/api/access#access).[`admit`](/docs/reference/api/access#admit) |
-| <a id="membertickets"></a> `memberTickets` | (`options?`) => [`MemberTickets`](/docs/reference/api/access#membertickets) | Member tickets: while the app is closed, every member can hold one access link that admits `uses` new addresses for `lifetime`, minted the first time they ask and read back after, to share with friends. A sign-up through one is the `member-ticket` ticket, labelled `member:<userId>`, and is checked against its member then: a banned member's link, or one while the program is off, admits nobody. Declare it once, in `backend/access.ts`, and re-export its `api` there for `useMemberTicket`. Recorded as `access.invite_created` (label `member`) on each mint. With `referrals`, each friend a ticket admits is claimed as its member's referral when their account is made. **Example** `[backend/access.ts] export const memberTickets = access.memberTickets({ uses: 3, lifetime: 60 * DAY }) export const { getMemberTicket, issueMemberTicket } = memberTickets.api` | [`Access`](/docs/reference/api/access#access).[`memberTickets`](/docs/reference/api/access#membertickets-1) |
-| <a id="api-7"></a> `api` | [`AccessApi`](/docs/reference/api/access#accessapi) | The public functions `backend/access.ts` re-exports. | [`Access`](/docs/reference/api/access#access).[`api`](/docs/reference/api/access#api-1) |
-| <a id="gate-1"></a> `gate` | `AccessGate` | What `setupAuth({ access })` asks while a new address signs up. | [`Access`](/docs/reference/api/access#access).[`gate`](/docs/reference/api/access#gate) |
+| <a id="membertickets"></a> `memberTickets` | (`options?`) => [`MemberTickets`](/docs/reference/api/access#membertickets) | Member tickets: while the app is closed, every member can hold one access link that admits `uses` new addresses for `lifetime`, minted the first time they ask and read back after, to share with friends. A sign-up through one is the `member-ticket` ticket, labelled `member:<userId>`, and is checked against its member then: a banned member's link, or one while the program is off, admits nobody. Declare it once, in `backend/backend.ts`, and export the two functions of its `api` there for `useMemberTicket`. Recorded as `access.invite_created` (label `member`) on each mint. With `referrals`, each friend a ticket admits is claimed as its member's referral when their account is made. **Example** `[backend/backend.ts] export const { getMemberTicket, issueMemberTicket } = backend.access.memberTickets({ uses: 3, lifetime: 60 * DAY }).api` | [`Access`](/docs/reference/api/access#access).[`memberTickets`](/docs/reference/api/access#membertickets-1) |
+| <a id="api-7"></a> `api` | [`AccessApi`](/docs/reference/api/access#accessapi) | The public functions `backend/backend.ts` deploys. | [`Access`](/docs/reference/api/access#access).[`api`](/docs/reference/api/access#api-1) |
+| <a id="gate-1"></a> `gate` | `AccessGate` | What the auth domain asks while a new address signs up. | [`Access`](/docs/reference/api/access#access).[`gate`](/docs/reference/api/access#gate) |
 | <a id="waitlist"></a> `waitlist` | [`Waitlist`](/docs/reference/api/access#waitlist) | The waitlist of the `early-access` phase. | - |
 
 ***
@@ -801,7 +801,7 @@ type OnBackendEvent = FunctionReference<"action", "internal", {
 
 Your internal action that hears of every event once it is recorded: an
 `internalAction` taking `{ event: vBackendEvent }`, passed by its
-reference (`internal.audit.onEvent`).
+reference (`internal.growth.onEvent`, from a `backend/growth.ts` of yours).
 
 ***
 
@@ -1106,7 +1106,7 @@ never renames one.
 - `not_ready` — there is nothing to act on yet, and retrying will not
   change that: `reason` says what has to happen first (`no_customer`,
   `not_synced`, `no_catalog`, `not_paid`, and `no_budget`: AI on a
-  sandbox deployment whose `setupAi` sets no `spendLimit`).
+  sandbox deployment whose AI domain sets no `spendLimit`).
 - `unavailable` — a service can't serve the call; `service` and
   `reason` say which and why. Only `provider_refused` may pass on a retry;
   the others need the deployment fixed, but a kill switch's
@@ -1185,7 +1185,7 @@ browser, the Nuxt server or the backend itself.
 
 | Name | Type | Default value | Description |
 | ------ | ------ | ------ | ------ |
-| <a id="property-function"></a> `function` | `"backend.function"` | `'backend.function'` | The function the call ran, `billing:checkout`, or the webhook it came in on, `billing webhook`. |
+| <a id="property-function"></a> `function` | `"backend.function"` | `'backend.function'` | The function the call ran, `backend:createCheckout`, or the webhook it came in on, `billing webhook`. |
 | <a id="property-code"></a> `code` | `"backend.code"` | `'backend.code'` | Its catalog code (`unavailable`), or `none` for a crash or an app's own error. |
 | <a id="property-reason"></a> `reason` | `"backend.reason"` | `'backend.reason'` | An `unavailable` refusal's `service` and `reason`, as `billing/provider_refused`. |
 | <a id="property-source"></a> `source` | `"backend.source"` | `'backend.source'` | Where it was reported from: `browser`, `server` or `backend`. |
@@ -1380,7 +1380,7 @@ the app pays for itself (guest jobs), and
 `admin`/`invitation`/`emailChange` cover the signed-in routes where one
 caller acts on *other* people or addresses, `workspaceCreate` the route
 that makes a billing entity, `accountDelete` an account's own deletion —
-see `setupAuth`'s route
+see the auth domain's route
 limits — and `passkeySignIn`/
 `passkeySignInGlobal` the routes anyone may call without a session. The package is passwordless: there are no password limits, and an
 app that turns passwords on brings its own.
@@ -1408,12 +1408,15 @@ lasts one function call. To throttle another route through it, turn it on
 with a durable storage, straight from your auth options:
 
 ```ts
-setupAuth(components, query, {
-  authOptions: {
-    rateLimit: {
-      enabled: true,
-      storage: 'database',
-      customRules: { '/organization/create': { window: 60, max: 5 } },
+defineBackend({
+  ...config,
+  auth: {
+    authOptions: {
+      rateLimit: {
+        enabled: true,
+        storage: 'database',
+        customRules: { '/organization/create': { window: 60, max: 5 } },
+      },
     },
   },
 })
@@ -1451,12 +1454,12 @@ count per identity and are enforced before the route runs.
 | `billingSync.rate` | `10` | `10` | - |
 | `billingSync.period` | `number` | `MINUTE` | - |
 | `billingSync.capacity` | `5` | `5` | - |
-| <a id="property-ai"></a> `ai` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Metered AI calls (`setupAi`'s default limit) — 30 per minute per billing entity with a burst of 10. Reference by name (`limit: 'ai'`) or declare your own per-feature limits and name them in `meteredAction`. |
+| <a id="property-ai"></a> `ai` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Metered AI calls (the AI domain's default limit) — 30 per minute per billing entity with a burst of 10. Reference by name (`limit: 'ai'`) or declare your own per-feature limits and name them in `meteredAction`. |
 | `ai.kind` | `"token bucket"` | `'token bucket'` | - |
 | `ai.rate` | `30` | `30` | - |
 | `ai.period` | `number` | `MINUTE` | - |
 | `ai.capacity` | `10` | `10` | - |
-| <a id="property-aibudget"></a> `aiBudget` | \{ `kind`: `"fixed window"`; `rate`: `10000`; `period`: `number`; \} | - | Per-entity credit budget for metered AI (`setupAi({ budget })`) — a fixed window counting **credits**, not calls: each spend consumes its cost in tokens, so the window is "credits per period per billing entity". A fixed window (not a bucket) because a budget is a period allowance that resets, not a smoothed rate. The default is a generous ceiling — `setupAi({ budget: { units, period } })` passes the app's own numbers inline and overrides it. It exists so the name resolves even when a caller names the limit without configuring one. |
+| <a id="property-aibudget"></a> `aiBudget` | \{ `kind`: `"fixed window"`; `rate`: `10000`; `period`: `number`; \} | - | Per-entity credit budget for metered AI (`defineBackend({ ai: { budget } })`) — a fixed window counting **credits**, not calls: each spend consumes its cost in tokens, so the window is "credits per period per billing entity". A fixed window (not a bucket) because a budget is a period allowance that resets, not a smoothed rate. The default is a generous ceiling — `defineBackend({ ai: { budget: { units, period } } })` passes the app's own numbers inline and overrides it. It exists so the name resolves even when a caller names the limit without configuring one. |
 | `aiBudget.kind` | `"fixed window"` | `'fixed window'` | - |
 | `aiBudget.rate` | `10000` | `10_000` | - |
 | `aiBudget.period` | `number` | `DAY` | - |
@@ -1499,7 +1502,7 @@ count per identity and are enforced before the route runs.
 | `passkeySignInGlobal.rate` | `3000` | `3000` | - |
 | `passkeySignInGlobal.period` | `number` | `HOUR` | - |
 | `passkeySignInGlobal.applyUpdates` | `"asynchronously"` | `'asynchronously'` | - |
-| <a id="property-signupotpglobal"></a> `signUpOtpGlobal` | \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \} | - | Sign-in codes to addresses with no account yet — 200 per hour across the deployment, a fixed window. Spent in place of `emailOtpGlobal` by a code that would create an account while `setupAccess` is wired, so a rush of joins on a launch day never holds up existing people's codes. Raise it for a launch that signs up more than that in an hour. |
+| <a id="property-signupotpglobal"></a> `signUpOtpGlobal` | \{ `kind`: `"fixed window"`; `rate`: `200`; `period`: `number`; \} | - | Sign-in codes to addresses with no account yet — 200 per hour across the deployment, a fixed window. Spent in place of `emailOtpGlobal` by a code that would create an account while the access domain is wired, so a rush of joins on a launch day never holds up existing people's codes. Raise it for a launch that signs up more than that in an hour. |
 | `signUpOtpGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
 | `signUpOtpGlobal.rate` | `200` | `200` | - |
 | `signUpOtpGlobal.period` | `number` | `HOUR` | - |
@@ -1530,7 +1533,7 @@ count per identity and are enforced before the route runs.
 | `contactGlobal.kind` | `"fixed window"` | `'fixed window'` | - |
 | `contactGlobal.rate` | `500` | `500` | - |
 | `contactGlobal.period` | `number` | `HOUR` | - |
-| <a id="property-inboundmail"></a> `inboundMail` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Inbound mail (`setupEmail({ inbound })`) — 30 per hour per sender, burst 10, keyed by a hash of the sender's address. Mail past it is dropped and logged (`email.inbound_rejected`, reason `rate_limited`), never answered. |
+| <a id="property-inboundmail"></a> `inboundMail` | \{ `kind`: `"token bucket"`; `rate`: `30`; `period`: `number`; `capacity`: `10`; \} | - | Inbound mail (`defineBackend({ email: { inbound } })`) — 30 per hour per sender, burst 10, keyed by a hash of the sender's address. Mail past it is dropped and logged (`email.inbound_rejected`, reason `rate_limited`), never answered. |
 | `inboundMail.kind` | `"token bucket"` | `'token bucket'` | - |
 | `inboundMail.rate` | `30` | `30` | - |
 | `inboundMail.period` | `number` | `HOUR` | - |
@@ -1552,7 +1555,7 @@ count per identity and are enforced before the route runs.
 | `write.rate` | `120` | `120` | - |
 | `write.period` | `number` | `MINUTE` | - |
 | `write.capacity` | `60` | `60` | - |
-| <a id="property-upload"></a> `upload` | \{ `kind`: `"token bucket"`; `rate`: `100`; `period`: `number`; `capacity`: `20`; \} | - | Upload URLs — 100 per hour per account, burst 20. An upload URL takes a file of any size and the size is checked only once it has arrived, so this rate is what bounds the bytes one account can push into storage before `storage.claim` refuses them (`setupStorage`'s `generateUploadUrl`). The burst lets one batch of `useUploadQueue` through. |
+| <a id="property-upload"></a> `upload` | \{ `kind`: `"token bucket"`; `rate`: `100`; `period`: `number`; `capacity`: `20`; \} | - | Upload URLs — 100 per hour per account, burst 20. An upload URL takes a file of any size and the size is checked only once it has arrived, so this rate is what bounds the bytes one account can push into storage before `storage.claim` refuses them (`generateUploadUrl`). The burst lets one batch of `useUploadQueue` through. |
 | `upload.kind` | `"token bucket"` | `'token bucket'` | - |
 | `upload.rate` | `100` | `100` | - |
 | `upload.period` | `number` | `HOUR` | - |

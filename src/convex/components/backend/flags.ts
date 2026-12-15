@@ -6,7 +6,7 @@ import { vFlagOverride } from './schema.js'
 
 /**
  * Feature flags: the component's half. One row per flag an administrator
- * overrode (`setupFlags`'s `setFlag` writes it, checked and normalized
+ * overrode (`setFlag` writes it, checked and normalized
  * there); a flag without one holds its default from code. `list` serves
  * every evaluation of a request at once, `get` one flag (the package's kill
  * switches, read where it honors them), and `forgetUser` is the flags' part

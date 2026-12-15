@@ -136,7 +136,7 @@ export const SUBPROCESSOR_SETUP: Readonly<Record<SubprocessorKey, string>> = {
   email: '`EMAIL_API_KEY`',
   botCheck: '`PROTECTION_*`',
   webPush: '`PUSH_PUBLIC_KEY` and `PUSH_PRIVATE_KEY`',
-  aiGateway: '`setupAi({ gateway })`: the Convex AI Gateway on a paid Convex plan, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`; list the one, or both, your order names',
+  aiGateway: '`defineBackend({ ai: { gateway } })`: the Convex AI Gateway on a paid Convex plan, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`; list the one, or both, your order names',
   monitoring: '`MONITORING_DSN`',
 }
 
@@ -335,7 +335,7 @@ export type BrowserStorageKey = keyof typeof BROWSER_STORAGE
 
 /**
  * Text for a person rather than a developer: an aside naming code, such as
- * `` (`setupEmail({ retention })`) ``, goes, and so does any other backtick.
+ * `` (`defineBackend({ email: { retention } })`) ``, goes, and so does any other backtick.
  * Braces, bars and at signs go too: a label's message reads them as syntax.
  */
 export function plainText(text: string): string {

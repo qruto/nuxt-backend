@@ -31,6 +31,6 @@ describe('the flags page', () => {
   it('pins the scaffold\'s exports it names to the contract', () => {
     const line = page.match(/^export const \{ ([^}]+) \} = flags\.api$/m)?.[1]?.split(', ') ?? []
     expect(line).toEqual(expect.arrayContaining([...REQUIRED_FUNCTION_EXPORTS.flags]))
-    expect(SENSITIVE_ACTIONS['flags:setFlag']?.recentSignIn).not.toBeNull()
+    expect(SENSITIVE_ACTIONS['backend:setFlag']?.recentSignIn).toBeGreaterThan(0)
   })
 })

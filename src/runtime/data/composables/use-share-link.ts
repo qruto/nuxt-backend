@@ -5,12 +5,13 @@ import type { MintedShareLink, ShareLinkState } from '../../../convex/data/stora
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
 export type { MintedShareLink, ShareLinkState } from '../../../convex/data/storage'
 
-/** The share-link functions re-exported from your `backend/storage.ts`. */
+/** The share-link functions `backend/backend.ts` deploys. */
 export interface ShareLinkApiRefs {
   getShareLink?: FunctionReference<'query', 'public', { table: string, id: string }, ShareLinkState | null>
   enableShareLink?: FunctionReference<'mutation', 'public', { table: string, id: string }, MintedShareLink>
@@ -18,7 +19,7 @@ export interface ShareLinkApiRefs {
 }
 
 export interface UseShareLinkOptions {
-  /** Override the injected `api.storage` namespace. */
+  /** Override the injected `api.backend`. */
   api?: ShareLinkApiRefs
 }
 
@@ -47,7 +48,7 @@ export interface UseShareLinkReturn {
  * One row's share link: whether it has a live one and since when, read
  * live, and the actions that turn it on (or mint a new one) and off,
  * through `getShareLink`, `enableShareLink` and `revokeShareLink` of
- * `backend/storage.ts`. The table must be marked with
+ * `backend/backend.ts`. The table must be marked with
  * `storage.shareable(table, { path, canShare })`. The link itself is shown
  * once, in the tab that minted it: only its hash is stored.
  *
@@ -84,7 +85,7 @@ export function useShareLink(table: MaybeRefOrGetter<string>, id: MaybeRefOrGett
 
   const mutationOrThrow = <T>(fn: T | null, name: string): T => {
     if (fn) return fn
-    throw new Error(`[nuxt-backend] useShareLink() needs \`${name}\` re-exported from setupStorage() in backend/storage.ts (\`export const { ${name} } = storage.api\`), or pass \`{ api }\`.`)
+    throw missingFunction(name, 'useShareLink()')
   }
   const current = () => {
     if (!target.value) throw new Error('[nuxt-backend] useShareLink(): no row id yet.')

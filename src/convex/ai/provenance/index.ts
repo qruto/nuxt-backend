@@ -5,7 +5,7 @@ import { type CredentialsProblem, readCredentials, type SigningCredentials, writ
 import { logBackend } from '../../core/log.js'
 import type { ModelCall } from '../models.js'
 
-// Content credentials on what a model made (`setupAi({ provenance })`, EU AI
+// Content credentials on what a model made (`defineBackend({ ai: { provenance } })`, EU AI
 // Act Art. 50): `ctx.storeImage` writes the IPTC digital source type into a
 // generated image's XMP and a signed C2PA manifest beside it, and keeps it in
 // the backend component's storage as its owner's, with a record of what made
@@ -13,7 +13,7 @@ import type { ModelCall } from '../models.js'
 // it does an upload `storage.claim` kept. The manifest is written and signed
 // here, in the step's own runtime, with Web Crypto (src/convex/ai/provenance).
 
-/** `setupAi({ provenance })`: `true` for the defaults, or the generator name each manifest shows. */
+/** `defineBackend({ ai: { provenance } })`: `true` for the defaults, or the generator name each manifest shows. */
 export type ProvenanceConfig = boolean | {
   /** The generator name each manifest shows: your app's name. Default: `SITE_URL`'s host. */
   name?: string
@@ -181,7 +181,7 @@ async function withCredentials(bytes: Uint8Array, facts: { generator: string, mo
 /** `ctx.storeImage` for one run: a job step's attempt or a metered action's call. */
 export function imageStore(ctx: Pick<GenericActionCtx<GenericDataModel>, 'runAction'>, config: ProvenanceConfig | undefined, rows: ProvenanceRefs, scope: ImageStoreScope): ImageStoreContext['storeImage'] {
   return async (file, options = {}) => {
-    if (!config) throw new TypeError('[nuxt-backend] ctx.storeImage writes content credentials: turn them on with setupAi({ provenance: true }), or store the file with ctx.storage.store.')
+    if (!config) throw new TypeError('[nuxt-backend] ctx.storeImage writes content credentials: turn them on with defineBackend({ ai: { provenance: true } }), or store the file with ctx.storage.store.')
     const inputs = checkedInputs(options.inputs)
     if (options.sourceType !== undefined && options.sourceType !== 'generated' && options.sourceType !== 'composite') {
       throw new TypeError('[nuxt-backend] ctx.storeImage: `sourceType` is \'generated\' or \'composite\'.')

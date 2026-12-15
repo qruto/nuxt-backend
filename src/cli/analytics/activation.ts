@@ -6,7 +6,7 @@ import { BACKEND_FILE } from '../../backend-file'
 
 // --- doctor: the growth funnel's activation step ---
 
-/** `activation: 'app.…'` as `defineBackend({ events })` takes it in `backend/backend.ts` (`setupAudit`, in a 0.6 app's `backend/audit.ts`). */
+/** `activation: 'app.…'` as `defineBackend({ events })` takes it in `backend/backend.ts`. */
 const ACTIVATION = /\bactivation:\s*['"`](app(?:\.[a-z][a-z0-9_]*)+)['"`]/
 
 /** A source without its comments: a kind named only in a comment is neither named nor recorded. */
@@ -27,24 +27,23 @@ function backendSources(dir: string): string[] {
 /**
  * Whether the app records the activation it names: a kind of its own
  * (`app.…`) that `defineBackend({ events: { activation } })` names in
- * `backend/backend.ts` (`setupAudit` in a 0.6 app's `backend/audit.ts`)
- * and nothing else in the backend mentions leaves the funnel's activation
- * step at zero. A package kind, and no activation named (an account's first
+ * `backend/backend.ts` and nothing else in the backend mentions leaves the
+ * funnel's activation step at zero. A package kind, and no activation named (an account's first
  * `app.*` event counts), say nothing.
  *
  * @internal
  */
 export function activationFindings(rootDir: string): PreflightFinding[] {
   const dir = join(rootDir, resolveFunctionsDir(rootDir))
-  const auditFile = join(dir, BACKEND_FILE)
-  if (!existsSync(auditFile)) return []
-  const kind = ACTIVATION.exec(codeOf(auditFile))?.[1]
+  const backendFile = join(dir, BACKEND_FILE)
+  if (!existsSync(backendFile)) return []
+  const kind = ACTIVATION.exec(codeOf(backendFile))?.[1]
   if (!kind) return []
   // The kind as a string literal, in any of the three quotes.
   const literals = ['\'', '"', '`'].map(quote => `${quote}${kind}${quote}`)
   // The file that names it mentions it once; a second mention there records it too.
   const mentions = (path: string): number => literals.reduce((count, literal) => count + codeOf(path).split(literal).length - 1, 0)
-  const recorded = backendSources(dir).some(path => mentions(path) > (path === auditFile ? 1 : 0))
+  const recorded = backendSources(dir).some(path => mentions(path) > (path === backendFile ? 1 : 0))
   if (recorded) return [finding('analytics-activation', 'pass', `${kind}, the funnel's activation, is recorded by a backend file.`)]
   return [finding(
     'analytics-activation',

@@ -116,7 +116,7 @@ function moduleExports(program: Node): ModuleExports {
 }
 
 /** The program of a parsed file, whichever of the two shapes the parser returned. */
-function programOf(parsed: Node): Node {
+export function programOf(parsed: Node): Node {
   return (parsed as { program?: Node }).program ?? parsed
 }
 
@@ -145,7 +145,7 @@ function exportedNames(magicast: Magicast, functionsDir: string, source: string,
 const CONFIG_MODULE = /^\.\/config\.generated(?:\.[cm]?[jt]s)?$/
 
 /** The local names `config` is imported as from `./config.generated`: the one identifier whose keys are known (none of the domains). */
-function generatedConfigNames(program: Node): Set<string> {
+export function generatedConfigNames(program: Node): Set<string> {
   const names = new Set<string>()
   for (const statement of program.body as Node[]) {
     if (statement.type !== 'ImportDeclaration' || !CONFIG_MODULE.test((statement.source as Node).value as string)) continue
@@ -181,12 +181,18 @@ function optionKeys(object: Node, config: ReadonlySet<string>): string[] | null 
   return keys
 }
 
-/** The first `defineBackend(…)` call's argument, and whether there is a call. */
-function definedOptions(program: Node): { defines: boolean, options: string[] | null } {
+/** The first `defineBackend(…)` call. */
+export function backendCall(program: Node): Node | undefined {
   let call: Node | undefined
   walk(program, (node) => {
     if (!call && node.type === 'CallExpression' && (node.callee as Node).type === 'Identifier' && (node.callee as Node).name === 'defineBackend') call = node
   })
+  return call
+}
+
+/** The first `defineBackend(…)` call's argument, and whether there is a call. */
+function definedOptions(program: Node): { defines: boolean, options: string[] | null } {
+  const call = backendCall(program)
   if (!call) return { defines: false, options: null }
   const config = generatedConfigNames(program)
   const argument = (call.arguments as Node[])[0]

@@ -14,6 +14,7 @@ import { useBackendNamespace } from '../../core/utils/namespace'
 import { useCampaign } from '../../billing/composables/use-campaign'
 import { useHumanCheck } from '../../protection/composables/use-human-check'
 import { useLabels } from '../../core/composables/use-labels'
+import { missingFunction } from '../../core/utils/missing-function'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { onPageOpen } from '../../core/utils/page-open'
 import { takeFragment, type TabKeep, tabKeep } from '../../core/utils/tab-keep'
@@ -21,7 +22,7 @@ import { takeFragment, type TabKeep, tabKeep } from '../../core/utils/tab-keep'
 export type { WaitlistCaps, WaitlistConsole, WaitlistEntryRow, WaitlistPlace, WaitlistStatusView } from '../../../convex/access/waitlist/index'
 export type { WaitlistStatus } from '../../../convex/access/waitlist/rules'
 
-/** The functions re-exported from your `backend/waitlist.ts`. */
+/** The functions `backend/backend.ts` deploys. */
 export interface WaitlistApiRefs {
   getWaitlistQuestions?: FunctionReference<'query', 'public', Record<string, never>, WaitlistQuestions>
   joinWaitlist?: FunctionReference<'action', 'public', { email: string, answers?: Record<string, string>, launchNews?: boolean, launchNewsText?: string, source?: string, ref?: string, locale?: string, human?: string | null }, { join: string } | null>
@@ -39,7 +40,7 @@ export interface WaitlistApiRefs {
 export type WaitlistStep = 'join' | 'verify' | 'status'
 
 export interface UseWaitlistOptions {
-  /** Override the injected `api.waitlist` namespace. */
+  /** Override the injected `api.backend`. */
   api?: WaitlistApiRefs
   /** Where this form is, for the Source column of the Waitlist tab (letters, digits and `. : / - _`, up to 64). Default `form`. */
   source?: string
@@ -270,7 +271,7 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
     const verdict = checkEmail(options.validateEmail, email.value)
     if (verdict !== true) return refuse(invalidInput('email', verdict))
     await run(async (current) => {
-      if (!runJoin) throw new Error('[nuxt-backend] Joining needs `joinWaitlist` re-exported from setupWaitlist() in backend/waitlist.ts, or pass `{ api }` to useWaitlist().')
+      if (!runJoin) throw missingFunction('joinWaitlist', 'useWaitlist()')
       const address = trimmed()
       const locale = activeLocale()
       const source = sourceOf()
@@ -340,7 +341,8 @@ export function useWaitlist(options: UseWaitlistOptions = {}): UseWaitlistReturn
 
   const leave = async () => {
     await run(async (current) => {
-      if (!runLeave || !token.value) throw new Error('[nuxt-backend] Leaving needs `leaveWaitlist` re-exported from setupWaitlist() in backend/waitlist.ts, and a place to leave.')
+      if (!runLeave) throw missingFunction('leaveWaitlist', 'useWaitlist()')
+      if (!token.value) throw new Error('[nuxt-backend] useWaitlist().leave() needs a place on the waitlist: no one has joined or checked one here.')
       await current(runLeave({ token: token.value }))
       token.value = null
       kept?.drop()

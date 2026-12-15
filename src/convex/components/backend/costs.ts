@@ -208,7 +208,7 @@ const SPEND_LIMIT = 'spend_limit'
 const dollars = (value: number) => `$${value.toFixed(2)}`
 
 /**
- * Hold the whole app to its daily AI spend limit (`setupAi({ spendLimit })`):
+ * Hold the whole app to its daily AI spend limit (`defineBackend({ ai: { spendLimit } })`):
  * once the UTC day's spend reaches `limitUsd`, turn the `pause_ai` kill
  * switch on, marked as the limit's, record `ai.spend_limit_reached` and
  * raise the `ai_spend_limit` alert, and lift it again when the next UTC day

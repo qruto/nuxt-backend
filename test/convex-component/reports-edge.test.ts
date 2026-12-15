@@ -134,9 +134,8 @@ afterEach(() => {
 })
 
 describe('setupAdmin({ reports })', () => {
-  test('refuses duties it could not carry out: no describe or hide, or no email to send them with', () => {
+  test('refuses duties it could not carry out: no describe or hide', () => {
     expect(() => setupAdmin(components as never, { email: email as never, reports: { describe: reports.describe } as never })).toThrow(/`describe` and `hide` are functions/)
-    expect(() => setupAdmin(components as never, { reports } as never)).toThrow(/pass the app's setupEmail instance as `email`/)
   })
 })
 

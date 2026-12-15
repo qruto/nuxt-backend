@@ -5,7 +5,7 @@ import { vBillingProvider, vRenewalConsent, vSaveOfferTerms } from './schema.js'
 // The billing lifecycle's own records: the cancel flow's save
 // offers, the renewal consent proof, what was sent once (an annual reminder,
 // an abandoned checkout's hand-off) and the withdrawals. The app's
-// `setupBilling` decides; these only keep what it decided, each write
+// the billing domain decides; these only keep what it decided, each write
 // checked and taken once.
 
 /** How long an offer stays open after the cancel flow made it: the flow is one sitting. */

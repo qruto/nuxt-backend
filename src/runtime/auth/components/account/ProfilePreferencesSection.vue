@@ -13,7 +13,7 @@ import { injectProfileSettingsContext } from './profile-settings'
  * for its confirmation, and "Unsubscribe from all"; then the notification
  * channels, kind by kind, a checkbox for each channel the kind allows (in
  * the app, by email, as push). Shown when the app declares topics
- * (`setupEmail({ topics })`) or re-exports the channels.
+ * (`defineBackend({ email: { topics } })`) and once the notification channels are read.
  */
 defineOptions({ name: 'ProfilePreferencesSection' })
 const props = defineProps<ProfilePreferencesSectionProps>()

@@ -40,7 +40,7 @@ export type NotificationDestination = 'profile' | 'security' | 'settings'
  * - `gifts`: a gift someone bought (a credit pack, or a plan as a pass);
  * - `passes`: a plan pass, gifted, a reverse trial's or a referral reward's;
  * - `trialPasses`: a reverse trial (a catalog plan's `trial: { pass: true }`);
- * - `referrals`: the referral program (`setupReferrals`).
+ * - `referrals`: the referral program (the referrals domain).
  */
 export type NotificationFeature = 'gifts' | 'passes' | 'trialPasses' | 'referrals'
 

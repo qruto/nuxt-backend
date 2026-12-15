@@ -684,7 +684,7 @@ describe('acceptUpload', () => {
     expect(safety.read).toEqual([])
 
     const other = await upload(t, png())
-    await expect(author.action(ref.acceptCover, { id, fileId: other, misconfigured: true })).rejects.toThrow(/safety is your ai/)
+    await expect(author.action(ref.acceptCover, { id, fileId: other, misconfigured: true })).rejects.toThrow(/`safety` is `backend\.ai`/)
     expect(await exists(t, other)).toBe(true)
   })
 })

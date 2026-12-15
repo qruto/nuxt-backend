@@ -8,7 +8,7 @@ import { normalizeEmail } from '../../core/tokens.js'
 import { ALL_BILLING_EVENTS } from '../../billing/events.js'
 
 // The ready-made lifecycle flows and `email.automations.track`, for the
-// app: what `setupEmail({ lifecycle })` declares, checked as the deployment
+// app: what `defineBackend({ email: { lifecycle } })` declares, checked as the deployment
 // loads; the settings `email sync` hands the component; each flow's email
 // in the package's layout, which `email sync` makes the flow's template at
 // the provider; and the events an app sends its own automations.
@@ -17,7 +17,7 @@ export type { LifecycleFlow, LifecycleKind } from './flows.js'
 
 /** One flow's options: the topic a lifecycle or marketing flow goes under, the app's event that starts it, the days of a win-back. */
 export interface LifecycleFlowOptions {
-  /** The topic (`setupEmail({ topics })`) a lifecycle or marketing flow goes under: required for them. */
+  /** The topic (`defineBackend({ email: { topics } })`) a lifecycle or marketing flow goes under: required for them. */
   topic?: string
   /** The app's own event that starts it (`firstResult`, `reviewAsk`), as `email.automations.track` sends it: `app.strip_ready`. `reviewAsk` starts on the account's activation without one. */
   event?: string
@@ -51,7 +51,7 @@ const WIN_BACK_MAX_DAYS = 120
 function topicProblem(flow: LifecycleFlow, topic: string | undefined, topics: EmailTopics): string | null {
   const { kind } = FLOW_DEFINITIONS[flow]
   if (kind === 'transactional') return topic ? `${flow} is transactional and goes under no topic` : null
-  return topic && Object.hasOwn(topics, topic) ? null : `${flow} is ${kind} email, so it goes under a topic setupEmail declares: \`${flow}: { topic: '…' }\``
+  return topic && Object.hasOwn(topics, topic) ? null : `${flow} is ${kind} email, so it goes under a topic \`email.topics\` declares: \`${flow}: { topic: '…' }\``
 }
 
 /** What one flow needs beside its topic: the event it starts or stops on, a win-back's days. */
@@ -75,7 +75,7 @@ function optionsOf(value: true | LifecycleFlowOptions | undefined): LifecycleFlo
   return value === undefined || value === true ? {} : value
 }
 
-/** The activation the growth funnel records once per account (`setupAudit({ activation })`): where `reviewAsk` starts by default. */
+/** The activation the growth funnel records once per account (`defineBackend({ events: { activation } })`): where `reviewAsk` starts by default. */
 const ACTIVATED = 'account.activated'
 
 /**
@@ -89,7 +89,7 @@ function startEvent(lifecycle: EmailLifecycle, which: 'until' | 'reviewAsk'): st
 }
 
 /**
- * Why `setupEmail({ lifecycle })` cannot run, naming the flow, or `null`.
+ * Why `defineBackend({ email: { lifecycle } })` cannot run, naming the flow, or `null`.
  *
  * @internal
  */
@@ -194,7 +194,7 @@ function eventProblem(name: string): string | null {
 export type EmailRunCtx = Pick<GenericActionCtx<GenericDataModel>, 'runMutation'> & Partial<Pick<GenericActionCtx<GenericDataModel>, 'runQuery'>>
 type RunCtx = EmailRunCtx
 
-/** What `email.automations` and `email.lifecycle` need from `setupEmail`. */
+/** What `email.automations` and `email.lifecycle` need from the email domain. */
 interface LifecycleDeps {
   refs: {
     track: FunctionReference<'mutation', 'internal', { event: string, email: string, userId?: string, payload?: Record<string, unknown> }, null>
@@ -223,14 +223,14 @@ export interface EmailAutomations {
 
 /** The ready-made flows, as the package itself runs them. @internal */
 export interface EmailLifecycleRunner {
-  /** The flows `setupEmail({ lifecycle })` turns on. */
+  /** The flows `defineBackend({ email: { lifecycle } })` turns on. */
   flows: readonly LifecycleFlow[]
   /** An account was created: the flows that start at sign-up start. Resolves whether the welcome flow sends the welcome. */
   signedUp: (ctx: RunCtx, user: { id: string, email: string }) => Promise<{ welcome: boolean }>
 }
 
 /**
- * `email.automations` and `email.lifecycle`, for `setupEmail`.
+ * `email.automations` and `email.lifecycle`, for the email domain.
  *
  * @internal
  */

@@ -83,14 +83,14 @@ const STUCK_AI_REQUEST_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 /**
  * A sent email's record (status, recipients, body) is deleted this long
  * after it was finalized: delivered, bounced, failed or cancelled. An app
- * changes it with `setupEmail({ retention })`.
+ * changes it with `defineBackend({ email: { retention } })`.
  */
 export const EMAIL_RECORD_RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 
 /**
  * An email record that never reached a final status (no delivery event
  * arrived) is deleted this long after it was created. An app changes it
- * with `setupEmail({ retention })`.
+ * with `defineBackend({ email: { retention } })`.
  */
 export const ABANDONED_EMAIL_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 

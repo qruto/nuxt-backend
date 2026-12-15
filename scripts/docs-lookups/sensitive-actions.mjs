@@ -1,7 +1,7 @@
 /**
  * Auth › Access › Require a recent sign-in: the sensitive-action table
  * (SENSITIVE_ACTIONS in src/convex/core/sensitive-actions.ts) as two tables, the
- * auth routes and the scaffold's own functions, every row that asks for a
+ * auth routes and the packaged functions, every row that asks for a
  * recent sign-in, refuses an administrator's visit or spends a limit. A row that does none of those (a read a visit may use) is
  * left out: it asks nothing of anyone.
  */
@@ -39,6 +39,6 @@ export function sensitiveActionsTable() {
   const entries = Object.entries(SENSITIVE_ACTIONS).filter(([, row]) => asks(row))
   return blocks(
     rowsTable('Auth route', entries.filter(([key]) => key.startsWith('/'))),
-    rowsTable('Scaffold function', entries.filter(([key]) => !key.startsWith('/'))),
+    rowsTable('Function', entries.filter(([key]) => !key.startsWith('/'))),
   )
 }

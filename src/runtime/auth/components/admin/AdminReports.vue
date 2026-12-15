@@ -9,7 +9,7 @@
  * appealed decision. Every change asks for a recent sign-in through the
  * tab's own `<ReauthenticateDialog>` and lands on the activity trail,
  * never naming who reported. The console shows it once
- * `backend/admin.ts` passes `reports` to `setupAdmin`.
+ * `defineBackend({ admin: { reports } })` is set.
  *
  * Internal: the console's tab, built on `useReportsTab`.
  *

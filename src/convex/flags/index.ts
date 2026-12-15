@@ -48,7 +48,7 @@ export interface AdminFlag {
   updatedAt: number | null
 }
 
-/** The public functions `backend/flags.ts` re-exports. */
+/** The public functions `backend/backend.ts` deploys. */
 export interface FlagsApi {
   /** Every flag's value for the caller, and the maintenance banner. Anyone may read it, signed in or not. */
   getFlags: RegisteredQuery<'public', Record<string, never>, Promise<FlagValues>>
@@ -81,7 +81,7 @@ export interface Flags<F extends FlagDefinitions = FlagDefinitions> {
   isEnabled: (ctx: FlagCtx, key: (keyof F & string) | BackendFlag, subject?: FlagSubject) => Promise<boolean>
   /** Refuse the call unless the flag is on for the caller (or `subject`): `forbidden`, reason `flag_off`. */
   requireFlag: (ctx: FlagCtx, key: keyof F & string, subject?: FlagSubject) => Promise<void>
-  /** The public functions `backend/flags.ts` re-exports. */
+  /** The public functions `backend/backend.ts` deploys. */
   api: FlagsApi
 }
 
@@ -92,9 +92,9 @@ export interface SetupFlagsOptions<F extends FlagDefinitions> {
   audit: Pick<Audit, 'recordBackendEvent'>
   /** The app's billing: a flag's plan targets match the plans the caller's billing entity is on. Without it, none do. */
   billing?: Pick<BillingDomain, 'activePlans'>
-  /** The app-wide roles that read and change flags, read fresh. Default `['admin']`: pass the same as `setupAdmin` and `setupAuth({ admin })`. */
+  /** The app-wide roles that read and change flags, read fresh. Default `['admin']`: `defineBackend` passes its `admin` key's `adminRoles`. */
   adminRoles?: readonly string[]
-  /** Accounts that read and change flags whatever their role, by id: pass the same as `setupAdmin` and `setupAuth({ admin })`. */
+  /** Accounts that read and change flags whatever their role, by id: `defineBackend` passes its `admin` key's `adminUserIds`. */
   adminUserIds?: readonly string[]
 }
 
@@ -147,21 +147,14 @@ function changeData(key: string, override: FlagOverride | null): BackendEventDat
  * `maintenance`, a banner with your message on every page.
  *
  * @example
- * ```ts [backend/flags.ts]
- * import { defineFlags, setupFlags } from 'nuxt-backend/flags'
- * import { components } from './_generated/api'
- * import { audit } from './audit'
- * import { billing } from './billing'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const flags = setupFlags(components, {
- *   flags: defineFlags({
- *     newEditor: { default: false, description: 'The rewritten editor.' },
- *   }),
- *   audit,
- *   billing,
+ * export const backend = defineBackend({
+ *   ...config,
+ *   flags: { newEditor: { default: false, description: 'The rewritten editor.' } },
  * })
- *
- * export const { getFlags, listFlags, setFlag } = flags.api
  * ```
  */
 export function setupFlags<const F extends FlagDefinitions>(components: FlagsComponents, options: SetupFlagsOptions<F>): Flags<F> {
@@ -170,9 +163,6 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
   const administrators: Administrators = { roles: options.adminRoles ?? DEFAULT_ADMIN_ROLES, userIds: options.adminUserIds ?? [] }
   const fn = packagedBuilders({ components: components as never, administrators })
   const definitions = options.flags
-  if (typeof (options.audit as Partial<Audit> | undefined)?.recordBackendEvent !== 'function') {
-    throw new TypeError('[nuxt-backend] setupFlags: `audit` is not a setupAudit instance. Pass the app\'s, from audit.ts: `setupFlags(components, { flags, audit })`. If you already do, an import cycle hands it over before audit.ts finished loading.')
-  }
 
   /** A key's definition: the app's, or one of the package's own; `undefined` for a key neither declares. */
   const definitionOf = (key: string): Pick<FlagDefinition, 'default' | 'by'> | undefined =>
@@ -294,6 +284,6 @@ export function setupFlags<const F extends FlagDefinitions>(components: FlagsCom
   }
 }
 
-// After setupFlags, so an export listing names the factory first.
+// After the flags domain, so an export listing names the factory first.
 export { BACKEND_FLAGS, defineFlags, FLAG_TARGETS_MAX, flagBucket, MAINTENANCE_MESSAGE_MAX, ROLLOUT_BUCKETS } from './rules.js'
 export type { BackendFlag, FlagDefinition, FlagDefinitions, FlagOverride, FlagRolloutSubject, FlagSubject, PausableService } from './rules.js'

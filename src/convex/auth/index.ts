@@ -16,7 +16,7 @@ import { userSessions } from './sessions.js'
 
 /**
  * The auth layer's request error, re-exported so an app needs no direct
- * dependency on the auth library. Throw it from a hook `setupAuth` passes
+ * dependency on the auth library. Throw it from a hook the auth domain passes
  * through (`authOptions.databaseHooks`, `authOptions.hooks`) to
  * refuse with a status and a message the client shows, not a bare 500:
  * `throw new APIError('BAD_REQUEST', { message: 'Invite a company address.' })`.
@@ -26,13 +26,13 @@ import { userSessions } from './sessions.js'
  */
 export { APIError }
 
-/** The app's paths `setupAuth({ paths })` takes: the `paths` of the generated `paths.generated.ts`. */
+/** The app's paths: the `paths` of the generated `config.generated.ts`. */
 export type { BackendPaths } from '../core/paths.js'
 
 /** The consent check an app's own `lastLoginMethod` passes as `beforeStoreCookie`. */
 export { storesLastSignInCookie } from './plugins.js'
 
-// `setupAuth` is the entry's one builder: every auth instance is built
+// the auth domain is the entry's one builder: every auth instance is built
 // through it. The public types live in types.ts and are re-exported in
 // declaration order; the rest of the implementation sits next to this file,
 // one responsibility per module.
@@ -76,11 +76,11 @@ const vBackendPaths = v.object({
   privacy: v.string(),
 })
 
-/** `setupAuth`'s `createAuth`: the auth instance for one request ctx. */
+/** `createAuth`: the auth instance for one request ctx. */
 type AuthFactory<DM extends GenericDataModel> = (ctx: GenericCtx<DM>) => { api: { revokeSession: (input: { body: { token: string }, headers: Headers }) => Promise<unknown> } }
 
 /**
- * The app functions `setupAuth` returns for the scaffold to re-export,
+ * The app functions the auth domain returns for the scaffold to re-export,
  * following Convex's API remounting pattern for component client code.
  */
 function authApi<DM extends GenericDataModel>(
@@ -114,9 +114,9 @@ function authApi<DM extends GenericDataModel>(
   // must equal what nuxt.config declares, and only `nuxt-backend doctor` can
   // see both sides to compare them (`page-paths`). Equal whenever the
   // deployed code carries the generated paths file.
-  // The keep link is built by setupAccount from its own `paths`: the path it
-  // really uses is reported, not the one setupAuth was given.
-  const paths: BackendPaths = { ...resolveBackendPaths(options.paths, 'setupAuth'), ...(keepPath ? { keepAccount: keepPath } : {}) }
+  // The keep link is built by the account domain from its own `paths`: the path it
+  // really uses is reported, not the one auth domain was given.
+  const paths: BackendPaths = { ...resolveBackendPaths(options.paths), ...(keepPath ? { keepAccount: keepPath } : {}) }
   const authConfig = fn.query('authConfig', {
     policy: { access: 'public' },
     args: {},
@@ -224,18 +224,18 @@ function authApi<DM extends GenericDataModel>(
   }
 }
 
-/** The `workspaces` options setupAuth reads; the organization plugin's own options pass through none. */
+/** The `workspaces` options the auth domain reads; the organization plugin's own options pass through none. */
 const WORKSPACE_KEYS = new Set(['invitationExpiresIn', 'canInvite', 'onCreate', 'onMemberAdded', 'onMemberRemoved'])
 
 /** What replaces an organization plugin option that `workspaces` no longer passes through. */
 const WORKSPACE_REPLACEMENTS: Readonly<Record<string, string>> = {
   organizationHooks: 'its invitation guard is `canInvite`, and its after-hooks are `onCreate`, `onMemberAdded` and `onMemberRemoved`',
-  sendInvitationEmail: 'the `invite` template of your setupEmail instance sends it',
-  invitationPath: 'set `backend.pages.acceptInvitation` in nuxt.config, and pass the `paths` of paths.generated.ts to setupAuth',
+  sendInvitationEmail: 'the `invite` template sends it, yours under `email.templates`',
+  invitationPath: 'set `backend.pages.acceptInvitation` in nuxt.config',
 }
 
 /**
- * Refuse a `workspaces` key setupAuth does not read: an option the
+ * Refuse a `workspaces` key the auth domain does not read: an option the
  * organization plugin took (a guard in `organizationHooks`, a limit) would
  * otherwise be dropped without a word, and a guard an app kept would fail
  * open.
@@ -246,36 +246,22 @@ function assertWorkspaceOptions(workspaces: unknown): void {
   if (unknown.length === 0) return
   const hints = unknown.map(key => WORKSPACE_REPLACEMENTS[key] ? `\`${key}\` (${WORKSPACE_REPLACEMENTS[key]})` : `\`${key}\``)
   throw new TypeError(
-    `[nuxt-backend] setupAuth: \`workspaces\` does not take ${hints.join(', ')}. It reads ${[...WORKSPACE_KEYS].join(', ')}; `
+    `[nuxt-backend] defineBackend({ auth }): \`workspaces\` does not take ${hints.join(', ')}. It reads ${[...WORKSPACE_KEYS].join(', ')}; `
     + 'refuse an invitation with `canInvite`, and react to workspace changes with `onCreate`, `onMemberAdded` and `onMemberRemoved`.',
   )
 }
 
 /**
- * Check what the types cannot: `email` is required, but an import cycle hands
- * `setupAuth` `undefined` all the same, and then every code, invitation and
- * welcome email stops without a word. A leftover 0.1 `integrations` key
- * would leave the same hole, and so would a `workspaces` key it no longer reads.
+ * Check what the types cannot: an `authOptions.basePath`, which the auth
+ * library's own type takes and the auth domain does not read, and a
+ * `workspaces` key it does not read either.
  */
 function assertSetupOptions(options: unknown): void {
-  const given = (options ?? {}) as { email?: { sendTemplate?: unknown }, integrations?: unknown, workspaces?: unknown, authOptions?: object }
-  if ('integrations' in given) {
-    throw new Error('[nuxt-backend] setupAuth no longer takes `integrations`: pass email, rateLimiter, canSignIn, onUserCreated, onUserDeleted, audit and account at the top level of its options.')
-  }
-  // The auth route comes from the paths file alone: an `authOptions.basePath` would otherwise be dropped without a word.
-  const basePath = 'basePath' in given ? 'basePath' : given.authOptions && 'basePath' in given.authOptions ? 'authOptions.basePath' : null
-  if (basePath) {
-    throw new TypeError(`[nuxt-backend] setupAuth no longer takes \`${basePath}\`: set \`backend.pages.auth\` in nuxt.config, and pass the \`paths\` of paths.generated.ts, which the Nuxt module writes from it.`)
+  const given = (options ?? {}) as { workspaces?: unknown, authOptions?: object }
+  if (given.authOptions && 'basePath' in given.authOptions) {
+    throw new TypeError('[nuxt-backend] defineBackend({ auth: { authOptions } }): `authOptions.basePath` is not read. Set the auth route with `backend.pages.auth` in nuxt.config, which the Nuxt module writes into config.generated.ts.')
   }
   assertWorkspaceOptions(given.workspaces)
-  if (typeof given.email?.sendTemplate !== 'function') {
-    throw new TypeError(
-      '[nuxt-backend] setupAuth needs `email`, the app\'s setupEmail instance, and got '
-      + `${given.email === undefined ? 'undefined' : 'something else'}. When backend/email.ts exports it, this is almost always an import cycle: `
-      + 'email.ts imports a module that imports auth.ts (email.ts importing functions.ts, which imports billing.ts, which imports email.ts, say), '
-      + 'so auth.ts runs before email.ts has exported `email`. Keep backend/email.ts free of imports that lead back to ./auth.',
-    )
-  }
 }
 
 /** The cross-component options. */
@@ -285,20 +271,19 @@ function integrationsOf<DM extends GenericDataModel>(options: SetupAuthOptions<D
 }
 
 /**
- * The app's auth, from one call: the auth instance factory, the functions the
- * scaffold re-exports. Every auth email goes
- * out through the `email` instance, with the templates it holds.
+ * The app's auth, from one call: the auth instance factory and the functions
+ * `nuxt-backend/api` deploys. `defineBackend` calls it with its `auth` key,
+ * its other domains passed in, and holds the result as `backend.auth`. Every
+ * auth email goes out through the `email` instance, with the templates it holds.
  *
  * @example
- * ```ts
- * import { setupAuth } from 'nuxt-backend/auth'
- * import { components } from './_generated/api'
- * import { query } from './_generated/server'
- * import { email } from './email'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const { authComponent, createAuth, getAuthUser } = setupAuth(components, query, {
- *   email,
- *   canSignIn: async (ctx, { email }) => email.endsWith('@acme.com'),
+ * export const backend = defineBackend({
+ *   ...config,
+ *   auth: { canSignIn: async (ctx, { email }) => email.endsWith('@acme.com') },
  * })
  * ```
  */
@@ -313,10 +298,10 @@ export function setupAuth<
   assertSetupOptions(options)
   const { email: _email, rateLimiter: _rateLimiter, onUserCreated: _onUserCreated, canSignIn: _canSignIn, onUserDeleted: _onUserDeleted, audit: _audit, account: _account, access, ...buildOptions } = options
   const authComponent = createAuthComponent<DM>(components.backend)
-  const runtime = { ...resolveIntegrations(components, integrationsOf(options)), ...(access ? { access: access.gate } : {}), paths: resolveBackendPaths(options.paths, 'setupAuth') }
+  const runtime = { ...resolveIntegrations(components, integrationsOf(options)), ...(access ? { access: access.gate } : {}), paths: resolveBackendPaths(options.paths) }
 
   // Every workspace and account it makes is told to billing's free plan: through
-  // the listener `registerBackendRoutes` connects, else by its function's name.
+  // the listener `nuxt-backend/http` connects, else by its function's name.
   // A workspace that still bills is held from deletion by the guard it connects too.
   const createAuth = (ctx: GenericCtx<DM>) => betterAuth(buildAuthOptions(authComponent.adapter(ctx), buildOptions, { ctx, ...runtime, entityCreated: listened, entityDeleting: guarded }))
   const listened = entityListenersOf(createAuth)

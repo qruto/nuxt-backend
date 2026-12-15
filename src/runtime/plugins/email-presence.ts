@@ -4,8 +4,8 @@ import { defineNuxtPlugin } from '#imports'
  * Tells the backend, once a day per tab, that the signed-in person used the
  * app, with their browser's time zone: the sunset rule counts app activity
  * as engagement, and quiet hours fall in the person's own time zone
- * (`setupEmail({ caps })`). Calls `recordTimeZone` from `backend/email.ts`
- * when it is re-exported, and nothing otherwise; a failure is left for the
+ * (`defineBackend({ email: { caps } })`). Calls `recordTimeZone` of `backend/backend.ts`,
+ * and nothing while the app's api is not generated; a failure is left for the
  * next day. Also drops this device's web push subscription when the
  * session signs out, so a shared computer stops notifying the last person.
  * Loads its code only after the app mounted.

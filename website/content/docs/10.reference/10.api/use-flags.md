@@ -64,7 +64,7 @@ override with none holds the flag at its default.
 
 ### FlagsApiRefs
 
-The functions re-exported from your `backend/flags.ts`.
+The functions `backend/backend.ts` deploys.
 
 #### Properties
 
@@ -83,7 +83,7 @@ The functions re-exported from your `backend/flags.ts`.
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="server"></a> `server?` | `boolean` | Read the flags on the server too (default `true`), so the page's HTML is rendered with the flag as it is for the visitor. `false` reads in the browser only: the flag reads off until then. |
-| <a id="api"></a> `api?` | [`FlagsApiRefs`](#flagsapirefs) | Override the injected `api.flags` namespace. |
+| <a id="api"></a> `api?` | [`FlagsApiRefs`](#flagsapirefs) | Override the injected `api.backend`. |
 
 ***
 
@@ -93,7 +93,7 @@ The functions re-exported from your `backend/flags.ts`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="api-1"></a> `api?` | [`FlagsApiRefs`](#flagsapirefs) | Override the injected `api.flags` namespace. |
+| <a id="api-1"></a> `api?` | [`FlagsApiRefs`](#flagsapirefs) | Override the injected `api.backend`. |
 
 ***
 
@@ -119,7 +119,7 @@ function useFlag(key, options?): ComputedRef<boolean>;
 ```
 
 Whether a feature flag is on for whoever is looking: their account,
-their active workspace and their plan, as `backend/flags.ts` declares
+their active workspace and their plan, as `backend/backend.ts` declares
 the flag and the admin console overrides it. One of the package's own
 reads too: `useFlag('pause_checkout')` is on while checkout is paused.
 
@@ -166,7 +166,7 @@ function useAdminFlags(options?): UseAdminFlagsReturn;
 
 The admin console's Flags tab, as data: every flag with its default and
 its override, and the change an administrator makes, through
-`listFlags` and `setFlag` of `backend/flags.ts`. Every change is an
+`listFlags` and `setFlag` of `backend/backend.ts`. Every change is an
 administrator's in person, takes a recent sign-in, and is recorded on the
 activity trail. A caller who is no administrator reads an empty list and
 `forbidden` in `error`.

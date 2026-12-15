@@ -45,8 +45,8 @@ import { type ActionCtx, env, internalAction, internalMutation, internalQuery, m
  * entry whose contact could not be written is flagged `drift` until a
  * later pass writes it.
  *
- * Reachable only through the app (`setupWaitlist`, and the sign-in hooks
- * through `setupAccess`).
+ * Reachable only through the app (the waitlist domain, and the sign-in hooks
+ * through the access domain).
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000

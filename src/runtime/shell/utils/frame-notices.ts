@@ -13,7 +13,7 @@ import { useMaintenanceNotice } from '../../flags/composables/use-flags'
  * Whether a notice the frame answers for applies now: the visit from the
  * session as the base module holds it, the maintenance notice from the
  * flags and the deletion from the account, live in the browser (none
- * without a `backend/flags.ts` or the account's `getAccountDeletion`).
+ * while the app's api is not generated).
  */
 export function useFrameNotices(): ComputedRef<boolean> {
   const { session } = useBetterAuth()

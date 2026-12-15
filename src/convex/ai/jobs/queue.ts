@@ -151,7 +151,7 @@ export interface JobModelLimit {
 }
 
 export interface DefineJobQueueOptions {
-  /** Your `setupAi(...)` instance: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. */
+  /** The app's AI domain: jobs share its billing, its model route, its `ai` rate limit and the `pause_ai` switch. */
   ai: Ai
   /** How many jobs run at once across the app. Default `3`; the admin console changes it without a deploy. */
   concurrency?: number
@@ -169,7 +169,7 @@ export interface DefineJobQueueOptions {
    * Let a signed-out visitor start jobs of the kinds defined with
    * `guest: true`, after `verifyHuman` in the same mutation: free, under
    * the `aiGlobal` limit, at the guest rank, and claimed by the account
-   * that signs up in their browser. Needs setupAi's `rateLimiter`.
+   * that signs up in their browser.
    */
   guest?: GuestJobs
   /**
@@ -276,7 +276,7 @@ export interface JobDefinition<Args extends PropertyValidators, Result> {
    */
   guest?: boolean
   /**
-   * What to check with the safety classifier (`setupAi({ moderation })`),
+   * What to check with the safety classifier (`defineBackend({ ai: { moderation } })`),
    * from the args: as the job's first step, before the charge. A job the
    * policy blocks fails with `invalid_input`, reason `content_blocked`,
    * and its hold is released; one flagged in a category the policy lets
@@ -296,7 +296,7 @@ export interface JobStepContext extends ImageStoreContext {
   /**
    * The image model to call with the AI SDK's `generateImage`: the step's
    * own, or another by id or object. Through the same route as `ctx.model()`
-   * (`setupAi({ routes })` included), and metered the same way: its cost
+   * (`defineBackend({ ai: { routes } })` included), and metered the same way: its cost
    * counts in the job's cost report, the Costs tab and `spendLimit`, and
    * `ctx.storeImage` names it in the image's provenance.
    */
@@ -367,7 +367,7 @@ export interface JobView {
   /** Whether the caller may cancel it. */
   canCancel: boolean
   /**
-   * What made its result, once it is `done` and `setupAi({ provenance })` is
+   * What made its result, once it is `done` and `defineBackend({ ai: { provenance } })` is
    * on: the models its steps called, when it finished, and the ids of the
    * inputs its `ctx.storeImage` calls named.
    */
@@ -583,7 +583,7 @@ export const reservationOf = (job: JobRow): SpendReservation | undefined => job.
 /** What the queue's parts share: the app's options, its AI and billing setup, the component's handles and the queue's policy. */
 export function createQueueCore(components: JobQueueComponents, options: DefineJobQueueOptions) {
   const context = AI_CONTEXTS.get(options.ai)
-  if (!context) throw new TypeError('[nuxt-backend] defineJobQueue: `ai` is not a setupAi instance. Pass the app\'s, from ai.ts.')
+  if (!context) throw new TypeError('[nuxt-backend] defineJobQueue: `ai` is not your backend\'s. Pass `backend.ai`, with the `ai` key set in defineBackend.')
   const { billing, rateLimiter, paused, refuseAi, config: aiConfig, routing } = context
   const workflowComponent = options.workflow ?? components.workflow
   if (!workflowComponent) throw new TypeError('[nuxt-backend] defineJobQueue: no Workflow component. Mount `@convex-dev/workflow` in convex.config.ts as `workflow`, or pass `workflow`.')
@@ -602,7 +602,7 @@ export function createQueueCore(components: JobQueueComponents, options: DefineJ
   const guest = options.guest
   if (guest !== undefined) {
     if (!(Number.isInteger(guest.perVisitor) && guest.perVisitor >= 1)) throw new TypeError('[nuxt-backend] defineJobQueue: `guest.perVisitor` is a whole number of 1 or more.')
-    if (!rateLimiter) throw new TypeError('[nuxt-backend] defineJobQueue({ guest }): guest jobs spend the app-wide `aiGlobal` limit, so setupAi needs a `rateLimiter`.')
+    if (!rateLimiter) throw new TypeError('[nuxt-backend] defineJobQueue({ guest }): guest jobs spend the app-wide `aiGlobal` limit, and this AI has no rate limiter to count it.')
   }
   const models = Object.entries(options.models ?? {}).map(([model, limit]) => {
     requireModelId(model, 'defineJobQueue({ models })')
@@ -637,7 +637,7 @@ export function createQueueCore(components: JobQueueComponents, options: DefineJ
   }
   const lease = () => Date.now() + policy.stallAfter
 
-  /** Refuse a job when a model the queue lists, or setupAi's, has no route on this deployment. */
+  /** Refuse a job when a model the queue lists, or the AI domain's, has no route on this deployment. */
   const requireModelRoutes = (): void => {
     for (const model of [...modelDefaults.keys(), ...(aiConfig.model === undefined ? [] : [aiConfig.model])]) {
       const route = routeModel(model, undefined, routing)

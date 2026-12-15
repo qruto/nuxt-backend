@@ -116,7 +116,7 @@ export interface UseLoginFlowReturn {
    * Where the address stands on the waitlist, once its code checked while
    * the app is in early access (the `waitlisted` step shows it); `null`
    * otherwise. `position` and `total` only where the waitlist shows rank
-   * (`setupAccess({ waitlist: { place: { rank: false } } })` leaves the token alone).
+   * (`defineBackend({ access: { waitlist: { place: { rank: false } } } })` leaves the token alone).
    */
   waitlist: Ref<{ position?: number, total?: number, token: string } | null>
   /** The code from the authenticator app (or, with `withBackupCode`, a backup code) an account with one types on `two-factor`. */

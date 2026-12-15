@@ -21,7 +21,7 @@ import type { Audit } from '../../events/index.js'
 // Announcements, for the app: the notice `<BackendNotices>` shows every
 // signed-in person, and the admin console's Announcements tab that
 // publishes it, ends it, and sends the broadcast that may go with it.
-// `setupEmail` builds it and returns its functions on `email.api`.
+// the email domain builds it and returns its functions on `email.api`.
 
 /** Resend's own unsubscribe link, which a broadcast's template carries: the provider fills it per contact. */
 export const PROVIDER_UNSUBSCRIBE_URL = '{{{RESEND_UNSUBSCRIBE_URL}}}'
@@ -85,7 +85,7 @@ export type PublishAnnouncementInput = {
   broadcast?: { audience: AnnouncementAudience, topic?: string, subject: string, body: string }
 }
 
-/** The announcement functions `backend/email.ts` re-exports from `email.api`. */
+/** The announcement functions `backend/backend.ts` deploys from `email.api`. */
 export interface AnnouncementsApi {
   /** The announcements the caller sees now, the newest first: `[]` signed out. */
   getAnnouncements: RegisteredQuery<'public', Record<string, never>, Promise<LiveAnnouncement[]>>
@@ -137,7 +137,7 @@ interface AnnouncementsRefs {
   }
 }
 
-/** What announcements need from `setupEmail`. */
+/** What announcements need from the email domain. */
 export interface AnnouncementsDeps {
   refs: AnnouncementsRefs
   /** The package's function builders over the email domain's components and administrators. */
@@ -208,7 +208,7 @@ async function provider<T>(what: string, call: Promise<{ data: T | null, error: 
 }
 
 /**
- * The announcement functions, for `setupEmail` to return on `email.api`.
+ * The announcement functions, for the email domain to return on `email.api`.
  *
  * @internal
  */
@@ -348,7 +348,7 @@ export function createAnnouncements(deps: AnnouncementsDeps): AnnouncementsApi {
     if (backendEnvironment() !== 'production') {
       throw backendError('unavailable', { service: 'email', reason: 'test_mode' }, '[nuxt-backend] sendAnnouncement: a broadcast goes only from a production deployment. Test mode keeps mail from real people, and a broadcast reaches every contact in its segment.')
     }
-    if (!deps.address()) throw backendError('not_ready', { reason: 'no_postal_address' }, '[nuxt-backend] sendAnnouncement: set `brand.address` on setupEmail: every marketing email carries your postal address.')
+    if (!deps.address()) throw backendError('not_ready', { reason: 'no_postal_address' }, '[nuxt-backend] sendAnnouncement: set `backend.brand.address` in app.config: every marketing email carries your postal address.')
     if (scheduledAt !== undefined && !(Number.isFinite(scheduledAt) && scheduledAt > Date.now() + 60_000)) {
       throw backendError('invalid_input', { field: 'scheduledAt' }, '[nuxt-backend] sendAnnouncement: scheduledAt is a time at least a minute from now.')
     }
@@ -419,7 +419,7 @@ function refuse(field: string, why: string): never {
 /** The broadcast an administrator wrote, checked and trimmed. */
 function checkedBroadcast(broadcast: NonNullable<PublishAnnouncementInput['broadcast']>, topics: EmailTopics): NonNullable<PublishAnnouncementInput['broadcast']> {
   const accounts = broadcast.audience === 'accounts'
-  if (accounts && (!broadcast.topic || !Object.hasOwn(topics, broadcast.topic))) refuse('topic', 'a broadcast to the accounts goes under a topic setupEmail declares, so only the people who opted in get it.')
+  if (accounts && (!broadcast.topic || !Object.hasOwn(topics, broadcast.topic))) refuse('topic', 'a broadcast to the accounts goes under a topic `email.topics` declares, so only the people who opted in get it.')
   if (!broadcast.subject.trim() || broadcast.subject.length > SUBJECT_MAX) refuse('subject', `the subject is 1 to ${SUBJECT_MAX} characters.`)
   if (!broadcast.body.trim() || broadcast.body.length > BODY_MAX) refuse('body', `the body is 1 to ${BODY_MAX} characters.`)
   return { audience: broadcast.audience, ...(accounts ? { topic: broadcast.topic } : {}), subject: broadcast.subject.trim(), body: broadcast.body.trim() }

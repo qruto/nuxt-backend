@@ -1,7 +1,7 @@
 import { DARK_SCHEME_QUERY } from './scheme.js'
 
 // The look of the email layout: the colors of each scheme, the fonts, and the
-// stylesheet that turns the dark scheme on. `setupEmail`'s `theme` sets them;
+// stylesheet that turns the dark scheme on. the `email.theme` key sets them;
 // what it leaves out keeps the package's default, and the dark scheme not
 // given is derived from the light one. Runtime-neutral, so a preview, a test
 // and a Convex mutation resolve the same theme.
@@ -30,7 +30,7 @@ export interface EmailFonts {
 
 /**
  * The look of the emails the package sends and the ones you compose, as
- * `setupEmail`'s `theme` takes it. Every key is optional: what you leave out
+ * the `email.theme` key takes it. Every key is optional: what you leave out
  * keeps the package's default.
  */
 export interface EmailTheme {
@@ -144,15 +144,15 @@ function deriveDark(light: EmailColors, given: Partial<EmailColors>): EmailColor
 
 function checked<Key extends string>(group: string, value: Partial<Record<Key, string>> | undefined, keys: readonly Key[], valid: RegExp, expected: string): Partial<Record<Key, string>> {
   if (value === undefined) return {}
-  if (typeof value !== 'object' || value === null) throw new TypeError(`[nuxt-backend] setupEmail: theme.${group} must be an object.`)
+  if (typeof value !== 'object' || value === null) throw new TypeError(`[nuxt-backend] defineBackend({ email }): theme.${group} must be an object.`)
   for (const key of Object.keys(value)) {
-    if (!keys.includes(key as Key)) throw new TypeError(`[nuxt-backend] setupEmail: theme.${group}.${key} is not a key of the theme. It takes ${keys.join(', ')}.`)
+    if (!keys.includes(key as Key)) throw new TypeError(`[nuxt-backend] defineBackend({ email }): theme.${group}.${key} is not a key of the theme. It takes ${keys.join(', ')}.`)
   }
   const out: Partial<Record<Key, string>> = {}
   for (const key of keys) {
     const entry = value[key]
     if (entry === undefined) continue
-    if (typeof entry !== 'string' || !valid.test(entry.trim())) throw new TypeError(`[nuxt-backend] setupEmail: theme.${group}.${key} must be ${expected}, got ${JSON.stringify(entry)}.`)
+    if (typeof entry !== 'string' || !valid.test(entry.trim())) throw new TypeError(`[nuxt-backend] defineBackend({ email }): theme.${group}.${key} must be ${expected}, got ${JSON.stringify(entry)}.`)
     out[key] = entry.trim()
   }
   return out

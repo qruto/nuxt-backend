@@ -514,7 +514,7 @@ export const touch = mutation({
     lastError: v.optional(v.string()),
     usage: v.optional(vJobUsage),
     progress: v.optional(v.object({ done: v.number(), total: v.number(), label: v.optional(v.string()) })),
-    /** The app's daily AI spend limit, in US dollars (`setupAi({ spendLimit })`), checked once the usage is added. */
+    /** The app's daily AI spend limit, in US dollars (`defineBackend({ ai: { spendLimit } })`), checked once the usage is added. */
     spendLimitUsd: v.optional(v.number()),
   },
   returns: v.union(v.null(), v.object({ owner: v.string(), userId: v.optional(v.string()) })),

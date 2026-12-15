@@ -39,7 +39,7 @@ export interface CategoryScore {
 
 /** What one provider read in the content: a score per category it reports, and its own codes for what it found. */
 export interface ProviderReading {
-  /** The provider, as `setupAi({ moderation })` names it: `azure-content-safety`, `openai-moderation`, `llama-guard`… */
+  /** The provider, as `defineBackend({ ai: { moderation } })` names it: `azure-content-safety`, `openai-moderation`, `llama-guard`… */
   provider: string
   scores: Partial<Record<ModerationCategory, CategoryScore>>
   /** The provider's own codes for what it found, such as `S12` or `Sexual:4`; empty when nothing was. */
@@ -92,14 +92,14 @@ export function thresholdsFor(own: Partial<Record<ModerationCategory, number>> |
 export function requireThresholds(thresholds: unknown): void {
   if (thresholds === undefined) return
   if (typeof thresholds !== 'object' || thresholds === null || Array.isArray(thresholds)) {
-    throw new TypeError('[nuxt-backend] setupAi({ moderation }): `thresholds` maps categories, such as `sexual`, to a score from 0 to 1.')
+    throw new TypeError('[nuxt-backend] defineBackend({ ai: { moderation } }): `thresholds` maps categories, such as `sexual`, to a score from 0 to 1.')
   }
   for (const [category, value] of Object.entries(thresholds)) {
     if (!MODERATION_CATEGORIES.includes(category as ModerationCategory)) {
-      throw new TypeError(`[nuxt-backend] setupAi({ moderation }): '${category}' is no category a threshold takes; use one of ${MODERATION_CATEGORIES.join(', ')}.`)
+      throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation } }): '${category}' is no category a threshold takes; use one of ${MODERATION_CATEGORIES.join(', ')}.`)
     }
     if (typeof value !== 'number' || !(value > 0 && value <= 1)) {
-      throw new TypeError(`[nuxt-backend] setupAi({ moderation }): the threshold for '${category}' is a score above 0 and at most 1.`)
+      throw new TypeError(`[nuxt-backend] defineBackend({ ai: { moderation } }): the threshold for '${category}' is a score above 0 and at most 1.`)
     }
   }
 }

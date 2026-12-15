@@ -108,7 +108,7 @@ export const FINDING_DOCS = {
     fix: '`npx nuxt-backend env push` defaults it on a dev deployment; pass `--site-url` everywhere else.',
   },
   'page-paths': {
-    checks: 'The paths the deployment serves on and links to (`paths` from the deployed `auth:authConfig`: the auth route, and the invitation, keep-account, security, waitlist, login, unsubscribe, report, settings and privacy pages) against the ones `nuxt.config` declares (`backend.pages`, `auth` included). They differ when the deployed code predates the generated `paths.generated.ts`, or does not pass its `paths` to `defineBackendAuthConfig`, `setupAuth` and `setupAccount`. No finding when the deployment or `nuxt.config` cannot be read.',
+    checks: 'The paths the deployment serves on and links to (`paths` from the deployed `backend:authConfig`: the auth route, and the invitation, keep-account, security, waitlist, login, unsubscribe, report, settings and privacy pages) against the ones `nuxt.config` declares (`backend.pages`, `auth` included). They differ when the deployed code predates the generated `config.generated.ts`, or does not pass its `config` to `defineBackend` (`backend.ts`) and `defineAuthConfig` (`auth.config.ts`). No finding when the deployment or `nuxt.config` cannot be read.',
     fails: 'any path differs',
     why: 'A different auth route sends the proxy to routes the deployment does not serve, so nobody signs in; a different page path sends the email that links to it to a 404.',
     fix: 'Pass the generated `paths` on as the scaffold does, then let `npx convex dev` push, or deploy.',
@@ -317,7 +317,7 @@ export const FINDING_DOCS = {
     fix: 'Dedupe the install (`pnpm dedupe`), or align the version your code asks for with the one a dependency uses, then run `npx nuxt-backend analyze --only convex` again: it names each copy and what imports it ([See what is inside your bundles](/docs/develop/analyze)).',
   },
   'ai-stream-route': {
-    checks: 'An unsigned empty POST to `/ai/stream` on the site URL: `404` is not mounted and fails; any 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns. Checked once `backend/ai.ts` exists.',
+    checks: 'An unsigned empty POST to `/ai/stream` on the site URL: `404` is not mounted and fails; any 4xx is mounted and passes; any other status warns as unexpected, and an unreachable site warns. Checked once `backend/backend.ts` sets `ai`.',
     fails: 'the route answers `404`',
     why: '`useAiStream` starts its streams there.',
     fix: 'Keep the managed `backend/http.ts`, which mounts it once `backend.ts` sets `ai`.',
@@ -328,54 +328,54 @@ export const FINDING_DOCS = {
     fix: '`pnpm add @convex-dev/agent` (or `@convex-dev/rag`), then import its `convex.config` and `app.use` it in `backend/convex.config.ts`.',
   },
   'ai-spend-limit': {
-    checks: 'On a production whose `BACKEND_ENVIRONMENT` is `sandbox`, a public demo, whether `setupAi` sets a `spendLimit`. Read from the source; no finding off a sandbox, or for a backend without `setupAi`. It runs under `--prod` only.',
+    checks: 'On a production whose `BACKEND_ENVIRONMENT` is `sandbox`, a public demo, whether `defineBackend({ ai })` sets a `spendLimit`. Read from the source; no finding off a sandbox, or for a backend without the `ai` key. It runs under `--prod` only.',
     prodOnly: true,
     why: 'Anyone may sign up to a demo, and its model calls are real: a sandbox refuses every metered call, stream, job and chat reply (`not_ready`, reason `no_budget`) until a daily ceiling caps what they cost.',
-    fix: 'Pass `spendLimit: { usdPerDay }` to `setupAi` in `backend/ai.ts` ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)).',
+    fix: 'Set `defineBackend({ ai: { spendLimit: { usdPerDay } } })` in `backend/backend.ts` ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)).',
   },
   'ai-gateway-budget': {
-    checks: 'Off a sandbox, what caps production\'s model spend in dollars. The gateways its calls go through come from `setupAi({ gateway, routes })`\'s order: in each, the first that answers on production (the Convex AI Gateway with `@convex-dev/ai-sdk-provider` installed on Convex Cloud, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`), and the Vercel one alone for calls pinned to a region, once production holds its key. A `spendLimit` in `setupAi`, read from the source, passes. Each gateway\'s own cap is not checked, as doctor reads no Convex team or Vercel account: the finding names it and how to set it. No finding on a sandbox ([`ai-spend-limit`](#ai-spend-limit)), for a backend without `setupAi`, or when no model call goes anywhere ([`deployment-ai-gateway-api-key`](#deployment-ai-gateway-api-key) says why).',
+    checks: 'Off a sandbox, what caps production\'s model spend in dollars. The gateways its calls go through come from the order of `defineBackend({ ai: { gateway, routes } })`: in each, the first that answers on production (the Convex AI Gateway with `@convex-dev/ai-sdk-provider` installed on Convex Cloud, the Vercel AI Gateway with `AI_GATEWAY_API_KEY`), and the Vercel one alone for calls pinned to a region, once production holds its key. A `spendLimit` under the `ai` key, read from the source, passes. Each gateway\'s own cap is not checked, as doctor reads no Convex team or Vercel account: the finding names it and how to set it. No finding on a sandbox ([`ai-spend-limit`](#ai-spend-limit)), for a backend without the `ai` key, or when no model call goes anywhere ([`deployment-ai-gateway-api-key`](#deployment-ai-gateway-api-key) says why).',
     prodOnly: true,
     why: 'Credits cap what each workspace spends in your prices; a cap in dollars is the last line, whatever the prices say. The Convex usage limit\'s `warning` ([`monitoring-usage-alerts`](#monitoring-usage-alerts)) only emails, and its `disable` pauses the whole deployment.',
-    fix: 'Pass `spendLimit: { usdPerDay }` to `setupAi` in `backend/ai.ts`, which pauses AI alone ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)), and cap each gateway: the Convex team\'s spending limit on its billing page, a Vercel AI Gateway budget with `vercel ai-gateway budgets set` ([Cap what the gateway spends](/docs/build/ai/models#cap-what-the-gateway-spends)).',
+    fix: 'Set `defineBackend({ ai: { spendLimit: { usdPerDay } } })` in `backend/backend.ts`, which pauses AI alone ([Cap the daily spend](/docs/build/ai/models#cap-the-daily-spend)), and cap each gateway: the Convex team\'s spending limit on its billing page, a Vercel AI Gateway budget with `vercel ai-gateway budgets set` ([Cap what the gateway spends](/docs/build/ai/models#cap-what-the-gateway-spends)).',
   },
   'ai-moderation-images': {
-    checks: 'Whether the image checks a backend file asks for (`images` in an `ai.moderate` or `ai.requireSafe` call, or in a `moderate` option) can run. The default safety classifier follows the gateway that answers: Llama Guard 4 through the Convex AI Gateway, which reads images, and `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway, which reads text only. A classifier named in `setupAi({ moderation: { model } })` passes as the app\'s own choice.',
+    checks: 'Whether the image checks a backend file asks for (`images` in an `ai.moderate` or `ai.requireSafe` call, or in a `moderate` option) can run. The default safety classifier follows the gateway that answers: Llama Guard 4 through the Convex AI Gateway, which reads images, and `openai/gpt-oss-safeguard-20b` through the Vercel AI Gateway, which reads text only. A classifier named in `defineBackend({ ai: { moderation: { model } } })` passes as the app\'s own choice.',
     why: 'A check with images that its classifier cannot read is refused as unchecked (`unavailable`, reason `not_configured`) rather than passed: every upload checked that way is refused.',
-    fix: 'Route moderation through the Convex AI Gateway: a paid Convex plan, `@convex-dev/ai-sdk-provider` installed, and `\'convex\'` first in `setupAi({ gateway })`. Or name a classifier that reads images in `setupAi({ moderation: { model } })`. See [Content safety](/docs/build/ai/content-safety).',
+    fix: 'Route moderation through the Convex AI Gateway: a paid Convex plan, `@convex-dev/ai-sdk-provider` installed, and `\'convex\'` first in `defineBackend({ ai: { gateway } })`. Or name a classifier that reads images in `defineBackend({ ai: { moderation: { model } } })`. See [Content safety](/docs/build/ai/content-safety).',
   },
   'ai-moderation-providers': {
-    checks: 'The moderation providers a backend file names in `setupAi({ moderation })` (`azureContentSafety`, `openaiModeration`, `arachnidShield`): a backend that checks images has a known-abuse match; and, where `setupAi({ inferenceRegion: \'eu\' })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
+    checks: 'The moderation providers a backend file names in `defineBackend({ ai: { moderation } })` (`azureContentSafety`, `openaiModeration`, `arachnidShield`): a backend that checks images has a known-abuse match; and, where `defineBackend({ ai: { inferenceRegion: \'eu\' } })` pins processing to the EU, `azureContentSafety({ region })` names an EU region. With no provider named, nothing needs one.',
     why: 'Without a known-abuse match, an upload of known child sexual abuse material reaches the other providers. A resource outside the EU processes images there.',
     fix: 'Add `knownAbuse: arachnidShield()`. Create the Content Safety resource in an EU region and name it. See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-content-safety-endpoint': {
-    checks: '`CONTENT_SAFETY_ENDPOINT` is set on the deployment, once a backend file names `azureContentSafety()` in `setupAi({ moderation })`. With no provider that reads it, nothing needs it.',
+    checks: '`CONTENT_SAFETY_ENDPOINT` is set on the deployment, once a backend file names `azureContentSafety()` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `CONTENT_SAFETY_ENDPOINT` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-content-safety-key': {
-    checks: '`CONTENT_SAFETY_KEY` is set on the deployment, once a backend file names `azureContentSafety()` in `setupAi({ moderation })`. With no provider that reads it, nothing needs it.',
+    checks: '`CONTENT_SAFETY_KEY` is set on the deployment, once a backend file names `azureContentSafety()` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `CONTENT_SAFETY_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-second-opinion-key': {
-    checks: '`SECOND_OPINION_KEY` is set on the deployment, once a backend file names `openaiModeration()` in `setupAi({ moderation })`. With no provider that reads it, nothing needs it.',
+    checks: '`SECOND_OPINION_KEY` is set on the deployment, once a backend file names `openaiModeration()` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `SECOND_OPINION_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-known-abuse-key': {
-    checks: '`KNOWN_ABUSE_KEY` is set on the deployment, once a backend file names `arachnidShield()` in `setupAi({ moderation })`. With no provider that reads it, nothing needs it.',
+    checks: '`KNOWN_ABUSE_KEY` is set on the deployment, once a backend file names `arachnidShield()` in `defineBackend({ ai: { moderation } })`. With no provider that reads it, nothing needs it.',
     why: 'The provider that reads it refuses every check it is asked for (`unavailable`, reason `not_configured`), and the content it would check is refused as unchecked.',
     fix: 'Add `KNOWN_ABUSE_KEY` to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production). See [Choose moderation providers](/docs/build/ai/content-safety/providers).',
   },
   'deployment-ai-gateway-api-key': {
-    checks: 'A route for every `provider/model` id a backend file names (in a `model` option or a `ctx.model()` call, as a string), through the order `setupAi({ gateway })` names as a literal (the default order when it names none). With no model named, nothing needs one. In the default order, on Convex Cloud with `@convex-dev/ai-sdk-provider` installed, the Convex AI Gateway answers on a paid plan, so `AI_GATEWAY_API_KEY` is optional there. `gateway: \'vercel\'` needs the key everywhere; `gateway: \'convex\'` never reads it, and warns without the provider package, on an anonymous local deployment, and on a self-hosted one; a local deployment linked to a project passes, on that team\'s plan. An order it cannot read as a literal (a variable, the shorthand `{ gateway }`, an empty list, spread options, two `setupAi` calls that differ) warns that the route is not checked. An id built at run time is not read.',
+    checks: 'A route for every `provider/model` id a backend file names (in a `model` option or a `ctx.model()` call, as a string), through the order `defineBackend({ ai: { gateway } })` names as a literal (the default order when it names none). With no model named, nothing needs one. In the default order, on Convex Cloud with `@convex-dev/ai-sdk-provider` installed, the Convex AI Gateway answers on a paid plan, so `AI_GATEWAY_API_KEY` is optional there. `gateway: \'vercel\'` needs the key everywhere; `gateway: \'convex\'` never reads it, and warns without the provider package, on an anonymous local deployment, and on a self-hosted one; a local deployment linked to a project passes, on that team\'s plan. An order it cannot read as a literal (a variable, the shorthand `{ gateway }`, an empty list, spread options, two `defineBackend` calls that differ) warns that the route is not checked. An id built at run time is not read.',
     why: 'Without a gateway in the order that can serve the deployment, every call to a named model is refused. Convex runs actions on its own servers, never on Vercel, so the Vercel AI Gateway\'s keyless sign-in never reaches them: it needs the key.',
     fix: 'For the Vercel AI Gateway, create a key in its dashboard, add it to `.env.local`, then push it: `npx nuxt-backend env push`, or `doctor --fix`. Production takes a key of its own, with its own budget: `npx convex env set --prod AI_GATEWAY_API_KEY` (`env push --prod` never sends `.env.local`\'s). For the Convex AI Gateway, install `@convex-dev/ai-sdk-provider` and use Convex Cloud on a paid plan. See [Choose a gateway](/docs/services/ai-gateway#choose-a-gateway).',
   },
   'deployment-provenance-private-key': {
-    checks: '`PROVENANCE_PRIVATE_KEY` is set on the deployment, once a backend file turns provenance on (`setupAi({ provenance })` with anything but `false`, or a `ctx.storeImage` call). With provenance off, nothing needs it.',
+    checks: '`PROVENANCE_PRIVATE_KEY` is set on the deployment, once a backend file turns provenance on (`defineBackend({ ai: { provenance } })` with anything but `false`, or a `ctx.storeImage` call). With provenance off, nothing needs it.',
     why: 'It signs the C2PA manifest `ctx.storeImage` writes into every generated image. Without it, images carry the IPTC source type only, with no signed manifest (`ai.provenance_unsigned`), which the EU AI Act\'s machine-readable marking expects from production.',
     fix: 'Run `npx nuxt-backend env push` (`--prod` for production), or `doctor --fix`: when `.env.local` has no key, it generates one with its certificate, keeps both there and sets them on the deployment. See [Label AI-generated content](/docs/build/ai/provenance#the-signing-key).',
   },
@@ -402,13 +402,13 @@ export const FINDING_DOCS = {
     fix: 'Create a widget in the provider\'s dashboard, set its site key for the app and its secret key on the deployment (`npx nuxt-backend env push`), or remove both.',
   },
   'waitlist-bot-check': {
-    checks: 'Whether a waitlist\'s join is checked for bots. An app with `backend/waitlist.ts` passes the join through `verifyHuman`, which lets everyone in while the deployment holds neither `PROTECTION_PROOF_SECRET` nor `PROTECTION_CHALLENGE_SECRET_KEY`. It runs under `--prod` only; development answers human and says so.',
+    checks: 'Whether a waitlist\'s join is checked for bots. An app with a waitlist (`defineBackend({ access: { waitlist } })`) passes the join through `verifyHuman`, which lets everyone in while the deployment holds neither `PROTECTION_PROOF_SECRET` nor `PROTECTION_CHALLENGE_SECRET_KEY`. It runs under `--prod` only; development answers human and says so.',
     prodOnly: true,
     why: 'Each join asks for a sign-in code, so an unchecked form is a way to send mail to any address and to fill the list with addresses nobody owns.',
     fix: 'On Vercel, set production\'s own `PROTECTION_PROOF_SECRET` in the app\'s env and on the deployment; elsewhere set the challenge\'s site key for the app and its secret key on the deployment ([Block bots](/docs/build/auth/sign-in/bots)).',
   },
   'contact-bot-check': {
-    checks: 'Whether the contact form can be used. An app whose `backend/email.ts` re-exports `submitContactMessage` passes each message through `verifyHuman`, and on production the form is refused while the deployment holds neither `PROTECTION_PROOF_SECRET` nor `PROTECTION_CHALLENGE_SECRET_KEY`. It runs under `--prod` only; development answers human and says so.',
+    checks: 'Whether the contact form can be used. An app that turns the form on (`defineBackend({ email: { contact } })`) passes each message through `verifyHuman`, and on production the form is refused while the deployment holds neither `PROTECTION_PROOF_SECRET` nor `PROTECTION_CHALLENGE_SECRET_KEY`. It runs under `--prod` only; development answers human and says so.',
     prodOnly: true,
     why: 'A public form nothing checks is a way to fill your team\'s inbox, so production refuses it until the bot check is set up.',
     fix: 'On Vercel, set production\'s own `PROTECTION_PROOF_SECRET` in the app\'s env and on the deployment; elsewhere set the challenge\'s site key for the app and its secret key on the deployment ([Block bots](/docs/build/auth/sign-in/bots)).',
@@ -429,7 +429,7 @@ export const FINDING_DOCS = {
     fix: 'Add it to `.env.local` and run `npx nuxt-backend env push` (`--prod` for production), or `doctor --fix`.',
   },
   'consent-urls': {
-    checks: 'Whether each required consent that `setupAccount({ consents })` declares in `backend/account.ts` has a `url`. It reads the declaration from the source, so a `consents` that is not an object literal in the call is left alone. It runs under `--prod` only.',
+    checks: 'Whether each required consent that `defineBackend({ account: { consents } })` declares in `backend/backend.ts` has a `url`. It reads the declaration from the source, so a `consents` that is not an object literal in the call is left alone. It runs under `--prod` only.',
     prodOnly: true,
     why: 'The agreement line on the sign-up form and the prompt that asks again after a change link each kind to its `url`: a required kind without one points nowhere, and a person cannot read what they agree to.',
     fix: 'Add the page of the document as the kind\'s `url`, such as `/terms` ([Record consents](/docs/build/auth/accounts/consents#declare-your-consents)).',
@@ -461,7 +461,7 @@ export const FINDING_DOCS = {
     fix: 'Sign in once with your address, then run `npx nuxt-backend doctor --fix` at a terminal and enter it: the package\'s `setUserRole` makes that account an administrator and records the change on the activity trail. Without a terminal: `npx convex run backend:setUserRole \'{"email":"you@example.com","role":"admin"}\'` ([Run the admin console](/docs/build/auth/admin)).',
   },
   'deployment-email-dev-inbox': {
-    checks: '`EMAIL_DEV_INBOX`, the dev inbox\'s page reader, once it is set (unset, `getSandboxInbox` answers nothing and there is usually no finding). Set outside production passes. Set on a deployment whose `BACKEND_ENVIRONMENT` is `production` warns, and under `--prod` so does a production that is not a deliberate `sandbox`. Under `--prod`, a deliberate `sandbox` whose `backend/email.ts` re-exports `getSandboxInbox` warns while it is unset: the demo publishes an inbox that answers nothing.',
+    checks: '`EMAIL_DEV_INBOX`, the dev inbox\'s page reader, once it is set (unset, `getSandboxInbox` answers nothing and there is usually no finding). Set outside production passes. Set on a deployment whose `BACKEND_ENVIRONMENT` is `production` warns, and under `--prod` so does a production that is not a deliberate `sandbox`. Under `--prod`, a deliberate `sandbox` whose `backend/backend.ts` re-exports `nuxt-backend/api`, `getSandboxInbox` with it, warns while it is unset: the demo publishes an inbox that answers nothing.',
     why: 'The reader is opt-in and never answers on production: left set there, the variable says the inbox is published when it is not.',
     fix: 'On production, remove it: `npx convex env remove --prod EMAIL_DEV_INBOX`. `npx nuxt-backend dev` sets it on dev deployments and `npx nuxt-backend deploy --sandbox` on a sandbox; set it by hand on a preview that publishes the inbox.',
   },
@@ -485,12 +485,12 @@ export const FINDING_DOCS = {
     fix: 'Create a full-access key at the email provider, put it in .env.local and run `npx nuxt-backend env push --force`.',
   },
   'email-topics': {
-    checks: 'Whether every topic `setupEmail({ topics })` declares exists at the email provider, with the same name, description and default subscription. Only when topics are declared.',
+    checks: 'Whether every topic `defineBackend({ email: { topics } })` declares exists at the email provider, with the same name, description and default subscription. Only when topics are declared.',
     why: 'A topic missing at the provider has no id on the deployment: a person\'s choice stays on the deployment and never reaches the provider\'s contact, so a broadcast to the topic misses them.',
     fix: 'Run `npx nuxt-backend email sync`, or `doctor --fix`. A topic whose default differs was made by the provider with the other default, which it cannot change: rename the topic to make a new one.',
   },
   'email-flows': {
-    checks: 'Whether every lifecycle flow `setupEmail({ lifecycle })` turns on runs on the deployment as the code declares it, and has its template and its automation at the email provider. Only when flows are declared.',
+    checks: 'Whether every lifecycle flow `defineBackend({ email: { lifecycle } })` turns on runs on the deployment as the code declares it, and has its template and its automation at the email provider. Only when flows are declared.',
     why: 'A flow `email sync` has not caught up with starts nothing: the deployment runs the flows from the settings the last sync kept, and an email whose automation is missing at the provider is never sent.',
     fix: 'Run `npx nuxt-backend email sync`, or `doctor --fix`. A template the provider has already is left as it is, so an edit made in its editor stays.',
   },
@@ -510,10 +510,10 @@ export const FINDING_DOCS = {
     fix: 'Set `EMAIL_REGION` to the region the finding names in `.env.local` and run `npx nuxt-backend env push` (`--prod` for production).',
   },
   'email-postal-address': {
-    checks: 'Under `--prod`, whether the brand has a postal address when topics are declared: `brand.address` on setupEmail or in app config.',
+    checks: 'Under `--prod`, whether the brand has a postal address when topics are declared: `backend.brand.address` in `app.config`, or `defineBackend({ brand: { address } })`.',
     prodOnly: true,
     why: 'CAN-SPAM asks every commercial email for the sender\'s valid postal address, and every email under a topic carries it in its footer.',
-    fix: 'Set `brand.address` in `appConfig.backend.brand` (or on setupEmail) to a real, current postal address.',
+    fix: 'Set `backend.brand.address` in `app.config` (or `brand.address` of `defineBackend`) to a real, current postal address.',
   },
   'email-marketing-from': {
     checks: 'Under `--prod`, whether `EMAIL_MARKETING_FROM` is set when topics are declared.',
@@ -639,7 +639,7 @@ export const FINDING_DOCS = {
   },
   'convex-config': {
     checks: '`convex.config.ts` mounts every component the scaffold\'s own mounts, plus each component the scaffold leaves out once a file of the functions directory imports it directly (the action cache, an aggregate, migrations, or `Crons` from `@convex-dev/crons`), and, when the `backend` mount forwards an `env` object of its own, forwards every name the component declares (`MONITORING_DSN` among them) and none of the names `0.2.0` removed (`EMAIL_TEST_MODE`, `MONITORING_ENVIRONMENT` and the rest). The list is read from the managed `convex.config.ts` of the installed version. A mount anywhere in the file counts, a branch included; a component marked `// nuxt-backend-unmounted: <name>` is left out on purpose. A file that does not parse warns.',
-    fails: 'a missing component is already needed by a backend file (`components.<name>`, a helper that reads it such as `setupRateLimiter`, or a direct import of one the scaffold leaves out), or the mount forwards a name `0.2.0` removed, which the deployment no longer declares, so the push fails',
+    fails: 'a missing component is already needed by a backend file (`components.<name>`, an option of `defineBackend` that reads it, or a direct import of one the scaffold leaves out), or the mount forwards a name `0.2.0` removed, which the deployment no longer declares, so the push fails',
     why: 'A project scaffolded by an earlier release lacks what later ones added, and the features that need it stay off; a component the code needs but nothing mounts fails the push.',
     fix: '`doctor --fix` adds each missing import and `app.use(…)` after the ones the managed file lists before it, and each missing forwarded name after the one the component declares before it, and deletes a forward `0.2.0` removed when it is the scaffold\'s own line (`NAME: app.env.NAME`, a comment ending the line going with it; one written another way stays, and it says so), keeping a BOM, CRLF line ends and comments. It mounts only on a top-level `defineApp()` variable, re-parses the result before writing it, and leaves alone, saying why: a file that does not parse, an app built in a function, an import it cannot match to a mount, a scaffold name mounted from another file, and an optional mount while its package is not installed.',
   },
@@ -700,9 +700,9 @@ export const FINDING_DOCS = {
     fix: 'Set one with `npx convex deployment usage-limits set --prod --metric functionCalls --window month --type warning --limit <calls>`, and `--metric aiGatewayCostDollars` in dollars for the gateway ([Alerts](/docs/ship/operate/monitoring#alerts)).',
   },
   'analytics-activation': {
-    checks: 'The event kind of the app\'s own (`app.…`) that `setupAudit({ activation })` names in `backend/audit.ts` is recorded by another backend file. No activation named (an account\'s first `app.*` event counts) and a package kind say nothing.',
+    checks: 'The event kind of the app\'s own (`app.…`) that `defineBackend({ events: { activation } })` names in `backend/backend.ts` is recorded by another backend file. No activation named (an account\'s first `app.*` event counts) and a package kind say nothing.',
     why: 'The growth funnel counts a person\'s activation when that event is recorded for them. A kind nothing records leaves the activation step at zero ([Measure growth](/docs/build/growth/measure#name-your-activation-event)).',
-    fix: 'Record the kind where a person first gets value, with `audit.recordBackendEvent(ctx, { type })`, or name the kind you already record.',
+    fix: 'Record the kind where a person first gets value, with `backend.events.recordBackendEvent(ctx, { type })`, or name the kind you already record.',
   },
   'monitoring-backend-exceptions': {
     checks: 'A reminder, never a failure: reported under `--prod`, or once `MONITORING_DSN` is on the deployment. Queries and mutations cannot post a report, so their errors are reported where they are called.',

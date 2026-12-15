@@ -5,7 +5,7 @@ import { backendError } from '../../../convex/core/errors.js'
 // (HEIC included), turned upright by its EXIF orientation, scaled down to a
 // long edge and re-encoded. Drawing it onto a canvas keeps only its pixels,
 // so EXIF, GPS, XMP and every other tag stay behind. The deployment strips
-// JPEG, PNG and WebP again (`setupStorage`'s `stripMetadata`), but it
+// JPEG, PNG and WebP again (the `storage.stripMetadata` key), but it
 // refuses HEIC, whose metadata it can't strip: this is what lets an iPhone's
 // photos in, with nothing private sent in the first place.
 
@@ -388,7 +388,7 @@ function checked(options: PreparePhotoOptions): Required<Omit<PreparePhotoOption
  * const attach = useAction(api.strips.attachPhoto)
  * const field = useUploadField(photoId => attach({ id: props.stripId, photoId }), { prepare: preparePhoto })
  * // Or with options, in the base module's queue:
- * const queue = useUploadQueue(api.storage.generateUploadUrl, {
+ * const queue = useUploadQueue(api.backend.generateUploadUrl, {
  *   prepare: (file, _item, signal) => preparePhoto(file, { longEdge: 1536, signal }),
  * })
  * </script>

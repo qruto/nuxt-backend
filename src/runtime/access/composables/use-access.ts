@@ -15,11 +15,12 @@ import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 import { usePageOrigin } from '../../core/utils/page-origin'
 import { usePagePath } from '../../core/composables/use-page-path'
+import { missingFunction } from '../../core/utils/missing-function'
 
 export type { AccessConsole, AccessPhaseState, AdmitResult, MemberTicket } from '../../../convex/access/index'
 export type { AccessPhase, InviteKind, InviteStatus } from '../../../convex/access/tickets'
 
-/** The functions re-exported from your `backend/access.ts`. */
+/** The functions `backend/backend.ts` deploys. */
 export interface AccessApiRefs {
   getAccessPhase?: FunctionReference<'query', 'public', Record<string, never>, AccessPhaseState>
   checkInvite?: FunctionReference<'mutation', 'public', { code: string }, { status: InviteStatus }>
@@ -33,18 +34,18 @@ export interface AccessApiRefs {
 }
 
 export interface UseAccessPhaseOptions {
-  /** Override the injected `api.access` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AccessApiRefs
 }
 
 export interface UseAccessPhaseReturn {
-  /** The app's launch phase, live: `'early-access'`, `'invite-only'` or `'public'`. `'public'` for an app without `backend/access.ts`. */
+  /** The app's launch phase, live: `'early-access'`, `'invite-only'` or `'public'`. `'public'` for an app whose api is not generated yet. */
   phase: ComputedRef<AccessPhase | undefined>
   /** `true` once the app is public: anyone signs up. */
   isPublic: ComputedRef<boolean>
   /** `true` until the phase is first read. */
   isLoading: ComputedRef<boolean>
-  /** `true` once the phase is known: read, or `'public'` in an app without `backend/access.ts`. */
+  /** `true` once the phase is known: read, or `'public'` while the app's api is not generated. */
   isReady: ComputedRef<boolean>
   /** Why the phase could not be read, else `null`. The read never throws. */
   error: ComputedRef<BackendError | null>
@@ -67,7 +68,7 @@ export interface UseAccessPhaseReturn {
  * ```
  */
 export function useAccessPhase(options: UseAccessPhaseOptions = {}): UseAccessPhaseReturn & PromiseLike<UseAccessPhaseReturn> {
-  // Optional: an app without `backend/access.ts` is public, with no warning.
+  // Optional: an app whose api is not generated yet is public, with no warning.
   const api = options.api ?? useApiNamespace<AccessApiRefs>('access') ?? {}
   if (!api.getAccessPhase) {
     // Known without a read: ready at once.
@@ -85,7 +86,7 @@ export function useAccessPhase(options: UseAccessPhaseOptions = {}): UseAccessPh
 }
 
 export interface UseInviteOptions {
-  /** Override the injected `api.access` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AccessApiRefs
   /**
    * Open the access link the page was reached by (default `false`), for the
@@ -198,7 +199,7 @@ export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
     kept.value = true
     try {
       return await run(async () => {
-        if (!runCheck) throw new Error('[nuxt-backend] Checking an invite needs `checkInvite` re-exported from setupAccess() in backend/access.ts, or pass `{ api }` to useInvite().')
+        if (!runCheck) throw missingFunction('checkInvite', 'useInvite()')
         const answer = await runCheck({ code })
         status.value = answer.status
         // Only a definite answer drops it.
@@ -261,7 +262,7 @@ export function useInvite(options: UseInviteOptions = {}): UseInviteReturn {
 }
 
 export interface UseAdminAccessOptions {
-  /** Override the injected `api.access` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AccessApiRefs
 }
 
@@ -289,7 +290,7 @@ export interface UseAdminAccessReturn {
 /**
  * The admin console's Access tab, as data: the launch phase and its
  * change, the invite codes and access links, the member tickets, and
- * the invitations by address, through `backend/access.ts`. Every change is an
+ * the invitations by address, through `backend/backend.ts`. Every change is an
  * administrator's in person and takes a recent sign-in
  * (`useReauthentication().withReauthentication` asks for one). A caller
  * who is no administrator reads `null` and `forbidden` in `error`.
@@ -303,10 +304,10 @@ export function useAdminAccess(options: UseAdminAccessOptions = {}): UseAdminAcc
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const call = <A extends DefaultFunctionArgs, R>(ref: FunctionReference<'mutation', 'public', A, R> | undefined, name: string) => {
-    if (!ref && diagnostics.enabled) console.warn(`[nuxt-backend] useAdminAccess(): the backend exports no \`${name}\`: re-export it from backend/access.ts with the rest of \`access.api\`.`)
+    if (!ref && diagnostics.enabled) console.warn(missingFunction(name, 'useAdminAccess()').message)
     const mutate = ref ? useMutation(ref) : null
     return (args: A) => run(async () => {
-      if (!mutate) throw new Error(`[nuxt-backend] The Access tab needs \`${name}\` re-exported from setupAccess() in backend/access.ts, or pass \`{ api }\` to useAdminAccess().`)
+      if (!mutate) throw missingFunction(name, 'useAdminAccess()')
       return await mutate(args as never) as R
     })
   }
@@ -338,7 +339,7 @@ export function useAdminAccess(options: UseAdminAccessOptions = {}): UseAdminAcc
 }
 
 export interface UseMemberTicketOptions {
-  /** Override the injected `api.access` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AccessApiRefs
 }
 
@@ -368,6 +369,9 @@ export interface UseMemberTicketReturn {
   error: ComputedRef<BackendError | null>
 }
 
+/** A ticket function the app does not deploy: `backend.access.memberTickets` makes both, and the app exports them itself. */
+const missingTickets = (name: string) => new Error(`[nuxt-backend] useMemberTicket() needs \`${name}\`. Export it from backend/backend.ts: \`export const { getMemberTicket, issueMemberTicket } = backend.access.memberTickets().api\`, or pass an \`{ api }\` that holds it.`)
+
 /**
  * A member's ticket (`access.memberTickets`), on markup of your own: the
  * access link a member shares while the app is closed, admitting a few
@@ -393,7 +397,7 @@ export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMember
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
   const authLoading = computed(() => auth != null && auth.isLoading.value)
-  if (!api.getMemberTicket && diagnostics.enabled) console.warn('[nuxt-backend] useMemberTicket(): the backend exports no `getMemberTicket`: re-export `access.memberTickets(…).api` from backend/access.ts.')
+  if (!api.getMemberTicket && diagnostics.enabled) console.warn(missingTickets('getMemberTicket').message)
   const read = useLiveQuery(api.getMemberTicket, () => (signedOut.value ? 'skip' : {}))
   const runIssue = api.issueMemberTicket ? useMutation(api.issueMemberTicket) : null
   const actions = useActions({ signedOut: () => signedOut.value })
@@ -416,7 +420,7 @@ export function useMemberTicket(options: UseMemberTicketOptions = {}): UseMember
       return `${origin}${invitePath.value}#${current.token}`
     }),
     issue: () => run(async () => {
-      if (!runIssue) throw new Error('[nuxt-backend] A member ticket needs `issueMemberTicket` re-exported from access.memberTickets(…).api in backend/access.ts, or pass `{ api }` to useMemberTicket().')
+      if (!runIssue) throw missingTickets('issueMemberTicket')
       const answer = await runIssue({})
       issued.value = answer
       return answer

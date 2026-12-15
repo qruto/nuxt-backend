@@ -1,20 +1,14 @@
 // The packaged functions the package itself calls by name: a queue that runs
-// its next page, a sweep the component's cron wakes, an erasure. A function
-// is deployed under the module that exports it, so the name depends on the
-// app's layout: one module per domain in the scaffolded one
-// (`billing:startFreePlan`), the one namespace of `defineBackend` in the
-// other (`backend:startFreePlan`).
+// its next page, a sweep the component's cron wakes, an erasure. An app
+// deploys them all from `backend/backend.ts`, as `backend:<name>`.
 //
-// The names are live bindings: `defineBackend` switches them before it builds
-// a domain. Inside the deployment every reader is a factory or a handler,
-// which runs after, so it reads the name of the app's own layout. The CLI
-// is the exception: `nuxt-backend billing resync` (src/cli/billing/resync.ts)
-// reads `RESYNC_ENTITLEMENTS_FUNCTION` in a process where no `defineBackend`
-// ever runs, so it always gets the scaffolded name; it has to choose the
-// name by the app's layout itself. They become plain constants again once
-// the scaffolded layout is gone and the first form with it.
+// The names are live bindings, first under the module a domain's test fixture
+// exports them from (`billing:startFreePlan`): `defineBackend` switches them
+// before it builds a domain, and every reader is a factory or a handler, which
+// runs after. The component tests that build one domain by itself are the
+// only code that reads the first form.
 
-/* eslint-disable import/no-mutable-exports -- the names follow the app's layout until one layout is left */
+/* eslint-disable import/no-mutable-exports -- `defineBackend` switches the names the single-domain tests read */
 
 /**
  * The billing function that starts the catalog's free plan for one billing
@@ -51,19 +45,12 @@ export let NOTIFICATION_DELIVERY_FUNCTION = 'notifications:deliverNotification'
 
 /* eslint-enable import/no-mutable-exports */
 
-/**
- * Where the app exports a function the package calls by name, for a message
- * about one that is missing: its own module in the scaffolded layout, the
- * star of `backend/backend.ts` in the other.
- */
+/** Where the app exports a function the package calls by name, for a message about one that is missing: the star of `backend/backend.ts`. */
 export function whereExported(name: string): string {
-  const [module, fn] = name.split(':')
-  return module === 'backend'
-    ? `backend/backend.ts must keep \`export * from 'nuxt-backend/api'\`, which exports ${fn} (\`${name}\`)`
-    : `backend/${module}.ts must export ${fn} (\`${name}\`)`
+  return `backend/backend.ts must keep \`export * from 'nuxt-backend/api'\`, which exports ${name.slice(name.indexOf(':') + 1)} (\`${underBackend(name)}\`)`
 }
 
-/** A function's name in the one namespace: `billing:startFreePlan` is `backend:startFreePlan`. */
+/** A function's name as an app deploys it: `billing:startFreePlan` is `backend:startFreePlan`. */
 function underBackend(name: string): string {
   return `backend:${name.slice(name.indexOf(':') + 1)}`
 }

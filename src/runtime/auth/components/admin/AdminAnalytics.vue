@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The admin console's Analytics tab: the views the app has, each once its
- * backend file re-exports what it reads. Revenue reads the billing
+ * The admin console's Analytics tab: the views the app has, each once the
+ * domain it reads is on. Revenue reads the billing
  * provider's live metrics (`getAdminRevenue`); the growth funnel joins it. With
  * one view the tab is that view; with several, a switch picks one.
  *

@@ -79,22 +79,6 @@ describe('Convex component client bridge', () => {
     expect(authSetup).not.toHaveProperty('mcp')
   })
 
-  // The types require `email`, but an import cycle hands setupAuth
-  // `undefined` all the same — and then every code, invitation and welcome
-  // email would stop without a word.
-  it('refuses to start without the email instance, naming the likely import cycle', () => {
-    const setup = (options: unknown) => () => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, options as never)
-    expect(setup({ email: undefined })).toThrow('setupAuth needs `email`, the app\'s setupEmail instance, and got undefined')
-    expect(setup({ email: undefined })).toThrow('import cycle')
-    expect(setup({})).toThrow('got undefined')
-    expect(setup({ email: { send: vi.fn() } })).toThrow('got something else')
-  })
-
-  it('refuses the 0.1 integrations key instead of ignoring what it holds', () => {
-    const setup = () => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, integrations: { rateLimiter: {} } } as never)
-    expect(setup).toThrow('setupAuth no longer takes `integrations`')
-  })
-
   it('refuses a workspaces key it does not read, so a kept guard never fails open', () => {
     const setup = (workspaces: Record<string, unknown>) => () => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, workspaces } as never)
     expect(setup({ organizationHooks: { beforeCreateInvitation: vi.fn() } })).toThrow('does not take `organizationHooks` (its invitation guard is `canInvite`')
@@ -103,14 +87,13 @@ describe('Convex component client bridge', () => {
     expect(setup({ canInvite: vi.fn() })).not.toThrow()
   })
 
-  it('takes its paths from the generated file, and refuses the removed basePath and a path that is not one', async () => {
+  it('takes its paths from the generated file, and refuses an authOptions.basePath and a path that is not one', async () => {
     const queryBuilder = vi.fn(definition => definition)
     const auth = clientBridge.setupAuth({ backend: fakeAppComponent }, queryBuilder as never, { email, paths: { auth: '/auth', acceptInvitation: '/join' } })
     const config = await (auth.authConfig as unknown as { _handler: (ctx: unknown, args: unknown) => Promise<{ paths: Record<string, string> }> })._handler({}, {})
     expect(config.paths).toMatchObject({ auth: '/auth', acceptInvitation: '/join', security: '/security' })
-    expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, basePath: '/auth' } as never)).toThrow('no longer takes `basePath`')
-    // Once a fallback, now overridden by the paths file: refused, not dropped.
-    expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, authOptions: { basePath: '/auth' } } as never)).toThrow('no longer takes `authOptions.basePath`')
+    // The auth library's own type takes it, and nothing would read it: refused, not dropped.
+    expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, authOptions: { basePath: '/auth' } } as never)).toThrow('`authOptions.basePath` is not read. Set the auth route with `backend.pages.auth`')
     expect(() => clientBridge.setupAuth({ backend: fakeAppComponent }, vi.fn() as never, { email, paths: { security: 'https://evil.example' } })).toThrow('paths.security')
   })
 

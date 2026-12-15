@@ -12,7 +12,7 @@ const EMAIL_LABELS = {
   link: {
     fallback: 'Or paste this link into your browser:',
   },
-  // The ready-made lifecycle flows (`setupEmail({ lifecycle })`): each one's email, which `email sync`
+  // The ready-made lifecycle flows (`defineBackend({ email: { lifecycle } })`): each one's email, which `email sync`
   // makes its template at the provider in the default language. Edit them there, or here before the sync.
   // `{unit}` is what the credits count, as the `credits` group's `unit` names it.
   lifecycle: {

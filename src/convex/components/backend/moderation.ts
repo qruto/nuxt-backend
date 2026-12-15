@@ -5,7 +5,7 @@ import { vAiFlag } from './schema.js'
 import { vModerationFlag, vModerationPage } from '../../ai/validators.js'
 
 /**
- * What the safety classifier flagged (`setupAi({ moderation })`): one row a
+ * What the safety classifier flagged (`defineBackend({ ai: { moderation } })`): one row a
  * flagged check, categories only, never the content. Kept for the days the
  * app's `moderation.log` names, then pruned by the maintenance pass; an
  * account's erasure deletes the rows about it, but for those on legal hold,

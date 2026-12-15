@@ -65,9 +65,9 @@ const OPTIONAL_MOUNTS = [
 /**
  * The scaffold mounts a package helper reads off the `components` object a
  * backend file passes it, by the import that calls it: a file importing
- * `setupRateLimiter` needs the `rateLimiter` mount as surely as one reading
- * `components.rateLimiter` does. Every helper that takes the whole
- * `components` object has a row, with each mount its components type reads.
+ * `setupBilling` needs the `backend` mount as surely as one reading
+ * `components.backend` does. Every helper that takes the whole `components`
+ * object has a row, with each mount its components type reads.
  */
 const HELPER_MOUNTS: Record<string, readonly string[]> = {
   'nuxt-backend/billing:setupBilling': ['backend'],

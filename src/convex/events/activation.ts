@@ -40,7 +40,7 @@ export interface ActivationTask {
   scope?: ActivationScope
 }
 
-/** The checklist from {@link defineActivation}: pass it to `setupAudit({ checklist })`. */
+/** The checklist from {@link defineActivation}: pass it to `defineBackend({ events: { checklist } })`. */
 export interface Activation {
   readonly tasks: readonly Readonly<ActivationTask>[]
 }
@@ -81,7 +81,7 @@ function taskProblem(task: unknown, index: number): string | null {
 /**
  * The activation checklist: three to seven first tasks that lead to value,
  * each done when one of your own events (or one the package records) is
- * recorded for the person. Pass the result to `setupAudit({ checklist })`.
+ * recorded for the person. Pass the result to `defineBackend({ events: { checklist } })`.
  * Throws, naming the problem, when the list has fewer than three or more
  * than seven tasks, two tasks share a key, or a task is malformed, so a
  * mistake shows when the deployment loads.

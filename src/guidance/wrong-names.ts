@@ -67,7 +67,7 @@ export const WRONG_NAMES: readonly WrongName[] = [
   { wrong: 'nuxt-backend/resend', right: 'nuxt-backend/email', kind: 'import' },
   { wrong: 'nuxt-backend/convex', right: 'nuxt-backend/convex.config', kind: 'import' },
 
-  { wrong: 'api.auth.getCurrentUser', right: 'api.auth.getAuthUser', kind: 'function' },
-  { wrong: 'api.billing.getSubscription', right: 'api.billing.getBilling', kind: 'function' },
-  { wrong: 'api.billing.getBalance', right: 'api.billing.getCredits', kind: 'function' },
+  { wrong: 'api.auth.getCurrentUser', right: 'api.backend.getAuthUser', kind: 'function' },
+  { wrong: 'api.billing.getSubscription', right: 'api.backend.getBilling', kind: 'function' },
+  { wrong: 'api.billing.getBalance', right: 'api.backend.getCredits', kind: 'function' },
 ]

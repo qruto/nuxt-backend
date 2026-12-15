@@ -6,6 +6,7 @@ import { unwrapAuth } from '../utils/auth-result'
 import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useBackendNamespace } from '../../core/utils/namespace'
 
@@ -32,14 +33,14 @@ export interface SessionInfo {
 /** A session as `listSessions` answers it: everything but the `device` label, which the browser reads. */
 export type SessionRow = Omit<SessionInfo, 'device'>
 
-/** The session functions re-exported from your `backend/auth.ts`. */
+/** The session functions `backend/backend.ts` deploys. */
 export interface SessionsApi {
   listSessions?: FunctionReference<'query', 'public', Record<string, never>, SessionRow[] | null>
   revokeSession?: FunctionReference<'mutation', 'public', { sessionId: string }, null>
 }
 
 export interface UseSessionsOptions {
-  /** Override the injected `api.auth` namespace. */
+  /** Override the injected `api.backend`. */
   api?: SessionsApi
 }
 
@@ -64,7 +65,7 @@ export interface UseSessionsReturn {
 
 /**
  * Device-session management: list, revoke one, revoke the rest. The list is
- * a live query over `listSessions` from `backend/auth.ts`, so a session
+ * a live query over `listSessions` from `backend/backend.ts`, so a session
  * signed out anywhere drops off without a reload; it works for sessions of
  * any age (Better Auth's own `/list-sessions` demands a sign-in from the
  * last ten minutes). Rows carry ids, never session tokens. The list never throws: a
@@ -133,10 +134,7 @@ export function useSessions(options: UseSessionsOptions = {}): UseSessionsReturn
     error: combined.error,
     revoke: id => run(async () => {
       if (!runRevoke) {
-        throw new Error(
-          '[nuxt-backend] Revoking a session needs `revokeSession` re-exported from setupAuth() in '
-          + 'backend/auth.ts, or pass `{ api }` to useSessions().',
-        )
+        throw missingFunction('revokeSession', 'useSessions()')
       }
       await runRevoke({ sessionId: id })
     }),

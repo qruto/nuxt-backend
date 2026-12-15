@@ -105,7 +105,7 @@ export interface BackendMockCall {
 
 /**
  * A backend function by name (`'backend:getCredits'`) or reference
- * (`api.billing.getCredits`), or an auth client method by its path
+ * (`api.backend.getCredits`), or an auth client method by its path
  * (`'organization.setActive'`, `'signIn.emailOtp'`).
  */
 export type BackendMockName = string | FunctionReference<'query' | 'mutation' | 'action', 'public' | 'internal'>

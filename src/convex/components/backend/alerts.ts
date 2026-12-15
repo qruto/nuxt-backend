@@ -17,7 +17,7 @@ import { DAY_MS, dayOf } from './costs.js'
  *   job queue, metered actions, streams, chat and knowledge), once it passes
  *   twice the daily average of the seven days before and $5.
  * - **The AI spend limit:** raised at once, not by the hourly check, when
- *   the day's spend reaches `setupAi({ spendLimit })` and `pause_ai` turns
+ *   the day's spend reaches `defineBackend({ ai: { spendLimit } })` and `pause_ai` turns
  *   on (`costs.checkSpendLimit`); on every deployment.
  *
  * Each fires once per period (`monitoringAlerts`): a `monitoring.alert` log

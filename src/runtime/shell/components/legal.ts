@@ -187,7 +187,7 @@ export function useLegalDocument(page: LegalPageKey, health: Ref<Health | null |
     mediator,
     usersIsContact,
     hostLine,
-    /** The version of this page's document, as `setupAccount({ consents })` declares it; null without one. */
+    /** The version of this page's document, as `defineBackend({ account: { consents } })` declares it; null without one. */
     version: computed(() => (page === 'privacy' || page === 'terms' ? versions.version(page) : null)),
     /** The merchant of record's name and its terms for buyers, while billing is in use. */
     merchant: computed(() => {
@@ -214,7 +214,7 @@ interface ConsentDocumentsApi {
 }
 
 /**
- * The versions of the documents `setupAccount({ consents })` declares, by
+ * The versions of the documents `defineBackend({ account: { consents } })` declares, by
  * kind, live from `getConsentTerms`: the version the consent ledger records
  * when someone agrees, so a page prints the same one. `null` for a kind
  * the app does not declare, and until the deployment answers.

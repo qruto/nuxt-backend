@@ -68,14 +68,14 @@ export const vAiFlag = {
   hash: v.optional(v.string()),
   /** The playbook a match follows: `csam` for known child sexual abuse material. */
   playbook: v.optional(v.literal('csam')),
-  /** The policy it was judged under, as `setupAi({ moderation })` set it then. */
+  /** The policy it was judged under, as `defineBackend({ ai: { moderation } })` set it then. */
   policy: v.optional(v.string()),
   /** Kept through an erasure until it expires, under the pseudonym: escalated, or child sexual exploitation refused. */
   legalHold: v.optional(v.boolean()),
 }
 
 /**
- * Metered-stream request plumbing for `setupAi().stream` — the HTTP stream
+ * Metered-stream request plumbing for `backend.ai.stream` — the HTTP stream
  * endpoint can't carry Convex args, so `start` records the request (args,
  * billing entity, reservation) and the HTTP dispatcher loads it by stream id.
  * Status mirrors the credit reservation: `reserved` → `streaming` (the
@@ -130,8 +130,8 @@ export const aiTables = {
     .index('owner', ['owner'])
     .index('addedBy', ['addedBy']),
   /**
-   * What made each generated file `ctx.storeImage` stored (`setupAi({
-   * provenance })`): the models, when, and the ids of the app's own rows
+   * What made each generated file `ctx.storeImage` stored (`defineBackend({
+   * ai: { provenance } })`): the models, when, and the ids of the app's own rows
    * and files it was made from — never their content. The file itself
    * lives in the app's storage, its content credentials written in.
    */
@@ -153,7 +153,7 @@ export const aiTables = {
     // A workspace's erasure.
     .index('owner', ['owner']),
   /**
-   * What the safety classifier flagged (`setupAi({ moderation })`):
+   * What the safety classifier flagged (`defineBackend({ ai: { moderation } })`):
    * categories only, never the content, until `expiresAt` (the app's
    * `moderation.log.days`). `userId` is who the content came from, `owner`
    * the billing entity, `subject` and `stage` the app's id of what was
@@ -226,7 +226,7 @@ export const vReportReason = v.union(
 )
 
 /**
- * Content duties (`setupAdmin({ reports })`, `reports.ts`).
+ * Content duties (`defineBackend({ admin: { reports } })`, `reports.ts`).
  * `reportSubjects` holds one row per reported thing of the app's (a table
  * and a row id), with how many reports are open on it, when its first open
  * intimate-image request came (the 48-hour clock) and the Art. 18 flag.

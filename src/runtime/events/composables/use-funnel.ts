@@ -20,7 +20,7 @@ export interface FunnelApiRefs {
 }
 
 export interface UseFunnelOptions {
-  /** Override the injected `api.admin` namespace. */
+  /** Override the injected `api.backend`. */
   api?: FunnelApiRefs
   /** The window to open on, in weeks. Default 12. */
   weeks?: FunnelWindow
@@ -41,7 +41,7 @@ export interface UseFunnelReturn {
 
 /**
  * The admin console's Growth view, as data: the funnel over the last 4, 12
- * or 26 weeks up to this week, through `backend/admin.ts`'s `getFunnel`,
+ * or 26 weeks up to this week, through `backend/backend.ts`'s `getFunnel`,
  * which answers administrators in person only. Live: a sign-up shows as it
  * is recorded. The week it ends on is this one, read from the browser's
  * clock once, so the server's read stays a pure function of the data.

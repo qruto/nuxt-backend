@@ -19,7 +19,7 @@ export type { WebhookDeliveryRow, WebhookOutcome } from '../../core/webhook-guar
 // (`/billing/events`, `/email/events`) and a replay of any delivery
 // through the provider's own redelivery, so it arrives signed at the same
 // route, verified, deduplicated and logged like the first. The scaffold's
-// `backend/webhooks.ts` re-exports both. Each is an administrator's, in
+// `backend/backend.ts` re-exports both. Each is an administrator's, in
 // person, the role read fresh; a replay is a write behind a recent sign-in, stamped on the delivery (`replayedAt`) and recorded on the
 // activity trail (`webhook.replayed`).
 
@@ -28,7 +28,7 @@ export interface WebhookReplay {
   replayedAt: number
 }
 
-/** The functions `backend/webhooks.ts` re-exports. */
+/** The functions `backend/backend.ts` deploys. */
 export interface WebhooksApi {
   /**
    * The delivery log, newest first: every verified delivery of both
@@ -50,9 +50,9 @@ export interface WebhooksApi {
   replayWebhookDelivery: RegisteredAction<'public', { service: WebhookService, deliveryId: string }, Promise<WebhookReplay>>
 }
 
-/** What `setupWebhooks` returns. */
+/** What the webhooks domain returns. */
 export interface Webhooks {
-  /** The functions to re-export from `backend/webhooks.ts`. */
+  /** The functions to re-export from `backend/backend.ts`. */
   api: WebhooksApi
 }
 
@@ -128,18 +128,8 @@ const REPLAYERS: Record<WebhookService, (deliveryId: string) => Promise<void>> =
 
 /**
  * The webhook delivery log and its replay, for administrators: the two
- * functions `backend/webhooks.ts` re-exports, behind the admin console's
+ * functions behind the admin console's
  * Webhooks tab and DevTools' webhook feed.
- *
- * @example
- * ```ts [backend/webhooks.ts]
- * import { setupWebhooks } from 'nuxt-backend/auth'
- * import { components } from './_generated/api'
- *
- * export const webhooks = setupWebhooks(components)
- *
- * export const { getWebhookDeliveries, replayWebhookDelivery } = webhooks.api
- * ```
  */
 export function setupWebhooks(components: WebhooksComponents, options: SetupWebhooksOptions = {}): Webhooks {
   const backend = components.backend as { webhooks: WebhookRefs, audit?: unknown }

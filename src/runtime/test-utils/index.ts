@@ -8,7 +8,7 @@
  * test needs no `vi.mock`, and lets `nuxt-backend/test` run where the
  * package is installed; {@link unawaited}, a composable's return without
  * the wait for its server read; and {@link renderEmail}, which renders an email
- * the package sends as your `setupEmail` options would. Your Convex functions
+ * the package sends as your the email domain options would. Your Convex functions
  * are tested with `nuxt-backend/test` instead.
  *
  * Experimental: the mock answers the way the auth and billing flows answer

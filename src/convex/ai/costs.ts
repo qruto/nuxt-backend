@@ -70,7 +70,7 @@ export type RecordCost = ReturnType<typeof costRecorder>
  * administrator, `null` to anyone else.
  */
 export function costsApi(components: AiComponents, administrators: Administrators): AiApi {
-  // The builders and the reads touch no auth table until the first call: setupAi itself reads none.
+  // The builders and the reads touch no auth table until the first call: the AI domain itself reads none.
   const fn = packagedBuilders({ components: components as never, administrators })
   let reads: ReturnType<typeof createAccessReads> | undefined
   const moderation = (components.backend as unknown as { moderation?: { list: FunctionReference<'query', 'internal'>, get: FunctionReference<'query', 'internal'> } }).moderation

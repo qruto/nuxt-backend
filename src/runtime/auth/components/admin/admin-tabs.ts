@@ -22,13 +22,13 @@ export interface AdminTab {
   panel?: () => Promise<Component | { default: Component }>
   /** What the panel is given. */
   props?: Record<string, unknown>
-  /** The backend file the tab reads (`backend/<needs>.ts`): the console shows the tab only while the app has it. */
+  /** The domain the tab reads (`billing`, `ai`): the console shows the tab only while `defineBackend` has it on. */
   needs?: string
-  /** A function of that file the tab calls, re-exported from its setup: the console shows the tab only while the file exports it. */
+  /** A function of that domain the tab calls: the console shows the tab only while the app's api holds it. */
   has?: string
   /** Whether the app has what the tab shows, from the public runtime config (`runtimeConfig.public.backend`); shown always without it. */
   when?: (config: Record<string, unknown>) => boolean
-  /** Views the tab holds, each with the backend file and function it reads: the tab shows while the app has any of them, in place of `needs` and `has`. */
+  /** Views the tab holds, each with the domain and the function it reads: the tab shows while the app has any of them, in place of `needs` and `has`. */
   anyOf?: readonly AdminTabView[]
 }
 
@@ -47,7 +47,7 @@ export const ADMIN_TABS: readonly AdminTab[] = [
   { key: 'workspaces', order: 20, component: 'AdminWorkspaces' },
   // The whole activity trail, for administrators (`listAllActivity`).
   { key: 'activity', order: 30, component: 'AuditLog', props: { scope: 'all' } },
-  // Reported content, notices and appeals, once backend/admin.ts passes `reports` (`getReports`, `decideReport`, …).
+  // Reported content, notices and appeals, once `defineBackend({ admin: { reports } })` is set (`getReports`, `decideReport`, …).
   { key: 'reports', order: 40, panel: () => import('./AdminReports.vue'), when: config => hasCapability(config, 'reports') },
   // The kill switches and the app's feature flags (`listFlags`, `setFlag`).
   { key: 'flags', order: 50, panel: () => import('./AdminFlags.vue') },
@@ -57,7 +57,7 @@ export const ADMIN_TABS: readonly AdminTab[] = [
   { key: 'waitlist', order: 70, panel: () => import('./AdminWaitlist.vue'), needs: 'waitlist' },
   // The notices everyone signed in sees, and the emails that go with them (`getAnnouncementsConsole`, `publishAnnouncement`, …).
   { key: 'announcements', order: 80, panel: () => import('./AdminAnnouncements.vue'), needs: 'email' },
-  // What people sent through the contact form and by email (`getInboxConsole`, `replyToInbox`), once backend/email.ts re-exports them.
+  // What people sent through the contact form and by email (`getInboxConsole`, `replyToInbox`).
   { key: 'inbox', order: 90, panel: () => import('./AdminInbox.vue'), needs: 'email', has: 'getInboxConsole' },
   // The referral program's totals, top referrers and flagged queue (`getAdminReferrals`, `resolveReferral`).
   { key: 'referrals', order: 100, panel: () => import('./AdminReferrals.vue'), needs: 'referrals' },
@@ -65,15 +65,15 @@ export const ADMIN_TABS: readonly AdminTab[] = [
   { key: 'billing', order: 110, panel: () => import('./AdminBilling.vue'), needs: 'billing', has: 'getAdminBilling' },
   // The job queue, once backend/jobs.ts defines one (`getQueue`, `listJobs`, `setQueue`, the dead letters).
   { key: 'queue', order: 120, panel: () => import('./AdminQueue.vue'), when: config => hasCapability(config, 'jobs') },
-  // What each person's AI calls cost, once backend/ai.ts re-exports `getCosts` from `ai.api`.
+  // What each person's AI calls cost, once the `ai` key is set.
   { key: 'costs', order: 130, panel: () => import('./AdminCosts.vue'), needs: 'ai', has: 'getCosts' },
-  // Revenue and usage from the billing provider, and the growth funnel: each view once the app re-exports what it reads.
+  // Revenue and usage from the billing provider, and the growth funnel: each view once the domain it reads is on.
   { key: 'analytics', order: 140, panel: () => import('./AdminAnalytics.vue'), anyOf: ANALYTICS_VIEWS },
-  // What the safety classifier flagged, once backend/ai.ts re-exports `listModerationFlags` from `ai.api`.
+  // What the safety classifier flagged, once the `ai` key is set.
   { key: 'moderation', order: 145, panel: () => import('./AdminModeration.vue'), needs: 'ai', has: 'listModerationFlags' },
-  // The webhook delivery log of both providers, with a replay per delivery, once the app has backend/webhooks.ts.
+  // The webhook delivery log of both providers, with a replay per delivery.
   { key: 'webhooks', order: 150, panel: () => import('./AdminWebhooks.vue'), needs: 'webhooks' },
-  // The addresses the email provider stopped delivering to, lifted one by one, once backend/email.ts re-exports `getSuppressions`.
+  // The addresses the email provider stopped delivering to, lifted one by one.
   { key: 'suppressions', order: 160, panel: () => import('./AdminSuppressions.vue'), needs: 'email', has: 'getSuppressions' },
   // Every app capability's state, in the detail the health endpoint gives an administrator.
   { key: 'system', order: 170, panel: () => import('./AdminSystem.vue') },

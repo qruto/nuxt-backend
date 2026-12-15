@@ -30,8 +30,8 @@ import { baseLanguage, matchLocale, normalizeLocale, textDirection } from '../co
 
 // The one registry of every email the package sends on the app's behalf:
 // the sign-in and email-change codes, the welcome and email-change
-// notices, workspace invitations and gift notifications. `setupEmail` takes
-// the overrides, the messages and the brand; `setupAuth` and `setupBilling`
+// notices, workspace invitations and gift notifications. The email domain takes
+// the overrides, the messages and the brand; the auth domain and the billing domain
 // send through the same set, so a restyle lands everywhere at once. Every
 // packaged email renders into one layout (the brand's header, a card, a
 // footer, light and dark), in the recipient's language. Templates are
@@ -73,7 +73,7 @@ export interface EmailMessage {
  */
 export interface EmailBrand {
   /**
-   * The app's name: `setupEmail`'s `brand.name`, else the display name of
+   * The app's name: the `brand.name` key, else the display name of
    * `EMAIL_FROM` (`Acme` in `Acme <hello@acme.com>`), else the host of
    * `SITE_URL`.
    */
@@ -82,7 +82,7 @@ export interface EmailBrand {
   url: string
   /**
    * An absolute URL of the logo the layout's header shows in place of the
-   * name: `setupEmail`'s `brand.logo`, a path read against `SITE_URL`.
+   * name: the `brand.logo` key, a path read against `SITE_URL`.
    * Absent without one.
    */
   logo?: string
@@ -93,21 +93,21 @@ export interface EmailRenderContext {
   /**
    * The words, in the recipient's language: a package label by its key
    * (`t('email.welcome.subject')`, read from `backend.email.welcome.subject`
-   * in `setupEmail`'s `messages`), or a key of the app's own from the root
+   * in the `email.messages` key), or a key of the app's own from the root
    * of those messages (`t('digest.subject')`). A key the language leaves out
    * reads English.
    */
   t: Translate
   /**
    * The language the email is written in: the recipient's, matched against
-   * the locales `setupEmail` has messages for, else the default locale
+   * the locales the email domain has messages for, else the default locale
    * (`'en'` unless `defaultLocale` says otherwise).
    */
   locale: string
   brand: EmailBrand
   /**
    * The look the layout renders with: both color schemes and the fonts, the
-   * package's defaults under `setupEmail`'s `theme`. For an email of your
+   * package's defaults under the `email.theme` key. For an email of your
    * own built as `html`; `blocks` use it for you.
    */
   theme: ResolvedEmailTheme
@@ -323,7 +323,7 @@ export interface WaitlistFriendJoinedEmailData {
 /** Data for the `topicConfirmation` template. */
 export interface TopicConfirmationEmailData {
   email: string
-  /** The topic's name, as `setupEmail({ topics })` declares it. */
+  /** The topic's name, as `defineBackend({ email: { topics } })` declares it. */
   topic: string
   /** The confirmation link: it joins the topic, once, within 7 days. */
   confirmUrl: string
@@ -471,7 +471,7 @@ export interface EmailTemplates {
   withdrawalReceipt: (data: WithdrawalReceiptEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** Sent once to a person whose sign-in code checked while the app is in early access: their place, and the link that shows it again. */
   waitlistConfirmation: (data: WaitlistConfirmationEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
-  /** Sent to a waiting person, at most once a day, when a friend joins with their link (`setupAccess({ waitlist: { boost: { notify: true } } })`). */
+  /** Sent to a waiting person, at most once a day, when a friend joins with their link (`defineBackend({ access: { waitlist: { boost: { notify: true } } } })`). */
   waitlistFriendJoined: (data: WaitlistFriendJoinedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
   /** Sent once when an administrator admits a waitlist entry: a plain "You're in", with no token and no promotion. */
   waitlistAdmitted: (data: WaitlistAdmittedEmailData, context: EmailRenderContext) => EmailMessage | Promise<EmailMessage>
@@ -532,7 +532,7 @@ export type EmailMessages = Record<string, Record<string, unknown>>
  */
 export type EmailLocalePaths = 'no_prefix' | 'prefix_except_default' | 'prefix' | 'prefix_and_default'
 
-/** Everything a rendering depends on beyond its data: what `setupEmail` takes, and `renderEmail` in tests. */
+/** Everything a rendering depends on beyond its data: what the email domain takes, and `renderEmail` in tests. */
 export interface EmailRenderOptions {
   /** Overrides by template name; see {@link EmailTemplateOverrides}. */
   templates?: EmailTemplateOverrides
@@ -556,7 +556,7 @@ export interface EmailRenderOptions {
   theme?: EmailTheme
   /**
    * The labels app config sets (`appConfig.backend.labels`), as the module
-   * writes them to `labels.generated.ts`: read before `messages`, as the
+   * writes them to `config.generated.ts`: read before `messages`, as the
    * app's pages read them before its i18n messages, so an email or a
    * notification says what the pages say. See {@link AppLabels}.
    */
@@ -875,7 +875,7 @@ function pluralCategory(locale: string, count: number): string {
 /**
  * A {@link Translate} for one language: a package key reads the app's own
  * label first (`labels`: app config's `backend.labels`, as
- * labels.generated.ts carries it, which wins as it does on the app's
+ * config.generated.ts carries it, which wins as it does on the app's
  * pages), then `backend.<key>` from that language's messages, then the
  * package's own translation into that language (ru, de, es, fr), then the
  * `en` messages, then the package's English; any other key (the app's
@@ -1039,7 +1039,7 @@ export const EMAIL_PREVIEW_SAMPLES: readonly PreviewSample[] = [
   } satisfies PreviewSample<'notification'>,
 ] as readonly PreviewSample[]
 
-/** The emails of one setup, rendered: what `setupEmail` holds, and `renderEmail` runs on. */
+/** The emails of one setup, rendered: what the email domain holds, and `renderEmail` runs on. */
 export interface EmailRenderer {
   /** The languages with messages, the default first, and English last unless it is the default. */
   readonly locales: readonly string[]
@@ -1073,7 +1073,7 @@ function servedLocales(options: EmailRenderOptions, messageLocales: readonly str
 /**
  * The renderer of one setup: its templates, messages and brand, reading the
  * deployment's `SITE_URL` and `EMAIL_FROM` through `env` at every render.
- * What `setupEmail` renders with, and `renderEmail` in `nuxt-backend/test-utils`.
+ * What the email domain renders with, and `renderEmail` in `nuxt-backend/test-utils`.
  */
 export function createEmailRenderer(options: EmailRenderOptions, env: () => EmailEnvironment): EmailRenderer {
   const templates = resolveEmailTemplates(options.templates)

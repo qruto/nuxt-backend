@@ -125,7 +125,7 @@ name, [references/surface.json](references/surface.json) the same as data.
 - `nuxt-backend/events`: `defineActivation`
 - `nuxt-backend/app`: `backendEnvironment`, `forwardEnv`
 - `nuxt-backend/convex.config`
-- `nuxt-backend/auth.config`: `defineBackendAuthConfig`, `defineAuthConfig`
+- `nuxt-backend/auth.config`: `defineAuthConfig`
 - `nuxt-backend/test`: `register`, `defineBackendTestApp`
 - `nuxt-backend/test-utils`: `backendVitest`, `renderEmail`
 - `nuxt-backend/eslint`: `backendEslint`

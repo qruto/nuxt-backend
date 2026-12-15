@@ -18,7 +18,7 @@ export type { AppealView, DescribedSubject, ReportAppeal, ReportedSubject, Repor
 /**
  * How long an administrator's visit of an account lasts at most, in
  * seconds: thirty minutes. An app's own `admin.impersonationSessionDuration`
- * (`setupAuth`) may only shorten it.
+ * (the auth domain) may only shorten it.
  */
 export { IMPERSONATION_SESSION_SECONDS } from '../../core/constants.js'
 
@@ -95,7 +95,7 @@ export interface AdminUserDetail {
   truncated: boolean
   /**
    * The ticket that admitted the account while the app was closed
-   * (`setupAccess`): its kind (`invite-code`, `access-link`, `invitation`,
+   * (the access domain): its kind (`invite-code`, `access-link`, `invitation`,
    * …) and the cohort's label; `null` for an account that needed none.
    */
   ticket: { kind: string, label?: string } | null
@@ -153,7 +153,7 @@ export interface AdminWorkspaceDetail {
 /** A page request, as `paginationOptsValidator` takes it. */
 type PaginationArgs = typeof paginationOptsValidator.type
 
-/** The public reads `backend/admin.ts` re-exports, behind `useAdminDirectory` and the admin console. */
+/** The public reads `backend/backend.ts` deploys, behind `useAdminDirectory` and the admin console. */
 export interface AdminApi {
   /**
    * A page of accounts, newest first; `search` keeps those whose address
@@ -184,7 +184,7 @@ export interface AdminApi {
 
 /** The admin console's server half: `backend.admin`, from the `admin` key of `defineBackend`. */
 export interface Admin {
-  /** The public reads `backend/admin.ts` re-exports. */
+  /** The public reads `backend/backend.ts` deploys. */
   api: AdminApi
   /** The app-wide roles the reads let in. */
   adminRoles: readonly string[]
@@ -209,14 +209,14 @@ export interface SetupAdminOptions<DM extends GenericDataModel = GenericDataMode
    * Content duties: how the Reports tab shows a reported thing and hides
    * it. Turns on `reportContent`, the public notice form (the `report`
    * page), statements of reasons with an appeal, and the Art. 18 flag.
-   * Needs `email`. Pass the app's `DataModel` (`setupAdmin<DataModel>`)
-   * and `describe`, `hide` and `restore` read your tables typed.
+   * `describe`, `hide` and `restore` read your tables typed, by the
+   * `DataModel` the generated `config.generated.ts` registers.
    */
   reports?: ReportsOptions<DM>
-  /** The app's `setupEmail` instance, which the report emails go through: required with `reports`. */
+  /** The app's email domain, which the report emails go through: required with `reports`. */
   email?: Pick<Email, 'sendTemplate'>
   /**
-   * The app's paths, from the `paths.generated.ts` the Nuxt module writes
+   * The app's paths, `config.paths` of the `config.generated.ts` the Nuxt module writes
    * from nuxt.config: a statement of reasons links its appeal to
    * `{SITE_URL}{paths.report}` (`pages.report`, `/report` by default).
    */
@@ -319,30 +319,33 @@ function boundedPage(options: PaginationArgs): PaginationArgs {
  * impersonated.
  *
  * @example
- * ```ts [backend/admin.ts]
- * import { setupAdmin } from 'nuxt-backend/auth'
- * import { components } from './_generated/api'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * const admin = setupAdmin(components)
- *
- * // The reads behind useAdminDirectory and the admin console (/admin).
- * export const { listUsers, getUser, listWorkspaces, getWorkspace } = admin.api
+ * export const backend = defineBackend({
+ *   ...config,
+ *   admin: { adminRoles: ['admin', 'support'] },
+ * })
  * ```
  *
  * @example With content duties: reports, the notice form and appeals
- * ```ts [backend/admin.ts]
- * import type { DataModel } from './_generated/dataModel'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * // The DataModel types the reported row: `table` narrows `id` to its table's.
- * const admin = setupAdmin<DataModel>(components, {
- *   email,
- *   reports: {
- *     describe: async (ctx, { table, id }) => {
- *       if (table !== 'strips') return null
- *       const strip = await ctx.db.get('strips', id)
- *       return strip && { title: strip.idea, url: `/strips/${id}`, authorId: strip.authorId, files: strip.photoId ? [strip.photoId] : [] }
+ * export const backend = defineBackend({
+ *   ...config,
+ *   admin: {
+ *     reports: {
+ *       // The registered DataModel types the reported row: `table` narrows `id` to its table's.
+ *       describe: async (ctx, { table, id }) => {
+ *         if (table !== 'strips') return null
+ *         const strip = await ctx.db.get('strips', id)
+ *         return strip && { title: strip.idea, url: `/strips/${id}`, authorId: strip.authorId, files: strip.photoId ? [strip.photoId] : [] }
+ *       },
+ *       hide: async (ctx, { id }) => ctx.db.patch('strips', id, { hidden: true }),
  *     },
- *     hide: async (ctx, { id }) => ctx.db.patch('strips', id, { hidden: true }),
  *   },
  * })
  * ```
@@ -359,7 +362,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
   const adminRoles: readonly string[] = options.adminRoles ?? DEFAULT_ADMIN_ROLES
   const administrators: Administrators = { roles: adminRoles, userIds: options.adminUserIds ?? [] }
 
-  // Every read here is an administrator's, now and in person: anyone else reads `null`.
+  // Every read here is an administrator's, now and in person: anyone else is refused (`forbidden`).
   const fn = packagedBuilders({ components: components as never, administrators })
 
   const userOf = (row: UserRow): AdminUser => {
@@ -506,7 +509,7 @@ export function setupAdmin(components: AdminComponents, typedOptions: object = {
   })
 
   const reports = options.reports
-    ? createReports(components as never, options.reports, { email: options.email as Pick<Email, 'sendTemplate'>, administrators, rateLimiter: options.rateLimiter, reportPath: resolveBackendPaths(options.paths, 'setupAdmin').report })
+    ? createReports(components as never, options.reports, { email: options.email as Pick<Email, 'sendTemplate'>, administrators, rateLimiter: options.rateLimiter, reportPath: resolveBackendPaths(options.paths).report })
     : undefined
 
   return {

@@ -84,7 +84,7 @@ export interface MintedShareLink {
   url: string
 }
 
-/** The functions `backend/storage.ts` re-exports. */
+/** The functions `backend/backend.ts` deploys. */
 export interface StorageApi {
   /** A one-time upload URL into the component's storage, for a signed-in account, at the `upload` rate. */
   generateUploadUrl: RegisteredMutation<'public', Record<string, never>, Promise<string>>
@@ -175,7 +175,7 @@ export interface ShareableOptions<DM extends GenericDataModel, T extends TableNa
   onEnable?: (ctx: ShareMutationCtx<DM>, row: DocumentByName<DM, T>, link: EnabledShareLink) => void | Promise<void>
 }
 
-/** The content check {@link Storage.acceptUpload} runs: the app's `ai`, from `setupAi`. */
+/** The content check {@link Storage.acceptUpload} runs: the app's `ai`, from the AI domain. */
 export interface UploadSafety {
   /** `ai.requireSafe`: refuses an image the moderation policy blocks, `invalid_input` with reason `content_blocked`. */
   requireSafe: (ctx: ModerationCtx, input: ModerationInput, about?: ModerationSubject) => Promise<void>
@@ -200,7 +200,7 @@ export interface AcceptUploadOptions<Kept> {
    * - Idempotency: a check: it may run again for the same upload, so it should write nothing a second run would trip over
    */
   check?: () => boolean | null | void | Promise<boolean | null | void> // eslint-disable-line @typescript-eslint/no-invalid-void-type -- a check that returns nothing passes; `() => void` alone would admit any return, a rate limit's `{ ok: false }` included
-  /** The content check: your `ai` (`setupAi`), whose `requireSafe` reads the upload as an image; a file that is no image is refused `unsupported_type` on `images`, and discarded. `false` keeps the upload with no content check, for files that are no images. */
+  /** The content check: your `ai` (the AI domain), whose `requireSafe` reads the upload as an image; a file that is no image is refused `unsupported_type` on `images`, and discarded. `false` keeps the upload with no content check, for files that are no images. */
   safety: UploadSafety | false
   /** What the content check records about the upload, for its flag: `{ subject, stage }`, and `userId` or `owner` when it is not the signed-in person's. Default stage `'upload'`. */
   about?: ModerationSubject
@@ -331,10 +331,10 @@ export interface Storage<DM extends GenericDataModel = GenericDataModel> {
   resolveShareLink: (ctx: StorageReadCtx, table: TableNamesInDataModel<DM>, token: string) => Promise<ResolvedShareLink | null>
   /** Turn a row's link off, in the mutation that deletes the row. */
   revokeShareLink: (ctx: StorageWriteCtx, table: TableNamesInDataModel<DM>, id: string) => Promise<void>
-  /** The public functions `backend/storage.ts` re-exports. */
+  /** The public functions `backend/backend.ts` deploys. */
   api: StorageApi
   /**
-   * The route that serves a signed URL; `registerBackendRoutes(http, { storage })` mounts it.
+   * The route that serves a signed URL; the managed `http.ts` mounts it.
    *
    * @internal
    */
@@ -418,21 +418,21 @@ function siteOrigin(): string {
 /** A wall clock a query may read for an expiry: the time now. */
 const now = (): number => Date.now()
 
-/** setupStorage's options with their defaults, checked: a refusal throws before any function is made. */
+/** The storage domain's options with their defaults, checked: a refusal throws before any function is made. */
 function checkedOptions(options: SetupStorageOptions) {
   const maxSize = options.maxSize ?? DEFAULT_MAX_FILE_SIZE
   const accept = [...(options.accept ?? DEFAULT_ACCEPTED_TYPES)].map(type => type.trim().toLowerCase())
   const strip = options.stripMetadata ?? true
   const quota = options.quota ?? {}
   const catalogQuota = typeof quota.files === 'string' || typeof quota.bytes === 'string'
-  if (!Number.isFinite(maxSize) || maxSize <= 0) throw new TypeError(`[nuxt-backend] setupStorage: maxSize is a number of bytes above zero, not ${String(options.maxSize)}.`)
-  if (accept.length === 0) throw new TypeError('[nuxt-backend] setupStorage: accept lists no type, so every file would be refused. Name the types to keep, such as [\'image/png\', \'image/jpeg\', \'image/webp\'].')
+  if (!Number.isFinite(maxSize) || maxSize <= 0) throw new TypeError(`[nuxt-backend] defineBackend({ storage }): \`maxSize\` is a number of bytes above zero, not ${String(options.maxSize)}.`)
+  if (accept.length === 0) throw new TypeError('[nuxt-backend] defineBackend({ storage }): `accept` lists no type, so every file would be refused. Name the types to keep, such as [\'image/png\', \'image/jpeg\', \'image/webp\'].')
   const unstrippable = strip ? accept.filter(type => UNSTRIPPABLE_TYPES.has(type)) : []
   if (unstrippable.length > 0) {
-    throw new TypeError(`[nuxt-backend] setupStorage: accept names ${unstrippable.join(', ')}, whose EXIF (GPS included) can't be stripped, while stripMetadata is on. Leave ${unstrippable.length > 1 ? 'them' : 'it'} out, or pass stripMetadata: false to keep such files as they are.`)
+    throw new TypeError(`[nuxt-backend] defineBackend({ storage }): \`accept\` names ${unstrippable.join(', ')}, whose EXIF (GPS included) can't be stripped, while stripMetadata is on. Leave ${unstrippable.length > 1 ? 'them' : 'it'} out, or pass stripMetadata: false to keep such files as they are.`)
   }
   if (catalogQuota && typeof options.billing?.getQuota !== 'function') {
-    throw new TypeError('[nuxt-backend] setupStorage: a quota names a key of your billing catalog, which needs `billing`: `setupStorage(components, { quota, billing })`. If you pass it, an import cycle hands it over before billing.ts finished loading.')
+    throw new TypeError('[nuxt-backend] defineBackend({ storage }): `quota` names a key of your billing catalog, so it needs the `billing` key beside `storage`.')
   }
   return { maxSize, accept, strip, quota, catalogQuota }
 }
@@ -451,18 +451,18 @@ function checkedOptions(options: SetupStorageOptions) {
  * at once, the type and the stripping next.
  *
  * @example
- * ```ts [backend/storage.ts]
- * import { setupStorage } from 'nuxt-backend/data'
- * import { components } from './_generated/api'
- * import type { DataModel } from './_generated/dataModel'
+ * ```ts [backend/backend.ts]
+ * import { defineBackend } from 'nuxt-backend/server'
+ * import { config } from './config.generated'
  *
- * export const storage = setupStorage<DataModel>(components, {
- *   maxSize: 8 * 1024 * 1024,
- *   accept: ['image/png', 'image/jpeg', 'image/webp'],
- *   quota: { files: 200, bytes: 500 * 1024 * 1024 },
+ * export const backend = defineBackend({
+ *   ...config,
+ *   storage: {
+ *     maxSize: 8 * 1024 * 1024,
+ *     accept: ['image/png', 'image/jpeg', 'image/webp'],
+ *     quota: { files: 200, bytes: 500 * 1024 * 1024 },
+ *   },
  * })
- *
- * export const { generateUploadUrl, getFileUrl } = storage.api
  * ```
  */
 export function setupStorage<DM extends GenericDataModel = GenericDataModel>(components: StorageComponents, options: SetupStorageOptions = {}): Storage<DM> {
@@ -570,7 +570,7 @@ export function setupStorage<DM extends GenericDataModel = GenericDataModel>(com
   const acceptUpload: Storage<DM>['acceptUpload'] = async (ctx, storageId, options) => {
     const { check, safety, about, keep } = options ?? ({} as Partial<AcceptUploadOptions<never>>)
     if (typeof keep !== 'function') throw new TypeError('[nuxt-backend] storage.acceptUpload: keep is your mutation that claims the upload (storage.claim) and writes your row: `keep: () => ctx.runMutation(internal.…, { … })`.')
-    if (safety !== false && typeof safety?.requireSafe !== 'function') throw new TypeError('[nuxt-backend] storage.acceptUpload: safety is your ai (setupAi), whose requireSafe checks the upload, or false to keep it with no content check.')
+    if (safety !== false && typeof safety?.requireSafe !== 'function') throw new TypeError('[nuxt-backend] storage.acceptUpload: `safety` is `backend.ai`, whose requireSafe checks the upload, or `false` to keep it with no content check.')
     if (check !== undefined && typeof check !== 'function') throw new TypeError('[nuxt-backend] storage.acceptUpload: check is a function, run before the content check.')
     try {
       // `false` is a refusal as much as a throw: a check that answers it is never read as a pass.

@@ -100,7 +100,7 @@ export interface DevtoolsWebhookReplaySnapshot {
  * What the delivery feed answered. `readable`: the caller is an admin and
  * `webhooks` holds the log. `admins-only`: it answered `null`, as it does for
  * anyone who is no administrator (signed out included), so `webhooks`
- * stays empty. `unavailable`: the app has no `backend/webhooks.ts`
+ * stays empty. `unavailable`: the app's api is not generated yet
  * exporting `getWebhookDeliveries`.
  */
 export type DevtoolsWebhookFeed = 'readable' | 'admins-only' | 'unavailable'

@@ -35,7 +35,7 @@ export interface UseJobReturn {
   /** What its handler returned, once it is `done`. */
   result: ComputedRef<unknown>
   /**
-   * What made the result, once it is `done` and `setupAi({ provenance })` is
+   * What made the result, once it is `done` and `defineBackend({ ai: { provenance } })` is
    * on: the models its steps called, when it finished, and the ids of its
    * inputs. `<AiLabel :provenance>` shows it.
    */

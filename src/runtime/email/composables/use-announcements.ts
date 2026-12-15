@@ -11,6 +11,7 @@ import { useActions } from '../../core/utils/actions'
 import type { BackendError } from '../../core/utils/backend-error'
 import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
+import { missingFunction } from '../../core/utils/missing-function'
 import { combineState } from '../../core/utils/state'
 import { useApiNamespace, useBackendNamespace } from '../../core/utils/namespace'
 
@@ -22,7 +23,7 @@ export type {
   PublishAnnouncementInput,
 } from '../../../convex/email/announcements/index'
 
-/** The announcement functions re-exported from your `backend/email.ts` (`email.api`). */
+/** The announcement functions `backend/backend.ts` deploys. */
 export interface AnnouncementsApiRefs {
   getAnnouncements?: FunctionReference<'query', 'public', Record<string, never>, LiveAnnouncement[]>
   dismissAnnouncement?: FunctionReference<'mutation', 'public', { id: string }, null>
@@ -35,12 +36,12 @@ export interface AnnouncementsApiRefs {
 }
 
 export interface UseAnnouncementsOptions {
-  /** Override the injected `api.email` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AnnouncementsApiRefs
 }
 
 export interface UseAnnouncementsReturn {
-  /** The announcements the person sees now, the newest first, live: `[]` signed out, while they load, and without `backend/email.ts`. */
+  /** The announcements the person sees now, the newest first, live: `[]` signed out, while they load, and while the app's api is not generated. */
   announcements: ComputedRef<LiveAnnouncement[]>
   /** `true` while a dismissal is saved. */
   isPending: ComputedRef<boolean>
@@ -92,7 +93,7 @@ export function useAnnouncements(options: UseAnnouncementsOptions = {}): UseAnno
     isPending,
     error: computed(() => failure.value),
     dismiss: id => run(async () => {
-      if (!runDismiss) throw new Error('[nuxt-backend] useAnnouncements() needs `dismissAnnouncement` re-exported from setupEmail() in backend/email.ts, or pass { api }.')
+      if (!runDismiss) throw missingFunction('dismissAnnouncement', 'useAnnouncements()')
       dismissed.value = [...dismissed.value, id]
       try {
         await runDismiss({ id })
@@ -111,7 +112,7 @@ export function useAnnouncements(options: UseAnnouncementsOptions = {}): UseAnno
 }
 
 export interface UseAdminAnnouncementsOptions {
-  /** Override the injected `api.email` namespace. */
+  /** Override the injected `api.backend`. */
   api?: AnnouncementsApiRefs
 }
 
@@ -142,7 +143,7 @@ export interface UseAdminAnnouncementsReturn {
 /**
  * The admin console's Announcements tab, as data: every announcement with
  * its notice and its broadcast, and the changes an administrator makes,
- * through `backend/email.ts`. Every change is an administrator's in person
+ * through `backend/backend.ts`. Every change is an administrator's in person
  * and takes a recent sign-in (`useReauthentication().withReauthentication`
  * asks for one).
  */
@@ -155,10 +156,10 @@ export function useAdminAnnouncements(options: UseAdminAnnouncementsOptions = {}
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const missing = (name: string): never => {
-    throw new Error(`[nuxt-backend] The Announcements tab needs \`${name}\` re-exported from setupEmail() in backend/email.ts, or pass \`{ api }\` to useAdminAnnouncements().`)
+    throw missingFunction(name, 'useAdminAnnouncements()')
   }
   const warn = (ref: unknown, name: string) => {
-    if (!ref && diagnostics.enabled) console.warn(`[nuxt-backend] useAdminAnnouncements(): the backend exports no \`${name}\`: re-export it from backend/email.ts with the rest of \`email.api\`.`)
+    if (!ref && diagnostics.enabled) console.warn(missingFunction(name, 'useAdminAnnouncements()').message)
   }
   warn(api.publishAnnouncement, 'publishAnnouncement')
   const publish = api.publishAnnouncement ? useMutation(api.publishAnnouncement) : null

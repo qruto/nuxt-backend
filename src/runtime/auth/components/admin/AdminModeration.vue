@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
  * The admin console's Moderation tab: what the safety classifier flagged
- * (`setupAi({ moderation })`), newest first or only the flags in a category
+ * (`defineBackend({ ai: { moderation } })`), newest first or only the flags in a category
  * the policy escalates, a page at a time: when, who, what in the app's
  * words, the categories, and whether the content was blocked. Categories
- * only, never the content. The console shows it once `backend/ai.ts`
- * re-exports `listModerationFlags`.
+ * only, never the content. The console shows it once `defineBackend` has
+ * its `ai` key.
  *
  * Internal: the console's tab.
  *

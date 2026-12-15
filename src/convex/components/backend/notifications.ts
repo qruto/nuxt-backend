@@ -25,20 +25,20 @@ import {
 } from '../../email/notifications/rules.js'
 
 /**
- * Notifications: the component's half of `setupNotifications`. Recording an
+ * Notifications: the component's half of the notifications domain. Recording an
  * event on the audit trail (`audit.record`) calls {@link notifyEvent} in the
  * same transaction: it decides who the event is for, which channels its kind
  * may use (the matrix in `email/notifications/rules.ts` of the package's source), asks
  * the person's choices ({@link CHANNEL_GATES}) and hands the notification to
  * each channel: the inbox writes its row here, and email and push are each
  * a scheduled run of the app's `deliverNotification` action (a function
- * handle the app's `setupAudit` passes), which words, renders and sends it
+ * handle the app's events domain passes), which words, renders and sends it
  * under the app's own messages, brand and sending rules. A channel only
  * enqueues in this transaction: nothing is sent before the event commits.
  *
  * A row restates an event, never the words: they are labels, read in the
  * reader's language when it is shown. The reads and writes below trust their
- * caller, the app's `setupNotifications`, which decides who may call them.
+ * caller, the app's notifications domain, which decides who may call them.
  */
 
 /** The audit event a notification restates, with the id and time `record` gave it. */
@@ -100,7 +100,7 @@ function scheduled(channel: 'email' | 'push', deliver: string): ChannelHandler<M
 
 /**
  * The channels that deliver, by name: the inbox here, and email and push
- * through the app's `deliverNotification` once `setupAudit` hands its
+ * through the app's `deliverNotification` once the events domain hands its
  * handle over (`deliver`). Without one, a notification goes out in the app
  * alone.
  */

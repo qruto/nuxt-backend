@@ -10,11 +10,11 @@ import { asMutationCtx, type AuthRuntime } from './runtime.js'
 // the request's outcome: a start that can't be queued is logged, and the
 // sign-in or the workspace stands.
 //
-// Where the auth routes are mounted, `registerBackendRoutes` connects billing
+// Where the auth routes are mounted, `nuxt-backend/http` connects billing
 // as a listener: it knows the catalog and queues on the workpool. Anywhere
 // else — an app's own function calling `createAuth(ctx).api.*` — nothing
 // listens, so the entity is queued by name on the scheduler, and
-// `billing:startFreePlan` decides (nothing without a free plan, or for the
+// `backend:startFreePlan` decides (nothing without a free plan, or for the
 // kind billing does not bill).
 
 /** A billing entity the auth layer just made. */
@@ -24,14 +24,14 @@ export interface CreatedEntity {
   id: string
 }
 
-/** What hears of every entity one `setupAuth` makes, in the request that made it. */
+/** What hears of every entity one auth domain makes, in the request that made it. */
 export type EntityCreatedListener = (ctx: AuthMutationCtx, entity: CreatedEntity) => Promise<void>
 
 const listeners = new WeakMap<object, EntityCreatedListener[]>()
 
 /**
  * Hear of every entity the auth instances `createAuth` builds make, from
- * the requests they serve. `registerBackendRoutes` connects billing here,
+ * the requests they serve. `nuxt-backend/http` connects billing here,
  * on the very `createAuth` it mounts the auth routes with.
  *
  * @internal
@@ -42,7 +42,7 @@ export function onEntityCreated(createAuth: object, listener: EntityCreatedListe
 
 /**
  * The listeners of one `createAuth`, read when an entity is made: they are
- * connected after `setupAuth` returns.
+ * connected after the auth domain returns.
  *
  * @internal
  */
@@ -61,7 +61,7 @@ const guards = new WeakMap<object, EntityDeletionGuard[]>()
 
 /**
  * Hold the deletions the auth instances `createAuth` builds make to a
- * guard. `registerBackendRoutes` connects billing's here, on the very
+ * guard. `nuxt-backend/http` connects billing's here, on the very
  * `createAuth` it mounts the auth routes with.
  *
  * @internal

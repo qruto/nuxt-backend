@@ -52,7 +52,7 @@ export const BACKEND_PAGE_DEFS = [
 export interface ModulePagesOptions {
   /** The same-origin auth proxy and the auth routes behind it, which the backend serves under the same path and its emails link through. A path only: auth is always on. Default `/api/auth`. */
   auth?: string
-  /** Where an invited person accepts a workspace invitation (private). Default `/accept-invitation`; the module writes it into the functions directory's `paths.generated.ts`, which invitation emails link from. */
+  /** Where an invited person accepts a workspace invitation (private). Default `/accept-invitation`; the module writes it into the functions directory's `config.generated.ts`, which invitation emails link from. */
   acceptInvitation?: string | false
   /** The accessibility statement (public): the standard the app follows, how it is checked, and where to report a barrier, filled from `appConfig.backend.legal` and marked "not legal advice". Default `/legal/accessibility`. */
   accessibility?: string | false
@@ -62,7 +62,7 @@ export interface ModulePagesOptions {
   gifts?: string | false
   /** Where an access link lands (public, kept out of search indexes): it checks the link's token, or a code typed by hand, and sends the person on to sign in. Default `/invite`. */
   invite?: string | false
-  /** Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). Default `/account/keep`; the module writes it into the functions directory's `paths.generated.ts`, which the deletion email links from. */
+  /** Where the "keep my account" link of a scheduled deletion lands (public, kept out of search indexes). Default `/account/keep`; the module writes it into the functions directory's `config.generated.ts`, which the deletion email links from. */
   keepAccount?: string | false
   /** The sign-in page (public, kept out of search indexes), and where the page guard sends a signed-out visitor. Default `/login`. */
   login?: string | false
