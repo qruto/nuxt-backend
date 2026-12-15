@@ -3,7 +3,8 @@ import { dirname, join, posix, relative, resolve } from 'node:path'
 import { defineCommand } from 'citty'
 import { emailTemplateFile, PACKAGED_EMAIL_TEMPLATES, type EmailTemplateName } from '../convex/email/templates'
 import { packageDir } from '../dirs'
-import { BACKEND_PAGE_DEFS } from '../pages'
+import { BACKEND_PAGE_DEFS, pageFile, resolvePagePath } from '../pages'
+import { appConfigLoader, loadedBackendOptions } from '../diagnostics/context'
 import { REGISTERED_UI, uiEntry, uiPath } from '../ui/registry'
 import { installedVersion } from '../agents'
 import { resolveFunctionsDir } from '../functions-dir'
@@ -16,7 +17,7 @@ import { withContract } from './contract'
 // owns it and `upgrade` can show what changed upstream since. A part or a
 // component lands in app/components/ under its own name (a same-named app
 // component replaces the packaged one everywhere), a page at its path in
-// app/pages/, an email in emails/ of the functions directory (backend/,
+// app/pages/ (the one nuxt.config's `pages` gives it), an email in emails/ of the functions directory (backend/,
 // or the one convex.json names), added to `defineBackend({ email: { templates } })` in backend.ts.
 
 /** The stamp an ejected file starts with: which packaged source, at which version. */
@@ -52,7 +53,13 @@ function packaged(path: string): string | undefined {
   return undefined
 }
 
-/** Everything `eject` can copy, in the order `--list` prints it. */
+/** The file an app's page at `path` has; `undefined` for a path no file name gives. */
+function pageDestination(rootDir: string, path: string): string | undefined {
+  const file = pageFile(path)
+  return file && posix.join(srcDir(rootDir), 'pages', `${file}.vue`)
+}
+
+/** Everything `eject` can copy, in the order `--list` prints it, each page at its default path. */
 export function ejectables(rootDir: string): Ejectable[] {
   const app = srcDir(rootDir)
   const components = REGISTERED_UI.map((entry): Ejectable => {
@@ -66,7 +73,7 @@ export function ejectables(rootDir: string): Ejectable[] {
   const pages = BACKEND_PAGE_DEFS.map((def): Ejectable => ({
     target: `page:${def.key}`,
     kind: 'page',
-    files: [{ source: `src/runtime/pages/${def.file}.vue`, destination: posix.join(app, 'pages', `${def.defaultPath.replace(/^\//, '') || 'index'}.vue`) }],
+    files: [{ source: `src/runtime/pages/${def.file}.vue`, destination: pageDestination(rootDir, def.defaultPath)! }],
   }))
   const emails = (Object.keys(PACKAGED_EMAIL_TEMPLATES) as EmailTemplateName[]).map((name): Ejectable => ({
     target: `email:${name}`,
@@ -270,9 +277,21 @@ function find(rootDir: string, target: string): Ejectable {
   throw new EjectError(`\`${target}\` is no part, page or email to eject.${matches.length ? ` Did you mean ${matches.map(name => `\`${name}\``).join(', ')}?` : ''} \`npx nuxt-backend eject --list\` prints them all.`)
 }
 
+/** A page where nuxt.config puts it: `backend.pages.<key>` moves it. Any other target as it is. */
+async function placed(rootDir: string, found: Ejectable): Promise<Ejectable> {
+  if (found.kind !== 'page') return found
+  const key = BACKEND_PAGE_DEFS.find(def => `page:${def.key}` === found.target)!.key
+  const options = await loadedBackendOptions(appConfigLoader(rootDir))
+  if (!options) throw new EjectError(`nuxt.config did not load, and it says where \`${found.target}\` is. Fix the error \`npx nuxt prepare\` prints, then eject again.`)
+  const path = resolvePagePath(options.pages, key)
+  const destination = pageDestination(rootDir, path)
+  if (!destination) throw new EjectError(`No page file name gives the path \`pages.${key}\` sets, \`${path}\`. Give the page a path with plain parameters, then eject again.`)
+  return { ...found, files: found.files.map(file => ({ ...file, destination })) }
+}
+
 /** Copy one packaged part, component, page or email into the app at `rootDir`. */
 export async function eject(rootDir: string, target: string, options: { force?: boolean } = {}): Promise<EjectReport> {
-  const found = find(rootDir, target)
+  const found = await placed(rootDir, find(rootDir, target))
   const version = installedVersion(rootDir)
   const stamp = `nuxt-backend eject: ${found.target}@${version}`
   const taken = found.files.filter(file => !file.shared && existsSync(join(rootDir, file.destination)))
@@ -376,7 +395,7 @@ export const ejectCommand = withContract('eject', {
   json: 'each file it wrote, with the version stamped in it: `{ target, version, written, todo? }`; with `--list`, `[{ target, kind, ejected }]`',
   exitCodes: {
     0: 'the source was copied',
-    1: 'the name is unknown, or a file is in the way and `--force` was not given',
+    1: 'the name is unknown, a file is in the way and `--force` was not given, or no page file gives the path nuxt.config sets',
   },
 }, defineCommand({
   meta: { name: 'eject', description: 'Copy a part\'s, a page\'s or an email\'s packaged source into the app, stamped with its version, so the app owns it' },

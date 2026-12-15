@@ -212,6 +212,26 @@ export function pagePathShape(path: string): string {
 }
 
 /**
+ * The file under `pages/`, without its extension, that Nuxt registers at
+ * `path`: `/r/:code` is `r/[code]`, an optional parameter `[[code]]`, a
+ * catch-all (`:slug(.*)*`) `[...slug]`. `undefined` for a path no file name
+ * gives: a parameter with a pattern of its own, or one that repeats.
+ *
+ * @internal
+ */
+export function pageFile(path: string): string | undefined {
+  const names = normalizePagePath(path).slice(1).split('/').map((segment) => {
+    const [, pattern = '', modifier] = WHOLE_PARAMETER.exec(segment) ?? []
+    const name = /^:(\w+)/.exec(segment)?.[1]
+    if (modifier === '?' && !pattern) return `[[${name}]]`
+    if (modifier === '*' && pattern === '.*') return `[...${name}]`
+    const file = segment.replace(/:(\w+)(?:\(\))?/g, '[$1]')
+    return /[:()?*+]/.test(file) ? undefined : file
+  })
+  return names.includes(undefined) ? undefined : names.join('/') || 'index'
+}
+
+/**
  * Every path an app already registered, children included (relative child
  * paths joined onto the parent), as {@link pagePathShape} writes it: the set
  * the module checks a default page's path against before mounting it, so
