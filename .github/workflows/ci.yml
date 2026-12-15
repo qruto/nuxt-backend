@@ -603,10 +603,30 @@ jobs:
             return "$status"
           }
 
+          # unimport 7.2.0 fails every Nuxt build that has a global component:
+          # Nuxt does not await `modifyDynamicImports`, and that release reads
+          # the imports before the update applies (unjs/unimport#601). While it
+          # is the newest one, the apps below install 7.1.0. The next release
+          # ends this by itself; then delete what HELD touches.
+          HELD=''
+          if [ "$(npm view unimport version)" = 7.2.0 ]; then
+            HELD=7.1.0
+            echo '::warning::unimport is held at 7.1.0 in the smoke tests: 7.2.0 breaks Nuxt builds (unjs/unimport#601).'
+          fi
+
           # Copies an app without what a previous run left in it.
           fresh() {
             cp -R "$1" "$2"
             rm -rf "$2/node_modules" "$2/.nuxt" "$2/.output"
+            if [ -n "$HELD" ]; then
+              node -e '
+                const fs = require("node:fs")
+                const [file, unimport] = process.argv.slice(1)
+                const app = JSON.parse(fs.readFileSync(file, "utf8"))
+                app.overrides = { ...app.overrides, unimport }
+                fs.writeFileSync(file, JSON.stringify(app, null, 2))
+              ' "$2/package.json" "$HELD"
+            fi
           }
 
           serve() {
@@ -690,6 +710,7 @@ jobs:
             printf '%s\n' "export default defineNuxtConfig({ modules: ['nuxt-backend'], telemetry: false })" > nuxt.config.ts
             printf '%s\n' '<template><div>smoke</div></template>' > app/app.vue
             printf '%s\n' 'publicHoistPattern:' "  - '@convex-dev/*'" 'allowBuilds:' '  esbuild: false' 'minimumReleaseAge: 0' > pnpm-workspace.yaml
+            if [ -n "$HELD" ]; then printf '%s\n' 'overrides:' "  unimport: $HELD" >> pnpm-workspace.yaml; fi
             lagged pnpm add nuxt convex "$TARBALL" \
               && pnpm exec nuxt-backend init \
               && lagged pnpm install --no-frozen-lockfile \
