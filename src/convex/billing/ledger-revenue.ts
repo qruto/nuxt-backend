@@ -106,7 +106,7 @@ export function usageOf(rows: RevenueRows['usage'], meters: Array<[string, strin
 /** The revenue read of one billing setup whose records the backend keeps. */
 export function createLedgerRevenue({ components, creditMeters }: BillingContext, adapter: BillingAdapter) {
   const currency = (adapter.catalog.currency ?? 'usd').toLowerCase()
-  const yearly = new Set(adapter.products.filter(product => product.recurringInterval === 'year').map(product => product.id))
+  const yearly = new Set(adapter.products.filter(product => product.interval === 'year').map(product => product.id))
   const monthly = (productId: string, amount: number) => yearly.has(productId) ? amount / 12 : amount
   return async (ctx: RunQueryCtx, window: { since: number, until: number, interval: RevenueInterval }): Promise<Omit<AdminRevenue, 'since' | 'until' | 'interval'>> => {
     const meters = Object.entries(creditMeters).flatMap(([meter, config]) => config.meterId ? [[meter, config.meterId] as [string, string]] : [])

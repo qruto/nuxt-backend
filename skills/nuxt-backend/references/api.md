@@ -497,7 +497,7 @@ Types: `AdminFlag`, `BackendFlag`, `FlagCtx`, `FlagDefinition`, `FlagDefinitions
 |---|---|
 | `BACKEND_EVENTS` | The package's event kinds, by type. |
 | `defineActivation()` | The activation checklist: three to seven first tasks that lead to value, each done when one of your own events (or one the package records) is recorded for the person. |
-| `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it was recorded (epoch ms). |
+| `vBackendEvent` | The event `onEvent` receives: the row as recorded, with its id and when it happened (epoch ms). |
 
 Types: `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, `FunnelStep`, `PersonStep`, `Activation`, `ActivationScope`, `ActivationTask`, `ActivationTaskView`, `ActivationView`, `AppEventType`, `AuditCtx`, `AuditEntry`, `AuditPage`, `AuditParty`, `BackendEventActor`, `BackendEventData`, `BackendEventDefinition`, `BackendEventInput`, `BackendEventType`, `CampaignTouch`, `EventChannel`, `EventDataValue`, `EventDeliveries`, `EventFieldsOf`, `EventFieldType`, `EventFieldValue`, `EventReader`, `EventScope`, `RecordedBackendEvent`, `SourceView`, `AuditOptions`.
 
@@ -866,23 +866,24 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 | `billing-webhook-events` | billing | Billing webhook events |
 | `billing-meter-usage` | billing | Billing meters |
 | `billing-meter-mirror` | billing | Meter mirror |
+| `billing-effects` | billing | Billing effects |
 | `billing-sweep-handle` | billing | Sweep handles |
 | `billing-organization` | billing | Billing organization |
 | `billing-customer-mapping` | billing | Customer mappings |
 | `billing-multiple-subscriptions` | billing | Multiple subscriptions |
 | `billing-proration` | billing | Plan change proration |
-| `billing-benefit-grace` | billing | Benefit revocation |
+| `billing-feature-grace` | billing | Feature grace period |
 | `billing-trial-abuse` | billing | Trial abuse prevention |
 | `billing-portal` | billing | Customer portal |
 | `billing-customer-emails` | billing | Customer emails |
 | `billing-checkout-links` | billing | Provider checkout links |
 | `billing-currency` | billing | Billing currency |
-| `billing-plan-benefits` | billing | Plan benefits |
+| `billing-plan-features` | billing | Plan features |
 | `billing-catalog-drift` | billing | Catalog drift |
-| `billing-credit-benefits` | billing | Credit benefits |
+| `billing-credit-features` | billing | Credits at the provider |
 | `billing-catalog-missing` | billing | Billing catalog |
 | `billing-gift-products` | billing | Plan gift products |
-| `billing-feature-benefits` | billing | Feature benefits |
+| `billing-feature-flags` | billing | Feature flags |
 | `billing-promotion-limits` | billing | Promotion limits |
 | `billing-promotion-portal` | billing | Promotions and plan changes |
 | `billing-adapter-ids` | billing | Provider product ids |

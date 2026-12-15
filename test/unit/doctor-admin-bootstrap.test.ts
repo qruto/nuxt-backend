@@ -97,7 +97,8 @@ describe('admin-bootstrap', () => {
     expect(findings.find(finding => finding.id === 'admin-bootstrap')).toMatchObject({ status: 'warn' })
     deployment.calls.length = 0
     await runDoctorChecks(rootDir, { prod: false, only: ['billing'] })
-    expect(deployment.calls.some(args => args.includes('--inline-query'))).toBe(false)
+    // Billing's own read, its failed effects, is the only query.
+    expect(deployment.calls.filter(args => args.includes('--inline-query') && !args.some(arg => arg.includes('billingEffects')))).toEqual([])
   })
 })
 

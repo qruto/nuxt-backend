@@ -3,7 +3,7 @@ import { type BillingLaunch, billingLaunch } from './launch.js'
 import { BILLING_MANAGER_ROLES, DEFAULT_ADMIN_ROLES } from '../core/constants.js'
 import { packagedBuilders, type PackagedBuilders, type PackagedRateLimiter } from '../core/packaged.js'
 import { type AdapterFindOne, type Administrators, callerRefusal, createAccessReads, hasAnyRole, requireAdministratorInPerson, requireAdministratorNow } from '../core/policy.js'
-import { createBillingActivity, type RecordBillingEvent } from './activity.js'
+import { createBillingActivity, type RecordBillingEffect } from './activity.js'
 import { adapterOf, type BillingAdapter } from './adapter.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import type { BillingCapabilities } from './providers/provider.js'
@@ -153,7 +153,7 @@ export interface BillingContext {
    */
   requireAdministrator: (ctx: RunQueryCtx & { auth?: Auth }, what: string, options?: { recentSignIn?: true }) => Promise<string>
   /** Record a billing event for one entity on the shared event path, never failing the caller. */
-  recordEvent: RecordBillingEvent
+  recordEvent: RecordBillingEffect
   /**
    * Whether an account's erasure is deleting a billing entity (`account.forget`
    * marks it before any provider call): no free plan starts for it, and the

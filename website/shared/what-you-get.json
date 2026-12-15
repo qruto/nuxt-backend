@@ -777,6 +777,10 @@
           "to": "/docs/reference/cli/diagnostics#billing-meter-mirror"
         },
         {
+          "name": "billing-effects",
+          "to": "/docs/reference/cli/diagnostics#billing-effects"
+        },
+        {
           "name": "billing-sweep-handle",
           "to": "/docs/reference/cli/diagnostics#billing-sweep-handle"
         },
@@ -797,8 +801,8 @@
           "to": "/docs/reference/cli/diagnostics#billing-proration"
         },
         {
-          "name": "billing-benefit-grace",
-          "to": "/docs/reference/cli/diagnostics#billing-benefit-grace"
+          "name": "billing-feature-grace",
+          "to": "/docs/reference/cli/diagnostics#billing-feature-grace"
         },
         {
           "name": "billing-trial-abuse",
@@ -821,16 +825,16 @@
           "to": "/docs/reference/cli/diagnostics#billing-currency"
         },
         {
-          "name": "billing-plan-benefits",
-          "to": "/docs/reference/cli/diagnostics#billing-plan-benefits"
+          "name": "billing-plan-features",
+          "to": "/docs/reference/cli/diagnostics#billing-plan-features"
         },
         {
           "name": "billing-catalog-drift",
           "to": "/docs/reference/cli/diagnostics#billing-catalog-drift"
         },
         {
-          "name": "billing-credit-benefits",
-          "to": "/docs/reference/cli/diagnostics#billing-credit-benefits"
+          "name": "billing-credit-features",
+          "to": "/docs/reference/cli/diagnostics#billing-credit-features"
         },
         {
           "name": "billing-catalog-missing",
@@ -841,8 +845,8 @@
           "to": "/docs/reference/cli/diagnostics#billing-gift-products"
         },
         {
-          "name": "billing-feature-benefits",
-          "to": "/docs/reference/cli/diagnostics#billing-feature-benefits"
+          "name": "billing-feature-flags",
+          "to": "/docs/reference/cli/diagnostics#billing-feature-flags"
         },
         {
           "name": "billing-promotion-limits",
@@ -1769,9 +1773,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "117 in all",
+          "name": "118 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "117 findings in all"
+          "label": "118 findings in all"
         }
       ]
     }

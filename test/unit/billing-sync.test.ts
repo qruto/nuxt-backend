@@ -846,15 +846,15 @@ describe('collectBillingFindings', () => {
       'billing-meter-usage',
       'billing-multiple-subscriptions',
       'billing-proration',
-      'billing-benefit-grace',
+      'billing-feature-grace',
       'billing-trial-abuse',
       'billing-portal',
       'billing-customer-emails',
       'billing-checkout-links',
       'billing-currency',
-      'billing-plan-benefits',
+      'billing-plan-features',
       'billing-catalog-drift',
-      'billing-feature-benefits',
+      'billing-feature-flags',
     ])
   })
 
@@ -876,23 +876,23 @@ describe('collectBillingFindings', () => {
     const lacking = collectBillingFindings(yearly, {
       ...healthyState,
       productByKey: { ...healthyState.productByKey, 'pro': { benefits: 0, benefitKeys: [] }, 'pro:year': { benefits: 1, benefitKeys: ['priority_support'] } },
-    }, { tokenPresent: true }).find(entry => entry.id === 'billing-plan-benefits')
+    }, { tokenPresent: true }).find(entry => entry.id === 'billing-plan-features')
     expect(lacking).toMatchObject({ status: 'warn', message: 'product pro lacks priority_support: its subscribers are granted none of it.' })
     // A catalog whose plans grant credits and no feature gets no finding: no product carries credits.
     const creditsOnly: BillingCatalog = { meters: { credits: {} }, plans: { pro: { name: 'Pro', prices: { month: 2900 }, credits: { meter: 'credits', units: 500 } } } }
-    expect(collectBillingFindings(creditsOnly, { ...healthyState, productByKey: { pro: { benefits: 0, benefitKeys: [] } } }, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-benefits')).toBe(false)
+    expect(collectBillingFindings(creditsOnly, { ...healthyState, productByKey: { pro: { benefits: 0, benefitKeys: [] } } }, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-features')).toBe(false)
     // Welcome credits are no benefit, and a catalog with no grant and no feature gets no finding.
-    expect(collectBillingFindings({ meters: { credits: { property: 'amount' } }, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 5, once: true } } } }, healthyState, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-benefits')).toBe(false)
+    expect(collectBillingFindings({ meters: { credits: { property: 'amount' } }, plans: { free: { name: 'Free', prices: { month: 0 }, credits: { meter: 'credits', units: 5, once: true } } } }, healthyState, { tokenPresent: true }).some(entry => entry.id === 'billing-plan-features')).toBe(false)
   })
 
   it('warns about a product that still carries a credit benefit the package attached, which billing sync detaches', () => {
     const carrying = collectBillingFindings(catalog, {
       ...healthyState,
       productByKey: { ...healthyState.productByKey, pro: { benefits: 2, benefitKeys: ['pro-credits', 'priority_support'], creditBenefits: 1 }, credits500: { benefits: 1, benefitKeys: ['credits500-credits'], creditBenefits: 1 } },
-    }, { tokenPresent: true }).find(entry => entry.id === 'billing-credit-benefits')
+    }, { tokenPresent: true }).find(entry => entry.id === 'billing-credit-features')
     expect(carrying).toMatchObject({ status: 'warn', message: expect.stringMatching(/^credits500, pro still carry a credit benefit the package attached/), fixHint: expect.stringContaining('npx nuxt-backend billing sync') })
     // None left: no finding.
-    expect(collectBillingFindings(catalog, healthyState, { tokenPresent: true }).some(entry => entry.id === 'billing-credit-benefits')).toBe(false)
+    expect(collectBillingFindings(catalog, healthyState, { tokenPresent: true }).some(entry => entry.id === 'billing-credit-features')).toBe(false)
   })
 
   it('warns about catalog products the provider sells through its own checkout links, and skips links it can\'t read', () => {
@@ -931,9 +931,9 @@ describe('collectBillingFindings', () => {
   })
 
   it('warns when a benefit revocation grace period outlives the benefits the catalog grants', () => {
-    expect(statusOf(collectBillingFindings(catalog, { ...healthyState, benefitRevocationGracePeriod: 7 }, { tokenPresent: true }), 'billing-benefit-grace')).toBe('warn')
+    expect(statusOf(collectBillingFindings(catalog, { ...healthyState, benefitRevocationGracePeriod: 7 }, { tokenPresent: true }), 'billing-feature-grace')).toBe('warn')
     // Nothing granted, nothing to keep granted.
-    expect(statusOf(collectBillingFindings({ meters: {} }, { ...healthyState, benefitRevocationGracePeriod: 7 }, { tokenPresent: true }), 'billing-benefit-grace')).toBe('pass')
+    expect(statusOf(collectBillingFindings({ meters: {} }, { ...healthyState, benefitRevocationGracePeriod: 7 }, { tokenPresent: true }), 'billing-feature-grace')).toBe('pass')
   })
 
   it('warns when a plan offers a trial the organization does not protect', () => {
@@ -972,10 +972,10 @@ describe('collectBillingFindings', () => {
   it('warns while a feature benefit is still the legacy custom type', () => {
     const findings = collectBillingFindings(catalog, { ...healthyState, featureKindByKey: { priority_support: 'note' } }, { tokenPresent: true })
 
-    expect(statusOf(findings, 'billing-feature-benefits')).toBe('warn')
-    expect(findings.find(finding => finding.id === 'billing-feature-benefits')?.message).toContain('priority_support')
+    expect(statusOf(findings, 'billing-feature-flags')).toBe('warn')
+    expect(findings.find(finding => finding.id === 'billing-feature-flags')?.message).toContain('priority_support')
     // Never synced yet is not legacy — there is nothing to recreate.
-    expect(statusOf(collectBillingFindings(catalog, { ...healthyState, featureKindByKey: {} }, { tokenPresent: true }), 'billing-feature-benefits')).toBe('pass')
+    expect(statusOf(collectBillingFindings(catalog, { ...healthyState, featureKindByKey: {} }, { tokenPresent: true }), 'billing-feature-flags')).toBe('pass')
   })
 })
 

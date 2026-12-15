@@ -22,11 +22,14 @@ import { countEvent } from './funnel.js'
  * app has one. `list` reads a page of it for one reader: an account's own
  * activity, a workspace's, or everything. `forgetSubject` is the trail's
  * part of an account's erasure. The maintenance pass deletes rows
- * `AUDIT_EVENT_RETENTION_MS` after they were written (maintenance.ts).
+ * `AUDIT_EVENT_RETENTION_MS` after their `at` (maintenance.ts).
  */
 
 /** What the app's `notify` made of an event of its own: the channels it may use and where it links. */
 const vNotifyPlan = v.object({ channels: v.array(v.union(v.literal('app'), v.literal('email'), v.literal('push'))), link: v.optional(v.string()) })
+
+/** An event recorded after the fact (`LateRecord` in the catalog). */
+const vLate = v.object({ at: v.number(), overtaken: v.boolean() })
 
 const vDeliveries = v.object({ inApp: v.boolean(), email: v.boolean() })
 
@@ -43,7 +46,10 @@ export const AUDIT_PAGE_MAX = 100
  * does), and schedule the app's `onEvent` action (`forward`, a function
  * handle) with it, fire and forget. `deliver` is the handle of the
  * app's `deliverNotification`, which email and push notifications go
- * through. Returns the row's id and what the event
+ * through. An event recorded `late` is dated when it happened; one
+ * `overtaken` since notifies nobody and starts or stops no lifecycle flow,
+ * while the funnel counts it and `onEvent` hears of it: it did happen.
+ * Returns the row's id and what the event
  * derives by the channel matrix. Run from a mutation, it commits or rolls
  * back with the caller's writes.
  */
@@ -58,20 +64,21 @@ async function beside(run: () => Promise<unknown>, failed: (error: unknown) => v
 }
 
 export const record = mutation({
-  args: { event: vEventRow, forward: v.optional(v.string()), notify: v.optional(vNotifyPlan), deliver: v.optional(v.string()), activation: v.optional(v.string()) },
+  args: { event: vEventRow, forward: v.optional(v.string()), notify: v.optional(vNotifyPlan), deliver: v.optional(v.string()), activation: v.optional(v.string()), late: v.optional(vLate) },
   returns: v.object({ id: v.string(), deliveries: vDeliveries }),
-  handler: async (ctx, { event, forward, notify, deliver, activation }) => {
+  handler: async (ctx, { event, forward, notify, deliver, activation, late }) => {
     const problem = eventProblem(event)
     if (problem) throw backendError('invalid_input', { field: problem.field, reason: problem.reason }, `[nuxt-backend] recordBackendEvent: ${problem.field} must be ${problem.reason}.`)
-    const at = Date.now()
+    const now = Date.now()
+    const at = late?.at ?? now
     const id = await ctx.db.insert('auditEvents', { ...event, at })
     logBackend('info', 'audit.recorded', `${event.type} ${id}`)
     const recorded = { ...event, id, at }
     // What the event sets off beside it; a failure of any one is logged and never fails the event.
-    // The people it is for hear of it in the same transaction.
-    await beside(() => notifyEvent(ctx, recorded, notify as NotificationPlan | undefined, deliver ? { deliver } : {}), error => logBackend('warn', 'notifications.deliver_failed', `Notifications for ${event.type} ${id} were not delivered; the event is recorded.`, error))
-    // A billing event starts and stops the lifecycle flows it names.
-    if (event.type.startsWith('billing.')) {
+    // The people it is for hear of it in the same transaction, unless it was overtaken: a notification is dated when it is told.
+    if (!late?.overtaken) await beside(() => notifyEvent(ctx, { ...recorded, at: now }, notify as NotificationPlan | undefined, deliver ? { deliver } : {}), error => logBackend('warn', 'notifications.deliver_failed', `Notifications for ${event.type} ${id} were not delivered; the event is recorded.`, error))
+    // A billing event starts and stops the lifecycle flows it names, unless it was overtaken.
+    if (event.type.startsWith('billing.') && !late?.overtaken) {
       await beside(() => onLifecycleSignal(ctx, { type: event.type, ...(event.entityId ? { entityId: event.entityId } : {}), ...(event.data ? { data: event.data } : {}) }), error => logBackend('warn', 'email.lifecycle_failed', `The lifecycle flows did not hear of ${event.type} ${id}; the event is recorded.`, error))
     }
     // The growth funnel counts it.

@@ -118,15 +118,15 @@ describe('collectBillingFindings', () => {
 
       expect(only(findings, 'billing-multiple-subscriptions').status).toBe(status(settings.allowMultipleSubscriptions && offered > 1))
       expect(only(findings, 'billing-proration').status).toBe(status(offered > 1 && settings.prorationBehavior === 'next_period'))
-      expect(only(findings, 'billing-benefit-grace').status).toBe(status(settings.benefitRevocationGracePeriod > 0 && features.length > 0))
+      expect(only(findings, 'billing-feature-grace').status).toBe(status(settings.benefitRevocationGracePeriod > 0 && features.length > 0))
       expect(only(findings, 'billing-trial-abuse').status).toBe(status(sold.some(([, item]) => item.trial) && !settings.preventTrialAbuse))
       expect(only(findings, 'billing-portal').status).toBe(status(offered > 1 && !settings.portal.updatePlan))
       if (features.length > 0) {
         const legacy = features.filter(key => settings.featureKindByKey[key] === 'note')
-        expect(only(findings, 'billing-feature-benefits').status).toBe(status(legacy.length > 0))
+        expect(only(findings, 'billing-feature-flags').status).toBe(status(legacy.length > 0))
       }
       else {
-        expect(findings.map(found => found.id)).not.toContain('billing-feature-benefits')
+        expect(findings.map(found => found.id)).not.toContain('billing-feature-flags')
       }
       expect(findings.some(found => found.id === 'billing-gift-products')).toBe(sold.some(([, item]) => (item.gift?.months.length ?? 0) > 0))
     }))

@@ -22,10 +22,14 @@ const fixture = vi.hoisted(() => ({
 // A paid order's steps, each made to throw once on the suite's word (commerce-suite.ts `tripwires`).
 vi.mock('../../src/convex/billing/lifecycle', async (original) => {
   const source = await original<typeof import('../../src/convex/billing/lifecycle')>()
-  const { step } = await import('./commerce-suite')
+  const { step, tripwires } = await import('./commerce-suite')
   return { ...source, createLifecycle: (...args: Parameters<typeof source.createLifecycle>) => {
     const made = source.createLifecycle(...args)
-    return { ...made, confirmConsent: step('consent', made.confirmConsent) }
+    const softOptIn: typeof made.softOptIn = async (ctx, order) => {
+      tripwires.optIns.push(order)
+      await made.softOptIn(ctx, order)
+    }
+    return { ...made, confirmConsent: step('consent', made.confirmConsent), softOptIn }
   } }
 })
 vi.mock('../../src/convex/billing/referral-orders', async (original) => {

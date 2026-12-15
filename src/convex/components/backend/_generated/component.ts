@@ -3723,6 +3723,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
             type: string;
           };
           forward?: string;
+          late?: { at: number; overtaken: boolean };
           notify?: { channels: Array<"app" | "email" | "push">; link?: string };
         },
         { deliveries: { email: boolean; inApp: boolean }; id: string },
@@ -6312,6 +6313,13 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "internal",
         { provider: "polar" | "stripe" | "dodo" | "creem" },
         number | null,
+        Name
+      >;
+      retryFailedEffects: FunctionReference<
+        "mutation",
+        "internal",
+        { limit?: number },
+        { more: boolean; retried: number },
         Name
       >;
       scheduleEffectRunner: FunctionReference<

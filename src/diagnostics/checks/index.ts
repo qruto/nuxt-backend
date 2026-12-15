@@ -11,9 +11,9 @@ import { configuredDeployment } from '../../env-push'
 import { monitoringFindings, readUsageLimits, usageAlertsFinding } from '../../monitoring'
 import { chosenGateways, chosenRoutes } from '../../named-models'
 import { deploymentRoute } from '../context'
-import { FIRST_ADMINISTRATOR, PROVIDER_SETTINGS, PUSH_DEPLOYMENT_ENV, REPAIR_FILES, SYNC_EMAIL } from '../repairs'
+import { FIRST_ADMINISTRATOR, PROVIDER_SETTINGS, PUSH_DEPLOYMENT_ENV, REPAIR_FILES, RETRY_BILLING_EFFECTS, SYNC_EMAIL } from '../repairs'
 import { pagePathFindings } from './auth'
-import { billingCatalogFindings, readBillingLaunch, billingProviderFindings, meterUsageReader, productionAdapter, productionBillsIn, productionCatalogCheck } from './billing'
+import { billingCatalogFindings, failedEffectFindings, readBillingLaunch, billingProviderFindings, meterUsageReader, productionAdapter, productionBillsIn, productionCatalogCheck } from './billing'
 import { envDefaultsFindings, functionContractFindings, scaffoldFindings } from './data'
 import { emailSetupFindings } from './email'
 import { installableFindings } from './notifications'
@@ -74,6 +74,8 @@ export const CHECKS: Readonly<Record<CapabilityName, readonly DoctorCheck[]>> = 
     { id: 'billing.provider', capability: 'billing', fix: PROVIDER_SETTINGS, run: billingProviderFindings },
     // A sweep the component still wakes for a domain backend.ts dropped, and the spends the provider's meter has not taken.
     { id: 'billing.deployment', capability: 'billing', run: async context => await context.deployed() === null ? [] : billingDeploymentFindings(context.rootDir, { prod: context.prod, ...await meterUsageReader(context) }) },
+    // What billing deliveries owed the rest of the app that ran out of tries, on every provider.
+    { id: 'billing.effects', capability: 'billing', fix: RETRY_BILLING_EFFECTS, run: async context => await context.deployed() === null ? [] : failedEffectFindings(context.rootDir, { prod: context.prod }) },
     // Under --prod, whether the catalog can sell there: a gap only warns before billing launches.
     { id: 'billing.production', capability: 'billing', run: async (context) => {
       const posture = await context.posture()

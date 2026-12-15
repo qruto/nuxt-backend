@@ -1844,7 +1844,7 @@ const vBackendEvent: VObject<{
 ```
 
 The event `onEvent` receives: the row as recorded, with its id and when it
-was recorded (epoch ms). Use it as your action's `args`:
+happened (epoch ms). Use it as your action's `args`:
 `internalAction({ args: { event: vBackendEvent }, handler })`.
 
 ## Functions

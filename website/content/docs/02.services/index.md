@@ -114,7 +114,7 @@ The billing findings read the organization's settings and warn, never fail. Each
 | [`billing-trial-abuse`](/docs/reference/cli/diagnostics#billing-trial-abuse) | **Settings**, **Subscriptions**, prevent trial abuse | On, when a plan has a trial |
 | [`billing-portal`](/docs/reference/cli/diagnostics#billing-portal) | Customer portal, plan changes | On |
 | [`billing-proration`](/docs/reference/cli/diagnostics#billing-proration) | Default proration: invoice, prorate or next period | The one you mean: a choice, not a mistake |
-| [`billing-benefit-grace`](/docs/reference/cli/diagnostics#billing-benefit-grace) | Benefit revocation after a failed payment: at once, or after 2 to 21 days | At once, so the package's past-due notice and the benefits agree |
+| [`billing-feature-grace`](/docs/reference/cli/diagnostics#billing-feature-grace) | Benefit revocation after a failed payment: at once, or after 2 to 21 days | At once, so the package's past-due notice and the benefits agree |
 | [`billing-multiple-subscriptions`](/docs/reference/cli/diagnostics#billing-multiple-subscriptions) | Allow multiple subscriptions per customer | Off |
 | [`billing-promotion-portal`](/docs/reference/cli/diagnostics#billing-promotion-portal) | A forever discount on some plans, while the portal changes plans | Fix the discount's scope |
 

@@ -122,7 +122,7 @@ const testApp = defineBackendTestApp(defineSchema({}), { ...scaffold, [`${SCAFFO
  * The suites' mocks of the lifecycle, referral and gift modules wrap the
  * steps with {@link step}.
  */
-export const tripwires = { armed: new Set<string>(), ran: [] as string[] }
+export const tripwires = { armed: new Set<string>(), ran: [] as string[], /** The orders whose soft opt-in was asked for. */ optIns: [] as unknown[] }
 
 /** Throw once when `name` is armed. */
 export function trip(name: string): void {
@@ -918,6 +918,143 @@ export function commerceSuite(fixture: ProviderFixture, built: { billing: Billin
       expect(await credits(recipient)).toBe(400)
       expect(api.calls.filter(call => call.method !== 'GET')).toHaveLength(writes)
       expect(await t.query(components.backend.gifts.activePass, { entityId: recipient.workspaceId! })).toMatchObject({ id: giftId, plan: 'pro', months: 1 })
+    })
+
+    describe('an effect run weeks late (`doctor --fix` puts back what ran out of tries)', () => {
+      beforeEach(() => {
+        // The scheduler's timers too: the run a delivery schedules never starts on its own.
+        vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] })
+        onTestFinished(() => {
+          vi.useRealTimers()
+        })
+      })
+      /** A delivery kept, its effects left in the outbox. */
+      const keep = async (event: FakeEvent) => {
+        fixture.hold(event, api)
+        const { body, headers } = await fixture.delivery(event, `evt_${crypto.randomUUID()}`)
+        expect((await t.fetch('/billing/events', { method: 'POST', body, headers })).status).toBe(200)
+        vi.setSystemTime(Date.now() + 1000)
+      }
+      const runLate = async () => {
+        vi.setSystemTime(Date.now() + 10 * 24 * 3600_000)
+        await t.action(internalFn('backend:runBillingEffects'), {})
+      }
+      /** How many days ago a time is: each call moves the test clock on a little. */
+      const daysAgo = (at: number) => Math.max(0, Math.round((Date.now() - at) / (24 * 3600_000)))
+      /** What happened to the plan, newest first: the activity trail's entries. */
+      const trail = async (caller: Caller) => (await t.query(components.backend.audit.list, { view: { kind: 'workspace', workspaceId: caller.workspaceId!, viewerId: caller.userId }, paginationOpts: { numItems: 100, cursor: null } }))
+        .page.filter(entry => entry.type.startsWith('billing.subscription_'))
+      const kinds = async (caller: Caller) => (await trail(caller)).map(entry => entry.type.replace('billing.subscription_', '')).filter(type => type !== 'created')
+      /** What she was told of it since `subscribedAda`, newest first. */
+      const told = async (caller: Caller) => (await t.query(components.backend.notifications.list, { userId: caller.userId, paginationOpts: { numItems: 100, cursor: null } }))
+        .page.filter(entry => entry.type.startsWith('billing.subscription_')).map(entry => ({ type: entry.type.replace('billing.subscription_', ''), daysAgo: daysAgo(entry.at) })).filter(entry => entry.type !== 'created')
+
+      test.each([
+        ['tells of a failed payment that still is one', false, ['past_due'], ['past_due']],
+        ['keeps a failed payment paid since on the trail, and tells nobody', true, ['updated', 'past_due'], []],
+      ])('%s', async (_case, recovered, entries, news) => {
+        const { ada, subscription } = await subscribedAda()
+        await keep(events.updated({ ...subscription, status: 'past_due' }))
+        if (recovered) await keep(events.updated(subscription))
+        await runLate()
+        expect(await kinds(ada)).toEqual(entries)
+        // The entry shows when the payment failed; a notification, when she is told.
+        expect(daysAgo((await trail(ada)).find(entry => entry.type.endsWith('past_due'))!.at)).toBe(10)
+        expect(await told(ada)).toEqual(news.map(type => ({ type, daysAgo: 0 })))
+      })
+
+      test('records an on-time failed payment when its effects run, and tells of it, though it was paid since', async () => {
+        const { ada, subscription } = await subscribedAda()
+        await keep(events.updated({ ...subscription, status: 'past_due' }))
+        await keep(events.updated(subscription))
+        await t.action(internalFn('backend:runBillingEffects'), {})
+        expect(await kinds(ada)).toEqual(['updated', 'past_due'])
+        // Both at the run, a second and more after the changes themselves.
+        expect((await trail(ada)).slice(0, 2).every(entry => Date.now() - entry.at < 500)).toBe(true)
+        expect(await told(ada)).toEqual([{ type: 'past_due', daysAgo: 0 }])
+      })
+
+      test('keeps a cancellation taken back since on the trail, and tells nobody', async () => {
+        const { ada, subscription } = await subscribedAda()
+        await ada.action(fn<'action'>('backend:cancelSubscription'), { offer: false })
+        await keep(events.updated(api.subscriptions[String(subscription.id ?? subscription.subscription_id)]!))
+        await ada.action(fn<'action'>('backend:uncancelSubscription'), {})
+        await keep(events.updated(api.subscriptions[String(subscription.id ?? subscription.subscription_id)]!))
+        expect(await current(ada)).toMatchObject({ cancelAtPeriodEnd: false })
+        await runLate()
+        expect(await kinds(ada)).toEqual(['updated', 'canceled'])
+        expect(await told(ada)).toEqual([])
+      })
+
+      test('tells of a plan\'s end, and of none whose workspace has taken a plan since', async () => {
+        const { ada, subscription } = await subscribedAda()
+        await keep(events.ended(subscription))
+        await runLate()
+        expect((await told(ada)).map(entry => entry.type)).toEqual(['revoked'])
+        const again = { ...events.subscription(ada.workspaceId!), ...(fixture.name === 'dodo' ? { subscription_id: 'sub_again' } : { id: 'sub_again' }) }
+        await keep(events.created(again))
+        await keep(events.ended(again))
+        const third = { ...again, ...(fixture.name === 'dodo' ? { subscription_id: 'sub_third' } : { id: 'sub_third' }) }
+        await keep(events.created(third))
+        await runLate()
+        expect((await told(ada)).map(entry => entry.type)).toEqual(['revoked'])
+        expect(await current(ada)).toMatchObject({ id: 'sub_third' })
+        // The trail keeps both ends, and every start, in the order they happened.
+        expect((await trail(ada)).map(entry => [entry.type.replace('billing.subscription_', ''), entry.targetId]).slice(0, 3)).toEqual([['created', 'sub_third'], ['revoked', 'sub_again'], ['created', 'sub_again']])
+        expect((await kinds(ada)).filter(type => type === 'revoked')).toHaveLength(2)
+      })
+
+      test('records no abandoned checkout', async () => {
+        const ada = await freeAda()
+        await ada.action(fn<'action'>('backend:createCheckout'), { pack: 'credits100', origin: SITE, successUrl: `${SITE}/billing` })
+        expect(await t.mutation(components.backend.pipeline.settleCheckout, { provider: fixture.name, key: lastReturnId()!, status: 'expired' })).toBe(true)
+        await runLate()
+        expect(await abandoned(ada)).toBe(0)
+      })
+
+      if (built.heard) {
+        test('joins the buyer to no topic, and runs every other step of the paid order', async () => {
+          const { ada } = await subscribedAda()
+          tripwires.optIns.splice(0)
+          await deliver(events.pack(ada.workspaceId!, 'pi_now'))
+          expect(tripwires.optIns).toHaveLength(1)
+          tripwires.ran.splice(0)
+          await keep(events.pack(ada.workspaceId!, 'pi_late'))
+          await runLate()
+          expect(tripwires.optIns).toHaveLength(1)
+          expect(tripwires.ran).toEqual(['consent', 'referral'])
+          expect(await orderTrail(ada, 'pi_late')).toEqual({ audit: 1, inbox: 1 })
+        })
+      }
+
+      if (fixture.name !== 'creem') {
+        test('pays a gift, voids none whose refund failed since, and grants no pack for an order refunded since', async () => {
+          vi.stubEnv('EMAIL_API_KEY', 're_test_key')
+          onTestFinished(() => {
+            vi.stubEnv('EMAIL_API_KEY', '')
+          })
+          const ada = await freeAda()
+          await deliver(events.pack(ada.workspaceId!, 'pi_first'))
+          await ada.action(fn<'action'>('backend:createGiftCheckout'), { pack: 'credits100', recipientEmail: 'delivered+late@resend.dev', origin: SITE, successUrl: `${SITE}/gifts` })
+          const giftId = String((opened().at(-1)!.body.metadata as Record<string, string>).giftId)
+          const sent = async () => (await ada.query(fn<'query'>('backend:listGifts'), { direction: 'sent' }) as Array<{ status: string }>).map(gift => gift.status)
+          await keep(events.pack(ada.workspaceId!, 'pi_gift', { giftId }))
+          await runLate()
+          const delivered = await sent()
+          expect(delivered).not.toEqual(['refunded'])
+          const refund = events.refund('pi_gift', 'refund_gift')
+          await keep(refund)
+          await keep(fixture.name === 'polar' ? { type: 'refund.updated', object: { ...refund.object, status: 'failed', modified_at: new Date(Date.now() + 1000).toISOString() } } : { type: 'refund.failed', object: { ...refund.object, status: 'failed' } })
+          await runLate()
+          expect(await sent()).toEqual(delivered)
+          // A second payment for that gift is the payer's own pack, unless it was given back meanwhile.
+          const before = await credits(ada)
+          await keep(events.pack(ada.workspaceId!, 'pi_again', { giftId }))
+          await keep(events.refund('pi_again', 'refund_again'))
+          await runLate()
+          expect(await credits(ada)).toBe(before)
+        })
+      }
     })
 
     if (fixture.name !== 'creem') {

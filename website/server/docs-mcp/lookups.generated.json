@@ -229,6 +229,12 @@
       "url": "/docs/reference/cli/diagnostics#billing-meter-mirror",
       "entry": "### `billing-meter-mirror`\n\nWhether the provider's meter has every spend the credit ledger recorded over an hour ago, read with one query of the component's usage records, and on Polar, with `BILLING_ACCESS_TOKEN` in the env doctor reads (the process env alone under `--prod`), whether each meter's ingested usage since the first spend the ledger sent it totals what the ledger sent: the units of a meter that sums a property, the number of spends of one that counts events. The credit ledger grants and keeps the balance, so no balance is compared; each spend is also sent to the provider's meter (`usage.ingest`), retried every ten minutes until it takes it. Where no spend goes to a provider meter (Stripe, Dodo and Creem keep none) it says it does not apply. No finding when the deployment cannot be read, and no totals when the provider cannot be read or the deployment holds more than 400,000 sent spends.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Meter mirror | Warns, never fails | Still a warning | No |\n\n**Why it matters:** Balances stay right, but the provider's usage reports and any usage-based price lag behind the ledger until the mirror catches up, and count the provider's total where it took usage the ledger never sent. **Fix:** A lag: read the `billing.meter_mirror_failed` lines in the deployment's logs (`npx convex logs`) for the provider's answer: a revoked token or a deleted meter stops the mirror until it is fixed, then it catches up on its own. Other totals: look for events your own code ingests under the meter's event name, which the meter counts too. An erased account's spends stay at the provider and leave the ledger, so a small surplus there is expected. Check it again with `npx nuxt-backend doctor --only billing`."
     },
+    "billing-effects": {
+      "capability": "billing",
+      "title": "Billing effects",
+      "url": "/docs/reference/cli/diagnostics#billing-effects",
+      "entry": "### `billing-effects`\n\nWhether the backend component's `billingEffects` table holds a `failed` row: what a billing delivery owed the rest of the app (the activity trail, an email, a gift, a referral, your `billing:event` hook) that failed all five tries. On dev it lists each kind with its `errorCode` and how many; under `--prod`, only how many. It never names an account, an order or a subscription. No finding when the deployment cannot be read.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Billing effects | Warns, never fails | Still a warning | Applies the fix |\n\n**Why it matters:** The delivery itself, its records and its credits are kept, but somebody never got that email or gift, or your hook never heard of the change, until it runs again. **Fix:** Read the `billing.effect_failed` warnings in the deployment's logs (`npx convex logs`) for the error of each try, and fix its cause first. Then run `npx nuxt-backend doctor --fix` (with `--prod` for production): once you confirm, it puts them all back, and each goes on at the step that failed, so nothing it already did is done twice. The emails, gifts and hooks they still owe go out then. Of one more than two hours old, what time has overtaken is left out: an abandoned checkout's email, the soft opt-in's topics, and the notifications and emails about a failed payment, a cancellation, a start or an end of a plan that is no longer so. The activity trail still gets its entry, dated when the change was. Your hook hears of every change, so compare `event.subscription` or `event.order`, which are read as they are now. One that fails again is tried five times more, then listed again. Check it again with `npx nuxt-backend doctor --only billing`."
+    },
     "billing-sweep-handle": {
       "capability": "billing",
       "title": "Sweep handles",
@@ -259,11 +265,11 @@
       "url": "/docs/reference/cli/diagnostics#billing-proration",
       "entry": "### `billing-proration`\n\nHow the provider settles a plan change (its proration setting).\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Plan change proration | Warns, never fails | Still a warning | No |\n\n**Why it matters:** It decides what a customer pays the moment they switch plans. **Fix:** Pick the proration behaviour you mean in the provider's organization settings. Check it again with `npx nuxt-backend doctor --only billing`."
     },
-    "billing-benefit-grace": {
+    "billing-feature-grace": {
       "capability": "billing",
-      "title": "Benefit revocation",
-      "url": "/docs/reference/cli/diagnostics#billing-benefit-grace",
-      "entry": "### `billing-benefit-grace`\n\nThe benefit revocation grace period, when the catalog has features.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Benefit revocation | Warns, never fails | Still a warning | No |\n\n**Why it matters:** With a grace period, the provider's customer portal keeps listing a plan's features after its subscription ends. **Fix:** Set the grace period to zero, or keep it on purpose. Check it again with `npx nuxt-backend doctor --only billing`."
+      "title": "Feature grace period",
+      "url": "/docs/reference/cli/diagnostics#billing-feature-grace",
+      "entry": "### `billing-feature-grace`\n\nThe grace period the provider keeps a plan's features for after its subscription ends (Polar's benefit revocation grace period), when the catalog has features.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Feature grace period | Warns, never fails | Still a warning | No |\n\n**Why it matters:** With a grace period, the provider's customer portal keeps listing a plan's features after its subscription ends. **Fix:** Set the grace period to zero, or keep it on purpose. Check it again with `npx nuxt-backend doctor --only billing`."
     },
     "billing-trial-abuse": {
       "capability": "billing",
@@ -295,11 +301,11 @@
       "url": "/docs/reference/cli/diagnostics#billing-currency",
       "entry": "### `billing-currency`\n\nEvery plan and pack the catalog sells has a price in the organization's default presentment currency, whatever currency the catalog pins. The free plan and a plan's pass are left out: the sync prices them at nothing in it itself.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Billing currency | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The provider makes no product without a price in that currency, so `billing sync` refuses the catalog before it creates anything, and a plan or pack added later is never made. **Fix:** Add the currency to those prices in `billing.catalog.ts` (`prices: { usd: …, eur: … }`) and run `npx nuxt-backend billing sync`, or make the catalog's currency the organization's default in the provider's dashboard. Check it again with `npx nuxt-backend doctor --only billing`."
     },
-    "billing-plan-benefits": {
+    "billing-plan-features": {
       "capability": "billing",
-      "title": "Plan benefits",
-      "url": "/docs/reference/cli/diagnostics#billing-plan-benefits",
-      "entry": "### `billing-plan-benefits`\n\nEvery plan product that exists carries the plan's features. Credits are no benefit: the credit ledger grants them. A product not made yet is left to the sync.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Plan benefits | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The sync finds a product by its key and keeps what it was made with: a feature added to the catalog since, or one another app's catalog on the same organization left off, reaches none of its subscribers until it is attached. **Fix:** Run `npx nuxt-backend billing sync`: it attaches a missing feature to the plan's product, and the provider grants it to its current subscribers too. Check it again with `npx nuxt-backend doctor --only billing`."
+      "title": "Plan features",
+      "url": "/docs/reference/cli/diagnostics#billing-plan-features",
+      "entry": "### `billing-plan-features`\n\nEvery plan product that exists carries the plan's features. Credits are no benefit: the credit ledger grants them. A product not made yet is left to the sync.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Plan features | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The sync finds a product by its key and keeps what it was made with: a feature added to the catalog since, or one another app's catalog on the same organization left off, reaches none of its subscribers until it is attached. **Fix:** Run `npx nuxt-backend billing sync`: it attaches a missing feature to the plan's product, and the provider grants it to its current subscribers too. Check it again with `npx nuxt-backend doctor --only billing`."
     },
     "billing-catalog-drift": {
       "capability": "billing",
@@ -307,11 +313,11 @@
       "url": "/docs/reference/cli/diagnostics#billing-catalog-drift",
       "entry": "### `billing-catalog-drift`\n\nOn Polar (on Stripe, Dodo and Creem the products are yours, mapped by id, and doctor reads no price there), every plan and pack product that exists is priced as the catalog prices it, in each currency both name. A retired plan is not checked, and a product not made yet is left to the sync.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Catalog drift | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The sync adds a currency the catalog adds to a product and keeps its trial in line, but never changes an amount it made, since an order references its price: a price changed since, in the catalog or in the provider's dashboard, means customers pay what the provider has, while the pricing page shows the catalog's. **Fix:** Put `billing.catalog.ts` back to what the provider sells, or rename the key to publish a new product at the catalog's price ([Sync](/docs/build/billing/catalog#sync): drift is reported, never fixed). `npx nuxt-backend billing sync --dry-run` lists the same drift. Check it again with `npx nuxt-backend doctor --only billing`."
     },
-    "billing-credit-benefits": {
+    "billing-credit-features": {
       "capability": "billing",
-      "title": "Credit benefits",
-      "url": "/docs/reference/cli/diagnostics#billing-credit-benefits",
-      "entry": "### `billing-credit-benefits`\n\nOn Polar, no product the package made still carries a `meter_credit` benefit the package attached (`managedBy` in its metadata) before the credit ledger granted credits. A benefit of your own is never counted.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Credit benefits | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The credit ledger grants a plan's and a pack's credits, and the app spends the ledger's balance. A package credit benefit left on a product has the provider grant the same credits a second time on its meter, a balance nothing in the app reads. **Fix:** Run `npx nuxt-backend billing sync`: it detaches the package's credit benefits from its products, each listed (`--dry-run` lists them first and changes nothing), and never a benefit of your own. Check it again with `npx nuxt-backend doctor --only billing`."
+      "title": "Credits at the provider",
+      "url": "/docs/reference/cli/diagnostics#billing-credit-features",
+      "entry": "### `billing-credit-features`\n\nOn Polar, no product the package made still carries a `meter_credit` benefit the package attached (`managedBy` in its metadata) before the credit ledger granted credits. A benefit of your own is never counted.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Credits at the provider | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The credit ledger grants a plan's and a pack's credits, and the app spends the ledger's balance. A package credit benefit left on a product has the provider grant the same credits a second time on its meter, a balance nothing in the app reads. **Fix:** Run `npx nuxt-backend billing sync`: it detaches the package's credit benefits from its products, each listed (`--dry-run` lists them first and changes nothing), and never a benefit of your own. Check it again with `npx nuxt-backend doctor --only billing`."
     },
     "billing-catalog-missing": {
       "capability": "billing",
@@ -325,11 +331,11 @@
       "url": "/docs/reference/cli/diagnostics#billing-gift-products",
       "entry": "### `billing-gift-products`\n\nOn Polar, every plan offered as a gift (`gift: { months }`) has a private one-time gift product per length, with none of the plan's benefits.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Plan gift products | Warns, never fails | Still a warning | No |\n\n**Why it matters:** A purchaser buys a plan's gift as its gift product for the length; the pass it buys is the backend's own record, so no other product is needed. A missing one refuses that gift, a public one shows the plan where nobody should buy it, and one with benefits grants its purchaser what was meant for someone else. **Fix:** Run `npx nuxt-backend billing sync`: it creates the missing products. Make a public one private, and detach a benefit, in the provider's dashboard. Check it again with `npx nuxt-backend doctor --only billing`."
     },
-    "billing-feature-benefits": {
+    "billing-feature-flags": {
       "capability": "billing",
-      "title": "Feature benefits",
-      "url": "/docs/reference/cli/diagnostics#billing-feature-benefits",
-      "entry": "### `billing-feature-benefits`\n\nEvery catalog feature is the provider's native feature-flag benefit.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Feature benefits | Warns, never fails | Still a warning | No |\n\n**Why it matters:** `useFeatures().has(key)` matches the feature benefit's metadata; another benefit type never matches. **Fix:** Run `npx nuxt-backend billing sync` to create the feature benefits. Check it again with `npx nuxt-backend doctor --only billing`."
+      "title": "Feature flags",
+      "url": "/docs/reference/cli/diagnostics#billing-feature-flags",
+      "entry": "### `billing-feature-flags`\n\nEvery catalog feature is the provider's native feature flag.\n\n| Capability | Title | In dev | Under `--prod` | `--fix` |\n|---|---|---|---|---|\n| `billing` | Feature flags | Warns, never fails | Still a warning | No |\n\n**Why it matters:** The customer portal lists one of another type as a note, not as a feature. `useFeatures().has(key)` works either way: it reads the catalog. **Fix:** Delete it in the provider's dashboard, then run `npx nuxt-backend billing sync`, which makes it a feature flag. Check it again with `npx nuxt-backend doctor --only billing`."
     },
     "billing-promotion-limits": {
       "capability": "billing",

@@ -755,10 +755,10 @@ describe('doctor — billing catalog', () => {
     'billing-organization',
     'billing-multiple-subscriptions',
     'billing-proration',
-    'billing-benefit-grace',
+    'billing-feature-grace',
     'billing-trial-abuse',
     'billing-portal',
-    'billing-feature-benefits',
+    'billing-feature-flags',
   ]
 
   it('says nothing about billing when no catalog is declared', async () => {
