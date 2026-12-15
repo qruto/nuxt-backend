@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addEmailTemplate, closeMatches, eject, EjectError, ejectables, ejectedFiles, rewriteImports, sourceOf } from '../../src/cli/eject'
 import { ejectedChanges, formatEjected } from '../../src/cli/upgrade/ejected'
 import { packageVersion } from '../../src/dirs'
+import { pageFile } from '../../src/pages'
 import { UI_PARTS } from '../../src/ui/registry'
 
 // `nuxt-backend eject`: the packaged source copied into an app, stamped
@@ -76,6 +77,48 @@ describe('eject', () => {
     await eject(root, 'page:login')
     expect(read('app/pages/login.vue')).not.toContain('definePageMeta')
     expect(read('app/pages/login.vue')).toContain('from \'#backend/runtime/shell/components/PageFrame.vue\'')
+  })
+
+  it('writes every page to the file Nuxt reads its default path from', async () => {
+    const written: Record<string, string> = {}
+    for (const { target } of ejectables(root).filter(entry => entry.kind === 'page')) written[target.slice('page:'.length)] = (await eject(root, target)).written[0]!
+    expect(written).toEqual({
+      acceptInvitation: 'app/pages/accept-invitation.vue',
+      accessibility: 'app/pages/legal/accessibility.vue',
+      admin: 'app/pages/admin.vue',
+      gifts: 'app/pages/gifts.vue',
+      invite: 'app/pages/invite.vue',
+      keepAccount: 'app/pages/account/keep.vue',
+      login: 'app/pages/login.vue',
+      pricing: 'app/pages/pricing.vue',
+      privacy: 'app/pages/legal/privacy.vue',
+      profile: 'app/pages/profile.vue',
+      referral: 'app/pages/r/[code].vue',
+      report: 'app/pages/report.vue',
+      security: 'app/pages/security.vue',
+      settings: 'app/pages/settings.vue',
+      subprocessors: 'app/pages/legal/subprocessors.vue',
+      terms: 'app/pages/legal/terms.vue',
+      unsubscribe: 'app/pages/unsubscribe.vue',
+      waitlist: 'app/pages/waitlist.vue',
+      welcome: 'app/pages/welcome.vue',
+    })
+  })
+
+  it('writes a page nuxt.config moved to the path it is at, one turned off to its default', async () => {
+    writeFileSync(join(root, 'nuxt.config.mjs'), 'export default { backend: { pages: { referral: \'/join/:code\', settings: \'account/preferences/\', pricing: false, welcome: \'/:step(\\\\d+)\' } } }\n')
+    expect((await eject(root, 'page:referral')).written).toEqual(['app/pages/join/[code].vue'])
+    expect((await eject(root, 'page:settings')).written).toEqual(['app/pages/account/preferences.vue'])
+    expect((await eject(root, 'page:pricing')).written).toEqual(['app/pages/pricing.vue'])
+    await expect(eject(root, 'page:welcome')).rejects.toThrow(/No page file name gives the path `pages\.welcome` sets, `\/:step\(\\d\+\)`/)
+    // A file in the way is the one at the moved path.
+    await expect(eject(root, 'page:referral')).rejects.toThrow(/app\/pages\/join\/\[code\]\.vue already exists/)
+  })
+
+  it('writes no page while nuxt.config does not load', async () => {
+    writeFileSync(join(root, 'nuxt.config.mjs'), 'throw new Error(\'broken\')\n')
+    await expect(eject(root, 'page:pricing')).rejects.toThrow(/nuxt\.config did not load/)
+    await expect(eject(root, 'AuthFormCode')).resolves.toBeDefined()
   })
 
   it('copies an email\'s own source as an override, and names the line a backend.ts it cannot edit needs', async () => {
@@ -169,9 +212,26 @@ describe('the helpers eject is built on', () => {
     expect(rewriteImports(text, 'src/runtime/auth/components/account/X.vue')).toBe('import a from \'#backend/a11y\'\nimport b from \'#backend/runtime/../convex/core/locale.js\'\nimport c from \'#backend/runtime/auth/components/account/view\'')
   })
 
+  it.each([
+    ['/', 'index'],
+    ['/r/:code', 'r/[code]'],
+    ['/r/:code()', 'r/[code]'],
+    ['/r/:code?', 'r/[[code]]'],
+    ['/help/:slug(.*)*', 'help/[...slug]'],
+    ['/drafts/:id-preview', 'drafts/[id]-preview'],
+    ['/files/v1.2', 'files/v1.2'],
+    ['/r/:code(\\d+)', undefined],
+    ['/r/:codes+', undefined],
+    ['/r/:codes*', undefined],
+  ])('names the page file for %s', (path, file) => {
+    expect(pageFile(path)).toBe(file)
+  })
+
   it('lists a template in every shape of defineBackend it can edit', async () => {
     const added = async (options: string) => (await addEmailTemplate(backendText(options), 'otp') || '').split('defineBackend(').at(-1)!.trimEnd().slice(0, -1)
     expect(await added('config')).toBe('{ ...config, email: { templates: { otp } } }')
+    const starter = readFileSync(join(import.meta.dirname, '../../templates/starter/backend/backend.ts'), 'utf8')
+    expect(await addEmailTemplate(starter, 'otp')).toContain('export const backend = defineBackend({ ...config, email: { templates: { otp } } })\n')
     expect(await added('{}')).toBe('{ email: { templates: { otp } } }')
     expect(await added('{ ...config, billing: { catalog } }')).toBe('{ ...config, billing: { catalog }, email: { templates: { otp } } }')
     expect(await added('{\n  ...config,\n  flags,\n}')).toBe('{\n  ...config,\n  flags,\n  email: { templates: { otp } },\n}')
