@@ -1,18 +1,5 @@
-import { parseArgs, type ArgsDef } from 'citty'
 import { BACKEND_ENV_NAMES } from '../env-push'
 import { DERIVED_DEPLOYMENT_ENV } from '../convex/core/env-registry'
-
-/**
- * A string flag given without a value — last, or followed by another flag —
- * as `--flag=`: the flag parser would otherwise take the next flag for its
- * value (`--preview --json`), or drop the bare flag altogether.
- */
-export function bareFlags(rawArgs: readonly string[], flags: readonly string[]): string[] {
-  return rawArgs.map((arg, index) => {
-    const next = rawArgs[index + 1]
-    return flags.includes(arg) && (next === undefined || next.startsWith('-')) ? `${arg}=` : arg
-  })
-}
 
 /**
  * What a bare `--force` (or `all`) replaces: every variable of the
@@ -54,10 +41,5 @@ export function parseForce(raw: unknown): ReadonlySet<string> | null {
  */
 export function forceRefusal(raw: unknown, { prod }: { prod: boolean }): string | null {
   if (!prod || !forcesEveryName(raw)) return null
-  return 'env push --prod refused: a bare --force (or all) would replace every value on production with .env.local\'s, which are the dev deployment\'s. Name what to replace, such as --force BILLING_ACCESS_TOKEN.'
-}
-
-/** `env push`'s raw arguments parsed, with a bare `--preview` (no name) and a bare `--force` (every name) read as such. */
-export function parseEnvPushArgs<T extends ArgsDef>(rawArgs: readonly string[], args: T): ReturnType<typeof parseArgs<T>> {
-  return parseArgs<T>(bareFlags(rawArgs, ['--preview', '--force']), args)
+  return 'a bare --force (or all) would replace every value on production with .env.local\'s, which are the dev deployment\'s. Name what to replace, such as --force BILLING_ACCESS_TOKEN.'
 }

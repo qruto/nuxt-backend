@@ -92,7 +92,7 @@ export async function syncSandboxCatalog(log) {
   const { runBillingSync } = await import(pathToFileURL(join(root, 'src/cli/billing.ts')).href)
   // The sync reads the token from the process env or the website's own env files.
   process.env.BILLING_ACCESS_TOKEN = keys.BILLING_ACCESS_TOKEN
-  const { exitCode } = await runBillingSync(websiteDir, { environment: 'sandbox' }, { print: line => log(line) })
-  if (exitCode !== 0) log('The catalog could not be synced to Polar\'s sandbox (see above): billing pages show empty states.')
-  return exitCode === 0
+  const { errors } = await runBillingSync(websiteDir, { environment: 'sandbox' }, { print: line => log(line) }).catch(error => ({ errors: [error] }))
+  if (errors.length > 0) log(`The catalog could not be synced to Polar's sandbox (${errors[0].message}): billing pages show empty states.`)
+  return errors.length === 0
 }

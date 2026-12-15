@@ -126,17 +126,17 @@ describe('env push --preview', () => {
     await push(['--preview', '--json', '--site-url', 'https://feat-checkout.example.app'])
 
     expect(calls()[0]!.args).toEqual(['env', 'list', '--names-only', '--preview-name', 'feat/checkout'])
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { deployment: string }
-    expect(report.deployment).toBe('preview:feat/checkout')
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { deployment: unknown }
+    expect(report.deployment).toEqual({ kind: 'preview', id: 'preview:feat/checkout' })
   })
 
   it.each([
     ['without a name outside a CI build', ['--preview'], 'needs the preview deployment\'s name'],
-    ['beside --prod', ['--prod', '--preview', 'feat-login'], 'one target'],
+    ['beside --prod', ['--prod', '--yes', '--preview', 'feat-login'], 'one target'],
   ])('is refused %s, before any call', async (_label, args, message) => {
     await push(args)
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(calls()).toEqual([])
     expect(printed.join('\n')).toContain(message)
   })
@@ -145,7 +145,7 @@ describe('env push --preview', () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', key)
     await push(['--preview', 'feat-login', '--site-url', 'https://feat-login.example.app'])
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(calls()).toEqual([])
     expect(printed.join('\n')).toContain(`a ${type} deploy key`)
   })
@@ -201,12 +201,12 @@ describe('env push --defaults', () => {
   it.each([
     ['production', ['--defaults', 'prod'], 'production never starts from generated values'],
     ['an unknown type', ['--defaults', 'staging'], '--defaults takes preview or dev'],
-    ['beside --prod', ['--defaults', 'preview', '--prod'], 'one target'],
+    ['beside --prod', ['--defaults', 'preview', '--prod', '--yes'], 'one target'],
     ['with a malformed --site-url', ['--defaults', 'preview', '--site-url', 'preview.example.com'], 'must be an http(s) URL'],
   ])('is refused for %s, before any call', async (_label, args, message) => {
     await push(args)
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(calls()).toEqual([])
     expect(printed.join('\n')).toContain(message)
   })
@@ -215,7 +215,7 @@ describe('env push --defaults', () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'prod:fake-prod-000|secret')
     await push(['--defaults', 'preview', '--site-url', 'https://preview.example.com'])
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(calls()).toEqual([])
   })
 })

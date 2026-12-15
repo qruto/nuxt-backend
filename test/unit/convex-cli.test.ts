@@ -46,6 +46,10 @@ if (args[0] === 'fail') {
   process.stderr.write('a header line\\nfirst line\\nsecond line\\n\\n\\u001B[31m✖\\u001B[39m deployment says no\\n')
   process.exitCode = 2
 }
+else if (args[0] === 'throw') {
+  process.stderr.write('Uncaught ConvexError: BILLING_ACCESS_TOKEN is not set\\n    at fail (convex/errors.ts:293:8)\\n    at async handler (convex/a.ts:1:2)\\n    at convex/b.ts:3:4\\n')
+  process.exitCode = 1
+}
 else if (args[0] === 'echo-stdin') {
   readStdin(stdin => process.stdout.write(JSON.stringify({ args, stdin })))
 }
@@ -142,6 +146,12 @@ describe('runConvex', () => {
       timedOut: false,
       stderrTail: 'first line second line ✖ deployment says no',
     })
+  })
+
+  it('quotes what a function that threw said, not its stack', async () => {
+    const { runConvex } = await import('#hub/convex-cli')
+    installFakeConvex()
+    await expect(runConvex(rootDir, ['throw'])).rejects.toMatchObject({ message: 'convex throw exited with code 1: Uncaught ConvexError: BILLING_ACCESS_TOKEN is not set' })
   })
 
   it('kills a hung CLI once the timeout passes, and says so', async () => {

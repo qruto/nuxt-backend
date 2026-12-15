@@ -9,6 +9,7 @@ import { runDev } from '../../src/cli/dev'
 import { resolveConvexCli } from '#hub/convex-cli'
 import { runEnvPush } from '../../src/env-push'
 import { fakeCredential } from '../helpers/secrets'
+import { ended } from '../helpers/cli-outcome'
 
 // Every value the package puts on a deployment goes through `convex env set`.
 // Here that CLI is a stand-in that refuses every write, and nothing the
@@ -147,8 +148,8 @@ describe('a failing convex env set', () => {
   it('env push --json reports the error per variable, and stays one JSON document', async () => {
     await runCommand(main, { rawArgs: ['env', 'push', '--json', '--cwd', rootDir] })
 
-    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { results: Array<{ name: string, outcome: string, error?: string }> }
-    expect(report.results.find(result => result.name === 'BILLING_ACCESS_TOKEN')).toMatchObject({ outcome: 'failed', error: 'convex env set exited with code 1: Error: the deployment refused the write' })
+    const report = JSON.parse(vi.mocked(console.log).mock.calls.flat().join('\n')) as { data: { results: Array<{ name: string, outcome: string, error?: string }> } }
+    expect(report.data.results.find(result => result.name === 'BILLING_ACCESS_TOKEN')).toMatchObject({ outcome: 'failed', error: 'convex env set exited with code 1: Error: the deployment refused the write' })
     expect(process.exitCode).toBe(1)
   })
 
@@ -163,14 +164,14 @@ describe('a failing convex env set', () => {
   it('billing sync reports the secret it could not store, never the secret', async () => {
     vi.stubEnv('FAKE_CONVEX_NAMES', 'BILLING_ACCESS_TOKEN')
     const lines: string[] = []
-    const { exitCode, report } = await runBillingSync(rootDir, {}, {
+    const { exitCode, data: report } = await ended(runBillingSync(rootDir, {}, {
       sync: async (_catalog, options) => ({
         log: [{ action: 'created', kind: 'webhook', key: options.webhookUrl!, id: 'wh_1' }],
         ids: { products: {}, meters: {} },
         webhook: { id: 'wh_1', secret: WEBHOOK_SECRET, created: true },
       }),
       print: line => lines.push(line),
-    })
+    }))
 
     expect(exitCode).toBe(1)
     expect(report?.webhook).toMatchObject({ url: 'https://fake-deployment-000.convex.site/billing/events', secret: 'not-stored' })
@@ -183,14 +184,14 @@ describe('a failing convex env set', () => {
     vi.stubEnv('FAKE_CONVEX_MODE', '')
     vi.stubEnv('FAKE_CONVEX_NAMES', 'BILLING_ACCESS_TOKEN,BACKEND_ENVIRONMENT')
     const lines: string[] = []
-    const { exitCode } = await runBillingSync(rootDir, { environment: 'production' }, {
+    const { exitCode } = await ended(runBillingSync(rootDir, { environment: 'production' }, {
       sync: async (_catalog, options) => ({
         log: [{ action: 'created', kind: 'webhook', key: options.webhookUrl!, id: 'wh_1' }],
         ids: { products: {}, meters: {} },
         webhook: { id: 'wh_1', secret: WEBHOOK_SECRET, created: true },
       }),
       print: line => lines.push(line),
-    })
+    }))
 
     expect(exitCode).toBe(0)
     // Every call names production; the one value read is BACKEND_ENVIRONMENT.

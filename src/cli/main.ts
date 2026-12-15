@@ -25,6 +25,7 @@ export const main = defineCommand({
   },
   subCommands: {
     init: () => import('./init').then(module => module.init),
+    add: () => import('./add').then(module => module.add),
     dev: () => import('./dev').then(module => module.dev),
     doctor: () => import('./doctor').then(module => module.doctor),
     env: () => import('./env').then(module => module.env),
@@ -35,6 +36,7 @@ export const main = defineCommand({
     eject: () => import('./eject').then(module => module.ejectCommand),
     deploy: () => import('./deploy').then(module => module.deploy),
     analyze: () => import('./analyze').then(module => module.analyze),
+    open: () => import('./open').then(module => module.open),
     mcp: () => import('./mcp').then(module => module.mcp),
   },
 })

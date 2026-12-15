@@ -138,7 +138,7 @@ describe('dev\'s key under --prod', () => {
     env({ BILLING_ACCESS_TOKEN: 'dev-key' })
     const findings = await runDoctorChecks(rootDir, { prod: true, only: ['billing'] })
     await COMMANDS['doctor --fix']!(true)
-    await COMMANDS['env rotate BILLING_WEBHOOK_SECRET']!(true)
+    await expect(COMMANDS['env rotate BILLING_WEBHOOK_SECRET']!(true)).rejects.toThrow('only the process env speaks for production')
     expect(sent).toEqual([])
     const skipped = findings.find(entry => entry.id === 'billing-organization')
     expect(skipped).toMatchObject({ status: 'warn', message: expect.stringContaining('The production deployment holds BILLING_ACCESS_TOKEN') })
@@ -166,13 +166,13 @@ describe('Polar\'s key', () => {
     await runEvery(false)
     expect(sent).toEqual([])
     const why = 'BILLING_PROVIDER is "paddle": set it to one of polar, stripe, dodo, creem.'
-    expect((await runBillingSync(rootDir, {}, { print: quiet })).refusal).toBe(`billing sync refused: ${why}`)
+    await expect(runBillingSync(rootDir, {}, { print: quiet })).rejects.toThrow(why)
     const organization = (await runDoctorChecks(rootDir, { prod: false, only: ['billing'] })).filter(entry => entry.id === 'billing-organization')
     expect(organization).toEqual([expect.objectContaining({ status: 'warn', fixHint: why })])
     const lines: string[] = []
     await fixProviderSettings(rootDir, { prod: false, confirm: async () => true, print: line => lines.push(line), email: false })
-    await runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, line => lines.push(line))
-    expect(lines).toEqual([expect.stringContaining(why), expect.stringContaining('env rotate BILLING_WEBHOOK_SECRET'), `[nuxt-backend] env rotate refused: ${why}`])
+    await expect(runRotate(rootDir, 'BILLING_WEBHOOK_SECRET', {}, line => lines.push(line))).rejects.toThrow(why)
+    expect(lines).toEqual([expect.stringContaining(why), expect.stringContaining('env rotate BILLING_WEBHOOK_SECRET')])
   })
 
   it('builds no Polar client for another provider\'s key, even past the types', () => {

@@ -196,7 +196,7 @@ describe('syncEmailOnFix', () => {
         if (inbound instanceof Error) throw inbound
         return inbound
       }),
-      apply: vi.fn(async () => ({ exitCode: applied, output: null })),
+      apply: vi.fn(async () => ({ data: null as never, errors: Array.from({ length: applied }, () => ({ code: 'failed', message: 'not stored' })) })),
     }
     const lines: string[] = []
     const asked: string[] = []

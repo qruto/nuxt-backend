@@ -195,8 +195,11 @@ export type CapabilityFinding = Pick<PreflightFinding, 'id' | 'status' | 'title'
  * finding.
  */
 export interface CapabilityStatus {
+  /** The capability: the name `--only` selects it by. */
   name: CapabilityName
+  /** Its name as the console shows it. */
   title: string
+  /** `live`, `test` (a provider's test mode, or off production), `missing` or `failing`. */
   state: CapabilityState
   /** Why it is in that state, in a clause. */
   reason: string

@@ -3,6 +3,7 @@ import { deploymentFlags } from '../env-push'
 import { liveSweeps, type SweepName } from '../api-doctor'
 import { BACKEND_MODULE, keepTheStar } from '../backend-file'
 import { ERASURE_LOST_COUNTED, ERASURE_OVERDUE_MS } from '../convex/core/erasure'
+import { DEPLOY_COMMAND } from './deploy/host'
 import type { ConfirmChange } from './provider-fix'
 
 // The calls Convex scheduled under a function name the app no longer
@@ -179,7 +180,7 @@ export async function rescheduleErasuresOnFix(rootDir: string, { prod, confirm, 
     return 'skipped'
   }
   if (lost === 'needs-push') {
-    say(`skipped: the deployment runs a backend that cannot schedule them again. Push this version first (${prod ? 'npx nuxt-backend deploy' : 'npx nuxt-backend dev'}), then run doctor --fix again.`)
+    say(`skipped: the deployment runs a backend that cannot schedule them again. Push this version first (${prod ? DEPLOY_COMMAND : 'npx nuxt-backend dev'}), then run doctor --fix again.`)
     return 'skipped'
   }
   if (!anyLost(lost)) return 'unchanged'

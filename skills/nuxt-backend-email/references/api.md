@@ -54,12 +54,12 @@ Types: `EmailSequenceStep`, `AnnouncementAudience`, `AnnouncementBroadcastState`
 
 Print the sign-in codes a dev deployment sent to a sandbox address (default delivered@resend.dev).
 
-- `<address>`: The sandbox address to read, such as delivered+agent@resend.dev
 - `--cwd`: Project directory
-- `--json`: Machine-readable output
+- `<address>`: The sandbox address to read, such as delivered+agent@resend.dev
 - `--prod`: Refused: the inbox is read on dev deployments only
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ address, deployment, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed.
+`--json`: the envelope, whose `data` is `{ address, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message's; bodies are never printed.
 
 ### `npx nuxt-backend email sync`
 
@@ -67,11 +67,12 @@ Create the email topics, the accounts' segment and the contact properties the `e
 
 - `--cwd`: Project directory
 - `--prod`: Sync production's email account and write the production deployment
-- `--dry-run`: Print each step it would take, and change nothing
 - `--webhook`: Point the webhook at this URL (default: <site>/email/events of the deployment written; "off" to leave it alone)
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment, dryRun, log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret: "stored" | "not-stored" | "none" }, senders, region, inbound: { support, inbox, domain, webhook, todo } | null }`, the secret never in it.
+`--json`: the envelope, whose `data` is `{ log: [{ action, kind, key, id?, note? }], webhook: { url, action, secret }, senders, region, inbound }`: `webhook.secret` is `stored`, `not-stored` or `none`, never the value, and `inbound` the support inbox, or `null`.
 
 ## Doctor findings
 

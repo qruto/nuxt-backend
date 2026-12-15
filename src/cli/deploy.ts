@@ -1,19 +1,18 @@
-import { resolve } from 'node:path'
-import { defineCommand } from 'citty'
 import { runConvex, spawnConvex } from '../convex-cli'
 import { runDoctorChecks } from '../diagnostics/engine'
-import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec, nonProductionDeployKey, setDeploymentEnv } from '../env-push'
-import { readEnvFiles } from '../deployment'
+import { deploymentBackendEnvironment, deploymentEnvNames, deploymentFunctionSpec, setDeploymentEnv } from '../env-push'
 import { keepManagedFiles } from '../scaffold'
 import { runBillingSync } from './billing'
 import { runEmailSync } from './email'
-import { canPrompt, progress, withContract } from './contract'
+import { canPrompt, type Outcome, progress, withContract } from './contract'
+import { refusal } from './failure'
+import { targetKeyRefusal } from './target'
 import { askOnTerminal } from './ask'
 import { runBuild } from './deploy/build'
 import { packageManagerOf } from './deploy/package-manager'
 import { ensureEmailWebhook } from './deploy/email-webhook'
 import { buildCommandAdvice, deployHost } from './deploy/host'
-import { runDeploy, type DeployBackend } from './deploy/run'
+import { runDeploy, type DeployBackend, type DeployReport } from './deploy/run'
 import { migrateDeployment } from './upgrade/data'
 
 /** The name of the deploy key `deploy` creates for the app's host. */
@@ -52,48 +51,38 @@ function convexBackend(rootDir: string, { json }: { json: boolean }): DeployBack
 export const deploy = withContract('deploy', {
   sideEffects: ['writes production', 'writes provider accounts', 'writes project files'],
   byFlag: {
-    '--dry-run': ['reads only'],
     '--build': ['writes production', 'writes a preview deployment'],
   },
-  json: '`{ dryRun, environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear',
+  data: '`{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear',
   exitCodes: {
-    0: 'production passes `doctor --prod`, or a dry run; a step that waits on a key only you hold is skipped, not failed',
-    1: 'refused, a step failed, or `doctor --prod` fails',
+    0: 'production passes `doctor --prod`, or a dry run',
+    1: 'a step or `doctor --prod` fails',
+    3: 'it stopped at a step only you can take: a sign-in, the site URL, a live key',
   },
-}, defineCommand({
+}, {
   meta: { name: 'deploy', description: 'Take production from nothing to a passing doctor --prod: link or create the production deployment, push its env, push the backend, sync the billing catalog, run the package\'s data migrations, register both webhooks, write the app\'s env into the Vercel project, then run doctor --prod. Safe to run again' },
   args: {
-    'cwd': { type: 'string', description: 'Project directory', default: '.' },
     'dry-run': { type: 'boolean', description: 'Print every step it would take, and change nothing', default: false },
     'sandbox': { type: 'boolean', description: 'A demo or staging app: set BACKEND_ENVIRONMENT=sandbox instead of production, and sync to the providers\' test modes', default: false },
     'build': { type: 'boolean', description: 'Run as the host\'s build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project\'s package manager; on production, then run the package\'s data migrations, and on a new preview put its env there first', default: false },
-    'json': { type: 'boolean', description: 'Print the outcome as one JSON document; progress goes to stderr', default: false },
   },
-  async run({ args }) {
-    const rootDir = resolve(process.cwd(), args.cwd)
-    const print = progress(args.json)
+  async run({ args, rootDir, json, dryRun, print }): Promise<Outcome<DeployReport> | undefined> {
     if (args.build) {
-      if (args.sandbox || args['dry-run']) {
-        console.error('[nuxt-backend] deploy --build takes no other flag: it never sets BACKEND_ENVIRONMENT, and it writes.')
-        process.exitCode = 1
-        return
-      }
+      if (args.sandbox || dryRun || json) throw refusal('--build takes no other flag: it never sets BACKEND_ENVIRONMENT, it writes, and its output is the build\'s.')
       const print = (line: string) => console.error(line)
-      process.exitCode = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, packageManager: packageManagerOf(rootDir), migrate: () => migrateDeployment(rootDir, { prod: true, dryRun: false, print, command: 'deploy --build' }), print })
-      return
+      const code = await runBuild({ backend: convexBackend(rootDir, { json: false }), convexDeploy: deployArgs => spawnConvex(rootDir, deployArgs), env: process.env, packageManager: packageManagerOf(rootDir), migrate: () => migrateDeployment(rootDir, { prod: true, dryRun: false, print, command: 'deploy --build' }), print })
+      // The host reads the build's own code, whatever it is.
+      if (code !== 0) process.exitCode = code
+      return undefined
     }
-    const key = nonProductionDeployKey({ ...readEnvFiles(rootDir), ...process.env })
-    if (key) {
-      console.error(`[nuxt-backend] deploy refused: CONVEX_DEPLOY_KEY is a ${key} deployment key, and the Convex CLI would act on that deployment instead of production. Use the production deploy key, or unset it to use your Convex login.`)
-      process.exitCode = 1
-      return
-    }
+    const refused = targetKeyRefusal(rootDir, true)
+    if (refused) throw refusal(refused)
     const host = deployHost(rootDir)
-    print(`[nuxt-backend] deploy → production${args.sandbox ? ' as a sandbox' : ''}, ${host.kind === 'vercel' ? 'the linked Vercel project' : 'a host you set by hand'}${args['dry-run'] ? ' — dry run' : ''}`)
-    const { exitCode, report } = await runDeploy({ dryRun: args['dry-run'], sandbox: args.sandbox }, {
-      backend: convexBackend(rootDir, { json: args.json }),
+    print(`[nuxt-backend] deploy → production${args.sandbox ? ' as a sandbox' : ''}, ${host.kind === 'vercel' ? 'the linked Vercel project' : 'a host you set by hand'}${dryRun ? ' — dry run' : ''}`)
+    const run = await runDeploy({ dryRun, sandbox: args.sandbox }, {
+      backend: convexBackend(rootDir, { json }),
       host,
-      ...(!args.json && canPrompt() ? { ask: askOnTerminal } : {}),
+      ...(!json && canPrompt() ? { ask: askOnTerminal } : {}),
       env: process.env,
       billingSync: options => runBillingSync(rootDir, options, { print }),
       emailWebhook: (apiKey, url, options) => ensureEmailWebhook(apiKey, url, options),
@@ -103,7 +92,6 @@ export const deploy = withContract('deploy', {
       buildAdvice: host.kind === 'vercel' ? buildCommandAdvice(rootDir) : null,
       print,
     })
-    if (args.json) console.log(JSON.stringify(report, null, 2))
-    if (exitCode !== 0) process.exitCode = exitCode
+    return { ...run, deployment: { kind: 'production' } }
   },
-}))
+})

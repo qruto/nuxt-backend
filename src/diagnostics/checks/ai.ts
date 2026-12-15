@@ -330,7 +330,7 @@ export function moderationKeyFinding(name: string, providers: readonly NamedMode
     id,
     'warn',
     `The backend names ${listed(readers)}, but ${name} is not set on the deployment: every check it is asked for is refused, and the content is refused as unchecked.`,
-    `Add ${name} to .env.local and run \`npx nuxt-backend env push${prod ? ' --prod' : ''}\`.`,
+    `Add ${name} to .env.local and run \`npx nuxt-backend env push${prod ? ' --prod --yes' : ''}\`.`,
   )
 }
 

@@ -2,7 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { addEmailTemplate, closeMatches, eject, EjectError, ejectables, ejectedFiles, rewriteImports, sourceOf } from '../../src/cli/eject'
+import { addEmailTemplate, closeMatches, eject, ejectables, ejectedFiles, rewriteImports, sourceOf } from '../../src/cli/eject'
+import { packagedFunctions } from '../../src/api-lock'
+import { CommandFailure } from '../../src/cli/failure'
 import { ejectedChanges, formatEjected } from '../../src/cli/upgrade/ejected'
 import { packageVersion } from '../../src/dirs'
 import { pageFile } from '../../src/pages'
@@ -200,9 +202,33 @@ describe('eject', () => {
   })
 
   it('names the close matches of an unknown name, and writes nothing', async () => {
-    await expect(eject(root, 'PricingCard')).rejects.toThrow(EjectError)
+    await expect(eject(root, 'PricingCard')).rejects.toThrow(CommandFailure)
     await expect(eject(root, 'PricingCard')).rejects.toThrow(/`PricingPlanCard`/)
     expect(closeMatches('pricing', ['PricingTable', 'AuthForm', 'page:pricing'])).toEqual(['page:pricing', 'PricingTable'])
+  })
+})
+
+describe('eject api', () => {
+  it('lists every packaged function in place of the star, and changes nothing the app exports', async () => {
+    expect((await eject(root, 'api')).written).toEqual(['backend/backend.ts'])
+    const listed = /export \{([^}]+)\} from 'nuxt-backend\/api'/.exec(read('backend/backend.ts'))![1]!.split(',').map(name => name.trim()).filter(Boolean)
+    expect(read('backend/backend.ts')).not.toContain('export * from')
+    expect(listed.sort()).toEqual(packagedFunctions().map(({ name }) => name).sort())
+  })
+
+  it('leaves out a function the app replaces', async () => {
+    const { name } = packagedFunctions()[0]!
+    writeFileSync(join(root, 'backend/backend.ts'), `${read('backend/backend.ts')}\nexport const ${name} = 1\n`)
+    await eject(root, 'api')
+    expect(/export \{([^}]+)\} from/.exec(read('backend/backend.ts'))![1]!.split(',').map(entry => entry.trim())).not.toContain(name)
+  })
+
+  it('refuses a file with no star, and plans without writing', async () => {
+    const before = read('backend/backend.ts')
+    expect((await eject(root, 'api', { dryRun: true })).written).toEqual(['backend/backend.ts'])
+    expect(read('backend/backend.ts')).toBe(before)
+    await eject(root, 'api')
+    await expect(eject(root, 'api')).rejects.toThrow('it lists its functions already')
   })
 })
 

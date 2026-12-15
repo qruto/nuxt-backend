@@ -18,7 +18,7 @@ export function guestJobsFinding(rootDir: string, deployed: readonly string[], {
     'protection-guest-jobs',
     'warn',
     'A job queue lets signed-out visitors start jobs (`guest`), but PROTECTION_PROOF_SECRET is not set on the deployment: no proof names a visitor, so every guest job is refused.',
-    `Add PROTECTION_PROOF_SECRET to .env.local and run \`npx nuxt-backend env push${prod ? ' --prod' : ''}\`; the Nuxt server needs the same value.`,
+    `Add PROTECTION_PROOF_SECRET to .env.local and run \`npx nuxt-backend env push${prod ? ' --prod --yes' : ''}\`; the Nuxt server needs the same value.`,
   )]
 }
 

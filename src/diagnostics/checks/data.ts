@@ -2,6 +2,7 @@ import type { AppConfig } from '../context'
 import { configFileFinding, configPartsOf } from '../../config-file'
 import { gatewayKeyFinding, convexGatewayProviderInstalled, provenanceKeyFinding, isModerationKey, moderationKeyFinding, moderationImagesFinding, moderationProvidersFinding } from './ai'
 import { devScriptFinding } from '../../cli/dev'
+import { DEPLOY_COMMAND } from '../../cli/deploy/host'
 import { envExampleFinding } from '../../env-example'
 import { bundleDuplicatesFindings } from '../../bundle-duplicates'
 import { existsSync } from 'node:fs'
@@ -46,7 +47,7 @@ export function functionContractFindings(rootDir: string, identifiers: ReadonlyS
         'function-contract',
         'fail',
         `Deployed functions missing: ${missing.slice(0, 12).join(', ')}${missing.length > 12 ? ` and ${missing.length - 12} more` : ''} — the composables that call them get nothing back.`,
-        'The deployment holds another version\'s push, or backend.ts leaves them out. Push with `npx nuxt-backend dev` (`npx nuxt-backend deploy` for production).',
+        `The deployment holds another version's push, or backend.ts leaves them out. Push with \`npx nuxt-backend dev\` (\`${DEPLOY_COMMAND}\` for production).`,
       )]
 }
 
@@ -74,7 +75,7 @@ function requiredDeploymentEnvFinding(name: string, isSet: boolean, prod: boolea
     deploymentEnvId(name),
     'fail',
     `${name} is not set on the Convex deployment (required — a deploy fails without it).`,
-    prod ? `Add it to .env.local and run \`npx nuxt-backend env push --prod\`, or: ${byHand}` : `Run \`npx nuxt-backend env push\` (dev fills it in), or: ${byHand}`,
+    prod ? `Add it to .env.local and run \`npx nuxt-backend env push --prod --yes\`, or: ${byHand}` : `Run \`npx nuxt-backend env push\` (dev fills it in), or: ${byHand}`,
   )
 }
 

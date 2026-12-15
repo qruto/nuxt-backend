@@ -114,14 +114,16 @@ Types: `FunnelBreakdownRow`, `FunnelCohort`, `FunnelDimension`, `FunnelReport`, 
 
 Let addresses sign up while the app is closed: an invitation by address each, as the admin console's Access tab gives one, with no email sent. An address with an account is skipped.
 
-- `<email>`: The address to admit; name several, or separate them with commas
 - `--cwd`: Project directory
+- `<email>`: The address to admit; name several, or separate them with commas
 - `--prod`: Admit on the production deployment
 - `--label`: What the Access tab lists the invitations under (default "command line")
 - `--days`: How many days the invitations admit (default 30, at most 365)
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print which addresses it would admit, and admit none; one that has an account is only found, and skipped, by the run itself
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment: "dev" | "production", status: "admitted" | "refused" | "missing" | "failed", admitted, skipped: [{ email, reason: "malformed" | "reserved" | "account" }], expiresAt, note? }`: `expiresAt` is epoch ms, or `null` when refused.
+`--json`: the envelope, whose `data` is `{ admitted, skipped: [{ email, reason }], expiresAt }`: `reason` is `malformed`, `reserved` or `account`, and `expiresAt` epoch ms.
 
 ## Doctor findings
 

@@ -12,7 +12,7 @@ import { REQUIRED_FUNCTION_EXPORTS } from '../../src/contract'
 import { runConvex } from '#hub/convex-cli'
 import { CAPABILITY_NAMES } from '../../src/convex/core/capabilities'
 import { scaffoldBackendFiles } from '../../src/scaffold'
-import { aheadOfCode, contentFile, read } from '../docs/helpers'
+import { contentFile, read } from '../docs/helpers'
 
 // The capabilities `nuxt-backend doctor` opens with: its checks, run once,
 // read per capability. The deployment's env names are listed once and handed
@@ -84,8 +84,7 @@ async function capabilities(args: string[] = []): Promise<StatusReport> {
 }
 
 describe('the capabilities nuxt-backend doctor opens with', () => {
-  // Not while the CLI page describes 0.7.0, where the envelope carries the capabilities.
-  it.skipIf(aheadOfCode(contentFile('/docs/reference/cli')))('opens with what the CLI page shows, line for line', async () => {
+  it('opens with what the CLI page shows, line for line', async () => {
     const page = read(contentFile('/docs/reference/cli'))
     const section = page.slice(page.indexOf('### Capabilities'))
     const example = section.slice(section.indexOf('```text\n') + '```text\n'.length, section.indexOf('\n```', section.indexOf('```text'))).split('\n')
@@ -240,9 +239,9 @@ describe('the capabilities nuxt-backend doctor opens with', () => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-otter-123|secret')
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     await doctor(['--prod'])
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
-    expect(error.mock.calls.flat().join('\n')).toContain('dev deployment key')
+    expect(error.mock.calls.flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a dev deploy key')
   })
 })
 

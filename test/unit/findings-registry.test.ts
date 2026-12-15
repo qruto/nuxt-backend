@@ -117,9 +117,9 @@ describe('the JSON Schema', () => {
     $id: string
     required: string[]
     properties: Record<string, unknown>
-    $defs: Record<'data' | 'capability' | 'error', { required: string[], properties: Record<string, unknown> }> & { finding: { required: string[], properties: { capability: { enum: string[] }, status: { enum: string[] }, id: { pattern: string } } } }
+    $defs: Record<'DoctorData' | 'ReportedCapability' | 'EnvelopeError', { required: string[], properties: Record<string, unknown> }> & { Finding: { required: string[], properties: { capability: { enum: string[] }, status: { enum: string[] } } } }
   }
-  const item = schema.$defs.finding
+  const item = schema.$defs.Finding
 
   it('is published where the report says', () => {
     expect(schema.$id).toBe(schemaUrl('doctor'))
@@ -135,9 +135,9 @@ describe('the JSON Schema', () => {
     }, { prod: false, dryRun: false, repairs: [] })
     expect(Object.keys(report).sort()).toEqual(Object.keys(schema.properties).sort())
     expect([...schema.required].sort()).toEqual(Object.keys(report).sort())
-    expect(Object.keys(report.data).sort()).toEqual(Object.keys(schema.$defs.data.properties).sort())
-    expect(Object.keys(report.data.capabilities[0]!).sort()).toEqual([...schema.$defs.capability.required].sort())
-    expect(Object.keys(report.errors[0]!).sort()).toEqual([...schema.$defs.error.required].sort())
+    expect(Object.keys(report.data).sort()).toEqual(Object.keys(schema.$defs.DoctorData.properties).sort())
+    expect(Object.keys(report.data.capabilities[0]!).sort()).toEqual([...schema.$defs.ReportedCapability.required].sort())
+    expect(Object.keys(report.errors[0]!).sort()).toEqual([...schema.$defs.EnvelopeError.required].sort())
     expect(Object.keys(report.data.findings[0]!).sort()).toEqual([...item.required].sort())
     expect(Object.keys(item.properties).sort()).toEqual([...item.required].sort())
     expect(report).toMatchObject({ ok: false, command: 'doctor', errors: [{ code: 'auth-secret', fix: 'Set it again.', docs: 'https://nuxt-backend.dev/d/auth-secret' }] })
@@ -166,10 +166,9 @@ describe('the JSON Schema', () => {
     expect(envelope(finding('convex-codegen', 'fail', 'No codegen.')).next).toEqual([])
   })
 
-  it('names the capabilities and statuses the code has, and admits every id', () => {
-    expect(item.properties.capability.enum).toEqual(CAPABILITY_NAMES)
-    expect(item.properties.status.enum).toEqual(['pass', 'warn', 'fail'])
-    for (const id of ids) expect(id).toMatch(new RegExp(item.properties.id.pattern))
+  it('names the capabilities and statuses the code has', () => {
+    expect(item.properties.capability.enum).toEqual([...CAPABILITY_NAMES].sort())
+    expect(item.properties.status.enum).toEqual(['fail', 'pass', 'warn'])
   })
 })
 

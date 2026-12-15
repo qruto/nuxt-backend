@@ -123,7 +123,7 @@ describe('the live probes', () => {
     expect(findings['site-gated-page']).toMatchObject({ status: 'fail', message: expect.stringContaining('x-vercel-cache: HIT') })
     expect(findings['monitoring-health']).toMatchObject({ status: 'fail', message: expect.stringContaining('detail') })
     // env push leaves a value already set, so the fix forces it.
-    expect(findings['monitoring-health']!.fixHint).toContain('env push --prod --force BACKEND_ENVIRONMENT')
+    expect(findings['monitoring-health']!.fixHint).toContain('env push --prod --yes --force BACKEND_ENVIRONMENT')
     // The fix names the package's own variable, never the platform's.
     expect(findings['site-backend-url']!.fixHint).toContain('NUXT_PUBLIC_BACKEND_URL')
     expect(findings['site-backend-url']!.fixHint).not.toContain('CONVEX_DEPLOYMENT')

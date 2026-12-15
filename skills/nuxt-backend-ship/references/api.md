@@ -108,14 +108,14 @@ Types: `BackendEslintOptions`.
 Show each capability's state — live, test, missing or failing — and the versions, then check the project, the deployment and the providers.
 
 - `--cwd`: Project directory
-- `--json`: Print one JSON document: the envelope, with the run as `data`
 - `--fix`: Repair what the checks can: the scaffold files, mounts and routes, the env (`env push`), at a terminal the first administrator, then `email sync`, the provider settings the billing findings recommend and a webhook endpoint turned back on, each confirmed at a terminal
 - `--yes`: With --fix: make the changes without asking; implied without a terminal, in CI and under a coding agent, except on production, where it is spelled out. --json does not imply it: at a terminal, doctor --fix --json lists the changes and makes none
 - `--dry-run`: With --fix: name the repairs it would make, and make none
 - `--prod`: Check the production deployment: missing email/billing config becomes a failure, its switches and email are read, and its live site is probed
 - `--only`: Check only these capabilities, comma-separated: auth, data, jobs, billing, email, notifications, ai, protection, monitoring, flags, analytics, hosting
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ schema, ok, command, version, dryRun, deployment, data: { project, status, capabilities, findings, summary, repairs? }, errors: [{ code, message, fix, docs }], next }`, described by https://nuxt-backend.dev/schemas/doctor.json; each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `data.repairs` names the repairs made, and their progress goes to stderr.
+`--json`: the envelope, whose `data` is `{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made.
 
 ### `npx nuxt-backend env push`
 
@@ -126,24 +126,26 @@ Sync backend env from .env(.local) to the Convex deployment (dev deployments als
 - `--preview`: Act on the preview deployment of this name (empty: the branch the CI build names, as convex deploy does); fills AUTH_SECRET, test-mode email and sandbox billing
 - `--defaults`: Write the project env defaults new deployments of this type start with: preview or dev
 - `--site-url`: The SITE_URL to write, replacing the one already set (a preview's own origin)
-- `--dry-run`: Print the plan without setting anything
 - `--force`: Replace values already on the deployment with the local ones: a comma-separated list of names, or every name but BACKEND_ENVIRONMENT when bare (or "all"), which --prod refuses
-- `--json`: Machine-readable output
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ deployment, dev, results: [{ name, action, detail, outcome, error }], missingRequired }`: `deployment` names what was written (`dev:<slug>`, `production`, `preview:<name>`, `defaults:<type>`); values never appear.
+`--json`: the envelope, whose `data` is `{ results: [{ name, action, detail, outcome, error? }], missingRequired }`; values never appear.
 
 ### `npx nuxt-backend env rotate`
 
 Rotate AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET with no downtime: the new value beside the old, then the old retired.
 
-- `<name>`: The secret: AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET
 - `--cwd`: Project directory
+- `<name>`: The secret: AUTH_SECRET, EMAIL_WEBHOOK_SECRET or BILLING_WEBHOOK_SECRET
 - `--prod`: Rotate production's secret
-- `--dry-run`: Print each step it would take, and change nothing
 - `--retire`: AUTH_SECRET: retire the old value now, not after the 30-day window (after a leak)
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--dry-run`: Print the plan, and write nothing
+- `--yes`: Confirm the write to production
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ name, deployment, dryRun, steps: [{ step, outcome: "done" | "planned" | "skipped" | "manual", note? }], state, retiresAt? }`: the steps it took and the secret's new state; values never appear.
+`--json`: the envelope, whose `data` is `{ name, steps: [{ step, outcome, note? }], state, retiresAt? }`: `outcome` is `done`, `planned`, `skipped` or `manual`, and `state` `rotating`, `rotated` or `unchanged`; values never appear.
 
 ### `npx nuxt-backend deploy`
 
@@ -153,9 +155,9 @@ Take production from nothing to a passing doctor --prod: link or create the prod
 - `--dry-run`: Print every step it would take, and change nothing
 - `--sandbox`: A demo or staging app: set BACKEND_ENVIRONMENT=sandbox instead of production, and sync to the providers' test modes
 - `--build`: Run as the host's build command: put the env the first push needs on production (AUTH_SECRET, SITE_URL from the host), then convex deploy builds the app against the backend with the project's package manager; on production, then run the package's data migrations, and on a new preview put its env there first
-- `--json`: Print the outcome as one JSON document; progress goes to stderr
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ dryRun, environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear.
+`--json`: the envelope, whose `data` is `{ environment, host, steps: [{ id, capability, title, outcome, detail }], doctor }`: `outcome` is `done`, `unchanged`, `planned`, `skipped` or `failed`, `doctor` is `{ pass, warn, fail, failing }` or null; values never appear.
 
 ### `npx nuxt-backend analyze`
 
@@ -166,9 +168,9 @@ Measure the backend's Convex bundle and the Nuxt app's client and server bundles
 - `--max-convex`: Fail when the Convex bundle's code, without source maps, is larger (8MB, 500kB)
 - `--max-client`: Fail when the Nuxt client bundle is larger
 - `--max-server`: Fail when the Nuxt server bundle is larger
-- `--json`: Print the report as one JSON document; progress goes to stderr
+- `--json`: Print one JSON document, the envelope; progress goes to stderr
 
-`--json`: `{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`: `id` is `convex`, `client` or `server`, and `bytes` is the code without source maps; progress goes to stderr.
+`--json`: the envelope, whose `data` is `{ version, ranAt, bundles: [{ id, title, bytes, gzipBytes, sourceMapBytes, parts, packages, shares, insights, notes }], budgets: [{ bundle, flag, limit, bytes, over, grew }], failures: [{ half, message }] }`: `id` is `convex`, `client` or `server`, and `bytes` is the code without source maps.
 
 ### `npx nuxt-backend mcp`
 
@@ -176,8 +178,6 @@ Run the developer MCP server for your coding agent over stdio: doctor, the capab
 
 - `--cwd`: Project directory
 - `--prod`: Read production: the tools that read answer for it, and no tool that writes is listed
-
-`--json`: none: it speaks MCP on stdin and stdout until the client closes it.
 
 ## Doctor findings
 

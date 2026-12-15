@@ -67,7 +67,7 @@ describe('--prod with a non-production deploy key', () => {
   // The Convex CLI follows CONVEX_DEPLOY_KEY and ignores --prod: a dev key
   // would make a production command act on dev without saying so.
   it.each([
-    ['env push', ['env', 'push', '--prod']],
+    ['env push', ['env', 'push', '--prod', '--yes']],
     ['doctor', ['doctor', '--json', '--prod']],
   ])('%s refuses before touching the deployment', async (_label, args) => {
     vi.stubEnv('CONVEX_DEPLOY_KEY', 'dev:happy-otter-123|secret')
@@ -75,15 +75,15 @@ describe('--prod with a non-production deploy key', () => {
 
     await runCommand(main, { rawArgs: [...args, '--cwd', rootDir] })
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
-    expect(error.mock.calls.flat().join('\n')).toContain('dev deployment key')
+    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a dev deploy key')
   })
 
   // The Convex CLI loads the key from the project's env files too (the shell
   // wins, then .env.local, then .env), so a key kept there counts the same.
   it.each([
-    ['.env.local', ['env', 'push', '--prod']],
+    ['.env.local', ['env', 'push', '--prod', '--yes']],
     ['.env', ['doctor', '--json', '--prod']],
   ])('a dev key in %s is refused too (%s)', async (file, args) => {
     writeFileSync(join(rootDir, file), 'CONVEX_DEPLOY_KEY=dev:happy-otter-123|secret\n')
@@ -91,9 +91,9 @@ describe('--prod with a non-production deploy key', () => {
 
     await runCommand(main, { rawArgs: [...args, '--cwd', rootDir] })
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
-    expect(error.mock.calls.flat().join('\n')).toContain('dev deployment key')
+    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a dev deploy key')
   })
 
   it('a production key in the shell wins over a dev key in .env.local', async () => {
@@ -123,9 +123,9 @@ describe('a dev push with a deploy key for another deployment', () => {
 
     await runCommand(main, { rawArgs: [...args, '--cwd', rootDir] })
 
-    expect(process.exitCode).toBe(1)
+    expect(process.exitCode).toBe(2)
     expect(vi.mocked(runConvex)).not.toHaveBeenCalled()
-    expect(error.mock.calls.flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a prod deploy key')
+    expect([...error.mock.calls, ...vi.mocked(console.log).mock.calls].flat().join('\n')).toContain('CONVEX_DEPLOY_KEY is a prod deploy key')
   })
 
   it('doctor without --fix only reads, so it still runs', async () => {
@@ -176,7 +176,7 @@ describe('doctor --prod target', () => {
   // from the sandbox to production, and then block production's own sync.
   it.each([
     ['without --prod', [], '`npx nuxt-backend billing sync`:'],
-    ['with --prod', ['--prod'], '`npx nuxt-backend billing sync --env production`:'],
+    ['with --prod', ['--prod'], '`npx nuxt-backend billing sync --env production --yes`:'],
   ])('points the billing webhook secret at billing sync, never at .env.local (%s)', async (_label, args, command) => {
     const report = await doctor(args)
     for (const id of ['billing-webhook-secret', 'deployment-billing-webhook-secret', 'billing-webhook-route']) {

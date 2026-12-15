@@ -1264,6 +1264,15 @@
       "--force",
       "--agents",
       "--no-agents",
+      "--dry-run",
+      "--json"
+    ],
+    "add": [
+      "--cwd",
+      "<capability>",
+      "--provider",
+      "--from",
+      "--dry-run",
       "--json"
     ],
     "dev": [
@@ -1272,12 +1281,12 @@
     ],
     "doctor": [
       "--cwd",
-      "--json",
       "--fix",
       "--yes",
       "--dry-run",
       "--prod",
-      "--only"
+      "--only",
+      "--json"
     ],
     "env push": [
       "--cwd",
@@ -1285,25 +1294,28 @@
       "--preview",
       "--defaults",
       "--site-url",
-      "--dry-run",
       "--force",
+      "--dry-run",
+      "--yes",
       "--json"
     ],
     "env rotate": [
-      "<name>",
       "--cwd",
+      "<name>",
       "--prod",
-      "--dry-run",
       "--retire",
+      "--dry-run",
+      "--yes",
       "--json"
     ],
     "billing sync": [
       "--cwd",
       "--env",
-      "--dry-run",
       "--webhook",
       "--force",
       "--adopt",
+      "--dry-run",
+      "--yes",
       "--json"
     ],
     "billing check": [
@@ -1313,34 +1325,41 @@
     ],
     "billing reset": [
       "--cwd",
+      "--prod",
+      "--dry-run",
       "--json"
     ],
     "billing resync": [
       "--cwd",
       "--prod",
       "--entity",
+      "--dry-run",
+      "--yes",
       "--json"
     ],
     "access admit": [
-      "<email>",
       "--cwd",
+      "<email>",
       "--prod",
       "--label",
       "--days",
+      "--dry-run",
+      "--yes",
       "--json"
     ],
     "email sync": [
       "--cwd",
       "--prod",
-      "--dry-run",
       "--webhook",
+      "--dry-run",
+      "--yes",
       "--json"
     ],
     "email inbox": [
-      "<address>",
       "--cwd",
-      "--json",
-      "--prod"
+      "<address>",
+      "--prod",
+      "--json"
     ],
     "upgrade": [
       "--cwd",
@@ -1352,10 +1371,11 @@
       "--json"
     ],
     "eject": [
-      "<target>",
       "--cwd",
+      "<target>",
       "--list",
       "--force",
+      "--dry-run",
       "--json"
     ],
     "deploy": [
@@ -1371,6 +1391,12 @@
       "--max-convex",
       "--max-client",
       "--max-server",
+      "--json"
+    ],
+    "open": [
+      "--cwd",
+      "<target>",
+      "--prod",
       "--json"
     ],
     "mcp": [

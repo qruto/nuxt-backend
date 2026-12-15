@@ -105,7 +105,7 @@ export function planWebhook(option: string | undefined, { prod, deployment, env 
   if (option && !isHttpUrl(option)) return { refusal: '--webhook takes an http(s) URL, or off.' }
   const flag = prod ? ' --prod' : ''
   const unavailable = ({ reason, remedy }: Unavailable): WebhookPlan => prod
-    ? { refusal: `--env production refused: ${reason} ${remedy}, or pass --webhook off to leave the webhook alone.` }
+    ? { refusal: `${reason} ${remedy}, or pass --webhook off to leave the webhook alone.` }
     : { skip: `Webhook skipped: ${reason} ${remedy}.` }
 
   const target = option ? { url: option } : derivedWebhookUrl(deployment, env, flag)

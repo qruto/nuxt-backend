@@ -1,49 +1,28 @@
-import { defineCommand } from 'citty'
 import { CAPABILITY_NAMES, type CapabilityName } from '../convex/core/capabilities'
-import { diagnose, doctorEnvelope, repair, repairsFor, type Diagnosis, type RepairReport } from '../diagnostics/engine'
+import { diagnose, doctorOutcome, type DoctorData, repair, repairsFor, type Diagnosis, type RepairReport } from '../diagnostics/engine'
 import { formatPreflightSummary } from '../diagnostics/preflight'
 import { formatCapabilities, terminalShowsColor } from '../diagnostics/status'
 import { devPushRefusal } from '../env-push'
-import { canPrompt, cwdArg, progress, projectRoot, withContract } from './contract'
-import { refuseNonProductionKey } from './target'
+import { canPrompt, type Outcome, withContract } from './contract'
+import { refusal } from './failure'
+import { targetKeyRefusal } from './target'
 
 /**
- * Refuse `doctor --fix` without `--prod`, a push to the dev deployment,
- * when the deploy key the Convex CLI will use selects another deployment
- * (see `devPushRefusal`; `env push` asks it through `deployKeyRefusal`).
- * True when refused.
+ * Why the run may not read or repair the deployment the flags name, or
+ * undefined: a deploy key the Convex CLI would follow to another one. A run
+ * on dev that only reads takes any key.
  */
-function refuseDevFixKey(rootDir: string): boolean {
-  const refusal = devPushRefusal(rootDir)
-  if (!refusal) return false
-  console.error(`[nuxt-backend] doctor --fix refused: ${refusal}`)
-  process.exitCode = 1
-  return true
+function keyRefusal(rootDir: string, { prod, repairs }: { prod: boolean, repairs: boolean }): string | undefined {
+  if (prod) return targetKeyRefusal(rootDir, true)
+  return repairs ? devPushRefusal(rootDir) ?? undefined : undefined
 }
 
-/**
- * Whether the run is refused before it reads anything: `--prod` with a
- * deploy key for another deployment, or a repair of the dev deployment with
- * a key for another one. The refusal is printed.
- */
-function refused(rootDir: string, args: { 'prod': boolean, 'fix': boolean, 'dry-run': boolean }): boolean {
-  if (refuseNonProductionKey(args.prod, rootDir)) return true
-  return args.fix && !args['dry-run'] && !args.prod && refuseDevFixKey(rootDir)
-}
-
-/**
- * `--only billing,email`: the capabilities to check, or `undefined` for all.
- * Null (with the error printed) when a name isn't a capability.
- */
-function parseOnly(raw: unknown): CapabilityName[] | undefined | null {
-  if (typeof raw !== 'string' || raw.trim() === '') return undefined
+/** `--only billing,email`: the capabilities to check, or `undefined` for all. A name that is none is refused. */
+function parseOnly(raw: string | undefined): CapabilityName[] | undefined {
+  if (!raw?.trim()) return undefined
   const names = raw.split(',').map(name => name.trim().toLowerCase()).filter(Boolean)
   const unknown = names.filter(name => !(CAPABILITY_NAMES as string[]).includes(name))
-  if (unknown.length > 0) {
-    console.error(`[nuxt-backend] doctor --only: ${unknown.join(', ')} is not a capability. Capabilities: ${CAPABILITY_NAMES.join(', ')}.`)
-    process.exitCode = 1
-    return null
-  }
+  if (unknown.length > 0) throw refusal(`--only: ${unknown.join(', ')} is not a capability. Capabilities: ${CAPABILITY_NAMES.join(', ')}.`)
   return names as CapabilityName[]
 }
 
@@ -72,43 +51,42 @@ function formatDoctor({ findings, report, project }: Diagnosis, { only, planned 
  * asks nothing and implies nothing, so without `--yes` its changes are
  * listed and left.
  */
-function runRepairs(rootDir: string, scope: { prod: boolean, only?: CapabilityName[] }, args: { json: boolean, yes: boolean }): Promise<RepairReport> {
+function runRepairs(rootDir: string, scope: { prod: boolean, only?: CapabilityName[] }, { json, yes, print }: { json: boolean, yes: boolean, print: (line: string) => void }): Promise<RepairReport> {
   const person = canPrompt()
-  return repair(rootDir, { ...scope, print: progress(args.json), interactive: person && !args.json, yes: args.yes || (!person && !scope.prod) })
+  return repair(rootDir, { ...scope, print, interactive: person && !json, yes: yes || (!person && !scope.prod) })
 }
 
 export const doctor = withContract('doctor', {
   sideEffects: ['reads only'],
   byFlag: {
     '--fix': ['writes project files', 'writes the dev deployment', 'writes provider accounts'],
-    '--fix --prod': ['writes project files', 'writes production', 'writes provider accounts'],
+    '--fix --prod --yes': ['writes project files', 'writes production', 'writes provider accounts'],
   },
-  json: '`{ schema, ok, command, version, dryRun, deployment, data: { project, status, capabilities, findings, summary, repairs? }, errors: [{ code, message, fix, docs }], next }`, described by https://nuxt-backend.dev/schemas/doctor.json; each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `data.repairs` names the repairs made, and their progress goes to stderr',
+  data: '`{ project, status, capabilities, findings, summary, repairs? }`: each finding is `{ id, capability, title, status, message, fix, docs, fixable }`; with `--fix`, `repairs` names the repairs made',
   exitCodes: {
-    0: 'no finding failed (warnings allowed)',
-    1: 'a finding failed, a repair `--fix` made failed, or refused: an unknown capability in `--only`, or a deploy key for another deployment',
+    0: 'no capability fails: missing and test are allowed',
+    1: 'one fails, since one of its findings does, or a repair `--fix` made failed',
   },
-}, defineCommand({
+}, {
   meta: { name: 'doctor', description: 'Show each capability\'s state — live, test, missing or failing — and the versions, then check the project, the deployment and the providers' },
   args: {
-    ...cwdArg,
-    'json': { type: 'boolean', description: 'Print one JSON document: the envelope, with the run as `data`', default: false },
     'fix': { type: 'boolean', description: 'Repair what the checks can: the scaffold files, mounts and routes, the env (`env push`), at a terminal the first administrator, then `email sync`, the provider settings the billing findings recommend and a webhook endpoint turned back on, each confirmed at a terminal', default: false },
     'yes': { type: 'boolean', description: 'With --fix: make the changes without asking; implied without a terminal, in CI and under a coding agent, except on production, where it is spelled out. --json does not imply it: at a terminal, doctor --fix --json lists the changes and makes none', default: false },
     'dry-run': { type: 'boolean', description: 'With --fix: name the repairs it would make, and make none', default: false },
     'prod': { type: 'boolean', description: 'Check the production deployment: missing email/billing config becomes a failure, its switches and email are read, and its live site is probed', default: false },
     'only': { type: 'string', description: `Check only these capabilities, comma-separated: ${CAPABILITY_NAMES.join(', ')}` },
   },
-  async run({ args }) {
-    const rootDir = projectRoot(args)
+  async run({ args, rootDir, json, dryRun, print }): Promise<Outcome<DoctorData>> {
     const only = parseOnly(args.only)
-    if (only === null || refused(rootDir, args)) return
+    const refused = keyRefusal(rootDir, { prod: args.prod, repairs: args.fix && !dryRun })
+    if (refused) throw refusal(refused)
     const scope = { prod: args.prod, ...(only ? { only } : {}) }
-    const repaired = args.fix && !args['dry-run'] ? await runRepairs(rootDir, scope, args) : undefined
+    const repaired = args.fix && !dryRun ? await runRepairs(rootDir, scope, { json, yes: args.yes, print }) : undefined
     const repairs = args.fix ? repaired?.repairs ?? repairsFor(only).map(planned => planned.name) : undefined
     const diagnosis = await diagnose(rootDir, repaired?.deployedNames === undefined ? scope : { ...scope, deployedNames: repaired.deployedNames })
-    if (args.json) console.log(JSON.stringify(doctorEnvelope(diagnosis, { prod: args.prod, dryRun: args['dry-run'], repairs, failedRepairs: repaired?.failed }), null, 2))
-    else console.log(formatDoctor(diagnosis, { only, planned: repaired ? undefined : repairs }).join('\n'))
-    if (repaired?.failed.length || diagnosis.findings.some(finding => finding.status === 'fail')) process.exitCode = 1
+    return {
+      ...doctorOutcome(diagnosis, { prod: args.prod, repairs, failedRepairs: repaired?.failed }),
+      lines: formatDoctor(diagnosis, { only, planned: repaired ? undefined : repairs }),
+    }
   },
-}))
+})

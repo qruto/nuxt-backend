@@ -3,6 +3,8 @@ import { ADMISSION_TTL_MS, ADMIT_BATCH_MAX, cleanAddresses, INVITE_LABEL_MAX } f
 import { deploymentFlags } from '../env-push'
 import { finding, type PreflightFinding } from '../diagnostics/findings'
 import { BACKEND_MODULE } from '../backend-file'
+import { DEPLOY_COMMAND } from './deploy/host'
+import { CommandFailure, failureOf } from './failure'
 
 // The first administrator. A fresh deployment has none: nobody can open the
 // admin console, ban an account or act as one until an account holds the
@@ -80,30 +82,14 @@ const FIRST_ADMIN_ADMISSION_MS = 24 * 60 * 60 * 1000
 /** The label an admission from the command line carries in the Access tab, unless `--label` names another. */
 export const CLI_ADMISSION_LABEL = 'command line'
 
-/** What `access admit --json` prints. */
+/** What `access admit` did with each address. */
 export interface AccessAdmitReport {
-  deployment: 'dev' | 'production'
-  /**
-   * `admitted`: the admission ran (`admitted` may still be empty when every
-   * address was skipped); `refused`: the command ran nothing, for its input
-   * or its deploy key (`note` says why); `missing`: the deployment has no
-   * launch access to admit through (a backend older than it); `failed`: it
-   * refused, or did not answer.
-   */
-  status: 'admitted' | 'refused' | 'missing' | 'failed'
-  /** The addresses that hold an invitation now, lower-cased. */
+  /** The addresses that hold an invitation now, or would under `--dry-run`, lower-cased. */
   admitted: string[]
   /** The addresses it skipped, and why: `malformed`, `reserved` (a documentation or test domain), `account` (an account exists). */
   skipped: Array<{ email: string, reason: 'malformed' | 'reserved' | 'account' }>
-  /** When the invitations stop admitting, epoch ms; `null` when refused, since none was given. */
-  expiresAt: number | null
-  /** Why it was refused, is missing or failed. */
-  note?: string
-}
-
-/** The report of a run refused before it ran anything: nothing admitted, no expiry. */
-export function admitRefused(prod: boolean, note: string): AccessAdmitReport {
-  return { deployment: prod ? 'production' : 'dev', status: 'refused', admitted: [], skipped: [], expiresAt: null, note }
+  /** When the invitations stop admitting, epoch ms. */
+  expiresAt: number
 }
 
 export interface AdmitOptions {
@@ -112,6 +98,8 @@ export interface AdmitOptions {
   label: string
   /** When the invitations stop admitting, epoch ms. */
   expiresAt: number
+  /** Admit nobody: the addresses that pass the cleaning are the plan. */
+  dryRun?: boolean
 }
 
 /**
@@ -119,22 +107,24 @@ export interface AdmitOptions {
  * access: an invitation by address each, as the admin console's Access tab
  * gives one, so each signs up whatever the phase until `expiresAt`. One
  * with an account is skipped. No email is sent, and it is not on the
- * activity trail: the Access tab lists it under its label.
+ * activity trail: the Access tab lists it under its label. A deployment
+ * without launch access, or one that refused, throws.
  */
-async function admitAddresses(rootDir: string, emails: readonly string[], { prod, label, expiresAt }: AdmitOptions, run: typeof runConvex): Promise<AccessAdmitReport> {
+async function admitAddresses(rootDir: string, emails: readonly string[], { prod, label, expiresAt, dryRun }: AdmitOptions, run: typeof runConvex): Promise<AccessAdmitReport> {
+  if (emails.length === 0) return { admitted: [], skipped: [], expiresAt }
+  if (dryRun) return { admitted: [...emails], skipped: [], expiresAt }
   const deployment = prod ? 'production' : 'dev'
-  const report = (status: AccessAdmitReport['status'], admitted: string[], skipped: AccessAdmitReport['skipped'], note?: string): AccessAdmitReport =>
-    ({ deployment, status, admitted, skipped, expiresAt, ...(note ? { note } : {}) })
-  if (emails.length === 0) return report('admitted', [], [])
   try {
     const args = { emails, source: 'invitation', label, expiresAt }
     const { stdout } = await run(rootDir, ['run', ...deploymentFlags({ prod }), '--component', 'backend', 'access:admit', JSON.stringify(args)])
     const stored = (JSON.parse(stdout || 'null') ?? {}) as { admitted?: string[], skipped?: Array<{ email: string }> }
-    return report('admitted', stored.admitted ?? [], (stored.skipped ?? []).map(row => ({ email: row.email, reason: 'account' as const })))
+    return { admitted: stored.admitted ?? [], skipped: (stored.skipped ?? []).map(row => ({ email: row.email, reason: 'account' as const })), expiresAt }
   }
   catch (error) {
-    if ((error as { missingFunction?: unknown } | null)?.missingFunction === true) return report('missing', [], [], `the ${deployment} deployment's backend has no launch access to admit through (access:admit): push the backend first.`)
-    return report('failed', [], [], `the ${deployment} deployment refused the admission (${error instanceof Error ? error.message : String(error)}).`)
+    if ((error as { missingFunction?: unknown } | null)?.missingFunction === true) {
+      throw new CommandFailure({ code: 'backend-outdated', message: `the ${deployment} deployment's backend has no launch access to admit through (access:admit): push the backend first.`, fix: prod ? DEPLOY_COMMAND : 'npx nuxt-backend dev' })
+    }
+    throw new CommandFailure(failureOf(error, `the ${deployment} deployment did not run the admission (${error instanceof Error ? error.message : String(error)}).`))
   }
 }
 
@@ -168,8 +158,8 @@ export const ADMISSION_DAYS = ADMISSION_TTL_MS / (24 * 60 * 60 * 1000)
  * one that skipped it (an account it found under that address).
  */
 async function admitAddress(rootDir: string, email: string, prod: boolean): Promise<boolean> {
-  const { status, admitted } = await admitAddresses(rootDir, [email], { prod, label: 'first-administrator', expiresAt: Date.now() + FIRST_ADMIN_ADMISSION_MS }, runConvex)
-  return status === 'admitted' && admitted.includes(email)
+  const report = await admitAddresses(rootDir, [email], { prod, label: 'first-administrator', expiresAt: Date.now() + FIRST_ADMIN_ADMISSION_MS }, runConvex).catch(() => null)
+  return report?.admitted.includes(email) === true
 }
 
 /**

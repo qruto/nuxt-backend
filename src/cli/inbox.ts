@@ -14,13 +14,12 @@
  * no key, it answers nothing. Only each message's sender, subject, time and code are printed,
  * never its body.
  */
-import { resolve } from 'node:path'
-import { defineCommand } from 'citty'
 import { runConvex } from '../convex-cli'
 import { isDevDeploymentId, readEnvFiles } from '../deployment'
 import { configuredDeployment, deployKeyType } from '../env-push'
 import { findCode, isSandboxAddress } from '../runtime/email/utils/sandbox-code'
-import { withContract } from './contract'
+import { type Outcome, withContract } from './contract'
+import { CommandFailure, failureOf, refusal } from './failure'
 
 /** The address read when none is given: the provider's plain sandbox address. */
 export const DEFAULT_INBOX_ADDRESS = 'delivered@resend.dev'
@@ -35,11 +34,9 @@ export interface InboxMessage {
   code: string | null
 }
 
-/** What `inbox --json` prints. */
+/** What `email inbox` read. */
 export interface InboxReport {
   address: string
-  /** The dev deployment read (`CONVEX_DEPLOYMENT`), or null when a dev deploy key chose it. */
-  deployment: string | null
   /** Newest first, within the last hour. */
   messages: InboxMessage[]
   /** The newest message's code, or null. */
@@ -97,8 +94,7 @@ export async function readInbox(rootDir: string, address: string, run: typeof ru
     receivedAt: message.receivedAt,
     code: findCode(message) ?? null,
   }))
-  const keyed = deployKeyType({ ...readEnvFiles(rootDir), ...process.env }) !== null
-  return { address: normalized, deployment: keyed ? null : configuredDeployment(rootDir), messages, code: messages[0]?.code ?? null }
+  return { address: normalized, messages, code: messages[0]?.code ?? null }
 }
 
 /** How long ago `then` was, in words: `12s ago`, `4m ago`. */
@@ -107,49 +103,32 @@ function ago(then: number, now = Date.now()): string {
   return seconds < 60 ? `${seconds}s ago` : `${Math.round(seconds / 60)}m ago`
 }
 
+/** The codes, newest first, as a person reads them. */
+function inboxLines({ address, messages }: InboxReport): string[] {
+  if (messages.length === 0) return [`[nuxt-backend] No mail to ${address} in the last hour. Request a sign-in code for it, then read again (nothing is sent while EMAIL_API_KEY is unset on the deployment).`]
+  return messages.map(message => `${(message.code ?? '------').padEnd(8)} ${ago(message.receivedAt).padEnd(8)} ${message.subject}`)
+}
+
 export const inbox = withContract('email inbox', {
   sideEffects: ['reads only'],
-  json: '`{ address, deployment, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message\'s; bodies are never printed',
+  data: '`{ address, messages: [{ from, subject, receivedAt, code }], code }`: newest first, `code` the newest message\'s; bodies are never printed',
   exitCodes: {
     0: 'the inbox was read; it may be empty (`code` null)',
-    1: 'refused — `--prod`, a deploy key for anything but a dev deployment, a deployment that is not dev-class, an address with no dev inbox — or the read failed',
+    2: '`--prod`, a deployment that is not a dev one, or an address with no dev inbox',
   },
-}, defineCommand({
+}, {
   meta: { name: 'inbox', description: 'Print the sign-in codes a dev deployment sent to a sandbox address (default delivered@resend.dev)' },
   args: {
     address: { type: 'positional', description: 'The sandbox address to read, such as delivered+agent@resend.dev', required: false },
-    cwd: { type: 'string', description: 'Project directory', default: '.' },
-    json: { type: 'boolean', description: 'Machine-readable output', default: false },
     prod: { type: 'boolean', description: 'Refused: the inbox is read on dev deployments only', default: false },
   },
-  async run({ args }) {
-    const rootDir = resolve(process.cwd(), args.cwd)
-    const address = (args.address as string | undefined)?.trim() || DEFAULT_INBOX_ADDRESS
-    const refusal = inboxRefusal(rootDir, { prod: args.prod, address })
-    if (refusal) {
-      console.error(`[nuxt-backend] ${refusal}`)
-      process.exitCode = 1
-      return
-    }
-    let report: InboxReport
-    try {
-      report = await readInbox(rootDir, address)
-    }
-    catch (error) {
-      console.error(`[nuxt-backend] Could not read the inbox: ${error instanceof Error ? error.message : String(error)}. Is \`npx nuxt-backend dev\` running, has the backend been pushed, and is EMAIL_API_KEY set on the deployment with full access?`)
-      process.exitCode = 1
-      return
-    }
-    if (args.json) {
-      console.log(JSON.stringify(report, null, 2))
-      return
-    }
-    if (report.messages.length === 0) {
-      console.log(`[nuxt-backend] No mail to ${report.address} in the last hour. Request a sign-in code for it, then read again (nothing is sent while EMAIL_API_KEY is unset on the deployment).`)
-      return
-    }
-    for (const message of report.messages) {
-      console.log(`${(message.code ?? '------').padEnd(8)} ${ago(message.receivedAt).padEnd(8)} ${message.subject}`)
-    }
+  async run({ args, rootDir }): Promise<Outcome<InboxReport>> {
+    const address = args.address?.trim() || DEFAULT_INBOX_ADDRESS
+    const refused = inboxRefusal(rootDir, { prod: args.prod, address })
+    if (refused) throw refusal(refused)
+    const data = await readInbox(rootDir, address).catch((error: unknown) => {
+      throw new CommandFailure(failureOf(error, `could not read the inbox: ${error instanceof Error ? error.message : String(error)}. Is \`npx nuxt-backend dev\` running, has the backend been pushed, and is EMAIL_API_KEY set on the deployment with full access?`))
+    })
+    return { data, lines: inboxLines(data) }
   },
-}))
+})

@@ -52,8 +52,8 @@ const NOT_LAUNCHED_BECAUSE = {
 
 /** The launch steps still to take, from the reason. */
 function launchSteps(reason: keyof typeof NOT_LAUNCHED_BECAUSE, startFreePlan: string): string {
-  const token = 'put the live organization token in .env.local as BILLING_ACCESS_TOKEN and run `npx nuxt-backend env push --prod`; '
-  return `Once the provider has reviewed the organization: ${reason === 'no_access_token' ? token : ''}run \`npx nuxt-backend billing sync --env production\` with production's deploy key, commit and deploy the billing.generated.ts it writes, then start everyone who joined meanwhile on the free plan: \`npx convex run --prod ${startFreePlan} '{}'\`.`
+  const token = 'put the live organization token in .env.local as BILLING_ACCESS_TOKEN and run `npx nuxt-backend env push --prod --yes`; '
+  return `Once the provider has reviewed the organization: ${reason === 'no_access_token' ? token : ''}run \`npx nuxt-backend billing sync --env production --yes\` with production's deploy key, commit and deploy the billing.generated.ts it writes, then start everyone who joined meanwhile on the free plan: \`npx convex run --prod ${startFreePlan} '{}'\`.`
 }
 
 /** `billing-launch`: production's billing launched, or the state it is in until then and the steps that launch it. */

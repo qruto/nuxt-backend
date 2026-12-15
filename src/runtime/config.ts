@@ -262,14 +262,15 @@ type Paths<T> = {
   [K in keyof T & string]: K extends 'billing' | 'brand' | 'consent' | 'monitoring' | 'legal' | 'labels' ? `${K}.${keyof NonNullable<T[K]> & string}` : K
 }[keyof T & string]
 
-/** Every dotted key of {@link BackendAppConfig}, as STABILITY.md §2 lists them. */
+/** Every dotted key of {@link BackendAppConfig}. */
 export type BackendAppConfigPath = Paths<BackendAppConfig>
 
 /**
  * The frozen `appConfig.backend` surface, one dotted key per entry. `satisfies`
  * ties the list to the type both ways: a key added to {@link BackendAppConfig}
  * without an entry here is a type error, and so is a typo. The surface test
- * pins this list to STABILITY.md §2 and to the customization page.
+ * pins this list to the configuration names the package keeps stable, and to
+ * the customization page.
  */
 export const BACKEND_APP_CONFIG_KEYS = [
   'billing.plans',

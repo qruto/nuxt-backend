@@ -30,7 +30,7 @@
  */
 import { AUTH_DRAFT, AUTH_RENAMES } from './0.7/auth'
 import { BILLING_ADDED, BILLING_DRAFT, BILLING_RENAMES } from './0.7/billing'
-import { CLI_ADDED, CLI_DRAFT, CLI_RENAMES } from './0.7/cli'
+import { CLI_ADDED, CLI_RENAMES } from './0.7/cli'
 import { CLIENT_ADDED, CLIENT_RENAMES } from './0.7/client'
 import { CONFIG_DRAFT, CONFIG_RENAMES, MODULE_RENAMES } from './0.7/config'
 import { DATA_DRAFT, DATA_RENAMES } from './0.7/data'
@@ -172,7 +172,6 @@ export const DRAFT_RENAMES: readonly Rename[] = [
   ...AUTH_DRAFT,
   ...BILLING_DRAFT,
   ...DATA_DRAFT,
-  ...CLI_DRAFT,
   ...ENV_DRAFT,
 ]
 

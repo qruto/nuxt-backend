@@ -9,22 +9,15 @@
 import { z } from 'zod'
 import { CAPABILITY_NAMES, type CapabilityName } from '../convex/core/capabilities'
 import { billingCheck } from '../cli/billing/check'
-import { envelope } from '../cli/contract'
+import { deploymentOf, envelope } from '../cli/contract'
 import { DEFAULT_INBOX_ADDRESS, inboxRefusal, readInbox } from '../cli/inbox'
 import { runUpgrade, upgradeEnvelope } from '../cli/upgrade'
-import { computeDeployment, readEnvFiles } from '../deployment'
 import { diagnose, doctorEnvelope, reportedCapabilities } from '../diagnostics/engine'
 import { deploymentBackendEnvironment } from '../env-push'
 import { defineTool, messageOf, ToolRefusal, type DevTool } from './tools'
 
 /** A capability's name, as `--only` takes it. */
 export const capabilityArg = z.enum(CAPABILITY_NAMES as [CapabilityName, ...CapabilityName[]])
-
-/** The deployment `.env.local` names, as an envelope's `deployment`. */
-export function localDeployment(rootDir: string): { kind: string, id?: string } {
-  const local = computeDeployment(rootDir, { ...readEnvFiles(rootDir), ...process.env })
-  return { kind: local.kind, ...(local.id ? { id: local.id } : {}) }
-}
 
 /** Progress lines a command prints while it runs: on stderr, where they stay out of the protocol. */
 export const toStderr = (line: string): void => console.error(line)
@@ -61,7 +54,7 @@ export function projectTools(): DevTool[] {
       description: 'The billing provider against backend/billing.catalog.ts and billing.generated.ts, on any of the four providers: doctor\'s billing findings, and each product, meter, discount or webhook `billing sync` would create, change or archive, and the drift it leaves. Reads the sandbox, or production with --prod, and writes nothing.',
       input: z.object({}),
       provider: true,
-      run: async (_args, { rootDir, prod }) => billingCheck(rootDir, { prod }),
+      run: async (_args, { rootDir, prod }) => envelope('billing check', await billingCheck(rootDir, { prod })),
     }),
     defineTool({
       name: 'inbox',
@@ -78,7 +71,7 @@ export function projectTools(): DevTool[] {
         const report = await readInbox(rootDir, address).catch((error: unknown) => {
           throw new ToolRefusal(`Could not read the inbox: ${messageOf(error)}. Is \`npx nuxt-backend dev\` running, and has the backend been pushed?`)
         })
-        return envelope('email inbox', { dryRun: false, deployment: localDeployment(rootDir), data: { address: report.address, messages: report.messages, code: report.code } })
+        return envelope('email inbox', { deployment: deploymentOf(rootDir), data: report })
       },
     }),
   ]

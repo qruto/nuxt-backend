@@ -80,7 +80,7 @@ export function monitoringDsnFinding(isSet: boolean, { prod }: { prod: boolean }
     'deployment-monitoring-dsn',
     'warn',
     'MONITORING_DSN is not set on the production deployment: errors in its actions and its cron check-ins go unreported.',
-    'Add the DSN to .env.local and run `npx nuxt-backend env push --prod`.',
+    'Add the DSN to .env.local and run `npx nuxt-backend env push --prod --yes`.',
   )
 }
 
