@@ -48,7 +48,7 @@ const PRICING: Pricing = {
 
 /** The pricing read, answered with `pricing`, for whoever `user` says (a visitor without one). */
 function backendWith(user?: Record<string, unknown>, pricing: Pricing = PRICING, queries: Record<string, unknown> = {}): BackendMock {
-  return createBackendMock({ ...(user ? { user } : {}), queries: { 'billing:getPricing': pricing, ...queries } })
+  return createBackendMock({ ...(user ? { user } : {}), queries: { 'backend:getPricing': pricing, ...queries } })
 }
 
 /** A component reading the pricing at `route`, and what usePricing returned. */
@@ -69,7 +69,7 @@ describe('usePricing', () => {
     const usd: Pricing = { ...PRICING, currencies: ['usd', 'eur'] }
     const eur: Pricing = { ...PRICING, currency: 'eur', currencies: ['usd', 'eur'] }
     const backend = backendWith(undefined, usd)
-    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? undefined : usd)
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? undefined : usd)
     const pricing = await read()
     expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([false, true, 'usd'])
 
@@ -77,7 +77,7 @@ describe('usePricing', () => {
     await flushPromises()
     expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([true, false, 'usd'])
 
-    backend.state.queries['billing:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? eur : usd)
+    backend.state.queries['backend:getPricing'] = (args: { currency?: string }) => (args.currency === 'eur' ? eur : usd)
     await flushPromises()
     expect([pricing.isLoading.value, pricing.isReady.value, pricing.currency.value]).toEqual([false, true, 'eur'])
   })
@@ -105,7 +105,7 @@ describe('usePricing', () => {
   it('reads the catalog alone: the caller\'s billing is never asked for', async () => {
     const backend = backendWith({})
     const asked = vi.fn(() => billingRead())
-    backend.stub('billing:getBilling', asked)
+    backend.stub('backend:getBilling', asked)
     await read()
     expect(asked).not.toHaveBeenCalled()
   })
@@ -161,7 +161,7 @@ describe('usePricing', () => {
     const pricing = await read({ enabled })
     expect(pricing.isLoading.value).toBe(false)
     expect(pricing.plans.value).toBeUndefined()
-    expect(backend.callsTo('billing:getPricing')).toEqual([])
+    expect(backend.callsTo('backend:getPricing')).toEqual([])
 
     enabled.value = true
     await flushPromises()
@@ -173,7 +173,7 @@ describe('usePricing', () => {
     const pricing = await read()
     expect([pricing.plans.value, pricing.isLoading.value, pricing.error.value]).toEqual([undefined, true, null])
 
-    backend.state.queries['billing:getPricing'] = PRICING
+    backend.state.queries['backend:getPricing'] = PRICING
     await flushPromises()
     expect(pricing.plans.value).toHaveLength(3)
     expect([pricing.isLoading.value, pricing.error.value]).toEqual([false, null])
@@ -181,12 +181,12 @@ describe('usePricing', () => {
 
   it('says why the pricing could not be read, and reads it again on refresh', async () => {
     const backend = backendWith()
-    backend.fail('billing:getPricing', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
+    backend.fail('backend:getPricing', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     const pricing = await read()
     expect(pricing.error.value).toMatchObject({ code: 'unavailable' })
     expect(pricing.isLoading.value).toBe(false)
 
-    backend.stub('billing:getPricing', () => PRICING)
+    backend.stub('backend:getPricing', () => PRICING)
     await pricing.refresh()
     await flushPromises()
     expect(pricing.error.value).toBeNull()
@@ -196,7 +196,7 @@ describe('usePricing', () => {
   it('asks for the promotion the page names, trimmed, beside the currency', async () => {
     const backend = backendWith()
     const asked: unknown[] = []
-    backend.stub('billing:getPricing', (args: Record<string, unknown>) => {
+    backend.stub('backend:getPricing', (args: Record<string, unknown>) => {
       asked.push(args)
       return PRICING
     })
@@ -218,7 +218,7 @@ describe('usePricing without getPricing', () => {
     pricing.setCurrency('eur')
     await pricing.refresh()
     expect(pricing.currency.value).toBeUndefined()
-    expect(warn.mock.calls.map(call => String(call[0]))).toContainEqual(expect.stringContaining('the backend exports no `getPricing`'))
+    expect(warn.mock.calls.map(call => String(call[0]))).toContainEqual(expect.stringContaining('usePricing() needs `getPricing`'))
   })
 })
 
@@ -306,7 +306,7 @@ describe('usePricing().structuredData', () => {
     const backend = createBackendMock()
     const pricing = await read()
     expect(pricing.structuredData.value).toBeUndefined()
-    backend.state.queries['billing:getPricing'] = {
+    backend.state.queries['backend:getPricing'] = {
       ...PRICING,
       plans: [plan('starter', { month: price('prod_starter', 500) }), plan('pro', { month: price('prod_pro', 900), year: price('prod_pro_year', 9000) }), plan('legacy', { month: price('prod_legacy', 500) }, { retired: true })],
       packs: [{ ...pack('Small', 50, 500), currency: 'eur' }],

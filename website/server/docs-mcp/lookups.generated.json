@@ -1193,7 +1193,7 @@
     "useAdminReferrals": {
       "tab": "Auth",
       "tier": "stable",
-      "summary": "The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, through `backend/referrals.ts`, and the decision an administrator makes on a flagged referral.",
+      "summary": "The admin console's Referrals tab, as data: the program's totals, the top referrers, the flagged queue and one referrer's history, and the decision an administrator makes on a flagged referral.",
       "url": "/docs/reference/nuxt/composables"
     },
     "useBillingCheckoutLink": {

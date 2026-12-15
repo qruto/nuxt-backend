@@ -14,21 +14,21 @@ test('a subscriber cancels the plan they are on', async () => {
   const backend = createBackendMock({
     user: { name: 'Ada' },
     queries: {
-      'billing:getPricing': {
+      'backend:getPricing': {
         plans: [{ key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: [], prices: { month: { productId: 'prod_pro', amount: 900, currency: 'eur', monthly: 900 } } }],
         packs: [],
       },
-      'billing:getBilling': { canManage: true, subscription: { id: 'sub_1', plan: 'pro', interval: 'month', status: 'active', cancelAtPeriodEnd: false } },
+      'backend:getBilling': { canManage: true, subscription: { id: 'sub_1', plan: 'pro', interval: 'month', status: 'active', cancelAtPeriodEnd: false } },
     },
   })
-  backend.stub('billing:cancelSubscription', () => null)
+  backend.stub('backend:cancelSubscription', () => null)
 
   const table = await mountSuspended(PricingTable, { props: { plans: [{ key: 'pro' }] } })
   // Cancelling takes one step: the button opens it, and its one button confirms.
   await table.find('[data-intent="cancel"]').trigger('click')
   await table.find('[data-pricing="confirm-cancel"]').trigger('click')
   await flushPromises()
-  expect(backend.callsTo('billing:cancelSubscription')).toEqual([{ atPeriodEnd: true }])
+  expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ atPeriodEnd: true }])
 
   // The state is reactive: the table follows, as it follows the deployment.
   backend.signOut()

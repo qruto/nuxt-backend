@@ -69,7 +69,7 @@ function stubBrowser(permission: NotificationPermission, { appWorker = false } =
 
 beforeEach(() => {
   backend = createBackendMock({ user: { name: 'Ada' } })
-  backend.stub('notifications:getPushConfig', () => ({ publicKey: PUBLIC_KEY }))
+  backend.stub('backend:getPushConfig', () => ({ publicKey: PUBLIC_KEY }))
 })
 
 afterEach(() => {
@@ -93,7 +93,7 @@ describe('usePushSubscription', () => {
   it('subscribes this device through the module\'s worker, and hands its endpoint and keys over', async () => {
     stubBrowser('granted')
     const subscribed = vi.fn(() => null)
-    backend.stub('notifications:subscribePush', subscribed)
+    backend.stub('backend:subscribePush', subscribed)
     const push = await mounted()
     expect(push.isSupported.value).toBe(true)
     expect(push.isSubscribed.value).toBe(false)
@@ -107,7 +107,7 @@ describe('usePushSubscription', () => {
   it('stops on a refused permission, and subscribes nothing', async () => {
     stubBrowser('denied')
     const subscribed = vi.fn(() => null)
-    backend.stub('notifications:subscribePush', subscribed)
+    backend.stub('backend:subscribePush', subscribed)
     const push = await mounted()
     expect(await push.subscribe()).toBe(false)
     expect(push.permission.value).toBe('denied')
@@ -116,9 +116,9 @@ describe('usePushSubscription', () => {
 
   it('unsubscribes on the deployment and in the browser', async () => {
     stubBrowser('granted')
-    backend.stub('notifications:subscribePush', () => null)
+    backend.stub('backend:subscribePush', () => null)
     const unsubscribed = vi.fn(() => null)
-    backend.stub('notifications:unsubscribePush', unsubscribed)
+    backend.stub('backend:unsubscribePush', unsubscribed)
     const push = await mounted()
     await push.subscribe()
     await push.unsubscribe()
@@ -129,7 +129,7 @@ describe('usePushSubscription', () => {
 
   it('registers its own worker beside the app\'s worker at /, and never subscribes through that one', async () => {
     stubBrowser('granted', { appWorker: true })
-    backend.stub('notifications:subscribePush', () => null)
+    backend.stub('backend:subscribePush', () => null)
     const push = await mounted()
     expect(push.isSubscribed.value).toBe(false)
     expect(await push.subscribe()).toBe(true)
@@ -140,7 +140,7 @@ describe('usePushSubscription', () => {
   it('drops a subscription made under another key, and subscribes again under the deployment\'s', async () => {
     stubBrowser('granted')
     const subscribed = vi.fn(() => null)
-    backend.stub('notifications:subscribePush', subscribed)
+    backend.stub('backend:subscribePush', subscribed)
     const push = await mounted()
     await push.subscribe()
     const stale = subscription('BOld' + PUBLIC_KEY.slice(4), 'https://fcm.googleapis.com/fcm/send/stale')
@@ -152,7 +152,7 @@ describe('usePushSubscription', () => {
 
   it('reads unsupported while the deployment has no key pair', async () => {
     stubBrowser('granted')
-    backend.stub('notifications:getPushConfig', () => ({ publicKey: null }))
+    backend.stub('backend:getPushConfig', () => ({ publicKey: null }))
     const push = await mounted()
     expect(push.isSupported.value).toBe(false)
     expect(push.needsInstall.value).toBe(false)

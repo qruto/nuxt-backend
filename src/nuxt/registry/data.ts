@@ -5,6 +5,7 @@ import type { Nuxt } from '@nuxt/schema'
 import { backendTypeFallbackContents, generatedModules, hasGeneratedApi } from '../../aliases'
 import { resolveFunctionsDir } from '../../functions-dir'
 import { BACKEND_FILE, BACKEND_MODULE, backendFileOf, setsOption } from '../../backend-file'
+import { PACKAGED_NAMESPACES } from '../../runtime/core/utils/packaged-namespaces'
 import { type Composable, resolveBaseRuntime } from './shared'
 
 // Data: the client, search, presence and files, the `#backend/api` plugin,
@@ -59,17 +60,6 @@ export function registerBaseComponentAliases(): void {
       .find(file => existsSync(file))
     addComponent({ name: 'StorageImage', filePath: own ?? client, export: 'ConvexImage' })
   }
-}
-
-/**
- * The namespaces the composables read (`useBilling()` reads `api.billing`),
- * each a module of its own until 0.7, all one module since: whether an app
- * serves it without asking (`true`), or the key of `defineBackend` that
- * turns it on. `jobs` and `presence` are files of the app's own, as before.
- */
-const PACKAGED_NAMESPACES: Readonly<Record<string, true | string>> = {
-  auth: true, account: true, admin: true, email: true, audit: true, notifications: true, flags: true,
-  webhooks: true, access: true, waitlist: true, storage: true, billing: 'billing', referrals: 'referrals', ai: 'ai',
 }
 
 /**

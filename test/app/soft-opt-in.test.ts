@@ -31,11 +31,11 @@ function mockBackend(softOptIn: boolean) {
   const backend = createBackendMock({
     user: { name: 'Ada' },
     queries: {
-      'billing:getPricing': pricing,
-      'billing:getBilling': billingRead({ softOptIn }),
+      'backend:getPricing': pricing,
+      'backend:getBilling': billingRead({ softOptIn }),
     },
   })
-  backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
+  backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
   return backend
 }
 
@@ -52,13 +52,13 @@ describe('the soft opt-in box', () => {
 
     await table.find('[data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month', emailOptOut: false })])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month', emailOptOut: false })])
 
     await box.setValue(true)
     expect(line.attributes('data-state')).toBe('objected')
     await table.find('[data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:createCheckout')[1]).toMatchObject({ emailOptOut: true })
+    expect(backend.callsTo('backend:createCheckout')[1]).toMatchObject({ emailOptOut: true })
   })
 
   it('follows a checkout link, and its checkout carries the box', async () => {
@@ -68,7 +68,7 @@ describe('the soft opt-in box', () => {
     await link.find('[data-pricing="email-opt-out-box"]').setValue(true)
     await link.find('a').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month', emailOptOut: true })])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month', emailOptOut: true })])
   })
 
   it('shows nowhere, and a checkout says nothing of it, while no topic takes it', async () => {
@@ -80,6 +80,6 @@ describe('the soft opt-in box', () => {
     expect(link.find('[data-pricing="email-opt-out"]').exists()).toBe(false)
     await link.find('a').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:createCheckout')[0]).not.toHaveProperty('emailOptOut')
+    expect(backend.callsTo('backend:createCheckout')[0]).not.toHaveProperty('emailOptOut')
   })
 })

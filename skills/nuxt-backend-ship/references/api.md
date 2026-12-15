@@ -84,7 +84,7 @@ Types: `ComponentTestKit`, `BackendTestAppOptions`, `TestFile`, `TestUploadOptio
 | Export | What it is |
 |---|---|
 | `backendVitest()` | The Vitest preset for an app's tests, as a Vite plugin: `plugins: [backendVitest()]` in each project that tests your Convex functions with `nuxt-backend/test` or your components and pages over `createBackendMock`. |
-| `renderEmail()` | Render one of the emails the package sends, as the email domain with the same options would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
+| `renderEmail()` | Render one of the emails the package sends, as your backend would send it, without a deployment: the template in effect (an override in `templates`, else the packaged one) in the shared layout, in `locale` read through `messages`. |
 | `backendMockProvides()` | The mock's client and auth state under the base module's keys and its function tree under this package's, for a plain `mount()`: `mountSuspended` copies them from the Nuxt app, where each new mock is provided, but `mount()` starts an app of its own. |
 | `createBackendMock()` | A fake backend for an app's component and page tests: the package's composables and components, and the base module's own (`useQuery`, `<Authenticated>`, the page guard, …), read it instead of a deployment once `backendVitest` is in the Vitest project. |
 | `resetBackendMock()` | Forget every mock: the active one, the signed-out fallback and the session token the auth layer cached. |
@@ -97,7 +97,7 @@ Types: `RenderEmailOptions`, `BackendMock`, `BackendMockCall`, `BackendMockInit`
 | Export | What it is |
 |---|---|
 | `BACKEND_ESLINT_RULES` | The rules the preset turns on, at the levels of the plugin's own recommended config. |
-| `backendEslint()` | Two flat-config entries: `nuxt-backend:convex` applies the Convex rules to the functions directory (tests excluded), and `nuxt-backend:generated` ignores every `_generated` folder in it and the files the module generates there (brand, paths, labels and the billing id map). |
+| `backendEslint()` | Two flat-config entries: `nuxt-backend:convex` applies the Convex rules to the functions directory (tests excluded), and `nuxt-backend:generated` ignores every `_generated` folder in it and the files the package writes there (`config.generated.ts`, `billing.generated.ts`, `convex.config.ts`, `auth.config.ts` and `http.ts`). |
 
 Types: `BackendEslintOptions`.
 

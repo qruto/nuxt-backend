@@ -48,8 +48,8 @@ const PREVIEW: ReferralPreview = { inviter: 'Ada', program: { referred: { kind: 
 
 /** The backend of a public app (the phase read) with this link's preview. */
 function backendWith(preview: ReferralPreview | null = PREVIEW, user?: Record<string, unknown>): BackendMock {
-  const backend = createBackendMock({ ...(user ? { user } : {}), queries: { 'access:getAccessPhase': { phase: 'public' }, 'referrals:getReferralPreview': (args: { code: string }) => (args.code === 'ADA123' ? preview : null) } })
-  backend.stub('referrals:claimReferral', () => ({ claimed: true }))
+  const backend = createBackendMock({ ...(user ? { user } : {}), queries: { 'backend:getAccessPhase': { phase: 'public' }, 'backend:getReferralPreview': (args: { code: string }) => (args.code === 'ADA123' ? preview : null) } })
+  backend.stub('backend:claimReferral', () => ({ claimed: true }))
   return backend
 }
 
@@ -78,12 +78,12 @@ describe('useReferralInvite', () => {
     const invite = await withInvite()
     expect([invite.isLoading.value, invite.isReady.value, invite.preview.value?.inviter]).toEqual([false, true, 'Ada'])
 
-    backend.state.queries['referrals:getReferralPreview'] = (args: { code: string }) => (args.code === 'ADA123' ? PREVIEW : undefined)
+    backend.state.queries['backend:getReferralPreview'] = (args: { code: string }) => (args.code === 'ADA123' ? PREVIEW : undefined)
     Object.assign(route, { path: '/r/GRACE1', fullPath: '/r/GRACE1', params: { code: 'GRACE1' } })
     await flushPromises()
     expect([invite.isLoading.value, invite.isReady.value]).toEqual([true, false])
 
-    backend.state.queries['referrals:getReferralPreview'] = (args: { code: string }) => (args.code === 'GRACE1' ? { ...PREVIEW, inviter: 'Grace' } : PREVIEW)
+    backend.state.queries['backend:getReferralPreview'] = (args: { code: string }) => (args.code === 'GRACE1' ? { ...PREVIEW, inviter: 'Grace' } : PREVIEW)
     await flushPromises()
     expect([invite.isLoading.value, invite.isReady.value, invite.preview.value?.inviter]).toEqual([false, true, 'Grace'])
   })
@@ -94,13 +94,13 @@ const state = (wrapper: VueWrapper) => part(wrapper, 'landing').attributes('data
 
 describe('the referral link\'s page', () => {
   it('checks the link first, as a busy status', async () => {
-    const backend = createBackendMock({ queries: { 'access:getAccessPhase': { phase: 'public' } } })
+    const backend = createBackendMock({ queries: { 'backend:getAccessPhase': { phase: 'public' } } })
     const wrapper = await landing()
     expect(state(wrapper)).toBe('checking')
     expect(part(wrapper, 'landing').attributes('aria-busy')).toBe('true')
     expect(part(wrapper, 'landing-status').attributes('role')).toBe('status')
     expect(part(wrapper, 'landing-status').text()).toBe('Checking the link…')
-    backend.state.queries['referrals:getReferralPreview'] = PREVIEW
+    backend.state.queries['backend:getReferralPreview'] = PREVIEW
     await flushPromises()
     expect(state(wrapper)).toBe('ready')
     expect(part(wrapper, 'landing').attributes('aria-busy')).toBeUndefined()
@@ -115,12 +115,12 @@ describe('the referral link\'s page', () => {
     expect(part(wrapper, 'landing-sign-up').attributes('href')).toBe(`/login?redirect=${encodeURIComponent('/r/ADA123?claim=1')}`)
     expect(part(wrapper, 'landing-claim').exists()).toBe(false)
     // Nothing is claimed for a visitor.
-    expect(backend.callsTo('referrals:claimReferral')).toEqual([])
+    expect(backend.callsTo('backend:claimReferral')).toEqual([])
   })
 
   it('tells a visitor while the app is closed that signing up takes an invite, and offers the ways in that come back here', async () => {
     const backend = backendWith()
-    backend.state.queries['access:getAccessPhase'] = { phase: 'early-access' }
+    backend.state.queries['backend:getAccessPhase'] = { phase: 'early-access' }
     const wrapper = await landing()
     expect(state(wrapper)).toBe('ready')
     expect(part(wrapper, 'landing').attributes('data-closed')).toBe('true')
@@ -134,13 +134,13 @@ describe('the referral link\'s page', () => {
     expect(part(wrapper, 'landing-sign-up').exists()).toBe(false)
 
     // Invite only, the waitlist takes nobody new.
-    backend.state.queries['access:getAccessPhase'] = { phase: 'invite-only' }
+    backend.state.queries['backend:getAccessPhase'] = { phase: 'invite-only' }
     await flushPromises()
     expect(part(wrapper, 'landing-waitlist').exists()).toBe(false)
     expect(part(wrapper, 'landing-invite').exists()).toBe(true)
 
     // Public, the sign-up is the way in again.
-    backend.state.queries['access:getAccessPhase'] = { phase: 'public' }
+    backend.state.queries['backend:getAccessPhase'] = { phase: 'public' }
     await flushPromises()
     expect(part(wrapper, 'landing').attributes('data-closed')).toBeUndefined()
     expect(part(wrapper, 'landing-sign-up').exists()).toBe(true)
@@ -149,7 +149,7 @@ describe('the referral link\'s page', () => {
 
   it('offers a visitor no way in while the phase loads, neither the sign-up nor a ticket, and says it is checking', async () => {
     const backend = backendWith()
-    delete backend.state.queries['access:getAccessPhase']
+    delete backend.state.queries['backend:getAccessPhase']
     const wrapper = await landing()
     expect(state(wrapper)).toBe('ready')
     expect(part(wrapper, 'landing-from').text()).toBe('Ada invited you.')
@@ -160,7 +160,7 @@ describe('the referral link\'s page', () => {
     expect(part(wrapper, 'landing').attributes('data-closed')).toBeUndefined()
     for (const name of ['landing-sign-up', 'landing-closed', 'landing-invite', 'landing-waitlist', 'landing-sign-in']) expect(part(wrapper, name).exists()).toBe(false)
 
-    backend.state.queries['access:getAccessPhase'] = { phase: 'invite-only' }
+    backend.state.queries['backend:getAccessPhase'] = { phase: 'invite-only' }
     await flushPromises()
     expect(part(wrapper, 'landing').attributes('aria-busy')).toBeUndefined()
     expect(part(wrapper, 'landing-closed').exists()).toBe(true)
@@ -173,7 +173,7 @@ describe('the referral link\'s page', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
     try {
       const backend = backendWith()
-      delete backend.state.queries['access:getAccessPhase']
+      delete backend.state.queries['backend:getAccessPhase']
       const wrapper = await landing()
       expect(part(wrapper, 'landing-sign-up').exists()).toBe(false)
       // A connection that never opens leaves no visitor without a way in: the sign-up's own check still holds one without a ticket.
@@ -190,23 +190,23 @@ describe('the referral link\'s page', () => {
 
   it('says whether the app is closed, for a page of the app\'s own, and lets a signed-in person claim whatever the phase', async () => {
     const backend = backendWith(PREVIEW, {})
-    delete backend.state.queries['access:getAccessPhase']
+    delete backend.state.queries['backend:getAccessPhase']
     const invite = await withInvite()
     // Not read yet: neither open nor closed.
     expect(invite.closed.value).toBeUndefined()
-    backend.state.queries['access:getAccessPhase'] = { phase: 'invite-only' }
+    backend.state.queries['backend:getAccessPhase'] = { phase: 'invite-only' }
     await flushPromises()
     expect(invite.closed.value).toBe(true)
     expect(invite.state.value).toBe('claimable')
-    backend.state.queries['access:getAccessPhase'] = { phase: 'public' }
+    backend.state.queries['backend:getAccessPhase'] = { phase: 'public' }
     await flushPromises()
     expect(invite.closed.value).toBe(false)
   })
 
   it('reads a phase that could not be read as open, so the sign-up stays on offer', async () => {
     const backend = backendWith()
-    delete backend.state.queries['access:getAccessPhase']
-    backend.fail('access:getAccessPhase', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
+    delete backend.state.queries['backend:getAccessPhase']
+    backend.fail('backend:getAccessPhase', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     const wrapper = await landing()
     expect(part(wrapper, 'landing-sign-up').exists()).toBe(true)
     expect(part(wrapper, 'landing-closed').exists()).toBe(false)
@@ -216,7 +216,7 @@ describe('the referral link\'s page', () => {
     backendWith()
     required.length = 0
     // The app's function tree with its referral program and no access functions.
-    const api = { referrals: { getReferralPreview: makeFunctionReference('referrals:getReferralPreview'), claimReferral: makeFunctionReference('referrals:claimReferral') } }
+    const api = { referrals: { getReferralPreview: makeFunctionReference('backend:getReferralPreview'), claimReferral: makeFunctionReference('backend:claimReferral') } }
     const wrapper = await mountSuspended(defineComponent({
       setup() {
         provide(BackendApiKey, api)
@@ -265,7 +265,7 @@ describe('the referral link\'s page', () => {
 
   it('says a link that cannot be read no longer works, and keeps the reason', async () => {
     const backend = backendWith()
-    backend.fail('referrals:getReferralPreview', backendError('rate_limited'))
+    backend.fail('backend:getReferralPreview', backendError('rate_limited'))
     const wrapper = await landing()
     expect(state(wrapper)).toBe('invalid')
     expect(part(wrapper, 'landing-status').text()).toBe('This link no longer works.')
@@ -293,7 +293,7 @@ describe('the referral link\'s page', () => {
     const backend = createBackendMock({ queries: { 'partners:getReferralPreview': () => PREVIEW } })
     const invite = await withInvite({ api: { getReferralPreview: makeFunctionReference<'query'>('partners:getReferralPreview') } as never })
     expect(invite.preview.value).toEqual(PREVIEW)
-    expect(backend.callsTo('referrals:getReferralPreview')).toEqual([])
+    expect(backend.callsTo('backend:getReferralPreview')).toEqual([])
   })
 
   it('lets a signed-in person claim with a button, then go on', async () => {
@@ -302,7 +302,7 @@ describe('the referral link\'s page', () => {
     expect(state(wrapper)).toBe('claimable')
     await part(wrapper, 'landing-claim').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('referrals:claimReferral')).toEqual([{ code: 'ADA123' }])
+    expect(backend.callsTo('backend:claimReferral')).toEqual([{ code: 'ADA123' }])
     expect(state(wrapper)).toBe('claimed')
     expect(part(wrapper, 'landing-status').text()).toBe('Done. The invitation is yours.')
     expect(part(wrapper, 'landing-continue').attributes('href')).toBe('/settings')
@@ -310,7 +310,7 @@ describe('the referral link\'s page', () => {
 
   it('says a person\'s own link is theirs, and any other refusal that the invitation could not be used', async () => {
     const backend = backendWith(PREVIEW, {})
-    backend.stub('referrals:claimReferral', () => ({ claimed: false, reason: 'own_code' }))
+    backend.stub('backend:claimReferral', () => ({ claimed: false, reason: 'own_code' }))
     const own = await landing()
     await part(own, 'landing-claim').trigger('click')
     await flushPromises()
@@ -318,7 +318,7 @@ describe('the referral link\'s page', () => {
     expect(part(own, 'landing-status').text()).toBe('This is your own link.')
     own.unmount()
 
-    backend.stub('referrals:claimReferral', () => ({ claimed: false, reason: 'already_claimed' }))
+    backend.stub('backend:claimReferral', () => ({ claimed: false, reason: 'already_claimed' }))
     const used = await landing()
     await part(used, 'landing-claim').trigger('click')
     await flushPromises()
@@ -330,7 +330,7 @@ describe('the referral link\'s page', () => {
 
   it('says why a claim failed, as an alert, and lets the person go on', async () => {
     const backend = backendWith(PREVIEW, {})
-    backend.fail('referrals:claimReferral', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
+    backend.fail('backend:claimReferral', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     const wrapper = await landing()
     await part(wrapper, 'landing-claim').trigger('click')
     await flushPromises()
@@ -343,35 +343,35 @@ describe('the referral link\'s page', () => {
     route.query = { claim: '1' }
     const backend = backendWith()
     const wrapper = await landing()
-    expect(backend.callsTo('referrals:claimReferral')).toEqual([])
+    expect(backend.callsTo('backend:claimReferral')).toEqual([])
 
     backend.signIn()
     await flushPromises()
-    expect(backend.callsTo('referrals:claimReferral')).toEqual([{ code: 'ADA123', fromSignIn: true }])
+    expect(backend.callsTo('backend:claimReferral')).toEqual([{ code: 'ADA123', fromSignIn: true }])
     expect(state(wrapper)).toBe('claimed')
     // Never twice, whatever reads again.
-    backend.state.queries['referrals:getReferralPreview'] = { ...PREVIEW }
+    backend.state.queries['backend:getReferralPreview'] = { ...PREVIEW }
     await flushPromises()
-    expect(backend.callsTo('referrals:claimReferral')).toHaveLength(1)
+    expect(backend.callsTo('backend:claimReferral')).toHaveLength(1)
   })
 
   it('leaves the claim to the button when no sign-in just happened here, without a word of failure', async () => {
     route.query = { claim: '1' }
     const backend = backendWith(PREVIEW, {})
     let first = true
-    backend.stub('referrals:claimReferral', () => {
+    backend.stub('backend:claimReferral', () => {
       if (!first) return { claimed: true }
       first = false
       throw backendError('reauthentication_required')
     })
     const wrapper = await landing()
-    expect(backend.callsTo('referrals:claimReferral')).toEqual([{ code: 'ADA123', fromSignIn: true }])
+    expect(backend.callsTo('backend:claimReferral')).toEqual([{ code: 'ADA123', fromSignIn: true }])
     expect(state(wrapper)).toBe('claimable')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 
     await part(wrapper, 'landing-claim').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('referrals:claimReferral')[1]).toEqual({ code: 'ADA123' })
+    expect(backend.callsTo('backend:claimReferral')[1]).toEqual({ code: 'ADA123' })
     expect(state(wrapper)).toBe('claimed')
   })
 })

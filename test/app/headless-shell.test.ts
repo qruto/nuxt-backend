@@ -84,7 +84,7 @@ describe('useLegalVersion', () => {
     const terms = await setup(() => useLegalVersion('terms'))
     expect(terms.isLoading.value).toBe(true)
     expect(terms.text.value).toBeUndefined()
-    backend.state.queries['account:getConsentTerms'] = { documents: [{ kind: 'terms', version: '2026-11-04' }] }
+    backend.state.queries['backend:getConsentTerms'] = { documents: [{ kind: 'terms', version: '2026-11-04' }] }
     await flushPromises()
     expect(terms.isReady.value).toBe(true)
     expect(terms.text.value).toBe('2026-11-04')
@@ -94,7 +94,7 @@ describe('useLegalVersion', () => {
   })
 
   it('holds a failed read in error, with no version', async () => {
-    backend.fail('account:getConsentTerms', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
+    backend.fail('backend:getConsentTerms', backendError('unavailable', { service: 'backend', reason: 'unexpected' }))
     const terms = await setup(() => useLegalVersion('terms'))
     await flushPromises()
     expect(terms.error.value?.code).toBe('unavailable')

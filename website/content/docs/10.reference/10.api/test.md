@@ -234,14 +234,14 @@ A file [upload](#upload) sends: bytes (a Node `Buffer` included), a `Blob`
 
 ```ts
 type BackendTestApp<Schema> = TestConvex<Schema> & {
-  upload: (file?, options?) => Promise<string>;
+  upload: (file?, options?) => Promise<GenericId<"_storage">>;
   fileExists: (storageId) => Promise<boolean>;
 };
 ```
 
 **`Experimental`**
 
-Your app under test, from [defineBackendTestApp](#definebackendtestapp): the convex-test instance, and `upload`.
+Your app under test, from [defineBackendTestApp](#definebackendtestapp): the convex-test instance, with `upload` and `fileExists`.
 
 #### Type Parameters
 
@@ -253,7 +253,7 @@ Your app under test, from [defineBackendTestApp](#definebackendtestapp): the con
 
 | Name | Type | Description |
 | ------ | ------ | ------ |
-| `upload()` | (`file?`, `options?`) => `Promise`\<`string`\> | Send a file into the `backend` component's storage, claimed by nobody, as an upload URL leaves it, and return its storage id: what your function then claims (`storage.claim`) or discards. With no file, a valid 2 × 2 PNG ([TEST\_PNG](#test_png)). |
+| `upload()` | (`file?`, `options?`) => `Promise`\<`GenericId`\<`"_storage"`\>\> | Send a file into the `backend` component's storage, claimed by nobody, as an upload URL leaves it, and return its storage id: what your function then claims (`storage.claim`) or discards. With no file, a valid 2 × 2 PNG ([TEST\_PNG](#test_png)). |
 | `fileExists()` | (`storageId`) => `Promise`\<`boolean`\> | Whether a file is in the `backend` component's storage, by its storage id: `false` once it was deleted, or for an id it never held ([fileExists](#fileexists)). |
 
 ## Variables
@@ -465,7 +465,7 @@ import schema from './schema'
 // `modules` is your functions directory's import.meta.glob
 const t = convexTest(schema, modules)
 component.register(t)
-await t.query(components.backend.billing.getEntitlements, { ... })
+await t.query(components.backend.billing.getByUser, { userId: 'user_1' })
 ```
 
 ***
@@ -557,7 +557,7 @@ function upload<Schema>(
    file?, 
    options?, 
    name?
-): Promise<string>;
+): Promise<Id<"_storage">>;
 ```
 
 **`Experimental`**
@@ -584,7 +584,7 @@ instance from [defineBackendTestApp](#definebackendtestapp) has it as `t.upload(
 
 #### Returns
 
-`Promise`\<`string`\>
+`Promise`\<`Id`\<`"_storage"`\>\>
 
 ***
 

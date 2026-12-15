@@ -66,8 +66,8 @@ beforeEach(() => {
   original = config().backend
   // A new account, a minute old, that has not been through the first run.
   const backend = createBackendMock({ user: { createdAt: new Date(Date.now() - 60_000) } })
-  backend.state.queries['account:getOnboarding'] = { onboardedAt: null }
-  backend.state.queries['account:getConsents'] = { consents: [], missing: [], storage: null, minimumAge: null }
+  backend.state.queries['backend:getOnboarding'] = { onboardedAt: null }
+  backend.state.queries['backend:getConsents'] = { consents: [], missing: [], storage: null, minimumAge: null }
 })
 afterEach(() => {
   config().backend = original

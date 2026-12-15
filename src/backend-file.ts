@@ -8,10 +8,10 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveFunctionsDir } from './functions-dir'
+import { BACKEND_MODULE } from './runtime/core/utils/packaged-namespaces'
 import { keyOf, type Magicast, type Node, parse, readTextIfPresent, walk } from './source-text'
 
-/** The module every packaged function is deployed under: `backend:<name>`. */
-export const BACKEND_MODULE = 'backend'
+export { BACKEND_MODULE }
 
 /** The app's own file: `defineBackend` and the star. `init` writes it once. */
 export const BACKEND_FILE = `${BACKEND_MODULE}.ts`

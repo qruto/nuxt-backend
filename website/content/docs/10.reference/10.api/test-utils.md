@@ -21,8 +21,8 @@ page test; [resetBackendMock](#resetbackendmock), which forgets it;
 test needs no `vi.mock`, and lets `nuxt-backend/test` run where the
 package is installed; [unawaited](#unawaited), a composable's return without
 the wait for its server read; and [renderEmail](#renderemail), which renders an email
-the package sends as your the email domain options would. Your Convex functions
-are tested with `nuxt-backend/test` instead.
+the package sends with the `email` options of your `defineBackend`. Your
+Convex functions are tested with `nuxt-backend/test` instead.
 
 Experimental: the mock answers the way the auth and billing flows answer
 today, and follows them as they move.
@@ -33,7 +33,7 @@ today, and follows them as they move.
 
 **`Experimental`**
 
-What [renderEmail](#renderemail) renders with: The email domain's rendering options, and the deployment's settings it would read.
+What [renderEmail](#renderemail) renders with: the rendering options of `defineBackend`'s `email` key, and the deployment's settings a real send reads.
 
 #### Extends
 
@@ -248,12 +248,12 @@ function renderEmail<Name>(
 
 **`Experimental`**
 
-Render one of the emails the package sends, as the email domain with the same
-options would send it, without a deployment: the template in effect (an
-override in `templates`, else the packaged one) in the shared layout, in
-`locale` read through `messages`. Pass the options your
-`backend/backend.ts` gives the email domain (`templates`, `messages`,
-`defaultLocale`, `localePaths`, `brand`, `theme`) to test what your users get.
+Render one of the emails the package sends, as your backend would send it,
+without a deployment: the template in effect (an override in `templates`,
+else the packaged one) in the shared layout, in `locale` read through
+`messages`. Pass the options `backend/backend.ts` sets under `email`
+(`templates`, `messages`, `defaultLocale`, `localePaths`, `brand`,
+`theme`) to test what your users get.
 Experimental, with the rest of `nuxt-backend/test-utils`.
 
 #### Type Parameters

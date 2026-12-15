@@ -1,4 +1,5 @@
 import { type App, hasInjectionContext, inject, type InjectionKey } from 'vue'
+import { PACKAGED_NAMESPACES } from './packaged-namespaces'
 
 /**
  * The app's generated function tree (`#backend/api`). Its shape is the app's
@@ -61,9 +62,6 @@ export function useApiNamespace<T = Record<string, unknown>>(name: string): T | 
 
 const warned = new Set<string>()
 
-/** The namespaces a key of `defineBackend` turns on: provided only once `backend.ts` sets it. */
-const KEYED = new Set(['billing', 'ai', 'referrals'])
-
 /** The namespaces that are files of the app's own, not the package's. */
 const OWN_FILES = new Set(['jobs', 'presence'])
 
@@ -76,7 +74,8 @@ const OWN_FILES = new Set(['jobs', 'presence'])
  */
 export function warnMissingNamespace(name: string, composable: string): void {
   const found = `[nuxt-backend] ${composable}() found no \`${name}\` functions:`
-  if (KEYED.has(name)) console.warn(`${found} ${name} is off in backend/backend.ts. Add the \`${name}\` key to defineBackend there (or pass { api } explicitly). Until then its queries stay undefined and its actions throw.`)
+  const key = PACKAGED_NAMESPACES[name]
+  if (typeof key === 'string') console.warn(`${found} ${name} is off in backend/backend.ts. Add the \`${key}\` key to defineBackend there (or pass { api } explicitly). Until then its queries stay undefined and its actions throw.`)
   else if (OWN_FILES.has(name)) console.warn(`${found} backend/${name}.ts is not deployed. Add it (or pass { api } explicitly). Until then its queries stay undefined and its actions throw.`)
   else console.warn(`${found} the app's api is not generated yet. Run \`npx nuxt-backend dev\` once (or pass { api } explicitly). Until then its queries stay undefined and its actions throw.`)
 }

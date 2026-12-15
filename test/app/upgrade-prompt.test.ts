@@ -42,8 +42,8 @@ beforeEach(() => {
   backend = createBackendMock({
     user: {},
     queries: {
-      'billing:getPricing': { plans: PLANS, packs: [] },
-      'billing:getBilling': billingRead(),
+      'backend:getPricing': { plans: PLANS, packs: [] },
+      'backend:getBilling': billingRead(),
     },
   })
 })
@@ -80,7 +80,7 @@ describe('<UpgradePrompt>, on the backend mock', () => {
   })
 
   it('asks a member who manages no billing to ask an owner or admin, with no link', async () => {
-    backend.state.queries['billing:getBilling'] = billingRead({ canManage: false })
+    backend.state.queries['backend:getBilling'] = billingRead({ canManage: false })
     const wrapper = await mountPrompt({ feature: 'reports' })
     expect(action(wrapper).exists()).toBe(false)
     expect(wrapper.find('[data-upgrade="note"]').text()).toBe('Ask the workspace\'s owner or an admin to upgrade.')

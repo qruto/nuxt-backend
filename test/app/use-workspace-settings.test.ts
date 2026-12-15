@@ -32,10 +32,10 @@ function holding(subscription: Subscription | null): BackendMock {
   return createBackendMock({
     user: {},
     queries: {
-      'billing:getPricing': PRICING,
-      'billing:getBilling': billingRead({ subscription }),
-      'billing:getFeatures': { plans: [], benefits: [] },
-      'billing:getCredits': [{ meter: 'credits', meterId: 'm1', name: 'Credits', balance: 5, credited: 5, consumed: 0 }],
+      'backend:getPricing': PRICING,
+      'backend:getBilling': billingRead({ subscription }),
+      'backend:getFeatures': { plans: [], benefits: [] },
+      'backend:getCredits': [{ meter: 'credits', meterId: 'm1', name: 'Credits', balance: 5, credited: 5, consumed: 0 }],
     },
   })
 }
@@ -58,10 +58,10 @@ describe('useWorkspaceSettings', () => {
     const settings = await read()
     expect(settings.context.value).toMatchObject({ planName: 'Pro', planState: 'active', cancelAtPeriodEnd: false })
     expect([settings.planName('team'), settings.packName('small'), settings.packName('gone')]).toEqual(['Team', 'Small', undefined])
-    backend.state.queries['billing:getBilling'] = billingRead({ subscription: subscriptionRead('free', { interval: null, free: true }) })
+    backend.state.queries['backend:getBilling'] = billingRead({ subscription: subscriptionRead('free', { interval: null, free: true }) })
     await flushPromises()
     expect(settings.context.value.planName).toBe('Free')
-    backend.state.queries['billing:getBilling'] = () => undefined
+    backend.state.queries['backend:getBilling'] = () => undefined
     clearNuxtData()
     const loading = await read()
     expect([loading.context.value.planName, loading.isLoading.value]).toEqual(['—', true])
@@ -74,30 +74,30 @@ describe('useWorkspaceSettings', () => {
 
   it('switches the plan to a price, saying how it went and telling its caller', async () => {
     const backend = holding(subscriptionRead('pro'))
-    backend.stub('billing:changePlan', () => null)
+    backend.stub('backend:changePlan', () => null)
     const onPlanChanged = vi.fn()
     const settings = await read({ onPlanChanged })
     await settings.context.value.switchPlan({ plan: 'team', interval: 'month' })
-    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
     expect(onPlanChanged).toHaveBeenCalledExactlyOnceWith('team', 'month')
     expect(settings.message.value).toEqual({ ok: true, text: 'The plan is now Team, billed monthly.' })
   })
 
   it('tops up by a pack\'s key, and does nothing for one not on sale', async () => {
     const backend = holding(null)
-    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/small' }))
+    backend.stub('backend:createCheckout', () => ({ url: 'https://checkout.example.com/small' }))
     const onToppedUp = vi.fn()
     const settings = await read({ onToppedUp })
     await settings.context.value.buyPack('gone')
     await settings.context.value.buyPack('small')
-    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ pack: 'small' })])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([expect.objectContaining({ pack: 'small' })])
     expect(onToppedUp).toHaveBeenCalledExactlyOnceWith('small')
   })
 
   it('runs one action at a time, and words a failure rather than throwing it', async () => {
     const backend = holding(subscriptionRead('pro'))
     let fail!: () => void
-    backend.stub('billing:cancelSubscription', () => new Promise((_resolve, reject) => {
+    backend.stub('backend:cancelSubscription', () => new Promise((_resolve, reject) => {
       fail = () => reject(backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     }))
     const onError = vi.fn()
@@ -107,7 +107,7 @@ describe('useWorkspaceSettings', () => {
     await vi.waitFor(() => expect(settings.isPending.value).toBe(true))
     expect(settings.statusText.value).not.toBe('')
     await settings.context.value.buyPack('small')
-    expect(backend.callsTo('billing:createCheckout')).toEqual([])
+    expect(backend.callsTo('backend:createCheckout')).toEqual([])
     fail()
     await canceling
     expect([settings.isPending.value, settings.message.value?.ok]).toEqual([false, false])
@@ -124,7 +124,7 @@ describe('useWorkspaceSettings', () => {
   it('asks for no pricing while it shows neither the plan nor the credits', async () => {
     const backend = holding(null)
     const asked = vi.fn(() => PRICING)
-    backend.stub('billing:getPricing', asked)
+    backend.stub('backend:getPricing', asked)
     expect((await read({ sections: ['workspaces'] })).sections.value).toEqual(['workspaces'])
     expect(asked).not.toHaveBeenCalled()
   })

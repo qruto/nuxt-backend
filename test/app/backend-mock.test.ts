@@ -5,7 +5,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { useNuxtApp, useRuntimeConfig } from '#imports'
 import axe from 'axe-core'
 import { ConvexError } from 'convex/values'
-import { makeFunctionReference } from 'convex/server'
+import { anyApi, getFunctionName, makeFunctionReference } from 'convex/server'
 import { Authenticated, ConvexAuthStateKey, provideConvexWithAuth, Unauthenticated, usePaginatedQuery, useQuery } from 'nuxt-convex-module/client'
 import { backendMockProvides, createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
 import { useAuth as usePublicAuth } from '../../src/runtime/auth/composables/use-auth'
@@ -18,6 +18,8 @@ import { useSessions } from '../../src/runtime/auth/composables/use-sessions'
 import { useOrders } from '../../src/runtime/billing/composables/use-orders'
 import { usePasskeys } from '../../src/runtime/auth/composables/use-passkeys'
 import PricingTable from '../../src/runtime/billing/components/PricingTable.vue'
+import { BackendApiKey, useApiNamespace } from '../../src/runtime/core/utils/namespace'
+import { PACKAGED_NAMESPACES } from '../../src/runtime/core/utils/packaged-namespaces'
 // What Nuxt auto-imports: the base module's own files, by path, no alias in between.
 import { useQuery as autoImportedUseQuery } from '../../node_modules/nuxt-convex-module/dist/runtime/vue/composables/use-query.js'
 import authMiddleware from '../../node_modules/nuxt-convex-module/dist/runtime/better-auth/nuxt/middleware.js'
@@ -287,42 +289,42 @@ describe('queries, mutations and actions', () => {
     const backend = createBackendMock({ user: {} })
     const balance = inSetup(() => useCredits())
     expect(balance.isLoading.value).toBe(true)
-    backend.state.queries['billing:getCredits'] = credits(42)
+    backend.state.queries['backend:getCredits'] = credits(42)
     await nextTick()
     expect(balance.balance.value).toBe(42)
-    backend.state.queries['billing:getCredits'] = credits(7)
+    backend.state.queries['backend:getCredits'] = credits(7)
     await nextTick()
     expect(balance.balance.value).toBe(7)
   })
 
   it('answers a query from a function of its arguments, by name or reference', () => {
     const backend = createBackendMock({ user: {} })
-    backend.stub(makeFunctionReference<'query'>('billing:getCredits'), () => credits(3))
+    backend.stub(makeFunctionReference<'query'>('backend:getCredits'), () => credits(3))
     expect(inSetup(() => useCredits()).balance.value).toBe(3)
   })
 
   it('reads a failed query as its error', () => {
     const backend = createBackendMock({ user: {} })
-    backend.fail('billing:getCredits', new ConvexError({ code: 'unauthenticated' }))
+    backend.fail('backend:getCredits', new ConvexError({ code: 'unauthenticated' }))
     expect(inSetup(() => useCredits()).error.value).toMatchObject({ code: 'unauthenticated' })
   })
 
   it('records an action and answers it with its stub, and warns once about one with none', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const backend = createBackendMock({ user: {}, queries: { 'billing:getBilling': billingRead(), 'billing:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]) } })
+    const backend = createBackendMock({ user: {}, queries: { 'backend:getBilling': billingRead(), 'backend:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]) } })
     const billing = inSetup(() => useBilling())
     await billing.changePlan({ plan: 'pro', interval: 'month' })
     await billing.changePlan({ plan: 'team', interval: 'month' })
-    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'pro', interval: 'month' }, { plan: 'team', interval: 'month' }])
-    expect(warn.mock.calls.filter(([message]) => String(message).includes('no stub for the action billing:changePlan'))).toHaveLength(1)
+    expect(backend.callsTo('backend:changePlan')).toEqual([{ plan: 'pro', interval: 'month' }, { plan: 'team', interval: 'month' }])
+    expect(warn.mock.calls.filter(([message]) => String(message).includes('no stub for the action backend:changePlan'))).toHaveLength(1)
 
-    backend.stub('billing:createPortal', () => ({ url: 'https://billing.example/portal' }))
+    backend.stub('backend:createPortal', () => ({ url: 'https://billing.example/portal' }))
     const open = stubNewTab()
     await expect(billing.portal({ redirect: false })).resolves.toBe('https://billing.example/portal')
     expectOpenedInNewTab(open, 'https://billing.example/portal')
     open.mockRestore()
 
-    backend.fail('billing:changePlan', new ConvexError({ code: 'forbidden', reason: 'billing_managed_by_owner' }))
+    backend.fail('backend:changePlan', new ConvexError({ code: 'forbidden', reason: 'billing_managed_by_owner' }))
     await expect(billing.changePlan({ plan: 'pro', interval: 'month' })).rejects.toThrow()
     expect(billing.error.value).toMatchObject({ code: 'forbidden' })
     warn.mockRestore()
@@ -331,13 +333,13 @@ describe('queries, mutations and actions', () => {
   it('lists sessions while signed in and records a revoke, and none once signed out', async () => {
     const backend = createBackendMock({
       user: {},
-      queries: { 'auth:listSessions': [{ id: 's1', current: true, expiresAt: Date.now() + 60_000 }, { id: 's2', current: false, expiresAt: Date.now() + 60_000 }] },
+      queries: { 'backend:listSessions': [{ id: 's1', current: true, expiresAt: Date.now() + 60_000 }, { id: 's2', current: false, expiresAt: Date.now() + 60_000 }] },
     })
-    backend.stub('auth:revokeSession', () => null)
+    backend.stub('backend:revokeSession', () => null)
     const sessions = inSetup(() => useSessions())
     expect(sessions.sessions.value?.map(session => session.id)).toEqual(['s1', 's2'])
     await sessions.revoke('s2')
-    expect(backend.callsTo('auth:revokeSession')).toEqual([{ sessionId: 's2' }])
+    expect(backend.callsTo('backend:revokeSession')).toEqual([{ sessionId: 's2' }])
 
     backend.signOut()
     await nextTick()
@@ -345,8 +347,8 @@ describe('queries, mutations and actions', () => {
   })
 
   it('gates a composable given its functions explicitly on the mock\'s session too', async () => {
-    const api = { listGifts: makeFunctionReference<'query'>('billing:listGifts'), claimGift: makeFunctionReference<'action'>('billing:claimGift') }
-    const backend = createBackendMock({ user: {}, queries: { 'billing:listGifts': [{ id: 'g1', status: 'paid' }] } })
+    const api = { listGifts: makeFunctionReference<'query'>('backend:listGifts'), claimGift: makeFunctionReference<'action'>('backend:claimGift') }
+    const backend = createBackendMock({ user: {}, queries: { 'backend:listGifts': [{ id: 'g1', status: 'paid' }] } })
     const gifts = (await mountSuspended(defineComponent({
       setup: () => ({ gifts: useGifts({ api: api as never }) }),
       render: () => h('div'),
@@ -358,12 +360,49 @@ describe('queries, mutations and actions', () => {
   })
 })
 
+describe('the name a function is called by', () => {
+  /** What a composable's call of `api.<namespace>.<name>` reaches the mock as. */
+  const called = (namespace: string, name: string) => getFunctionName(inSetup(() => useApiNamespace<Record<string, ReturnType<typeof makeFunctionReference>>>(namespace))![name]!)
+
+  it('is `backend:<name>` for every packaged namespace, and its file for any other', () => {
+    createBackendMock()
+    expect(new Set(Object.keys(PACKAGED_NAMESPACES).map(namespace => called(namespace, 'getThing')))).toEqual(new Set(['backend:getThing']))
+    expect(called('backend', 'getThing')).toBe('backend:getThing')
+    expect(['jobs', 'presence', 'todos'].map(namespace => called(namespace, 'getThing'))).toEqual(['jobs:getThing', 'presence:getThing', 'todos:getThing'])
+  })
+
+  it('takes a stub written as `backend:<name>` to the packaged composables', async () => {
+    const backend = createBackendMock({ user: {}, queries: { 'backend:getBilling': billingRead(), 'billing:getBilling': null } })
+    backend.stub('backend:createPortal', () => ({ url: 'https://provider.test/portal' }))
+    const billing = inSetup(() => useBilling())
+    expect(billing.canManage.value).toBe(true)
+    await expect(billing.portal({ redirect: false })).resolves.toBe('https://provider.test/portal')
+    expect(backend.callsTo('backend:createPortal')).toHaveLength(1)
+  })
+
+  it('is the app\'s own file where its generated api has one under a packaged name', () => {
+    const { provides } = useNuxtApp().vueApp._context
+    const before = provides[BackendApiKey as symbol]
+    // What the packaged plugin provides for an app with a backend/admin.ts of its own.
+    provides[BackendApiKey as symbol] = { backend: anyApi.backend, admin: anyApi.admin, billing: anyApi.backend }
+    try {
+      createBackendMock()
+      expect([called('admin', 'getThing'), called('billing', 'getThing'), called('email', 'getThing')]).toEqual(['admin:getThing', 'backend:getThing', 'backend:getThing'])
+    }
+    finally {
+      provides[BackendApiKey as symbol] = {}
+      createBackendMock()
+      provides[BackendApiKey as symbol] = before
+    }
+  })
+})
+
 describe('a plain mount()', () => {
   // mount() starts an app of its own, without what the Nuxt app provides.
   const api = {
-    listGifts: makeFunctionReference<'query'>('billing:listGifts'),
-    listOrders: makeFunctionReference<'action'>('billing:listOrders'),
-    listSessions: makeFunctionReference<'query'>('auth:listSessions'),
+    listGifts: makeFunctionReference<'query'>('backend:listGifts'),
+    listOrders: makeFunctionReference<'action'>('backend:listOrders'),
+    listSessions: makeFunctionReference<'query'>('backend:listSessions'),
   }
   const Probe = defineComponent({
     setup: () => ({
@@ -377,9 +416,9 @@ describe('a plain mount()', () => {
   it('reaches the mock everywhere through backendMockProvides()', async () => {
     const backend = createBackendMock({
       user: {},
-      queries: { 'billing:listGifts': [{ id: 'g1', status: 'paid' }], 'auth:listSessions': [{ id: 's1', current: true, expiresAt: Date.now() + 60_000 }] },
+      queries: { 'backend:listGifts': [{ id: 'g1', status: 'paid' }], 'backend:listSessions': [{ id: 's1', current: true, expiresAt: Date.now() + 60_000 }] },
     })
-    backend.stub('billing:listOrders', () => ({ items: [], total: 0 }))
+    backend.stub('backend:listOrders', () => ({ items: [], total: 0 }))
     const probe = mount(Probe, { global: { provide: backendMockProvides() } })
     await flushPromises()
     expect(probe.text()).toBe('signed in')
@@ -393,7 +432,7 @@ describe('a plain mount()', () => {
 
   it('misses it without them, where nothing provides it first', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    createBackendMock({ user: {}, queries: { 'billing:listGifts': [{ id: 'g1', status: 'paid' }] } })
+    createBackendMock({ user: {}, queries: { 'backend:listGifts': [{ id: 'g1', status: 'paid' }] } })
     expect(() => mount(Authenticated, { slots: { default: () => 'signed in' } })).toThrow(/Convex auth context/)
     // Given its api, useGifts looks for the session before anything provided
     // it, finds none, and reads a signed-in account as signed out.
@@ -470,20 +509,20 @@ describe('a component rendered over the mock', () => {
     const backend = createBackendMock({
       user: { name: 'Ada' },
       queries: {
-        'billing:getPricing': {
+        'backend:getPricing': {
           plans: [{ key: 'pro', name: 'Pro', description: null, retired: false, features: [], featureKeys: [], prices: { month: { productId: 'prod_pro', amount: 900, currency: 'eur', monthly: 900 } } }],
           packs: [],
         },
         // As a test writes it: only what the page reads, the rest left out.
-        'billing:getBilling': { canManage: true, subscription: { id: 'sub_1', plan: 'pro', interval: 'month', status: 'active', cancelAtPeriodEnd: false } },
+        'backend:getBilling': { canManage: true, subscription: { id: 'sub_1', plan: 'pro', interval: 'month', status: 'active', cancelAtPeriodEnd: false } },
       },
     })
-    backend.stub('billing:cancelSubscription', () => null)
+    backend.stub('backend:cancelSubscription', () => null)
     const table = await mountSuspended(PricingTable, { props: { plans: [{ key: 'pro' }] } })
     await table.find('[data-intent="cancel"]').trigger('click')
     await table.find('[data-pricing="confirm-cancel"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:cancelSubscription')).toEqual([{ atPeriodEnd: true }])
+    expect(backend.callsTo('backend:cancelSubscription')).toEqual([{ atPeriodEnd: true }])
 
     backend.signOut()
     await flushPromises()
@@ -497,15 +536,15 @@ describe('a component rendered over the mock', () => {
     createBackendMock({
       user: {},
       queries: {
-        'billing:getPricing': {
+        'backend:getPricing': {
           plans: [
             { key: 'starter', name: 'Starter', description: null, retired: false, features: [], featureKeys: [], prices: { month: { productId: 'prod_starter', amount: 500, currency: 'eur', monthly: 500 } } },
             { key: 'pro', name: 'Pro', description: null, retired: false, features: ['Priority support'], featureKeys: ['priority'], prices: { month: { productId: 'prod_pro', amount: 900, currency: 'eur', monthly: 900 }, year: { productId: 'prod_pro_year', amount: 9000, currency: 'eur', monthly: 750, savings: 16 } } },
           ],
           packs: [{ key: 'credits100', productId: 'prod_pack', name: '100 credits', description: null, amount: 500, currency: 'eur', credits: { units: 100, rollover: true }, perCredit: 5, isBestValue: false }],
         },
-        'billing:getBilling': billingRead({ subscription: subscriptionRead('starter', { id: 'sub_1' }) }),
-        'billing:getCredits': credits(42),
+        'backend:getBilling': billingRead({ subscription: subscriptionRead('starter', { id: 'sub_1' }) }),
+        'backend:getCredits': credits(42),
       },
     })
     const table = await mountSuspended(PricingTable, {

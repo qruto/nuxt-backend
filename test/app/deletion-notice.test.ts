@@ -18,9 +18,9 @@ const DELETES_AT = Date.UTC(2027, 0, 31, 12)
 
 beforeEach(() => {
   backend = createBackendMock({ user: {} })
-  backend.state.queries['account:getAccountDeletion'] = { requestedAt: Date.UTC(2027, 0, 1), deletesAt: DELETES_AT }
-  backend.stub('account:cancelAccountDeletion', () => {
-    backend.state.queries['account:getAccountDeletion'] = null
+  backend.state.queries['backend:getAccountDeletion'] = { requestedAt: Date.UTC(2027, 0, 1), deletesAt: DELETES_AT }
+  backend.stub('backend:cancelAccountDeletion', () => {
+    backend.state.queries['backend:getAccountDeletion'] = null
     return true
   })
 })
@@ -36,7 +36,7 @@ describe('the deletion notice of <BackendNotices>', () => {
     ;(keep.element as HTMLElement).focus()
     await keep.trigger('click')
     await flushPromises()
-    expect(backend.callsTo('account:cancelAccountDeletion')).toEqual([{}])
+    expect(backend.callsTo('backend:cancelAccountDeletion')).toEqual([{}])
     // The button is gone with the deletion; the notice says it is kept and holds focus.
     expect(notices.find('button[data-deletion="keep"]').exists()).toBe(false)
     const kept = notices.find('[data-deletion="notice"] [data-deletion="message"]')
@@ -47,16 +47,16 @@ describe('the deletion notice of <BackendNotices>', () => {
   })
 
   it('shows nothing while no deletion is scheduled, and follows the deletion live', async () => {
-    backend.state.queries['account:getAccountDeletion'] = null
+    backend.state.queries['backend:getAccountDeletion'] = null
     const notices = await mountSuspended(BackendNotices)
     expect(notices.find('[data-deletion="notice"]').exists()).toBe(false)
-    backend.state.queries['account:getAccountDeletion'] = { requestedAt: 1, deletesAt: DELETES_AT }
+    backend.state.queries['backend:getAccountDeletion'] = { requestedAt: 1, deletesAt: DELETES_AT }
     await flushPromises()
     expect(notices.find('[data-deletion="notice"]').exists()).toBe(true)
   })
 
   it('shows a refusal in an alert and leaves the button to press again', async () => {
-    backend.stub('account:cancelAccountDeletion', () => {
+    backend.stub('backend:cancelAccountDeletion', () => {
       throw backendError('rate_limited', { limit: 'accountDelete', retryAfter: 60_000 })
     })
     const notices = await mountSuspended(BackendNotices)
@@ -73,9 +73,9 @@ describe('the deletion notice of <BackendNotices>', () => {
     expect(own.find('[data-test="own"]').text()).toBe(`Deleted at ${DELETES_AT}`)
     await own.find('[data-test="own"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('account:cancelAccountDeletion')).toHaveLength(1)
+    expect(backend.callsTo('backend:cancelAccountDeletion')).toHaveLength(1)
 
-    backend.state.queries['account:getAccountDeletion'] = { requestedAt: 1, deletesAt: DELETES_AT }
+    backend.state.queries['backend:getAccountDeletion'] = { requestedAt: 1, deletesAt: DELETES_AT }
     const off = await mountSuspended(BackendNotices, { slots: { deletion: () => [] } })
     expect(off.find('[data-deletion="notice"]').exists()).toBe(false)
   })
@@ -84,13 +84,13 @@ describe('the deletion notice of <BackendNotices>', () => {
 describe('the page behind the "keep my account" link', () => {
   it('changes nothing until the person presses the button, then cancels with the link\'s token', async () => {
     const page = await mountSuspended(KeepAccount, { props: { token: 'the-token' }, attachTo: document.body })
-    expect(backend.callsTo('account:cancelAccountDeletion')).toEqual([])
+    expect(backend.callsTo('backend:cancelAccountDeletion')).toEqual([])
     expect(page.find('[data-deletion="message"]').text()).toBe('Your account is scheduled for deletion. Keep it, and the deletion is cancelled.')
     const keep = page.find('button[data-deletion="keep"]')
     ;(keep.element as HTMLElement).focus()
     await keep.trigger('click')
     await flushPromises()
-    expect(backend.callsTo('account:cancelAccountDeletion')).toEqual([{ token: 'the-token' }])
+    expect(backend.callsTo('backend:cancelAccountDeletion')).toEqual([{ token: 'the-token' }])
     expect(page.find('[data-deletion="keep-page"]').attributes('data-state')).toBe('kept')
     expect(page.find('[data-deletion="message"]').text()).toBe('Your account is kept, and the deletion is cancelled. We sent you a confirmation.')
     expect(document.activeElement).toBe(page.find('[data-deletion="message"]').element)
@@ -99,7 +99,7 @@ describe('the page behind the "keep my account" link', () => {
   })
 
   it('says there is nothing to cancel when the link is used or replaced', async () => {
-    backend.stub('account:cancelAccountDeletion', () => false)
+    backend.stub('backend:cancelAccountDeletion', () => false)
     const page = await mountSuspended(KeepAccount, { props: { token: 'old-token' } })
     await page.find('button[data-deletion="keep"]').trigger('click')
     await flushPromises()
@@ -111,7 +111,7 @@ describe('the page behind the "keep my account" link', () => {
     const without = await mountSuspended(KeepAccount)
     expect(without.find('[data-deletion="keep-page"]').attributes('data-state')).toBe('no-token')
     expect(without.find('button').exists()).toBe(false)
-    backend.stub('account:cancelAccountDeletion', () => {
+    backend.stub('backend:cancelAccountDeletion', () => {
       throw backendError('unavailable', { service: 'convex', reason: 'provider_refused' })
     })
     const failing = await mountSuspended(KeepAccount, { props: { token: 'the-token' } })

@@ -54,15 +54,15 @@ beforeEach(() => {
     entry('n1', { type: 'auth.passkey_added', readAt: 1, data: {}, actor: { kind: 'you', name: 'Ada' }, workspace: null }),
   ]
   const backend = createBackendMock({ user: { name: 'Ada' } })
-  backend.stub('notifications:listNotifications', ({ paginationOpts }: { paginationOpts: { numItems: number, cursor: string | null } }) => {
+  backend.stub('backend:listNotifications', ({ paginationOpts }: { paginationOpts: { numItems: number, cursor: string | null } }) => {
     const start = paginationOpts.cursor ? Number(paginationOpts.cursor) : 0
     if (start > 0 && holding.value) return undefined
     const page = rows.value.slice(start, start + paginationOpts.numItems)
     const end = start + page.length
     return { page, isDone: end >= rows.value.length, continueCursor: String(end) }
   })
-  backend.stub('notifications:getUnreadCount', () => ({ count: unread(), more: false }))
-  backend.stub('notifications:markNotificationsRead', ({ ids, all }: { ids?: string[], all?: boolean }) => mark(ids, all))
+  backend.stub('backend:getUnreadCount', () => ({ count: unread(), more: false }))
+  backend.stub('backend:markNotificationsRead', ({ ids, all }: { ids?: string[], all?: boolean }) => mark(ids, all))
 })
 
 describe('<NotificationInbox>, on the backend mock', () => {
@@ -185,8 +185,8 @@ describe('<NotificationInbox>, on the backend mock', () => {
 
   it('says "99+" past the count it keeps exactly, and shows an empty inbox in a polite status', async () => {
     const backend = createBackendMock({ user: { name: 'Ada' } })
-    backend.stub('notifications:listNotifications', () => ({ page: [], isDone: true, continueCursor: '' }))
-    backend.stub('notifications:getUnreadCount', () => ({ count: 99, more: true }))
+    backend.stub('backend:listNotifications', () => ({ page: [], isDone: true, continueCursor: '' }))
+    backend.stub('backend:getUnreadCount', () => ({ count: 99, more: true }))
     const inbox = await mountSuspended(NotificationInbox)
     await flushPromises()
     expect(inbox.get('[data-notifications="count"]').text()).toBe('99+')
@@ -204,8 +204,8 @@ describe('<NotificationInbox>, on the backend mock', () => {
   it('renders nothing while an administrator acts as the account, and reads nothing the deployment would refuse', async () => {
     const backend = createBackendMock({ user: { name: 'Ada' }, session: { impersonatedBy: 'admin-1' } })
     const refused = backendError('forbidden', { reason: 'impersonating' }, 'An administrator acting as this account cannot do this.')
-    backend.fail('notifications:listNotifications', refused)
-    backend.fail('notifications:getUnreadCount', refused)
+    backend.fail('backend:listNotifications', refused)
+    backend.fail('backend:getUnreadCount', refused)
     const inbox = await mountSuspended(NotificationInbox)
     await flushPromises()
     expect(inbox.find('[data-notifications="root"]').exists()).toBe(false)
@@ -214,9 +214,9 @@ describe('<NotificationInbox>, on the backend mock', () => {
   it('marks every notification read, however many calls it takes', async () => {
     let left = 6000
     const backend = createBackendMock({ user: { name: 'Ada' } })
-    backend.stub('notifications:listNotifications', () => ({ page: [entry('n1')], isDone: true, continueCursor: '' }))
-    backend.stub('notifications:getUnreadCount', () => ({ count: Math.min(left, 99), more: left > 99 }))
-    backend.stub('notifications:markNotificationsRead', () => {
+    backend.stub('backend:listNotifications', () => ({ page: [entry('n1')], isDone: true, continueCursor: '' }))
+    backend.stub('backend:getUnreadCount', () => ({ count: Math.min(left, 99), more: left > 99 }))
+    backend.stub('backend:markNotificationsRead', () => {
       const marked = Math.min(left, 200)
       left -= marked
       return { marked, done: left === 0 }
@@ -226,7 +226,7 @@ describe('<NotificationInbox>, on the backend mock', () => {
     await inbox.get('button[data-notifications="mark-all"]').trigger('click')
     await flushPromises()
     expect(left).toBe(0)
-    expect(backend.callsTo('notifications:markNotificationsRead')).toHaveLength(30)
+    expect(backend.callsTo('backend:markNotificationsRead')).toHaveLength(30)
   })
 
   it('is reached by keyboard alone: only buttons and links, the bell first, none taken out of the tab order', async () => {

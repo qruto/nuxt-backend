@@ -12,7 +12,7 @@
  */
 import { convexTest, type TestConvex } from 'convex-test'
 import { actionGeneric, componentsGeneric, type FunctionReference, type GenericSchema, mutationGeneric, queryGeneric, type SchemaDefinition } from 'convex/server'
-import { v } from 'convex/values'
+import { type GenericId, v } from 'convex/values'
 import actionCache from '@convex-dev/action-cache/test'
 import aggregate from '@convex-dev/aggregate/test'
 import batchWorker from '@convex-dev/batch-worker/test'
@@ -110,7 +110,7 @@ type AnySchema = SchemaDefinition<GenericSchema, boolean>
  * // `modules` is your functions directory's import.meta.glob
  * const t = convexTest(schema, modules)
  * component.register(t)
- * await t.query(components.backend.billing.getEntitlements, { ... })
+ * await t.query(components.backend.billing.getByUser, { userId: 'user_1' })
  * ```
  */
 export function register<Schema extends AnySchema>(
@@ -251,7 +251,7 @@ export interface TestUploadOptions {
 }
 
 /**
- * Your app under test, from {@link defineBackendTestApp}: the convex-test instance, and `upload`.
+ * Your app under test, from {@link defineBackendTestApp}: the convex-test instance, with `upload` and `fileExists`.
  *
  * @experimental
  */
@@ -262,7 +262,7 @@ export type BackendTestApp<Schema extends AnySchema = AnySchema> = TestConvex<Sc
    * function then claims (`storage.claim`) or discards. With no file, a
    * valid 2 × 2 PNG ({@link TEST_PNG}).
    */
-  upload: (file?: TestFile, options?: TestUploadOptions) => Promise<string>
+  upload: (file?: TestFile, options?: TestUploadOptions) => Promise<GenericId<'_storage'>>
   /**
    * Whether a file is in the `backend` component's storage, by its
    * storage id: `false` once it was deleted, or for an id it never held
@@ -298,9 +298,11 @@ function setDeploymentEnv(): void {
  */
 export const TEST_PNG: Uint8Array<ArrayBuffer> = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGN4Eq4nKy3GAMRAFgAZigNvRWdDygAAAABJRU5ErkJggg=='), char => char.charCodeAt(0))
 
+type UploadRef = FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, GenericId<'_storage'>>
+
 /** The test kit's upload, by mount name, through the generic component refs. */
-function uploadRef(name: string): FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, string> {
-  return (componentsGeneric() as unknown as Record<string, { testKit: { upload: FunctionReference<'action', 'internal', { bytes: ArrayBuffer, type?: string }, string> } }>)[name]!.testKit.upload
+function uploadRef(name: string): UploadRef {
+  return (componentsGeneric() as unknown as Record<string, { testKit: { upload: UploadRef } }>)[name]!.testKit.upload
 }
 
 /**
@@ -321,7 +323,7 @@ export async function upload<Schema extends AnySchema>(
   file: TestFile = TEST_PNG,
   options: TestUploadOptions = {},
   name: string = 'backend',
-): Promise<string> {
+): Promise<GenericId<'_storage'>> {
   const type = options.type ?? (file instanceof Blob && file.type ? file.type : undefined)
   const bytes = file instanceof Blob
     ? await file.arrayBuffer()

@@ -34,7 +34,7 @@ const { default: plugin } = await import('../../src/runtime/plugins/first-touch'
 
 // The claim loads on demand: its first load is a cold transform under the test runner.
 const LOADED = { timeout: 15_000 }
-const RECORD = 'audit:recordSource'
+const RECORD = 'backend:recordSource'
 const TAGGED = { utm_source: 'newsletter', utm_campaign: 'launch', ref: 'ignored' }
 const TOUCH = { touch: { source: 'newsletter', campaign: 'launch' } }
 

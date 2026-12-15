@@ -39,7 +39,7 @@ afterEach(() => resetBackendMock())
 
 describe('useAccountData', () => {
   it('makes an export, and says so', async () => {
-    backend.stub('account:exportAccountData', () => ({ url: 'https://files.example/export.json', expiresAt: Date.now() + DAY }))
+    backend.stub('backend:exportAccountData', () => ({ url: 'https://files.example/export.json', expiresAt: Date.now() + DAY }))
     const data = await setup(() => useAccountData())
     const made = await data.exportData()
     expect(made).toBeDefined()
@@ -49,7 +49,7 @@ describe('useAccountData', () => {
   })
 
   it('rejects a failed export, and keeps the reason', async () => {
-    backend.fail('account:exportAccountData', new ConvexError({ code: 'rate_limited', data: { retryAfter: 1000 } }))
+    backend.fail('backend:exportAccountData', new ConvexError({ code: 'rate_limited', data: { retryAfter: 1000 } }))
     const data = await setup(() => useAccountData())
     await expect(data.exportData()).rejects.toBeDefined()
     expect(data.error.value?.code).toBe('rate_limited')
@@ -62,11 +62,11 @@ describe('useAccountData', () => {
     data.typed.value = 'someone@else.com'
     await expect(data.deleteAccount()).resolves.toBe(false)
     expect(data.isMismatched.value).toBe(true)
-    expect(backend.callsTo('account:deleteAccount')).toEqual([])
+    expect(backend.callsTo('deleteUser')).toEqual([])
   })
 
   it('keeps the account read\'s failure in error, and is unread while it loads', async () => {
-    backend.fail('account:getAccountExport', new ConvexError({ code: 'unavailable', data: {} }))
+    backend.fail('backend:getAccountExport', new ConvexError({ code: 'unavailable', data: {} }))
     const data = await setup(() => useAccountData())
     expect(data.error.value?.code).toBe('unavailable')
     expect(data.errorText.value).toEqual(expect.any(String))
@@ -126,7 +126,7 @@ describe('useAcceptInvitation', () => {
 
 describe('useConsentPrompt', () => {
   beforeEach(() => {
-    backend.state.queries['account:getConsents'] = {
+    backend.state.queries['backend:getConsents'] = {
       consents: [{ kind: 'terms', version: '2026-10-01', url: '/terms', required: true, grantedVersion: null, grantedAt: null, current: false }],
       missing: ['terms'],
       storage: null,
@@ -147,7 +147,7 @@ describe('useConsentPrompt', () => {
   })
 
   it('rejects a grant that fails, and keeps the reason', async () => {
-    backend.fail('account:grantConsent', new ConvexError({ code: 'invalid_input', data: { field: 'kind' } }))
+    backend.fail('backend:grantConsent', new ConvexError({ code: 'invalid_input', data: { field: 'kind' } }))
     const prompt = await setup(() => useConsentPrompt())
     prompt.ticked.terms = true
     await expect(prompt.submit()).rejects.toBeDefined()
@@ -159,7 +159,7 @@ describe('useConsentPrompt', () => {
   it('is ready once the consents and their terms were read in the browser', async () => {
     const prompt = await setup(() => useConsentPrompt())
     expect([prompt.isLoading.value, prompt.isReady.value]).toEqual([true, false])
-    backend.state.queries['account:getConsentTerms'] = null
+    backend.state.queries['backend:getConsentTerms'] = null
     await flushPromises()
     expect([prompt.isLoading.value, prompt.isReady.value]).toEqual([false, true])
   })
@@ -178,7 +178,7 @@ describe('useOnboardingFlow', () => {
   })
 
   it('keeps a failed step, with the reason, and never rejects', async () => {
-    backend.fail('account:completeOnboarding', new ConvexError({ code: 'unavailable' }))
+    backend.fail('backend:completeOnboarding', new ConvexError({ code: 'unavailable' }))
     const flow = await setup(() => useOnboardingFlow({ steps: ['profile'] }))
     await expect(flow.finish()).resolves.toBe(false)
     expect(flow.error.value?.code).toBe('unavailable')

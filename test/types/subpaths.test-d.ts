@@ -465,10 +465,10 @@ describe('integrations', () => {
     expectTypeOf(asUser).returns.resolves.toHaveProperty('userId')
     expectTypeOf(asUser).returns.resolves.toHaveProperty('query')
     expectTypeOf(seedWorkspace).returns.resolves.toBeString()
-    // An instance uploads; the helpers seed billing, drain the scheduler and answer storage URLs.
+    // An instance uploads, and answers with the storage id getFileUrl takes; the helpers seed billing, drain the scheduler and answer storage URLs.
     expectTypeOf(defineBackendTestApp).returns.returns.toExtend<BackendTestApp>()
-    expectTypeOf<BackendTestApp['upload']>().returns.resolves.toBeString()
-    expectTypeOf(upload).returns.resolves.toBeString()
+    expectTypeOf<BackendTestApp['upload']>().returns.resolves.toEqualTypeOf<GenericId<'_storage'>>()
+    expectTypeOf(upload).returns.resolves.toEqualTypeOf<GenericId<'_storage'>>()
     expectTypeOf(drain).returns.resolves.toBeVoid()
     expectTypeOf(seedBilling).returns.resolves.toBeVoid()
     expectTypeOf(seedCredits).returns.resolves.toBeVoid()

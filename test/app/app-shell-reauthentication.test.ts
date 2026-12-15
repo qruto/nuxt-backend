@@ -22,7 +22,7 @@ type Mounted = Awaited<ReturnType<typeof mountSuspended>>
 let shell: Mounted | undefined
 
 beforeEach(() => {
-  createBackendMock({ user: { role: 'admin' }, queries: { 'admin:listUsers': { page: [], isDone: true, continueCursor: '' } } })
+  createBackendMock({ user: { role: 'admin' }, queries: { 'backend:listUsers': { page: [], isDone: true, continueCursor: '' } } })
 })
 afterEach(() => {
   shell?.unmount()
