@@ -1,7 +1,7 @@
 import { inCatalogCurrency } from '../../convex/billing/adapter'
 import { type BillingCatalog, isFreePlan, packPricesByCurrency, passPurchaseAmounts, passPurchaseKey, planPricesByCurrency, planProductKey, pricedIntervals } from '../../convex/billing/catalog'
 import { createBillingProvider } from '../../convex/billing/providers/index'
-import type { BillingProvider, ProviderProduct } from '../../convex/billing/providers/provider'
+import type { BillingProvider, ProductWrite, ProviderProduct } from '../../convex/billing/providers/provider'
 import type { BillingProviderName } from '../../convex/billing/providers/types'
 import type { CatalogIds, SyncLogEntry } from './provider'
 import { giftablePlans, refuseInvalidGifts } from './passes'
@@ -16,8 +16,8 @@ import { syncWebhookEndpoint } from './webhook'
 
 type AdapterName = Exclude<BillingProviderName, 'polar'>
 
-/** A product the catalog sells there, as `catalog.upsert` takes it. */
-type Wanted = Omit<ProviderProduct, 'id' | 'archived' | 'key'> & { key: string }
+/** A product the catalog sells there, as `catalog.upsert` takes it, its trial always said. */
+type Wanted = ProductWrite & Required<Pick<ProductWrite, 'trialDays'>>
 
 /**
  * What the catalog sells on a provider of one currency a product: each

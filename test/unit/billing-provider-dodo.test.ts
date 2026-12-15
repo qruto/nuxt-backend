@@ -232,7 +232,7 @@ function endpoints(route: string, request: SentRequest, world: World): unknown {
   if (route !== 'PATCH webhooks/:id') return undefined
   const endpoint = world.endpoints.find(held => held.id === segments(request)[1])
   if (!endpoint) return refused(404)
-  endpoint.events = sentBody(request).filter_types as string[]
+  endpoint.events = sentBody(request).filter_types as string[] | undefined ?? endpoint.events
   return endpointAnswer(endpoint)
 }
 

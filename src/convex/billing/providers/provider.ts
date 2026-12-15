@@ -1,5 +1,6 @@
+import type { CheckoutFieldWrite, CheckoutLink, DiscountWrite, FeatureWrite, MeterWrite, PolarOrganization, ProviderAccount, ProviderAccountSettings, HeldDiscount, ProviderFeature, ProviderMetadata, ProviderMeter } from './objects.js'
 import type { BillingDelivery, ProviderEntity, Checkout, Invoice, Order, Refund, ProviderSubscription } from './records.js'
-import type { BillingProviderName, ProviderEnvironment } from './types.js'
+import type { BillingProviderName, ProviderEnvironment, ProviderHttpError } from './types.js'
 
 // The one interface the four merchants of record are driven through. An
 // adapter is a plain object of `fetch` calls over providers/http.ts: no
@@ -35,8 +36,10 @@ export interface BillingCapabilities {
    * can apply one by its key; `'none'` for neither.
    */
   discounts: 'none' | 'codes' | 'catalog'
-  /** Whether the provider keeps usage meters the credit ledger can mirror its spends to (`usage.ingest`). */
+  /** Whether the adapter keeps usage meters at the provider: `billing sync` makes them (`meters`) and the credit ledger mirrors its spends to them (`usage.ingest`). */
   meters: boolean
+  /** Whether the adapter keeps the catalog's features at the provider, attached to its products (`features`), so its own customer portal lists them. */
+  features: boolean
   /** Whether `catalog.upsert` and `catalog.archive` are implemented, so `billing sync` writes the catalog instead of checking it. */
   catalog: boolean
   /** Whether one product can be priced in several currencies and the checkout can pick one. */
@@ -128,10 +131,16 @@ export interface ProviderPage<T> {
   next: string | null
 }
 
-/** A product as the provider holds it, as far as `billing sync` and `billing check` compare it with the catalog. */
 /** The tag `billing sync` writes on every provider object it makes (`metadata.managedBy`): what tells the package's own objects from the merchant's. */
 export const MANAGED_BY = 'nuxt-backend'
 
+/** How long a trial runs. */
+export interface ProductTrial {
+  interval: 'day' | 'week' | 'month' | 'year'
+  count: number
+}
+
+/** A product as the provider holds it, as far as `billing sync` and `billing check` compare it with the catalog. */
 export interface ProviderProduct {
   id: string
   /** The catalog key the product carries in its metadata, `null` for one the catalog did not make. */
@@ -145,6 +154,51 @@ export interface ProviderProduct {
   /** One price per currency, in the minor unit. */
   prices: Array<{ currency: string, amount: number }>
   trialDays: number | null
+  /** The trial in its own unit, `null` for none, where a product carries one in other units than days: Polar, as the fields below. */
+  trial?: ProductTrial | null
+  /** Sold through a checkout the app opens alone, never listed by the provider. */
+  private?: boolean
+  /** How often its meters reset, where that is not its own interval. */
+  meterCycle?: string | null
+  /** What it grants its customers. */
+  features?: ProviderFeature[]
+  metadata?: ProviderMetadata
+}
+
+/** A fixed price of a product, as a write names it. */
+export interface ProductPriceWrite {
+  /** ISO 4217. Only Polar takes a price without one: it is in the organization's own. */
+  currency?: string
+  amount: number
+  taxBehavior?: 'inclusive' | 'exclusive' | 'location'
+}
+
+/** A price per unit of a meter's usage, where `capabilities.meters`. */
+export interface UsagePriceWrite extends Omit<ProductPriceWrite, 'amount'> {
+  meterId: string
+  unitAmount: number | string
+  /** The most one cycle is billed. */
+  cap?: number
+}
+
+/** A product of the catalog, as `catalog.upsert` takes it. What is optional here only Polar's adapter writes: the others ignore it. */
+export interface ProductWrite extends Pick<ProviderProduct, 'name' | 'interval'>, Partial<Pick<ProviderProduct, 'trialDays' | 'trial' | 'private' | 'metadata'>> {
+  id?: string
+  /** The catalog key, kept in the product's metadata. */
+  key: string
+  prices: ProductPriceWrite[]
+  description?: string
+  usagePrices?: UsagePriceWrite[]
+  meterCycle?: 'month'
+  /** The checkout fields its buyers are asked, by id. */
+  checkoutFields?: Array<{ id: string, required: boolean }>
+}
+
+/** The price a provider that sells a product at one takes: the first, in a currency it names. */
+export function solePrice(provider: string, product: Pick<ProductWrite, 'key' | 'prices'>): { currency: string, amount: number } {
+  const [price] = product.prices
+  if (!price?.currency) throw new TypeError(`[nuxt-backend] billing sync: ${product.key} has no price to sell on ${provider}.`)
+  return { currency: price.currency, amount: price.amount }
 }
 
 /** A webhook endpoint as the provider holds it. */
@@ -180,6 +234,13 @@ export interface BillingProviderOptions {
   fetch?: typeof fetch
   /** How long one request may take before it is aborted and reported as retryable. Ten seconds by default: Polar gives a webhook handler ten, so the inline refetch gets less (the pipeline passes its own). */
   timeoutMs?: number
+  /**
+   * Told of each refusal with the body the provider sent, or of a request
+   * with no answer and why, before the error is thrown. For the CLI, whose
+   * own run it explains: an error never carries it by itself, as a body can
+   * quote a customer and `fetch`'s own words can name a URL with an email.
+   */
+  onRefusal?: (error: ProviderHttpError, said: string) => void
 }
 
 /**
@@ -302,7 +363,9 @@ export interface BillingProvider {
   readonly catalog: {
     list: () => Promise<ProviderProduct[]>
     /** Create the product of a catalog key, or bring the one that has it in line. Throws `ProviderUnsupportedError` where `capabilities.catalog` is `false`. */
-    upsert: (product: Omit<ProviderProduct, 'id' | 'archived'> & { id?: string }) => Promise<ProviderProduct>
+    upsert: (product: ProductWrite) => Promise<ProviderProduct>
+    /** Change the trial of a product that exists, or price it in more currencies, and nothing else of it: what it is sold at already stays, with whoever bought it. Polar, which never rewrites a product. */
+    update?: (productId: string, change: { trial?: ProductTrial | null, addPrices?: ProductPriceWrite[] }) => Promise<ProviderProduct>
     archive: (productId: string) => Promise<void>
   }
 
@@ -312,12 +375,53 @@ export interface BillingProvider {
     find: (url: string) => Promise<WebhookEndpoint | null>
     /** Create the endpoint for `url`, or subscribe the existing one to `events` and turn it back on. `secret` is returned only when the provider reveals it (Stripe: once, at creation). */
     ensure: (url: string, events: readonly string[]) => Promise<{ id: string, secret: string | null }>
+    /** Change an endpoint that exists, and never make one: the events it is subscribed to, and on again with `enabled`. What is left out stays as it is. Rejects where the provider has no endpoint with that id. */
+    update: (endpointId: string, change: { events?: readonly string[], enabled?: true }) => Promise<void>
   }
-  /** Discounts of the catalog, where `capabilities.discounts` and the API manages them. */
+  /** Discounts of the catalog, where `capabilities.discounts` is `catalog`. */
   readonly discounts?: {
-    list: () => Promise<Array<{ id: string, code: string | null, key: string | null }>>
-    upsert: (discount: { id?: string, key: string, code?: string, percent?: number, amount?: number, currency?: string, months?: number, productIds: string[] }) => Promise<{ id: string }>
+    list: () => Promise<HeldDiscount[]>
+    /** Make a discount, or with an `id` change the terms named. A provider keeps some for good: Polar the kind and the duration always, the amount and the months once it is redeemed. */
+    upsert: (discount: DiscountWrite) => Promise<HeldDiscount>
     archive: (discountId: string) => Promise<void>
+    /** How often one customer may redeem it, `null` for no limit: read and set on its own, where the provider has one. */
+    customerLimit?: (discountId: string) => Promise<number | null>
+    /** Set the limit per customer (`null` lifts it); answers the one the provider then holds. */
+    setCustomerLimit?: (discountId: string, limit: number | null) => Promise<number | null>
+  }
+  /** The usage meters of the catalog, where `capabilities.meters`. A meter is never rewritten: its filter and aggregation decide what it counted. */
+  readonly meters?: {
+    list: () => Promise<ProviderMeter[]>
+    create: (meter: MeterWrite) => Promise<ProviderMeter>
+    /** What a meter took in a window. */
+    total: (meterId: string, window: { from: number, until: number }) => Promise<number>
+  }
+  /** The catalog's features, where `capabilities.features`: Polar's benefits. */
+  readonly features?: {
+    list: () => Promise<ProviderFeature[]>
+    /** Make a feature, or with an `id` replace its metadata. */
+    upsert: (feature: FeatureWrite) => Promise<ProviderFeature>
+    /** Make `featureIds` the whole list a product grants: its customers gain the ones added and lose the ones left out. */
+    attach: (productId: string, featureIds: string[]) => Promise<void>
+  }
+  /** The merchant's account, where its API reads and changes the settings `doctor` checks. */
+  readonly account?: {
+    read: () => Promise<ProviderAccount>
+    /** Change the settings named, and no other. */
+    update: (settings: Partial<ProviderAccountSettings>) => Promise<void>
+  }
+  /** Polar alone: what its organization sets beyond `account`. */
+  readonly organization?: {
+    read: () => Promise<PolarOrganization>
+  }
+  /** Polar alone: the fields its checkout asks a buyer, objects of their own that products attach. */
+  readonly checkoutFields?: {
+    list: () => Promise<Array<{ id: string, key: string | null, managed: boolean }>>
+    create: (field: CheckoutFieldWrite) => Promise<{ id: string }>
+  }
+  /** Polar alone: the checkout links made in its dashboard, which sell past the app's checkout. */
+  readonly checkoutLinks?: {
+    list: () => Promise<CheckoutLink[]>
   }
   /** Put a discount of the catalog on a subscription from its next payment, or take it off with `null`, where `capabilities.discounts` is `catalog`. */
   applyDiscount?: (subscriptionId: string, discountId: string | null) => Promise<ProviderSubscription>

@@ -76,8 +76,8 @@
         "words": 210593
       },
       "ship": {
-        "pages": 37,
-        "words": 85968
+        "pages": 38,
+        "words": 90395
       },
       "reference": {
         "pages": 95,
@@ -102,8 +102,8 @@
         "words": 222000
       },
       "ship": {
-        "pages": 39,
-        "words": 90300
+        "pages": 40,
+        "words": 95000
       },
       "reference": {
         "pages": 100,
@@ -113,10 +113,10 @@
   },
   "security-sink": {
     "measured": {
-      "suppressions": 44
+      "suppressions": 41
     },
     "ceiling": {
-      "suppressions": 44
+      "suppressions": 41
     }
   }
 }

@@ -1,15 +1,15 @@
 import { readEnvFiles } from '../deployment'
 import { probeWebhookRoute } from '../diagnostics/checks/webhooks'
 import { loadCatalog } from './billing/doctor'
+import { polarProvider } from './billing/provider'
 import { readSyncDeployment, planWebhook } from './billing/deployment'
+import { billingProviderTarget, isPolarTarget } from './billing/target'
 import {
   applyProviderChanges,
-  billingProviderTarget,
   planEndpointChanges,
   planSettingChanges,
-  providerClient,
+  readProviderAccount,
   readProviderEndpoint,
-  readProviderOrganization,
   type ProviderChange,
 } from './billing/settings'
 import type { InboundSyncReport } from '../convex/email/inbound/index'
@@ -42,16 +42,23 @@ export interface ProviderFixDeps {
   emailSync?: typeof runEmailSync
 }
 
-/** What the billing provider holds, read with the token visible here: `null` without a catalog or a token. */
-async function readBilling(rootDir: string, prod: boolean) {
+/**
+ * What the billing provider holds, read with the token visible here: `null`
+ * without a catalog or a token, and on Stripe, Dodo and Creem, which have
+ * none of these settings. A key whose provider can't be told is sent to none.
+ */
+async function readBilling(rootDir: string, prod: boolean, print: (line: string) => void) {
   const catalog = (await loadCatalog(rootDir).catch(() => null))?.catalog
   const env = { ...readEnvFiles(rootDir), ...process.env } as Record<string, string | undefined>
-  const target = billingProviderTarget(env, prod)
-  if (!catalog || !target) return null
-  const client = providerClient(target.accessToken, target.environment)
-  const plan = planWebhook(undefined, { prod, deployment: await readSyncDeployment(rootDir, prod), env: prod ? process.env : env })
-  const [organization, endpoint] = await Promise.all([readProviderOrganization(client), 'url' in plan ? readProviderEndpoint(client, plan.url) : null])
-  return { catalog, client, organization, endpoint }
+  if (!catalog || !(prod ? process.env : env).BILLING_ACCESS_TOKEN) return null
+  const deployment = await readSyncDeployment(rootDir, prod)
+  const target = await billingProviderTarget(env, prod, async () => deployment.billingProvider)
+  if (target && 'unsettled' in target) print(`[nuxt-backend] doctor --fix: the billing provider's settings are left alone. ${target.unsettled}`)
+  if (!isPolarTarget(target)) return null
+  const provider = polarProvider(target)
+  const plan = planWebhook(undefined, { prod, deployment, env: prod ? process.env : env })
+  const [account, endpoint] = await Promise.all([readProviderAccount(provider), 'url' in plan ? readProviderEndpoint(provider, plan.url) : null])
+  return { catalog, provider, account, endpoint }
 }
 
 /** The changes a person confirmed; the rest are recorded as skipped. */
@@ -66,21 +73,21 @@ async function confirmed(changes: readonly ProviderChange[], confirm: ConfirmCha
 
 /** The billing half: the organization's settings and the deployment's endpoint, each change confirmed. */
 async function fixBilling(rootDir: string, { prod, confirm, print, report, probe }: { prod: boolean, confirm: ConfirmChange, print: (line: string) => void, report: ProviderFixReport, probe: typeof probeWebhookRoute }): Promise<void> {
-  const read = await readBilling(rootDir, prod)
+  const read = await readBilling(rootDir, prod, print)
   if (!read) return
-  const { catalog, client, organization, endpoint } = read
+  const { catalog, provider, account, endpoint } = read
   const off = endpoint !== null && !endpoint.enabled
   const routeHealthy = !off || (await probe(endpoint.url)).state === 'mounted'
   if (!routeHealthy) {
     print(`[nuxt-backend] doctor --fix: the billing webhook endpoint stays off: its route does not answer the probe yet. Fix the route (doctor's billing-webhook-route), then run doctor --fix again.`)
   }
   const changes: ProviderChange[] = [
-    ...organization ? planSettingChanges(catalog, organization) : [],
+    ...account ? planSettingChanges(catalog, account) : [],
     ...endpoint ? planEndpointChanges(endpoint, { routeHealthy }) : [],
   ]
   const accepted = await confirmed(changes, confirm, report)
   if (accepted.length === 0) return
-  await applyProviderChanges(client, { organization, endpoint }, accepted)
+  await applyProviderChanges(provider, endpoint, accepted)
   for (const change of accepted) {
     report.applied.push(change.key)
     print(`[nuxt-backend] doctor --fix: billing provider: ${change.description}`)

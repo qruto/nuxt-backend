@@ -12,7 +12,7 @@
  * object whose key left the catalog. Six writes go further: a plan's trial
  * follows the catalog (it only decides what a new checkout gets), a plan's
  * product that exists gets the catalog's features it lacks attached, a
- * plan's quotas follow it on its `<plan>-quotas` benefit, attached to
+ * plan's quotas follow it on its `<plan>-quotas` feature, attached to
  * products that exist already too, a `retired` plan's products are archived
  * (subscribers keep them; nobody new buys them), a pack's private gift twin
  * follows its pack's live price and sheds benefits, and the credit benefits
@@ -46,10 +46,10 @@ import { type GeneratedIds, loadGenerated, renderGenerated } from './billing/gen
 import { type LeftoverProducts, loadLeftoverProducts, settleLeftover } from './billing/leftover'
 import type { CatalogIds, Environment, SyncLogEntry } from './billing/provider'
 import type { BillingProviderName } from '../convex/billing/providers/types'
+import { keyOwner } from './billing/target'
 import { runBillingReset } from './billing/reset'
 import { type BillingResyncReport, resyncEntityRefusal, resyncLines, resyncRefused, runBillingResync } from './billing/resync'
 import { syncBillingCatalog, type BillingSyncOptions, type BillingSyncResult, type ProvisionedWebhook } from './billing/sync'
-import { adapterProviderOf } from './billing/adapter-doctor'
 import { syncAdapterCatalog } from './billing/adapter-sync'
 import { finish, progress, withContract } from './contract'
 import { targetKeyRefusal } from './target'
@@ -134,8 +134,8 @@ interface SyncInputs {
   leftover: LeftoverProducts | null
   /** `.env` + `.env.local`, under the process env wherever both are read. */
   localEnv: Record<string, string>
-  /** Stripe, Dodo or Creem when `BILLING_PROVIDER` names one; `null` on Polar. */
-  provider: ReturnType<typeof adapterProviderOf>
+  /** Whose key `accessToken` is: the provider the catalog is pushed to. */
+  provider: BillingProviderName
 }
 
 /** `key=<id>[,key=<id>…]` → catalog key → provider id. */
@@ -184,8 +184,20 @@ function resolveSyncEnvironment(options: BillingSyncCommandOptions, deployed: Ba
   return { refusal: `Unknown billing environment '${environment}' — use sandbox or production.` }
 }
 
+/**
+ * On Stripe, Dodo or Creem, 0.6's hand-kept ids and which of them to adopt:
+ * the products it sold, and every subscriber on them, carry over.
+ */
+async function readLeftover(rootDir: string, environment: Environment, provider: BillingProviderName): Promise<Pick<SyncInputs, 'adopt' | 'leftover'> | { refusal: string }> {
+  const leftover = provider !== 'polar' ? await loadLeftoverProducts(rootDir).catch((error: Error) => error) : null
+  if (leftover instanceof Error) return { refusal: leftover.message }
+  if (!leftover) return { adopt: {}, leftover }
+  const synced = (await loadGenerated(rootDir))[environment]?.[provider]?.products
+  return { adopt: leftoverToAdopt(leftover.products[environment], synced), leftover }
+}
+
 /** What a sync runs against, or why it can't run. */
-async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps): Promise<SyncInputs | { refusal: string }> {
+async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps, readDeployment: (prod: boolean) => Promise<SyncDeployment>): Promise<SyncInputs | { refusal: string }> {
   const localEnv = readEnvFiles(rootDir)
   // Where the Convex CLI looks for the key: the process env, then
   // .env.local, then .env.
@@ -200,7 +212,8 @@ async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOpt
   const prod = environment === 'production' || options.production === true
   const keyRefusal = deployKeyRefusal(keyType, prod, deployed)
   if (keyRefusal) return { refusal: keyRefusal }
-  const accessToken = options.accessToken || process.env.BILLING_ACCESS_TOKEN || localEnv.BILLING_ACCESS_TOKEN
+  const shellToken = options.accessToken || process.env.BILLING_ACCESS_TOKEN
+  const accessToken = shellToken || localEnv.BILLING_ACCESS_TOKEN
   if (!accessToken) {
     return { refusal: 'BILLING_ACCESS_TOKEN is not set (env or .env.local) — create an organization access token in the provider dashboard.' }
   }
@@ -212,13 +225,14 @@ async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOpt
   // the end must load, or it would lose the other environment's ids.
   const unreadable = await loadGenerated(rootDir).then(() => null, (error: Error) => error.message)
   if (unreadable) return { refusal: unreadable }
-  const provider = adapterProviderOf({ ...localEnv, ...process.env })
-  // On Stripe, Dodo or Creem, 0.6's hand-kept ids are what to adopt: the products it sold, and every subscriber on them, carry over. --adopt wins.
-  const leftover = provider ? await loadLeftoverProducts(rootDir).catch((error: Error) => error) : null
-  if (leftover instanceof Error) return { refusal: leftover.message }
-  const synced = leftover && provider ? (await loadGenerated(rootDir))[environment]?.[provider]?.products : undefined
-  const adopt = { ...leftoverToAdopt(leftover?.products[environment], synced), ...parseAdopt(options.adopt) }
-  return { environment, prod, accessToken, catalog: loaded.catalog, adopt, leftover, localEnv, provider }
+  const owner = await keyOwner({ env: { ...localEnv, ...process.env }, production: prod && Boolean(shellToken), deployed: async () => (await readDeployment(prod)).billingProvider })
+  if ('unsettled' in owner) return { refusal: `billing sync refused: ${owner.unsettled}` }
+  const { provider } = owner
+  const held = await readLeftover(rootDir, environment, provider)
+  if ('refusal' in held) return held
+  // --adopt wins over the ids 0.6 kept.
+  const adopt = { ...held.adopt, ...parseAdopt(options.adopt) }
+  return { environment, prod, accessToken, catalog: loaded.catalog, adopt, leftover: held.leftover, localEnv, provider }
 }
 
 /**
@@ -226,18 +240,17 @@ async function resolveSyncInputs(rootDir: string, options: BillingSyncCommandOpt
  * or Creem, with the ids the last sync wrote for it (an id a subscriber
  * still holds stays in the map), else through Polar's sync.
  */
-async function pushCatalog({ rootDir, environment, ...options }: BillingSyncOptions, inputs: SyncInputs, deps: BillingSyncDeps) {
-  const { catalog, provider } = inputs
-  const syncOptions = { rootDir, environment, ...options }
-  if (!provider) return syncOrStopped(() => (deps.sync ?? syncBillingCatalog)(catalog, syncOptions))
+async function pushCatalog(options: BillingSyncOptions, { catalog }: SyncInputs, deps: BillingSyncDeps) {
+  const { rootDir, environment, provider } = options
+  if (provider === 'polar') return syncOrStopped(() => (deps.sync ?? syncBillingCatalog)(catalog, { ...options, provider }))
   const previous = (await loadGenerated(rootDir))[environment]?.[provider]
-  return syncOrStopped(() => (deps.syncAdapter ?? syncAdapterCatalog)(catalog, { ...syncOptions, provider, previous }))
+  return syncOrStopped(() => (deps.syncAdapter ?? syncAdapterCatalog)(catalog, { ...options, provider, previous }))
 }
 
 /** Write the run's ids into billing.generated.ts, then settle 0.6's billing.products.ts against it; resolves as writeGenerated does. */
 async function writeIds(rootDir: string, { environment, provider, leftover }: SyncInputs, ids: CatalogIds, print: Print): Promise<string | null> {
-  const path = await writeGenerated(rootDir, environment, provider ?? 'polar', ids, print)
-  if (leftover && provider) settleLeftoverFile(leftover, await loadGenerated(rootDir), provider, print)
+  const path = await writeGenerated(rootDir, environment, provider, ids, print)
+  if (leftover) settleLeftoverFile(leftover, await loadGenerated(rootDir), provider, print)
   return path
 }
 
@@ -366,10 +379,12 @@ async function setWebhookSecret(rootDir: string, secret: string, prod: boolean, 
  * why it cannot run. Under production, `.env.local`'s site URL is dev's.
  */
 async function resolveSyncTarget(rootDir: string, options: BillingSyncCommandOptions, deps: BillingSyncDeps): Promise<{ inputs: SyncInputs, deployment: SyncDeployment, plan: GoingAhead } | { refusal: string }> {
-  const inputs = await resolveSyncInputs(rootDir, options, deps)
+  let read: Promise<SyncDeployment> | undefined
+  const readDeployment = (prod: boolean) => read ??= (deps.readDeployment ?? readSyncDeployment)(rootDir, prod)
+  const inputs = await resolveSyncInputs(rootDir, options, deps, readDeployment)
   if ('refusal' in inputs) return inputs
   const { prod, localEnv } = inputs
-  const deployment = await (deps.readDeployment ?? readSyncDeployment)(rootDir, prod)
+  const deployment = await readDeployment(prod)
   const plan = planWebhook(options.webhook, { prod, deployment, env: prod ? process.env : { ...localEnv, ...process.env } })
   return 'refusal' in plan ? plan : { inputs, deployment, plan }
 }
@@ -420,9 +435,9 @@ export async function runBillingSync(rootDir: string, options: BillingSyncComman
   const { environment, prod, accessToken, adopt, provider } = inputs
   const dryRun = options.dryRun === true
   const context: SecretContext = { force: options.force === true, prod, where: deploymentLabel(deployment.url, prod) }
-  print(`[nuxt-backend] billing sync → ${provider ?? 'polar'} ${environment} (${deployment.url ? context.where : 'deployment not readable'})${dryRun ? ' — dry run' : ''}`)
+  print(`[nuxt-backend] billing sync → ${provider} ${environment} (${deployment.url ? context.where : 'deployment not readable'})${dryRun ? ' — dry run' : ''}`)
 
-  const result = await pushCatalog({ rootDir, environment, accessToken, dryRun, adopt, ...webhookSyncOptions(plan, context) }, inputs, deps)
+  const result = await pushCatalog({ rootDir, provider, environment, accessToken, dryRun, adopt, ...webhookSyncOptions(plan, context) }, inputs, deps)
   if ('refusal' in result) {
     console.error(`[nuxt-backend] ${result.refusal}`)
     return { exitCode: 1, report: null, refusal: result.refusal }

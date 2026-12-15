@@ -149,6 +149,8 @@ agent files and skills.
 | `JobEnd.owed` | `JobEnd.charged` | removed | a charge either landed or the job failed before it |
 | `Job.owed` | — | removed | what `useJob().job.owed` and `getJob().owed` read: nothing is owed, so read the job's `charged` |
 | `settleSpend({ keepReservation })` | — | removed | a settle that throws leaves its reservation to `releaseSpend` |
+| `npx nuxt-backend billing sync --json (kind: benefit)` | `npx nuxt-backend billing sync --json (kind: feature)` | renamed | an entry of the report's `log` names what the catalog calls it, whatever the provider does: a plan's feature, or the feature carrying its quotas |
+| `npx nuxt-backend billing sync --json (kind: custom-field)` | `npx nuxt-backend billing sync --json (kind: checkout-field)` | renamed | an entry of the report's `log` for a field the checkout asks the buyer |
 | `analytics-metrics` | — | removed | the `doctor` finding is gone: the Revenue view sums the records billing keeps, on every provider, so `BILLING_ACCESS_TOKEN` needs no `metrics:read` scope for it |
 | `billing-team-customers` | — | removed | the `doctor` finding is gone: a workspace is one customer at the provider, with no members, so there is no team customer to check |
 | `webhook secret created before 2026-09-08` | `npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod` | reshaped | the pipeline checks Standard Webhooks signatures only, and Polar signed with its own scheme before 2026-09-08: its deliveries answer `403` until you run `npx nuxt-backend env rotate BILLING_WEBHOOK_SECRET --prod` (and without `--prod` for the sandbox) |

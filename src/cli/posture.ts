@@ -2,7 +2,8 @@ import { runConvex } from '../convex-cli'
 import type { EmailPosture, EmailProviderReadout } from '../convex/email/posture'
 import { isLoopbackUrl } from '../convex/core/loopback'
 import type { BackendEnvironment } from '../convex/core/environment'
-import { deploymentBackendEnvironment, deploymentFlags, deploymentSiteOrigin } from '../env-push'
+import { deploymentBackendEnvironment, deploymentSiteOrigin } from '../env-push'
+import { readDeployedProvider, type DeployedProvider } from './billing/target'
 import { finding, type FindingGroup, type PreflightFinding } from '../diagnostics/findings'
 
 // doctor --prod's posture half: what production's env names alone cannot
@@ -26,7 +27,7 @@ export interface ProductionPosture {
   /** The deployment's own email facts (`posture:email`). */
   email: Read<EmailPosture>
   /** `BILLING_PROVIDER`, the merchant production sells through: no secret. */
-  billingProvider: Read<string>
+  billingProvider: DeployedProvider
 }
 
 /** Whether a value is a provider readout `posture:email` reports. */
@@ -61,16 +62,6 @@ async function readEmailPosture(rootDir: string): Promise<Read<EmailPosture>> {
   }
 }
 
-/** A plain value off production (`convex env get --prod`); null when the read failed. */
-async function productionValue(rootDir: string, name: string): Promise<string | null> {
-  try {
-    return (await runConvex(rootDir, ['env', 'get', ...deploymentFlags({ prod: true }), name])).stdout.trim() || null
-  }
-  catch {
-    return null
-  }
-}
-
 /** A value read only when production lists its name, and only when a wanted check needs it. */
 async function readListed<T>(names: readonly string[], name: string, wanted: boolean, read: () => Promise<T | null>): Promise<Read<T>> {
   if (!wanted || !names.includes(name)) return 'unset'
@@ -90,7 +81,7 @@ export async function readProductionPosture(rootDir: string, names: readonly str
     readListed(names, 'BACKEND_ENVIRONMENT', true, () => deploymentBackendEnvironment(rootDir, target)),
     readListed(names, 'SITE_URL', probes, () => deploymentSiteOrigin(rootDir, target)),
     wants('email') ? readEmailPosture(rootDir) : 'unset' as const,
-    readListed(names, 'BILLING_PROVIDER', wants('billing'), () => productionValue(rootDir, 'BILLING_PROVIDER')),
+    wants('billing') ? readDeployedProvider(rootDir, names, true) : 'unset' as const,
   ])
   return { environment, siteOrigin, email, billingProvider }
 }

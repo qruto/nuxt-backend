@@ -208,7 +208,7 @@ const refused = (status: number) => new Response(JSON.stringify({ error: 'refuse
 const bodyOf = (request: SentRequest): Json => request.body ? JSON.parse(request.body) as Json : {}
 
 /** The products the fake holds, as Polar returns one. */
-function productAnswer(product: World['products'][number]): Json {
+function productAnswer(product: World['products'][number], world: World): Json {
   return {
     id: product.id,
     name: product.name,
@@ -217,7 +217,8 @@ function productAnswer(product: World['products'][number]): Json {
     metadata: { key: product.key, managedBy: 'nuxt-backend' },
     trial_interval: product.trialDays ? 'day' : null,
     trial_interval_count: product.trialDays,
-    prices: product.prices.map(price => ({ amount_type: 'fixed', price_amount: price.amount, price_currency: price.currency, is_archived: false })),
+    prices: product.prices.map(price => ({ id: `price_${price.currency}`, amount_type: 'fixed', price_amount: price.amount, price_currency: price.currency, is_archived: false })),
+    benefits: (world.objects.benefits ?? []).filter(benefit => product.features?.some(feature => feature.id === benefit.id)),
   }
 }
 
@@ -225,7 +226,10 @@ function productAnswer(product: World['products'][number]): Json {
 function writeProduct(request: SentRequest, world: World, id: string): Json {
   const body = bodyOf(request)
   const existing = world.products.find(product => product.id === id)
-  const prices = (body.prices as Array<{ price_amount: number, price_currency: string }> | undefined)?.map(price => ({ currency: price.price_currency, amount: price.price_amount }))
+  // A price named by its id is one the product has: kept as it is.
+  const prices = (body.prices as Array<{ id: string } | { price_amount: number, price_currency: string }> | undefined)?.map(price => 'id' in price
+    ? existing!.prices.find(held => `price_${held.currency}` === price.id)!
+    : { currency: price.price_currency, amount: price.price_amount })
   const next = {
     id,
     key: (body.metadata as { key?: string } | undefined)?.key ?? existing?.key ?? null,
@@ -236,7 +240,7 @@ function writeProduct(request: SentRequest, world: World, id: string): Json {
     trialDays: 'trial_interval_count' in body ? body.trial_interval_count as number | null : existing?.trialDays ?? null,
   }
   world.products = [...world.products.filter(product => product.id !== id), next]
-  return productAnswer(next)
+  return productAnswer(next, world)
 }
 
 /** The words of Polar's paths: any other segment is an id. */
@@ -245,29 +249,60 @@ const RESOURCES = new Set(['checkouts', 'client', 'customer-sessions', 'customer
 /** The subscription the fake holds, in a status of Polar's own when the case sets one. */
 const subscriptionAnswer = (world: World): Json => ({ ...subscriptionData(world.subscription), ...(world.providerStatus ? { status: world.providerStatus } : {}) })
 
-/** The discounts and the webhook endpoints the fake holds: `undefined` for any other route. */
+/** The kinds the fake keeps as they were sent, in `world.objects`. */
+const KEPT_KINDS = new Set(['discounts', 'meters', 'benefits', 'custom-fields', 'checkout-links', 'organizations'])
+
+/** The organization behind the token, until a case changes it. */
+const ORGANIZATION = {
+  id: 'org_1',
+  slug: 'acme',
+  default_presentment_currency: 'EUR',
+  subscription_settings: { allow_multiple_subscriptions: false, proration_behavior: 'invoice', benefit_revocation_grace_period: 3, prevent_trial_abuse: false },
+  customer_email_settings: { order_confirmation: true, subscription_cycled: false, subscription_paused: false },
+  customer_portal_settings: { subscription: { update_plan: true, pause: false } },
+}
+
+/** The catalog's objects the fake keeps as they were sent: `undefined` for a route of none. */
+function kept(request: SentRequest, world: World): unknown {
+  const [kind = '', id, sub] = request.url.pathname.replace('/v1/', '').split('/').filter(Boolean)
+  if (kind === 'products' && sub === 'benefits') {
+    const product = world.products.find(held => held.id === id)!
+    const features = new Set(bodyOf(request).benefits as string[])
+    product.features = (world.objects.benefits ?? []).flatMap(held => features.has(held.id) ? [{ id: held.id }] : []) as typeof product.features
+    return productAnswer(product, world)
+  }
+  if (!KEPT_KINDS.has(kind)) return undefined
+  const items = world.objects[kind] ??= kind === 'organizations' ? [ORGANIZATION] : []
+  if (sub === 'quantities') return { quantities: [], total: 42 }
+  if (!id && request.method === 'GET') return { items, pagination: { total_count: items.length, max_page: 1 } }
+  if (request.method === 'DELETE') {
+    world.objects[kind] = items.filter(item => item.id !== id)
+    return new Response(null, { status: 204 })
+  }
+  if (id) return Object.assign(items.find(item => item.id === id)!, withProducts(bodyOf(request)))
+  const made = { id: `${kind}_${items.length + 1}`, ...withProducts(bodyOf(request)) }
+  items.push(made)
+  return made
+}
+
+/** A body whose products are ids, answered as Polar does: objects. */
+const withProducts = (body: Json): Json => Array.isArray(body.products) ? { ...body, products: body.products.map(id => ({ id })) } : body
+
+/** The webhook endpoints the fake holds: `undefined` for any other route. */
 function managed(route: string, request: SentRequest, world: World): unknown {
-  const id = request.url.pathname.split('/')[3] ?? ''
   const body = bodyOf(request)
   const all = <T>(items: T[]) => ({ items, pagination: { total_count: items.length, max_page: 1 } })
   switch (route) {
-    case 'GET discounts/': return all(world.discounts.map(discount => ({ id: discount.id, code: discount.code, metadata: { key: discount.key } })))
-    case 'POST discounts/':
-      world.discounts.push({ id: 'disc_new', code: (body.code as string | undefined) ?? null, key: (body.metadata as { key?: string } | undefined)?.key ?? null })
-      return { id: 'disc_new' }
-    case 'PATCH discounts/:id':
-      world.discounts = world.discounts.map(discount => discount.id === id ? { ...discount, code: (body.code as string | undefined) ?? discount.code } : discount)
-      return { id }
-    case 'DELETE discounts/:id':
-      world.discounts = world.discounts.filter(discount => discount.id !== id)
-      return new Response(null, { status: 204 })
     case 'GET webhooks/endpoints': return all(world.endpoints)
     case 'POST webhooks/endpoints':
       world.endpoints.push({ id: 'endpoint_1', url: body.url as string, events: body.events as string[] })
       return { id: 'endpoint_1', secret: 'made-up' }
-    case 'PATCH webhooks/endpoints/:id':
-      world.endpoints = world.endpoints.map(endpoint => endpoint.id === request.url.pathname.split('/')[4] ? { ...endpoint, events: body.events as string[] } : endpoint)
-      return { id: request.url.pathname.split('/')[4] }
+    case 'PATCH webhooks/endpoints/:id': {
+      const held = world.endpoints.find(endpoint => endpoint.id === request.url.pathname.split('/')[4])
+      if (!held) return refused(404)
+      held.events = body.events as string[] | undefined ?? held.events
+      return { id: held.id }
+    }
     case 'PATCH webhooks/endpoints/:id/secret': return { id: request.url.pathname.split('/')[4], secret: world.rotatedSecret }
     default: return undefined
   }
@@ -277,7 +312,7 @@ function managed(route: string, request: SentRequest, world: World): unknown {
 function api(request: SentRequest, world: World): unknown {
   const path = request.url.pathname.replace('/v1/', '')
   const route = `${request.method} ${path.split('/').map(segment => segment === '' || RESOURCES.has(segment) ? segment : ':id').join('/')}`
-  const held = managed(route, request, world)
+  const held = kept(request, world) ?? managed(route, request, world)
   if (held !== undefined) return held
   switch (route) {
     case 'POST checkouts/': return { id: 'chk_1', url: world.url ?? 'https://sandbox.polar.sh/checkout/chk_1', client_secret: 'made-up-client-secret', expires_at: '2026-12-02T12:00:00Z', status: 'open' }
@@ -298,7 +333,8 @@ function api(request: SentRequest, world: World): unknown {
     // A dispute is no refund: the list by its id holds nothing, and the dispute is read on its own.
     case 'GET refunds/': return world.refund.kind === 'dispute' ? { items: [], pagination: { total_count: 0, max_page: 1 } } : page(refundData(world.refund), world)
     case 'GET disputes/:id': return world.refund.kind === 'dispute' && path.endsWith(`/${world.refund.id}`) ? disputeData(world.refund) : refused(404)
-    case 'GET products/': return { items: world.products.map(productAnswer), pagination: { max_page: 1 } }
+    case 'GET products/': return { items: world.products.map(product => productAnswer(product, world)), pagination: { max_page: 1 } }
+    case 'GET products/:id': return productAnswer(world.products.find(product => path.endsWith(`/${product.id}`))!, world)
     case 'POST products/': return writeProduct(request, world, 'prod_new')
     case 'PATCH products/:id': return writeProduct(request, world, path.split('/')[1]!)
     case 'POST events/ingest': return { inserted: 2 }
@@ -489,7 +525,7 @@ describe('polar, as the sandbox recorded it', () => {
 
 describe('polar on the wire', () => {
   const sent: SentRequest[] = []
-  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [], discounts: [], endpoints: [], rotatedSecret: 'made-up-again' }
+  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [], objects: {}, endpoints: [], rotatedSecret: 'made-up-again' }
   const token = fakeCredential('polar_oat_')
   const make = (environment: 'sandbox' | 'production') => createPolarProvider({
     apiKey: token,
@@ -596,7 +632,7 @@ describe('polar on the wire', () => {
 
   it('writes a product with one fixed price per currency and the catalog key', async () => {
     await adapter.catalog.upsert({ key: 'studio', name: 'Studio', interval: 'year', prices: [{ currency: 'eur', amount: 12_000 }, { currency: 'usd', amount: 13_000 }], trialDays: null })
-    expect(last().json).toEqual({ name: 'Studio', recurring_interval: 'year', metadata: { key: 'studio', managedBy: 'nuxt-backend' }, trial_interval: null, trial_interval_count: null, prices: [{ amount_type: 'fixed', price_amount: 12_000, price_currency: 'eur' }, { amount_type: 'fixed', price_amount: 13_000, price_currency: 'usd' }] })
+    expect(last().json).toEqual({ name: 'Studio', recurring_interval: 'year', metadata: { key: 'studio', managedBy: 'nuxt-backend' }, prices: [{ amount_type: 'fixed', price_amount: 12_000, price_currency: 'eur' }, { amount_type: 'fixed', price_amount: 13_000, price_currency: 'usd' }] })
   })
 
   it('reads one refund through the list, by its id', async () => {
@@ -620,12 +656,47 @@ describe('polar on the wire', () => {
   })
 
   it('writes a discount under its catalog key, and rotates an endpoint\'s secret', async () => {
-    await adapter.discounts!.upsert({ key: 'launch', code: 'LAUNCH', percent: 20, months: 3, productIds: ['prod_a'] })
+    await adapter.discounts!.upsert({ key: 'launch', code: 'LAUNCH', percentOff: 20, months: 3, productIds: ['prod_a'] })
     expect(last().json).toEqual({ name: 'launch', code: 'LAUNCH', products: ['prod_a'], metadata: { key: 'launch', managedBy: 'nuxt-backend' }, type: 'percentage', basis_points: 2000, duration: 'repeating', duration_in_months: 3 })
-    await adapter.discounts!.upsert({ key: 'welcome', amount: 500, currency: 'eur', productIds: [] })
-    expect(last().json).toMatchObject({ type: 'fixed', amount: 500, currency: 'eur', duration: 'once' })
+    await adapter.discounts!.upsert({ key: 'welcome', amountOff: { eur: 500, usd: 600 }, productIds: [] })
+    expect(last().json).toMatchObject({ type: 'fixed', amounts: { eur: 500, usd: 600 }, duration: 'once' })
     expect(await adapter.rotateSecret!('endpoint_1')).toEqual({ secret: 'made-up-again' })
     expect(`${last().method} ${last().url.pathname}`).toBe('PATCH /v1/webhooks/endpoints/endpoint_1/secret')
+  })
+
+  it('reads what only Polar has: the organization, the checkout fields and the checkout links that still sell', async () => {
+    world.objects['checkout-links'] = [{ id: 'link_1', label: 'Launch', products: [{ id: 'prod_a' }, { id: 'prod_old', is_archived: true }] }, { id: 'link_2', label: null, products: [] }]
+    expect(await adapter.organization.read()).toEqual({ slug: 'acme', multipleSubscriptions: false, proration: 'invoice', featureGracePeriod: 3, portal: { updatePlan: true, pause: false } })
+    expect(await adapter.checkoutLinks.list()).toEqual([{ label: 'Launch', productIds: ['prod_a'] }, { label: null, productIds: [] }])
+    const field = await adapter.checkoutFields.create({ key: 'size', type: 'select', slug: 'size', name: 'Size', options: [{ value: 's', label: 'Small' }] })
+    expect(last().json).toEqual({ type: 'select', slug: 'size', name: 'Size', properties: { options: [{ value: 's', label: 'Small' }] }, metadata: { key: 'size', managedBy: 'nuxt-backend' } })
+    expect(await adapter.checkoutFields.list()).toEqual([{ id: field.id, key: 'size', managed: true }])
+  })
+
+  it('makes a feature the generic kind where the organization refuses feature flags, and never on a failure that may pass', async () => {
+    const asked: Json[] = []
+    const refusing = (status: number) => createPolarProvider({ apiKey: token, environment: 'sandbox', fetch: (async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as Json
+      asked.push(body)
+      return body.type === 'feature_flag' ? refused(status) : new Response(JSON.stringify({ id: 'ben_1', ...body }))
+    }) as typeof fetch })
+    expect(await refusing(422).features.upsert({ key: 'priority', description: 'Priority support' })).toMatchObject({ id: 'ben_1', key: 'priority', kind: 'note' })
+    expect(asked.map(body => body.type)).toEqual(['feature_flag', 'custom'])
+    await expect(refusing(503).features.upsert({ key: 'priority', description: 'Priority support' })).rejects.toMatchObject({ statusCode: 503 })
+    expect(asked).toHaveLength(3)
+  })
+
+  it('turns an endpoint back on as it ensures it, and an update changes only what it names', async () => {
+    const patches: Json[] = []
+    const endpoint = { id: 'endpoint_1', url: 'https://app.example/billing/events', events: ['order.paid'], enabled: false, secret: 'made-up' }
+    const held = createPolarProvider({ apiKey: token, environment: 'sandbox', fetch: (async (_url: unknown, init?: RequestInit) => {
+      if (init?.method === 'PATCH') patches.push(JSON.parse(String(init.body)) as Json)
+      return new Response(JSON.stringify(init?.method === 'PATCH' ? endpoint : { items: [endpoint], pagination: { max_page: 1 } }))
+    }) as typeof fetch })
+    await held.webhooks.ensure(endpoint.url, ['order.paid'])
+    await held.webhooks.update(endpoint.id, { events: ['order.paid', 'order.refunded'] })
+    await held.webhooks.update(endpoint.id, { enabled: true })
+    expect(patches).toEqual([{ events: ['order.paid'], enabled: true }, { events: ['order.paid', 'order.refunded'] }, { enabled: true }])
   })
 
   it('creates the endpoint in the raw format, and reports usage by the customer and the ledger entry\'s id', async () => {
@@ -639,7 +710,7 @@ describe('polar on the wire', () => {
 
 describe('polar disputes, scheduled pauses and meter cycles', () => {
   const secret = signingSecret()
-  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [], discounts: [], endpoints: [], rotatedSecret: 'made-up-again' }
+  const world: World = { subscription: subscriptionState(), order: orderState(), refund: refundState(), customerExists: false, pages: 1, invoiceReady: true, products: [], objects: {}, endpoints: [], rotatedSecret: 'made-up-again' }
   const sent: SentRequest[] = []
   const adapter = createPolarProvider({
     apiKey: fakeCredential('polar_oat_'),

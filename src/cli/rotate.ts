@@ -23,13 +23,13 @@ import { defineCommand } from 'citty'
 import { runConvex } from '../convex-cli'
 import { AUTH_SECRET_WINDOW_MS, formatAuthSecret, parseAuthSecret, retirementDue, type AuthSecretEntry, type AuthSecrets } from '../convex/core/secrets'
 import { parseSecretList } from '../convex/core/webhook-guard'
-import { deploymentFlags, generateAuthSecret, setDeploymentEnv } from '../env-push'
+import { deploymentEnvNames, deploymentFlags, generateAuthSecret, setDeploymentEnv } from '../env-push'
 import { readEnvFiles } from '../deployment'
-import { billingProviderName, createBillingProvider } from '../convex/billing/providers/index'
+import { createBillingProvider } from '../convex/billing/providers/index'
 import type { BillingProvider } from '../convex/billing/providers/provider'
 import type { BillingProviderName } from '../convex/billing/providers/types'
 import { readSyncDeployment, planWebhook } from './billing/deployment'
-import { billingProviderTarget } from './billing/settings'
+import { billingProviderTarget, keyOwner, readDeployedProvider } from './billing/target'
 import { finish, progress, withContract } from './contract'
 import { emailSyncRefusal, noEmailSync, runEmailSync } from './email'
 
@@ -74,8 +74,8 @@ export interface RotateDeps {
   /** The open invite codes and links still hashed under an `AUTH_SECRET` older than `keyVersion` (`access:staleInvites`). */
   staleInvites?: (rootDir: string, keyVersion: number, now: number, prod: boolean) => Promise<{ count: number, more: boolean }>
   emailSync?: typeof runEmailSync
-  /** The provider `BILLING_PROVIDER` names for the deployment: the local env for dev, the process env under `--prod`. */
-  billingProvider?: (rootDir: string, prod: boolean) => BillingProviderName
+  /** The provider the deployment sells through: `BILLING_PROVIDER` in the local env for dev and the process env under `--prod`, else the deployment's own. */
+  billingProvider?: (rootDir: string, prod: boolean) => Promise<BillingProviderName>
   resetBillingSecret?: (rootDir: string, prod: boolean) => Promise<{ secret: string } | { refusal: string }>
   newSecret?: () => string
   now?: () => number
@@ -102,13 +102,14 @@ async function staleInvites(rootDir: string, keyVersion: number, now: number, pr
   return JSON.parse(stdout) as { count: number, more: boolean }
 }
 
-/** The env the billing provider is reached with: `.env`, `.env.local` and the process env for dev, the process env alone under `--prod`. */
-function billingEnv(rootDir: string, prod: boolean): Record<string, string | undefined> {
-  return prod ? process.env : { ...readEnvFiles(rootDir), ...process.env }
-}
-
-function billingProvider(rootDir: string, prod: boolean): BillingProviderName {
-  return billingProviderName(billingEnv(rootDir, prod).BILLING_PROVIDER)
+async function billingProvider(rootDir: string, prod: boolean): Promise<BillingProviderName> {
+  const owner = await keyOwner({
+    env: { ...readEnvFiles(rootDir), ...process.env },
+    production: prod,
+    deployed: async () => readDeployedProvider(rootDir, await deploymentEnvNames(rootDir, { prod }), prod),
+  })
+  if ('unsettled' in owner) throw new RotateRefusal(owner.unsettled)
+  return owner.provider
 }
 
 /** How each provider is named in a step a person takes. */
@@ -126,12 +127,14 @@ function rotatesWebhookSecret(name: BillingProviderName): boolean {
 
 /** Reset the secret of the deployment's endpoint at the billing provider, through its adapter, with the token visible here. */
 async function resetBillingSecret(rootDir: string, prod: boolean): Promise<{ secret: string } | { refusal: string }> {
-  const env = billingEnv(rootDir, prod)
-  const target = billingProviderTarget(env, prod)
+  const env = { ...readEnvFiles(rootDir), ...process.env } as Record<string, string | undefined>
+  const deployment = await readSyncDeployment(rootDir, prod)
+  const target = await billingProviderTarget(env, prod, async () => deployment.billingProvider)
   if (!target) return { refusal: `BILLING_ACCESS_TOKEN is not visible here${prod ? ' (under --prod, only the process env speaks for production)' : ''}: the endpoint's secret is reset with it.` }
-  const plan = planWebhook(undefined, { prod, deployment: await readSyncDeployment(rootDir, prod), env })
+  if ('unsettled' in target) return { refusal: target.unsettled }
+  const plan = planWebhook(undefined, { prod, deployment, env: prod ? process.env : env })
   if (!('url' in plan)) return { refusal: 'skip' in plan ? plan.skip : plan.refusal }
-  const client: BillingProvider = createBillingProvider(billingProviderName(env.BILLING_PROVIDER), { apiKey: target.accessToken, environment: target.environment, fetch: (input, init) => globalThis.fetch(input, init) })
+  const client: BillingProvider = createBillingProvider(target.provider, { apiKey: target.accessToken, environment: target.environment, fetch: (input, init) => globalThis.fetch(input, init) })
   const endpoint = await client.webhooks?.find(plan.url)
   if (!endpoint || !client.rotateSecret) return { refusal: `The billing provider has no webhook endpoint at ${plan.url}. Run \`npx nuxt-backend billing sync${prod ? ' --env production' : ''}\` to create it.` }
   return client.rotateSecret(endpoint.id)
@@ -258,7 +261,7 @@ async function rotateBillingSecret(rootDir: string, { prod, dryRun }: Required<R
   }
   const old = parseSecretList(await deps.getEnv(rootDir, 'BILLING_WEBHOOK_SECRET', prod) ?? undefined)[0]
   if (!old) throw new RotateRefusal('BILLING_WEBHOOK_SECRET is not set on the deployment: `npx nuxt-backend billing sync` stores the endpoint\'s secret there.')
-  const provider = deps.billingProvider(rootDir, prod)
+  const provider = await deps.billingProvider(rootDir, prod)
   if (!rotatesWebhookSecret(provider)) {
     const label = PROVIDER_LABEL[provider]
     const set = `npx convex env set${prod ? ' --prod' : ''} BILLING_WEBHOOK_SECRET`

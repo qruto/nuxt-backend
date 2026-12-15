@@ -1,8 +1,7 @@
 import { runConvex } from '../../convex-cli'
-import { isProviderNotFound } from '../../convex/billing/context'
 import { deploymentFlags } from '../../env-push'
 import { finding, type PreflightFinding } from '../../diagnostics/findings'
-import { customersGet, type PolarClient } from './polar-api'
+import type { PolarProvider } from '../../convex/billing/providers/polar/index'
 
 // Whether the deployment's billing data is the organization's that
 // BILLING_ACCESS_TOKEN names. The backend links each billing entity to its
@@ -42,15 +41,10 @@ export interface MappedCustomers {
  * neither the customer nor a "not found" (a refused token, no network): the
  * `billing-organization` finding reports a token that is refused.
  */
-export async function checkMappedCustomers(client: PolarClient, ids: readonly string[]): Promise<MappedCustomers | null> {
+export async function checkMappedCustomers(provider: Pick<PolarProvider, 'customers'>, ids: readonly string[]): Promise<MappedCustomers | null> {
   try {
-    const answers = await Promise.all(ids.map(async (id) => {
-      const found = await customersGet(client, { id })
-      if (found.ok) return 'known'
-      return isProviderNotFound(found.error) ? 'unknown' : 'unread'
-    }))
-    if (answers.includes('unread')) return null
-    return { sampled: ids.length, unknown: answers.filter(answer => answer === 'unknown').length }
+    const known = await Promise.all(ids.map(id => provider.customers.known(id)))
+    return { sampled: ids.length, unknown: known.filter(found => !found).length }
   }
   catch {
     return null

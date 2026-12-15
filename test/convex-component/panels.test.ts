@@ -119,7 +119,7 @@ beforeEach(async () => {
   mail = []
   vi.stubGlobal('fetch', routeToFake(fake, FAKE, emailProvider))
   fake.ensureEndpoint(ENDPOINT, SECRET)
-  ids = (await syncBillingCatalog(catalogDefinition, { rootDir: '.', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
+  ids = (await syncBillingCatalog(catalogDefinition, { rootDir: '.', provider: 'polar', environment: 'sandbox', accessToken: 'polar_oat_fake', dryRun: false, adopt: {} })).ids
   generated.products.sandbox = { polar: ids }
   await fake.idle()
 })
