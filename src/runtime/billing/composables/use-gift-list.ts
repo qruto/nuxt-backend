@@ -5,7 +5,7 @@ import { useGifts } from './use-gifts'
 import { type LabelGroupOverrides, useLabels } from '../../core/composables/use-labels'
 import { usePricing } from './use-pricing'
 import { useReauthentication } from '../../auth/composables/use-reauthentication'
-import { useWorkspace } from '../../auth/composables/use-workspace'
+import { useManagedWorkspaces } from '../../auth/utils/managed-workspaces'
 import { giftDeliveryTime, isGiftDay, useGiftDays } from '../utils/gift-days'
 import { useMeterUnit } from '../utils/meter-unit'
 
@@ -131,7 +131,6 @@ export interface UseGiftListReturn {
  */
 export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn {
   const gifts = useGifts()
-  const workspace = useWorkspace()
   const pricing = usePricing()
   const labels = useLabels('gift', () => toValue(options.labels))
   const unit = useMeterUnit()
@@ -184,8 +183,9 @@ export function useGiftList(options: UseGiftListOptions = {}): UseGiftListReturn
     }
   }))
 
-  // Only a workspace the person manages takes a gift; a person with one workspace has nothing to choose.
-  const workspaces = computed(() => workspace.workspaces.value.length > 1 ? workspace.workspaces.value.map(entry => ({ id: entry.id, name: entry.name })) : [])
+  // Only a workspace the person manages takes a gift; a person who manages one has nothing to choose.
+  const managed = useManagedWorkspaces(() => received.value.some(gift => gift.claimable))
+  const workspaces = computed(() => managed.value.length > 1 ? managed.value.map(({ id, name }) => ({ id, name })) : [])
 
   const state = computed<GiftListState>(() => {
     if (gifts.isLoading.value) return 'loading'

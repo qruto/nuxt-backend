@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, ref } from 'vue'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { ConvexError } from 'convex/values'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
 
@@ -14,7 +14,7 @@ import { inRuntimeLocale } from '../helpers/runtime-locale'
 const received = ref<Array<Record<string, unknown>>>([])
 const sent = ref<Array<Record<string, unknown>>>([])
 const loading = ref(false)
-const workspaces = ref<Array<{ id: string, name: string, slug: string, createdAt: number }>>([])
+const managed = ref<Array<{ id: string, name: string, slug: string, createdAt: number }>>([])
 const gifts = {
   received: computed(() => received.value),
   unclaimed: computed(() => received.value.filter(gift => gift.status === 'paid')),
@@ -31,7 +31,8 @@ const gifts = {
 const withReauthentication = vi.fn(async <T>(action: () => Promise<T>) => action())
 
 vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({ useGifts: () => gifts }))
-vi.mock('../../src/runtime/auth/composables/use-workspace', () => ({ useWorkspace: () => ({ workspaces: computed(() => workspaces.value) }) }))
+// Which workspaces those are, read over the backend mock: test/app/managed-workspaces.test.ts.
+vi.mock('../../src/runtime/auth/utils/managed-workspaces', () => ({ useManagedWorkspaces: (wanted: () => boolean) => computed(() => wanted() ? managed.value : []) }))
 vi.mock('../../src/runtime/billing/composables/use-pricing', () => ({
   usePricing: () => ({
     plans: computed(() => [{ key: 'pro', name: 'Pro' }]),
@@ -61,11 +62,19 @@ const scheduled = { id: 'out-1', item: 'credits500', recipientEmail: 'friend@exa
 const delivered = { id: 'out-2', item: 'pro', plan: 'pro', months: 3, recipientEmail: 'pal@example.com', status: 'delivered', createdAt: 1, deliveredAt: Date.parse('2027-02-02T09:00:00Z') }
 const claimed = { id: 'out-3', item: 'credits500', recipientEmail: 'done@example.com', status: 'claimed', createdAt: 1, claimedAt: Date.parse('2027-02-03T09:00:00Z') }
 
+enableAutoUnmount(afterEach)
+/** Press a gift's Cancel, then the button of the question it asks. */
+async function cancelGift(wrapper: VueWrapper, answer: 'accept' | 'cancel' = 'accept'): Promise<void> {
+  await wrapper.find('[data-gift="entry-cancel"]').trigger('click')
+  await wrapper.find(`[data-confirm="${answer}"]`).trigger('click')
+  await flushPromises()
+}
+
 beforeEach(() => {
   received.value = []
   sent.value = []
   loading.value = false
-  workspaces.value = []
+  managed.value = []
   for (const action of [gifts.claim, gifts.resend, gifts.changeRecipient, gifts.reschedule, gifts.cancel, withReauthentication]) action.mockClear()
 })
 
@@ -99,9 +108,9 @@ describe('<GiftList>', () => {
     expect(wrapper.find('[data-gift="status"]').text()).toBe('Gift received. The credits arrive in a moment.')
   })
 
-  it('offers the workspaces a person has when there is more than one, and claims into the chosen one', async () => {
+  it('offers the workspaces a person manages when there is more than one, and claims into the chosen one', async () => {
     received.value = [{ ...waiting, pack: undefined, plan: 'pro', months: 3 }]
-    workspaces.value = [{ id: 'org-a', name: 'Studio', slug: 'a', createdAt: 1 }, { id: 'org-b', name: 'Family', slug: 'b', createdAt: 1 }]
+    managed.value = [{ id: 'org-a', name: 'Studio', slug: 'a', createdAt: 1 }, { id: 'org-b', name: 'Family', slug: 'b', createdAt: 1 }]
     const wrapper = mount(GiftList)
     expect(wrapper.find('[data-gift="entry-what"]').text()).toBe('3 months of Pro')
     const select = wrapper.find('select')
@@ -152,7 +161,6 @@ describe('<GiftList>', () => {
     expect(gifts.changeRecipient).toHaveBeenCalledWith('out-1', 'new@example.com')
     expect(wrapper.find('[data-gift="entry-form"]').exists()).toBe(false)
     expect(wrapper.find('[data-gift="status"]').text()).toBe('The gift now goes to the new address.')
-    wrapper.unmount()
   })
 
   it('moves the date of a scheduled gift from a date field', async () => {
@@ -176,18 +184,61 @@ describe('<GiftList>', () => {
     expect(wrapper.find('[data-gift="status"]').text()).toBe('The notice was sent again.')
   })
 
-  it('cancels behind a recent sign-in, and says why a cancel was refused', async () => {
+  it('asks before it cancels a gift, which refunds it, and does nothing on a no', async () => {
     sent.value = [delivered]
     const wrapper = mount(GiftList)
     await wrapper.find('[data-gift="entry-cancel"]').trigger('click')
+    expect(gifts.cancel).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-confirm="text"]').text()).toBe('Cancel the gift to pal@example.com (3 months of Pro)? The purchase is refunded in full, and they can no longer receive it.')
+    expect(wrapper.findAll('[data-confirm="actions"] button').map(button => button.text())).toEqual(['Keep the gift', 'Cancel and refund'])
+    await wrapper.find('[data-confirm="cancel"]').trigger('click')
     await flushPromises()
+    expect(gifts.cancel).not.toHaveBeenCalled()
+    expect(withReauthentication).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-confirm="dialog"]').exists()).toBe(false)
+  })
+
+  // The lists follow the answer a moment later, or land before it.
+  it.each(['before', 'after'] as const)('puts focus on the outcome when the pressed button goes, its list updated %s the answer', async (when) => {
+    received.value = [waiting]
+    sent.value = [delivered]
+    const answer = async (update: () => void) => {
+      if (when === 'before') update()
+      else setTimeout(update, 5)
+    }
+    gifts.claim.mockImplementationOnce(async () => {
+      await answer(() => (received.value = [{ ...waiting, status: 'claimed' }]))
+      return true
+    })
+    gifts.cancel.mockImplementationOnce(() => answer(() => (sent.value = [{ ...delivered, status: 'refunded' }])))
+    const wrapper = mount(GiftList, { attachTo: document.body })
+    const status = wrapper.find<HTMLElement>('[data-gift="status"]').element
+    const settled = () => new Promise(resolve => setTimeout(resolve, 20))
+
+    wrapper.find<HTMLElement>('[data-gift="entry-claim"]').element.focus()
+    await wrapper.find('[data-gift="entry-claim"]').trigger('click')
+    await settled()
+    expect(wrapper.find('[data-gift="entry-claim"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(status)
+
+    wrapper.find<HTMLElement>('[data-gift="entry-cancel"]').element.focus()
+    await cancelGift(wrapper)
+    await settled()
+    expect(wrapper.find('[data-gift="entry-cancel"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(status)
+    expect(status.textContent?.trim()).toBe('The gift was canceled and refunded.')
+  })
+
+  it('cancels behind a recent sign-in, and says why a cancel was refused', async () => {
+    sent.value = [delivered]
+    const wrapper = mount(GiftList)
+    await cancelGift(wrapper)
     expect(withReauthentication).toHaveBeenCalledOnce()
     expect(gifts.cancel).toHaveBeenCalledWith('out-2')
     expect(wrapper.find('[data-gift="status"]').text()).toBe('The gift was canceled and refunded.')
 
     gifts.cancel.mockRejectedValueOnce(new ConvexError({ code: 'forbidden', reason: 'gift_claimed' }))
-    await wrapper.find('[data-gift="entry-cancel"]').trigger('click')
-    await flushPromises()
+    await cancelGift(wrapper)
     expect(wrapper.find('[data-gift="list-error"]').attributes('role')).toBe('alert')
     expect(wrapper.find('[data-gift="list-error"]').text()).not.toBe('')
   })

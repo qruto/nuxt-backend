@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, useId } from 'vue'
 import { useLabels, type BackendLabels, type LabelOverrides } from '../../core/composables/use-labels'
 import { useReferrals } from '../composables/use-referrals'
 import { useAuthSession } from '../../auth/utils/auth-session'
+import { useApiNamespace } from '../../core/utils/namespace'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 
 /**
@@ -12,7 +13,8 @@ import { type BackendError, failureOf } from '../../core/utils/backend-error'
  * rules ask; pass `shareText` to say it your own way (keep the incentive in
  * it). Beneath, the friends the link brought by state, and the person's
  * choice to carry their code on the pages they share. Nothing renders for a
- * signed-out visitor. Words come from the `referral` labels;
+ * signed-out visitor, nor in an app whose `defineBackend` has no
+ * `referrals` key. Words come from the `referral` labels;
  * `useReferrals()` is its logic, for a card of your own.
  *
  * @example
@@ -39,6 +41,8 @@ defineSlots<Record<string, never>>()
 
 const { isAuthenticated } = useAuthSession()
 const signedOut = computed(() => !isAuthenticated.value)
+/** Whether the app runs a referral program: without one there is no link to get. */
+const served = useApiNamespace('referrals') !== undefined
 const referrals = useReferrals()
 const { t, errorMessage } = useLabels('referral', () => props.labels)
 const id = useId()
@@ -59,8 +63,13 @@ const yourReward = computed(() => {
   })
 })
 
+// A browser may refuse the clipboard: the link is on screen to copy by hand.
+const copyFailed = ref(false)
 async function copy() {
-  if (await referrals.copy() && referrals.link.value) emit('copied', referrals.link.value)
+  copyFailed.value = false
+  const done = await referrals.copy()
+  copyFailed.value = !done
+  if (done && referrals.link.value) emit('copied', referrals.link.value)
 }
 async function share() {
   if (await referrals.share() && referrals.link.value) emit('shared', referrals.link.value)
@@ -83,7 +92,7 @@ async function toggleSharing(event: Event) {
 
 <template>
   <section
-    v-if="!signedOut"
+    v-if="served && !signedOut"
     data-backend
     data-referral="root"
     :data-state="state"
@@ -153,6 +162,13 @@ async function toggleSharing(event: Event) {
           {{ t('share') }}
         </button>
       </div>
+      <p
+        v-if="copyFailed"
+        data-referral="error"
+        role="alert"
+      >
+        {{ t('copyFailed') }}
+      </p>
       <ul
         v-if="referrals.referrals.value && (referrals.referrals.value.claimed + referrals.referrals.value.held + referrals.referrals.value.rewarded) > 0"
         data-referral="counts"

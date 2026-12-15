@@ -80,7 +80,7 @@ export function setupBilling(
   const gifts = createGifts(context, customers, rules, freePlan)
   const lifecycle = createLifecycle(context, subscriptions, catalogDiscounts, gifts.passes, freePlan)
   const rewards = createRewards(context, customers, rules, catalogDiscounts, gifts.passes)
-  const welcome = createWelcomeCredits(context, credits, entitlements, freePlan)
+  const welcome = createWelcomeCredits(context, credits, freePlan)
   freePlan.hooks.queueWelcome = welcome.queue
   freePlan.hooks.reverseTrial = gifts.passes.startReverseTrial
   freePlan.hooks.welcome = welcome.run

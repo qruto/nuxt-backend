@@ -13,6 +13,7 @@ const appConfig = reactive<{ backend?: Record<string, unknown> }>({})
 const subscription = ref<Record<string, unknown> | null | undefined>(undefined)
 const billing = {
   subscription,
+  plan: computed(() => (subscription.value === undefined ? undefined : subscription.value?.plan ?? 'free')),
   subscriptions: ref<unknown[] | undefined>(undefined),
   isLoading: computed(() => subscription.value === undefined),
   cancelAtPeriodEnd: ref(false),
@@ -54,6 +55,7 @@ vi.mock('nuxt-convex-module/client', () => ({
 }))
 vi.mock('../../src/runtime/core/utils/namespace', () => ({
   useApiNamespace: (name: string) => namespaces.get(name),
+  withoutWarning: <T>(_name: string, setup: () => T) => setup(),
 }))
 vi.mock('#hub/auth-session', () => ({ useAuthSession: () => auth }))
 vi.mock('../../src/runtime/billing/composables/use-billing', () => ({ useBilling: () => billing }))
@@ -87,7 +89,7 @@ vi.mock('../../src/runtime/billing/composables/use-gifts', () => ({
   // A claim is the recipient's own click: the panel gets no way to make one.
   useGifts: () => {
     const received = ref([{ status: 'paid' }, { status: 'claimed' }, { status: 'claimed' }])
-    return { received, unclaimed: computed(() => received.value.filter(gift => gift.status === 'paid')) }
+    return { received, isLoading: ref(false), unclaimed: computed(() => received.value.filter(gift => gift.status === 'paid')) }
   },
 }))
 vi.mock('../../src/runtime/email/composables/use-notifications', () => ({
@@ -156,7 +158,7 @@ afterEach(() => {
 })
 
 describe('the DevTools bridge plugin', () => {
-  it('publishes a version 3 bridge: what the app holds at once, the rest on the panel\'s first visit', () => {
+  it('publishes a version 3 bridge: what the app holds at once, the rest on the panel\'s first visit', async () => {
     const bridge = install()
     expect(bridge.version).toBe(3)
 
@@ -180,6 +182,10 @@ describe('the DevTools bridge plugin', () => {
     expect(snapshot.webhooks).toEqual([{ service: 'billing', deliveryId: 'd1', type: 'order.paid', outcome: 'ok', note: undefined, receivedAt: 5 }])
     // Loading what was already true is not activity.
     expect(snapshot.activity).toEqual([])
+    // Without a subscription, the free plan is the plan.
+    subscription.value = null
+    await nextTick()
+    expect(bridge.getSnapshot().billing).toMatchObject({ status: undefined, plan: 'free' })
   })
 
   it('names who signed in and out: a session whose user is still loading has not settled', async () => {

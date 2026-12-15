@@ -111,10 +111,10 @@ exact paths only.
 ## Admin console and impersonation
 
 - `/admin` is the console: accounts (`<AdminUsers>`: search, ban, role, sign devices out,
-  impersonate), workspaces read-only (`<AdminWorkspaces>`), all activity and the layers' health.
-  `useAdminDirectory({ search, userId, list: 'workspaces' })` is its data; its reads are
-  `backend/admin.ts` (`setupAdmin`), `null` for anyone who is not an administrator now, which
-  the composable holds as `forbidden` in `error`.
+  impersonate), workspaces read-only (`<AdminWorkspaces>`), all activity and each capability's health.
+  `useAdminDirectory({ search, userId, list: 'workspaces' })` is its data; its reads
+  answer `null` to anyone who is not an administrator now (the `admin` key's `adminRoles` and
+  `adminUserIds`), which the composable holds as `forbidden` in `error`.
 - Role, ban and impersonation take a recent sign-in: wrap them in
   `useReauthentication().withReauthentication`. After `impersonate()`, reload the app.
 - An administrator acts inside a workspace only by impersonating a member. A visit lasts thirty
@@ -128,13 +128,13 @@ exact paths only.
 ## Activity trail
 
 - Sign-ins and sign-outs, passkeys, email and session changes, workspace invitations, joins,
-  removals and role changes, and administrator impersonations and role changes are recorded
+  departures, removals and role changes, and administrator impersonations and role changes are recorded
   already, kept 365 days. `<AuditLog scope="mine">` (also `workspace` for its owners
   and admins, `all` for administrators) and `useAuditLog({ scope })` read them; `/security` and
   `/settings` show them. A scope the caller may not read renders nothing, never an error on the
   page; `useAuditLog` holds `forbidden` in `error`.
-- Record your own from a mutation or action with `audit.recordBackendEvent(ctx, { type:
-  'app.project_archived', entityId, targetId })` from `backend/audit.ts`: a type under `app.`,
+- Record your own from a mutation or action with `backend.events.recordBackendEvent(ctx,
+  { type: 'app.project_archived', entityId, targetId })`: a type under `app.`,
   ids and flat values only, never an address in `data`. The actor comes from the caller's token.
 - The `event:recorded` hook, `defineBackend({ hooks: { 'event:recorded': async (ctx, event) => … } })`,
   hears every event once it is recorded, in an action of its own: https://nuxt-backend.dev/docs/build/auth/admin/audit-log.

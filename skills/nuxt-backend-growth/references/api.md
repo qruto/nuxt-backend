@@ -31,7 +31,7 @@ core skill, `nuxt-backend`, lists every public name in its own `references/api.m
 | `<HowDidYouHear>` | One optional question after sign-up: "How did you hear about us?". |
 | `<ReferralCard>` | A person's referral link, with copy and share buttons and the disclosure of the reward: the link is `/r/<code>` on this site, made the first time the card is read. |
 | `<GiftForm>` | The gift form: a credit pack or a plan pass with its length (the lengths the plan is gifted for, at their live prices), the recipient's email, a note and a delivery day, then the purchaser's own checkout (`useGifts().send`). |
-| `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund behind a recent sign-in. |
+| `<GiftList>` | The gifts a person received, each to claim into a workspace they manage, and the gifts they sent, each with what they can still do until it is claimed: resend its notice, address it to someone else, date it again, or cancel it for a refund, asked first and behind a recent sign-in. |
 
 ## Doctor findings
 

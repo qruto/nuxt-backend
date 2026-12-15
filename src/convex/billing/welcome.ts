@@ -1,13 +1,10 @@
-import { PENDING_CREDIT_TTL_MS } from '../core/constants.js'
 import { backendEnvironment, isSandboxAddress } from '../core/delivery.js'
 import { type Stage, isLive } from '../core/environment.js'
-import { getBackendError } from '../core/errors.js'
 import { logBackend } from '../core/log.js'
 import { sha256Hex } from '../core/tokens.js'
 import type { BillingContext } from './context.js'
 import type { BillingCredits } from './credits.js'
-import type { BillingEntitlements } from './entitlements.js'
-import type { BillingFreePlan, QueueCtx, WelcomeGrant, WelcomeRun } from './free-plan.js'
+import type { BillingFreePlan, QueueCtx, WelcomeGrant } from './free-plan.js'
 import type { RunWriteCtx } from './types/base.js'
 
 // Welcome credits (`credits: { meter, units, once: true }` on the free
@@ -39,9 +36,6 @@ export function trialAddress(email: string, environment: Stage | undefined = bac
   return `${local.split('+')[0]!.replaceAll('.', '')}@${domain}`
 }
 
-/** How long after the grant its balance is read back: past the window the cache keeps the credit in, by half a minute. */
-const WELCOME_CHECK_DELAY_MS = PENDING_CREDIT_TTL_MS + 30_000
-
 /** The credit ledger's key of an entity's welcome credits: one per entity, ever. */
 export function welcomeKey(entityId: string): string {
   return `welcome:${entityId}`
@@ -51,8 +45,7 @@ export function welcomeKey(entityId: string): string {
 export function createWelcomeCredits(
   { catalogIds, entityDeleting, cache }: Pick<BillingContext, 'catalogIds' | 'entityDeleting' | 'cache'>,
   { refund }: Pick<BillingCredits, 'refund'>,
-  { refreshEntitlements }: Pick<BillingEntitlements, 'refreshEntitlements'>,
-  freePlan: Pick<BillingFreePlan, 'queueWelcome' | 'checkWelcome'>,
+  freePlan: Pick<BillingFreePlan, 'queueWelcome'>,
 ) {
   const grant = catalogIds?.welcome
 
@@ -77,42 +70,14 @@ export function createWelcomeCredits(
   }
 
   /**
-   * Grant an entity's welcome credits (`run: true`): the event, and the
-   * cache's credit, which a provider read that does not count the event yet
-   * cannot take back for a few minutes. The check (`run: 'check'`), scheduled
-   * past that window, reads the balance back. A refusal of the provider
-   * throws, for the workpool to retry; an entity whose customer is gone
-   * answers `gone` and is not retried.
+   * Grant an entity's welcome credits on the ledger, which writes the
+   * balance with the grant: nothing is left to read back. One that fails
+   * throws, for the workpool to retry.
    */
-  const run = async (ctx: RunWriteCtx, entityId: string, mode: WelcomeRun = true): Promise<WelcomeGrant> => {
+  const run = async (ctx: RunWriteCtx, entityId: string): Promise<WelcomeGrant> => {
     if (!grant) return 'none'
     if (await entityDeleting(ctx, entityId)) return 'gone'
-    if (mode === 'check') {
-      try {
-        await refreshEntitlements(ctx, entityId)
-      }
-      catch (error) {
-        // The credits landed; the next sync shows them.
-        logBackend('warn', 'billing.welcome_credits_unsynced', 'Welcome credits were granted, but the balance could not be read back yet.', error)
-      }
-      return 'granted_before'
-    }
-    // A grant that runs before the first sync has no cached row to hold its credit: the refund reads the provider first.
-    let fresh: boolean
-    try {
-      fresh = await refund(ctx, { userId: entityId, meter: grant.meter, value: grant.units, externalId: welcomeKey(entityId), metadata: { reason: 'welcome' } })
-    }
-    catch (error) {
-      const refusal = getBackendError(error)
-      if (refusal?.code === 'not_ready' && (refusal.data as { reason?: string }).reason === 'no_customer') return 'gone'
-      throw error
-    }
-    try {
-      await freePlan.checkWelcome(ctx as QueueCtx, entityId, WELCOME_CHECK_DELAY_MS)
-    }
-    catch (error) {
-      logBackend('warn', 'billing.welcome_credits_unsynced', 'Welcome credits were granted, but the balance could not be read back yet.', error)
-    }
+    const fresh = await refund(ctx, { userId: entityId, meter: grant.meter, value: grant.units, externalId: welcomeKey(entityId), metadata: { reason: 'welcome' } })
     return fresh ? 'granted' : 'granted_before'
   }
 

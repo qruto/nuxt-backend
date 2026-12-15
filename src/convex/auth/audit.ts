@@ -268,6 +268,11 @@ const ROUTE_EVENTS: Readonly<Record<string, RouteEvent>> = {
     const subjectId = idOf(member.userId)
     return entityId && subjectId ? { type: 'workspace.member_removed', actor, subjectId, entityId, ...(idOf(member.id) ? { targetId: idOf(member.id) } : {}) } : null
   },
+  // A member who left by their own hand: the removal's event, with the person as its actor and its subject.
+  '/organization/leave': (member, actor) => {
+    const entityId = idOf(member.organizationId)
+    return entityId ? { type: 'workspace.member_removed', actor, subjectId: actor.userId, entityId, ...(idOf(member.id) ? { targetId: idOf(member.id) } : {}) } : null
+  },
   '/organization/update-member-role': (member, actor, { noted }) => {
     const entityId = idOf(member.organizationId)
     const subjectId = idOf(member.userId)

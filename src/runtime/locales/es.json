@@ -493,6 +493,7 @@
       "inWorkspace": "en {workspace}",
       "withMethod": "con {method}",
       "impersonated": "por un administrador que actuaba en nombre de la cuenta",
+      "memberLeft": "{actor} salió de {workspace}",
       "events": {
         "auth": {
           "signed_in": "{actor} inició sesión",
@@ -1549,6 +1550,7 @@
       "linkLabel": "Tu enlace",
       "copy": "Copiar enlace",
       "copied": "Copiado",
+      "copyFailed": "Tu navegador no copió el enlace. Selecciónalo arriba y cópialo.",
       "share": "Compartir",
       "claimed": "{count} amigo se registró | {count} amigos se registraron",
       "held": "{count} amigo está esperando a que termine el plazo de reembolso | {count} amigos están esperando a que termine el plazo de reembolso",
@@ -1662,6 +1664,8 @@
       "cancel": "Cancelar y reembolsar",
       "canceling": "Reembolsando…",
       "canceled": "El regalo se canceló y se reembolsó.",
+      "cancelConfirm": "¿Cancelar el regalo para {recipient} ({what})? Se reembolsa la compra completa y ya no se podrá recibir.",
+      "cancelKeep": "Mantener el regalo",
       "cancelHint": "Al cancelar se reembolsa la compra completa. Un regalo ya recibido no se puede cancelar.",
       "actionFailed": "No funcionó",
       "received": "{sender} te envió un regalo.",

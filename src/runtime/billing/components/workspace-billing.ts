@@ -32,7 +32,8 @@ export type PlanState = typeof PLAN_STATES[number]
 /**
  * The state the billing section shows: `'loading'` until the plan is known,
  * `'error'` when it could not be read (never a plan it might not be),
- * `'free'` on the free plan or none, else the running plan's {@link PlanState}.
+ * `'free'` on the free plan or none (an app without the `billing` key has
+ * none), else the running plan's {@link PlanState}.
  */
 export type WorkspaceBillingState = 'loading' | 'error' | 'free' | PlanState
 
@@ -152,7 +153,8 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
   // Not known yet, or not readable: never a plan it might not be.
   const unknown = computed(() => billing.subscription.value === undefined)
   const state = computed<WorkspaceBillingState>(() => {
-    if (unknown.value) return billing.error.value ? 'error' : 'loading'
+    if (unknown.value && billing.error.value) return 'error'
+    if (billing.isLoading.value) return 'loading'
     if (!billing.isSubscribed.value) return 'free'
     return PLAN_STATES.find(key => holds[key]()) ?? 'active'
   })
@@ -189,7 +191,7 @@ export function useWorkspaceBilling(options: UseWorkspaceBillingOptions = {}): U
 
   return {
     state,
-    isLoading: computed(() => (unknown.value && !billing.error.value) || billing.isFinishingCheckout.value),
+    isLoading: computed(() => billing.isLoading.value || billing.isFinishingCheckout.value),
     isReady: computed(() => billing.isReady.value && !billing.isFinishingCheckout.value),
     isPending,
     error: computed(() => failure.value ?? (unknown.value ? billing.error.value : null)),

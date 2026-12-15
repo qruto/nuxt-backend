@@ -114,8 +114,8 @@ check-ins (`nuxt-backend/server`, experimental). Point an uptime check at
 
 ## Flags and kill switches
 
-Declare flags with `defineFlags` and `setupFlags` from `nuxt-backend/flags`; guard a function with
-`flags.requireFlag(ctx, key)`, a page with `useFlag(key)`. The package's own switches are
+Declare flags under the `flags` key of `defineBackend`; guard a function with
+`backend.flags.requireFlag(ctx, key)`, a page with `useFlag(key)`. The package's own switches are
 `pause_signups`, `pause_checkout`, `pause_ai` and `maintenance`. Never flip a switch in production
 unless the user asks. Overrides, rollouts, key rules and the audit trail are in
 [references/operate.md](references/operate.md).

@@ -58,7 +58,7 @@ describe('useWorkspaceSettings', () => {
     const settings = await read()
     expect(settings.context.value).toMatchObject({ planName: 'Pro', planState: 'active', cancelAtPeriodEnd: false })
     expect([settings.planName('team'), settings.packName('small'), settings.packName('gone')]).toEqual(['Team', 'Small', undefined])
-    backend.state.queries['backend:getBilling'] = billingRead({ subscription: subscriptionRead('free', { interval: null, free: true }) })
+    backend.state.queries['backend:getBilling'] = billingRead({ plan: 'free' })
     await flushPromises()
     expect(settings.context.value.planName).toBe('Free')
     backend.state.queries['backend:getBilling'] = () => undefined

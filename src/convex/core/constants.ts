@@ -178,8 +178,7 @@ export const LOCAL_LOG_ROUTE = '/api/backend/_monitoring'
 /**
  * How long a credit the entitlement cache added ahead of the provider (a
  * refund, welcome credits) is kept from a provider read that may not count
- * its event yet: five minutes, well past the provider's own lag. The welcome
- * grant reads the balance back once it has passed.
+ * its event yet: five minutes, well past the provider's own lag.
  */
 export const PENDING_CREDIT_TTL_MS = 5 * 60 * 1000
 

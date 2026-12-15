@@ -81,6 +81,24 @@ export function warnMissingNamespace(name: string, composable: string): void {
 }
 
 /**
+ * Run `setup` without the warning above for `name`: for the package's own
+ * UI, which every app renders, with that domain or not. The composables an
+ * app calls itself still say what is missing.
+ *
+ * @internal
+ */
+export function withoutWarning<T>(name: string, setup: () => T): T {
+  if (warned.has(name)) return setup()
+  warned.add(name)
+  try {
+    return setup()
+  }
+  finally {
+    warned.delete(name)
+  }
+}
+
+/**
  * Resolve a packaged function namespace (`'billing'`), warning once per
  * namespace in dev when the app does not serve it. A keyed domain's
  * namespace is provided only once `backend.ts` sets its key, so

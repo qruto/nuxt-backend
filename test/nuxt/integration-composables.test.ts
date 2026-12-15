@@ -142,7 +142,29 @@ describe('useBilling', () => {
     expect(result.isFree.value).toBe(false)
   })
 
-  it('reads the free plan as a subscription that is still free, and names each plan by its key', async () => {
+  it('names the free plan by its key, with no subscription, and again once a paid plan ended', async () => {
+    const ended = subscriptionRead('pro', { id: 's1', status: 'ended', endedAt: Date.now() - 1000 })
+    for (const [read, expected] of [
+      [billingRead({ plan: 'free' }), ['free', null, true, false]],
+      [billingRead({ subscription: subscriptionRead('pro') }), ['pro', 'pro', false, true]],
+      [billingRead({ plan: 'free', subscriptions: [ended] }), ['free', null, true, false]],
+      // No free plan in the catalog, then a caller who may not read the billing.
+      [billingRead(), [null, null, true, false]],
+      [null, [null, null, true, false]],
+    ] as const) {
+      seedBilling(read)
+      const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
+      expect([result.plan.value, result.subscription.value?.plan ?? null, result.isFree.value, result.isSubscribed.value]).toEqual(expected)
+    }
+  })
+
+  it('names no plan in an app without billing', async () => {
+    const { result } = await mountWithConvex(client, () => useBilling({ api: {} as BillingApi }))
+    expect(result.plan.value).toBeNull()
+    expect(result.isSubscribed.value).toBe(false)
+  })
+
+  it('reads a subscription at nothing, one 0.6 left at the provider, as still free, and names each plan by its key', async () => {
     seedBilling(billingRead({ subscription: subscriptionRead('free', { id: 's1', interval: null, amount: null, currency: null, free: true }) }))
     const { result } = await mountWithConvex(client, () => useBilling({ api: billingApi }))
     expect(result.subscription.value).toMatchObject({ id: 's1', free: true, plan: 'free' })

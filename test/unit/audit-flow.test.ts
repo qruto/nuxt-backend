@@ -203,6 +203,20 @@ describe('workspaces', () => {
     expect(JSON.stringify(trail.events)).not.toContain('@')
   })
 
+  it('records a member who leaves as a removal by their own hand, without the app\'s hook', async () => {
+    const { flow, trail } = await flowWithAudit()
+    const grace = await flow.signedIn('grace@example.com')
+    const ada = await flow.signedIn('ada@example.com')
+    const workspace = await json<{ id: string }>(await flow.post('/organization/create', { name: 'Acme', slug: 'acme' }, { cookie: grace.cookie }))
+    const invitation = await json<{ id: string }>(await flow.post('/organization/invite-member', { email: 'ada@example.com', role: 'member', organizationId: workspace.id }, { cookie: grace.cookie }))
+    const { member } = await json<{ member: { id: string } }>(await flow.post('/organization/accept-invitation', { invitationId: invitation.id }, { cookie: ada.cookie }))
+    await json(await flow.post('/organization/leave', { organizationId: workspace.id }, { cookie: ada.cookie }))
+    expect(trail.of('workspace.member_removed')).toEqual([{ type: 'workspace.member_removed', actor: { userId: ada.userId }, subjectId: ada.userId, entityId: workspace.id, targetId: member.id }])
+    // The last owner may not leave: nothing is recorded.
+    expect((await flow.post('/organization/leave', { organizationId: workspace.id }, { cookie: grace.cookie })).status).toBeGreaterThanOrEqual(400)
+    expect(trail.of('workspace.member_removed')).toHaveLength(1)
+  })
+
   it('records nothing for a route that refused', async () => {
     const { flow, trail } = await flowWithAudit()
     const grace = await flow.signedIn('grace@example.com')

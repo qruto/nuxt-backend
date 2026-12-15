@@ -8,7 +8,7 @@ import { useBilling, type BillingApi } from '../billing/composables/use-billing'
 import { useFeatures } from '../billing/composables/use-features'
 import { useWorkspace } from '../auth/composables/use-workspace'
 import type { BackendAppConfigInput } from '../config'
-import { useApiNamespace } from '../core/utils/namespace'
+import { withoutWarning, useApiNamespace } from '../core/utils/namespace'
 import { failureOf } from '../core/utils/backend-error'
 import { useLiveQuery } from '../core/utils/live-query'
 import { createBackendDevtoolsBridge } from './bridge'
@@ -224,8 +224,7 @@ export default defineNuxtPlugin({
  * context and a detached effect scope.
  */
 function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
-  const billing = useBilling()
-  const features = useFeatures()
+  const { billing, features } = withoutWarning('billing', () => ({ billing: useBilling(), features: useFeatures() }))
   const workspace = useWorkspace()
 
   // All meters (useCredits narrows to a single one) come straight from the
@@ -245,7 +244,7 @@ function watchActiveSections(patch: BackendDevtoolsBridgeHost['patch']): void {
     patch('billing', {
       isLoading: billing.isLoading.value,
       status: subscription?.status,
-      plan: subscription?.plan,
+      plan: billing.plan.value ?? undefined,
       interval: subscription?.interval,
       cancelAtPeriodEnd: billing.cancelAtPeriodEnd.value,
       isPaused: billing.isPaused.value,

@@ -16,6 +16,7 @@ const ready = { auth: true }
 const subscription = ref<Record<string, unknown> | null>(null)
 const billing = {
   subscription,
+  plan: ref<string | null>(null),
   subscriptions: ref<unknown[] | undefined>(undefined),
   isLoading: computed(() => false),
   cancelAtPeriodEnd: ref(false),
@@ -44,7 +45,7 @@ vi.mock('nuxt-convex-module/client', () => ({
   useQuery: (query: { rows: unknown }) => ref(query.rows),
   useConvex: () => ({ action: vi.fn() }),
 }))
-vi.mock('../../src/runtime/core/utils/namespace', () => ({ useApiNamespace: (name: string) => namespaces.get(name) }))
+vi.mock('../../src/runtime/core/utils/namespace', () => ({ useApiNamespace: (name: string) => namespaces.get(name), withoutWarning: <T>(_name: string, setup: () => T) => setup() }))
 vi.mock('#hub/auth-session', () => ({
   useAuthSession: () => {
     // What the base module's session composable throws before its client exists.

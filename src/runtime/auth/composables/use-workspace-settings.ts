@@ -4,7 +4,7 @@ import { useBackendConfig } from '../../core/composables/use-backend-config'
 import { useLabels, type BackendLabels, type LabelKey, type LabelOverrides, type UseLabelsReturn } from '../../core/composables/use-labels'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { asWritten } from '../../core/utils/as-written'
-import { useApiNamespace } from '../../core/utils/namespace'
+import { withoutWarning, useApiNamespace } from '../../core/utils/namespace'
 import { type BackendError, failureOf } from '../../core/utils/backend-error'
 import { formatDate, formatMoney } from '../../core/utils/format'
 import type { UseBillingReturn } from '../../billing/composables/use-billing'
@@ -102,16 +102,18 @@ export function useWorkspaceSettings(options: UseWorkspaceSettingsOptions = {}):
   const sells = useApiNamespace('billing') !== undefined
   const sections = computed<WorkspaceSettingsSection[]>(() => (toValue(options.sections) ?? ['workspaces', 'billing', 'credits']).filter(section => section === 'workspaces' || sells))
   const workspace = useWorkspace()
-  const billing = useBilling()
-  const credits = useCredits()
-  const features = useFeatures()
-  // The plan's state and its rules. The prices it can switch to are read in the
-  // browser only, only when the plan section shows, and in the subscription's own
-  // currency: the provider keeps it on a plan change, so a subscriber who pays in
-  // dollars is shown dollars wherever they are.
-  const plan = useWorkspaceBilling({ enabled: () => sections.value.includes('billing') })
-  // The names of the plans and packs, as the catalog has them.
-  const pricing = usePricing({ enabled: () => sections.value.includes('billing') || sections.value.includes('credits') })
+  const { billing, credits, features, plan, pricing } = withoutWarning('billing', () => ({
+    billing: useBilling(),
+    credits: useCredits(),
+    features: useFeatures(),
+    // The plan's state and its rules. The prices it can switch to are read in the
+    // browser only, only when the plan section shows, and in the subscription's own
+    // currency: the provider keeps it on a plan change, so a subscriber who pays in
+    // dollars is shown dollars wherever they are.
+    plan: useWorkspaceBilling({ enabled: () => sections.value.includes('billing') }),
+    // The names of the plans and packs, as the catalog has them.
+    pricing: usePricing({ enabled: () => sections.value.includes('billing') || sections.value.includes('credits') }),
+  }))
   const config = useBackendConfig()
   const labels = useLabels('settings', () => toValue(options.labels))
   const { t, locale } = labels

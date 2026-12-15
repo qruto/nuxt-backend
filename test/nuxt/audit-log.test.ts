@@ -169,6 +169,9 @@ describe('<AuditLog>', () => {
         entry('5', { type: 'auth.passkey_removed', impersonated: true }),
         entry('6', { type: 'app.nightly_sync', actor: { kind: 'app', id: null, name: null }, subject: null }),
         entry('7', { type: 'workspace.invitation_accepted', workspace: { id: 'w2', name: null }, data: { role: 'member' } }),
+        entry('8', { type: 'workspace.member_removed', workspace: acme }),
+        entry('9', { type: 'workspace.member_removed', actor: grace, subject: grace, workspace: acme }),
+        entry('10', { type: 'workspace.member_removed', actor: grace, workspace: acme }),
       ],
       isDone: true,
       continueCursor: '',
@@ -183,6 +186,10 @@ describe('<AuditLog>', () => {
       ['You removed a passkey', 'by an administrator acting for the account'],
       ['The app: app.nightly_sync', ''],
       ['You joined a workspace as member', ''],
+      // Nobody removed someone who left by their own hand.
+      ['You left Acme', ''],
+      ['Grace left Acme', ''],
+      ['Grace removed you from Acme', ''],
     ])
     expect(wrapper.find('[data-audit="header"]').text()).toBe('Recent activity')
     expect(wrapper.find('time').attributes('datetime')).toBe('2026-10-19T10:00:00.000Z')

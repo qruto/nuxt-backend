@@ -13,18 +13,19 @@
  *
  * @internal
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { type AccessApiRefs, useAccessPhase } from '../../access/composables/use-access'
 import { usePagePath } from '../../core/composables/use-page-path'
 import { useLabels } from '../../core/composables/use-labels'
 import { useReferralInvite } from '../composables/use-referral-invite'
+import { useOutcomeFocus } from '../../core/utils/focus-return'
 import { useApiNamespace } from '../../core/utils/namespace'
 
 const invite = useReferralInvite()
 const { t, errorMessage } = useLabels('referral')
 const home = usePagePath('settings')
 const waitlistPath = usePagePath('waitlist')
-// An app without backend/access.ts is open, and lacks no file: no warning for it.
+// An app without the `access` key is open to everyone: no warning for it.
 const { phase } = useAccessPhase({ api: useApiNamespace<AccessApiRefs>('access') ?? {} })
 
 /** The invite page, carrying this link's code: the sign-in it leads to comes back here to claim. */
@@ -36,10 +37,21 @@ const phaseUnknown = computed(() => invite.state.value === 'ready' && invite.clo
 
 const offer = computed(() => invite.preview.value?.program.referred ?? null)
 const inviter = computed(() => invite.preview.value?.inviter ?? null)
+
+// The claim takes its button away: focus moves to the sentence that says how it went.
+const settled = computed(() => ['claimed', 'ignored', 'own'].includes(invite.state.value))
+const root = ref<HTMLElement | null>(null)
+const note = ref<HTMLElement | null>(null)
+const outcome = useOutcomeFocus(root, note, () => settled.value)
+function claim() {
+  outcome.remember()
+  return invite.claim()
+}
 </script>
 
 <template>
   <section
+    ref="root"
     data-referral="landing"
     :data-state="invite.state.value"
     :data-closed="needsTicket || undefined"
@@ -118,7 +130,7 @@ const inviter = computed(() => invite.preview.value?.inviter ?? null)
         v-else-if="invite.state.value === 'claimable'"
         type="button"
         data-referral="landing-claim"
-        @click="invite.claim()"
+        @click="claim()"
       >
         {{ t('landing.claim') }}
       </button>
@@ -131,6 +143,8 @@ const inviter = computed(() => invite.preview.value?.inviter ?? null)
       </p>
       <p
         v-else-if="invite.state.value === 'claimed'"
+        ref="note"
+        tabindex="-1"
         data-referral="landing-status"
         role="status"
       >
@@ -138,6 +152,8 @@ const inviter = computed(() => invite.preview.value?.inviter ?? null)
       </p>
       <p
         v-else-if="invite.state.value === 'own'"
+        ref="note"
+        tabindex="-1"
         data-referral="landing-status"
         role="status"
       >
@@ -145,13 +161,15 @@ const inviter = computed(() => invite.preview.value?.inviter ?? null)
       </p>
       <p
         v-else-if="invite.state.value === 'ignored'"
+        ref="note"
+        tabindex="-1"
         data-referral="landing-status"
         :role="invite.error.value ? 'alert' : 'status'"
       >
         {{ invite.error.value ? errorMessage(invite.error.value) : t('landing.ignored') }}
       </p>
       <a
-        v-if="['claimed', 'ignored', 'own'].includes(invite.state.value) && home"
+        v-if="settled && home"
         data-referral="landing-continue"
         :href="home"
       >
