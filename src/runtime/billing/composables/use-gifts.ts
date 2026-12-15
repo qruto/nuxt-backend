@@ -109,17 +109,17 @@ export function useGifts(options: UseGiftsOptions = {}): UseGiftsReturn {
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth == null || !auth.isAuthenticated.value)
 
-  const read = useLiveQuery(billing.getReceivedGifts, () => (signedOut.value ? 'skip' : {}))
+  const read = useLiveQuery(billing.listGifts, () => (signedOut.value ? 'skip' : { direction: 'received' as const }))
   const received = computed<ReceivedGift[] | undefined>(() => {
     // Signed out, or without the query deployed, there is nothing to list.
-    if (signedOut.value || !billing.getReceivedGifts) return []
+    if (signedOut.value || !billing.listGifts) return []
     // Server-side null = claimless caller (auth handshake) — treat as empty.
-    return read.data.value === null ? [] : read.data.value
+    return read.data.value === null ? [] : read.data.value as ReceivedGift[] | undefined
   })
-  const sentRead = useLiveQuery(billing.getSentGifts, () => (signedOut.value ? 'skip' : {}))
+  const sentRead = useLiveQuery(billing.listGifts, () => (signedOut.value ? 'skip' : { direction: 'sent' as const }))
   const sent = computed<SentGift[] | undefined>(() => {
-    if (signedOut.value || !billing.getSentGifts) return []
-    return sentRead.data.value === null ? [] : sentRead.data.value
+    if (signedOut.value || !billing.listGifts) return []
+    return sentRead.data.value === null ? [] : sentRead.data.value as SentGift[] | undefined
   })
 
   const unclaimed = computed(() => (received.value ?? []).filter(gift => gift.status === 'paid'))

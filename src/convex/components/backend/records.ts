@@ -211,6 +211,31 @@ export const checkoutOf = query({
   },
 })
 
+/**
+ * The newest checkout `openedBy` opened for the entity at `provider`
+ * that a second `createCheckout` would still return: open, with its link,
+ * not lapsed, and more than the reuse margin from its expiry. What
+ * `getBilling` reads as the open checkout; `null` for none.
+ */
+export const openCheckoutOf = query({
+  args: { entityId: v.string(), provider: vBillingProvider, openedBy: v.string() },
+  returns: v.union(v.null(), v.object({ productId: v.string(), url: v.string(), expiresAt: v.number() })),
+  handler: async (ctx, { entityId, provider, openedBy }) => {
+    const now = Date.now()
+    // One person's open checkouts of one entity: a few rows, whatever the
+    // entity's history, newest first.
+    const rows = ctx.db.query('billingCheckouts')
+      .withIndex('entityId_status_openedBy', q => q.eq('entityId', entityId).eq('status', 'open').eq('openedBy', openedBy))
+      .order('desc')
+    for await (const row of rows) {
+      if (row.provider === provider && row.url !== undefined && row.lapsedAt === undefined && row.expiresAt > now + CHECKOUT_REUSE_MARGIN_MS) {
+        return { productId: row.productId, url: row.url, expiresAt: row.expiresAt }
+      }
+    }
+    return null
+  },
+})
+
 /** Take back the `opening` row of a checkout the provider did not open. */
 export const dropCheckout = mutation({
   args: { key: v.string() },

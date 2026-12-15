@@ -136,7 +136,7 @@ types, auto-imported too: `AsyncQueryData`, `AsyncQueryOptions`, `AsyncQueryRetu
 | `<AuditLog>` | The activity trail as a list, a page at a time: the signed-in account's own (`scope="mine"`, the default), the active workspace's for its owners and admins (`scope="workspace"`), or every event for administrators (`scope="all"`). |
 | `<PricingTable>` | A complete pricing table, rendered on the server: plan cards from the live pricing (`usePricing`, the scaffolded `getPricing`), a monthly / yearly switch with what a year saves, subscribe / switch / cancel actions, credit packs compared credit for credit, a contact card, and a customer-portal link. |
 | `<BillingCheckoutLink>` | A link that opens a checkout for the caller's billing entity. |
-| `<BillingPortalLink>` | A link that opens the billing customer portal for the caller's billing entity, through the app's `generateCustomerPortalUrl`, on click. |
+| `<BillingPortalLink>` | A link that opens the billing customer portal for the caller's billing entity, through the app's `createPortal`, on click. |
 | `<BillingHistory>` | The customer's past charges with their invoice links — every row read live from the billing provider (this package stores no order ledger), so what renders is what the provider will show on the invoice. |
 | `<UsageHistory>` | Metered consumption, event by event, from the deployment's credit ledger on every provider: each spend your server settled, the same records that drew the credit balance down (the provider's meter gets a one-way mirror of them). |
 | `<UpgradePrompt>` | What someone whose plan lacks a feature sees: a sentence naming the plans on sale that include it, in pricing order, and a link to the first of them on the pricing page (`/pricing?plan=<key>`). |
@@ -242,16 +242,20 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `cancelAccountDeletion` | `backend:cancelAccountDeletion`: a public mutation of account. |
 | `cancelAnnouncement` | `backend:cancelAnnouncement`: a public action of email. |
 | `cancelGift` | `backend:cancelGift`: a public action of billing, with the `billing` key. |
-| `cancelPendingChange` | `backend:cancelPendingChange`: a public action of billing, with the `billing` key. |
+| `cancelPlanChange` | `backend:cancelPlanChange`: a public action of billing, with the `billing` key. |
 | `cancelSubscription` | `backend:cancelSubscription`: a public action of billing, with the `billing` key. |
 | `changeGiftRecipient` | `backend:changeGiftRecipient`: a public action of billing, with the `billing` key. |
+| `changePlan` | `backend:changePlan`: a public action of billing, with the `billing` key. |
 | `checkInvite` | `backend:checkInvite`: a public mutation of access. |
 | `chooseStorage` | `backend:chooseStorage`: a public mutation of account. |
 | `claimGift` | `backend:claimGift`: a public action of billing, with the `billing` key. |
 | `claimReferral` | `backend:claimReferral`: a public mutation of referrals, with the `referrals` key. |
 | `completeOnboarding` | `backend:completeOnboarding`: a public mutation of account. |
 | `confirmEmailTopic` | `backend:confirmEmailTopic`: a public mutation of email. |
+| `createCheckout` | `backend:createCheckout`: a public action of billing, with the `billing` key. |
+| `createGiftCheckout` | `backend:createGiftCheckout`: a public action of billing, with the `billing` key. |
 | `createInvite` | `backend:createInvite`: a public mutation of access. |
+| `createPortal` | `backend:createPortal`: a public action of billing, with the `billing` key. |
 | `decideAppeal` | `backend:decideAppeal`: a public mutation of admin, with the `admin.reports` key. |
 | `decideReport` | `backend:decideReport`: a public mutation of admin, with the `admin.reports` key. |
 | `declineWaitlist` | `backend:declineWaitlist`: a public mutation of waitlist. |
@@ -264,27 +268,24 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `eraseAccountData` | `backend:eraseAccountData`: an internal action of account. |
 | `exportAccountData` | `backend:exportAccountData`: a public action of account. |
 | `flagCrime` | `backend:flagCrime`: a public mutation of admin, with the `admin.reports` key. |
-| `generateCheckoutLink` | `backend:generateCheckoutLink`: a public action of billing, with the `billing` key. |
-| `generateCustomerPortalUrl` | `backend:generateCustomerPortalUrl`: a public action of billing, with the `billing` key. |
 | `generateUploadUrl` | `backend:generateUploadUrl`: a public mutation of storage. |
 | `getAccessConsole` | `backend:getAccessConsole`: a public query of access. |
 | `getAccessPhase` | `backend:getAccessPhase`: a public query of access. |
 | `getAccountDeletion` | `backend:getAccountDeletion`: a public query of account. |
 | `getAccountExport` | `backend:getAccountExport`: a public query of account. |
 | `getActivation` | `backend:getActivation`: a public query of events. |
+| `getAdminBilling` | `backend:getAdminBilling`: a public query of billing, with the `billing` key. |
+| `getAdminRevenue` | `backend:getAdminRevenue`: a public action of billing, with the `billing` key. |
 | `getAnnouncements` | `backend:getAnnouncements`: a public query of email. |
 | `getAnnouncementsConsole` | `backend:getAnnouncementsConsole`: a public query of email. |
 | `getAppeal` | `backend:getAppeal`: a public query of admin, with the `admin.reports` key. |
 | `getAuthUser` | `backend:getAuthUser`: a public query of auth. |
-| `getBillingAccess` | `backend:getBillingAccess`: a public query of billing, with the `billing` key. |
-| `getBillingConsole` | `backend:getBillingConsole`: a public query of billing, with the `billing` key. |
+| `getBilling` | `backend:getBilling`: a public query of billing, with the `billing` key. |
 | `getCancelFlow` | `backend:getCancelFlow`: a public query of billing, with the `billing` key. |
-| `getConfiguredProducts` | `backend:getConfiguredProducts`: a public query of billing, with the `billing` key. |
 | `getConsentTerms` | `backend:getConsentTerms`: a public query of account. |
 | `getConsents` | `backend:getConsents`: a public query of account. |
 | `getCosts` | `backend:getCosts`: a public query of ai, with the `ai` key. |
 | `getCredits` | `backend:getCredits`: a public query of billing, with the `billing` key. |
-| `getCurrentSubscription` | `backend:getCurrentSubscription`: a public query of billing, with the `billing` key. |
 | `getEmailLink` | `backend:getEmailLink`: a public query of email. |
 | `getEmailPreferences` | `backend:getEmailPreferences`: a public query of email. |
 | `getEmailStatus` | `backend:getEmailStatus`: a public query of email. |
@@ -297,22 +298,17 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `getModerationStatement` | `backend:getModerationStatement`: a public query of ai, with the `ai` key. |
 | `getNotificationChannels` | `backend:getNotificationChannels`: a public query of notifications. |
 | `getOnboarding` | `backend:getOnboarding`: a public query of account. |
-| `getOrders` | `backend:getOrders`: a public action of billing, with the `billing` key. |
 | `getPricing` | `backend:getPricing`: a public query of billing, with the `billing` key. |
 | `getPushConfig` | `backend:getPushConfig`: a public query of notifications. |
-| `getReceivedGifts` | `backend:getReceivedGifts`: a public query of billing, with the `billing` key. |
 | `getReferralCode` | `backend:getReferralCode`: a public mutation of referrals, with the `referrals` key. |
 | `getReferralConsole` | `backend:getReferralConsole`: a public query of referrals, with the `referrals` key. |
 | `getReferrals` | `backend:getReferrals`: a public query of referrals, with the `referrals` key. |
 | `getReports` | `backend:getReports`: a public query of admin, with the `admin.reports` key. |
-| `getRevenue` | `backend:getRevenue`: a public action of billing, with the `billing` key. |
 | `getSandboxInbox` | `backend:getSandboxInbox`: a public action of email. |
-| `getSentGifts` | `backend:getSentGifts`: a public query of billing, with the `billing` key. |
 | `getShareLink` | `backend:getShareLink`: a public query of storage. |
 | `getSource` | `backend:getSource`: a public query of events. |
 | `getSuppressions` | `backend:getSuppressions`: a public query of email. |
 | `getUnreadCount` | `backend:getUnreadCount`: a public query of notifications. |
-| `getUsageHistory` | `backend:getUsageHistory`: a public action of billing, with the `billing` key. |
 | `getUser` | `backend:getUser`: a public query of admin. |
 | `getWaitlistCaps` | `backend:getWaitlistCaps`: a public action of waitlist. |
 | `getWaitlistConsole` | `backend:getWaitlistConsole`: a public query of waitlist. |
@@ -320,19 +316,20 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `getWebhookDeliveries` | `backend:getWebhookDeliveries`: a public query of webhooks. |
 | `getWithdrawal` | `backend:getWithdrawal`: a public query of billing, with the `billing` key. |
 | `getWorkspace` | `backend:getWorkspace`: a public query of admin. |
-| `giftCheckout` | `backend:giftCheckout`: a public action of billing, with the `billing` key. |
 | `grantConsent` | `backend:grantConsent`: a public mutation of account. |
 | `joinWaitlist` | `backend:joinWaitlist`: a public action of waitlist. |
 | `leaveWaitlist` | `backend:leaveWaitlist`: a public mutation of waitlist. |
 | `liftSuppression` | `backend:liftSuppression`: a public action of email. |
 | `listActivity` | `backend:listActivity`: a public query of events. |
 | `listAllActivity` | `backend:listAllActivity`: a public query of events. |
-| `listAllSubscriptions` | `backend:listAllSubscriptions`: a public query of billing, with the `billing` key. |
 | `listFlags` | `backend:listFlags`: a public query of flags. |
+| `listGifts` | `backend:listGifts`: a public query of billing, with the `billing` key. |
 | `listModerationFlags` | `backend:listModerationFlags`: a public query of ai, with the `ai` key. |
 | `listNotifications` | `backend:listNotifications`: a public query of notifications. |
+| `listOrders` | `backend:listOrders`: a public action of billing, with the `billing` key. |
 | `listSessions` | `backend:listSessions`: a public query of auth. |
 | `listSignInAlerts` | `backend:listSignInAlerts`: a public query of auth. |
+| `listUsageEvents` | `backend:listUsageEvents`: a public action of billing, with the `billing` key. |
 | `listUsers` | `backend:listUsers`: a public query of admin. |
 | `listWorkspaceActivity` | `backend:listWorkspaceActivity`: a public query of events. |
 | `listWorkspaces` | `backend:listWorkspaces`: a public query of admin. |
@@ -381,7 +378,6 @@ Types: `Register`, `RegisteredDataModel`, `BackendConfig`, `BackendHookCtx`, `Ba
 | `unsubscribeByLink` | `backend:unsubscribeByLink`: a public mutation of email. |
 | `unsubscribePush` | `backend:unsubscribePush`: a public mutation of notifications. |
 | `updateProfile` | `backend:updateProfile`: a public mutation of auth. |
-| `updateSubscription` | `backend:updateSubscription`: a public action of billing, with the `billing` key. |
 | `waitlistStatus` | `backend:waitlistStatus`: a public query of waitlist. |
 | `withdraw` | `backend:withdraw`: a public action of billing, with the `billing` key. |
 | `withdrawConsent` | `backend:withdrawConsent`: a public mutation of account. |
@@ -423,7 +419,7 @@ Types: `AccountConsentCtx`, `AccountDataRecord`, `AccountDataSource`, `AccountDa
 | `setupReferrals()` | Set the referral program up in its own backend file (`backend/referrals.ts`). |
 | `setupBilling()` | Configure billing for subscriptions, discounts, prepaid credits, and gift purchases — linked to your auth users and cached reactively inside the `backend` component (so consumers add nothing to their own schema). |
 
-Types: `BillingRateLimiter`, `ProrationBehavior`, `ClientProrationBehavior`, `CancellationReason`, `ProviderDiscount`, `ProviderSubscription`, `RefundReason`, `SubscriptionTarget`, `UpdateSubscriptionOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `CurrentSubscriptions`, `OrdersOptions`, `BillingOrder`, `BillingPage`, `UsageHistoryOptions`, `UsageEvent`, `RefundOrderOptions`, `RefundRecord`, `DiscountListOptions`, `BillingDiscounts`, `ApplyDiscountOptions`, `CheckoutPrefill`, `CampaignAttribution`, `CheckoutTrial`, `CheckoutOptions`, `ServerCheckoutOptions`, `FeatureCheckOptions`, `BenefitKind`, `EntitlementBenefit`, `EntitlementMeter`, `CustomerEntitlements`, `CreditMeterConfig`, `BillingCatalogIds`, `CatalogPassIds`, `BillingCatalogDiscount`, `SpendCreditsEvent`, `SpendReservation`, `RefundCreditsEvent`, `GiftRecord`, `GiftTask`, `PricedCredits`, `PricedTrial`, `PricedPlanPrice`, `PricedPlan`, `PricedPlanGift`, `PricedGiftLength`, `PricedPack`, `PricedOffer`, `PricedPromotion`, `Pricing`, `QuotaUsage`, `SaveOfferTerms`, `BillingComponents`, `BillingEmail`, `BillingEntity`, `BillingAccessRule`, `BillingEntityCtx`, `BillingEventHook`, `BillingEvent`, `EntityProfile`, `SetupBillingConfig`, `AccountBillingErasure`, `AccountBillingErasureInput`, `AccountBillingExport`, `AccountBillingRecord`, `Billing`, `BillingAudit`, `BillingLifecycle`, `CancelFlowState`, `CancelOutcome`, `BillingConsole`, `SaveOffer`, `SaveOfferRule`, `WithdrawalPeriod`, `MeterUsage`, `RevenueCancellations`, `RevenueInterval`, `RevenueMetric`, `RevenueOptions`, `RevenuePeriod`, `RevenueReport`, `RevenueValues`, `BillingCatalog`, `CatalogCreditGrant`, `CatalogCurrencyPrices`, `CatalogDiscount`, `CatalogDiscountDuration`, `CatalogDiscountProducts`, `CatalogDiscountTerms`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPackPrices`, `CatalogPlan`, `CatalogPlanCreditGrant`, `CatalogPlanGift`, `CatalogPlanPrices`, `CatalogQuota`, `MeterUnit`, `BillingCapabilities`, `BillingProviderName`, `DigitalContentConsent`, `ProviderEnvironment`, `Order`, `OrderReason`, `PendingChange`, `Refund`, `Subscription`, `SubscriptionStatus`, `BillingLaunch`, `BillingLaunchReason`, `ClaimRefusal`, `DueReferral`, `ReferralCodeView`, `ReferralComponents`, `ReferralRefs`, `ReferralConsole`, `ReferralConsoleRow`, `ReferralConsoleRows`, `ReferralEntry`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralsApi`, `ReferralsView`, `ReferredOffer`, `ReferrerOffer`, `SetupReferralsOptions`, `StoredTerms`, `ReferralCaps`, `ReferralRewards`, `ReferralState`, `ReferralTerms`, `ReferredReward`, `ReferrerReward`.
+Types: `BillingRateLimiter`, `ProrationBehavior`, `ClientProrationBehavior`, `CancellationReason`, `ProviderDiscount`, `UpdatedSubscription`, `RefundReason`, `SubscriptionTarget`, `UpdateSubscriptionOptions`, `CancelSubscriptionOptions`, `PauseSubscriptionOptions`, `OrdersOptions`, `BillingOrder`, `BillingPage`, `UsageHistoryOptions`, `UsageEvent`, `RefundOrderOptions`, `RefundRecord`, `DiscountListOptions`, `BillingDiscounts`, `ApplyDiscountOptions`, `CheckoutPrefill`, `CampaignAttribution`, `CheckoutTrial`, `CheckoutOptions`, `ServerCheckoutOptions`, `FeatureCheckOptions`, `BenefitKind`, `EntitlementBenefit`, `EntitlementMeter`, `CustomerEntitlements`, `CreditMeterConfig`, `BillingCatalogIds`, `CatalogPassIds`, `BillingCatalogDiscount`, `SpendCreditsEvent`, `SpendReservation`, `RefundCreditsEvent`, `GiftRecord`, `GiftTask`, `PricedCredits`, `PricedTrial`, `PricedPlanPrice`, `PricedPlan`, `PricedPlanGift`, `PricedGiftLength`, `PricedPack`, `PricedOffer`, `PricedPromotion`, `Pricing`, `QuotaUsage`, `Billing`, `Subscription`, `PlanChange`, `PlanPass`, `CreditBalance`, `OpenCheckout`, `SaveOfferTerms`, `BillingComponents`, `BillingEmail`, `BillingEntity`, `BillingAccessRule`, `BillingEntityCtx`, `BillingEventHook`, `BillingEvent`, `EntityProfile`, `SetupBillingConfig`, `AccountBillingErasure`, `AccountBillingErasureInput`, `AccountBillingExport`, `AccountBillingRecord`, `BillingAudit`, `BillingLifecycle`, `CancelFlowState`, `CancelOutcome`, `BillingConsole`, `SaveOffer`, `SaveOfferRule`, `WithdrawalPeriod`, `MeterUsage`, `RevenueCancellations`, `RevenueInterval`, `RevenueMetric`, `RevenueOptions`, `RevenuePeriod`, `RevenueReport`, `RevenueValues`, `BillingCatalog`, `CatalogCreditGrant`, `CatalogCurrencyPrices`, `CatalogDiscount`, `CatalogDiscountDuration`, `CatalogDiscountProducts`, `CatalogDiscountTerms`, `CatalogFeature`, `CatalogInterval`, `CatalogMeter`, `CatalogPack`, `CatalogPackPrices`, `CatalogPlan`, `CatalogPlanCreditGrant`, `CatalogPlanGift`, `CatalogPlanPrices`, `CatalogQuota`, `MeterUnit`, `BillingCapabilities`, `BillingProviderName`, `DigitalContentConsent`, `ProviderEnvironment`, `Order`, `OrderReason`, `PendingChange`, `ProviderSubscription`, `Refund`, `SubscriptionStatus`, `BillingLaunch`, `BillingLaunchReason`, `ClaimRefusal`, `DueReferral`, `ReferralCodeView`, `ReferralComponents`, `ReferralRefs`, `ReferralConsole`, `ReferralConsoleRow`, `ReferralConsoleRows`, `ReferralEntry`, `ReferralPreview`, `ReferralProgram`, `Referrals`, `ReferralsApi`, `ReferralsView`, `ReferredOffer`, `ReferrerOffer`, `SetupReferralsOptions`, `StoredTerms`, `ReferralCaps`, `ReferralRewards`, `ReferralState`, `ReferralTerms`, `ReferredReward`, `ReferrerReward`.
 
 ### `nuxt-backend/email`
 
@@ -974,10 +970,10 @@ The app's parts, each detected as `live`, `test`, `missing` or `failing`: `npx n
 ## The scaffold's function contract
 
 The composables call these functions by name; keep them exported from the scaffolded files.
-Names agents guess instead: `api.auth.getAuthUser`, not `api.auth.getCurrentUser`; `api.billing.getCurrentSubscription`, not `api.billing.getSubscription`; `api.billing.getCredits`, not `api.billing.getBalance`.
+Names agents guess instead: `api.auth.getAuthUser`, not `api.auth.getCurrentUser`; `api.billing.getBilling`, not `api.billing.getSubscription`; `api.billing.getCredits`, not `api.billing.getBalance`.
 
 - `backend/auth.ts`: `getAuthUser`, `authConfig`, `updateProfile`, `listSessions`, `revokeSession`, `listSignInAlerts`
-- `backend/billing.ts`: `generateCheckoutLink`, `generateCustomerPortalUrl`, `getConfiguredProducts`, `getPricing`, `listAllSubscriptions`, `giftCheckout`, `getCurrentSubscription`, `getFeatures`, `getBillingAccess`, `getCredits`, `syncEntitlements`, `startFreePlan`, `getReceivedGifts`, `claimGift`, `getSentGifts`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `updateSubscription`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription`, `resumeSubscription`, `getOrders`, `getInvoiceUrl`, `getUsageHistory`, `refundOrder`
+- `backend/billing.ts`: `getBilling`, `getPricing`, `createCheckout`, `createPortal`, `createGiftCheckout`, `getFeatures`, `getCredits`, `syncEntitlements`, `startFreePlan`, `listGifts`, `claimGift`, `resendGift`, `changeGiftRecipient`, `rescheduleGift`, `cancelGift`, `runGiftSweep`, `runBillingEffects`, `changePlan`, `cancelSubscription`, `getCancelFlow`, `acceptSaveOffer`, `getWithdrawal`, `withdraw`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription`, `resumeSubscription`, `listOrders`, `getInvoiceUrl`, `listUsageEvents`, `refundOrder`
 - `backend/email.ts`: `getEmailStatus`, `previewEmails`, `sendEmailPreview`, `getEmailPreferences`, `setEmailTopic`, `unsubscribeAllTopics`, `getEmailLink`, `unsubscribeByLink`, `confirmEmailTopic`, `recordTimeZone`, `syncEmail`, `getAnnouncements`, `dismissAnnouncement`, `getAnnouncementsConsole`, `publishAnnouncement`, `endAnnouncement`, `previewAnnouncement`, `sendAnnouncement`, `cancelAnnouncement`, `getSuppressions`, `liftSuppression`
 - `backend/audit.ts`: `listActivity`, `listWorkspaceActivity`, `listAllActivity`, `getActivation`, `dismissActivation`
 - `backend/notifications.ts`: `listNotifications`, `getUnreadCount`, `markNotificationsRead`, `getNotificationChannels`, `setNotificationChannel`, `getPushConfig`, `subscribePush`, `unsubscribePush`, `deliverNotification`

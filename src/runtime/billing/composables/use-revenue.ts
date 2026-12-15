@@ -14,7 +14,7 @@ export type RevenueWindow = typeof REVENUE_WINDOWS[number]
 
 /** The function of `billing.api` the Revenue view reads. */
 export interface RevenueApiRefs {
-  getRevenue?: FunctionReference<'action', 'public', { since: number, until?: number, interval?: RevenueInterval }, RevenueReport>
+  getAdminRevenue?: FunctionReference<'action', 'public', { since: number, until?: number, interval?: RevenueInterval }, RevenueReport>
 }
 
 export interface UseRevenueOptions {
@@ -61,7 +61,7 @@ export function revenueWindowStart(days: number, now = Date.now()): number {
 /**
  * The admin console's Revenue view, as data: the records billing keeps,
  * summed over the last 30, 90 or 365 days, through `backend/billing.ts`'s
- * `getRevenue`, which answers administrators in person only. A read, not a
+ * `getAdminRevenue`, which answers administrators in person only. A read, not a
  * subscription: it runs when the view opens, when the window or the
  * interval changes and on `refresh()`.
  *
@@ -77,7 +77,7 @@ export function useRevenue(options: UseRevenueOptions = {}): UseRevenueReturn {
   const interval = ref<RevenueInterval>(options.interval ?? revenueInterval(days.value))
   // The last read's answer stays while the next one is on its way.
   const read = useAsyncState(
-    async (): Promise<RevenueReport | undefined> => (convex && api.getRevenue && !signedOut.value ? await convex.action(api.getRevenue, { since: revenueWindowStart(days.value), interval: interval.value }) : undefined),
+    async (): Promise<RevenueReport | undefined> => (convex && api.getAdminRevenue && !signedOut.value ? await convex.action(api.getAdminRevenue, { since: revenueWindowStart(days.value), interval: interval.value }) : undefined),
     undefined,
     { immediate: false, resetOnExecute: false, onError: () => {} },
   )
@@ -95,7 +95,7 @@ export function useRevenue(options: UseRevenueOptions = {}): UseRevenueReturn {
     interval,
     report: computed(() => (signedOut.value ? undefined : read.state.value)),
     isLoading: computed(() => !signedOut.value && read.isLoading.value),
-    isReady: computed(() => (signedOut.value ? auth?.isLoading.value !== true : !api.getRevenue || (read.isReady.value && !read.isLoading.value && read.error.value === undefined))),
+    isReady: computed(() => (signedOut.value ? auth?.isLoading.value !== true : !api.getAdminRevenue || (read.isReady.value && !read.isLoading.value && read.error.value === undefined))),
     error: computed(() => (signedOut.value || read.error.value === undefined ? null : failureOf(read.error.value))),
     refresh,
   }

@@ -6,6 +6,7 @@ import type { NuxtConfig } from '@nuxt/schema'
 import { BACKEND_PAGE_DEFS, resolvedBackendPages } from '../../src/pages'
 import type { BackendAppConfigInput } from '../../src/runtime/config'
 import { startConvexStub } from './helpers/convex-stub'
+import { billingRead } from '../helpers/billing-reads'
 import { prepareStarterVariant } from './helpers/example-app'
 
 // Every page the module mounts, photographed: the production build of
@@ -58,18 +59,11 @@ const stub = await startConvexStub({
       ],
       packs: [{ key: 'credits500', productId: 'prod_credits500', name: '500 credits', description: null, amount: 2000, currency: 'usd', credits: { meter: 'credits', units: 500, rollover: true }, isBestValue: false }],
     }),
-    'backend:getConfiguredProducts': () => ({
-      starter: { id: 'prod_starter', name: 'Starter plan', prices: [{ priceAmount: 900, priceCurrency: 'usd' }] },
-      pro: { id: 'prod_pro', name: 'Pro plan', prices: [{ priceAmount: 2900, priceCurrency: 'usd' }] },
-      credits500: { id: 'prod_credits500', name: '500 credits', prices: [{ priceAmount: 2000, priceCurrency: 'usd' }] },
-    }),
-    'backend:getCurrentSubscription': () => null,
-    'backend:listAllSubscriptions': () => [],
     'backend:getCredits': () => ({ meters: [{ key: 'credits', name: 'credits', balance: 120, creditedUnits: 500, consumedUnits: 380 }] }),
     'backend:getFeatures': () => ({ features: [] }),
-    'backend:getReceivedGifts': () => [],
+    'backend:listGifts': () => [],
     // The workspace's owner: the pages show the buttons a billing manager gets.
-    'backend:getBillingAccess': () => ({ canManage: true }),
+    'backend:getBilling': () => billingRead(),
     // The admin console's accounts: the administrator and one other.
     'backend:listUsers': () => ({
       page: [

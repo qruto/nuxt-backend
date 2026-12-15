@@ -1,6 +1,6 @@
 import type { CancellationReason } from './base.js'
 
-// The Revenue view's read (`getRevenue`, analytics): the records billing
+// The Revenue view's read (`getAdminRevenue`, analytics): the records billing
 // keeps, summed when an administrator asks, in the package's neutral words.
 // Nothing here is stored.
 
@@ -99,7 +99,7 @@ export interface RevenueCancellations {
   }
 }
 
-/** What `getRevenue` answers: the sums of billing's records over a window, per period and in total. */
+/** What `getAdminRevenue` answers: the sums of billing's records over a window, per period and in total. */
 export interface RevenueReport {
   /** The window's first moment, in epoch milliseconds: the start of its first UTC day. */
   since: number
@@ -122,7 +122,7 @@ export interface RevenueReport {
   capped?: boolean
 }
 
-/** What `getRevenue` takes. */
+/** What `getAdminRevenue` takes. */
 export interface RevenueOptions {
   /** The window's start, in epoch milliseconds: read from the start of its UTC day. */
   since: number

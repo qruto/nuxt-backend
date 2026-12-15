@@ -96,7 +96,7 @@ export interface BackendMockInit {
 /** One call the mock answered: a backend function by its name, or an auth client method by its path. */
 export interface BackendMockCall {
   kind: 'query' | 'mutation' | 'action' | 'auth'
-  /** `'backend:generateCheckoutLink'` for a function, `'organization.setActive'` for an auth client method. */
+  /** `'backend:createCheckout'` for a function, `'organization.setActive'` for an auth client method. */
   name: string
   args: unknown
 }

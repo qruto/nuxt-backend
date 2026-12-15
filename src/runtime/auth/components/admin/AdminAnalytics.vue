@@ -2,7 +2,7 @@
 /**
  * The admin console's Analytics tab: the views the app has, each once its
  * backend file re-exports what it reads. Revenue reads the billing
- * provider's live metrics (`getRevenue`); the growth funnel joins it. With
+ * provider's live metrics (`getAdminRevenue`); the growth funnel joins it. With
  * one view the tab is that view; with several, a switch picks one.
  *
  * Internal: the console's tab, built on `ANALYTICS_VIEWS`.

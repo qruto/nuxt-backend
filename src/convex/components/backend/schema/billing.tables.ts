@@ -735,6 +735,8 @@ export const billingTables = {
     orderId: v.optional(v.string()),
   })
     .index('entityId_productId_status', ['entityId', 'productId', 'status'])
+    // `getBilling`'s open checkout: one member's open checkouts of an entity.
+    .index('entityId_status_openedBy', ['entityId', 'status', 'openedBy'])
     .index('key', ['key'])
     .index('provider_checkoutId', ['provider', 'checkoutId'])
     // The outbox runner's sweep: the open checkouts past their expiry that no provider said expired.

@@ -8,7 +8,7 @@ import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { activityOf, type EffectOutbox, runEffects } from '../../src/convex/billing/pipeline/effects'
 import { hookEventOf } from '../../src/convex/billing/ledger-events'
-import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { readUnreadableDeliveries, type RunComponentQuery } from '../../src/convex/billing/pipeline/unreadable'
 
 // The one mutation of the billing pipeline (components/backend/pipeline.ts)
@@ -41,7 +41,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const subscription = (patch: Partial<Subscription> = {}): Subscription => ({
+const subscription = (patch: Partial<ProviderSubscription> = {}): ProviderSubscription => ({
   id: 'sub_1',
   customerId: 'cus_1',
   entityId: null,
@@ -93,7 +93,7 @@ const refund = (patch: Partial<Refund> = {}): Refund => ({
 })
 
 type Event = Args['events'][number]
-const updated = (state: Subscription, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'subscription.updated', subscription: state, entityId: entity, provider, version, source: 'delivery' })
+const updated = (state: ProviderSubscription, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'subscription.updated', subscription: state, entityId: entity, provider, version, source: 'delivery' })
 const paid = (state: Order, version: number, provider: Args['provider'] = 'polar'): Event => ({ type: 'order.paid', order: state, entityId: entity, provider, version, source: 'delivery' })
 const refunded = (state: Refund, version: number): Event => ({ type: 'order.refunded', refund: state, provider: 'polar', version, source: 'delivery' })
 
@@ -104,7 +104,7 @@ const apply = (deliveryId: string, events: Event[], rest: Partial<Args> = {}) =>
 const asRead = (event: Event): never => ({ ...event, source: 'read' }) as never
 
 /** A subscription's first sight: never inserted from a delivery alone, so the delivery asks for a read and the second call carries it. */
-async function known(deliveryId: string, state: Subscription, version: number, events: Event[] = [], provider: Args['provider'] = 'polar') {
+async function known(deliveryId: string, state: ProviderSubscription, version: number, events: Event[] = [], provider: Args['provider'] = 'polar') {
   const delivered = [updated(state, version, provider), ...events]
   const asked = await apply(deliveryId, delivered, { provider })
   expect(asked).toMatchObject({ outcomes: expect.arrayContaining(['refetch']), claimed: false, refetch: [{ kind: 'subscription', id: state.id }] })
@@ -631,5 +631,40 @@ describe('the outbox runner', () => {
     expect(activityOf('subscription.ended')).toBe('billing.subscription_revoked')
     expect(activityOf('subscription.resumed')).toBe('billing.subscription_updated')
     expect(activityOf('order.dispute_won')).toBeNull()
+  })
+})
+
+// A3d review: the open checkout `getBilling` names is the one a second `createCheckout` would return, the caller's own, found whatever the entity's history.
+describe('openCheckoutOf', () => {
+  const ADA = 'user_ada'
+  const row = (key: string, patch: Record<string, unknown> = {}) => ({ provider: 'polar' as const, entityId: entity, productId: 'prod_pro', key, fingerprint: 'f', status: 'open' as const, checkoutId: `chk_${key}`, url: `https://checkout.example/${key}`, openedBy: ADA, createdAt: Date.now(), expiresAt: Date.now() + DAY, ...patch })
+  const read = (openedBy = ADA, provider: 'polar' | 'creem' = 'polar') => t.query(api.records.openCheckoutOf, { entityId: entity, provider, openedBy })
+
+  test('finds the open row past 60 completed ones', async () => {
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 60; i++) await ctx.db.insert('billingCheckouts', row(`done_${i}`, { status: 'completed', completedAt: Date.now() }))
+      await ctx.db.insert('billingCheckouts', row('open', { productId: 'prod_team' }))
+    })
+    expect(await read()).toEqual({ productId: 'prod_team', url: 'https://checkout.example/open', expiresAt: expect.any(Number) })
+  })
+
+  test('names none another member opened, another provider holds, that lapsed, or that is within the reuse margin of its expiry', async () => {
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingCheckouts', row('grace', { openedBy: 'user_grace' }))
+      await ctx.db.insert('billingCheckouts', row('creem', { provider: 'creem' }))
+      await ctx.db.insert('billingCheckouts', row('lapsed', { lapsedAt: Date.now() - 1000 }))
+      await ctx.db.insert('billingCheckouts', row('ending', { expiresAt: Date.now() + 4 * 60 * 1000 }))
+    })
+    expect(await read()).toBeNull()
+    expect(await read('user_grace')).toMatchObject({ url: 'https://checkout.example/grace' })
+    expect(await read(ADA, 'creem')).toMatchObject({ url: 'https://checkout.example/creem' })
+  })
+
+  test('names the newest of the caller\'s open checkouts', async () => {
+    await t.run(async (ctx) => {
+      await ctx.db.insert('billingCheckouts', row('older', { productId: 'prod_pro' }))
+      await ctx.db.insert('billingCheckouts', row('newer', { productId: 'prod_pack' }))
+    })
+    expect(await read()).toMatchObject({ productId: 'prod_pack' })
   })
 })

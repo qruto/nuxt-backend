@@ -1,5 +1,5 @@
 import type { CancellationReason, ProrationBehavior, ProviderDiscount, RefundReason } from './base.js'
-import type { MeterUnit } from '../catalog.js'
+import type { CatalogInterval, MeterUnit } from '../catalog.js'
 
 // What the subscription, order, usage, refund, discount and checkout
 // operations take and return.
@@ -14,7 +14,7 @@ export interface SubscriptionTarget {
   subscriptionId?: string
 }
 
-/** Options for {@link Billing.updateSubscription} (upgrade / downgrade). */
+/** Options for `billing.updateSubscription` (upgrade / downgrade). */
 export interface UpdateSubscriptionOptions extends SubscriptionTarget {
   /** The product to switch to. */
   productId?: string
@@ -22,7 +22,7 @@ export interface UpdateSubscriptionOptions extends SubscriptionTarget {
   proration?: ProrationBehavior
 }
 
-/** Options for {@link Billing.cancelSubscription}. */
+/** Options for `billing.cancelSubscription`. */
 export interface CancelSubscriptionOptions extends SubscriptionTarget {
   /**
    * Keep the subscription running until the period it is paid for ends
@@ -36,7 +36,7 @@ export interface CancelSubscriptionOptions extends SubscriptionTarget {
   comment?: string
 }
 
-/** Options for {@link Billing.pauseSubscription}. */
+/** Options for `billing.pauseSubscription`. */
 export interface PauseSubscriptionOptions extends SubscriptionTarget {
   /**
    * When the paused subscription resumes by itself (must be after the current
@@ -45,22 +45,7 @@ export interface PauseSubscriptionOptions extends SubscriptionTarget {
   resumesAt?: Date
 }
 
-/**
- * What `getCurrentSubscription` returns once `multipleSubscriptions`
- * ({@link SetupBillingConfig}) is on: the array leads,
- * because with add-ons there is no single "the" subscription. The primary
- * subscription's own fields are spread alongside it, so single-plan consumers
- * (`subscription.productId`, `subscription.status`) keep reading exactly as
- * before. The free plan's subscription is one of them, marked `free: true`.
- * Still `null` when the entity has no live subscription at all (no free plan
- * in the catalog, or not started yet).
- */
-export type CurrentSubscriptions = {
-  /** Every live subscription, in the provider's order. */
-  subscriptions: Array<Record<string, unknown>>
-} & Record<string, unknown>
-
-/** Options for {@link Billing.getOrders}. */
+/** Options for `billing.getOrders`. */
 export interface OrdersOptions {
   /** Orders per page (1–100, default 10). */
   limit?: number
@@ -86,7 +71,7 @@ export type BillingOrder = {
   paid: boolean
   /** Assigned when the invoice is finalized; `null` on draft orders. */
   invoiceNumber: string | null
-  /** Whether an invoice PDF exists yet — {@link Billing.getInvoiceUrl} needs one. */
+  /** Whether an invoice PDF exists yet — `billing.getInvoiceUrl` needs one. */
   isInvoiceGenerated: boolean
 } & Record<string, unknown>
 
@@ -98,7 +83,7 @@ export interface BillingPage<Item> {
   nextCursor?: string
 }
 
-/** Options for {@link Billing.getUsageHistory}. */
+/** Options for `billing.getUsageHistory`. */
 export interface UsageHistoryOptions {
   /**
    * Which meter's consumption to read: a configured credit-meter name
@@ -132,7 +117,7 @@ export type UsageEvent = {
   metadata?: Record<string, string | number | boolean>
 } & Record<string, unknown>
 
-/** Options for {@link Billing.refundOrder}. */
+/** Options for `billing.refundOrder`. */
 export interface RefundOrderOptions {
   orderId: string
   /**
@@ -151,7 +136,7 @@ export interface RefundOrderOptions {
   metadata?: Record<string, string | number | boolean>
 }
 
-/** The outcome of {@link Billing.refundOrder}, JSON-normalized. */
+/** The outcome of `billing.refundOrder`, JSON-normalized. */
 export interface RefundRecord {
   id: string
   orderId: string
@@ -192,7 +177,7 @@ export interface BillingDiscounts {
   remove: (discountId: string) => Promise<void>
 }
 
-/** What {@link Billing.applyDiscount} takes. */
+/** What `billing.applyDiscount` takes. */
 export interface ApplyDiscountOptions {
   /**
    * The billing entity whose subscription takes the discount, by id: the
@@ -243,22 +228,27 @@ export interface CheckoutTrial {
 }
 
 /**
- * Everything {@link Billing.api}'s `generateCheckoutLink` accepts from a
+ * Everything `createCheckout` accepts from a
  * client. A type alias rather than an interface so it can type the
  * registered action itself (Convex's `DefaultFunctionArgs` needs an implicit
  * index signature, which only aliases get).
  *
- * What is bought and where the buyer lands are checked on the server: every
- * product must be in the app's catalog, and `origin` and `successUrl` on
+ * What is bought and where the buyer lands are checked on the server: one
+ * item of the app's catalog, a plan by `plan` and `interval` or a pack
+ * by `pack`, and `origin` and `successUrl` on
  * the site's own origin (`SITE_URL`) or one of `trustedOrigins`. The trial
  * is the product's own, and a discount is the code the customer types,
  * `discountCode`, or a public promotion of the catalog by its key
  * (`discount`): a different trial, a promotion only the server applies and
- * a discount by id are the server's choice, through {@link Billing.checkout}.
+ * a discount by id are the server's choice, through `billing.checkout`.
  */
 export type CheckoutOptions = {
-  /** Provider product ids, each one from the app's catalog. */
-  productIds: string[]
+  /** The plan's catalog key: a paid plan, never the free one. */
+  plan?: string
+  /** The interval of the plan's price; its monthly one when omitted, else its only one. */
+  interval?: CatalogInterval
+  /** A credit pack's catalog key, instead of a plan. */
+  pack?: string
   /** The origin of the page embedding the checkout (for the iframe handshake). */
   origin: string
   /** Where the buyer lands after paying. */
@@ -325,11 +315,13 @@ export type CheckoutOptions = {
 }
 
 /**
- * What {@link Billing.checkout} takes from server code: everything a client
+ * What `billing.checkout` takes from server code: everything a client
  * may send, plus what only the server chooses. Its `discount` may name any
  * discount of the catalog, one without a code included.
  */
-export type ServerCheckoutOptions = CheckoutOptions & {
+export type ServerCheckoutOptions = Omit<CheckoutOptions, 'plan' | 'interval' | 'pack'> & {
+  /** Provider product ids, each one from the app's catalog. */
+  productIds: string[]
   /**
    * The trial for this checkout: `false` removes the product's own, an
    * override grants at most 30 days. Omit to keep the product's own trial.
@@ -345,7 +337,7 @@ export type ServerCheckoutOptions = CheckoutOptions & {
 }
 
 /**
- * What {@link Billing.hasFeature} and {@link Billing.requireFeature} take
+ * What `billing.hasFeature` and `billing.requireFeature` take
  * beside the feature, and the quota reads and counts beside the quota.
  */
 export interface FeatureCheckOptions {

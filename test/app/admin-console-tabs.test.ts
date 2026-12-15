@@ -22,7 +22,7 @@ beforeEach(() => {
   original = config().backend
   const backend = createBackendMock({ user: { role: 'admin' } })
   // The actions a tab runs as it opens (the Waitlist tab's caps, the Analytics tab's revenue): nothing to show here.
-  for (const name of ['waitlist:getWaitlistCaps', 'billing:getRevenue']) backend.stub(name, () => null)
+  for (const name of ['waitlist:getWaitlistCaps', 'billing:getAdminRevenue']) backend.stub(name, () => null)
 })
 afterEach(() => {
   config().backend = original

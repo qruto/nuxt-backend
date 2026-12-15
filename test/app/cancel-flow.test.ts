@@ -4,6 +4,7 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import type { SaveOffer } from '../../src/convex/billing/types/lifecycle'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { planRead, pricingRead } from '../helpers/billing-reads'
 import { registerComponents } from '../helpers/register-components'
 
 await registerComponents('CancelFlow')
@@ -24,7 +25,7 @@ const long = (at: number) => new Intl.DateTimeFormat('en', { dateStyle: 'long' }
 function subscriber(outcome: unknown = { canceled: true, endsAt: PERIOD_END }): BackendMock {
   const backend = createBackendMock({
     user: {},
-    queries: { 'billing:getConfiguredProducts': { pro: { id: 'prod_pro', name: 'Pro' }, team: { id: 'prod_team', name: 'Team' } } },
+    queries: { 'billing:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]) },
   })
   backend.stub('billing:cancelSubscription', () => outcome)
   backend.stub('billing:acceptSaveOffer', () => null)

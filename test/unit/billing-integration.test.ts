@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BILLING_CAPABILITIES, type Billing, type BillingCatalog, type BillingEntityCtx, setupBilling, type SpendReservation } from 'nuxt-backend/billing'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { BILLING_CAPABILITIES, type BillingCatalog, type BillingEntityCtx, setupBilling, type SpendReservation } from 'nuxt-backend/billing'
 import { setupEmail } from '#hub/email'
 import { backendError, getBackendError } from '#hub/errors'
 import { RECENT_SIGN_IN_TTL } from 'nuxt-backend/auth'
@@ -517,7 +518,7 @@ describe('billing entity resolution (billTo)', () => {
 
   /** The entities a context's spends debited. */
   const debited = (ctx: { runMutation: ReturnType<typeof vi.fn> }) => called(ctx.runMutation, 'billing.debit').map(args => (args as { userId: string }).userId)
-  const checkoutArgs = { productIds: ['p1'], origin: 'https://app', successUrl: 'https://app/done' }
+  const checkoutArgs = { plan: 'pro', origin: 'https://app', successUrl: 'https://app/done' }
 
   it('bills the active workspace by default (zero config)', async () => {
     const ctx = identityCtx({ subject: 'u1', activeOrganizationId: 'org-1' })
@@ -587,7 +588,7 @@ describe('billing entity resolution (billTo)', () => {
 
     // Checkout looks up the same entity's provider customer and checks out as it.
     answers['POST checkouts'] = () => json({ id: 'chk_1', url: 'https://sandbox.polar.sh/checkout/chk_1', client_secret: 'polar_c_1', expires_at: new Date(Date.now() + 86_400_000).toISOString() })
-    const checkout = await handlerOf(instance.api.generateCheckoutLink)(ctx, checkoutArgs)
+    const checkout = await handlerOf(instance.api.createCheckout)(ctx, checkoutArgs)
     expect(checkout).toStrictEqual({ url: 'https://sandbox.polar.sh/checkout/chk_1' })
     expect(called(ctx.runQuery, 'records.customerOf')).toContainEqual({ entityId: 'team-7', provider: 'polar' })
     const created = polar.filter(call => call.method === 'POST' && call.path === 'checkouts')
@@ -615,7 +616,7 @@ describe('billing entity resolution (billTo)', () => {
     const ctx = identityCtx({ subject: 'u1' }, {})
     await handlerOf(instance.api.getCredits)(ctx, {})
     expect(called(ctx.runQuery, 'billing.getByUser')).toEqual([{ userId: 'team-1' }])
-    await expect(handlerOf(instance.api.generateCheckoutLink)(ctx, checkoutArgs))
+    await expect(handlerOf(instance.api.createCheckout)(ctx, checkoutArgs))
       .rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_billing_manager' } })
     expect(resolveEntity).toHaveBeenCalledWith(ctx, expect.objectContaining({ access: 'member' }))
     expect(polar).toEqual([])
@@ -641,14 +642,14 @@ describe('billing entity resolution (billTo)', () => {
     await expect(instance.requireEntity(ctx as never, { access: 'manage', reread: true })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_billing_manager' } })
   })
 
-  it('keeps your own resolver\'s refusal: a read answers null for it, getBillingAccess says no, a crash stays one', async () => {
+  it('keeps your own resolver\'s refusal: a read answers null for it, getBilling says no, a crash stays one', async () => {
     const refuse = vi.fn(async (_ctx: BillingEntityCtx, rule?: { access: string }): Promise<null | { userId: string, email: string }> => {
       if (rule?.access !== 'member') throw backendError('forbidden', { reason: 'not_billing_manager' })
       return { userId: 'team-1', email: '' }
     })
     const instance = setup({ billTo: 'user', resolveEntity: refuse })
     const ctx = identityCtx({ subject: 'u1' }, {})
-    expect(await handlerOf(instance.api.getBillingAccess)(ctx, {})).toEqual({ canManage: false, saveOffers: false, softOptIn: false, capabilities: BILLING_CAPABILITIES.polar })
+    expect(await handlerOf(instance.api.getBilling)(ctx, {})).toMatchObject({ provider: 'polar', canManage: false, saveOffers: false, softOptIn: false, capabilities: BILLING_CAPABILITIES.polar })
     await expect(instance.requireEntity(ctx as never, { access: 'manage' })).rejects.toMatchObject({ data: { code: 'forbidden', reason: 'not_billing_manager' } })
 
     const crash = setup({
@@ -694,14 +695,14 @@ describe('billing entity resolution (billTo)', () => {
     expect(await instance.resolveEntity(signedOut as never)).toBeNull()
     expect(resolveEntity).toHaveBeenCalledWith(signedOut)
     expect(await handlerOf(instance.api.getCredits)(signedOut, {})).toBeNull()
-    await expect(handlerOf(instance.api.generateCheckoutLink)(signedOut, checkoutArgs))
+    await expect(handlerOf(instance.api.createCheckout)(signedOut, checkoutArgs))
       .rejects.toMatchObject({ data: { code: 'unauthenticated' } })
     expect(polar).toEqual([])
   })
 
   it('refuses a signed-in caller resolveEntity finds no entity for as no_workspace, naming the resolver', async () => {
     const instance = setup({ resolveEntity: vi.fn(async () => null) })
-    const refusal = handlerOf(instance.api.generateCheckoutLink)(identityCtx({ subject: 'u1' }), checkoutArgs)
+    const refusal = handlerOf(instance.api.createCheckout)(identityCtx({ subject: 'u1' }), checkoutArgs)
     await expect(refusal).rejects.toMatchObject({ data: { code: 'no_workspace' } })
     await expect(refusal).rejects.toThrow('[nuxt-backend] Billing found no billing entity for this caller: setupBilling\'s resolveEntity returned null.')
     expect(polar).toEqual([])
@@ -719,7 +720,7 @@ describe('provider refusals stop at the package boundary', () => {
   it('generateCustomerPortalUrl refuses a failed portal session as unavailable, without the provider\'s body', async () => {
     // What Polar answers with: its body echoes the request, which must never reach a caller.
     answers['POST customer-sessions'] = () => json({ error: 'NotPermitted', detail: 'a@example.com may not' }, 403)
-    const refusal = await handlerOf(billing.api.generateCustomerPortalUrl)(signedIn(), { returnUrl: 'https://app/settings' }).catch((error: unknown) => error)
+    const refusal = await handlerOf(billing.api.createPortal)(signedIn(), { returnUrl: 'https://app/settings' }).catch((error: unknown) => error)
     expect(portalSessions()).toEqual([expect.objectContaining({ body: { customer_id: 'cus_1', return_url: 'https://app/settings' } })])
     expect(getBackendError(refusal)).toMatchObject({ code: 'unavailable', data: { reason: 'provider_refused' } })
     expect(String(refusal)).not.toContain('a@example.com')
@@ -728,9 +729,9 @@ describe('provider refusals stop at the package boundary', () => {
 
   it('generateCustomerPortalUrl answers the portal URL, and refuses an entity without a customer by code', async () => {
     answers['POST customer-sessions'] = () => json({ customer_portal_url: 'https://sandbox.polar.sh/portal/1' })
-    expect(await handlerOf(billing.api.generateCustomerPortalUrl)(signedIn(), {})).toEqual({ url: 'https://sandbox.polar.sh/portal/1' })
+    expect(await handlerOf(billing.api.createPortal)(signedIn(), {})).toEqual({ url: 'https://sandbox.polar.sh/portal/1' })
 
-    await expect(handlerOf(billing.api.generateCustomerPortalUrl)(signedIn({}, { customer: null }), {}))
+    await expect(handlerOf(billing.api.createPortal)(signedIn({}, { customer: null }), {}))
       .rejects.toMatchObject({ data: { code: 'not_ready', reason: 'no_customer' } })
     expect(portalSessions()).toHaveLength(1)
   })
@@ -739,8 +740,8 @@ describe('provider refusals stop at the package boundary', () => {
     for (const [memberRole, reason] of [['member', 'not_billing_manager'], [null, 'not_member']] as const) {
       const caller = { ...signedIn({}, { customer: 'cus_1', memberRole }) }
       for (const call of [
-        () => handlerOf(billing.api.generateCustomerPortalUrl)(caller, {}),
-        () => handlerOf(billing.api.generateCheckoutLink)(caller, { productIds: ['p1'], origin: 'https://app', successUrl: 'https://app/done' }),
+        () => handlerOf(billing.api.createPortal)(caller, {}),
+        () => handlerOf(billing.api.createCheckout)(caller, { plan: 'pro', origin: 'https://app', successUrl: 'https://app/done' }),
         () => billing.cancelSubscription(caller as never),
         () => billing.getOrders(caller as never),
       ]) {
@@ -754,14 +755,14 @@ describe('provider refusals stop at the package boundary', () => {
   it('lets a workspace admin manage billing, as its owner does', async () => {
     answers['POST customer-sessions'] = () => json({ customer_portal_url: 'https://sandbox.polar.sh/portal/1' })
     const admin = signedIn({}, { customer: 'cus_1', memberRole: 'admin' })
-    expect(await handlerOf(billing.api.generateCustomerPortalUrl)(admin, {})).toEqual({ url: 'https://sandbox.polar.sh/portal/1' })
+    expect(await handlerOf(billing.api.createPortal)(admin, {})).toEqual({ url: 'https://sandbox.polar.sh/portal/1' })
   })
 
   it('generateCustomerPortalUrl opens a user entity\'s own customer with billTo: \'user\', no member read', async () => {
     const personal = setupBilling(components, { ...(config as object), billTo: 'user' } as never)
     answers['POST customer-sessions'] = () => json({ customer_portal_url: 'https://sandbox.polar.sh/portal/1' })
     const ctx = signedIn()
-    await handlerOf(personal.api.generateCustomerPortalUrl)(ctx, {})
+    await handlerOf(personal.api.createPortal)(ctx, {})
     expect(called(ctx.runQuery, 'adapter.findOne').filter(args => (args as { model: string }).model === 'member')).toEqual([])
     expect(called(ctx.runQuery, 'records.customerOf')).toEqual([{ entityId: 'u1', provider: 'polar' }])
     expect(portalSessions()).toEqual([expect.objectContaining({ body: { customer_id: 'cus_1' } })])
@@ -771,21 +772,21 @@ describe('provider refusals stop at the package boundary', () => {
     vi.stubEnv('BILLING_ACCESS_TOKEN', '')
     const unconfigured = setupBilling(components, { email, catalog: CATALOG } as never)
     const signedOut = { ...makeCtx(), auth: { getUserIdentity: async () => null } }
-    await expect(handlerOf(unconfigured.api.generateCustomerPortalUrl)(signedOut, {})).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
-    await expect(handlerOf(unconfigured.api.generateCheckoutLink)(signedOut, { productIds: ['p'], origin: 'https://app', successUrl: 'https://app/done' }))
+    await expect(handlerOf(unconfigured.api.createPortal)(signedOut, {})).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
+    await expect(handlerOf(unconfigured.api.createCheckout)(signedOut, { productIds: ['p'], origin: 'https://app', successUrl: 'https://app/done' }))
       .rejects.toMatchObject({ data: { code: 'unauthenticated' } })
-    await expect(handlerOf(unconfigured.api.giftCheckout)(signedOut, { productId: 'p', recipientEmail: 'a@example.com', origin: 'https://app', successUrl: 'https://app/done' }))
+    await expect(handlerOf(unconfigured.api.createGiftCheckout)(signedOut, { productId: 'p', recipientEmail: 'a@example.com', origin: 'https://app', successUrl: 'https://app/done' }))
       .rejects.toMatchObject({ data: { code: 'unauthenticated' } })
     await expect(unconfigured.cancelSubscription(signedOut as never)).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
     // Signed in, the missing token is what refuses.
-    await expect(handlerOf(unconfigured.api.generateCustomerPortalUrl)(signedIn(), {}))
+    await expect(handlerOf(unconfigured.api.createPortal)(signedIn(), {}))
       .rejects.toMatchObject({ data: { code: 'unavailable', service: 'billing', reason: 'not_configured' } })
     expect(polar).toEqual([])
   })
 
   it('refuses a signed-out caller by code, before any provider call', async () => {
     const signedOut = { ...makeCtx(), auth: { getUserIdentity: async () => null } }
-    await expect(handlerOf(billing.api.generateCustomerPortalUrl)(signedOut, {})).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
+    await expect(handlerOf(billing.api.createPortal)(signedOut, {})).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
     await expect(handlerOf(billing.api.syncEntitlements)(signedOut, {})).rejects.toMatchObject({ data: { code: 'unauthenticated' } })
     expect(signedOut.runMutation).not.toHaveBeenCalled()
     expect(polar).toEqual([])

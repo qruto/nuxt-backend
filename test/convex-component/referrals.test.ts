@@ -164,7 +164,7 @@ async function friendOf(code: string, email: string) {
 
 /** The friend's first paid checkout of Pro: the checkout it opened, and the order it paid. */
 async function payPro(friend: Caller) {
-  const { url } = await friend.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }
+  const { url } = await friend.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }
   const checkout = checkoutAt(url)
   await pay(url)
   await settle()
@@ -283,7 +283,7 @@ describe('the first paid order', () => {
     const stranger = await asUser(t, { email: 'linus@example.com' })
     const { checkout } = await payPro(stranger)
     expect(checkout.discountId ?? null).toBeNull()
-    expect(await refusal(stranger.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: SITE, successUrl: `${SITE}/billing`, discountId: ids.discounts!.friend!.id }))).toMatchObject({ code: 'invalid_input', data: { field: 'discountId' } })
+    expect(await refusal(stranger.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/billing`, discountId: ids.discounts!.friend!.id }))).toMatchObject({ code: 'invalid_input', data: { field: 'discountId' } })
   })
 
   test('is refunded during the hold: the referral is voided and the referrer gets nothing', async () => {

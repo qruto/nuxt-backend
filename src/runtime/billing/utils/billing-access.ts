@@ -4,12 +4,12 @@ import { ConvexAuthStateKey } from 'nuxt-convex-module/client'
 import { useLiveQuery } from '../../core/utils/live-query'
 import type { BillingCapabilities } from '../../../convex/billing/providers/provider.js'
 
-/** The scaffolded `getBillingAccess` query: whether the caller may buy and manage, as the server decides it. */
+/** The `getBilling` query, for what the caller may do: whether it may buy and manage, as the server decides it. */
 type BillingAccessQuery = FunctionReference<'query', 'public', Record<string, never>, { canManage: boolean, saveOffers?: boolean, softOptIn?: boolean, capabilities?: BillingCapabilities } | null>
 
 /**
  * Whether the caller may buy and manage the billing entity's billing, read
- * from the server's own decision (`getBillingAccess`): a workspace's owner
+ * from the server's own decision (`getBilling`): a workspace's owner
  * and admins may, its other members may not, and with `billTo: 'user'`
  * every account manages its own; a caller who may not read the billing at
  * all (no member of the workspace any more) manages none of it, and so
@@ -18,8 +18,8 @@ type BillingAccessQuery = FunctionReference<'query', 'public', Record<string, ne
  * query, so a pricing page shows its plans to a visitor; the server
  * refuses whoever it must either way.
  */
-export function useCanManage(getBillingAccess: BillingAccessQuery | undefined): ComputedRef<boolean> {
-  return useBillingAccess(getBillingAccess).canManage
+export function useCanManage(getBilling: BillingAccessQuery | undefined): ComputedRef<boolean> {
+  return useBillingAccess(getBilling).canManage
 }
 
 /**
@@ -34,10 +34,10 @@ export function useCanManage(getBillingAccess: BillingAccessQuery | undefined): 
  * until the server says otherwise, as `canManage` is: Stripe pauses
  * nothing, Dodo and Creem pause only until resumed.
  */
-export function useBillingAccess(getBillingAccess: BillingAccessQuery | undefined): { canManage: ComputedRef<boolean>, saveOffers: ComputedRef<boolean>, softOptIn: ComputedRef<boolean>, capabilities: ComputedRef<BillingCapabilities | null>, pause: ComputedRef<boolean>, isLoading: ComputedRef<boolean>, isReady: ComputedRef<boolean> } {
+export function useBillingAccess(getBilling: BillingAccessQuery | undefined): { canManage: ComputedRef<boolean>, saveOffers: ComputedRef<boolean>, softOptIn: ComputedRef<boolean>, capabilities: ComputedRef<BillingCapabilities | null>, pause: ComputedRef<boolean>, isLoading: ComputedRef<boolean>, isReady: ComputedRef<boolean> } {
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
-  const read = getBillingAccess ? useLiveQuery(getBillingAccess, () => (signedOut.value ? 'skip' as const : {})) : null
+  const read = getBilling ? useLiveQuery(getBilling, () => (signedOut.value ? 'skip' as const : {})) : null
   return {
     canManage: computed(() => {
       if (read?.error.value) return false

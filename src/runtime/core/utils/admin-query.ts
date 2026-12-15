@@ -4,7 +4,7 @@ import { backendError } from '../../../convex/core/errors.js'
 import { type BackendError, failureOf } from './backend-error'
 import { awaitable, type LiveQuery, type LiveQueryOptions, useLiveQuery } from './live-query'
 
-// DELETE WITH B2c. Billing's administrator reads (`getBillingConsole`,
+// DELETE WITH B2c. Billing's administrator reads (`getAdminBilling`,
 // `getReferralConsole`) still answer `null` to a caller who is no
 // administrator, so the client turns that `null` into the refusal here. Every
 // other administrator's read throws `forbidden` itself and is read with

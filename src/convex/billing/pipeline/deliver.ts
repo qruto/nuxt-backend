@@ -1,5 +1,5 @@
 import type { BillingProvider } from '../providers/provider.js'
-import type { BillingDelivery, ProviderEvent, Order, Subscription } from '../providers/records.js'
+import type { BillingDelivery, ProviderEvent, Order, ProviderSubscription } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 import { applyOrder, applyRefund, applySubscription, entityOf, heldRefund, objectKey } from './apply.js'
 import type { ApplicableEvent, Applied, ApplyDeliveryArgs, ApplyDeliveryResult, DeliveredEvent, DeliveredOutcome, Effect, IncomingRefund, LedgerMove, OrderRow, Refetch, RefundRow, SubscriptionRow, UnreadableEvent } from './apply.js'
@@ -332,7 +332,7 @@ export async function readOf(provider: Pick<BillingProvider, 'name' | 'getSubscr
 }
 
 /** What a resync read from the provider, as the mutation takes reads: subscriptions as they are, orders as history (rule 16). */
-export function resyncReads(provider: BillingProviderName, read: { subscriptions?: Subscription[], orders?: Order[] }, startedAt: number): ApplicableEvent[] {
+export function resyncReads(provider: BillingProviderName, read: { subscriptions?: ProviderSubscription[], orders?: Order[] }, startedAt: number): ApplicableEvent[] {
   const stated = { provider, source: 'read' as const }
   return [
     ...(read.subscriptions ?? []).map(subscription => ({ type: 'subscription.updated' as const, subscription, entityId: subscription.entityId, version: subscription.updatedAt ?? startedAt, ...stated })),

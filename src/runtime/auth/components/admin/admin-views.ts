@@ -23,8 +23,8 @@ export interface AdminTabView {
  * the app re-exports what it reads, and the tab with the first of them.
  */
 export const ANALYTICS_VIEWS: readonly AdminTabView[] = [
-  // The billing provider's live metrics, once backend/billing.ts re-exports `getRevenue`.
-  { key: 'revenue', needs: 'billing', has: 'getRevenue', panel: () => import('./AdminRevenue.vue') },
+  // The billing provider's live metrics, once backend/billing.ts re-exports `getAdminRevenue`.
+  { key: 'revenue', needs: 'billing', has: 'getAdminRevenue', panel: () => import('./AdminRevenue.vue') },
   // The growth funnel, counted inside the deployment, once backend/admin.ts re-exports `getFunnel`.
   { key: 'growth', needs: 'admin', has: 'getFunnel', panel: () => import('./AdminGrowth.vue') },
 ]

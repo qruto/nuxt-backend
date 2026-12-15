@@ -6,7 +6,7 @@ import component from 'nuxt-backend/test'
 import schema from '#hub/component-schema'
 import { api } from '#hub/component-api'
 import { type BillingRoute, handleBillingDelivery } from '../../src/convex/billing/pipeline/route'
-import type { BillingDelivery, ProviderEvent, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { BillingDelivery, ProviderEvent, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { StaleDelivery } from '../../src/convex/billing/providers/http'
 import { createCreemProvider } from '../../src/convex/billing/providers/creem/index'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
@@ -22,14 +22,14 @@ const T0 = Date.UTC(2026, 11, 1)
 let t: ReturnType<typeof convexTest>
 let entity: string
 
-const state = (patch: Partial<Subscription> = {}): Subscription => ({
+const state = (patch: Partial<ProviderSubscription> = {}): ProviderSubscription => ({
   id: 'sub_1', customerId: 'cus_1', entityId: null, productId: 'prod_pro', status: 'active', cancelAtPeriodEnd: false,
   currentPeriodStart: T0, currentPeriodEnd: T0 + 30 * 86_400_000, trialEnd: null, endedAt: null, amount: 1000, currency: 'usd',
   pendingChange: null, resumesAt: null, updatedAt: null, ...patch,
 })
 
 /** A Stripe-shaped provider: every event a refetch, every read from `served`. */
-function provider(served: { subscription?: () => Promise<Subscription> }, events: ProviderEvent[]): BillingRoute['provider'] {
+function provider(served: { subscription?: () => Promise<ProviderSubscription> }, events: ProviderEvent[]): BillingRoute['provider'] {
   return {
     name: 'stripe',
     verifyWebhook: async (_body, headers) => headers.get('x-test-signature') === 'good'
@@ -132,7 +132,7 @@ describe('the billing route', () => {
   test('a read that failed for good (an answer the adapter cannot read, 400, 404, 422) is logged unreadable with its object, answered 2xx, unclaimed', async () => {
     const failures = [new ProviderAnswerError('stripe', 'subscription read', 200, 'sub_1'), ...[400, 404, 422].map(code => new ProviderHttpError('stripe', 'subscription read', code))]
     for (const [index, failure] of failures.entries()) {
-      const read = vi.fn(async (): Promise<Subscription> => {
+      const read = vi.fn(async (): Promise<ProviderSubscription> => {
         throw failure
       })
       const answer = await handleBillingDelivery(request('good', `evt_${index}`), route({ subscription: read }))
@@ -167,7 +167,7 @@ describe('the billing route', () => {
 
   test('a versioned event whose read the adapter cannot make is dropped too: read once, 2xx, never a loop to 503', async () => {
     const versioned: ProviderEvent = { type: 'subscription.updated', subscription: state({ updatedAt: T0 }), version: T0, providerType: 'subscription.updated' }
-    const read = vi.fn(async (): Promise<Subscription> => {
+    const read = vi.fn(async (): Promise<ProviderSubscription> => {
       throw new ProviderUnsupportedError('stripe', 'subscription read', 'a stand-in')
     })
     const answer = await handleBillingDelivery(request(), route({ subscription: read }, [versioned]))

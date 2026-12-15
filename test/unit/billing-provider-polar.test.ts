@@ -6,7 +6,7 @@ import { hmacSha256Base64 } from '../../src/convex/billing/providers/http'
 import { createPolarProvider, POLAR_READ_EVENTS } from '../../src/convex/billing/providers/polar'
 import { polarWebhookKey, verifyPolarSignature } from '../../src/convex/billing/providers/polar/webhook'
 import { ProviderAnswerError } from '../../src/convex/billing/providers/types'
-import type { Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, orderState, refundState, subscriptionState } from './billing-provider-suite'
 import type { DeliveryStamp, EventCase, ProviderFixtures, SentRequest, World } from './billing-provider-suite'
@@ -48,10 +48,10 @@ const iso = (at: number | null): string | null => at === null ? null : new Date(
 const envelope = (type: string, data: Json, at: number, from: Json = base.subscription): string => JSON.stringify({ ...from, type, timestamp: iso(at), data })
 
 /** The package's statuses in Polar's words. */
-const POLAR_WORD: Record<Subscription['status'], string> = { incomplete: 'incomplete', trialing: 'trialing', active: 'active', past_due: 'past_due', paused: 'paused', ended: 'canceled' }
+const POLAR_WORD: Record<ProviderSubscription['status'], string> = { incomplete: 'incomplete', trialing: 'trialing', active: 'active', past_due: 'past_due', paused: 'paused', ended: 'canceled' }
 
 /** A recorded subscription in another state. */
-function subscriptionData(state: Subscription): Json {
+function subscriptionData(state: ProviderSubscription): Json {
   const customer = base.subscription.data.customer as Json
   const isEnded = state.status === 'ended'
   return {
@@ -156,7 +156,7 @@ const reversalEvent = (reversal: Refund, at: number): string => reversal.kind ==
 /** A body as recorded. */
 const asRecorded = (event: Recorded) => (): string => JSON.stringify(event.payload)
 /** A recorded subscription under another event name and state: what the sandbox never sent. */
-const built = (type: string, state: Partial<Subscription>) => ({ at }: DeliveryStamp): string => envelope(type, subscriptionData(subscriptionState(state)), at)
+const built = (type: string, state: Partial<ProviderSubscription>) => ({ at }: DeliveryStamp): string => envelope(type, subscriptionData(subscriptionState(state)), at)
 
 const ENTITY = 'kn7bnf8e2g30eegqy40s61vyad8khj2a'
 

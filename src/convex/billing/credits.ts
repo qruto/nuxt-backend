@@ -4,7 +4,7 @@ import type { BillingEntitlements } from './entitlements.js'
 import { createLedgerMirror } from './ledger-mirror.js'
 import type { RunWriteCtx } from './types/base.js'
 import type { SpendReservation } from './types/records.js'
-import type { Billing } from './types/surface.js'
+import type { BillingDomain } from './types/surface.js'
 import { backendError } from '../core/errors.js'
 
 /**
@@ -57,7 +57,7 @@ export function createCredits(
   // streaming HTTP dispatcher, which settles in a different function than it
   // reserved in) compose the same semantics — `spendCredits` is the one-call
   // form.
-  const reserveCredits: Billing['reserveCredits'] = async (ctx, event) => {
+  const reserveCredits: BillingDomain['reserveCredits'] = async (ctx, event) => {
     const value = requireCreditAmount(event.value ?? 1, 'spendCredits: `value`')
     const entityId = event.userId ?? await callerEntityId(ctx, 'spendCredits')
     const meter = resolveMeter(event)
@@ -102,7 +102,7 @@ export function createCredits(
     return { entityId, externalId, reserved: true, meter: meter.key, meterId: meter.meterId, value }
   }
 
-  const settleSpend: Billing['settleSpend'] = async (ctx, reservation, options = {}) => {
+  const settleSpend: BillingDomain['settleSpend'] = async (ctx, reservation, options = {}) => {
     // A reservation is plain data that crosses function boundaries, so it is
     // checked like any other input before an event is ingested on its word.
     const reserved = requireCreditAmount(reservation.value, 'settleSpend: the reservation\'s `value`')
@@ -144,12 +144,12 @@ export function createCredits(
     return closed.settled ? closed.overage ?? 0 : undefined
   }
 
-  const releaseSpend: Billing['releaseSpend'] = async (ctx, reservation) => {
+  const releaseSpend: BillingDomain['releaseSpend'] = async (ctx, reservation) => {
     if (!reservation.reserved) return
     await ctx.runMutation(cache.release, { userId: reservation.entityId, externalId: reservation.externalId })
   }
 
-  const spendCredits: Billing['spendCredits'] = async (ctx, event) => {
+  const spendCredits: BillingDomain['spendCredits'] = async (ctx, event) => {
     const reservation = await reserveCredits(ctx, event)
     await settleSpend(ctx, reservation, { name: event.name, metadata: event.metadata, timestamp: event.timestamp })
   }
@@ -160,7 +160,7 @@ export function createCredits(
    * the same key credits once. Count meters cannot be compensated: their
    * events only count up. Answers whether the grant was new.
    */
-  const refund = async (ctx: RunWriteCtx & { auth?: Auth }, event: Parameters<Billing['refundCredits']>[1]): Promise<boolean> => {
+  const refund = async (ctx: RunWriteCtx & { auth?: Auth }, event: Parameters<BillingDomain['refundCredits']>[1]): Promise<boolean> => {
     // A negative refund would ingest a positive event: a charge, not a refund.
     const value = requireCreditAmount(event.value, 'refundCredits: `value`')
     const entityId = event.userId ?? await callerEntityId(ctx, 'refundCredits')
@@ -174,7 +174,7 @@ export function createCredits(
     return granted.granted
   }
 
-  const refundCredits: Billing['refundCredits'] = async (ctx, event) => {
+  const refundCredits: BillingDomain['refundCredits'] = async (ctx, event) => {
     await refund(ctx, event)
   }
 

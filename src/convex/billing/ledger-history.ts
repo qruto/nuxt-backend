@@ -3,7 +3,7 @@ import { adapterCall, adapterFailure, type BillingAdapter } from './adapter.js'
 import { ProviderAnswerError } from './providers/types.js'
 import { ADMIN_WRITE, BILLING_ACCESS, type BillingContext, resolveLimit } from './context.js'
 import type { BillingOrder, UsageEvent } from './types/options.js'
-import type { Billing } from './types/surface.js'
+import type { BillingDomain } from './types/surface.js'
 
 // The order history, the invoices, the usage history and the refunds of a
 // provider whose records the backend keeps (every provider): the
@@ -74,7 +74,7 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
   const { components, accessToken, creditMeters, resolveMeter, requireEntity, requireAdmin, requireProviderAccess, requireCapability, throttle, recordEvent } = context
   const records = components.backend.records
 
-  const getOrders: Billing['getOrders'] = async (ctx, options = {}) => {
+  const getOrders: BillingDomain['getOrders'] = async (ctx, options = {}) => {
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.records)
     if (!accessToken) return null
     await throttle(ctx, userId, 'order reads')
@@ -84,13 +84,13 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
   }
 
   /** The order, when it is the entity's own; refused like someone else's when it is not there. */
-  const ownOrder = async (ctx: Parameters<Billing['getInvoiceUrl']>[0], userId: string, orderId: string) => {
+  const ownOrder = async (ctx: Parameters<BillingDomain['getInvoiceUrl']>[0], userId: string, orderId: string) => {
     const order = await ctx.runQuery(records.orderOf, { provider: adapter.name, orderId })
     if (order?.entityId === userId) return order
     throw backendError('forbidden', { reason: 'not_owner' }, '[nuxt-backend] getInvoiceUrl: that order is not on this billing account.')
   }
 
-  const getInvoiceUrl: Billing['getInvoiceUrl'] = async (ctx, orderId) => {
+  const getInvoiceUrl: BillingDomain['getInvoiceUrl'] = async (ctx, orderId) => {
     requireCapability('invoices', 'read an invoice')
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.records)
     if (!accessToken) return null
@@ -113,7 +113,7 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
     return url ? { url } : null
   }
 
-  const getUsageHistory: Billing['getUsageHistory'] = async (ctx, options = {}) => {
+  const getUsageHistory: BillingDomain['getUsageHistory'] = async (ctx, options = {}) => {
     const { userId } = await requireEntity(ctx, BILLING_ACCESS.read)
     await throttle(ctx, userId, 'usage reads')
     // A friendly meter name resolves to its id; an unconfigured raw id passes straight through.
@@ -132,7 +132,7 @@ export function createLedgerHistory(context: BillingContext, adapter: BillingAda
     return pageOf(items, read)
   }
 
-  const refundOrder: Billing['refundOrder'] = async (ctx, options) => {
+  const refundOrder: BillingDomain['refundOrder'] = async (ctx, options) => {
     await requireAdmin(ctx, 'refundOrder', ADMIN_WRITE)
     requireCapability('refunds', 'refund an order')
     if (options.amount !== undefined) requireCapability('refunds', 'refund part of an order (refund it in the provider\'s dashboard)', ['partial'])

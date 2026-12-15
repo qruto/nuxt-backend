@@ -3,7 +3,7 @@ import { everyPage, type Listing, listedItems } from '../listing.js'
 import { ENTITY_METADATA_KEY, idOf, millis, num, pathSegment, providerClient, providerUrl, str, stripeForm } from '../http.js'
 import type { ProviderCall } from '../http.js'
 import type { BillingProvider, BillingProviderOptions, CheckoutInput, ProviderPage } from '../provider.js'
-import type { Invoice, Order, Refund, Subscription } from '../records.js'
+import type { Invoice, Order, Refund, ProviderSubscription } from '../records.js'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../types.js'
 import { stripeCancellationDetails, stripeChangePhases, stripeCheckoutForm } from './forms.js'
 import { stripeEvent } from './events.js'
@@ -97,8 +97,8 @@ export function createStripeProvider({ apiKey, environment, fetch: fetchImpl, ti
   }
 
   const readSubscription = (subscriptionId: string) => get('subscription read', `subscriptions/${id(subscriptionId)}`, { expand: WHOLE })
-  const subscriptionOf = (operation: string, answer: unknown): Subscription => readAs(operation, stripeSubscriptionOf(answer))
-  const getSubscription = async (subscriptionId: string): Promise<Subscription> => subscriptionOf('subscription read', await readSubscription(subscriptionId))
+  const subscriptionOf = (operation: string, answer: unknown): ProviderSubscription => readAs(operation, stripeSubscriptionOf(answer))
+  const getSubscription = async (subscriptionId: string): Promise<ProviderSubscription> => subscriptionOf('subscription read', await readSubscription(subscriptionId))
   /** A subscription's own update, answered whole. */
   const updateSubscription = (operation: string, subscriptionId: string, body: Raw) => post(operation, `subscriptions/${id(subscriptionId)}`, { ...body, expand: WHOLE })
 

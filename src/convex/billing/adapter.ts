@@ -3,7 +3,7 @@ import { backendError } from '../core/errors.js'
 import { BILLING_CAPABILITIES, requireCapability } from './providers/capabilities.js'
 import { billingProviderName, createBillingProvider } from './providers/index.js'
 import type { BillingCapabilities, BillingProvider } from './providers/provider.js'
-import type { Subscription } from './providers/records.js'
+import type { ProviderSubscription } from './providers/records.js'
 import type { BillingProviderName, ProviderEnvironment } from './providers/types.js'
 import { ProviderHttpError, ProviderUnsupportedError } from './providers/types.js'
 import type { BillingCatalogIds, CreditMeterConfig } from './types/records.js'
@@ -452,7 +452,7 @@ export async function applyAdapterUpdate(adapter: BillingAdapter, subscriptionId
   }
 }
 
-async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, update: LifecycleUpdate, operation: string): Promise<Subscription> {
+async function callLifecycle(adapter: BillingAdapter, subscriptionId: string, update: LifecycleUpdate, operation: string): Promise<ProviderSubscription> {
   const client = adapter.client()
   if ('discountId' in update) return discountCall(adapter, subscriptionId, update.discountId ?? null, operation)
   if (update.pauseAtPeriodEnd) return pauseCall(adapter, subscriptionId, update.resumesAt)
@@ -470,7 +470,7 @@ function cancellationOf({ revoke, customerCancellationReason: reason, customerCa
 }
 
 /** A pause, until `resumesAt` where the provider pauses until a date. */
-function pauseCall(adapter: BillingAdapter, subscriptionId: string, resumesAt: Date | string | null | undefined): Promise<Subscription> {
+function pauseCall(adapter: BillingAdapter, subscriptionId: string, resumesAt: Date | string | null | undefined): Promise<ProviderSubscription> {
   if (!resumesAt) {
     requireCapability(adapter.name, 'pause', 'pause a subscription')
     return adapter.client().pauseSubscription(subscriptionId)
@@ -480,7 +480,7 @@ function pauseCall(adapter: BillingAdapter, subscriptionId: string, resumesAt: D
 }
 
 /** A discount of the catalog put on a subscription, or taken off: only where the provider takes the catalog's discounts. */
-function discountCall(adapter: BillingAdapter, subscriptionId: string, discountId: string | null, operation: string): Promise<Subscription> {
+function discountCall(adapter: BillingAdapter, subscriptionId: string, discountId: string | null, operation: string): Promise<ProviderSubscription> {
   requireCapability(adapter.name, 'discounts', 'apply a discount of the catalog to a subscription', ['catalog'])
   const client = adapter.client()
   if (!client.applyDiscount) throw notOffered(adapter.name, operation)
@@ -493,7 +493,7 @@ function discountCall(adapter: BillingAdapter, subscriptionId: string, discountI
  * when one was just taken back, or the provider holds none and none was
  * asked: a change kept from before is gone.
  */
-function pendingAnswer(read: Subscription, update: LifecycleUpdate, appliesAt: Date | null, now: Date): { pendingUpdate: { productId: string, appliesAt: Date, modifiedAt: Date } | null } {
+function pendingAnswer(read: ProviderSubscription, update: LifecycleUpdate, appliesAt: Date | null, now: Date): { pendingUpdate: { productId: string, appliesAt: Date, modifiedAt: Date } | null } {
   if ('pendingUpdate' in update) return { pendingUpdate: null }
   const asked = update.productId && update.prorationBehavior === 'next_period' && read.productId !== update.productId && appliesAt ? { productId: update.productId, appliesAt } : null
   const held = read.pendingChange ? { productId: read.pendingChange.productId, appliesAt: new Date(read.pendingChange.appliesAt) } : asked

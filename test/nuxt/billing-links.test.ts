@@ -10,6 +10,7 @@ import { openUrl } from '../../src/runtime/core/utils/open-url'
 import type { BillingApi } from '../../src/runtime/billing/composables/use-billing'
 import { registerComponents } from '../helpers/register-components'
 import { createGiftCheckout } from '../../src/runtime/billing/composables/billing-provider'
+import { billingRead, planRead, pricingRead } from '../helpers/billing-reads'
 
 // The page's address, read on the server or in the browser (see the helper).
 const { requestURL, serverRequest } = await vi.hoisted(() => import('../helpers/request-url'))
@@ -32,14 +33,22 @@ vi.mock('nuxt-convex-module/better-auth/client', async () => ({
   useBetterAuth: () => ({ session: computed(() => ({ data: null })) }),
 }))
 
-const checkoutRef = makeFunctionReference<'action'>('billing:generateCheckoutLink')
-const portalRef = makeFunctionReference<'action'>('billing:generateCustomerPortalUrl')
-const api = { generateCheckoutLink: checkoutRef, generateCustomerPortalUrl: portalRef } as unknown as BillingApi
+const pricingRef = makeFunctionReference<'query'>('billing:getPricing')
+const checkoutRef = makeFunctionReference<'action'>('billing:createCheckout')
+const portalRef = makeFunctionReference<'action'>('billing:createPortal')
+const api = { getPricing: pricingRef, createCheckout: checkoutRef, createPortal: portalRef } as unknown as BillingApi
 
 let client: ConvexVueClient
 
+/** Answer `query` with `value` on this test's client, as the deployment would. */
+function answer(query: typeof pricingRef, value: unknown) {
+  void client.mutation(makeFunctionReference<'mutation'>('seed:default'), {}, { optimisticUpdate: store => store.setQuery(query, {}, value) })
+}
+
 beforeEach(() => {
   client = new ConvexVueClient('https://127.0.0.1:3001', { logger: silentConnectLogger })
+  // The catalog, which names the plan a product sells: the checkout asks for the plan.
+  answer(pricingRef, pricingRead([planRead('pro', { month: 'prod_pro', year: 'prod_pro_year' })]))
 })
 
 afterEach(() => {
@@ -70,7 +79,8 @@ describe('<BillingCheckoutLink>', () => {
     await flushPromises()
 
     expect(action).toHaveBeenCalledWith(checkoutRef, expect.objectContaining({
-      productIds: ['prod_pro'],
+      plan: 'pro',
+      interval: 'month',
       origin: window.location.origin,
       successUrl: window.location.href,
       utm: { source: 'newsletter' },
@@ -98,6 +108,8 @@ describe('<BillingCheckoutLink>', () => {
     await wrapper.find('a').trigger('click')
     expect(wrapper.find('a').attributes('aria-busy')).toBe('true')
     expect(wrapper.text()).toBe('Opening…')
+    // The catalog is read first, which names the plan the product sells.
+    await vi.waitFor(() => expect(action).toHaveBeenCalled())
     expect(action).toHaveBeenCalledTimes(1)
 
     finish({ url: 'https://checkout.test/1' })
@@ -126,6 +138,29 @@ describe('<BillingCheckoutLink>', () => {
   })
 })
 
+describe('<BillingCheckoutLink> and the catalog', () => {
+  it('checks a yearly price out as its plan at the year, and refuses a product the catalog does not sell', async () => {
+    const action = vi.spyOn(client, 'action').mockResolvedValue({ url: 'https://checkout.test/1' })
+    const yearly = render(BillingCheckoutLink, { productIds: ['prod_pro_year'] })
+    await yearly.find('a').trigger('click')
+    await flushPromises()
+    expect(action.mock.calls.at(-1)![1]).toMatchObject({ plan: 'pro', interval: 'year' })
+    expect(action.mock.calls.at(-1)![1]).not.toHaveProperty('productIds')
+
+    const errors: unknown[] = []
+    const elsewhere = mount(defineComponent({
+      setup() {
+        provide(ConvexClientKey, client)
+        return () => h(BillingCheckoutLink, { api, productIds: ['prod_elsewhere'], onError: (error: unknown) => errors.push(error) })
+      },
+    }))
+    await elsewhere.find('a').trigger('click')
+    await flushPromises()
+    expect(action).toHaveBeenCalledTimes(1)
+    expect(errors).toEqual([expect.objectContaining({ cause: expect.objectContaining({ message: expect.stringMatching(/`prod_elsewhere` is no product of the catalog/) }) })])
+  })
+})
+
 describe('the origin a checkout returns to', () => {
   /** The `origin` a checkout sends, set up as a render of `request` (`null`: the browser), then clicked. */
   async function checkoutOrigin(request: typeof serverRequest.current): Promise<unknown> {
@@ -149,7 +184,7 @@ describe('the origin a checkout returns to', () => {
         provide(ConvexClientKey, client)
         return () => h(defineComponent({
           setup() {
-            send = createGiftCheckout({ giftCheckout: makeFunctionReference<'action'>('billing:giftCheckout') } as unknown as BillingApi)
+            send = createGiftCheckout({ createGiftCheckout: makeFunctionReference<'action'>('billing:createGiftCheckout') } as unknown as BillingApi)
             return () => null
           },
         }))
@@ -190,11 +225,11 @@ describe('<BillingPortalLink>', () => {
 
 describe('a caller the server says manages no billing', () => {
   it('sees neither link', async () => {
-    const accessRef = makeFunctionReference<'query'>('billing:getBillingAccess')
-    // What `getBillingAccess` answers a workspace member who is neither its owner nor an admin.
-    void client.mutation(makeFunctionReference<'mutation'>('seed:default'), {}, { optimisticUpdate: store => store.setQuery(accessRef, {}, { canManage: false }) })
+    const billingRef = makeFunctionReference<'query'>('billing:getBilling')
+    // What `getBilling` answers a workspace member who is neither its owner nor an admin.
+    answer(billingRef, billingRead({ canManage: false }))
     for (const component of [BillingCheckoutLink, BillingPortalLink]) {
-      const wrapper = render(component, { productIds: ['prod_pro'], api: { ...api, getBillingAccess: accessRef } })
+      const wrapper = render(component, { productIds: ['prod_pro'], api: { ...api, getBilling: billingRef } })
       await flushPromises()
       expect(wrapper.find('a').exists()).toBe(false)
     }

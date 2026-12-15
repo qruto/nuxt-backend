@@ -4,7 +4,8 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { clearNuxtData, useState } from '#app'
 import { backendError } from '#hub/errors'
-import type { PricedPlan, Pricing } from '#hub/billing-records'
+import type { PricedPlan, Pricing, Subscription } from '#hub/billing-records'
+import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
 import { PLAN_STATES, useBillingSection, type UseBillingSectionReturn } from '../../src/runtime/billing/composables/use-billing-section'
 import { finishingCheckout } from '../../src/runtime/billing/utils/checkout-return'
@@ -27,22 +28,21 @@ afterEach(() => {
   finishingCheckout.value = false
 })
 
-const PRODUCTS = { pro: { id: 'prod_pro', name: 'Pro' }, team: { id: 'prod_team', name: 'Team' } }
 const PERIOD_END = '2099-03-15T00:00:00.000Z'
 const price = (productId: string, amount: number) => ({ productId, amount, currency: 'usd', monthly: amount })
 const plan = (key: string, name: string, productId: string, amount: number): PricedPlan => ({ key, name, description: null, retired: false, prices: { month: price(productId, amount) }, features: [], featureKeys: [] })
 const PRICING: Pricing = { plans: [plan('pro', 'Pro', 'prod_pro', 900), plan('team', 'Team', 'prod_team', 2900)], packs: [], currency: 'usd', currencies: ['usd'] }
 
-/** The subscription `getCurrentSubscription` answers: an active Pro plan unless told otherwise. */
-const subscription = (fields: Record<string, unknown> = {}) => ({ id: 'sub_1', status: 'active', productId: 'prod_pro', currentPeriodEnd: PERIOD_END, cancelAtPeriodEnd: false, pendingChange: null, resumesAt: null, ...fields })
+/** The subscription `getBilling` answers: an active Pro plan unless told otherwise. */
+const subscription = (fields: Partial<Subscription> = {}): Subscription => subscriptionRead('pro', { id: 'sub_1', currentPeriodEnd: Date.parse(PERIOD_END), ...fields })
+/** A gifted Pro pass, ending on 2099-04-15. */
+const gifted = (): Subscription => subscription({ id: 'pass:gift_1', interval: null, pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: Date.parse('2099-04-15T00:00:00.000Z') } })
 
-function backendWith(current: unknown = subscription(), canManage = true): BackendMock {
+function backendWith(current: Subscription | null = subscription(), canManage = true): BackendMock {
   return createBackendMock({
     user: {},
     queries: {
-      'billing:getConfiguredProducts': PRODUCTS,
-      'billing:getBillingAccess': { canManage },
-      'billing:getCurrentSubscription': current,
+      'billing:getBilling': billingRead({ subscription: current, canManage }),
       'billing:getFeatures': { plans: [], benefits: [] },
       'billing:getPricing': PRICING,
     },
@@ -63,13 +63,13 @@ async function section(): Promise<UseBillingSectionReturn> {
 
 describe('useBillingSection: the plan\'s state', () => {
   it('reads every state a running plan can be in, in the order they are tried, and what each offers', async () => {
-    const cases: Array<[Record<string, unknown>, string, string[]]> = [
-      [{ pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: Date.parse('2099-04-15T00:00:00.000Z') } }, 'gifted', ['keep-gifted']],
+    const cases: Array<[Partial<Subscription>, string, string[]]> = [
+      [gifted(), 'gifted', ['keep-gifted']],
       [{ status: 'past_due' }, 'past_due', ['portal', 'change-plan', 'cancel']],
-      [{ status: 'paused', resumesAt: '2099-05-01T00:00:00.000Z' }, 'paused', ['resume', 'portal']],
+      [{ status: 'paused', resumesAt: Date.parse('2099-05-01T00:00:00.000Z') }, 'paused', ['resume', 'portal']],
       [{ cancelAtPeriodEnd: true }, 'canceling', ['uncancel', 'portal']],
-      [{ pendingChange: { productId: 'prod_team', appliesAt: PERIOD_END } }, 'changing', ['cancel-change', 'portal', 'pause', 'cancel']],
-      [{ status: 'trialing', trialEnd: PERIOD_END }, 'trialing', ['portal', 'change-plan', 'cancel']],
+      [{ pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse(PERIOD_END) } }, 'changing', ['cancel-change', 'portal', 'pause', 'cancel']],
+      [{ status: 'trialing', trialEnd: Date.parse(PERIOD_END) }, 'trialing', ['portal', 'change-plan', 'cancel']],
       [{}, 'active', ['portal', 'change-plan', 'pause', 'cancel']],
     ]
     for (const [fields, state, actions] of cases) {
@@ -84,7 +84,7 @@ describe('useBillingSection: the plan\'s state', () => {
 
   it('reads a failed read as a failure, never as a plan, and offers nothing on it', async () => {
     const backend = backendWith()
-    backend.fail('billing:getCurrentSubscription', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
+    backend.fail('billing:getBilling', backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     const read = await section()
     expect(read.state.value).toBe('error')
     expect(read.error.value).toMatchObject({ code: 'unavailable' })
@@ -95,7 +95,7 @@ describe('useBillingSection: the plan\'s state', () => {
   it('is loading until the plan is known, and busy while a return from checkout finishes', async () => {
     const backend = backendWith()
     // A read that answers nothing yet is still loading.
-    backend.state.queries['billing:getCurrentSubscription'] = () => undefined
+    backend.state.queries['billing:getBilling'] = () => undefined
     const loading = await section()
     expect(loading.state.value).toBe('loading')
     expect(loading.isLoading.value).toBe(true)
@@ -107,7 +107,7 @@ describe('useBillingSection: the plan\'s state', () => {
   })
 
   it('reads the free plan, or none, as free, with nothing to offer', async () => {
-    backendWith(subscription({ productId: 'prod_free', free: true }))
+    backendWith(subscriptionRead('free', { interval: null, free: true }))
     const free = await section()
     expect(free.state.value).toBe('free')
     expect(free.actions.value).toEqual([])
@@ -125,7 +125,7 @@ describe('useBillingSection: the plan\'s state', () => {
 
 describe('useBillingSection: what each offer waits for', () => {
   it('offers no pause with one scheduled already, on a plan set to end, past due or in its trial', async () => {
-    for (const fields of [{ resumesAt: '2099-06-01T00:00:00.000Z' }, { cancelAtPeriodEnd: true }, { status: 'past_due' }, { status: 'trialing', trialEnd: PERIOD_END }]) {
+    for (const fields of [{ resumesAt: Date.parse('2099-06-01T00:00:00.000Z') }, { cancelAtPeriodEnd: true }, { status: 'past_due' }, { status: 'trialing', trialEnd: Date.parse(PERIOD_END) }] satisfies Array<Partial<Subscription>>) {
       backendWith(subscription(fields))
       const read = await section()
       expect(read.pausable.value, JSON.stringify(fields)).toBe(false)
@@ -137,9 +137,7 @@ describe('useBillingSection: what each offer waits for', () => {
     createBackendMock({
       user: {},
       queries: {
-        'billing:getConfiguredProducts': PRODUCTS,
-        'billing:getBillingAccess': { canManage: true, capabilities: { pause: 'until-resumed' } },
-        'billing:getCurrentSubscription': subscription(),
+        'billing:getBilling': billingRead({ subscription: subscription(), capabilities: { ...billingRead().capabilities, pause: 'until-resumed' } }),
         'billing:getFeatures': { plans: [], benefits: [] },
         'billing:getPricing': PRICING,
       },
@@ -151,7 +149,7 @@ describe('useBillingSection: what each offer waits for', () => {
   })
 
   it('offers no switch while a change is scheduled, the plan is set to end or paused, nor with no other price', async () => {
-    for (const fields of [{ pendingChange: { productId: 'prod_team', appliesAt: PERIOD_END } }, { cancelAtPeriodEnd: true }, { status: 'paused' }]) {
+    for (const fields of [{ pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse(PERIOD_END) } }, { cancelAtPeriodEnd: true }, { status: 'paused' }] satisfies Array<Partial<Subscription>>) {
       backendWith(subscription(fields))
       expect((await section()).switchable.value, JSON.stringify(fields)).toBe(false)
     }
@@ -161,7 +159,7 @@ describe('useBillingSection: what each offer waits for', () => {
   })
 
   it('offers no second cancellation on a plan set to end or paused', async () => {
-    for (const fields of [{ cancelAtPeriodEnd: true }, { status: 'paused' }]) {
+    for (const fields of [{ cancelAtPeriodEnd: true }, { status: 'paused' }] satisfies Array<Partial<Subscription>>) {
       backendWith(subscription(fields))
       expect((await section()).cancellable.value, JSON.stringify(fields)).toBe(false)
     }
@@ -170,7 +168,7 @@ describe('useBillingSection: what each offer waits for', () => {
 
 describe('useBillingSection: the pause and a gifted plan', () => {
   it('resumes a pause on the same day of the month, or its last when the month is shorter', async () => {
-    backendWith(subscription({ currentPeriodEnd: '2099-01-31T00:00:00.000Z' }))
+    backendWith(subscription({ currentPeriodEnd: Date.parse('2099-01-31T00:00:00.000Z') }))
     const read = await section()
     expect(read.pauseLengths).toEqual([1, 2, 3])
     // Jan 31 and a month is Feb 28, never Mar 3.
@@ -194,18 +192,18 @@ describe('useBillingSection: the pause and a gifted plan', () => {
   })
 
   it('keeps a gifted plan by checking its plan out', async () => {
-    const backend = backendWith(subscription({ productId: 'prod_pass', pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: Date.parse('2099-04-15T00:00:00.000Z') } }))
-    backend.stub('billing:generateCheckoutLink', () => ({ url: 'https://checkout.example.com/pro' }))
+    const backend = backendWith(gifted())
+    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/pro' }))
     await (await section()).keepGifted({ redirect: false })
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({ productIds: ['prod_pro'] })])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month' })])
   })
 
   it('switches through its plan change, priced as the section prices it', async () => {
     const backend = backendWith()
-    backend.stub('billing:updateSubscription', () => null)
+    backend.stub('billing:changePlan', () => null)
     const read = await section()
     expect(read.change.targets.value?.map(target => `${target.plan} · ${target.price}`)).toEqual(['Team · $29/mo'])
     await read.change.switchTo('prod_team')
-    expect(backend.callsTo('billing:updateSubscription')).toEqual([{ productId: 'prod_team', proration: 'invoice' }])
+    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'team', interval: 'month', proration: 'invoice' }])
   })
 })

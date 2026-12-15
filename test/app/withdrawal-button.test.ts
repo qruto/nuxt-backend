@@ -4,6 +4,7 @@ import { enableAutoUnmount, flushPromises, type VueWrapper } from '@vue/test-uti
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { backendError } from '#hub/errors'
 import { createBackendMock, resetBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { planRead, pricingRead } from '../helpers/billing-reads'
 import { useWithdrawal, type UseWithdrawalReturn } from '../../src/runtime/billing/composables/use-withdrawal'
 import { registerComponents } from '../helpers/register-components'
 import { inRuntimeLocale } from '../helpers/runtime-locale'
@@ -30,7 +31,7 @@ function manager(endsAt = Date.now() + 10 * DAY): BackendMock {
   return createBackendMock({
     user: {},
     queries: {
-      'billing:getConfiguredProducts': { pro: { id: 'prod_pro', name: 'Pro' } },
+      'billing:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' })]),
       'billing:getWithdrawal': { period: { subscriptionId: 'sub_1', plan: 'pro', startedAt: Date.now() - 4 * DAY, endsAt } },
     },
   })

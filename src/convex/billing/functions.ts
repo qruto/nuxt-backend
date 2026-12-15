@@ -1,5 +1,6 @@
 import { actionGeneric, type GenericDataModel, type GenericQueryCtx, internalActionGeneric, queryGeneric } from 'convex/server'
-import { v } from 'convex/values'
+import { ConvexError, v } from 'convex/values'
+import { backendError } from '../core/errors.js'
 import { ADMIN_READ, BILLING_ACCESS, type BillingContext } from './context.js'
 import type { BillingCustomers } from './customers.js'
 import type { BillingFreePlan, QueueCtx } from './free-plan.js'
@@ -11,11 +12,9 @@ import type { BillingQuotas } from './quotas.js'
 import type { BillingRevenue } from './revenue.js'
 import { REVENUE_INTERVALS } from './types/revenue.js'
 import type { BillingSubscriptions } from './subscriptions.js'
-import type { CurrentSubscriptions } from './types/options.js'
+import type { Billing, CreditBalance, EntitlementMeter, PlanPass, OpenCheckout } from './types/records.js'
+import { type HeldSubscription, planOfProduct, productOfItem, subscriptionOf } from './catalog-keys.js'
 import type { RunWriteCtx } from './types/base.js'
-
-/** A running plan pass, as a subscription row carries it: the plan, the months it was gifted for, and when it ends. */
-interface GiftedPass { plan: string, months?: number, startedAt: number, endsAt: number, trial?: true }
 
 /** A save offer on the wire (types/lifecycle.ts `SaveOffer`). */
 const vReason = v.union(...(['customer_service', 'low_quality', 'missing_features', 'switched_service', 'too_complex', 'too_expensive', 'unused', 'other'] as const).map(reason => v.literal(reason)))
@@ -38,9 +37,33 @@ const vSaveOffer = v.union(
 /** Statuses that count as a live entitlement for the current-subscription reads. */
 const LIVE_SUBSCRIPTION_STATUSES = new Set(['active', 'trialing', 'past_due', 'paused'])
 
+/** A catalog interval on the wire. */
+const vInterval = v.union(v.literal('month'), v.literal('year'))
+
+/** Why a plan change to a catalog plan was refused, by the reason the domain gave: in the caller's words, the plan's key. */
+const PLAN_REFUSALS: Record<string, string> = {
+  current_plan: 'the subscription is on it already',
+  free_plan: 'it is the free plan, which a paid plan returns to when it ends',
+  retired: 'it is retired: its subscribers keep it, but nobody switches to it',
+}
+
+/**
+ * A refusal on `productId` from the domain's plan change, as the caller
+ * sent it: on `plan`, with the domain's `reason`, naming the plan by its
+ * key and never the provider's product id. Any other error as it is.
+ */
+function planRefusal(error: unknown, plan: string, interval: string | undefined): unknown {
+  const data = error instanceof ConvexError ? error.data as { code?: unknown, field?: unknown, reason?: unknown } : null
+  if (data?.code !== 'invalid_input' || data.field !== 'productId') return error
+  const reason = typeof data.reason === 'string' ? data.reason : undefined
+  const why = (reason && PLAN_REFUSALS[reason]) ?? 'it is no recurring plan of the catalog that `billing sync` has loaded'
+  const named = `\`${plan.slice(0, 100)}\`${interval ? ` (${interval})` : ''}`
+  return backendError('invalid_input', { field: 'plan', ...(reason ? { reason } : {}) }, `[nuxt-backend] changePlan: no switch to the plan ${named}: ${why}.`)
+}
+
 /** The registered queries and actions `setupBilling` hands the app in `billing.api`. */
 export function createBillingFunctions(
-  { components, config, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin }: BillingContext,
+  { components, config, adapter, products, catalogIds, creditMeters, meterNameById, capabilities, reads, cache, allowedEntity, requireEntity, throttle, requireAdmin }: BillingContext,
   { refreshEntitlements }: BillingEntitlements,
   { withChanges, updateSubscription, uncancelSubscription, cancelPendingChange, pauseSubscription, resumeSubscription }: BillingSubscriptions,
   { getOrders, getInvoiceUrl, getUsageHistory, refundOrder }: BillingHistory,
@@ -72,7 +95,7 @@ export function createBillingFunctions(
     const startedAt = new Date(pass.startedAt).toISOString()
     const endsAt = new Date(pass.endsAt).toISOString()
     const productKey = products ? Object.keys(products).find(key => products[key] === pass.productId) : undefined
-    const gifted: GiftedPass = { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: pass.startedAt, endsAt: pass.endsAt, ...(pass.trial ? { trial: true as const } : {}) }
+    const gifted: PlanPass = { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: pass.startedAt, endsAt: pass.endsAt, ...(pass.trial ? { trial: true as const } : {}) }
     return {
       id: `pass:${pass.id}`,
       customerId: entityId,
@@ -116,64 +139,88 @@ export function createBillingFunctions(
     return { userId, row: await ctx.runQuery(cache.getByUser, { userId }) }
   }
 
-  const getCurrentSubscription = queryGeneric({
-    args: {},
-    handler: async (ctx) => {
-      const userId = await resolveUserId(ctx)
-      if (!userId) return null
-      // Every row carries `pendingChange` and `resumesAt` from the side
-      // table: the synced subscriptions table has neither.
-      if (!config.multipleSubscriptions) {
-        const current = await reads.current(ctx, userId)
-        return current ? (await markFree(ctx, await withChanges(ctx, [current])))[0]! : await passSubscription(ctx, userId)
-      }
-      // Array-first: with add-ons there is no single "the" subscription, and
-      // the upstream single-subscription read is a `.unique()` that would
-      // throw here. `paused` counts as live — the provider's pause events are
-      // not confirmed on this deployment, so a paused plan must not silently
-      // read as the free plan.
-      const all = await reads.subscriptions(ctx, userId)
+  /**
+   * The entity's live subscriptions, the current one first, each with its
+   * plan change, resume date and free-plan mark joined on; a plan pass read
+   * as one where no subscription runs. In single-subscription mode the one
+   * not ended (none for a trial past its end); with `multipleSubscriptions`
+   * every live one. `paused` counts as live, so a paused plan never reads
+   * as the free plan.
+   */
+  const liveSubscriptions = async (ctx: GenericQueryCtx<GenericDataModel>, userId: string): Promise<HeldSubscription[]> => {
+    if (!config.multipleSubscriptions) {
+      const current = await reads.current(ctx, userId)
+      if (current) return markFree(ctx, await withChanges(ctx, [current])) as Promise<HeldSubscription[]>
+    }
+    else {
       const now = new Date().toISOString()
-      const live = all.filter(subscription =>
+      // The records lag the trial-end transition: a trial past its end is
+      // not live here either, so both modes agree on what is subscribed.
+      const live = (await reads.subscriptions(ctx, userId)).filter(subscription =>
         subscription.endedAt == null
         && LIVE_SUBSCRIPTION_STATUSES.has(subscription.status)
-        // The subscriptions table is webhook-synced, so it lags the trial-end
-        // transition. Upstream's single-subscription read drops a trial already
-        // past its end for exactly that reason; both branches have to agree on
-        // what counts as subscribed, or a config flag would change the meaning
-        // of `isSubscribed`.
         && !(subscription.status === 'trialing' && subscription.trialEnd != null && subscription.trialEnd <= now))
-      // `null` keeps meaning "on the free plan" for every existing consumer.
-      if (live.length === 0) {
-        const pass = await passSubscription(ctx, userId)
-        return pass ? { subscriptions: [pass], ...pass } as unknown as CurrentSubscriptions : null
-      }
-      // Join each subscription to its product exactly as upstream's single read
-      // does: `<PricingTable>` and feature copy read `product` / `productKey`,
-      // so the two branches must return the same shape.
-      const enriched = await Promise.all((await markFree(ctx, await withChanges(ctx, live))).map(async (subscription) => {
-        const product = await reads.product(ctx, subscription.productId)
-        const productKey = products
-          ? Object.keys(products).find(key => products[key] === subscription.productId)
-          : undefined
-        return { ...subscription, productKey, product }
-      }))
-      // The array leads; the primary subscription's fields ride alongside so
-      // `subscription.productId` / `.status` keep reading unchanged.
-      return { subscriptions: enriched, ...enriched[0] } as CurrentSubscriptions
-    },
+      if (live.length > 0) return markFree(ctx, await withChanges(ctx, live)) as Promise<HeldSubscription[]>
+    }
+    const pass = await passSubscription(ctx, userId)
+    return pass ? [pass] : []
+  }
+
+  /** The entity's balances on the meters the catalog names, by name. */
+  const creditBalances = (meters: EntitlementMeter[]): CreditBalance[] => meters.flatMap((meter) => {
+    const name = meterNameById.get(meter.meterId)
+    if (name === undefined) return []
+    const unit = creditMeters[name]?.unit
+    return [{
+      meter: name,
+      balance: meter.balance,
+      ...(unit ? { unit } : {}),
+      ...(meter.cycleEnd === undefined ? {} : { cycleEnd: meter.cycleEnd }),
+      ...(meter.rollover === undefined ? {} : { rollover: meter.rollover }),
+    }]
   })
 
-  // Replaces the provider api()'s generated query, which resolves the caller
-  // through the entity resolver and therefore throws for claimless callers. Reactive
-  // clients subscribe during every auth handshake and websocket reconnect, and
-  // Convex retries a throwing query — degrading to `null` keeps the logs clean.
-  const listAllSubscriptions = queryGeneric({
+  /** The newest checkout `openedBy` opened for the entity and could still pay through, by catalog key. */
+  const openCheckout = async (ctx: GenericQueryCtx<GenericDataModel>, userId: string, openedBy: string): Promise<OpenCheckout | null> => {
+    const open = await ctx.runQuery(components.backend.records.openCheckoutOf, { entityId: userId, provider: adapter.name, openedBy })
+    if (!open) return null
+    const plan = planOfProduct(catalogIds, open.productId)
+    const pack = plan ? undefined : Object.entries(products ?? {}).find(([key, id]) => id === open.productId && catalogIds?.packs?.includes(key))?.[0]
+    return { ...(plan ? { plan: plan.plan, interval: plan.interval } : {}), ...(pack ? { pack } : {}), url: open.url, expiresAt: open.expiresAt }
+  }
+
+  // The one read a client makes of the entity's billing: its plan and
+  // subscriptions in catalog keys, its credits and open checkout, what the
+  // caller may do and what the provider can. `null` for whoever may not
+  // read the entity's billing: signed out, no member of the workspace any
+  // more (read fresh, not from the token), or no entity at all. A
+  // claimless caller reads `null` rather than a throw, since reactive
+  // clients subscribe during every auth handshake and reconnect.
+  const getBilling = queryGeneric({
     args: {},
-    handler: async (ctx) => {
+    handler: async (ctx): Promise<Billing | null> => {
       const userId = await resolveUserId(ctx)
       if (!userId) return null
-      return markFree(ctx, await withChanges(ctx, await reads.subscriptions(ctx, userId)))
+      const subscriptions = (await liveSubscriptions(ctx, userId)).map(row => subscriptionOf(catalogIds, row))
+      const subscription = subscriptions[0] ?? null
+      const row = await ctx.runQuery(cache.getByUser, { userId })
+      // The open checkout's link is a way to pay: only for a manager in
+      // person (as `createCheckout` requires), and only the one they opened.
+      const buyer = await allowedEntity(ctx, BILLING_ACCESS.checkout)
+      const caller = buyer ? (await ctx.auth.getUserIdentity())?.subject : undefined
+      return {
+        provider: adapter.name,
+        capabilities,
+        canManage: (await allowedEntity(ctx, BILLING_ACCESS.portal)) !== null,
+        saveOffers: Object.values(config.lifecycle?.saveOffers ?? {}).some(Boolean),
+        softOptIn: Object.values(config.email.preferences?.topics ?? {}).some(topic => topic.softOptIn === true),
+        plan: subscription?.plan ?? catalogIds?.free ?? null,
+        subscription,
+        subscriptions,
+        pass: subscription?.pass ?? null,
+        credits: creditBalances(row?.meters ?? []),
+        checkout: caller ? await openCheckout(ctx, userId, caller) : null,
+      }
     },
   })
 
@@ -237,27 +284,6 @@ export function createBillingFunctions(
     },
   })
 
-  // Whether the caller may buy and manage the entity's billing — checkout,
-  // the portal, the plan's lifecycle — as those calls decide it, with the
-  // same fresh reads: what `useBilling().canManage` shows. `null` for a
-  // caller who may not read the entity's billing at all. With
-  // `billTo: 'user'` every account manages its own.
-  const getBillingAccess = queryGeneric({
-    args: {},
-    handler: async (ctx) => {
-      if (!(await allowedEntity(ctx, BILLING_ACCESS.read))) return null
-      // `saveOffers`: the cancel flow has an offer for some reason, so the billing section opens `<CancelFlow>`.
-      // `softOptIn`: a paid checkout joins topics with `softOptIn`, so a checkout shows the notice and its box. The paid order joins them on every provider.
-      // `capabilities`: what the provider can do, `BILLING_CAPABILITIES`' column: the billing section offers a pause where `pause` is `until-date`, an invoice where `invoices` is not `none`.
-      return {
-        canManage: (await allowedEntity(ctx, BILLING_ACCESS.portal)) !== null,
-        saveOffers: Object.values(config.lifecycle?.saveOffers ?? {}).some(Boolean),
-        softOptIn: Object.values(config.email.preferences?.topics ?? {}).some(topic => topic.softOptIn === true),
-        capabilities,
-      }
-    },
-  })
-
   /**
    * Whether the caller passes the admin gate `refundOrder` uses (the role
    * read fresh), as a yes or no. A signed-out caller is refused before a
@@ -267,7 +293,7 @@ export function createBillingFunctions(
   const isAdmin = async (ctx: GenericQueryCtx<GenericDataModel>): Promise<boolean> => {
     if (!(await ctx.auth.getUserIdentity())) return false
     try {
-      await requireAdmin(ctx, 'getBillingConsole', ADMIN_READ)
+      await requireAdmin(ctx, 'getAdminBilling', ADMIN_READ)
       return true
     }
     catch {
@@ -279,7 +305,7 @@ export function createBillingFunctions(
   // withdrawals and the renewal consent proofs, newest first, all of them
   // or one billing entity's. Admin-tier like the webhook log, and `null`
   // for anyone else, signed out included. An impersonated session may read.
-  const getBillingConsole = queryGeneric({
+  const getAdminBilling = queryGeneric({
     args: { entityId: v.optional(v.string()) },
     handler: async (ctx, { entityId }) => {
       if (!(await isAdmin(ctx))) return null
@@ -332,28 +358,34 @@ export function createBillingFunctions(
 
   const subscriptionTargetArgs = { subscriptionId: v.optional(v.string()) }
 
-  // The provider api()'s portal action, replaced: theirs rethrows the SDK's
-  // raw error, whose message carries the provider's response body, and
-  // takes any return URL. This one goes through the package boundary,
-  // refuses by catalog code, and sends the customer back only to the site.
-  const generateCustomerPortalUrl = actionGeneric({
+  // The customer portal, through the package boundary: refused by catalog
+  // code, and sending the customer back only to the site.
+  const createPortal = actionGeneric({
     args: { returnUrl: v.optional(v.string()) },
     returns: v.object({ url: v.string() }),
     handler: (ctx, { returnUrl }) => portal(ctx, { returnUrl }),
   })
 
-  const updateSubscriptionFn = actionGeneric({
+  // A switch to another plan of the catalog, by its key and interval: the
+  // server finds the provider's product.
+  const changePlan = actionGeneric({
     args: {
       ...subscriptionTargetArgs,
-      productId: v.optional(v.string()),
+      plan: v.string(),
+      interval: v.optional(vInterval),
       // Deliberately narrower than `ProrationBehavior`: see
       // {@link ClientProrationBehavior}. `next_period` / `reset` would let any
       // signed-in customer take an immediate upgrade that is not invoiced
       // until the next cycle, so they never come off the wire.
       proration: v.optional(v.union(v.literal('invoice'), v.literal('prorate'))),
     },
-    handler: async (ctx, args) => {
-      await updateSubscription(ctx, args)
+    handler: async (ctx, { plan, interval, ...args }) => {
+      // Who is asking first: a caller who may not change the plan learns nothing of the catalog's keys.
+      await requireEntity(ctx, BILLING_ACCESS.change)
+      // The domain method names the product id it was given; the caller sent a plan, so a refusal names `plan`.
+      await updateSubscription(ctx, { ...args, productId: productOfItem(catalogIds, { plan, interval }) }).catch((error: unknown) => {
+        throw planRefusal(error, plan, interval)
+      })
       return null
     },
   })
@@ -417,7 +449,7 @@ export function createBillingFunctions(
     },
   })
 
-  const cancelPendingChangeFn = actionGeneric({
+  const cancelPlanChange = actionGeneric({
     args: subscriptionTargetArgs,
     handler: async (ctx, args) => {
       await cancelPendingChange(ctx, args)
@@ -445,7 +477,7 @@ export function createBillingFunctions(
     },
   })
 
-  const getOrdersFn = actionGeneric({
+  const listOrders = actionGeneric({
     args: {
       limit: v.optional(v.number()),
       cursor: v.optional(v.string()),
@@ -459,7 +491,7 @@ export function createBillingFunctions(
     handler: (ctx, { orderId }) => getInvoiceUrl(ctx, orderId),
   })
 
-  const getUsageHistoryFn = actionGeneric({
+  const listUsageEvents = actionGeneric({
     args: {
       meter: v.optional(v.string()),
       limit: v.optional(v.number()),
@@ -495,7 +527,7 @@ export function createBillingFunctions(
 
   // The Revenue view's read (analytics): the records billing keeps, summed
   // over a window, for an administrator in person.
-  const getRevenueFn = actionGeneric({
+  const getAdminRevenue = actionGeneric({
     args: {
       since: v.number(),
       until: v.optional(v.number()),
@@ -505,29 +537,27 @@ export function createBillingFunctions(
   })
 
   return {
-    generateCustomerPortalUrl,
-    getCurrentSubscription,
-    listAllSubscriptions,
+    createPortal,
+    getBilling,
     getFeatures,
     getCredits,
-    getBillingAccess,
-    getBillingConsole,
+    getAdminBilling,
     syncEntitlements,
     startFreePlan,
-    updateSubscriptionFn,
+    changePlan,
     cancelSubscriptionFn,
     getCancelFlow,
     acceptSaveOfferFn,
     getWithdrawal,
     withdrawFn,
     uncancelSubscriptionFn,
-    cancelPendingChangeFn,
+    cancelPlanChange,
     pauseSubscriptionFn,
     resumeSubscriptionFn,
-    getOrdersFn,
+    listOrders,
     getInvoiceUrlFn,
-    getUsageHistoryFn,
+    listUsageEvents,
     refundOrderFn,
-    getRevenueFn,
+    getAdminRevenue,
   }
 }

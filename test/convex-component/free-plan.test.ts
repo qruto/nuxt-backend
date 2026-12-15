@@ -8,8 +8,8 @@ import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-
 import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
 import { getBackendError } from '#hub/errors'
-import type { Pricing } from '#hub/billing-records'
-import type { Billing } from '../../src/convex/billing/types/surface'
+import type { Pricing, Billing as BillingRead, Subscription } from '#hub/billing-records'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { registrationBackend } from '../helpers/registration-backend'
@@ -126,9 +126,9 @@ afterEach(async () => {
 })
 
 type Caller = Awaited<ReturnType<typeof asUser>>
-type Current = { id: string, productId: string, productKey?: string, status: string, free?: true, trialEnd?: string | null } | null
+type Current = Subscription | null
 
-const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+const current = async (caller: Caller): Promise<Current> => ((await caller.query(fn<'query'>('backend:getBilling'), {})) as BillingRead | null)?.subscription ?? null
 const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
 const start = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
@@ -176,7 +176,7 @@ const productOf = (key: string) => Object.values(fake.state.products).find(produ
 
 /** Check out Pro for a caller and pay for it, then run the billing effects its deliveries left: its trial starts. */
 async function subscribePro(caller: Caller): Promise<void> {
-  const { url } = await caller.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [productOf('pro')], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+  const { url } = await caller.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
   await pay(url)
   await t.action(fn<'action'>('backend:runBillingEffects'), {})
   await fake.idle()
@@ -194,7 +194,7 @@ describe('the free plan, end to end', () => {
     expect(await balance(ada)).toBe(10)
     expect(Object.values(fake.state.subscriptions)).toEqual([])
     expect(Object.values(fake.state.customers)).toEqual([])
-    expect(await ada.action(fn<'action'>('backend:getOrders'), {})).toMatchObject({ items: [] })
+    expect(await ada.action(fn<'action'>('backend:listOrders'), {})).toMatchObject({ items: [] })
   })
 
   test('is queued through the workpool as a workspace is created, and only for the kind billing bills', async () => {
@@ -219,7 +219,7 @@ describe('the free plan, end to end', () => {
   test('is left by a checkout of a paid plan, a new subscription that keeps the owner\'s trial', async () => {
     const ada = await onFree()
     await subscribePro(ada)
-    expect(await current(ada)).toMatchObject({ productKey: 'pro', status: 'trialing' })
+    expect(await current(ada)).toMatchObject({ plan: 'pro', status: 'trialing' })
     // Nothing to upgrade in place: the checkout names no subscription.
     expect(Object.values(fake.state.checkouts).at(-1)!.subscriptionId).toBeNull()
     expect(await current(ada)).not.toHaveProperty('free')
@@ -229,8 +229,8 @@ describe('the free plan, end to end', () => {
 
   test('is never checked out', async () => {
     const ada = await onFree()
-    expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: ['local:plan:free'], origin: SITE, successUrl: `${SITE}/pricing` })))
-      .toMatchObject({ code: 'invalid_input', data: { field: 'productIds', reason: 'free_plan' } })
+    expect(await refusal(ada.action(fn<'action'>('backend:createCheckout'), { plan: 'free', origin: SITE, successUrl: `${SITE}/pricing` })))
+      .toMatchObject({ code: 'invalid_input', data: { field: 'plan', reason: 'free_plan' } })
     expect(Object.values(fake.state.checkouts)).toEqual([])
   })
 
@@ -369,10 +369,10 @@ describe('prices in the visitor\'s currency, end to end', () => {
 
   test('checks out in the currency asked for, and refuses one the catalog does not price', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const pack = (await pricing()).packs[0]!.productId
-    await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pack], origin: SITE, successUrl: `${SITE}/pricing`, currency: 'EUR' })
+    const pack = (await pricing()).packs[0]!.key
+    await ada.action(fn<'action'>('backend:createCheckout'), { pack, origin: SITE, successUrl: `${SITE}/pricing`, currency: 'EUR' })
     expect(Object.values(fake.state.checkouts).at(-1)).toMatchObject({ currency: 'eur' })
-    expect(await refusal(ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [pack], origin: SITE, successUrl: `${SITE}/pricing`, currency: 'gbp' })))
+    expect(await refusal(ada.action(fn<'action'>('backend:createCheckout'), { pack, origin: SITE, successUrl: `${SITE}/pricing`, currency: 'gbp' })))
       .toMatchObject({ code: 'invalid_input', data: { field: 'currency' } })
   })
 })

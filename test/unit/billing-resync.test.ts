@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Billing, setupBilling } from 'nuxt-backend/billing'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { setupBilling } from 'nuxt-backend/billing'
 import { markRateLimited, providerRateLimit, retryAfterMs } from '../../src/convex/billing/rate-limit'
 
 // `billing resync` against a provider that answers 429: the sweep reads its

@@ -34,7 +34,7 @@ export interface UpgradeOffer {
  */
 export function useUpgradeOffer(offers: (plan: PricedPlan) => boolean, component: string): UpgradeOffer {
   const pricing = usePricing({ server: false, actions: false })
-  const canManage = useCanManage(useBackendNamespace<BillingApi>('billing', component).getBillingAccess)
+  const canManage = useCanManage(useBackendNamespace<BillingApi>('billing', component).getBilling)
   const pricingPath = usePagePath('pricing')
   const plans = computed(() => (pricing.plans.value ?? []).filter(plan => !plan.retired && offers(plan)))
   const plan = computed(() => plans.value[0])

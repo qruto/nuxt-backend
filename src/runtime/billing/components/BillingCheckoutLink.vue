@@ -7,7 +7,7 @@ import type { BillingLinkSlots } from './billing-links'
 
 /**
  * A link that opens a checkout for the caller's billing entity. The session
- * is created on click, through the app's `generateCheckoutLink`, so the
+ * is created on click, through the app's `createCheckout`, so the
  * server checks every input then — never on render, where each page view
  * would open a checkout nobody uses. It returns to the current page unless
  * `success-url` says otherwise, and opens in the same tab unless `redirect`

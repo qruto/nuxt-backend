@@ -11,6 +11,7 @@ import { AUTH_TIME_CLAIM } from '#hub/constants'
 import { addMonths } from '../../src/convex/billing/passes'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import type { Billing, Subscription } from '#hub/billing-records'
 
 // Gifts end to end on the fake provider, through the scaffold an app gets: a
 // gift dated for later is paid at once and delivered on its date; the
@@ -113,12 +114,12 @@ afterEach(async () => {
 type Caller = Awaited<ReturnType<typeof asUser>>
 type Sent = { id: string, status: string, item: string, plan?: string, months?: number, deliverAt?: number, deliveredAt?: number }
 type Received = { id: string, status: string, plan?: string, months?: number }
-type Current = { id: string, productId: string, status: string, free?: true, pass?: { plan: string, months?: number, startedAt: number, endsAt: number } } | null
+type Current = Subscription | null
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => getBackendError(error))
-const sent = (caller: Caller) => caller.query(fn<'query'>('backend:getSentGifts'), {}) as Promise<Sent[] | null>
-const received = (caller: Caller) => caller.query(fn<'query'>('backend:getReceivedGifts'), {}) as Promise<Received[] | null>
-const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+const sent = (caller: Caller) => caller.query(fn<'query'>('backend:listGifts'), { direction: 'sent' }) as Promise<Sent[] | null>
+const received = (caller: Caller) => caller.query(fn<'query'>('backend:listGifts'), { direction: 'received' }) as Promise<Received[] | null>
+const current = async (caller: Caller): Promise<Current> => ((await caller.query(fn<'query'>('backend:getBilling'), {})) as Billing | null)?.subscription ?? null
 const sweep = () => t.action(internalFn('backend:runGiftSweep'), { op: 'sweep' })
 const startFree = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
 const granted = (externalId: string) => t.query(components.backend.ledger.grantedTo, { externalId })
@@ -156,14 +157,14 @@ const signedInAgo = (caller: Caller, ago: number) => t.withIdentity({ subject: c
 /** A purchaser who has paid for something already, as a gift needs. */
 async function purchaser() {
   const ada = await asUser(t, { email: 'ada@example.com' })
-  const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.credits500!], origin: SITE, successUrl: `${SITE}/billing` })
+  const { url } = await ada.action(fn<'action'>('backend:createCheckout'), { pack: 'credits500', origin: SITE, successUrl: `${SITE}/billing` })
   await pay(url)
   return ada
 }
 
 /** Send a gift and pay for it. */
 async function send(ada: Caller, item: Record<string, unknown>) {
-  const { url } = await ada.action(fn<'action'>('backend:giftCheckout'), gift(item))
+  const { url } = await ada.action(fn<'action'>('backend:createGiftCheckout'), gift(item))
   await pay(url)
   const [sentGift] = (await sent(ada))!
   return sentGift!
@@ -215,7 +216,7 @@ describe('a gift dated for later', () => {
 
   test('is refused past a year ahead, and a date nearly now is no date', async () => {
     const ada = await purchaser()
-    expect(await refusal(ada.action(fn<'action'>('backend:giftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+far@resend.dev', deliverAt: Date.now() + 400 * DAY }))))
+    expect(await refusal(ada.action(fn<'action'>('backend:createGiftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+far@resend.dev', deliverAt: Date.now() + 400 * DAY }))))
       .toMatchObject({ code: 'invalid_input', data: { field: 'deliverAt' } })
     const now = await send(ada, { pack: 'credits500', recipientEmail: 'delivered+now@resend.dev', deliverAt: Date.now() + 1000 })
     expect(now.status).toBe('delivered')
@@ -281,7 +282,7 @@ describe('a gift dated for later', () => {
   test('is limited to five a day for one address', async () => {
     const ada = await purchaser()
     for (let n = 0; n < 5; n++) await send(ada, { pack: 'credits500', recipientEmail: 'delivered+flood@resend.dev' })
-    expect(await refusal(ada.action(fn<'action'>('backend:giftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+flood@resend.dev' }))))
+    expect(await refusal(ada.action(fn<'action'>('backend:createGiftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+flood@resend.dev' }))))
       .toMatchObject({ code: 'forbidden', data: { reason: 'gift_refused' } })
   })
 })
@@ -293,7 +294,7 @@ describe('a plan pass', { timeout: 30_000 }, () => {
 
   test('is refused for a length the plan does not offer, a plan that is not giftable, and months on a pack', async () => {
     const ada = await purchaser()
-    const attempt = (item: Record<string, unknown>) => refusal(ada.action(fn<'action'>('backend:giftCheckout'), gift({ recipientEmail: 'delivered+x@resend.dev', ...item })))
+    const attempt = (item: Record<string, unknown>) => refusal(ada.action(fn<'action'>('backend:createGiftCheckout'), gift({ recipientEmail: 'delivered+x@resend.dev', ...item })))
     expect(await attempt({ plan: 'pro', months: 2 })).toMatchObject({ code: 'invalid_input', data: { field: 'months' } })
     expect(await attempt({ plan: 'free', months: 1 })).toMatchObject({ code: 'invalid_input', data: { field: 'plan' } })
     expect(await attempt({ plan: 'pro' })).toMatchObject({ code: 'invalid_input', data: { field: 'months' } })
@@ -314,7 +315,7 @@ describe('a plan pass', { timeout: 30_000 }, () => {
     await settle()
     const row = await current(recipient)
     // The plan's product, held by the pass: no subscription at the provider, no card.
-    expect(row).toMatchObject({ id: `pass:${bought.id}`, productId: ids.products.pro, status: 'active', pass: { plan: 'pro', months: 3 } })
+    expect(row).toMatchObject({ id: `pass:${bought.id}`, plan: 'pro', status: 'active', pass: { plan: 'pro', months: 3 } })
     expect(row?.free).toBeUndefined()
     expect(Math.abs(row!.pass!.endsAt - addMonths(claimedAt, 3))).toBeLessThan(5000)
     expect(await features(recipient)).toEqual(['priority'])
@@ -336,7 +337,7 @@ describe('a plan pass', { timeout: 30_000 }, () => {
     // That claim did not finish and let go: this one goes through.
     await t.mutation(components.backend.gifts.releasePass, elsewhere)
     await recipient.action(fn<'action'>('backend:claimGift'), { giftId: bought.id })
-    expect(await current(recipient)).toMatchObject({ id: `pass:${bought.id}`, productId: ids.products.pro })
+    expect(await current(recipient)).toMatchObject({ id: `pass:${bought.id}`, plan: 'pro' })
   })
 
   test('is cancelled for a refund of its purchase before it is claimed, and its recipient is refused', async () => {
@@ -382,7 +383,7 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
   }
   /** Buy a gift and pay for it; answers the id its return carries back (the gift's), and the provider's checkout. */
   async function buy(ada: Caller, item: Record<string, unknown>): Promise<{ returnId: string, checkoutId: string }> {
-    const { url } = await ada.action(fn<'action'>('backend:giftCheckout'), gift(item))
+    const { url } = await ada.action(fn<'action'>('backend:createGiftCheckout'), gift(item))
     const paid = await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
     await settle()
     const back = new URL(paid.headers.get('location')!)
@@ -505,7 +506,7 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
   test('opened and left is expired on its own past its lifetime, with no webhook and no return', async () => {
     const ada = await purchaser()
     webhooks(false)
-    const { url } = await ada.action(fn<'action'>('backend:giftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+left@resend.dev' }))
+    const { url } = await ada.action(fn<'action'>('backend:createGiftCheckout'), gift({ pack: 'credits500', recipientEmail: 'delivered+left@resend.dev' }))
     const checkoutId = new URL(url).pathname.split('/').at(-1)!
     // The key it is recorded under: the gift's, which its metadata names.
     const key = `gift:${(fake.state.checkouts[checkoutId]!.metadata as Record<string, string>).giftId}`
@@ -519,7 +520,7 @@ describe('a gift bought on a deployment the provider sends no webhooks to', () =
   test('paid but still processing is never handed out again, and past its lifetime is asked about hourly, not at every run', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     webhooks(false)
-    const open = () => ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.credits500!], origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
+    const open = () => ada.action(fn<'action'>('backend:createCheckout'), { pack: 'credits500', origin: SITE, successUrl: `${SITE}/billing` }) as Promise<{ url: string }>
     const { url } = await open()
     const checkoutId = new URL(url).pathname.split('/').at(-1)!
     await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))

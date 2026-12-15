@@ -3,6 +3,7 @@ import { h } from 'vue'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { createBackendMock, resetBackendMock } from 'nuxt-backend/test-utils'
+import { billingRead } from '../helpers/billing-reads'
 import { registerComponents } from '../helpers/register-components'
 
 // Where the provider's page opens: nowhere, here.
@@ -13,7 +14,7 @@ const { default: PricingTable } = await import('../../src/runtime/billing/compon
 const { default: BillingCheckoutLink } = await import('../../src/runtime/billing/components/BillingCheckoutLink.vue')
 
 // The EU soft opt-in at checkout (PREFS): while a topic of the app's takes
-// it (`getBillingAccess().softOptIn`), <PricingTable> and
+// it (`getBilling().softOptIn`), <PricingTable> and
 // <BillingCheckoutLink> show one line under their buttons with an unticked
 // "Don't email me" box, and the checkout says whether it was ticked. Where
 // no topic takes it, no box shows and the checkout says nothing.
@@ -31,12 +32,10 @@ function mockBackend(softOptIn: boolean) {
     user: { name: 'Ada' },
     queries: {
       'billing:getPricing': pricing,
-      'billing:getCurrentSubscription': null,
-      'billing:listAllSubscriptions': [],
-      'billing:getBillingAccess': { canManage: true, softOptIn },
+      'billing:getBilling': billingRead({ softOptIn }),
     },
   })
-  backend.stub('billing:generateCheckoutLink', () => ({ url: 'https://checkout.example.com/1' }))
+  backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
   return backend
 }
 
@@ -53,13 +52,13 @@ describe('the soft opt-in box', () => {
 
     await table.find('[data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({ productIds: ['prod_pro'], emailOptOut: false })])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month', emailOptOut: false })])
 
     await box.setValue(true)
     expect(line.attributes('data-state')).toBe('objected')
     await table.find('[data-intent="subscribe"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:generateCheckoutLink')[1]).toMatchObject({ emailOptOut: true })
+    expect(backend.callsTo('billing:createCheckout')[1]).toMatchObject({ emailOptOut: true })
   })
 
   it('follows a checkout link, and its checkout carries the box', async () => {
@@ -69,7 +68,7 @@ describe('the soft opt-in box', () => {
     await link.find('[data-pricing="email-opt-out-box"]').setValue(true)
     await link.find('a').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({ productIds: ['prod_pro'], emailOptOut: true })])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month', emailOptOut: true })])
   })
 
   it('shows nowhere, and a checkout says nothing of it, while no topic takes it', async () => {
@@ -81,6 +80,6 @@ describe('the soft opt-in box', () => {
     expect(link.find('[data-pricing="email-opt-out"]').exists()).toBe(false)
     await link.find('a').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:generateCheckoutLink')[0]).not.toHaveProperty('emailOptOut')
+    expect(backend.callsTo('billing:createCheckout')[0]).not.toHaveProperty('emailOptOut')
   })
 })

@@ -2,7 +2,7 @@ import { grantsFeature } from './catalog.js'
 import { backendError } from '../core/errors.js'
 import type { BillingContext } from './context.js'
 import type { BillingPricing } from './pricing.js'
-import type { Billing } from './types/surface.js'
+import type { BillingDomain } from './types/surface.js'
 import type { RunQueryCtx } from './types/base.js'
 
 /**
@@ -51,7 +51,7 @@ export function createFeatures(
     for (const productId of Object.values(prices)) if (productId) planKeyOf.set(productId, plan)
   }
 
-  const activePlans: Billing['activePlans'] = async (ctx, options = {}) => {
+  const activePlans: BillingDomain['activePlans'] = async (ctx, options = {}) => {
     const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.userId
     if (!entityId) return []
     const productIds = (await ctx.runQuery(cache.getByUser, { userId: entityId }))?.activeProductIds ?? []
@@ -66,14 +66,14 @@ export function createFeatures(
   const plansWith = async (ctx: RunQueryCtx, feature: string): Promise<string[]> =>
     (await readPricing(ctx)).plans.filter(plan => !plan.retired && plan.featureKeys.includes(feature)).map(plan => plan.key)
 
-  const hasFeature: Billing['hasFeature'] = async (ctx, feature, options = {}) => {
+  const hasFeature: BillingDomain['hasFeature'] = async (ctx, feature, options = {}) => {
     const key = checkedFeature(feature, 'hasFeature')
     if (key === '') return false
     const entityId = options.userId ?? (await allowedEntity(ctx, { access: 'member' }))?.userId
     return entityId ? granted(ctx, entityId, key) : false
   }
 
-  const requireFeature: Billing['requireFeature'] = async (ctx, feature, options = {}) => {
+  const requireFeature: BillingDomain['requireFeature'] = async (ctx, feature, options = {}) => {
     const key = checkedFeature(feature, 'requireFeature')
     if (key === '') throw backendError('invalid_input', { field: 'feature' }, '[nuxt-backend] requireFeature: name the feature, by its catalog key.')
     const entityId = options.userId ?? (await requireEntity(ctx, { access: 'member' })).userId

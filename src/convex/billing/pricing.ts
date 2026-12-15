@@ -370,7 +370,7 @@ function catalogCurrencies(rows: ProductRow[], sources: PricingSources): string[
 }
 
 /** The `getPricing` query of one `setupBilling` call, and the read behind it. */
-export function createPricing({ reads, cache, products, retiredProductIds, catalogIds, creditMeters, meterNameById, launch }: BillingContext, { promotionNamed }: Pick<CatalogDiscounts, 'promotionNamed'>) {
+export function createPricing({ reads, cache, products, retiredProductIds, catalogIds, creditMeters, meterNameById, launch, capabilities }: BillingContext, { promotionNamed }: Pick<CatalogDiscounts, 'promotionNamed'>) {
   /**
    * The pricing as the products table holds it now: what `getPricing`
    * answers, and where a refusal finds the plans to offer. Each catalog
@@ -400,7 +400,7 @@ export function createPricing({ reads, cache, products, retiredProductIds, catal
       ...(catalogIds?.currency ? { catalogCurrency: catalogIds.currency } : {}),
       ...(promotion ? { promotion } : {}),
     })
-    return { ...pricing, launched: launch.launched }
+    return { ...pricing, launched: launch.launched, capabilities }
   }
 
   /**

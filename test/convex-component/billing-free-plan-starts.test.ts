@@ -8,7 +8,7 @@ import { polarCall } from '../fixtures/polar-fake/client'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { BillingCatalog } from '#hub/catalog'
 import type { ComponentApi } from 'nuxt-backend/_generated/component'
-import type { Billing } from '../../src/convex/billing/types/surface'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 import { registrationBackend, REGISTRATION_BACKEND } from '../helpers/registration-backend'
@@ -165,7 +165,7 @@ const live = () => Object.values(fake.state.subscriptions).filter(subscription =
 
 /** The caller's workspace, subscribed to Pro through a paid checkout on the fake provider. */
 async function subscribed(caller: Caller): Promise<void> {
-  const { url } = await caller.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.pro!], origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/pricing' }) as { url: string }
+  const { url } = await caller.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', origin: 'http://localhost:3000', successUrl: 'http://localhost:3000/pricing' }) as { url: string }
   await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
   await fake.idle()
   await drain()

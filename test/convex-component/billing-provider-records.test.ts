@@ -14,6 +14,7 @@ import type { BillingCatalogIds } from '#hub/billing-records'
 import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { catalogItem } from '../helpers/catalog-item'
 
 // What a verified billing delivery from the fake provider keeps in the
 // billing records the subscription reads come from: a subscription through
@@ -114,7 +115,7 @@ async function deliver(type: string, wire: 'subscription', data: WireInput<'subs
 describe('a subscription', () => {
   test('is stored through its changes, and a late delivery of an older version changes nothing', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    const { url } = await ada.action(makeFunctionReference<'action'>('billing:generateCheckoutLink'), { productIds: [PRO], origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }
+    const { url } = await ada.action(makeFunctionReference<'action'>('billing:createCheckout'), { ...catalogItem('pro'), origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }
     await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
     await fake.idle()
     const record = Object.values(fake.state.subscriptions)[0]!

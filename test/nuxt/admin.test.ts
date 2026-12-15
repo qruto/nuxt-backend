@@ -1221,18 +1221,18 @@ describe('the Billing tab', () => {
   function billingTab() {
     return mount(AdminBilling as never, {
       attachTo: document.body,
-      global: { provide: { ...provide, [BackendApiKey as symbol]: { billing: { getBillingConsole: 'billing:getBillingConsole' } } } },
+      global: { provide: { ...provide, [BackendApiKey as symbol]: { billing: { getAdminBilling: 'billing:getAdminBilling' } } } },
     }) as VueWrapper
   }
 
   it('says it is loading until the records land', async () => {
     const wrapper = billingTab()
-    await loadsFirst(wrapper, () => answers.set(key('billing:getBillingConsole', {}), records), '[data-admin="billing-offers"]')
+    await loadsFirst(wrapper, () => answers.set(key('billing:getAdminBilling', {}), records), '[data-admin="billing-offers"]')
     wrapper.unmount()
   })
 
   it('lists the save offers with their reason and outcome, the withdrawals and the consent proofs', async () => {
-    answers.set(key('billing:getBillingConsole', {}), records)
+    answers.set(key('billing:getAdminBilling', {}), records)
     const wrapper = billingTab()
     await flushPromises()
     const offers = wrapper.findAll('[data-admin="billing-offers"] tbody tr')
@@ -1249,8 +1249,8 @@ describe('the Billing tab', () => {
   it('narrows every list to one billing entity', async () => {
     vi.useFakeTimers()
     try {
-      answers.set(key('billing:getBillingConsole', {}), records)
-      answers.set(key('billing:getBillingConsole', { entityId: 'org_9' }), { saveOffers: [], withdrawals: [], consents: [] })
+      answers.set(key('billing:getAdminBilling', {}), records)
+      answers.set(key('billing:getAdminBilling', { entityId: 'org_9' }), { saveOffers: [], withdrawals: [], consents: [] })
       const wrapper = billingTab()
       await flushPromises()
       await wrapper.find('[data-admin="billing-filter"] input').setValue(' org_9 ')
@@ -1265,16 +1265,16 @@ describe('the Billing tab', () => {
   })
 
   it('says the tab is for administrators to anyone else', async () => {
-    answers.set(key('billing:getBillingConsole', {}), null)
+    answers.set(key('billing:getAdminBilling', {}), null)
     const wrapper = billingTab()
     await flushPromises()
     expect(wrapper.text()).toContain('Only administrators see billing records.')
     wrapper.unmount()
   })
 
-  it('shows its tab only while backend/billing.ts re-exports getBillingConsole', async () => {
+  it('shows its tab only while backend/billing.ts re-exports getAdminBilling', async () => {
     const { ADMIN_TABS } = await import('../../src/runtime/auth/components/admin/admin-tabs')
-    expect(ADMIN_TABS.find(tab => tab.key === 'billing')).toMatchObject({ needs: 'billing', has: 'getBillingConsole' })
+    expect(ADMIN_TABS.find(tab => tab.key === 'billing')).toMatchObject({ needs: 'billing', has: 'getAdminBilling' })
   })
 })
 
@@ -1586,8 +1586,8 @@ describe('the Analytics tab', () => {
     }
   }
 
-  async function analyticsTab(answer: RevenueReport | Error, billing: Record<string, unknown> = { getRevenue: 'billing:getRevenue' }) {
-    answers.set(key('billing:getRevenue', { since: revenueWindowStart(30), interval: 'day' }), answer)
+  async function analyticsTab(answer: RevenueReport | Error, billing: Record<string, unknown> = { getAdminRevenue: 'billing:getAdminRevenue' }) {
+    answers.set(key('billing:getAdminRevenue', { since: revenueWindowStart(30), interval: 'day' }), answer)
     const wrapper = mount(AdminAnalytics as never, {
       attachTo: document.body,
       global: { provide: { ...provide, [BackendApiKey as symbol]: { billing } } },
@@ -1658,11 +1658,11 @@ describe('the Analytics tab', () => {
   })
 
   it('reads a year by month when the administrator picks it', async () => {
-    answers.set(key('billing:getRevenue', { since: revenueWindowStart(365), interval: 'month' }), report({ interval: 'month' }))
+    answers.set(key('billing:getAdminRevenue', { since: revenueWindowStart(365), interval: 'month' }), report({ interval: 'month' }))
     const wrapper = await analyticsTab(report())
     await wrapper.find('[data-admin="revenue-window"] select').setValue('365')
     await flushPromises()
-    expect(asked.at(-1)).toEqual({ query: 'billing:getRevenue', args: { since: revenueWindowStart(365), interval: 'month' } })
+    expect(asked.at(-1)).toEqual({ query: 'billing:getAdminRevenue', args: { since: revenueWindowStart(365), interval: 'month' } })
     expect((wrapper.find('[data-admin="revenue-interval"] select').element as HTMLSelectElement).value).toBe('month')
     wrapper.unmount()
   })
@@ -1681,8 +1681,8 @@ describe('the Analytics tab', () => {
     expect(keys.indexOf('analytics')).toBe(keys.indexOf('costs') + 1)
     expect(keys.at(-1)).toBe('system')
     expect(ADMIN_TABS.find(tab => tab.key === 'analytics')!.anyOf).toBe(ANALYTICS_VIEWS)
-    expect(ANALYTICS_VIEWS.map(view => [view.key, view.needs, view.has])).toEqual([['revenue', 'billing', 'getRevenue'], ['growth', 'admin', 'getFunnel']])
-    const wrapper = await analyticsTab(report(), { getOrders: 'billing:getOrders' })
+    expect(ANALYTICS_VIEWS.map(view => [view.key, view.needs, view.has])).toEqual([['revenue', 'billing', 'getAdminRevenue'], ['growth', 'admin', 'getFunnel']])
+    const wrapper = await analyticsTab(report(), { listOrders: 'billing:listOrders' })
     expect(wrapper.find('[data-admin="revenue"]').exists()).toBe(false)
     wrapper.unmount()
   })

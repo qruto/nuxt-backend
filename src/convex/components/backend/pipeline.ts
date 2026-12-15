@@ -21,7 +21,7 @@ const vPendingChange = v.union(v.null(), v.object({ productId: v.string(), appli
 const vNullableNumber = v.union(v.null(), v.number())
 const vNullableString = v.union(v.null(), v.string())
 
-/** A subscription as an adapter reads one (providers/records.ts `Subscription`). */
+/** A subscription as an adapter reads one (providers/records.ts `ProviderSubscription`). */
 const vSubscription = v.object({
   id: v.string(),
   customerId: v.string(),

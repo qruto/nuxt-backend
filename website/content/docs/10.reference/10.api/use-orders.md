@@ -73,7 +73,7 @@ locally: this package keeps no order ledger, so the list is always what the
 provider says it is.
 
 Degrades all the way down: signed-out visitors and backends that have not
-deployed `getOrders` get an empty list rather than an error, and a failed
+deployed `listOrders` get an empty list rather than an error, and a failed
 load lands in `error` instead of rejecting (this is usually rendered by a
 permanently mounted panel). Loads happen in the browser only. `invoice` is
 an action: it rejects on failure and mirrors it into `error`.

@@ -1,4 +1,4 @@
-import type { BillingDelivery, ProviderEntity, Checkout, Invoice, Order, Refund, Subscription } from './records.js'
+import type { BillingDelivery, ProviderEntity, Checkout, Invoice, Order, Refund, ProviderSubscription } from './records.js'
 import type { BillingProviderName, ProviderEnvironment } from './types.js'
 
 // The one interface the four merchants of record are driven through. An
@@ -254,9 +254,9 @@ export interface BillingProvider {
   }
 
   /** A subscription as the provider holds it now: what the pipeline refetches. On Stripe the adapter reads its schedule with it, so `pendingChange` is whole. */
-  getSubscription: (subscriptionId: string) => Promise<Subscription>
+  getSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
   /** Every subscription of a customer, ended ones included: what `billing resync` rebuilds `billingSubscriptions` from. One the adapter cannot read fails the page: a resync never reads it as absent. */
-  listSubscriptions: (customerId: string, cursor?: string) => Promise<ProviderPage<Subscription>>
+  listSubscriptions: (customerId: string, cursor?: string) => Promise<ProviderPage<ProviderSubscription>>
   /** A paid order as the provider holds it now: refetched when a delivery's state of one cannot be ordered against the stored one. */
   getOrder: (orderId: string) => Promise<Order>
   /** Every paid order of a customer: what `billing resync` rebuilds `billingOrders` from. Creem lists transactions, not orders: its adapter maps them. */
@@ -269,16 +269,16 @@ export interface BillingProvider {
    * `pending_if_incomplete`) answers the subscription unchanged. On Stripe a
    * running schedule is released only after the update succeeds, never before.
    */
-  changePlan: (input: ChangePlanInput) => Promise<Subscription>
+  changePlan: (input: ChangePlanInput) => Promise<ProviderSubscription>
   /** Take back a plan change scheduled for the period's end; answers the subscription unchanged when none is scheduled. */
-  cancelPlanChange: (subscriptionId: string) => Promise<Subscription>
+  cancelPlanChange: (subscriptionId: string) => Promise<ProviderSubscription>
   /** Cancel at the period's end, or now with `immediately`. */
-  cancelSubscription: (subscriptionId: string, options?: { immediately?: boolean, reason?: string, comment?: string }) => Promise<Subscription>
+  cancelSubscription: (subscriptionId: string, options?: { immediately?: boolean, reason?: string, comment?: string }) => Promise<ProviderSubscription>
   /** Take a scheduled cancellation back. Dodo: `cancel_at_next_billing_date: false`. */
-  uncancelSubscription: (subscriptionId: string) => Promise<Subscription>
+  uncancelSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
   /** Pause. `until` is required where `capabilities.pause` is `until-date` and refused where it is `until-resumed`. */
-  pauseSubscription: (subscriptionId: string, options?: { until?: number }) => Promise<Subscription>
-  resumeSubscription: (subscriptionId: string) => Promise<Subscription>
+  pauseSubscription: (subscriptionId: string, options?: { until?: number }) => Promise<ProviderSubscription>
+  resumeSubscription: (subscriptionId: string) => Promise<ProviderSubscription>
 
   /** Refund an order, in full or (where `capabilities.refunds` is `partial`) in part. The answer may still be `pending`: the delivery settles it. */
   refundOrder: (input: RefundInput) => Promise<Refund>
@@ -307,7 +307,7 @@ export interface BillingProvider {
     archive: (discountId: string) => Promise<void>
   }
   /** Put a discount of the catalog on a subscription from its next payment, or take it off with `null`, where `capabilities.discounts` is `catalog`. */
-  applyDiscount?: (subscriptionId: string, discountId: string | null) => Promise<Subscription>
+  applyDiscount?: (subscriptionId: string, discountId: string | null) => Promise<ProviderSubscription>
   /** The meter mirror, where `capabilities.meters`: one way, ledger to provider, deduped by each record's id. */
   readonly usage?: {
     ingest: (records: UsageRecord[]) => Promise<void>

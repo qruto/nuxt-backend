@@ -6,6 +6,7 @@ import { clearNuxtData, useNuxtApp, useRouter, useState } from '#app'
 import { backendError } from '#hub/errors'
 import type { PricedPack, PricedPlan, Pricing } from '#hub/billing-records'
 import { createBackendMock, resetBackendMock, type BackendMock, unawaited } from 'nuxt-backend/test-utils'
+import { billingRead, subscriptionRead } from '../helpers/billing-reads'
 import { usePricing, type UsePricingOptions, type UsePricingReturn } from '../../src/runtime/billing/composables/use-pricing'
 import { usePageClock } from '../../src/runtime/billing/utils/pricing-bindings'
 import { diagnostics } from '../../src/runtime/core/utils/diagnostics'
@@ -191,8 +192,10 @@ describe('usePricing', () => {
   it('asks for the promotion the page names, trimmed, beside the currency', async () => {
     const backend = backendWith()
     const asked: unknown[] = []
-    backend.stub('billing:getPricing', (args: unknown) => {
-      asked.push(args)
+    backend.stub('billing:getPricing', (args: Record<string, unknown>) => {
+      // useBilling's own catalog read, which names a subscription's
+      // product, asks for nothing: only usePricing's reads are counted.
+      if (Object.keys(args).length > 0) asked.push(args)
       return PRICING
     })
     await read({ discount: '  launch  ', currency: 'usd' })
@@ -201,7 +204,8 @@ describe('usePricing', () => {
 })
 
 describe('usePricing\'s plan actions', () => {
-  const subscribedTo = (productId: string) => ({ id: 'sub_1', status: 'active', productId, currentPeriodEnd: '2099-01-01T00:00:00.000Z', cancelAtPeriodEnd: false })
+  /** The billing read of a manager on `plan`'s monthly price. */
+  const subscribedTo = (plan: string) => billingRead({ subscription: subscriptionRead(plan, { id: 'sub_1', currentPeriodEnd: Date.parse('2099-01-01T00:00:00.000Z') }) })
 
   it('sends a visitor to sign in, and back to the pricing page they were on', async () => {
     const backend = backendWith()
@@ -210,18 +214,18 @@ describe('usePricing\'s plan actions', () => {
     expect(pricing.bind.planAction({ key: 'pro', name: 'Pro' })).toMatchObject({ type: 'button' })
     await press(pricing, 'pro')
     await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe(`/login?redirect=${encodeURIComponent('/pricing?currency=usd')}`))
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([])
   })
 
   it('checks a signed-in person out at the interval shown, with the address\'s campaign and one discount: the link\'s code, as no price offers the page\'s promotion', async () => {
-    const backend = backendWith({}, PRICING, { 'billing:getCurrentSubscription': null, 'billing:getBillingAccess': { canManage: true } })
-    backend.stub('billing:generateCheckoutLink', () => ({ url: 'https://checkout.example.com/1' }))
+    const backend = backendWith({}, PRICING, { 'billing:getBilling': billingRead() })
+    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/1' }))
     const pricing = await read({ discount: 'launch' }, '/pricing?discount=LAUNCH20&utm_source=newsletter')
     pricing.setInterval('year')
     await press(pricing, 'pro')
     // A checkout takes one discount (the server refuses two), as <PricingTable> sends it.
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({
-      productIds: ['prod_pro_year'],
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({
+      plan: 'pro', interval: 'year',
       discountCode: 'LAUNCH20',
       discount: undefined,
       utm: { source: 'newsletter' },
@@ -231,57 +235,57 @@ describe('usePricing\'s plan actions', () => {
 
   it('checks a plan priced only by the year out at its year, whatever the switch shows', async () => {
     const yearly = { ...PRICING, plans: [...PRICING.plans, plan('annual', { year: price('prod_annual_year', 12000) })] }
-    const backend = backendWith({}, yearly, { 'billing:getCurrentSubscription': null, 'billing:getBillingAccess': { canManage: true } })
-    backend.stub('billing:generateCheckoutLink', () => ({ url: 'https://checkout.example.com/2' }))
+    const backend = backendWith({}, yearly, { 'billing:getBilling': billingRead() })
+    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/2' }))
     const pricing = await read()
     expect(pricing.interval.value).toBe('month')
     await press(pricing, 'annual')
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({ productIds: ['prod_annual_year'] })])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'annual', interval: 'year' })])
   })
 
   it('sells nobody new an archived price: a plan whose monthly price is archived checks out at its year', async () => {
-    const backend = backendWith({}, PRICING, { 'billing:getCurrentSubscription': null, 'billing:getBillingAccess': { canManage: true } })
-    backend.stub('billing:generateCheckoutLink', () => ({ url: 'https://checkout.example.com/3' }))
+    const backend = backendWith({}, PRICING, { 'billing:getBilling': billingRead() })
+    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/3' }))
     const pricing = await read()
     expect(pricing.interval.value).toBe('month')
     await press(pricing, 'team')
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({ productIds: ['prod_team_year'] })])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'team', interval: 'year' })])
   })
 
   it('changes a subscriber to the price of a plan that still sells, past its archived one', async () => {
-    const backend = backendWith({}, PRICING, { 'billing:getCurrentSubscription': subscribedTo('prod_pro'), 'billing:getBillingAccess': { canManage: true } })
-    backend.stub('billing:updateSubscription', () => null)
+    const backend = backendWith({}, PRICING, { 'billing:getBilling': subscribedTo('pro') })
+    backend.stub('billing:changePlan', () => null)
     const pricing = await read()
     expect(pricing.interval.value).toBe('month')
     await press(pricing, 'team')
-    expect(backend.callsTo('billing:updateSubscription')).toEqual([{ productId: 'prod_team_year', proration: 'invoice' }])
+    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'team', interval: 'year', proration: 'invoice' }])
   })
 
   it('changes a subscriber\'s plan instead of checking out, settling it at once as the packaged confirmations do', async () => {
-    const backend = backendWith({}, PRICING, { 'billing:getCurrentSubscription': subscribedTo('prod_pro'), 'billing:getBillingAccess': { canManage: true } })
-    backend.stub('billing:updateSubscription', () => null)
+    const backend = backendWith({}, PRICING, { 'billing:getBilling': subscribedTo('pro') })
+    backend.stub('billing:changePlan', () => null)
     const pricing = await read()
     pricing.setInterval('year')
     await press(pricing, 'team')
     // The switch `useBilling().changeOf` describes, whatever the organization's default proration.
-    expect(backend.callsTo('billing:updateSubscription')).toEqual([{ productId: 'prod_team_year', proration: 'invoice' }])
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([])
+    expect(backend.callsTo('billing:changePlan')).toEqual([{ plan: 'team', interval: 'year', proration: 'invoice' }])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([])
   })
 
   it('checks a gifted plan\'s holder out, since the provider switches no pass', async () => {
-    const pass = { ...subscribedTo('prod_pass'), pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: Date.parse('2099-01-01T00:00:00.000Z') } }
-    const backend = backendWith({}, PRICING, { 'billing:getCurrentSubscription': pass, 'billing:getBillingAccess': { canManage: true } })
-    backend.stub('billing:generateCheckoutLink', () => ({ url: 'https://checkout.example.com/pro' }))
+    const pass = billingRead({ subscription: subscriptionRead('pro', { id: 'pass:sub_1', interval: null, pass: { plan: 'pro', months: 3, startedAt: 0, endsAt: Date.parse('2099-01-01T00:00:00.000Z') } }) })
+    const backend = backendWith({}, PRICING, { 'billing:getBilling': pass })
+    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/pro' }))
     const pricing = await read()
     await press(pricing, 'pro')
-    expect(backend.callsTo('billing:updateSubscription')).toEqual([])
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({ productIds: ['prod_pro'] })])
+    expect(backend.callsTo('billing:changePlan')).toEqual([])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month' })])
   })
 
   it('runs one action at a time, busy on its own button, and frees it when the action fails', async () => {
-    const backend = backendWith({}, PRICING, { 'billing:getCurrentSubscription': null, 'billing:getBillingAccess': { canManage: true } })
+    const backend = backendWith({}, PRICING, { 'billing:getBilling': billingRead() })
     let fail!: () => void
-    backend.stub('billing:generateCheckoutLink', () => new Promise((_resolve, reject) => {
+    backend.stub('billing:createCheckout', () => new Promise((_resolve, reject) => {
       fail = () => reject(backendError('unavailable', { service: 'billing', reason: 'unexpected' }))
     }))
     const pricing = await read()
@@ -290,7 +294,7 @@ describe('usePricing\'s plan actions', () => {
     expect(pricing.bind.planAction({ key: 'pro', name: 'Pro' })).toMatchObject({ 'aria-disabled': 'true', 'data-state': 'pending' })
     expect(pricing.bind.planAction({ key: 'team', name: 'Team' })).toMatchObject({ 'data-state': 'idle' })
     await press(pricing, 'team')
-    expect(backend.callsTo('billing:generateCheckoutLink')).toHaveLength(1)
+    expect(backend.callsTo('billing:createCheckout')).toHaveLength(1)
 
     fail()
     await first
@@ -299,27 +303,27 @@ describe('usePricing\'s plan actions', () => {
   })
 
   it('shows no plan action to a member who manages no billing, and does nothing for a plan it does not price', async () => {
-    const backend = backendWith({}, PRICING, { 'billing:getCurrentSubscription': null, 'billing:getBillingAccess': { canManage: false } })
+    const backend = backendWith({}, PRICING, { 'billing:getBilling': billingRead({ canManage: false }) })
     const pricing = await read()
     expect(pricing.bind.planAction({ key: 'pro', name: 'Pro' })).toEqual({ hidden: true })
 
-    backend.state.queries['billing:getBillingAccess'] = { canManage: true }
+    backend.state.queries['billing:getBilling'] = billingRead()
     await flushPromises()
     await press(pricing, 'enterprise')
     expect(pricing.pending.value).toBeNull()
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([])
   })
 })
 
 describe('usePricing for a view of its own', () => {
   it('binds no action for a view that runs its own, and takes the interval as a v-model', async () => {
-    const backend = backendWith({}, PRICING, { 'billing:getCurrentSubscription': null, 'billing:getBillingAccess': { canManage: true } })
+    const backend = backendWith({}, PRICING, { 'billing:getBilling': billingRead() })
     const pricing = await read({ actions: false })
     expect(pricing.bind.planAction({ key: 'pro', name: 'Pro' })).toEqual({ hidden: true })
     pricing.interval.value = 'year'
     expect(pricing.interval.value).toBe('year')
     expect(pricing.bind.periodSwitch).toMatchObject({ 'aria-checked': 'true' })
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([])
   })
 })
 
@@ -420,14 +424,14 @@ describe('usePricing: the address, the offer window and where a checkout returns
   })
 
   it('answers where each kind of checkout returns, a path on the site made absolute, and checks a plan out to it', async () => {
-    const backend = backendWith({}, PRICING, { 'billing:getCurrentSubscription': null, 'billing:getBillingAccess': { canManage: true } })
-    backend.stub('billing:generateCheckoutLink', () => ({ url: 'https://checkout.example.com/4' }))
+    const backend = backendWith({}, PRICING, { 'billing:getBilling': billingRead() })
+    backend.stub('billing:createCheckout', () => ({ url: 'https://checkout.example.com/4' }))
     const pricing = await read({ successUrl: { plan: chosen => `/welcome?plan=${chosen.key}`, pack: 'https://app.example.com/credits' } })
     expect(pricing.successUrlFor('plan', 'pro')).toBe(`${window.location.origin}/welcome?plan=pro`)
     expect(pricing.successUrlFor('pack', 'small')).toBe('https://app.example.com/credits')
     expect(pricing.successUrlFor('plan', 'unknown')).toBeUndefined()
     await press(pricing, 'pro')
-    expect(backend.callsTo('billing:generateCheckoutLink')).toEqual([expect.objectContaining({ productIds: ['prod_pro'], successUrl: `${window.location.origin}/welcome?plan=pro` })])
+    expect(backend.callsTo('billing:createCheckout')).toEqual([expect.objectContaining({ plan: 'pro', interval: 'month', successUrl: `${window.location.origin}/welcome?plan=pro` })])
     clearNuxtData()
     backendWith()
     expect((await read()).successUrlFor('plan', 'pro')).toBeUndefined()

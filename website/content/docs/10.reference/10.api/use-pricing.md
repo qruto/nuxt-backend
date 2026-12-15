@@ -151,6 +151,7 @@ What `getPricing` answers: the plans and packs on sale, in catalog order.
 | <a id="currencies"></a> `currencies?` | `string`[] | Every currency the catalog prices its products in, its own first: what a currency switch offers. |
 | <a id="promotion-2"></a> `promotion?` | [`PricedPromotion`](#pricedpromotion) | The public promotion `getPricing` was asked for (`discount`: its key or its code), when the catalog has one by that name; each price and pack it applies to carries its [PricedOffer](#pricedoffer). Shown only between its `startsAt` and `endsAt`, which the page compares with its own clock. |
 | <a id="launched"></a> `launched?` | `boolean` | Whether billing sells on this deployment yet: `false` on a production deployment with no provider token or no production catalog, where a pricing page reads "Plans open soon" and every checkout is refused (`unavailable`, reason `not_launched`). `getPricing` always answers it; a backend older than 0.3 leaves it out, which reads as launched. |
+| <a id="capabilities"></a> `capabilities?` | [`BillingCapabilities`](/docs/reference/api/billing#billingcapabilities) | What the provider can do, as `getBilling` returns it: a pricing page read without a session hides what the provider cannot do, a pause say. `getPricing` always answers it. |
 
 ***
 

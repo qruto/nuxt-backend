@@ -183,7 +183,7 @@ async function balance(caller: Caller): Promise<number | undefined> {
 /** A signed-in person whose workspace bought the 100-credit pack on the provider's checkout. */
 async function withCredits(email: string, options: Parameters<typeof asUser>[1] = {}): Promise<Caller> {
   const caller = await asUser(t, { ...options, email })
-  const { url } = await caller.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [ids.products.credits100!], origin: SITE, successUrl: `${SITE}/strips` })
+  const { url } = await caller.action(fn<'action'>('backend:createCheckout'), { pack: 'credits100', origin: SITE, successUrl: `${SITE}/strips` })
   await fake.handle(new Request(`${url}/pay`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'origin': FAKE } }))
   // The payment's deliveries land, then the outbox they filled runs, as the deployment's scheduler would.
   await fake.idle()

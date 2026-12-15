@@ -16,6 +16,7 @@ import { setupEmail } from '#hub/email'
 import { asUser, defineBackendTestApp, seedWorkspace } from 'nuxt-backend/test'
 import { seedRecordCustomer } from '../helpers/billing-records'
 import { signingSecret } from '../helpers/secrets'
+import { catalogItem } from '../helpers/catalog-item'
 
 // Billing's part of an account's erasure and export, as an app runs it with
 // `setupAccount({ billing })`: the provider customer of each billing entity
@@ -132,8 +133,8 @@ async function pay(url: string): Promise<void> {
   await fake.idle()
 }
 
-const buy = async (caller: Caller, productId: string) =>
-  pay((await caller.action(fn<'action'>('billing:generateCheckoutLink'), { productIds: [productId], origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }).url)
+const buy = async (caller: Caller, key: string) =>
+  pay((await caller.action(fn<'action'>('billing:createCheckout'), { ...catalogItem(key), origin: SITE, successUrl: `${SITE}/billing` }) as { url: string }).url)
 
 /** The provider customer keyed by an entity's id, deleted or not. */
 const customerOf = (externalId: string) => Object.values(fake.state.customers).find(customer => customer.externalId === externalId)
@@ -167,7 +168,7 @@ const membersOf = (customerId: string) => Object.values(fake.state.members).filt
 describe('an account\'s erasure', () => {
   test('deletes and anonymizes the customer of each workspace that goes with it, and leaves the customer of one that stays', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await buy(ada, product('pro'))
+    await buy(ada, 'pro')
     const shared = await seedWorkspace(t, { name: 'Shared' })
     const grace = await asUser(t, { email: 'grace@example.com', workspace: shared, workspaceRole: 'owner' })
     await t.mutation(components.backend.adapter.create, { input: { model: 'member', data: { organizationId: shared, userId: ada.userId, role: 'member', createdAt: Date.now() } } } as never)
@@ -191,7 +192,7 @@ describe('an account\'s erasure', () => {
 
   test('is safe to run again: a customer and a member already gone are fine', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await buy(ada, product('pro'))
+    await buy(ada, 'pro')
     const erasure: Erasure = { userId: ada.userId, deleted: [ada.workspaceId!], left: ['org_left_without_a_customer'] }
     await t.action(internalFn('billing:forget'), erasure)
     await fake.idle()
@@ -203,7 +204,7 @@ describe('an account\'s erasure', () => {
 
   test('fails its billing part while the provider refuses, keeps the cache meanwhile, and the erasure runs it again', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await buy(ada, product('pro'))
+    await buy(ada, 'pro')
     // The purchase's own effects ran long before the erasure.
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     await seedCache(ada.workspaceId!)
@@ -253,9 +254,9 @@ describe('an account\'s erasure', () => {
 describe('an account\'s export', () => {
   test('lists each workspace it owns alone with its synced subscriptions and its orders, newest first', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
-    await buy(ada, product('pro'))
+    await buy(ada, 'pro')
     vi.setSystemTime(Date.now() + 60_000)
-    await buy(ada, product('credits500'))
+    await buy(ada, 'credits500')
     const [record] = await t.action(internalFn('billing:exportOf'), { userId: ada.userId, deleted: [ada.workspaceId!] }) as AccountBillingRecord[]
     expect(record!.entityId).toBe(ada.workspaceId)
     expect(record!.subscriptions).toEqual([expect.objectContaining({ productId: product('pro'), status: 'active' })])
@@ -268,7 +269,7 @@ describe('an account\'s export', () => {
   test('lists no orders for an entity that bought nothing, and reads the records, never the provider', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     expect(await t.action(internalFn('billing:exportOf'), { userId: ada.userId, deleted: [ada.workspaceId!] })).toEqual([{ entityId: ada.workspaceId, subscriptions: [], orders: [] }])
-    await buy(ada, product('credits500'))
+    await buy(ada, 'credits500')
     failing(() => true)
     expect(await t.action(internalFn('billing:exportOf'), { userId: ada.userId, deleted: [ada.workspaceId!] })).toEqual([{ entityId: ada.workspaceId, subscriptions: [], orders: [expect.objectContaining({ productId: product('credits500'), status: 'paid' })] }])
   })

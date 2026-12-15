@@ -6,9 +6,10 @@ import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
-import type { Pricing } from '#hub/billing-records'
+import type { Pricing, Billing, Subscription } from '#hub/billing-records'
 import { asUser, defineBackendTestApp } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
+import { catalogItem } from '../helpers/catalog-item'
 
 // Pricing on the fake provider, end to end: a catalog with monthly and
 // yearly prices, a retired plan and two packs is synced to the fake provider,
@@ -123,16 +124,17 @@ async function pay(url: string): Promise<void> {
   await fake.idle()
 }
 
-/** Ada, subscribed to `productId` through a paid checkout. */
-async function subscribed(productId: string) {
+/** Ada, subscribed to the catalog's `key` through a paid checkout. */
+async function subscribed(key: string) {
   const ada = await asUser(t, { email: 'ada@example.com' })
-  const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [productId], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+  const { url } = await ada.action(fn<'action'>('backend:createCheckout'), { ...catalogItem(key), origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
   await pay(url)
   return ada
 }
 
 type Caller = Awaited<ReturnType<typeof asUser>>
-const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<{ productId: string, pendingChange: { productId: string } | null } | null>
+type Current = Subscription | null
+const current = async (caller: Caller): Promise<Current> => ((await caller.query(fn<'query'>('backend:getBilling'), {})) as Billing | null)?.subscription ?? null
 const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
 
 describe('pricing on the fake provider, end to end', () => {
@@ -161,48 +163,47 @@ describe('pricing on the fake provider, end to end', () => {
   test('refuses a checkout of a retired plan, and sells its siblings', async () => {
     const ada = await asUser(t, { email: 'ada@example.com' })
     const { plans } = await pricing()
-    const legacy = plans.find(plan => plan.key === 'legacy')!.prices.month!.productId
-    const refused = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [legacy], origin: SITE, successUrl: `${SITE}/pricing` })
+    expect(plans.find(plan => plan.key === 'legacy')?.retired).toBe(true)
+    const refused = await ada.action(fn<'action'>('backend:createCheckout'), { plan: 'legacy', origin: SITE, successUrl: `${SITE}/pricing` })
       .catch((error: unknown) => getBackendError(error))
-    expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'productIds', reason: 'retired' } })
-    const yearly = plans.find(plan => plan.key === 'pro')!.prices.year!.productId
-    const { url } = await ada.action(fn<'action'>('backend:generateCheckoutLink'), { productIds: [yearly], origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
+    expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'plan', reason: 'retired' } })
+    const { url } = await ada.action(fn<'action'>('backend:createCheckout'), { plan: 'pro', interval: 'year', origin: SITE, successUrl: `${SITE}/pricing` }) as { url: string }
     expect(url).toMatch(`${FAKE}/checkout/`)
   })
 
   test('refuses a plan change to a retired plan as retired, before the provider hears of it', async () => {
     const { plans } = await pricing()
-    const ada = await subscribed(plans.find(plan => plan.key === 'pro')!.prices.month!.productId)
-    const legacy = plans.find(plan => plan.key === 'legacy')!.prices.month!.productId
+    expect(plans.find(plan => plan.key === 'legacy')?.retired).toBe(true)
+    const ada = await subscribed('pro')
     const changes = Object.keys(fake.state.subscriptions).length
-    const refused = await ada.action(fn<'action'>('backend:updateSubscription'), { productId: legacy })
+    const refused = await ada.action(fn<'action'>('backend:changePlan'), { plan: 'legacy' })
       .catch((error: unknown) => getBackendError(error))
-    expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'productId', reason: 'retired' } })
+    expect(refused).toMatchObject({ code: 'invalid_input', data: { field: 'plan', reason: 'retired' } })
     await fake.idle()
     expect(Object.keys(fake.state.subscriptions)).toHaveLength(changes)
-    expect((await current(ada))?.productId).toBe(plans.find(plan => plan.key === 'pro')!.prices.month!.productId)
+    expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'month' })
   })
 
   test('switches a yearly subscriber to the monthly price only when the paid year ends, keeping the year\'s credits and the money', async () => {
     const { plans } = await pricing()
-    const { month, year } = plans.find(plan => plan.key === 'pro')!.prices
-    const ada = await subscribed(year!.productId)
+    expect(plans.find(plan => plan.key === 'pro')!.prices).toMatchObject({ month: expect.anything(), year: expect.anything() })
+    const ada = await subscribed('pro:year')
     expect(await balance(ada)).toBe(6000)
     const orders = Object.keys(fake.state.orders).length
 
     // Asked to settle the difference now, it is scheduled all the same.
-    await ada.action(fn<'action'>('backend:updateSubscription'), { productId: month!.productId, proration: 'prorate' })
+    await ada.action(fn<'action'>('backend:changePlan'), { plan: 'pro', interval: 'month', proration: 'prorate' })
     await fake.idle()
 
-    expect(await current(ada)).toMatchObject({ productId: year!.productId, pendingChange: { productId: month!.productId } })
+    expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: { plan: 'pro', interval: 'month' } })
     expect(await balance(ada)).toBe(6000)
     // Nothing charged or credited back.
     expect(Object.keys(fake.state.orders)).toHaveLength(orders)
 
     // Undone, the year runs on.
-    await ada.action(fn<'action'>('backend:cancelPendingChange'), {})
+    await ada.action(fn<'action'>('backend:cancelPlanChange'), {})
     await fake.idle()
-    expect(await current(ada)).toMatchObject({ productId: year!.productId, pendingChange: null })
+    expect(await current(ada)).toMatchObject({ plan: 'pro', interval: 'year', pendingChange: null })
   })
 
   test('reads the catalog in code: the credits come from it, with no credit benefit at the provider to edit', async () => {

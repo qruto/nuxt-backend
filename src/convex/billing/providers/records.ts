@@ -58,7 +58,7 @@ export interface PendingChange {
 }
 
 /** A subscription as an adapter reads one, from a webhook or from the API. */
-export interface Subscription {
+export interface ProviderSubscription {
   /** The provider's id: Polar a UUID, Stripe `sub_…`, Dodo `sub_…`, Creem `sub_…`. */
   id: string
   /** The provider's customer. Always present on a subscription the provider returns whole. */
@@ -115,7 +115,7 @@ export interface Order {
   /** Polar the order's UUID, Stripe the invoice id for a subscription's charge and the PaymentIntent for a one-time one, Dodo `pay_…`, Creem the transaction of `subscription.paid` or the order of `checkout.completed`. */
   id: string
   customerId: string
-  /** As {@link Subscription.entityId}: a claim the pipeline checks. */
+  /** As {@link ProviderSubscription.entityId}: a claim the pipeline checks. */
   entityId: string | null
   productId: string | null
   subscriptionId: string | null
@@ -133,7 +133,7 @@ export interface Order {
   paidAt: number
   /** The checkout's own metadata, strings only: the gift, the referral and who opened it ride here. */
   metadata: Record<string, string>
-  /** As {@link Subscription.updatedAt}. */
+  /** As {@link ProviderSubscription.updatedAt}. */
   updatedAt: number | null
 }
 
@@ -223,8 +223,8 @@ export type Invoice = { state: 'ready', kind: 'link', url: string } | { state: '
  * (a Stripe subscription schedule names its subscription).
  */
 export type ProviderEvent = (
-  | { type: 'subscription.updated', subscription: Subscription, version: number | null }
-  | { type: 'order.paid', order: Order, subscription?: Subscription, version: number | null, history?: true }
+  | { type: 'subscription.updated', subscription: ProviderSubscription, version: number | null }
+  | { type: 'order.paid', order: Order, subscription?: ProviderSubscription, version: number | null, history?: true }
   | { type: 'order.refunded', refund: Refund, version: number | null }
   | { type: 'order.disputed', refund: Refund, version: number | null }
   | { type: 'customer.deleted', customerId: string }

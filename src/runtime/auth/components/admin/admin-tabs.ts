@@ -61,8 +61,8 @@ export const ADMIN_TABS: readonly AdminTab[] = [
   { key: 'inbox', order: 90, panel: () => import('./AdminInbox.vue'), needs: 'email', has: 'getInboxConsole' },
   // The referral program's totals, top referrers and flagged queue (`getReferralConsole`, `resolveReferral`).
   { key: 'referrals', order: 100, panel: () => import('./AdminReferrals.vue'), needs: 'referrals' },
-  // The billing lifecycle's records: save offers, withdrawals and renewal consent proofs (`getBillingConsole`).
-  { key: 'billing', order: 110, panel: () => import('./AdminBilling.vue'), needs: 'billing', has: 'getBillingConsole' },
+  // The billing lifecycle's records: save offers, withdrawals and renewal consent proofs (`getAdminBilling`).
+  { key: 'billing', order: 110, panel: () => import('./AdminBilling.vue'), needs: 'billing', has: 'getAdminBilling' },
   // The job queue, once backend/jobs.ts defines one (`getQueue`, `listJobs`, `setQueue`, the dead letters).
   { key: 'queue', order: 120, panel: () => import('./AdminQueue.vue'), when: config => hasCapability(config, 'jobs') },
   // What each person's AI calls cost, once backend/ai.ts re-exports `getCosts` from `ai.api`.

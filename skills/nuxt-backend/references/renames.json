@@ -1235,6 +1235,379 @@
     {
       "release": "0.7.0",
       "kind": "export",
+      "from": "Billing",
+      "to": "Billing",
+      "change": "reshaped",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "names what `getBilling` reads; the domain object, 0.6's `Billing`, is `Backend['billing']`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bBilling\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "CurrentSubscriptions",
+      "to": "Billing",
+      "change": "removed",
+      "section": "Exports take plainer names, and a `define` takes the thing itself",
+      "note": "folded into what `getBilling` reads",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bCurrentSubscriptions\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#exports-take-plainer-names-and-a-define-takes-the-thing-itself"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
+      "from": "NeutralSubscription",
+      "to": "ProviderSubscription",
+      "change": "renamed",
+      "section": "Billing keeps its own records, and every provider runs one pipeline",
+      "note": "the record a provider adapter reads; `Subscription` is what `getBilling` answers, in catalog keys and epoch ms",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bNeutralSubscription\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#billing-keeps-its-own-records-and-every-provider-runs-one-pipeline"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.getBillingAccess",
+      "to": "api.backend.getBilling",
+      "change": "removed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "folded into `getBilling`, the one live query `useBilling` runs; its `capabilities`, the provider's column of `BILLING_CAPABILITIES`, replace 0.6's `pause` (read `capabilities.pause === 'until-date'`) and `usageHistory` (the usage history is kept on every provider)",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.getBillingAccess\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.getCurrentSubscription",
+      "to": "api.backend.getBilling",
+      "change": "removed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "folded into `getBilling`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.getCurrentSubscription\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.listAllSubscriptions",
+      "to": "api.backend.getBilling",
+      "change": "removed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "folded into `getBilling`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.listAllSubscriptions\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.getConfiguredProducts",
+      "to": "api.backend.getPricing",
+      "change": "removed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "the catalog is `getPricing`'s, by key; `getBilling` names the plan held by its key, never a provider id",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.getConfiguredProducts\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.generateCheckoutLink",
+      "to": "api.backend.createCheckout",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "takes one catalog item, `{ plan, interval }` or `{ pack }`, in place of `productIds`; a second call returns the open checkout",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.generateCheckoutLink\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.giftCheckout",
+      "to": "api.backend.createGiftCheckout",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.giftCheckout\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.generateCustomerPortalUrl",
+      "to": "api.backend.createPortal",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.generateCustomerPortalUrl\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.updateSubscription",
+      "to": "api.backend.changePlan",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "takes `{ plan, interval }` in place of `productId`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.updateSubscription\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.cancelPendingChange",
+      "to": "api.backend.cancelPlanChange",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.cancelPendingChange\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.getOrders",
+      "to": "api.backend.listOrders",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.getOrders\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.getUsageHistory",
+      "to": "api.backend.listUsageEvents",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "reads the credit ledger on every provider",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.getUsageHistory\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.getReceivedGifts",
+      "to": "api.backend.listGifts",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "one list for both directions: `listGifts({ direction: 'received' })`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.getReceivedGifts\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.getSentGifts",
+      "to": "api.backend.listGifts",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "one list for both directions: `listGifts({ direction: 'sent' })`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.getSentGifts\\b",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.getBillingConsole",
+      "to": "api.backend.getAdminBilling",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.getBillingConsole\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "function",
+      "from": "api.billing.getRevenue",
+      "to": "api.backend.getAdminRevenue",
+      "change": "renamed",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "an administrator's read is `getAdmin<Noun>` or `listAdmin<Nouns>`",
+      "scope": [
+        "backend/**/*.ts",
+        "convex/**/*.ts",
+        "app/**/*.{vue,ts}",
+        "components/**/*.vue",
+        "pages/**/*.vue",
+        "composables/**/*.ts",
+        "layouts/**/*.vue"
+      ],
+      "match": "\\bapi\\.billing\\.getRevenue\\b",
+      "auto": true,
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "option",
+      "from": "CheckoutOptions.productIds",
+      "to": "CheckoutOptions.plan",
+      "change": "reshaped",
+      "section": "Every function is `api.backend.<name>`, named for what it does",
+      "note": "a checkout sells one catalog item: `{ plan, interval }` (the monthly price when `interval` is left out) or `{ pack }`; a provider id is refused",
+      "url": "https://nuxt-backend.dev/docs/ship/releases/upgrade#every-function-is-apibackendname-named-for-what-it-does"
+    },
+    {
+      "release": "0.7.0",
+      "kind": "export",
       "from": "setupAuth",
       "to": "defineBackend({ auth })",
       "change": "removed",

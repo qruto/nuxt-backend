@@ -36,7 +36,7 @@ export interface SubscriptionView {
   product: ProductView | null
 }
 
-/** The entity's current subscription with its product and catalog key, as `getCurrentSubscription` answers. */
+/** The entity's current subscription with its product and catalog key, as the current one is read. */
 export type CurrentView = SubscriptionView & { productKey: string | undefined, product: ProductView }
 
 export interface BillingReads {

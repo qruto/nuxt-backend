@@ -319,7 +319,7 @@ Each action takes an optional `subscriptionId`. You need it only with `setupBill
 
 ## Test it
 
-`createBackendMock` from `nuxt-backend/test-utils` answers the subscription read, so the billing section renders a state with no deployment:
+`createBackendMock` from `nuxt-backend/test-utils` answers the billing read and the catalog, so the billing section renders a state with no deployment:
 
 ```ts [test/app/plan-state.test.ts]
 import { mountSuspended } from '@nuxt/test-utils/runtime'
@@ -331,7 +331,13 @@ afterEach(() => resetBackendMock())
 
 test('a failed payment asks for a new card', async () => {
   createBackendMock({
-    queries: { 'billing:getCurrentSubscription': { id: 'sub_1', status: 'past_due', productId: 'prod_creator' } },
+    queries: {
+      'billing:getPricing': {
+        plans: [{ key: 'creator', name: 'Creator', description: null, retired: false, features: [], featureKeys: [], prices: { month: { productId: 'prod_creator', amount: 900, currency: 'eur', monthly: 900 } } }],
+        packs: [],
+      },
+      'billing:getBilling': { canManage: true, subscription: { id: 'sub_1', plan: 'creator', interval: 'month', status: 'past_due', cancelAtPeriodEnd: false } },
+    },
   })
   const settings = await mountSuspended(WorkspaceSettings, { props: { sections: ['billing'] } })
   expect(settings.find('[data-state="past_due"]').exists()).toBe(true)

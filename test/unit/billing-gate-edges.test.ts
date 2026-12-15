@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
+import { BILLING_CAPABILITIES, setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
 import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 
@@ -178,7 +178,7 @@ describe('getPricing', () => {
     const unsynced = setupBilling(components, { ...config, products: undefined } as unknown as SetupBillingConfig)
     const ctx = makeCtx(null)
     const getPricing = unsynced.api.getPricing as unknown as { _handler: (ctx: unknown, args: object) => Promise<unknown> }
-    expect(await getPricing._handler(ctx, {})).toEqual({ plans: [], packs: [], currencies: [], launched: true })
+    expect(await getPricing._handler(ctx, {})).toEqual({ plans: [], packs: [], currencies: [], launched: true, capabilities: BILLING_CAPABILITIES.polar })
     expect(ctx.runQuery).not.toHaveBeenCalledWith('ref:getBenefitMetadata', expect.anything())
   })
 })

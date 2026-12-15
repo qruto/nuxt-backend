@@ -4,6 +4,7 @@ import { flushPromises } from '@vue/test-utils'
 import { clearNuxtData } from '#app'
 import type { PricedPlan } from '#hub/billing-records'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import { billingRead } from '../helpers/billing-reads'
 import UpgradePrompt from '../../src/runtime/billing/components/UpgradePrompt.vue'
 import { registerComponents } from '../helpers/register-components'
 
@@ -11,7 +12,7 @@ await registerComponents('UpgradePrompt')
 
 // <UpgradePrompt> over the backend mock (nuxt-backend/test-utils), the way an
 // app tests a gated page: the real usePricing reads the scaffolded
-// `getPricing`, and who may buy is the server's `getBillingAccess`.
+// `getPricing`, and who may buy is the server's `getBilling`.
 // The plans it offers are the catalog's, by each plan's featureKeys: what
 // `requireFeature` names on the server.
 
@@ -42,7 +43,7 @@ beforeEach(() => {
     user: {},
     queries: {
       'billing:getPricing': { plans: PLANS, packs: [] },
-      'billing:getBillingAccess': { canManage: true },
+      'billing:getBilling': billingRead(),
     },
   })
 })
@@ -79,7 +80,7 @@ describe('<UpgradePrompt>, on the backend mock', () => {
   })
 
   it('asks a member who manages no billing to ask an owner or admin, with no link', async () => {
-    backend.state.queries['billing:getBillingAccess'] = { canManage: false }
+    backend.state.queries['billing:getBilling'] = billingRead({ canManage: false })
     const wrapper = await mountPrompt({ feature: 'reports' })
     expect(action(wrapper).exists()).toBe(false)
     expect(wrapper.find('[data-upgrade="note"]').text()).toBe('Ask the workspace\'s owner or an admin to upgrade.')

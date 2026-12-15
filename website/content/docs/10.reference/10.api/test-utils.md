@@ -194,7 +194,7 @@ One call the mock answered: a backend function by its name, or an auth client me
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="kind"></a> `kind` | `"query"` \| `"action"` \| `"mutation"` \| `"auth"` | **`Experimental`** |
-| <a id="name-2"></a> `name` | `string` | **`Experimental`** `'backend:generateCheckoutLink'` for a function, `'organization.setActive'` for an auth client method. |
+| <a id="name-2"></a> `name` | `string` | **`Experimental`** `'backend:createCheckout'` for a function, `'organization.setActive'` for an auth client method. |
 | <a id="args"></a> `args` | `unknown` | **`Experimental`** |
 
 ***

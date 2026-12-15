@@ -231,7 +231,7 @@ afterEach(() => {
 })
 
 describe('buying a gift', () => {
-  const giftCheckout = (instance = gifts) => handlerOf(instance.giftCheckout)
+  const giftCheckout = (instance = gifts) => handlerOf(instance.createGiftCheckout)
 
   it('buys the pack on the purchaser\'s own entity, the gift in its metadata, codes off, with no trace of the recipient', async () => {
     const { ctx, called } = world()
@@ -602,7 +602,7 @@ describe('claiming a gift', () => {
       .rejects.toMatchObject({ data: { code: 'forbidden', reason: 'impersonating' } })
     await expect(claimGift()(world(paid, { claims: recipient, account: { role: 'user', banned: true } }).ctx, { giftId: 'gift-1' }))
       .rejects.toMatchObject({ data: { code: 'forbidden', reason: 'banned' } })
-    expect(await handlerOf(gifts.getReceivedGifts)(world(paid, { claims: recipient, account: { role: 'user', banned: true } }).ctx, {})).toBeNull()
+    expect(await handlerOf(gifts.listGifts)(world(paid, { claims: recipient, account: { role: 'user', banned: true } }).ctx, { direction: 'received' })).toBeNull()
     expect(polar).toEqual([])
   })
 
@@ -704,16 +704,18 @@ describe('received gifts', () => {
     ]
     ctx.runQuery.mockImplementation(async (ref: unknown, args?: unknown) => (nameOf(ref) === 'gifts.listByEmail' ? rows : liveAccount(nameOf(ref), args) ?? null))
 
-    const received = await handlerOf(gifts.getReceivedGifts)(ctx, {})
+    const received = await handlerOf(gifts.listGifts)(ctx, { direction: 'received' })
 
     expect(called('runQuery', 'gifts.listByEmail')).toEqual([{ email: 'r@example.com' }])
     expect(received).toStrictEqual([{ id: 'gift-1', purchaserName: 'Buyer at', pack: 'credits500', productIds: ['p_pack'], message: 'Enjoy!', status: 'paid', createdAt: 1, paidAt: undefined, claimedAt: undefined, plan: undefined, months: undefined, deliveredAt: undefined }])
   })
 
   it('is null for a caller nobody signed in as, and for an address never proved', async () => {
-    expect(await handlerOf(gifts.getReceivedGifts)(world({}, { claims: null }).ctx, {})).toBeNull()
+    expect(await handlerOf(gifts.listGifts)(world({}, { claims: null }).ctx, { direction: 'received' })).toBeNull()
+    // The purchaser's side reads the same way.
+    expect(await handlerOf(gifts.listGifts)(world({}, { claims: null }).ctx, { direction: 'sent' })).toBeNull()
     const unverified = world({}, { claims: { ...recipient, emailVerified: false } })
-    expect(await handlerOf(gifts.getReceivedGifts)(unverified.ctx, {})).toBeNull()
+    expect(await handlerOf(gifts.listGifts)(unverified.ctx, { direction: 'received' })).toBeNull()
     expect(unverified.ctx.runQuery).not.toHaveBeenCalled()
   })
 })

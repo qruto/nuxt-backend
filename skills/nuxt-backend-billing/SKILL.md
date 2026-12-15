@@ -173,7 +173,7 @@ credits and gifts.
   spend.
 - An agent reads with `billing:read` and hands out checkout links with `billing:checkout`, but
   never opens the portal or changes the plan.
-- Hide buttons with `useBilling().canManage` (the scaffolded `getBillingAccess`), and check a
+- Hide buttons with `useBilling().canManage` (read from `getBilling`), and check a
   caller in your own function with `billing.requireEntity(ctx, { access: 'manage' })`. Table:
   https://nuxt-backend.dev/docs/build/billing/setup#who-may-buy-for-a-workspace.
 

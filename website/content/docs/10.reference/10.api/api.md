@@ -92,13 +92,13 @@ const cancelGift: PackagedApi["cancelGift"];
 
 ***
 
-### cancelPendingChange
+### cancelPlanChange
 
 ```ts
-const cancelPendingChange: PackagedApi["cancelPendingChange"];
+const cancelPlanChange: PackagedApi["cancelPlanChange"];
 ```
 
-`backend:cancelPendingChange`: a public action of billing, with the `billing` key.
+`backend:cancelPlanChange`: a public action of billing, with the `billing` key.
 
 ***
 
@@ -119,6 +119,16 @@ const changeGiftRecipient: PackagedApi["changeGiftRecipient"];
 ```
 
 `backend:changeGiftRecipient`: a public action of billing, with the `billing` key.
+
+***
+
+### changePlan
+
+```ts
+const changePlan: PackagedApi["changePlan"];
+```
+
+`backend:changePlan`: a public action of billing, with the `billing` key.
 
 ***
 
@@ -182,6 +192,26 @@ const confirmEmailTopic: PackagedApi["confirmEmailTopic"];
 
 ***
 
+### createCheckout
+
+```ts
+const createCheckout: PackagedApi["createCheckout"];
+```
+
+`backend:createCheckout`: a public action of billing, with the `billing` key.
+
+***
+
+### createGiftCheckout
+
+```ts
+const createGiftCheckout: PackagedApi["createGiftCheckout"];
+```
+
+`backend:createGiftCheckout`: a public action of billing, with the `billing` key.
+
+***
+
 ### createInvite
 
 ```ts
@@ -189,6 +219,16 @@ const createInvite: PackagedApi["createInvite"];
 ```
 
 `backend:createInvite`: a public mutation of access.
+
+***
+
+### createPortal
+
+```ts
+const createPortal: PackagedApi["createPortal"];
+```
+
+`backend:createPortal`: a public action of billing, with the `billing` key.
 
 ***
 
@@ -312,26 +352,6 @@ const flagCrime: PackagedApi["flagCrime"];
 
 ***
 
-### generateCheckoutLink
-
-```ts
-const generateCheckoutLink: PackagedApi["generateCheckoutLink"];
-```
-
-`backend:generateCheckoutLink`: a public action of billing, with the `billing` key.
-
-***
-
-### generateCustomerPortalUrl
-
-```ts
-const generateCustomerPortalUrl: PackagedApi["generateCustomerPortalUrl"];
-```
-
-`backend:generateCustomerPortalUrl`: a public action of billing, with the `billing` key.
-
-***
-
 ### generateUploadUrl
 
 ```ts
@@ -392,6 +412,26 @@ const getActivation: PackagedApi["getActivation"];
 
 ***
 
+### getAdminBilling
+
+```ts
+const getAdminBilling: PackagedApi["getAdminBilling"];
+```
+
+`backend:getAdminBilling`: a public query of billing, with the `billing` key.
+
+***
+
+### getAdminRevenue
+
+```ts
+const getAdminRevenue: PackagedApi["getAdminRevenue"];
+```
+
+`backend:getAdminRevenue`: a public action of billing, with the `billing` key.
+
+***
+
 ### getAnnouncements
 
 ```ts
@@ -432,23 +472,13 @@ const getAuthUser: PackagedApi["getAuthUser"];
 
 ***
 
-### getBillingAccess
+### getBilling
 
 ```ts
-const getBillingAccess: PackagedApi["getBillingAccess"];
+const getBilling: PackagedApi["getBilling"];
 ```
 
-`backend:getBillingAccess`: a public query of billing, with the `billing` key.
-
-***
-
-### getBillingConsole
-
-```ts
-const getBillingConsole: PackagedApi["getBillingConsole"];
-```
-
-`backend:getBillingConsole`: a public query of billing, with the `billing` key.
+`backend:getBilling`: a public query of billing, with the `billing` key.
 
 ***
 
@@ -459,16 +489,6 @@ const getCancelFlow: PackagedApi["getCancelFlow"];
 ```
 
 `backend:getCancelFlow`: a public query of billing, with the `billing` key.
-
-***
-
-### getConfiguredProducts
-
-```ts
-const getConfiguredProducts: PackagedApi["getConfiguredProducts"];
-```
-
-`backend:getConfiguredProducts`: a public query of billing, with the `billing` key.
 
 ***
 
@@ -509,16 +529,6 @@ const getCredits: PackagedApi["getCredits"];
 ```
 
 `backend:getCredits`: a public query of billing, with the `billing` key.
-
-***
-
-### getCurrentSubscription
-
-```ts
-const getCurrentSubscription: PackagedApi["getCurrentSubscription"];
-```
-
-`backend:getCurrentSubscription`: a public query of billing, with the `billing` key.
 
 ***
 
@@ -642,16 +652,6 @@ const getOnboarding: PackagedApi["getOnboarding"];
 
 ***
 
-### getOrders
-
-```ts
-const getOrders: PackagedApi["getOrders"];
-```
-
-`backend:getOrders`: a public action of billing, with the `billing` key.
-
-***
-
 ### getPricing
 
 ```ts
@@ -669,16 +669,6 @@ const getPushConfig: PackagedApi["getPushConfig"];
 ```
 
 `backend:getPushConfig`: a public query of notifications.
-
-***
-
-### getReceivedGifts
-
-```ts
-const getReceivedGifts: PackagedApi["getReceivedGifts"];
-```
-
-`backend:getReceivedGifts`: a public query of billing, with the `billing` key.
 
 ***
 
@@ -722,16 +712,6 @@ const getReports: PackagedApi["getReports"];
 
 ***
 
-### getRevenue
-
-```ts
-const getRevenue: PackagedApi["getRevenue"];
-```
-
-`backend:getRevenue`: a public action of billing, with the `billing` key.
-
-***
-
 ### getSandboxInbox
 
 ```ts
@@ -739,16 +719,6 @@ const getSandboxInbox: PackagedApi["getSandboxInbox"];
 ```
 
 `backend:getSandboxInbox`: a public action of email.
-
-***
-
-### getSentGifts
-
-```ts
-const getSentGifts: PackagedApi["getSentGifts"];
-```
-
-`backend:getSentGifts`: a public query of billing, with the `billing` key.
 
 ***
 
@@ -789,16 +759,6 @@ const getUnreadCount: PackagedApi["getUnreadCount"];
 ```
 
 `backend:getUnreadCount`: a public query of notifications.
-
-***
-
-### getUsageHistory
-
-```ts
-const getUsageHistory: PackagedApi["getUsageHistory"];
-```
-
-`backend:getUsageHistory`: a public action of billing, with the `billing` key.
 
 ***
 
@@ -872,16 +832,6 @@ const getWorkspace: PackagedApi["getWorkspace"];
 
 ***
 
-### giftCheckout
-
-```ts
-const giftCheckout: PackagedApi["giftCheckout"];
-```
-
-`backend:giftCheckout`: a public action of billing, with the `billing` key.
-
-***
-
 ### grantConsent
 
 ```ts
@@ -942,16 +892,6 @@ const listAllActivity: PackagedApi["listAllActivity"];
 
 ***
 
-### listAllSubscriptions
-
-```ts
-const listAllSubscriptions: PackagedApi["listAllSubscriptions"];
-```
-
-`backend:listAllSubscriptions`: a public query of billing, with the `billing` key.
-
-***
-
 ### listFlags
 
 ```ts
@@ -959,6 +899,16 @@ const listFlags: PackagedApi["listFlags"];
 ```
 
 `backend:listFlags`: a public query of flags.
+
+***
+
+### listGifts
+
+```ts
+const listGifts: PackagedApi["listGifts"];
+```
+
+`backend:listGifts`: a public query of billing, with the `billing` key.
 
 ***
 
@@ -982,6 +932,16 @@ const listNotifications: PackagedApi["listNotifications"];
 
 ***
 
+### listOrders
+
+```ts
+const listOrders: PackagedApi["listOrders"];
+```
+
+`backend:listOrders`: a public action of billing, with the `billing` key.
+
+***
+
 ### listSessions
 
 ```ts
@@ -999,6 +959,16 @@ const listSignInAlerts: PackagedApi["listSignInAlerts"];
 ```
 
 `backend:listSignInAlerts`: a public query of auth.
+
+***
+
+### listUsageEvents
+
+```ts
+const listUsageEvents: PackagedApi["listUsageEvents"];
+```
+
+`backend:listUsageEvents`: a public action of billing, with the `billing` key.
 
 ***
 
@@ -1479,16 +1449,6 @@ const updateProfile: PackagedApi["updateProfile"];
 ```
 
 `backend:updateProfile`: a public mutation of auth.
-
-***
-
-### updateSubscription
-
-```ts
-const updateSubscription: PackagedApi["updateSubscription"];
-```
-
-`backend:updateSubscription`: a public action of billing, with the `billing` key.
 
 ***
 

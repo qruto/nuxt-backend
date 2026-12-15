@@ -22,7 +22,9 @@ beforeEach(() => {
     queries: {
       // As getPricing answers: in the currency asked for when the catalog prices it, else its own.
       'billing:getPricing': (args: { currency?: string }): Pricing => {
-        asked.push(args.currency)
+        // useBilling's own catalog read, which names a subscription's
+        // product, asks in no currency: only usePricing's reads are counted.
+        if (args.currency !== undefined) asked.push(args.currency)
         return { plans: [], packs: [], currency: args.currency === 'eur' ? 'eur' : 'usd', currencies: ['usd', 'eur'] }
       },
     },

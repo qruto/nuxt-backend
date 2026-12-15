@@ -862,7 +862,7 @@ const BACKEND_EVENTS: {
      };
      channels: readonly [];
      description: "A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`.";
-     recordedBy: "`billing:generateCheckoutLink` and `billing.checkout`";
+     recordedBy: "`createCheckout` and `billing.checkout`";
   };
   "billing.plan_changed": {
      scope: "entity";
@@ -872,7 +872,7 @@ const BACKEND_EVENTS: {
      };
      channels: readonly ["in-app"];
      description: "A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription.";
-     recordedBy: "`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`";
+     recordedBy: "`changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription` and `resumeSubscription`";
   };
   "billing.subscription_created": {
      scope: "entity";
@@ -1529,21 +1529,21 @@ derives and what records it.
 | `ai.spend_limit_reached.channels` | readonly \[\] | `[]` |
 | `ai.spend_limit_reached.description` | `` "What AI cost the whole app today (UTC), `usd`, reached the daily spend limit, `limit` (US dollars), so the app turned the `pause_ai` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators' view shows it." `` | 'What AI cost the whole app today (UTC), \`usd\`, reached the daily spend limit, \`limit\` (US dollars), so the app turned the \`pause\_ai\` kill switch on until the next UTC day begins, when it lifts by itself. By the app: no one signed in acted, and the administrators\\' view shows it.' |
 | `ai.spend_limit_reached.recordedBy` | `` "The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)" `` | `` 'The cost record that reached `setupAi({ spendLimit })` (`costs.checkSpendLimit` in the `backend` component)' `` |
-| <a id="property-billingcheckout_started"></a> `billing.checkout_started` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`." ``; `recordedBy`: `` "`billing:generateCheckoutLink` and `billing.checkout`" ``; \} | - |
+| <a id="property-billingcheckout_started"></a> `billing.checkout_started` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; \}; `channels`: readonly \[\]; `description`: `` "A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`." ``; `recordedBy`: `` "`createCheckout` and `billing.checkout`" ``; \} | - |
 | `billing.checkout_started.scope` | `"entity"` | `'entity'` |
 | `billing.checkout_started.data` | \{ `productId`: `"string"`; \} | - |
 | `billing.checkout_started.data.productId` | `"string"` | `STRING` |
 | `billing.checkout_started.channels` | readonly \[\] | `[]` |
 | `billing.checkout_started.description` | `` "A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`." `` | `` 'A billing manager opened a checkout for a plan or a pack: `productId` is the provider product. Paying for it records `billing.order_paid`.' `` |
-| `billing.checkout_started.recordedBy` | `` "`billing:generateCheckoutLink` and `billing.checkout`" `` | `` '`billing:generateCheckoutLink` and `billing.checkout`' `` |
-| <a id="property-billingplan_changed"></a> `billing.plan_changed` | \{ `scope`: `"entity"`; `data`: \{ `change`: `"string"`; `productId`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription." ``; `recordedBy`: `` "`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`" ``; \} | - |
+| `billing.checkout_started.recordedBy` | `` "`createCheckout` and `billing.checkout`" `` | `` '`createCheckout` and `billing.checkout`' `` |
+| <a id="property-billingplan_changed"></a> `billing.plan_changed` | \{ `scope`: `"entity"`; `data`: \{ `change`: `"string"`; `productId`: `"string?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription." ``; `recordedBy`: `` "`changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription` and `resumeSubscription`" ``; \} | - |
 | `billing.plan_changed.scope` | `"entity"` | `'entity'` |
 | `billing.plan_changed.data` | \{ `change`: `"string"`; `productId`: `"string?"`; \} | - |
 | `billing.plan_changed.data.change` | `"string"` | `STRING` |
 | `billing.plan_changed.data.productId` | `"string?"` | `OPTIONAL_STRING` |
 | `billing.plan_changed.channels` | readonly \[`"in-app"`\] | - |
 | `billing.plan_changed.description` | `` "A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription." `` | `` 'A billing manager changed the subscription: `change` is `plan` (to `productId`), `cancel`, `uncancel`, `cancel_pending`, `pause` or `resume`. `targetId` is the subscription.' `` |
-| `billing.plan_changed.recordedBy` | `` "`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`" `` | `` '`billing:updateSubscription`, `cancelSubscription`, `uncancelSubscription`, `cancelPendingChange`, `pauseSubscription` and `resumeSubscription`' `` |
+| `billing.plan_changed.recordedBy` | `` "`changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription` and `resumeSubscription`" `` | `` '`changePlan`, `cancelSubscription`, `uncancelSubscription`, `cancelPlanChange`, `pauseSubscription` and `resumeSubscription`' `` |
 | <a id="property-billingsubscription_created"></a> `billing.subscription_created` | \{ `scope`: `"entity"`; `data`: \{ `productId`: `"string"`; `interval`: `"string?"`; `trialEndsAt`: `"number?"`; `trialDays`: `"number?"`; \}; `channels`: readonly \[`"in-app"`\]; `description`: `` "A paid subscription started at the provider. `targetId` is the subscription; `interval` is its billing period (`month`, `year`), and a trial's end (`trialEndsAt`, epoch ms) and length in days (`trialDays`) when it starts with one." ``; `recordedBy`: `` "The billing webhook (`/billing/events`), for the entity the customer belongs to; a free plan's own events record nothing" ``; \} | - |
 | `billing.subscription_created.scope` | `"entity"` | `'entity'` |
 | `billing.subscription_created.data` | \{ `productId`: `"string"`; `interval`: `"string?"`; `trialEndsAt`: `"number?"`; `trialDays`: `"number?"`; \} | - |

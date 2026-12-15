@@ -17,7 +17,7 @@ import { useBackendNamespace } from '../../../core/utils/namespace'
 
 /** The billing function the tab reads, re-exported from `backend/billing.ts`. */
 interface BillingAdminRefs {
-  getBillingConsole?: FunctionReference<'query', 'public', { entityId?: string }, BillingConsole | null>
+  getAdminBilling?: FunctionReference<'query', 'public', { entityId?: string }, BillingConsole | null>
 }
 
 type SaveOfferRow = BillingConsole['saveOffers'][number]
@@ -35,7 +35,7 @@ export function useBillingTab() {
   /** The billing entity to narrow to, as typed: a workspace's id, or an account's with `billTo: 'user'`. */
   const entity = ref('')
   const entityId = refDebounced(computed(() => entity.value.trim()), 300)
-  const read = useAdminQuery(api.getBillingConsole, () => (signedOut.value ? 'skip' : (entityId.value ? { entityId: entityId.value } : {})))
+  const read = useAdminQuery(api.getAdminBilling, () => (signedOut.value ? 'skip' : (entityId.value ? { entityId: entityId.value } : {})))
   const { t, errorMessage, locale } = useLabels('admin')
   // The cancellation reasons in the cancel flow's own words.
   const reasons = useLabels('cancelFlow')

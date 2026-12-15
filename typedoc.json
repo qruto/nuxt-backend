@@ -93,6 +93,7 @@
   // warns when an entry stops being referenced, so the list cannot go stale.
   "intentionallyNotExported": [
     "src/convex/test.ts:AnySchema",
+    "src/convex/billing/types/surface.ts:BillingDomain",
     "src/convex/test.ts:modules",
     "src/convex/components/backend/schema.ts:default",
     "src/convex/access/waitlist/index.ts:SetupWaitlistOptions",

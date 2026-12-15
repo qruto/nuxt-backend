@@ -14,7 +14,7 @@ export type FunctionKind = 'query' | 'mutation' | 'action'
 /** One Convex function call the stub served, over HTTP or the sync WebSocket. */
 export interface RecordedCall {
   kind: FunctionKind
-  /** Canonical `module:function` path, e.g. `billing:getConfiguredProducts`. */
+  /** Canonical `module:function` path, e.g. `billing:getPricing`. */
   path: string
   args: unknown
   transport: 'http' | 'ws'

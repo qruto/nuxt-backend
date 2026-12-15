@@ -1,4 +1,4 @@
-import type { Order, PendingChange, Refund, Subscription, SubscriptionStatus } from '../providers/records.js'
+import type { Order, PendingChange, Refund, ProviderSubscription, SubscriptionStatus } from '../providers/records.js'
 import type { BillingProviderName } from '../providers/types.js'
 
 // What a verified delivery does to a billing row, as pure functions: the
@@ -95,7 +95,7 @@ interface Stored {
  * is of the catalog's free product now, so it is no paid plan. `activated`:
  * it was `active` at least once, so a trial's first charge has been paid.
  */
-export type SubscriptionRow = Fields<Omit<Subscription, 'id' | 'entityId' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
+export type SubscriptionRow = Fields<Omit<ProviderSubscription, 'id' | 'entityId' | 'updatedAt'> & Stored & { subscriptionId: string, entityId: string, free: boolean, activated: boolean }>
 
 /** An order's stored state: `billingOrderFields` with what was taken back of it, and whether its payment was announced. */
 export type OrderRow = Fields<Omit<Order, 'id' | 'entityId' | 'updatedAt'> & Stored & {
@@ -222,7 +222,7 @@ export interface Applied<Row> {
 
 /** A subscription state to apply. */
 export interface IncomingSubscription {
-  subscription: Subscription
+  subscription: ProviderSubscription
   /** The entity, already checked against `billingCustomers`: used for a first write only; a stored row keeps its own. */
   entityId: string
   provider: BillingProviderName

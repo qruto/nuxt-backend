@@ -7,7 +7,7 @@ import { readAndApply, type ReadLoop } from '../../src/convex/billing/pipeline/r
 import type { DeliveryPlan, DeliveryStore } from '../../src/convex/billing/pipeline/deliver'
 import { BILLING_CAPABILITIES } from '../../src/convex/billing/providers/capabilities'
 import type { BillingProvider, BillingProviderOptions, ProviderProduct } from '../../src/convex/billing/providers/provider'
-import type { BillingDelivery, ProviderEntity, ProviderEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { BillingDelivery, ProviderEntity, ProviderEvent, Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
 import type { BillingProviderName } from '../../src/convex/billing/providers/types'
 
@@ -70,7 +70,7 @@ export interface EventCase {
 
 /** What the provider's API holds while a case runs: the fake answers from it. */
 export interface World {
-  subscription: Subscription
+  subscription: ProviderSubscription
   order: Order
   refund: Refund
   /** Whether the provider already has a customer of the entity. */
@@ -128,7 +128,7 @@ export interface ProviderFixtures {
    */
   lacks?: { pendingChange?: true, refundRead?: true, reversalOutcomes?: true, pageEnd?: true }
   /** The provider's webhook body for a subscription in this state. */
-  subscriptionEvent: (state: Subscription, delivery: DeliveryStamp) => string
+  subscriptionEvent: (state: ProviderSubscription, delivery: DeliveryStamp) => string
   /** The same, in one of the provider's own statuses. */
   statusEvent: (status: string, delivery: DeliveryStamp) => string
   /** A subscription's body that names an entity only under keys the adapter must not read. */
@@ -150,7 +150,7 @@ export interface ProviderFixtures {
   /** Each subscribed event with what it reads as; one with no case here fails "reads every subscribed event". */
   events: EventCase[]
   /** Every status the provider's subscription can have, with the package's word for it. */
-  statuses: Record<string, Subscription['status']>
+  statuses: Record<string, ProviderSubscription['status']>
   /** The API's answer to a request: a JSON body, or a `Response` for a refusal. */
   api: (request: SentRequest, world: World) => unknown
 }
@@ -168,7 +168,7 @@ const P2 = P1 + 30 * DAY
 const entity: ProviderEntity = { id: 'entity_1', kind: 'user', email: 'delivered+suite@resend.dev' }
 
 /** A subscription of the suite, active in its first period. */
-export const subscriptionState = (over: Partial<Subscription> = {}): Subscription => ({
+export const subscriptionState = (over: Partial<ProviderSubscription> = {}): ProviderSubscription => ({
   id: 'sub_1',
   customerId: 'cus_1',
   entityId: entity.id,
@@ -187,7 +187,7 @@ export const subscriptionState = (over: Partial<Subscription> = {}): Subscriptio
   ...over,
 })
 
-const ended = (updatedAt: number, over: Partial<Subscription> = {}): Subscription => subscriptionState({ status: 'ended', endedAt: updatedAt, currentPeriodEnd: null, updatedAt, ...over })
+const ended = (updatedAt: number, over: Partial<ProviderSubscription> = {}): ProviderSubscription => subscriptionState({ status: 'ended', endedAt: updatedAt, currentPeriodEnd: null, updatedAt, ...over })
 
 /** The order that paid for the suite's subscription's first period. */
 export const orderState = (over: Partial<Order> = {}): Order => ({
@@ -331,7 +331,7 @@ export function memoryPipeline({ provider, free = new Set(), read, now, holds = 
       return run(delivery)
     },
     /** Apply what a resync read from the provider: subscriptions as they are, orders as history. */
-    resync(listed: { subscriptions?: Subscription[], orders?: Order[] }): Promise<ApplyDeliveryResult> {
+    resync(listed: { subscriptions?: ProviderSubscription[], orders?: Order[] }): Promise<ApplyDeliveryResult> {
       const startedAt = now()
       return mutate({ provider, deliveryId: `resync:${++calls}`, receivedAt: startedAt, events: [], reads: resyncReads(provider, listed, startedAt) })
     },
@@ -387,7 +387,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       if (!delivery?.events[0]) throw new Error('The delivery did not verify, or read as nothing.')
       return delivery.events[0]
     }
-    const subscriptionOf = async (state: Subscription): Promise<Subscription> => {
+    const subscriptionOf = async (state: ProviderSubscription): Promise<ProviderSubscription> => {
       const event = await read(delivery => fixtures.subscriptionEvent(state, delivery))
       if (event.type !== 'subscription.updated') throw new Error(`Read as ${event.type}.`)
       return event.subscription
@@ -403,14 +403,14 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       let clock = NOW
       const rows = memoryPipeline({ provider: name, free, read: adapter, now: () => ++clock, holds })
       const delivered = async (body: (delivery: DeliveryStamp) => string, id?: string): Promise<string[]> => outcomesOf(await rows.deliver(await deliver(body, { id })))
-      const lateSubscription = (state: Subscription, id?: string) => delivered(delivery => fixtures.subscriptionEvent(state, delivery), id)
+      const lateSubscription = (state: ProviderSubscription, id?: string) => delivered(delivery => fixtures.subscriptionEvent(state, delivery), id)
       const lateRefund = (refund: Refund) => delivered(delivery => fixtures.refundEvent(refund, delivery))
       return {
         ...rows,
         delivered,
         lateSubscription,
         lateRefund,
-        subscription: (state: Subscription, id?: string) => {
+        subscription: (state: ProviderSubscription, id?: string) => {
           world.subscription = state
           return lateSubscription(state, id)
         },
@@ -664,7 +664,7 @@ export function describeProvider(name: BillingProviderName, makeAdapter: MakeAda
       const renewed = subscriptionState({ currentPeriodStart: P2, currentPeriodEnd: P2 + 30 * DAY, updatedAt: P2 })
       const secondOrder = (over: Partial<Order> = {}): Order => orderState({ id: 'ord_2', periodStart: P2, periodEnd: P2 + 30 * DAY, paidAt: P2 + 1000, updatedAt: P2 + 2000, ...over })
       const FREE = new Set(['prod_free'])
-      const freeState = (updatedAt: number): Subscription => subscriptionState({ productId: 'prod_free', amount: 0, updatedAt })
+      const freeState = (updatedAt: number): ProviderSubscription => subscriptionState({ productId: 'prod_free', amount: 0, updatedAt })
       const reads = (rows: { refetched: Refetch[] }): string[] => rows.refetched.map(asked => `${asked.kind}:${asked.id}`)
 
       it('a subscription the records do not hold is read from the provider, never stored from the delivery\'s payload', async () => {

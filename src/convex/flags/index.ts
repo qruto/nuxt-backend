@@ -6,7 +6,7 @@ import { backendError } from '../core/errors.js'
 import { BACKEND_FLAG_KEYS, BACKEND_FLAGS, type BackendFlag, evaluateFlag, type FlagDefinition, type FlagDefinitions, type FlagOverride, type FlagRolloutSubject, type FlagSubject, isBackendFlag, isOverrideProblem, normalizeOverride } from './rules.js'
 import type { Audit } from '../events/index.js'
 import type { BackendEventData } from '../events/catalog.js'
-import type { Billing } from '../billing/index.js'
+import type { BillingDomain } from '../billing/types/surface.js'
 import { type AdapterFindOne, type Administrators, createAccessReads } from '../core/policy.js'
 import { packagedBuilders } from '../core/packaged.js'
 import { vAdminFlag, vFlagValues } from './validators.js'
@@ -91,7 +91,7 @@ export interface SetupFlagsOptions<F extends FlagDefinitions> {
   /** The app's audit trail: every change is recorded on it as `flag.changed`. */
   audit: Pick<Audit, 'recordBackendEvent'>
   /** The app's billing: a flag's plan targets match the plans the caller's billing entity is on. Without it, none do. */
-  billing?: Pick<Billing, 'activePlans'>
+  billing?: Pick<BillingDomain, 'activePlans'>
   /** The app-wide roles that read and change flags, read fresh. Default `['admin']`: pass the same as `setupAdmin` and `setupAuth({ admin })`. */
   adminRoles?: readonly string[]
   /** Accounts that read and change flags whatever their role, by id: pass the same as `setupAdmin` and `setupAuth({ admin })`. */

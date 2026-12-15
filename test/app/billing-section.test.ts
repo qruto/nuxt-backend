@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { createBackendMock, type BackendMock } from 'nuxt-backend/test-utils'
+import type { Subscription } from '#hub/billing-records'
+import { billingRead, planRead, pricingRead, subscriptionRead } from '../helpers/billing-reads'
 import WorkspaceSettings from '../../src/runtime/auth/components/workspaces/WorkspaceSettings.vue'
 import { registerComponents } from '../helpers/register-components'
 
@@ -16,11 +18,10 @@ await registerComponents('WorkspaceSettings', 'CancelFlow')
 let backend: BackendMock
 
 const PRO = { id: 'prod_pro', name: 'Pro' }
-const TEAM = { id: 'prod_team', name: 'Team' }
 
-/** The subscription `getCurrentSubscription` answers, an active Pro plan unless told otherwise. */
-function subscription(fields: Record<string, unknown> = {}) {
-  return { id: 'sub_1', status: 'active', productId: PRO.id, currentPeriodEnd: '2026-09-01T00:00:00.000Z', cancelAtPeriodEnd: false, pendingChange: null, resumesAt: null, ...fields }
+/** The billing read of a manager on an active Pro plan unless told otherwise. */
+function subscription(fields: Partial<Subscription> = {}, access: { canManage?: boolean, saveOffers?: boolean } = {}) {
+  return billingRead({ subscription: subscriptionRead('pro', { id: 'sub_1', currentPeriodEnd: Date.parse('2026-09-01T00:00:00.000Z'), ...fields }), ...access })
 }
 
 async function mountSection() {
@@ -33,9 +34,8 @@ beforeEach(() => {
   backend = createBackendMock({
     user: {},
     queries: {
-      'billing:getConfiguredProducts': { pro: PRO, team: TEAM },
-      'billing:getBillingAccess': { canManage: true },
-      'billing:getCurrentSubscription': subscription(),
+      'billing:getPricing': pricingRead([planRead('pro', { month: 'prod_pro' }), planRead('team', { month: 'prod_team' })]),
+      'billing:getBilling': subscription(),
       'billing:getFeatures': { plans: [PRO.id], benefits: [] },
     },
   })
@@ -43,16 +43,16 @@ beforeEach(() => {
 
 describe('the billing section of <WorkspaceSettings>, on the backend mock', () => {
   it('reads every state the subscription can be in, and offers the one action each calls for', async () => {
-    const cases: Array<[Record<string, unknown>, string, string]> = [
-      [{ status: 'trialing', trialEnd: '2099-01-08T00:00:00.000Z' }, 'trialing', 'cancel'],
+    const cases: Array<[Partial<Subscription>, string, string]> = [
+      [{ status: 'trialing', trialEnd: Date.parse('2099-01-08T00:00:00.000Z') }, 'trialing', 'cancel'],
       [{ status: 'past_due' }, 'past_due', 'portal'],
-      [{ status: 'paused', resumesAt: '2099-02-01T00:00:00.000Z' }, 'paused', 'resume'],
+      [{ status: 'paused', resumesAt: Date.parse('2099-02-01T00:00:00.000Z') }, 'paused', 'resume'],
       [{ cancelAtPeriodEnd: true }, 'canceling', 'uncancel'],
-      [{ pendingChange: { productId: TEAM.id, appliesAt: '2099-02-01T00:00:00.000Z' } }, 'changing', 'cancel-change'],
+      [{ pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse('2099-02-01T00:00:00.000Z') } }, 'changing', 'cancel-change'],
       [{}, 'active', 'cancel'],
     ]
     for (const [fields, state, action] of cases) {
-      backend.state.queries['billing:getCurrentSubscription'] = subscription(fields)
+      backend.state.queries['billing:getBilling'] = subscription(fields)
       const wrapper = await mountSection()
       expect(wrapper.find('[data-settings="plan-status"]').attributes('data-state'), state).toBe(state)
       expect(wrapper.find(`[data-settings="${action}"]`).exists(), action).toBe(true)
@@ -60,19 +60,19 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
   })
 
   it('sends each action to the scaffolded function', async () => {
-    backend.state.queries['billing:getCurrentSubscription'] = subscription({ status: 'paused' })
+    backend.state.queries['billing:getBilling'] = subscription({ status: 'paused' })
     await (await mountSection()).find('[data-settings="resume"]').trigger('click')
     await flushPromises()
     expect(backend.callsTo('billing:resumeSubscription')).toEqual([{}])
 
-    backend.state.queries['billing:getCurrentSubscription'] = subscription({ pendingChange: { productId: TEAM.id, appliesAt: '2099-02-01T00:00:00.000Z' } })
+    backend.state.queries['billing:getBilling'] = subscription({ pendingChange: { plan: 'team', interval: 'month', appliesAt: Date.parse('2099-02-01T00:00:00.000Z') } })
     const changing = await mountSection()
     expect(changing.find('[data-settings="plan-status"]').text()).toContain('switches to Team')
     await changing.find('[data-settings="cancel-change"]').trigger('click')
     await flushPromises()
-    expect(backend.callsTo('billing:cancelPendingChange')).toEqual([{}])
+    expect(backend.callsTo('billing:cancelPlanChange')).toEqual([{}])
 
-    backend.state.queries['billing:getCurrentSubscription'] = subscription()
+    backend.state.queries['billing:getBilling'] = subscription()
     const active = await mountSection()
     await active.find('[data-settings="cancel"]').trigger('click')
     await active.find('[data-settings="confirm-cancel"]').trigger('click')
@@ -82,7 +82,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
   })
 
   it('keeps a failed payment set to end from a second cancellation, and offers its way back', async () => {
-    backend.state.queries['billing:getCurrentSubscription'] = subscription({ status: 'past_due', cancelAtPeriodEnd: true })
+    backend.state.queries['billing:getBilling'] = subscription({ status: 'past_due', cancelAtPeriodEnd: true })
     const wrapper = await mountSection()
     expect(wrapper.find('[data-settings="plan-status"]').attributes('data-state')).toBe('past_due')
     expect(wrapper.find('[data-settings="cancel"]').exists()).toBe(false)
@@ -105,7 +105,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
   })
 
   it('shows a member who manages no billing the plan, and no button', async () => {
-    backend.state.queries['billing:getBillingAccess'] = { canManage: false }
+    backend.state.queries['billing:getBilling'] = subscription({}, { canManage: false })
     const wrapper = await mountSection()
     expect(wrapper.find('[data-settings="plan-status"]').exists()).toBe(true)
     expect(wrapper.find('[data-settings="managed"]').exists()).toBe(true)
@@ -113,7 +113,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
   })
 
   it('tells the listener and the reader when the cancel flow, with save offers on, cancels the plan', async () => {
-    backend.state.queries['billing:getBillingAccess'] = { canManage: true, saveOffers: true }
+    backend.state.queries['billing:getBilling'] = subscription({}, { saveOffers: true })
     backend.stub('billing:cancelSubscription', () => ({ canceled: true, endsAt: null }))
     const wrapper = await mountSection()
     await wrapper.find('[data-settings="cancel"]').trigger('click')
@@ -126,7 +126,7 @@ describe('the billing section of <WorkspaceSettings>, on the backend mock', () =
   })
 
   it('closes the cancel flow, with save offers on, on Escape, cancelling nothing', async () => {
-    backend.state.queries['billing:getBillingAccess'] = { canManage: true, saveOffers: true }
+    backend.state.queries['billing:getBilling'] = subscription({}, { saveOffers: true })
     backend.stub('billing:cancelSubscription', () => ({ canceled: true, endsAt: null }))
     const wrapper = await mountSection()
     await wrapper.find('[data-settings="cancel"]').trigger('click')

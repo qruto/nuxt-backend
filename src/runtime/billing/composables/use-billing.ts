@@ -5,15 +5,16 @@ import { useActions } from '../../core/utils/actions'
 import { useBillingAccess } from '../utils/billing-access'
 import { finishingCheckout } from '../utils/checkout-return'
 import type { BackendError } from '../../core/utils/backend-error'
-import { diagnostics } from '../../core/utils/diagnostics'
 import { useLiveQuery } from '../../core/utils/live-query'
 import { useBackendNamespace } from '../../core/utils/namespace'
-import { addMonths, type MeterUnit } from '../../../convex/billing/catalog.js'
-import type { EntitlementBenefit, EntitlementMeter, QuotaUsage } from '../../../convex/billing/types/records.js'
+import { addMonths, type CatalogInterval, type MeterUnit } from '../../../convex/billing/catalog.js'
+import type { Billing, EntitlementBenefit, EntitlementMeter, Pricing, QuotaUsage, Subscription } from '../../../convex/billing/types/records.js'
 import type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod } from '../../../convex/billing/types/lifecycle.js'
 import { openUrl } from '../../core/utils/open-url'
 import { toDate } from '../../core/utils/format'
-import { createCheckout, notConfigured } from './billing-provider'
+import { createCheckout, notConfigured, createCatalogItems } from './billing-provider'
+import { productOfPlan, productsOf, type CatalogProduct } from '../utils/catalog-keys'
+import { diagnostics } from '../../core/utils/diagnostics'
 
 export type { CancelFlowState, CancelOutcome, SaveOffer, WithdrawalPeriod }
 
@@ -183,6 +184,49 @@ function productTrial(product: BillingProduct): ProductTrial | null {
   return { interval, count }
 }
 
+// A mock's answer may leave a date out: it reads as none.
+const iso = (at: number | null | undefined): string | null => (at == null ? null : new Date(at).toISOString())
+
+/**
+ * STOPGAP until PR 7: a `getBilling` subscription in the 0.6 shape
+ * `useBilling()` still returns, its catalog keys read back as the catalog's
+ * product ids. PR 7 returns the server's `Subscription` as it is.
+ */
+function legacySubscription(subscription: Subscription, pricing: Pricing | null | undefined, products: Record<string, CatalogProduct> | undefined): BillingSubscription {
+  const productKey = subscription.interval === 'year' ? `${subscription.plan}:year` : subscription.plan
+  // A gifted pass is sold as a product of its own, none of the plan's
+  // prices: its id stands apart from them, so every price, its plan's
+  // included, stays a checkout away.
+  const productId = subscription.pass
+    ? subscription.id
+    : productOfPlan(pricing, subscription.plan, subscription.interval) ?? subscription.plan
+  const change = subscription.pendingChange
+  const ending = subscription.endedAt == null && subscription.cancelAtPeriodEnd
+  return {
+    id: subscription.id,
+    status: subscription.status === 'ended' ? 'canceled' : subscription.status,
+    productId,
+    ...(subscription.pass ? {} : { productKey }),
+    product: subscription.pass ? null : products?.[productKey] ?? null,
+    recurringInterval: subscription.interval,
+    amount: subscription.amount,
+    currency: subscription.currency,
+    cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+    createdAt: iso(subscription.startedAt),
+    startedAt: iso(subscription.startedAt),
+    currentPeriodStart: iso(subscription.currentPeriodStart),
+    currentPeriodEnd: iso(subscription.currentPeriodEnd),
+    trialStart: subscription.trialEnd == null ? null : iso(subscription.startedAt),
+    trialEnd: iso(subscription.trialEnd),
+    endedAt: iso(subscription.endedAt),
+    endsAt: subscription.endedAt != null ? iso(subscription.endedAt) : ending ? iso(subscription.currentPeriodEnd) : null,
+    resumesAt: iso(subscription.resumesAt),
+    pendingChange: change ? { productId: productOfPlan(pricing, change.plan, change.interval) ?? change.plan, appliesAt: iso(change.appliesAt) } : null,
+    ...(subscription.free ? { free: true as const } : {}),
+    ...(subscription.pass ? { pass: subscription.pass } : {}),
+  }
+}
+
 /** Whether `trial`, started at `start`, still runs at `now`: a trial whose start is not known does. */
 function trialRunsAt(trial: ProductTrial | null, start: Date | null, now: number): boolean {
   if (!trial) return false
@@ -243,12 +287,15 @@ export interface CampaignAttribution {
 }
 
 /**
- * Args of the generated `generateCheckoutLink` action. The server sells
- * only the app's catalog and returns only to the site; the trial is the
- * product's own, and a discount by id is the server's to apply.
+ * Args of the `createCheckout` action: one catalog item, a plan by
+ * `plan` and `interval` or a pack by `pack`. The server sells only the
+ * app's catalog and returns only to the site; the trial is the product's
+ * own, and a discount by id is the server's to apply.
  */
 export type CheckoutArgs = {
-  productIds: string[]
+  plan?: string
+  interval?: CatalogInterval
+  pack?: string
   origin: string
   successUrl: string
   subscriptionId?: string
@@ -271,50 +318,46 @@ export type CheckoutArgs = {
 
 /**
  * The billing function references — the result of `setupBilling().api` re-exported
- * from your `backend/billing.ts` (plus the optional `getCurrentSubscription`
- * query). Supplied automatically from the injected `api.billing` namespace;
+ * from your `backend/billing.ts`. Supplied automatically from the injected `api.billing` namespace;
  * pass `options.api` to override.
  */
 export interface BillingApi {
-  getConfiguredProducts?: Query<Record<string, BillingProduct | undefined>>
-  listAllSubscriptions?: Query<BillingSubscription[] | null>
-  getCurrentSubscription?: Query<BillingSubscription | null>
-  generateCheckoutLink?: FunctionReference<'action', 'public', CheckoutArgs, { url: string }>
-  generateCustomerPortalUrl?: FunctionReference<'action', 'public', { returnUrl?: string }, { url: string }>
+  getBilling?: Query<Billing | null>
+  getPricing?: FunctionReference<'query', 'public', { currency?: string, discount?: string }, Pricing>
+  createCheckout?: FunctionReference<'action', 'public', CheckoutArgs, { url: string }>
+  createPortal?: FunctionReference<'action', 'public', { returnUrl?: string }, { url: string }>
   // Every lifecycle action takes an optional `subscriptionId`: the server
   // resolves the caller's own single live subscription without it, and needs
   // it once `multipleSubscriptions` lets one account hold several.
-  updateSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, productId?: string, proration?: ClientProrationBehavior }, null>
+  changePlan?: FunctionReference<'action', 'public', { subscriptionId?: string, plan: string, interval?: CatalogInterval, proration?: ClientProrationBehavior }, null>
   cancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, atPeriodEnd?: boolean, reason?: CancellationReason, comment?: string, offer?: false }, CancelOutcome | null>
   getCancelFlow?: FunctionReference<'query', 'public', { subscriptionId?: string }, CancelFlowState | null>
   acceptSaveOffer?: FunctionReference<'action', 'public', { offerId: string }, null>
   getWithdrawal?: Query<{ period: WithdrawalPeriod | null } | null>
   withdraw?: FunctionReference<'action', 'public', { subscriptionId?: string }, { withdrawnAt: number }>
   uncancelSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
-  cancelPendingChange?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
+  cancelPlanChange?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
   pauseSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string, resumesAt?: number }, null>
   resumeSubscription?: FunctionReference<'action', 'public', { subscriptionId?: string }, null>
-  getOrders?: FunctionReference<'action', 'public', OrdersArgs, BillingPage<BillingOrder> | BillingOrder[] | null>
+  listOrders?: FunctionReference<'action', 'public', OrdersArgs, BillingPage<BillingOrder> | BillingOrder[] | null>
   getInvoiceUrl?: FunctionReference<'action', 'public', { orderId: string }, { url: string } | null>
-  getUsageHistory?: FunctionReference<'action', 'public', UsageArgs, BillingPage<UsageEvent> | UsageEvent[] | null>
+  listUsageEvents?: FunctionReference<'action', 'public', UsageArgs, BillingPage<UsageEvent> | UsageEvent[] | null>
   getFeatures?: Query<Features | null>
   getCredits?: Query<Credits | null>
-  getBillingAccess?: Query<{ canManage: boolean } | null>
   syncEntitlements?: FunctionReference<'action', 'public', { checkoutId?: string }, null>
-  giftCheckout?: FunctionReference<'action', 'public', GiftCheckoutArgs, { url: string }>
-  getReceivedGifts?: Query<ReceivedGift[] | null>
+  createGiftCheckout?: FunctionReference<'action', 'public', GiftCheckoutArgs, { url: string }>
+  listGifts?: FunctionReference<'query', 'public', { direction: 'received' | 'sent' }, ReceivedGift[] | SentGift[] | null>
   claimGift?: FunctionReference<'action', 'public', { giftId: string, successUrl?: string, workspaceId?: string }, { url: string | null }>
-  getSentGifts?: Query<SentGift[] | null>
   resendGift?: FunctionReference<'action', 'public', { giftId: string }, null>
   changeGiftRecipient?: FunctionReference<'action', 'public', { giftId: string, recipientEmail: string }, null>
   rescheduleGift?: FunctionReference<'action', 'public', { giftId: string, deliverAt: number }, null>
   cancelGift?: FunctionReference<'action', 'public', { giftId: string }, null>
 }
 
-/** Args of the `getOrders` action — provider page numbers start at 1. */
+/** Args of the `listOrders` action — provider page numbers start at 1. */
 export type OrdersArgs = { page?: number, limit?: number }
 
-/** Args of the `getUsageHistory` action (provider event history for one meter). */
+/** Args of the `listUsageEvents` action (provider event history for one meter). */
 export type UsageArgs = {
   /** A configured credit-meter name, or a raw meter id. */
   meter?: string
@@ -327,7 +370,7 @@ export type UsageArgs = {
 }
 
 /**
- * Args of the `giftCheckout` action: the purchaser's own checkout of a gift
+ * Args of the `createGiftCheckout` action: the purchaser's own checkout of a gift
  * for someone else: a credit pack by its catalog key, or a plan as a pass by
  * its key and a length in months.
  */
@@ -349,7 +392,7 @@ export type GiftCheckoutArgs = {
 }
 
 /**
- * A gift addressed to the current user (`getReceivedGifts` shape): paid and
+ * A gift addressed to the current user (`listGifts({ direction: 'received' })`): paid and
  * claimed ones only, with the sender's name but never their email or a
  * billing id.
  */
@@ -390,7 +433,7 @@ export interface GiftedPass {
 export type SentGiftStatus = 'scheduled' | 'delivered' | 'claimed' | 'refunded'
 
 /**
- * A gift the current user sent (`getSentGifts` shape): what it is, who it
+ * A gift the current user sent (`listGifts({ direction: 'sent' })`): what it is, who it
  * goes to, and where it stands. Never a billing id.
  */
 export interface SentGift {
@@ -517,7 +560,7 @@ export interface UseBillingReturn {
   /**
    * Configured products keyed by your product map: `undefined` while they
    * load and after a failed read (`productsError` says why), `{}` on a
-   * backend that exports no `getConfiguredProducts`.
+   * backend that exports no `getPricing`.
    */
   products: ComputedRef<Record<string, BillingProduct | undefined> | undefined>
   /** Why the products could not be read, or `null`: the products read's own part of `error`. */
@@ -557,7 +600,7 @@ export interface UseBillingReturn {
   /**
    * Whether the caller may buy and manage the billing — check out, change,
    * cancel, pause or resume the plan, open the portal — as the server
-   * decides it (the scaffolded `getBillingAccess`), with the same fresh
+   * decides it (`getBilling`), with the same fresh
    * reads: a workspace's owner and admins may, its other members read the
    * plan and spend the credits, an administrator impersonating someone may
    * not, and with `billTo: 'user'` every account manages its own. `true`
@@ -794,66 +837,72 @@ export interface GiftOptions {
 export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useBilling', options.api)
 
-  const products = useLiveQuery(billing.getConfiguredProducts, {})
-  if (!billing.getConfiguredProducts && diagnostics.enabled) {
-    console.warn('[nuxt-backend] useBilling(): the backend exports no `getConfiguredProducts`, so there are no products to show. Export it from backend/billing.ts (npx nuxt-backend doctor checks the billing exports).')
-  }
-
-  // The user-scoped subscription queries resolve the current user server-side
-  // and return `null` for claimless callers (signed out, or the auth-handshake /
-  // reconnect window). Additionally gate them on auth state, read via `inject`
-  // (not `useConvexAuth`, which throws) so `useBilling` still works without the
-  // auth integration. When signed out, the user is simply on the free plan.
+  // The billing entity's reads resolve the caller server-side and answer
+  // `null` for claimless callers (signed out, or the auth-handshake /
+  // reconnect window). They are also gated on auth state, read via `inject`
+  // (not `useConvexAuth`, which throws) so `useBilling` still works without
+  // the auth integration. When signed out, the user is simply on the free plan.
   const auth = inject(ConvexAuthStateKey, null)
   const signedOut = computed(() => auth != null && !auth.isAuthenticated.value)
   const userScopedArgs = () => (signedOut.value ? 'skip' as const : {})
 
-  const listRead = useLiveQuery(billing.listAllSubscriptions, userScopedArgs)
+  // STOPGAP until PR 7: one read, `getBilling`, in catalog keys; the
+  // catalog read (`getPricing`) turns its keys back into the product ids and
+  // the 0.6 subscription shape this composable still returns.
+  const billingRead = useLiveQuery(billing.getBilling, userScopedArgs)
+  const pricing = useLiveQuery(billing.getPricing, {})
+  if (!billing.getPricing && diagnostics.enabled) {
+    console.warn('[nuxt-backend] useBilling(): the backend exports no `getPricing`, so there are no products to show. Export it from backend/billing.ts (npx nuxt-backend doctor checks the billing exports).')
+  }
+  const products = computed(() => (pricing.data.value ? productsOf(pricing.data.value) : undefined))
+  // A subscription waits for the catalog, which names its product, only
+  // while the catalog is on its way: without one (no `getPricing`, or a
+  // failed read) it reads with its plan's key standing in for the product.
+  const catalogPending = computed(() => Boolean(billing.getPricing) && pricing.data.value === undefined && pricing.error.value == null)
+  const legacy = (subscription: Subscription): BillingSubscription => legacySubscription(subscription, pricing.data.value, products.value)
   const subscriptions = computed<BillingSubscription[] | undefined>(() => {
     if (signedOut.value) return []
-    // Server-side null = no billing entity yet — same as having no subscriptions.
-    return listRead.data.value === null ? [] : listRead.data.value
+    const read = billingRead.data.value
+    if (read === undefined || (read !== null && (read.subscriptions?.length || read.subscription) && catalogPending.value)) return undefined
+    return read === null ? [] : (read.subscriptions ?? (read.subscription ? [read.subscription] : [])).map(legacy)
   })
-
-  // Prefer an explicit `getCurrentSubscription` query; otherwise derive the
-  // active subscription from the full list.
-  const currentRead = billing.getCurrentSubscription
-    ? useLiveQuery(billing.getCurrentSubscription, userScopedArgs)
-    : null
   const currentSubscription = computed<BillingSubscription | null | undefined>(() => {
     if (signedOut.value) return null
-    if (currentRead) return currentRead.data.value
-    const all = subscriptions.value
-    if (all === undefined) return undefined
-    return all.find(s => s.status === 'active' || s.status === 'trialing') ?? null
+    const read = billingRead.data.value
+    if (read === undefined) return undefined
+    if (read?.subscription == null) return null
+    return catalogPending.value ? undefined : legacy(read.subscription)
   })
-  // What the subscription state waits on: the current read, else the list.
-  const stateRead = currentRead ?? listRead
+  // What the subscription state waits on: the billing read, then the catalog.
+  const waitsOnCatalog = computed(() => billingRead.data.value?.subscription != null && catalogPending.value)
+  const stateRead = {
+    isLoading: computed(() => billingRead.isLoading.value || waitsOnCatalog.value),
+    isReady: computed(() => billingRead.isReady.value && !waitsOnCatalog.value),
+  }
 
-  // Lifecycle fields live on the subscription record. Anything a record does
-  // not carry simply reads as "not set" instead of breaking the UI — the same
-  // degradation as a missing function.
-  const field = <T>(read: (subscription: BillingSubscription) => T): ComputedRef<T | undefined> =>
-    computed(() => {
-      const subscription = currentSubscription.value
-      return subscription ? read(subscription) : undefined
-    })
-
+  // The subscription as the server holds it: its state needs no catalog,
+  // so the plan, the status and the dates are known as soon as it is read.
+  // `undefined` while loading (or after a failed read), `null` for none.
+  const held = computed<Subscription | null | undefined>(() => {
+    if (signedOut.value) return null
+    const read = billingRead.data.value
+    return read === undefined ? undefined : read?.subscription ?? null
+  })
   const status = computed<string | null | undefined>(() => {
-    const subscription = currentSubscription.value
-    return subscription === undefined ? undefined : subscription === null ? null : subscription.status
+    const subscription = held.value
+    return subscription == null ? subscription : subscription.status === 'ended' ? 'canceled' : subscription.status
   })
-  const trialEnd = field(subscription => toDate(subscription.trialEnd))
-  const resumesAt = field(subscription => toDate(subscription.resumesAt))
+  const trialEnd = computed(() => toDate(held.value?.trialEnd))
+  const resumesAt = computed(() => toDate(held.value?.resumesAt))
 
   // Who may buy and manage, as the server decides it on every billing call.
-  const { canManage, saveOffers, softOptIn, pause: canPause } = useBillingAccess(billing.getBillingAccess)
+  const { canManage, saveOffers, softOptIn, pause: canPause } = useBillingAccess(billing.getBilling)
 
   // The interval a product bills at (the catalog key's `:year`, else the
   // product's own), and the trial it grants, as the provider lists it.
   const productTerms = computed(() => {
     const terms = new Map<string, { plan: string, interval?: PlanChangeInterval, trial: ProductTrial | null }>()
-    for (const [key, product] of Object.entries(products.data.value ?? {})) {
+    for (const [key, product] of Object.entries(products.value ?? {})) {
       if (!product) continue
       const recurring = product.recurringInterval
       const interval = key.endsWith(':year') ? 'year' : recurring === 'year' || recurring === 'month' ? recurring : undefined
@@ -894,33 +943,30 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
   const actions = useActions({ signedOut: () => signedOut.value })
   const { isPending, run } = actions
   const failure = actions.error
-  const checkout = createCheckout(billing)
-  const runPortal = billing.generateCustomerPortalUrl ? useAction(billing.generateCustomerPortalUrl) : null
-  const runUpdate = billing.updateSubscription ? useAction(billing.updateSubscription) : null
+  const checkout = createCheckout(billing, () => pricing.data.value)
+  const itemOf = createCatalogItems(billing, () => pricing.data.value)
+  const runPortal = billing.createPortal ? useAction(billing.createPortal) : null
+  const runChangePlan = billing.changePlan ? useAction(billing.changePlan) : null
   const runCancelSubscription = billing.cancelSubscription ? useAction(billing.cancelSubscription) : null
   const runUncancel = billing.uncancelSubscription ? useAction(billing.uncancelSubscription) : null
-  const runCancelChange = billing.cancelPendingChange ? useAction(billing.cancelPendingChange) : null
+  const runCancelChange = billing.cancelPlanChange ? useAction(billing.cancelPlanChange) : null
   const runPause = billing.pauseSubscription ? useAction(billing.pauseSubscription) : null
   const runResume = billing.resumeSubscription ? useAction(billing.resumeSubscription) : null
   const runAcceptOffer = billing.acceptSaveOffer ? useAction(billing.acceptSaveOffer) : null
 
   return {
-    // A backend without the products query has none to offer: `{}`, not
+    // A backend without the catalog read has none to offer: `{}`, not
     // `undefined`, which reads as still loading.
-    products: billing.getConfiguredProducts ? products.data : computed(() => ({})),
-    productsError: products.error,
+    products: billing.getPricing ? products : computed(() => ({})),
+    productsError: pricing.error,
     subscription: computed(() => currentSubscription.value),
     subscriptions,
-    plan: computed(() => {
-      const subscription = currentSubscription.value
-      if (subscription == null) return subscription
-      return typeof subscription.productKey === 'string' ? subscription.productKey.replace(/:year$/, '') : undefined
-    }),
+    plan: computed(() => (held.value === undefined ? undefined : held.value?.plan ?? null)),
     // The free plan is a subscription too, and still free.
-    isSubscribed: computed(() => currentSubscription.value != null && currentSubscription.value.free !== true),
-    isFree: computed(() => currentSubscription.value === null || currentSubscription.value?.free === true),
+    isSubscribed: computed(() => held.value != null && held.value.free !== true),
+    isFree: computed(() => held.value === null || held.value?.free === true),
     pass: computed(() => {
-      const pass = currentSubscription.value?.pass
+      const pass = held.value?.pass
       return pass ? { plan: pass.plan, ...(pass.months === undefined ? {} : { months: pass.months }), startedAt: new Date(pass.startedAt), endsAt: new Date(pass.endsAt), ...(pass.trial ? { trial: true as const } : {}) } : null
     }),
     isLoading: computed(() => !signedOut.value && stateRead.isLoading.value),
@@ -932,9 +978,9 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
     canPause,
     // The last action's failure, else the first read that failed. A skipped
     // read (signed out) never fails.
-    error: computed(() => failure.value ?? currentRead?.error.value ?? listRead.error.value ?? products.error.value),
+    error: computed(() => failure.value ?? billingRead.error.value ?? pricing.error.value),
     status,
-    cancelAtPeriodEnd: computed(() => currentSubscription.value?.cancelAtPeriodEnd === true),
+    cancelAtPeriodEnd: computed(() => held.value?.cancelAtPeriodEnd === true),
     resumesAt: computed(() => resumesAt.value ?? null),
     trialEnd: computed(() => trialEnd.value ?? null),
     // The cache can lag a status transition, so an unexpired `trialEnd` counts
@@ -959,8 +1005,10 @@ export function useBilling(options: UseBillingOptions = {}): UseBillingReturn {
       return url
     }),
     changePlan: (productId, opts = {}) => run(async () => {
-      if (!runUpdate) notConfigured('changePlan')
-      await runUpdate({ subscriptionId: opts.subscriptionId, productId, proration: opts.proration })
+      if (!runChangePlan) notConfigured('changePlan')
+      const { plan, interval } = await itemOf(productId)
+      if (!plan) throw new Error(`[nuxt-backend] Billing: \`${productId.slice(0, 100)}\` is no plan of the catalog.`)
+      await runChangePlan({ subscriptionId: opts.subscriptionId, plan, ...(interval ? { interval } : {}), proration: opts.proration })
     }),
     cancel: opts => run(async () => {
       if (!runCancelSubscription) notConfigured('cancel')

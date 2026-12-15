@@ -552,7 +552,7 @@ built, and every member of it reads as a function that throws
 | <a id="flags-1"></a> `flags` | [`Flags`](/docs/reference/api/flags#flags)\<[`FlagDefinitions`](/docs/reference/api/flags#flagdefinitions)\> | - |
 | <a id="storage-2"></a> `storage` | [`Storage`](#storage)\<`GenericDataModel`\> | - |
 | <a id="webhooks"></a> `webhooks` | `Webhooks` | - |
-| <a id="billing-2"></a> `billing` | [`Billing`](/docs/reference/api/billing#billing-1) | - |
+| <a id="billing-2"></a> `billing` | `BillingDomain` | - |
 | <a id="ai-2"></a> `ai` | [`Ai`](/docs/reference/api/ai#ai) | - |
 | <a id="referrals-1"></a> `referrals` | [`Referrals`](/docs/reference/api/billing#referrals-1) | - |
 
@@ -852,7 +852,7 @@ The auth instance and the factory of its Better Auth server, for an HTTP action 
 ### PackagedApi
 
 ```ts
-type PackagedApi = Omit<ReturnType<typeof setupAuth>, "authComponent" | "createAuth"> & Pick<ReturnType<typeof createFunctions>, "setUserRole"> & Account["api"] & Admin["api"] & ReportsApi & Webhooks["api"] & Email["api"] & Notifications["api"] & Audit["api"] & Access["api"] & Waitlist["api"] & Flags<FlagDefinitions>["api"] & Storage<GenericDataModel>["api"] & Billing["api"] & Ai["api"] & Referrals["api"];
+type PackagedApi = Omit<ReturnType<typeof setupAuth>, "authComponent" | "createAuth"> & Pick<ReturnType<typeof createFunctions>, "setUserRole"> & Account["api"] & Admin["api"] & ReportsApi & Webhooks["api"] & Email["api"] & Notifications["api"] & Audit["api"] & Access["api"] & Waitlist["api"] & Flags<FlagDefinitions>["api"] & Storage<GenericDataModel>["api"] & BillingDomain["api"] & Ai["api"] & Referrals["api"];
 ```
 
 The packaged functions by name: what `nuxt-backend/api` exports, and what

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Billing, setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import { setupBilling, type SetupBillingConfig } from 'nuxt-backend/billing'
 import type { BillingCatalog } from '#hub/catalog'
 import { getBackendError } from '#hub/errors'
 import { CANCELLATION_COMMENT_MAX } from '../../src/convex/billing/subscriptions'
+import type { Billing as BillingRead } from '#hub/billing-records'
 
 /**
  * The subscription-lifecycle, order and checkout surface: what each call
@@ -24,7 +26,7 @@ const components = {
     referrals: { offerFor: 'ref:referrals.offerFor', orderPaid: 'ref:referrals.orderPaid', orderRefunded: 'ref:referrals.orderRefunded' },
     billing: Object.fromEntries(['getByUser', 'upsert', 'userByCustomer', 'getBenefitMetadata', 'entityProfile', 'claimTrial', 'markTrialUsed', 'reserveDiscountCode', 'releaseDiscountCode', 'recordSubscriptionChange', 'subscriptionChanges'].map(name => [name, `ref:${name}`])),
     gifts: Object.fromEntries(['create', 'activePass', 'get'].map(name => [name, `ref:gifts.${name}`])),
-    records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'refundRefused', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
+    records: Object.fromEntries(['subscriptionsOf', 'customerOf', 'openCheckout', 'openCheckoutOf', 'recordCheckout', 'dropCheckout', 'ordersOf', 'orderOf', 'usageOf', 'keepInvoice', 'refundRefused', 'recordConsent'].map(name => [name, `ref:records.${name}`])),
     subscriptions: Object.fromEntries(['recordConsent', 'purchasedAt', 'markOnce'].map(name => [name, `ref:lifecycle.${name}`])),
     ledger: { setPlanState: 'ref:ledger.setPlanState' },
     consents: { latest: 'ref:consents.latest' },
@@ -251,11 +253,11 @@ describe('subscription lifecycle → the provider\'s subscription update', () =>
 
     await expect(billing.updateSubscription(makeCtx() as never, { productId: 'prod_a' }))
       .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'productId' } })
-    await expect(invoke(billing.api.updateSubscription)(makeCtx(), { productId: 'prod_a' }))
-      .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'productId' } })
+    await expect(invoke(billing.api.changePlan)(makeCtx(), { plan: 'a' }))
+      .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'plan' } })
     expect(api.calls).toEqual([])
 
-    await invoke(billing.api.updateSubscription)(makeCtx(), { productId: 'prod_b' })
+    await invoke(billing.api.changePlan)(makeCtx(), { plan: 'b' })
     expect(patched()).toEqual([['sub_1', { product_id: 'prod_b', proration_behavior: 'invoice' }]])
   })
 
@@ -441,8 +443,8 @@ describe('degradation without BILLING_ACCESS_TOKEN', () => {
     const billing = unconfigured()
 
     await expect(
-      invoke(billing.api.generateCheckoutLink)(makeCtx(), {
-        productIds: ['prod_a'], origin: 'https://app', successUrl: 'https://app/done',
+      invoke(billing.api.createCheckout)(makeCtx(), {
+        plan: 'a', origin: 'https://app', successUrl: 'https://app/done',
       }),
     ).rejects.toThrow(/BILLING_ACCESS_TOKEN/)
     expect(api.calls).toEqual([])
@@ -503,8 +505,8 @@ describe('rate limiting', () => {
     const billing = make({ rateLimiter })
 
     await expect(
-      invoke(billing.api.generateCheckoutLink)(makeCtx(), {
-        productIds: ['prod_a'], origin: 'https://app', successUrl: 'https://app/done',
+      invoke(billing.api.createCheckout)(makeCtx(), {
+        plan: 'a', origin: 'https://app', successUrl: 'https://app/done',
       }),
     ).rejects.toThrow(/Too many checkouts/)
     expect(api.calls).toEqual([])
@@ -752,12 +754,12 @@ describe('checkout customization', () => {
     const billing = make()
     withSubscriptions([liveSubscription])
 
-    const refused = await invoke(billing.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_b'], ...landing }).catch((error: unknown) => error)
+    const refused = await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'b', ...landing }).catch((error: unknown) => error)
     expect(getBackendError(refused)).toMatchObject({ code: 'forbidden', data: { reason: 'already_subscribed' }, message: 'This account already has a plan. Switch plans instead of subscribing again.' })
     expect(opened()).toEqual([])
 
     // A pack is still on sale.
-    await invoke(billing.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_pack'], ...landing })
+    await invoke(billing.api.createCheckout)(makeCtx(), { pack: 'pack', ...landing })
     expect(opened()).toHaveLength(1)
   })
 
@@ -766,7 +768,7 @@ describe('checkout customization', () => {
     withSubscriptions([liveSubscription])
 
     for (const subscriptionId of ['sub_1', 'sub_someone_else']) {
-      const refused = await invoke(billing.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_b'], subscriptionId, ...landing }).catch((error: unknown) => error)
+      const refused = await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'b', subscriptionId, ...landing }).catch((error: unknown) => error)
       expect(getBackendError(refused), subscriptionId).toMatchObject({ code: 'invalid_input', data: { field: 'subscriptionId' } })
     }
     expect(opened()).toEqual([])
@@ -775,11 +777,11 @@ describe('checkout customization', () => {
   it('sells a plan once the held one ended, and any plan with multipleSubscriptions', async () => {
     const ended = make()
     withSubscriptions([endedSubscription])
-    await invoke(ended.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_b'], ...landing })
+    await invoke(ended.api.createCheckout)(makeCtx(), { plan: 'b', ...landing })
 
     const multiple = make({ multipleSubscriptions: true })
     withSubscriptions([liveSubscription])
-    await invoke(multiple.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_b'], ...landing })
+    await invoke(multiple.api.createCheckout)(makeCtx(), { plan: 'b', ...landing })
     expect(opened()).toHaveLength(2)
   })
 
@@ -801,23 +803,23 @@ describe('checkout customization', () => {
   ])('sends %s back with the checkout\'s return id: %s', async (successUrl, sent) => {
     vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('ret-1' as never)
     const billing = make()
-    await invoke(billing.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_a'], origin: 'https://app', successUrl })
+    await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'a', origin: 'https://app', successUrl })
     // The braces stay as written: never percent-encoded.
     expect(opened()[0]).toMatchObject({ success_url: sent })
   })
 
   it('pays in a currency the catalog prices the product in', async () => {
     const billing = make()
-    await invoke(billing.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_a'], ...landing, currency: 'USD' })
+    await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'a', ...landing, currency: 'USD' })
     expect(opened()[0]).toMatchObject({ currency: 'usd' })
-    const refused = await invoke(billing.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_a'], ...landing, currency: 'eur' }).catch((error: unknown) => error)
+    const refused = await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'a', ...landing, currency: 'eur' }).catch((error: unknown) => error)
     expect(getBackendError(refused)).toMatchObject({ code: 'invalid_input', data: { field: 'currency' } })
   })
 
   it('opens the checkout for the entity\'s own customer, else by the entity\'s id, with the locale and the return URL', async () => {
     const billing = make()
 
-    const result = await invoke(billing.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_a'], ...landing, locale: 'fr' })
+    const result = await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'a', ...landing, locale: 'fr' })
 
     expect(result).toStrictEqual({ url: 'https://checkout/1' })
     expect(opened()[0]).toMatchObject({
@@ -834,7 +836,7 @@ describe('checkout customization', () => {
 
     // Before its first checkout the entity has no customer: Polar makes one keyed by the entity's id, never matched by email.
     records.customer = null
-    await invoke(billing.api.generateCheckoutLink)(makeCtx(), { productIds: ['prod_a'], ...landing })
+    await invoke(billing.api.createCheckout)(makeCtx(), { plan: 'a', ...landing })
     expect(opened()[1]).toMatchObject({ external_customer_id: 'u1', customer_email: 'u1@example.com' })
     expect(opened()[1]).not.toHaveProperty('customer_id')
   })
@@ -842,7 +844,7 @@ describe('checkout customization', () => {
   it('allows discount codes by default and can turn them off', async () => {
     const billing = make()
 
-    await invoke(billing.api.generateCheckoutLink)(makeCtx(), { ...landing, productIds: ['prod_a'], allowDiscountCodes: false })
+    await invoke(billing.api.createCheckout)(makeCtx(), { ...landing, plan: 'a', allowDiscountCodes: false })
 
     expect(opened()[0]).toMatchObject({ allow_discount_codes: false })
     expect(opened()[0]).not.toHaveProperty('discount_id')
@@ -863,6 +865,8 @@ describe('checkout customization', () => {
 
 describe('one trial per owner, across workspaces', () => {
   const args = { productIds: ['prod_a'], origin: 'https://app', successUrl: 'https://app/done' }
+  /** The same checkout as the browser asks for it: by catalog key. */
+  const sent = { plan: 'a', origin: 'https://app', successUrl: 'https://app/done' }
   const owner = { userId: 'u1', email: 'u1@example.com', name: 'Ada', emailVerified: true }
 
   function workspaceBilling(profile: Record<string, unknown>, extra: Partial<SetupBillingConfig> = {}) {
@@ -887,7 +891,7 @@ describe('one trial per owner, across workspaces', () => {
   it('keeps the plan\'s own trial for an owner who never had one', async () => {
     const { billing, ctx } = workspaceBilling({}, { catalog: { ...catalog, plans: { ...catalog.plans, a: { ...catalog.plans!.a!, trial: { interval: 'day', count: 14 } } } } })
 
-    await invoke(billing.api.generateCheckoutLink)(ctx, args)
+    await invoke(billing.api.createCheckout)(ctx, sent)
 
     expect(opened()[0]).toMatchObject({ allow_trial: true, trial_interval: 'day', trial_interval_count: 14 })
   })
@@ -908,7 +912,7 @@ describe('one trial per owner, across workspaces', () => {
   it('holds the owner\'s trial only for a checkout that offers one', async () => {
     const { billing, ctx } = workspaceBilling({})
 
-    await invoke(billing.api.generateCheckoutLink)(ctx, args)
+    await invoke(billing.api.createCheckout)(ctx, sent)
     expect(ctx.runMutation).not.toHaveBeenCalledWith('ref:claimTrial', expect.anything())
 
     await billing.checkout(ctx as never, { ...args, trial: { interval: 'day', count: 7 } })
@@ -922,19 +926,33 @@ describe('one trial per owner, across workspaces', () => {
 // and comes before the provider is asked.
 describe('server-authoritative checkout', () => {
   const args = { productIds: ['prod_a'], origin: 'https://app', successUrl: 'https://app/done' }
+  /** The same checkout as the browser asks for it: by catalog key. */
+  const sent = { plan: 'a', origin: 'https://app', successUrl: 'https://app/done' }
 
   /** The refusal a checkout with these extra arguments meets, and that the provider never heard of it. */
   async function refusal(extra: Record<string, unknown>, billing = make(), ctx: ReturnType<typeof makeCtx> = makeCtx()) {
-    const error = await invoke(billing.api.generateCheckoutLink)(ctx, { ...args, ...extra }).catch((caught: unknown) => caught)
+    const error = await invoke(billing.api.createCheckout)(ctx, { ...sent, ...extra }).catch((caught: unknown) => caught)
     expect(api.calls).toEqual([])
     return (error as { data?: unknown }).data
   }
 
-  it('sells only the catalog\'s products', async () => {
-    expect(await refusal({ productIds: ['prod_a', 'prod_elsewhere'] })).toEqual({ code: 'invalid_input', field: 'productIds' })
-    expect(await refusal({ productIds: [] })).toEqual({ code: 'invalid_input', field: 'productIds' })
+  it('sells only the catalog\'s items, one at a time, refusing on the field that names another', async () => {
+    // One item: a plan and a pack together are two.
+    expect(await refusal({ pack: 'pack' })).toEqual({ code: 'invalid_input', field: 'pack' })
+    expect(await refusal({ plan: undefined, pack: 'elsewhere' })).toEqual({ code: 'invalid_input', field: 'pack' })
+    expect(await refusal({ plan: 'elsewhere' })).toEqual({ code: 'invalid_input', field: 'plan' })
+    expect(await refusal({ plan: undefined })).toEqual({ code: 'invalid_input', field: 'plan' })
+    // The plan sells monthly only.
+    expect(await refusal({ interval: 'year' })).toEqual({ code: 'invalid_input', field: 'interval' })
+    // A pack sells by its own key.
+    await invoke(make().api.createCheckout)(makeCtx(), { ...sent, plan: undefined, pack: 'pack' })
+    expect(opened()[0]).toMatchObject({ products: ['prod_pack'] })
+  })
+
+  it('says how to sell a catalog plan with no id yet, and that no catalog sells nothing', async () => {
     // A key with no id for the provider billed is no product of the catalog yet: the refusal says how to sell it (review of A3b1).
-    const outside = await invoke(make().api.generateCheckoutLink)(makeCtx(), { ...args, productIds: ['prod_elsewhere'] }).catch((caught: Error) => caught)
+    const unsynced = make({ catalog: { ...catalog, plans: { ...catalog.plans, c: { name: 'C', prices: { month: 2900 } } } } })
+    const outside = await invoke(unsynced.api.createCheckout)(makeCtx(), { ...sent, plan: 'c' }).catch((caught: Error) => caught)
     expect((outside as Error).message).toContain('`npx nuxt-backend billing sync` has written its id for the provider BILLING_PROVIDER names')
     // No catalog at all sells nothing yet: the app's to fix, not the buyer's.
     expect(await refusal({}, make({ catalog: undefined, products: undefined }))).toMatchObject({ code: 'not_ready', reason: 'no_catalog' })
@@ -952,15 +970,15 @@ describe('server-authoritative checkout', () => {
     vi.stubEnv('SITE_URL', 'https://shop.example/path')
     const billing = make({ trustedOrigins: [] })
     const local = { origin: 'http://localhost:3001', successUrl: 'http://localhost:3001/done' }
-    await invoke(billing.api.generateCheckoutLink)(makeCtx(), { ...args, origin: 'https://shop.example', successUrl: 'https://shop.example/billing?ok=1' })
+    await invoke(billing.api.createCheckout)(makeCtx(), { ...sent, origin: 'https://shop.example', successUrl: 'https://shop.example/billing?ok=1' })
     expect(opened()).toHaveLength(1)
     api.calls = []
     expect(await refusal(local, billing)).toEqual({ code: 'invalid_input', field: 'origin' })
     vi.stubEnv('BACKEND_ENVIRONMENT', 'development')
-    await expect(invoke(billing.api.generateCheckoutLink)(makeCtx(), { ...args, ...local })).resolves.toEqual({ url: 'https://checkout/1' })
+    await expect(invoke(billing.api.createCheckout)(makeCtx(), { ...sent, ...local })).resolves.toEqual({ url: 'https://checkout/1' })
     // A .localhost name a local HTTPS proxy serves is as local as a loopback port.
     const proxied = { origin: 'https://nuxt-backend.localhost', successUrl: 'https://nuxt-backend.localhost/done' }
-    await expect(invoke(billing.api.generateCheckoutLink)(makeCtx(), { ...args, ...proxied })).resolves.toEqual({ url: 'https://checkout/1' })
+    await expect(invoke(billing.api.createCheckout)(makeCtx(), { ...sent, ...proxied })).resolves.toEqual({ url: 'https://checkout/1' })
     api.calls = []
     expect(await refusal({ origin: 'https://nuxt-backend.localhost.evil.com', successUrl: 'https://nuxt-backend.localhost.evil.com/done' }, billing)).toEqual({ code: 'invalid_input', field: 'origin' })
   })
@@ -984,8 +1002,8 @@ describe('server-authoritative checkout', () => {
   it('keeps the app\'s own metadata and flattens campaign attribution into utm_* keys', async () => {
     const billing = make()
 
-    await invoke(billing.api.generateCheckoutLink)(makeCtx(), {
-      ...args,
+    await invoke(billing.api.createCheckout)(makeCtx(), {
+      ...sent,
       metadata: { plan_page: 'pricing' },
       utm: { source: '  newsletter ', medium: '', campaign: 'c'.repeat(150), content: 'hero' },
     })
@@ -1007,7 +1025,7 @@ describe('server-authoritative checkout', () => {
   it('applies a discount code on the created session, through its client secret', async () => {
     const billing = make()
 
-    const result = await invoke(billing.api.generateCheckoutLink)(makeCtx(), { ...args, allowDiscountCodes: false, discountCode: ' LAUNCH20 ' })
+    const result = await invoke(billing.api.createCheckout)(makeCtx(), { ...sent, allowDiscountCodes: false, discountCode: ' LAUNCH20 ' })
 
     expect(result).toEqual({ url: 'https://checkout/1' })
     // A code applied up front needs codes allowed.
@@ -1018,11 +1036,11 @@ describe('server-authoritative checkout', () => {
   it('refuses a code the provider refuses as invalid_input, and a failure as unavailable', async () => {
     const billing = make()
     api.answers['PATCH checkouts/client/cs_1'] = json({ detail: 'LAUNCH20' }, 422)
-    await expect(invoke(billing.api.generateCheckoutLink)(makeCtx(), { ...args, discountCode: 'LAUNCH20' }))
+    await expect(invoke(billing.api.createCheckout)(makeCtx(), { ...sent, discountCode: 'LAUNCH20' }))
       .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'discountCode' } })
 
     api.answers['PATCH checkouts/client/cs_1'] = json({ detail: 'down' }, 503)
-    await expect(invoke(billing.api.generateCheckoutLink)(makeCtx(), { ...args, discountCode: 'LAUNCH20' }))
+    await expect(invoke(billing.api.createCheckout)(makeCtx(), { ...sent, discountCode: 'LAUNCH20' }))
       .rejects.toMatchObject({ data: { code: 'unavailable', reason: 'provider_refused' } })
 
     api.calls = []
@@ -1060,20 +1078,23 @@ describe('server-authoritative checkout', () => {
     const billing = make()
     withSubscriptions()
 
-    await expect(invoke(billing.api.updateSubscription)(makeCtx(), { productId: 'prod_elsewhere' }))
-      .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'productId' } })
+    await expect(invoke(billing.api.changePlan)(makeCtx(), { plan: 'elsewhere' }))
+      .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'plan' } })
+    // The plan sells monthly only.
+    await expect(invoke(billing.api.changePlan)(makeCtx(), { plan: 'b', interval: 'year' }))
+      .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'interval' } })
     expect(api.calls).toEqual([])
   })
 
   it('opens the portal with a return URL only on the site', async () => {
     const billing = make()
 
-    await expect(invoke(billing.api.generateCustomerPortalUrl)(makeCtx(), { returnUrl: 'https://attacker.example/back' }))
+    await expect(invoke(billing.api.createPortal)(makeCtx(), { returnUrl: 'https://attacker.example/back' }))
       .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'returnUrl' } })
     expect(api.calls).toEqual([])
 
     // The same call back to the site opens the portal.
-    await expect(invoke(billing.api.generateCustomerPortalUrl)(makeCtx(), { returnUrl: 'https://app/settings' })).resolves.toEqual({ url: 'https://portal/1' })
+    await expect(invoke(billing.api.createPortal)(makeCtx(), { returnUrl: 'https://app/settings' })).resolves.toEqual({ url: 'https://portal/1' })
     expect(called('POST', 'customer-sessions').map(call => call.body)).toEqual([{ customer_id: 'cus_1', return_url: 'https://app/settings' }])
   })
 
@@ -1096,7 +1117,7 @@ describe('server-authoritative checkout', () => {
     api.answers['PATCH checkouts/client/cs_1'] = json({ detail: 'refused' }, 422)
     const fetched = vi.mocked(globalThis.fetch)
 
-    await expect(invoke(billing.api.generateCheckoutLink)(ctx, { ...args, discountCode: 'GUESS1' }))
+    await expect(invoke(billing.api.createCheckout)(ctx, { ...sent, discountCode: 'GUESS1' }))
       .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'discountCode' } })
 
     expect(ctx.runMutation).toHaveBeenCalledWith('ref:reserveDiscountCode', { userId: 'u1', max: 10, windowMs: 3_600_000 })
@@ -1110,7 +1131,7 @@ describe('server-authoritative checkout', () => {
     const billing = make()
     const ctx = makeCtx()
 
-    await expect(invoke(billing.api.generateCheckoutLink)(ctx, { ...args, discountCode: 'LAUNCH20' })).resolves.toEqual({ url: 'https://checkout/1' })
+    await expect(invoke(billing.api.createCheckout)(ctx, { ...sent, discountCode: 'LAUNCH20' })).resolves.toEqual({ url: 'https://checkout/1' })
     expect(ctx.runMutation).toHaveBeenCalledWith('ref:releaseDiscountCode', { userId: 'u1', windowStart: 1_000 })
   })
 
@@ -1118,7 +1139,7 @@ describe('server-authoritative checkout', () => {
     const billing = make()
     api.answers['POST checkouts'] = json({ detail: 'down' }, 503)
     const failedCreate = makeCtx()
-    await expect(invoke(billing.api.generateCheckoutLink)(failedCreate, { ...args, discountCode: 'LAUNCH20' }))
+    await expect(invoke(billing.api.createCheckout)(failedCreate, { ...sent, discountCode: 'LAUNCH20' }))
       .rejects.toMatchObject({ data: { code: 'unavailable', reason: 'provider_refused' } })
     expect(called('PATCH', 'checkouts/client/cs_1')).toEqual([])
     expect(failedCreate.runMutation).toHaveBeenCalledWith('ref:releaseDiscountCode', { userId: 'u1', windowStart: 1_000 })
@@ -1126,7 +1147,7 @@ describe('server-authoritative checkout', () => {
     delete api.answers['POST checkouts']
     api.answers['PATCH checkouts/client/cs_1'] = json({ detail: 'down' }, 503)
     const failedApply = makeCtx()
-    await expect(invoke(billing.api.generateCheckoutLink)(failedApply, { ...args, discountCode: 'LAUNCH20' }))
+    await expect(invoke(billing.api.createCheckout)(failedApply, { ...sent, discountCode: 'LAUNCH20' }))
       .rejects.toMatchObject({ data: { code: 'unavailable' } })
     expect(failedApply.runMutation).toHaveBeenCalledWith('ref:releaseDiscountCode', { userId: 'u1', windowStart: 1_000 })
   })
@@ -1137,15 +1158,15 @@ describe('server-authoritative checkout', () => {
 
     expect(await refusal({ discountCode: 'GUESS11' }, make(), ctx)).toEqual({ code: 'rate_limited', limit: 'discountCode', retryAfter: 1_200_000 })
     // Without a code, the same entity checks out.
-    await expect(invoke(make().api.generateCheckoutLink)(ctx, args)).resolves.toEqual({ url: 'https://checkout/1' })
+    await expect(invoke(make().api.createCheckout)(ctx, sent)).resolves.toEqual({ url: 'https://checkout/1' })
   })
 
   it('switches plans only to a recurring plan, never a credit pack', async () => {
     const billing = make()
     withSubscriptions()
 
-    await expect(invoke(billing.api.updateSubscription)(makeCtx(), { productId: 'prod_pack' }))
-      .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'productId' } })
+    await expect(invoke(billing.api.changePlan)(makeCtx(), { plan: 'pack' }))
+      .rejects.toMatchObject({ data: { code: 'invalid_input', field: 'plan' } })
     expect(api.calls).toEqual([])
   })
 
@@ -1170,49 +1191,54 @@ describe('multipleSubscriptions', () => {
   const first = liveSubscription
   const second = { ...liveSubscription, subscriptionId: 'sub_2', status: 'trialing', productId: 'prod_b', trialEnd: Date.now() + 7 * DAY }
 
-  function readCurrent(billing: Billing, subscriptions: Array<Record<string, unknown>>) {
+  /** The entity's billing as `getBilling` reads it, over these records. */
+  async function readBilling(billing: Billing, subscriptions: Array<Record<string, unknown>>) {
     withSubscriptions(subscriptions)
-    return invoke(billing.api.getCurrentSubscription)(makeCtx(), {})
+    return await invoke(billing.api.getBilling)(makeCtx(), {}) as BillingRead
   }
 
-  it('keeps the single-subscription read by default, joined to its product and catalog key', async () => {
+  it('keeps one subscription by default, in catalog keys', async () => {
     const billing = make()
 
-    const result = await readCurrent(billing, [first]) as Record<string, unknown>
+    const result = await readBilling(billing, [first])
 
-    expect(result).toMatchObject({ id: 'sub_1', productId: 'prod_a', status: 'active', productKey: 'a', product: expect.objectContaining({ id: 'prod_a', name: 'A' }), pendingChange: null, resumesAt: null })
-    expect(result).not.toHaveProperty('subscriptions')
+    expect(result.subscription).toMatchObject({ id: 'sub_1', plan: 'a', interval: 'month', status: 'active', pendingChange: null, resumesAt: null })
+    // The neutral subscription names no provider product.
+    expect(result.subscription).not.toHaveProperty('productId')
+    expect(result.subscriptions).toEqual([result.subscription])
+    expect(result.plan).toBe('a')
   })
 
-  it('leads with the array and keeps the primary fields readable', async () => {
+  it('lists every live one, the current one first and readable on its own', async () => {
     const billing = make({ multipleSubscriptions: true })
 
-    const result = await readCurrent(billing, [first, second]) as Record<string, unknown>
+    const result = await readBilling(billing, [first, second])
 
-    // Each row is joined to its product exactly as the single-subscription
-    // read does, so both branches hand the UI the same shape.
+    // Each row is mapped exactly as the single read maps its one, so both modes hand the UI the same shape.
     expect(result.subscriptions).toEqual([
-      expect.objectContaining({ id: 'sub_1', pendingChange: null, resumesAt: null, productKey: 'a', product: expect.objectContaining({ name: 'A' }) }),
-      expect.objectContaining({ id: 'sub_2', pendingChange: null, resumesAt: null, productKey: 'b', product: expect.objectContaining({ name: 'B' }) }),
+      expect.objectContaining({ id: 'sub_1', pendingChange: null, resumesAt: null, plan: 'a', interval: 'month' }),
+      expect.objectContaining({ id: 'sub_2', pendingChange: null, resumesAt: null, plan: 'b', interval: 'month', status: 'trialing' }),
     ])
-    // Single-plan consumers keep reading `.productId` / `.status` unchanged.
-    expect(result.productId).toBe('prod_a')
-    expect(result.status).toBe('active')
+    // Single-plan consumers keep reading the one current subscription.
+    expect(result.subscription).toMatchObject({ id: 'sub_1', status: 'active' })
+    expect(result.plan).toBe('a')
   })
 
   it('counts a paused subscription as live', async () => {
     const billing = make({ multipleSubscriptions: true })
 
-    const result = await readCurrent(billing, [{ ...first, subscriptionId: 'sub_p', status: 'paused' }]) as Record<string, unknown>
+    const result = await readBilling(billing, [{ ...first, subscriptionId: 'sub_p', status: 'paused' }])
 
-    expect((result.subscriptions as unknown[])).toHaveLength(1)
+    expect(result.subscriptions).toHaveLength(1)
+    expect(result.subscription).toMatchObject({ status: 'paused' })
   })
 
-  it('still returns null — the free plan — when nothing is live', async () => {
-    const billing = make({ multipleSubscriptions: true })
-
-    expect(await readCurrent(billing, [endedSubscription])).toBeNull()
-    expect(await readCurrent(billing, [])).toBeNull()
+  it('still reads no subscription — the free plan, none in this catalog — when nothing is live', async () => {
+    for (const billing of [make(), make({ multipleSubscriptions: true })]) {
+      for (const held of [[endedSubscription], []]) {
+        expect(await readBilling(billing, held)).toMatchObject({ subscription: null, subscriptions: [], plan: null, pass: null })
+      }
+    }
   })
 
   it('excludes a trial the records have not caught up on yet', async () => {
@@ -1220,17 +1246,18 @@ describe('multipleSubscriptions', () => {
 
     // The records follow the provider's deliveries, so they can lag the
     // trial-end transition — the single-subscription read drops these, and
-    // both branches have to agree on what "subscribed" means.
-    expect(await readCurrent(billing, [{ ...first, subscriptionId: 'sub_t', status: 'trialing', trialEnd: Date.parse('2020-01-01T00:00:00.000Z') }])).toBeNull()
+    // both modes have to agree on what subscribed means.
+    expect((await readBilling(billing, [{ ...first, subscriptionId: 'sub_t', status: 'trialing', trialEnd: Date.parse('2020-01-01T00:00:00.000Z') }])).subscription).toBeNull()
 
-    const live = await readCurrent(billing, [{ ...first, subscriptionId: 'sub_t', status: 'trialing', trialEnd: Date.parse('2099-01-01T00:00:00.000Z') }]) as Record<string, unknown>
-    expect(live.id).toBe('sub_t')
+    const live = await readBilling(billing, [{ ...first, subscriptionId: 'sub_t', status: 'trialing', trialEnd: Date.parse('2099-01-01T00:00:00.000Z') }])
+    expect(live.subscription?.id).toBe('sub_t')
+    expect(live.subscription?.trialEnd).toBe(Date.parse('2099-01-01T00:00:00.000Z'))
   })
 
   it('returns null for a claimless caller either way', async () => {
     for (const billing of [make(), make({ multipleSubscriptions: true })]) {
       withSubscriptions([first])
-      expect(await invoke(billing.api.getCurrentSubscription)(makeCtx(null), {})).toBeNull()
+      expect(await invoke(billing.api.getBilling)(makeCtx(null), {})).toBeNull()
     }
   })
 })
@@ -1273,23 +1300,25 @@ describe('scheduled changes: a plan change and a resume date', () => {
     })
   })
 
-  it('joins the recorded change onto both subscription reads, as ISO strings', async () => {
-    const billing = make()
-    withSubscriptions([liveSubscription, endedSubscription])
+  it('joins the recorded change onto the subscriptions getBilling reads, in catalog keys and epoch ms', async () => {
+    const second = { ...liveSubscription, subscriptionId: 'sub_2', productId: 'prod_b' }
     records.answers.subscriptionChanges = [{ subscriptionId: 'sub_1', pendingChange: { productId: 'prod_b', appliesAt: appliesAt.getTime() }, resumesAt: resumesAt.getTime(), modifiedAt: modifiedAt.getTime() }]
-    const ctx = makeCtx()
+    const joined = { pendingChange: { plan: 'b', interval: 'month', appliesAt: appliesAt.getTime() }, resumesAt: resumesAt.getTime() }
 
-    const current = await invoke(billing.api.getCurrentSubscription)(ctx, {})
-    const all = await invoke(billing.api.listAllSubscriptions)(ctx, {}) as Array<Record<string, unknown>>
-
-    const joined = { pendingChange: { productId: 'prod_b', appliesAt: appliesAt.toISOString() }, resumesAt: resumesAt.toISOString() }
-    expect(current).toMatchObject({ id: 'sub_1', ...joined })
+    withSubscriptions([liveSubscription, endedSubscription])
+    const single = makeCtx()
+    const current = await invoke(make().api.getBilling)(single, {}) as BillingRead
+    expect(current.subscription).toMatchObject({ id: 'sub_1', ...joined })
     // By the ids the read holds, never a capped scan of the entity's rows.
-    expect(ctx.runQuery).toHaveBeenCalledWith('ref:subscriptionChanges', { subscriptionIds: ['sub_1'] })
-    expect(ctx.runQuery).toHaveBeenCalledWith('ref:subscriptionChanges', { subscriptionIds: ['sub_1', 'sub_old'] })
+    expect(single.runQuery).toHaveBeenCalledWith('ref:subscriptionChanges', { subscriptionIds: ['sub_1'] })
+
+    withSubscriptions([liveSubscription, second])
+    const multiple = makeCtx()
+    const all = (await invoke(make({ multipleSubscriptions: true }).api.getBilling)(multiple, {}) as BillingRead).subscriptions
+    expect(multiple.runQuery).toHaveBeenCalledWith('ref:subscriptionChanges', { subscriptionIds: ['sub_1', 'sub_2'] })
     expect(all[0]).toMatchObject({ id: 'sub_1', ...joined })
     // A subscription nothing was recorded for reads as nothing scheduled.
-    expect(all[1]).toMatchObject({ id: 'sub_old', pendingChange: null, resumesAt: null })
+    expect(all[1]).toMatchObject({ id: 'sub_2', pendingChange: null, resumesAt: null })
   })
 
   it('drops a record the subscription moved on from, or whose date has passed', async () => {
@@ -1298,14 +1327,14 @@ describe('scheduled changes: a plan change and a resume date', () => {
     withSubscriptions([{ ...liveSubscription, providerUpdatedAt: synced }])
     const read = async (change: Record<string, unknown>) => {
       records.answers.subscriptionChanges = [{ subscriptionId: 'sub_1', ...change }]
-      return await invoke(billing.api.getCurrentSubscription)(makeCtx(), {}) as Record<string, unknown>
+      return (await invoke(billing.api.getBilling)(makeCtx(), {}) as BillingRead).subscription
     }
     const scheduled = { pendingChange: { productId: 'prod_b', appliesAt: appliesAt.getTime() }, resumesAt: resumesAt.getTime() }
 
     // Recorded before the subscription's last change: the subscription moved on.
     expect(await read({ ...scheduled, modifiedAt: modifiedAt.getTime() })).toMatchObject({ pendingChange: null, resumesAt: null })
     // Recorded at the subscription's own time: current.
-    expect(await read({ ...scheduled, modifiedAt: synced })).toMatchObject({ pendingChange: { productId: 'prod_b' } })
+    expect(await read({ ...scheduled, modifiedAt: synced })).toMatchObject({ pendingChange: { plan: 'b' } })
     // A change whose date has passed has applied; a resume date that passed, resumed.
     const past = Date.parse('2020-01-01T00:00:00.000Z')
     expect(await read({ pendingChange: { productId: 'prod_b', appliesAt: past }, resumesAt: past, modifiedAt: synced }))
@@ -1382,8 +1411,8 @@ describe('usage history', () => {
 describe('registered actions', () => {
   it('every lifecycle/order function is registered for the client', () => {
     for (const name of [
-      'updateSubscription', 'cancelSubscription', 'uncancelSubscription',
-      'pauseSubscription', 'resumeSubscription', 'getOrders', 'getInvoiceUrl', 'refundOrder',
+      'changePlan', 'cancelPlanChange', 'cancelSubscription', 'uncancelSubscription',
+      'pauseSubscription', 'resumeSubscription', 'listOrders', 'getInvoiceUrl', 'refundOrder',
     ] as const) {
       expect(make().api[name], name).toBeDefined()
     }
@@ -1402,10 +1431,10 @@ describe('registered actions', () => {
   // one-subscription change and cancel actions.
   it('billing.api keeps the package\'s own actions alone', () => {
     expect(Object.keys(make().api).sort()).toEqual([
-      'acceptSaveOffer', 'cancelGift', 'cancelPendingChange', 'cancelSubscription', 'changeGiftRecipient', 'claimGift', 'generateCheckoutLink', 'generateCustomerPortalUrl', 'getBillingAccess',
-      'getBillingConsole', 'getCancelFlow', 'getConfiguredProducts', 'getCredits', 'getCurrentSubscription', 'getFeatures', 'getInvoiceUrl', 'getOrders', 'getPricing',
-      'getReceivedGifts', 'getRevenue', 'getSentGifts', 'getUsageHistory', 'getWithdrawal', 'giftCheckout', 'listAllSubscriptions', 'pauseSubscription',
-      'refundOrder', 'rescheduleGift', 'resendGift', 'resumeSubscription', 'resyncEntitlements', 'runBillingEffects', 'runGiftSweep', 'startFreePlan', 'syncEntitlements', 'uncancelSubscription', 'updateSubscription', 'withdraw',
+      'acceptSaveOffer', 'cancelGift', 'cancelPlanChange', 'cancelSubscription', 'changeGiftRecipient', 'changePlan', 'claimGift', 'createCheckout', 'createGiftCheckout',
+      'createPortal', 'getAdminBilling', 'getAdminRevenue', 'getBilling', 'getCancelFlow', 'getCredits', 'getFeatures', 'getInvoiceUrl', 'getPricing',
+      'getWithdrawal', 'listGifts', 'listOrders', 'listUsageEvents', 'pauseSubscription', 'refundOrder', 'rescheduleGift', 'resendGift', 'resumeSubscription',
+      'resyncEntitlements', 'runBillingEffects', 'runGiftSweep', 'startFreePlan', 'syncEntitlements', 'uncancelSubscription', 'withdraw',
     ])
   })
 

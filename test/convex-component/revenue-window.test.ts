@@ -48,7 +48,7 @@ const testApp = defineBackendTestApp(defineSchema({}), {
 })
 
 type RevenueArgs = { since: number, until?: number, interval?: 'day' | 'week' | 'month' }
-const getRevenue = (module = 'billing') => makeFunctionReference<'action'>(`${module}:getRevenue`) as FunctionReference<'action', 'public', RevenueArgs, RevenueReport>
+const getRevenue = (module = 'billing') => makeFunctionReference<'action'>(`${module}:getAdminRevenue`) as FunctionReference<'action', 'public', RevenueArgs, RevenueReport>
 
 let t: TestConvex<ReturnType<typeof defineSchema>>
 

@@ -35,7 +35,7 @@ export interface AdminGateExemption {
 const OFF_THE_BUILDER = 'Built with Convex\'s own builders in src/convex/billing: no policy rides on its functions, most have no return validator, and its writes spend the billing throttle per entity, not the `write` limit of the builder.'
 
 export const DOMAIN_EXEMPTIONS: readonly DomainExemption[] = [
-  { domain: 'billing', functions: { S2: 27, S3: 34, S12: 20 }, reason: OFF_THE_BUILDER, removedBy: 'B2c' },
+  { domain: 'billing', functions: { S2: 23, S3: 30, S12: 20 }, reason: OFF_THE_BUILDER, removedBy: 'B2c' },
   { domain: 'referrals', functions: { S2: 6, S3: 7, S12: 3 }, reason: `${OFF_THE_BUILDER} Referrals are billing's.`, removedBy: 'B2c' },
 ]
 
@@ -43,8 +43,8 @@ export const DOMAIN_EXEMPTIONS: readonly DomainExemption[] = [
 const BILLING_GATE = 'Billing\'s own admin check (`requireAdmin` in src/convex/billing/context.ts): it hard-codes the `admin` role, or runs `billing.requireAdmin`, instead of the one administrators list under `admin`.'
 
 export const ADMIN_GATE_EXEMPTIONS: readonly AdminGateExemption[] = [
-  { fn: 'backend:getBillingConsole', reason: BILLING_GATE, removedBy: 'B2c' },
-  { fn: 'backend:getRevenue', reason: BILLING_GATE, removedBy: 'B2c' },
+  { fn: 'backend:getAdminBilling', reason: BILLING_GATE, removedBy: 'B2c' },
+  { fn: 'backend:getAdminRevenue', reason: BILLING_GATE, removedBy: 'B2c' },
   { fn: 'backend:refundOrder', reason: BILLING_GATE, removedBy: 'B2c' },
   { fn: 'backend:getReferralConsole', reason: `${BILLING_GATE} Through the referral rewards' context.`, removedBy: 'B2c' },
   { fn: 'backend:resolveReferral', reason: `${BILLING_GATE} Through the referral rewards' context.`, removedBy: 'B2c' },

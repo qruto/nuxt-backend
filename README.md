@@ -233,7 +233,7 @@ Listing `nuxt-backend` in `modules` registers everything below — nothing needs
 - `<BackendNotices>` — one region for every notice that holds for the whole session, on every page: an administrator acting as the account, maintenance, a failed payment, a scheduled deletion, low credits, a gift to claim and announcements
 - `<BillingCheckoutLink>` — a link that opens a checkout for the caller's billing entity
 - `<BillingHistory>` — the customer's past charges with their invoice links — every row read live from the billing provider (this package stores no order ledger), so what renders is what the provider will show on the invoice
-- `<BillingPortalLink>` — a link that opens the billing customer portal for the caller's billing entity, through the app's `generateCustomerPortalUrl`, on click
+- `<BillingPortalLink>` — a link that opens the billing customer portal for the caller's billing entity, through the app's `createPortal`, on click
 - `<CancelFlow>` — cancelling takes one step; a save offer is one optional step
 - `<ConnectionStatus>` — the live connection's state, in words, for a person: nothing while it is up; "Reconnecting…" once a drop has lasted `delay`; "You're offline." as soon as the browser is; and how many changes wait to be sent meanwhile
 - `<ConsentPrompt>` — asks for the consents a person has not given at their current version, and nothing else: the required kinds `setupAccount({ consents })` declares after a version rises (the page waits behind a dialog until they are accepted), the age of an account that never answered the minimum age, and, while the app uses optional storage, one question per browser with **Allow** and **Decline** of equal weight
@@ -314,7 +314,7 @@ The scaffolded `backend/` files compose the backend from `nuxt-backend/*`:
 
 - `convex.config.ts` — the explicit app definition, scaffolded for you: declares the env contract (`backendEnv` from `nuxt-backend/app`), mounts the all-in-one `backend` component (auth + email + billing cache + gifts, with the email provider nested inside) and the upstream components one `app.use` each, and forwards the email and monitoring config
 - `setupAuth` — passwordless Better Auth (OTP + passkey plugins), workspaces with emailed invitations, its email sent through `setupEmail`
-- `setupBilling` — products, checkout, webhook handlers, entitlement cache, prepaid credits (`spendCredits`), and gift purchases (`giftCheckout` / `claimGift`)
+- `setupBilling` — products, checkout, webhook handlers, entitlement cache, prepaid credits (`spendCredits`), and gift purchases (`createGiftCheckout` / `claimGift`)
 - `setupAi` (`nuxt-backend/ai`) — metered actions and persisted token streams: rate-limited, prepaid-credit-metered with reserve → run → settle (a failed run costs nothing), usage ingested into the billing provider; models named as `provider/model` ids reach the AI Gateway through the AI SDK (`ai`, an optional peer), each call charged at the cost it reports, through the Convex AI Gateway on a paid Convex plan or the Vercel AI Gateway with `AI_GATEWAY_API_KEY`
 - `registerBackendRoutes` — one call mounts every inbound route: auth routes, `/billing/events`, `/email/events`, `/ai/stream`, the agent token exchange at `/mcp/exchange`, and the backend's health at `/backend/health`
 - `setupEmail` — transactional and marketing email, and the templates of every email the package sends (auth and billing send through it), in one layout with your brand and in each recipient's language (`messages`, `user.locale`)

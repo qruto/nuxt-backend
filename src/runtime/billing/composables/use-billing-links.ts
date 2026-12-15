@@ -78,7 +78,7 @@ export interface UseBillingCheckoutLinkReturn {
 export function useBillingCheckoutLink(productIds: MaybeRefOrGetter<string | string[]>, options: UseBillingCheckoutLinkOptions = {}): UseBillingCheckoutLinkReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useBillingCheckoutLink', options.api)
   const checkout = createCheckout(billing)
-  const { canManage, softOptIn, isLoading, isReady } = useBillingAccess(billing.getBillingAccess)
+  const { canManage, softOptIn, isLoading, isReady } = useBillingAccess(billing.getBilling)
   const emailOptOut = ref(false)
   const session = useSessionOpener(() => checkout(toValue(productIds), {
     ...toValue(options.checkout),
@@ -124,8 +124,8 @@ export interface UseBillingPortalLinkReturn {
  */
 export function useBillingPortalLink(options: UseBillingPortalLinkOptions = {}): UseBillingPortalLinkReturn {
   const billing = useBackendNamespace<BillingApi>('billing', 'useBillingPortalLink', options.api)
-  const runPortal = billing.generateCustomerPortalUrl ? useAction(billing.generateCustomerPortalUrl) : null
-  const { canManage, isLoading, isReady } = useBillingAccess(billing.getBillingAccess)
+  const runPortal = billing.createPortal ? useAction(billing.createPortal) : null
+  const { canManage, isLoading, isReady } = useBillingAccess(billing.getBilling)
   const session = useSessionOpener(async () => {
     if (!runPortal) notConfigured('portal')
     const here = typeof window === 'undefined' ? undefined : window.location.href

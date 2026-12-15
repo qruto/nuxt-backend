@@ -64,7 +64,7 @@ function makeBilling() {
     accessToken: 'polar_oat_test',
     billTo: 'user',
     catalog,
-    products: { sandbox: { polar: { products: { a: 'prod_a' } } } },
+    products: { sandbox: { polar: { products: { a: 'prod_a' }, packs: ['a'] } } },
     trustedOrigins: ['https://app'],
   } as unknown as SetupBillingConfig)
 }
@@ -84,11 +84,11 @@ function makeCtx() {
   }
 }
 
-const args = { productIds: ['prod_a'], origin: 'https://app', successUrl: 'https://app/done' }
+const args = { pack: 'a', origin: 'https://app', successUrl: 'https://app/done' }
 
 /** Run a checkout with this code and answer the refusal's code, or `ok`. */
 async function checkout(discountCode: string, billing = makeBilling()): Promise<string> {
-  const generate = billing.api.generateCheckoutLink as unknown as (ctx: unknown, args: unknown) => Promise<unknown>
+  const generate = billing.api.createCheckout as unknown as (ctx: unknown, args: unknown) => Promise<unknown>
   return generate(makeCtx(), { ...args, discountCode })
     .then(() => 'ok', (error: { data?: { code?: string } }) => error.data?.code ?? String(error))
 }

@@ -5,7 +5,7 @@ import type { TestConvex } from 'convex-test'
 import { syncBillingCatalog } from '#hub/billing-sync'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
 import type { BillingCatalog } from '#hub/catalog'
-import type { Pricing } from '#hub/billing-records'
+import type { Pricing, Billing, Subscription } from '#hub/billing-records'
 import { asUser, defineBackendTestApp, seedBilling, seedWorkspace } from 'nuxt-backend/test'
 import { signingSecret } from '../helpers/secrets'
 
@@ -115,9 +115,9 @@ afterEach(async () => {
 })
 
 type Caller = Awaited<ReturnType<typeof asUser>>
-type Current = { productId: string, free?: true, pass?: { plan: string, trial?: true } } | null
+type Current = Subscription | null
 
-const current = (caller: Caller) => caller.query(fn<'query'>('backend:getCurrentSubscription'), {}) as Promise<Current>
+const current = async (caller: Caller): Promise<Current> => ((await caller.query(fn<'query'>('backend:getBilling'), {})) as Billing | null)?.subscription ?? null
 const balance = async (caller: Caller) => (await caller.query(fn<'query'>('backend:getCredits'), {}) as { meters: Array<{ balance: number }> } | null)?.meters[0]?.balance
 const start = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId })
 const grantWelcome = (entityId: string) => t.action(internalFn('backend:startFreePlan'), { entityId, welcome: true })
@@ -154,7 +154,7 @@ describe('welcome credits', () => {
     expect(await start(ada.workspaceId!)).toBe('started')
     await runQueue()
     // The reverse trial is a pass on the app's own records: Pro for its 14 days.
-    expect(await current(ada)).toMatchObject({ productId: ids.products.pro, pass: { plan: 'pro', trial: true } })
+    expect(await current(ada)).toMatchObject({ plan: 'pro', pass: { plan: 'pro', trial: true } })
     // One grant of 8, keyed by the workspace, beside the trial's month; the provider hears of no subscription and no usage event.
     expect(await welcomed(ada.workspaceId!)).toBe(true)
     expect(await balance(ada)).toBe(WELCOME_AND_TRIAL)

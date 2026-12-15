@@ -265,7 +265,7 @@ describe('the renewal consent proof', () => {
       throw new Error('component down')
     } })
 
-    const opened = await invoke(make({}).api.generateCheckoutLink)(ctx, { productIds: ['prod_pro'], origin: 'https://app', successUrl: 'https://app/done' })
+    const opened = await invoke(make({}).api.createCheckout)(ctx, { plan: 'pro', origin: 'https://app', successUrl: 'https://app/done' })
 
     expect(opened).toMatchObject({ url: 'https://checkout/1' })
     expect(errorLines()).toContainEqual(expect.stringContaining('billing.consent_unrecorded'))

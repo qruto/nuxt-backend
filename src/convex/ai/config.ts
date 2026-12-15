@@ -3,7 +3,7 @@ import type { ObjectType, PropertyValidators, Validator } from 'convex/values'
 import type { PersistentTextStreaming } from '@convex-dev/persistent-text-streaming'
 import type { RateLimitConfig } from '@convex-dev/rate-limiter'
 import type { LanguageModel } from 'ai'
-import type { Billing } from '../billing/index.js'
+import type { BillingDomain } from '../billing/types/surface.js'
 import type { BillingComponents } from '../billing/types/setup.js'
 import type { Chat, ChatConfig } from './chat.js'
 import type { Knowledge, KnowledgeConfig } from './knowledge.js'
@@ -15,7 +15,7 @@ import type { ImageStoreContext, JobProvenance, ProvenanceConfig } from './prove
 // of `nuxt-backend/ai` except the token-pricing ones (pricing.ts). Named to
 // sort before pricing.ts — the API reference lists symbols by declaring file.
 
-export type RunCtx = Parameters<Billing['reserveCredits']>[0]
+export type RunCtx = Parameters<BillingDomain['reserveCredits']>[0]
 
 /**
  * The rate limiter shape `setupAi` consumes — satisfied by a
@@ -310,7 +310,7 @@ export interface ModelStatus {
 
 export interface SetupAiConfig {
   /** The `setupBilling(...)` instance — supplies entity resolution + the credit spend. */
-  billing: Billing
+  billing: BillingDomain
   /**
    * The model `ctx.model()` calls when an action names none: a
    * `provider/model` id or a model object. See {@link AiModel}.

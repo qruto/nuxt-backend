@@ -6,7 +6,7 @@
  * withdrawals, whose refund is the administrator's to send; and the renewal
  * consent proofs, what each renewing checkout showed and who agreed. A
  * billing entity's id narrows all three to that entity. Read-only. The
- * console shows it once `backend/billing.ts` re-exports `getBillingConsole`.
+ * console shows it once `backend/billing.ts` re-exports `getAdminBilling`.
  *
  * Internal: the console's tab, built on `useBillingTab`.
  *

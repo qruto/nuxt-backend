@@ -1,7 +1,7 @@
 import { Webhook } from 'standardwebhooks'
 import { vi } from 'vitest'
 import type { BillingEvent } from '../../src/convex/billing/types/setup'
-import type { Billing } from '../../src/convex/billing/types/surface'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
 import { signingSecret } from '../helpers/secrets'
 import { commerceSuite, json, stubApi, type FakeEvent } from './commerce-suite'
 

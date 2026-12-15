@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { v } from 'convex/values'
 import { priceTokens, type CreditsBalanceEvent } from 'nuxt-backend/ai'
 import { setupAi, type AiComponents } from '#hub/ai'
-import type { Billing, SpendReservation } from 'nuxt-backend/billing'
+import type { BillingDomain as Billing } from '../../src/convex/billing/types/surface'
+import type { SpendReservation } from 'nuxt-backend/billing'
 import { backendError } from '#hub/errors'
 
 const components = {

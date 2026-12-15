@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type { BillingCatalog } from '#hub/catalog'
 import { adapterCatalogIds, adapterFailure, adapterOf, applyAdapterUpdate, catalogProductOf, catalogProductRows, localPlanProductId } from '../../src/convex/billing/adapter'
 import type { BillingProvider } from '../../src/convex/billing/providers/provider'
-import type { Subscription } from '../../src/convex/billing/providers/records'
+import type { ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
 import { consentFromMetadata, consentMetadata, recordDigitalContentConsent } from '../../src/convex/billing/providers/consent'
 import { getBackendError } from '#hub/errors'
@@ -131,7 +131,7 @@ describe('the EU digital-content consent', () => {
 })
 
 describe('a lifecycle change through the adapter', () => {
-  const answer = { id: 'sub_1', customerId: 'cus_1', entityId: 'u1', productId: 'price_pro', status: 'active', cancelAtPeriodEnd: true, currentPeriodStart: Date.UTC(2026, 11, 1), currentPeriodEnd: Date.UTC(2027, 0, 1), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null } as unknown as Subscription
+  const answer = { id: 'sub_1', customerId: 'cus_1', entityId: 'u1', productId: 'price_pro', status: 'active', cancelAtPeriodEnd: true, currentPeriodStart: Date.UTC(2026, 11, 1), currentPeriodEnd: Date.UTC(2027, 0, 1), trialEnd: null, endedAt: null, amount: 1200, currency: 'usd', pendingChange: null, resumesAt: null } as unknown as ProviderSubscription
   /** An adapter on `name` whose provider records each lifecycle call. */
   function recording(name: 'polar' | 'stripe' | 'dodo') {
     const calls: Array<[string, unknown[]]> = []

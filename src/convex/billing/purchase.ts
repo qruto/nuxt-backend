@@ -1,5 +1,6 @@
 import type { BillingContext } from './context.js'
 import { readEnv, backendEnvironment } from '../core/delivery.js'
+import { noCatalog, outsideCatalog } from './catalog-keys.js'
 import { passProductOf } from './passes.js'
 import { currencyOf } from './pricing.js'
 import type { RunQueryCtx } from './types/base.js'
@@ -129,11 +130,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
   const catalogIds = (): Set<string> => {
     const known = new Set(Object.values(products ?? {}))
     if (known.size > 0) return known
-    throw backendError(
-      'not_ready',
-      { reason: 'no_catalog' },
-      '[nuxt-backend] Billing has no catalog to sell yet — declare plans and packs in billing.catalog.ts and run `npx nuxt-backend billing sync` (or pass setupBilling\'s `products`).',
-    )
+    throw noCatalog()
   }
 
   /**
@@ -159,11 +156,7 @@ export function createPurchaseRules({ config, catalogIds: generated, products, r
       )
     }
     if (productIds.length > 0 && productIds.every(id => known.has(id))) return
-    throw backendError(
-      'invalid_input',
-      { field },
-      `[nuxt-backend] Billing: \`${field}\` names a product outside the app's catalog — a plan or pack of billing.catalog.ts sells once \`npx nuxt-backend billing sync\` has written its id for the provider BILLING_PROVIDER names (Polar when it names none) and the environment billed.`,
-    )
+    throw outsideCatalog(field)
   }
 
   /** A catalog product as `billing sync` loaded it, or `null` when the products table has no live row for it. */

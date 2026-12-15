@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { Webhook } from 'standardwebhooks'
 import { describe, expect, it } from 'vitest'
 import { createDodoProvider, DODO_WEBHOOK_EVENTS } from '../../src/convex/billing/providers/dodo/index'
-import type { ProviderEvent, Order, Refund, Subscription } from '../../src/convex/billing/providers/records'
+import type { ProviderEvent, Order, Refund, ProviderSubscription } from '../../src/convex/billing/providers/records'
 import { ProviderAnswerError, ProviderHttpError, ProviderUnsupportedError } from '../../src/convex/billing/providers/types'
 import { fakeCredential, signingSecret } from '../helpers/secrets'
 import { describeProvider, memoryPipeline, refundState, subscriptionState } from './billing-provider-suite'
@@ -64,10 +64,10 @@ const STUDIO_YEARLY = text(sub.yearly.product_id)
 const envelope = (type: string, payloadType: string, data: Json, at: number): string => JSON.stringify({ business_id: sub.monthly.brand_id, type, timestamp: iso(at), data: { payload_type: payloadType, ...data } })
 
 /** The package's statuses in Dodo's words. A trial has none: it is an `active` subscription in an uncharged first period. */
-const DODO_WORD: Record<Subscription['status'], string> = { incomplete: 'pending', trialing: 'active', active: 'active', past_due: 'on_hold', paused: 'paused', ended: 'cancelled' }
+const DODO_WORD: Record<ProviderSubscription['status'], string> = { incomplete: 'pending', trialing: 'active', active: 'active', past_due: 'on_hold', paused: 'paused', ended: 'cancelled' }
 
 /** The recorded monthly subscription in another state. */
-function subscriptionData(state: Subscription): Json {
+function subscriptionData(state: ProviderSubscription): Json {
   // A trial is `trial_period_days` from the creation; without one the subscription was made when its period began.
   const trialDays = state.trialEnd === null ? 0 : Math.max(1, Math.round((state.trialEnd - state.currentPeriodStart) / DAY))
   const createdAt = state.trialEnd === null ? state.currentPeriodStart : state.trialEnd - trialDays * DAY
@@ -148,7 +148,7 @@ const refundEvent: ProviderFixtures['refundEvent'] = (refund, { at }) => refund.
   // Dodo sends a refund once it is final; one still pending is the same object earlier.
   : envelope(refund.status === 'failed' ? 'refund.failed' : 'refund.succeeded', 'Refund', refundData(refund), at)
 
-const subscriptionCase = (name: string, data: Json, subscription: Partial<Subscription>): EventCase => ({
+const subscriptionCase = (name: string, data: Json, subscription: Partial<ProviderSubscription>): EventCase => ({
   name,
   recorded: false,
   body: ({ at }) => envelope(name, 'Subscription', data, at),
@@ -392,7 +392,7 @@ async function delivered(adapter: ReturnType<typeof dodo>['adapter'], type: stri
   return delivery
 }
 const eventOf = async (type: string, data: Json): Promise<ProviderEvent> => (await delivered(dodo(recordedHost).adapter, type, data)).events[0]!
-const subscriptionOf = async (data: Json): Promise<Subscription> => {
+const subscriptionOf = async (data: Json): Promise<ProviderSubscription> => {
   const event = await eventOf('subscription.updated', data)
   if (event.type !== 'subscription.updated') throw new Error(`Read as ${event.type}.`)
   return event.subscription
