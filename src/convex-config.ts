@@ -52,6 +52,9 @@ interface ScaffoldRoute {
   imports: Array<{ local: string, imported: string, from: string }>
 }
 
+/** What a file that defines an `ai.stream` counts as importing: the call is a method, so no import names it. */
+const AI_STREAM = 'nuxt-backend/ai:stream'
+
 /**
  * Components the scaffold leaves out but a backend file can ask for, by the
  * import that needs them: a file importing `Crons` from `@convex-dev/crons`
@@ -64,6 +67,7 @@ const OPTIONAL_MOUNTS = [
   { from: '@convex-dev/aggregate/convex.config', local: 'aggregate', neededBy: '@convex-dev/aggregate:TableAggregate', requires: '@convex-dev/aggregate', after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/migrations/convex.config', local: 'migrations', neededBy: '@convex-dev/migrations:Migrations', requires: '@convex-dev/migrations', after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/crons/convex.config', local: 'crons', neededBy: '@convex-dev/crons:Crons', requires: '@convex-dev/crons', after: LAST_SCAFFOLD_MOUNT },
+  { from: '@convex-dev/persistent-text-streaming/convex.config', local: 'persistentTextStreaming', neededBy: AI_STREAM, requires: '@convex-dev/persistent-text-streaming', after: LAST_SCAFFOLD_MOUNT },
   { from: '@convex-dev/presence/convex.config', local: 'presence', neededBy: 'nuxt-backend/presence:setupPresence', requires: '@convex-dev/presence', after: LAST_SCAFFOLD_MOUNT },
 ] as const
 
@@ -75,7 +79,7 @@ const OPTIONAL_MOUNTS = [
  * `components` object has a row, with each mount its components type reads.
  */
 const HELPER_MOUNTS: Record<string, readonly string[]> = {
-  'nuxt-backend/ai:setupAi': ['backend', 'persistentTextStreaming'],
+  'nuxt-backend/ai:setupAi': ['backend'],
   'nuxt-backend/billing:setupBilling': ['backend', 'polar'],
   'nuxt-backend/email:setupEmail': ['backend'],
   'nuxt-backend/functions:createFunctions': ['backend'],
@@ -287,6 +291,20 @@ function componentReads(program: Node): string[] {
   return names
 }
 
+/** Whether a program defines an `ai.stream`: a `.stream({ name, handler, … })` call, whatever the instance is called. */
+function definesStream(program: Node): boolean {
+  let found = false
+  walk(program, (node) => {
+    if (found || node.type !== 'CallExpression') return
+    const property = (node.callee as Node).property as Node | undefined
+    const [definition] = node.arguments as Node[]
+    if ((node.callee as Node).type !== 'MemberExpression' || property?.type !== 'Identifier' || property.name !== 'stream' || definition?.type !== 'ObjectExpression') return
+    const keys = new Set((definition.properties as Node[]).map(keyOf))
+    found = keys.has('name') && keys.has('handler')
+  })
+  return found
+}
+
 /** What the backend's files use (`convex.config.ts` aside). A file that does not parse uses nothing. */
 function backendUsage(magicast: Magicast, rootDir: string, functionsDir: string): BackendUsage {
   const usage: BackendUsage = { imports: new Set(), components: new Set() }
@@ -296,6 +314,7 @@ function backendUsage(magicast: Magicast, rootDir: string, functionsDir: string)
     if (typeof program === 'string') continue
     for (const name of importedNames(program)) usage.imports.add(name)
     for (const name of componentReads(program)) usage.components.add(name)
+    if (definesStream(program)) usage.imports.add(AI_STREAM)
   }
   for (const [helper, mounts] of Object.entries(HELPER_MOUNTS)) {
     if (usage.imports.has(helper)) for (const mount of mounts) usage.components.add(mount)

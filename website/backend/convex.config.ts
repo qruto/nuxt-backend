@@ -1,7 +1,6 @@
 import { defineApp } from 'convex/server'
 import { backendEnv } from 'nuxt-backend/app'
 import backend from 'nuxt-backend/convex.config'
-import persistentTextStreaming from '@convex-dev/persistent-text-streaming/convex.config'
 import polar from '@convex-dev/polar/convex.config'
 import presence from '@convex-dev/presence/convex.config'
 import rateLimiter from '@convex-dev/rate-limiter/convex.config'
@@ -35,7 +34,6 @@ app.use(backend, {
     MONITORING_DSN: app.env.MONITORING_DSN,
   },
 })
-app.use(persistentTextStreaming)
 app.use(polar)
 app.use(presence)
 app.use(rateLimiter)

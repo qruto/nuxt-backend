@@ -57,6 +57,7 @@ export function sectionUrl(section: string): string {
   return `${UPGRADE_PAGE}#${headingAnchor(section)}`
 }
 
+const IDLE_CALLS = 'An idle app makes fewer function calls, and the streaming component is yours to mount'
 const CONVEX_FLOOR = 'The package requires Convex 1.49, and the workflow component moves to 0.5'
 const WORKFLOW_PAGES = 'the workflow component 0.5 pages with Convex\'s own pagination: a cursor kept from before the upgrade is no longer valid, and a query that paginates anything else cannot call it'
 const NUXT_FLOOR = 'The module requires Nuxt 4.7.0'
@@ -87,6 +88,9 @@ const BETTER_AUTH_17 = 'Better Auth 1.7, and a deploy for the backend\'s schema'
  * `const` per section heading above the list, and its entries in it.
  */
 export const RENAMES: readonly Rename[] = [
+  // 0.7: an idle app makes fewer function calls, and the streaming component is the app's to mount.
+  { from: 'app.use(persistentTextStreaming)', to: null, change: 'removed', section: IDLE_CALLS, note: 'the scaffold no longer mounts it: delete the import and the mount from `backend/convex.config.ts` in an app that never calls `ai.stream`, as the component runs a cron every minute; an app that calls it keeps the mount' },
+
   // 0.7: the package requires Convex 1.49, and the workflow component moves to 0.5.
   { from: '>=1.46.0 <2', to: '>=1.49.0 <2', change: 'reshaped', section: CONVEX_FLOOR, note: 'the `convex` peer range: the bundled workpool component 0.5 and `convex-helpers` 0.1.137 need Convex 1.49, so move the app to `convex` 1.49 or later' },
   { from: 'workflow.list', to: 'workflow.list', change: 'reshaped', section: CONVEX_FLOOR, note: WORKFLOW_PAGES },

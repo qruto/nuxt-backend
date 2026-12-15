@@ -78,7 +78,6 @@ describe('convex-config', () => {
   })
 
   it.each([
-    ['setupAi', 'nuxt-backend/ai', 'persistentTextStreaming'],
     ['setupBilling', 'nuxt-backend/billing', 'polar'],
     ['setupRateLimiter', 'nuxt-backend/rate-limit', 'rateLimiter'],
     ['setupWorkflows', 'nuxt-backend/workflows', 'workflow'],
@@ -106,6 +105,22 @@ describe('convex-config', () => {
     const fixed = read('convex.config.ts')
     expect(fixed).toContain('import workpool from \'@convex-dev/workpool/convex.config\'\nimport crons from \'@convex-dev/crons/convex.config\'\n')
     expect(fixed).toContain('app.use(workpool)\napp.use(crons)\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+  })
+
+  it('expects the streaming component only once a backend file defines an ai.stream', async () => {
+    const dir = join(root, 'node_modules/@convex-dev/persistent-text-streaming')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'package.json'), '{ "name": "@convex-dev/persistent-text-streaming", "version": "0.3.5" }')
+    write('convex.config.ts', CONFIG)
+    write('http.ts', HTTP)
+    // setupAi alone streams nothing, and neither does another `.stream()`.
+    write('ai.ts', 'import { setupAi } from \'nuxt-backend/ai\'\nimport { components } from \'./_generated/api\'\nexport const ai = setupAi(components, {})\nexport const other = agent.stream({ prompt: \'Hi\' })\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
+    write('echo.ts', 'import { ai } from \'./ai\'\nexport const { start, body } = ai.stream({ name: \'echo\', meter: false, args: {}, handler: async () => {} })\n')
+    expect(await convexConfigFinding(root)).toMatchObject({ status: 'fail', message: expect.stringContaining('persistentTextStreaming is needed by a backend file') })
+    expect(await fixConvexConfig(root)).toEqual(['backend/convex.config.ts: mounted persistentTextStreaming'])
+    expect(read('convex.config.ts')).toContain('app.use(persistentTextStreaming)\n')
     expect(await convexConfigFinding(root)).toMatchObject({ status: 'pass' })
   })
 
@@ -288,7 +303,7 @@ describe('convex-config', () => {
     write('http.ts', HTTP)
     const { mounts } = await readConvexConfigDrift(root)
     expect(mounts.at(-1)).toEqual({ from: '@convex-dev/presence/convex.config', name: 'presence', mounted: true, scaffold: false })
-    expect(mounts.find(mount => mount.name === 'persistentTextStreaming')).toMatchObject({ mounted: true, scaffold: true })
+    expect(mounts.find(mount => mount.name === 'rateLimiter')).toMatchObject({ mounted: true, scaffold: true })
   })
 
   it('reads Crons only from an import, in any file of the functions directory', async () => {

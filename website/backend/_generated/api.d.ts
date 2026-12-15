@@ -92,7 +92,6 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   backend: import("nuxt-backend/_generated/component.js").ComponentApi<"backend">;
-  persistentTextStreaming: import("@convex-dev/persistent-text-streaming/_generated/component.js").ComponentApi<"persistentTextStreaming">;
   polar: import("@convex-dev/polar/_generated/component.js").ComponentApi<"polar">;
   presence: import("@convex-dev/presence/_generated/component.js").ComponentApi<"presence">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;

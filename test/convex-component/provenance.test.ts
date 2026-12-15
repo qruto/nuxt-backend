@@ -12,6 +12,7 @@ import { setupRateLimiter } from '../../src/convex/integrations/rate-limit'
 import { setupStorage } from '../../src/convex/integrations/storage'
 import { generateProvenanceCredentials } from '../../src/provenance-keys'
 import { recordImage, storeGeneratedImage } from '../../src/convex/components/backend/ai'
+import { withoutJobSweep } from '../helpers/job-sweep'
 
 // setupAi({ provenance }) the way a strips module uses it: a job step stores
 // the panel a model drew through ctx.storeImage, which writes the IPTC
@@ -197,7 +198,7 @@ const ref = {
 }
 
 async function drain(t: App) {
-  await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
+  await withoutJobSweep(() => t.finishAllScheduledFunctions(vi.runAllTimers, 500))
 }
 
 /** A kept file's bytes, read from the component's storage, as a string. */
@@ -351,7 +352,7 @@ describe('a generated image is its owner\'s file', () => {
     expect(exported.files.every(file => file.contentType === 'image/png' && file.url?.startsWith('https:'))).toBe(true)
 
     await t.mutation(backend.account!.forget as unknown as FunctionReference<'mutation', 'internal'>, { userId: ada.userId })
-    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    await withoutJobSweep(() => t.finishAllScheduledFunctions(() => vi.runAllTimers()))
     expect(await record(t, storageId)).toBeNull()
     expect(await record(t, panelId!)).toBeNull()
     expect(await t.action(backend.testing!.read as unknown as FunctionReference<'action', 'internal'>, { id: storageId })).toBeNull()
@@ -374,7 +375,7 @@ describe('an image a job the app runs for itself stores', () => {
     const exported = await t.query(backend.account!.exportData as unknown as FunctionReference<'query', 'internal'>, { userId: ada.userId }) as { files: Array<{ storageId: string }> }
     expect(exported.files).toEqual([])
     await t.mutation(backend.account!.forget as unknown as FunctionReference<'mutation', 'internal'>, { userId: ada.userId })
-    await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+    await withoutJobSweep(() => t.finishAllScheduledFunctions(() => vi.runAllTimers()))
     expect(await record(t, storageId!)).toMatchObject({ userId: 'app' })
   })
 

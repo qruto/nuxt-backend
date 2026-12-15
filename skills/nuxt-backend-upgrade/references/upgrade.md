@@ -17,6 +17,12 @@ has the reasons and every step. The core skill's `references/renames.json`, in
 After it, run `npx nuxt-backend doctor`, and `npx nuxt-backend init --agents` to refresh the app's
 agent files and skills.
 
+## [An idle app makes fewer function calls, and the streaming component is yours to mount](https://nuxt-backend.dev/docs/ship/releases/upgrade#an-idle-app-makes-fewer-function-calls-and-the-streaming-component-is-yours-to-mount)
+
+| Was | Now | Change | Note |
+|---|---|---|---|
+| `app.use(persistentTextStreaming)` | — | removed | the scaffold no longer mounts it: delete the import and the mount from `backend/convex.config.ts` in an app that never calls `ai.stream`, as the component runs a cron every minute; an app that calls it keeps the mount |
+
 ## [The package requires Convex 1.49, and the workflow component moves to 0.5](https://nuxt-backend.dev/docs/ship/releases/upgrade#the-package-requires-convex-149-and-the-workflow-component-moves-to-05)
 
 | Was | Now | Change | Note |

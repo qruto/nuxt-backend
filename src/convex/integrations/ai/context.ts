@@ -55,7 +55,8 @@ export const AI_CONTEXTS = new WeakMap<object, AiContext>()
 
 export function createAiContext(components: AiComponents, config: SetupAiConfig): AiContext {
   const { billing, rateLimiter } = config
-  const pts = new PersistentTextStreaming(components.persistentTextStreaming)
+  // Only `ai.stream` calls it, and `doctor` asks for the mount once a backend file does.
+  const pts = new PersistentTextStreaming(components.persistentTextStreaming!)
   const requests = components.backend.ai
   const cache = components.backend.billing
   const corsOrigin = config.cors?.origin

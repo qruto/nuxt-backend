@@ -72,12 +72,12 @@ describe('scaffold templates', () => {
     expect(config).toContain(`import backend from 'nuxt-backend/convex.config'`)
     expect(config).toContain(`const app = defineApp({ env: backendEnv })`)
     expect(config).toContain(`EMAIL_WEBHOOK_SECRET: app.env.EMAIL_WEBHOOK_SECRET`)
-    for (const name of ['persistentTextStreaming', 'polar', 'rateLimiter', 'shardedCounter', 'workflow', 'workpool']) {
+    for (const name of ['polar', 'rateLimiter', 'shardedCounter', 'workflow', 'workpool']) {
       expect(config).toContain(`import ${name} from '@convex-dev/`)
       expect(config).toContain(`app.use(${name})`)
     }
-    // The components an app imports directly are its own to mount.
-    for (const name of ['actionCache', 'aggregate', 'migrations', 'crons']) expect(config).not.toContain(`app.use(${name})`)
+    // The components an app imports directly are its own to mount, and so is the one `ai.stream` needs: it runs a cron every minute.
+    for (const name of ['actionCache', 'aggregate', 'migrations', 'crons', 'persistentTextStreaming']) expect(config).not.toContain(`app.use(${name})`)
     expect(config).toContain(`export default app`)
     expect(config).not.toContain('defineBackendApp')
     expect(config).not.toMatch(/for \(|\.forEach\(/)

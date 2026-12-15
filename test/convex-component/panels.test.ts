@@ -9,6 +9,7 @@ import { getBackendError } from '../../src/convex/errors'
 import backendTest, { asUser, defineBackendTestApp } from '../../src/convex/test'
 import { TEST_IMAGE_PNG } from '../../src/convex/test-models'
 import { createPolarFake, type PolarFake, routeToFake } from '../fixtures/polar-fake/server'
+import { withoutJobSweep } from '../helpers/job-sweep'
 import { signingSecret } from '../helpers/secrets'
 import catalogDefinition from '../../templates/panels/backend/billing.catalog'
 import schema from '../../templates/panels/backend/schema'
@@ -162,7 +163,7 @@ function middayAhead(): number {
 async function drain() {
   held ??= []
   try {
-    await t.finishAllScheduledFunctions(vi.runAllTimers, 500)
+    await withoutJobSweep(() => t.finishAllScheduledFunctions(vi.runAllTimers, 500))
   }
   finally {
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval'] })
