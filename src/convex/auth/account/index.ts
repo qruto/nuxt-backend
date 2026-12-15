@@ -2,6 +2,7 @@ import { type FunctionReference, type GenericActionCtx, type GenericDataModel, t
 import { v } from 'convex/values'
 import { AGE_KIND, ageVersion, assertDeclarations, type ConsentDeclaration, type ConsentDeclarations, encodeStorage, isCurrent, parseStorage, readAge, requiredKinds, STORAGE_KIND, STORAGE_PURPOSES, type StoragePurpose } from './consent.js'
 import { ERASE_ACCOUNT_FUNCTION } from '../../core/constants.js'
+import { ERASURE_LATE_ROUNDS } from '../../core/erasure.js'
 import { whereExported } from '../../core/function-names.js'
 import { type BackendPaths, resolveBackendPaths } from '../../core/paths.js'
 import { readEnv } from '../../core/delivery.js'
@@ -35,16 +36,14 @@ const ERASURE_ATTEMPTS = 5
 /** The wait before a participant's first retry; each next one waits twice as long. */
 const ERASURE_RETRY_MS = 10_000
 
-/**
- * Past its quick retries, how many more rounds a participant that gave up
- * gets: a provider down for longer than a few minutes, or a key that lacks
- * a scope until someone fixes it. Its plan is kept meanwhile, and after
- * the last round for an operator to run again.
- */
-const LATE_ROUNDS = 3
-
 /** The wait before the first late round; each next one waits four times as long: an hour, four, sixteen. */
 const LATE_RETRY_MS = 60 * 60 * 1000
+
+/** The wait before the round after `round`. */
+const lateRetryMs = (round: number): number => LATE_RETRY_MS * 4 ** (round - 1)
+
+/** How far apart the erasures that should have run already start, when `upgrade` schedules them again. */
+const LATE_SPACING_MS = 1000
 
 /** How long a deletion waits before it runs, unless `graceMs` says otherwise: 30 days. */
 const DEFAULT_GRACE_MS = 30 * 24 * 60 * 60 * 1000
@@ -282,6 +281,8 @@ const vErasureArgs = v.object({
   retryFailed: v.optional(v.boolean()),
   /** The call scheduled for the end of a grace period: the account to erase unless its deletion was cancelled. */
   due: v.optional(v.string()),
+  /** Schedule again every erasure whose call was scheduled under another function name: what `nuxt-backend upgrade` and `doctor --fix` run. */
+  reschedule: v.optional(v.boolean()),
 })
 
 const vPart = v.object({ url: v.string(), bytes: v.number(), files: v.number() })
@@ -476,7 +477,7 @@ interface AccountRefs {
     forget: FunctionReference<'mutation', 'internal', { userId?: string, email?: string }, AccountErasurePlan>
     reportFailure: FunctionReference<'mutation', 'internal', { source: string, attempts: number }, null>
     soleOwnerships: FunctionReference<'query', 'internal', { userId: string }, string[]>
-    requestDeletion: FunctionReference<'mutation', 'internal', { userId: string, graceMs: number, tokenHash: string }, AccountDeletion & { created: boolean }>
+    requestDeletion: FunctionReference<'mutation', 'internal', { userId: string, graceMs: number, tokenHash: string }, AccountDeletion & { timer: string | null }>
     deletion: FunctionReference<'query', 'internal', { userId: string }, AccountDeletion | null>
     cancelDeletion: FunctionReference<'mutation', 'internal', { userId?: string, tokenHash?: string }, { userId: string } | null>
     forgetDue: FunctionReference<'mutation', 'internal', { userId: string }, AccountErasurePlan | { postponed: string[], deletesAt: number } | null>
@@ -491,6 +492,10 @@ interface AccountRefs {
     clearFailure: FunctionReference<'mutation', 'internal', ErasureTarget, null>
     failure: FunctionReference<'query', 'internal', ErasureTarget, (ErasureTarget & ErasurePlanState) | null>
     failures: FunctionReference<'query', 'internal', Record<string, never>, Array<ErasureTarget & ErasurePlanState>>
+    lostDeletions: FunctionReference<'query', 'internal', { timer: string }, Array<{ userId: string, deletesAt: number }>>
+    timeDeletion: FunctionReference<'mutation', 'internal', { userId: string, timer: string }, null>
+    lostPlans: FunctionReference<'query', 'internal', { timer: string }, Array<ErasureTarget & ErasurePlanState & { failedAt: number }>>
+    timePlan: FunctionReference<'mutation', 'internal', ErasureTarget & { timer: string }, null>
   }
   consents: {
     record: FunctionReference<'mutation', 'internal', { userId: string, entries: ConsentEntry[] }, ConsentEntry[]>
@@ -603,12 +608,46 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     return participants
   }
 
+  /** Schedule the end of a grace period at `at`, and note the name it was scheduled under, which a later release may move. */
+  const scheduleDue = async (ctx: AccountWriteCtx, userId: string, at: number): Promise<void> => {
+    await ctx.scheduler.runAt(at, eraseByName, { due: userId })
+    await ctx.runMutation(refs.erasures.timeDeletion, { userId, timer: ERASE_ACCOUNT_FUNCTION })
+  }
+
+  /** Schedule a kept plan's next round at `at`, noted like a deletion's end. */
+  const scheduleRound = async (ctx: AccountWriteCtx, plan: ErasureTarget & ErasurePlanState, round: number, at: number): Promise<void> => {
+    await ctx.scheduler.runAt(at, eraseByName, { ...targetOf(plan), deleted: plan.deleted, left: plan.left, done: plan.done, round })
+    await ctx.runMutation(refs.erasures.timePlan, { ...targetOf(plan), timer: ERASE_ACCOUNT_FUNCTION })
+  }
+
+  /**
+   * Schedule again every erasure whose call was scheduled under a name the
+   * app no longer deploys, as a deletion asked for on 0.6 was: each
+   * deletion at its date and each kept plan at its next round, or now, a
+   * second apart, when that has passed. Each is noted as it is scheduled, so
+   * running this again schedules nothing twice; a call that was not lost
+   * after all finds its account erased, or erases nothing before its date.
+   */
+  const rescheduleLost = async (ctx: AccountWriteCtx): Promise<void> => {
+    const timer = ERASE_ACCOUNT_FUNCTION
+    const startedAt = Date.now()
+    let late = 0
+    /** When a call due at `at` runs: at its time, or in the queue of the late ones, so that a long list does not reach the providers at once. */
+    const queued = (at: number): number => at > startedAt ? at : startedAt + LATE_SPACING_MS * late++
+    for (let lost = await ctx.runQuery(refs.erasures.lostDeletions, { timer }); lost.length > 0; lost = await ctx.runQuery(refs.erasures.lostDeletions, { timer })) {
+      for (const { userId, deletesAt } of lost) await scheduleDue(ctx, userId, queued(deletesAt))
+    }
+    for (let lost = await ctx.runQuery(refs.erasures.lostPlans, { timer }); lost.length > 0; lost = await ctx.runQuery(refs.erasures.lostPlans, { timer })) {
+      for (const plan of lost) await scheduleRound(ctx, plan, plan.rounds + 1, queued(plan.failedAt + lateRetryMs(plan.rounds)))
+    }
+  }
+
   /** The end of a grace period: erase the account unless its deletion was cancelled meanwhile. */
   const finishDue = async (ctx: AccountWriteCtx, userId: string): Promise<null> => {
     const plan = await ctx.runMutation(refs.account.forgetDue, { userId })
     if (plan && 'postponed' in plan) {
       // It became the only owner of a workspace others belong to: erasing it now would leave them without one.
-      await ctx.scheduler.runAt(plan.deletesAt, eraseByName, { due: userId })
+      await scheduleDue(ctx, userId, plan.deletesAt)
       logBackend('warn', 'account.deletion_postponed', `An account's deletion waits a day: it is the only owner of ${plan.postponed.length} workspace(s) others belong to.`)
       return null
     }
@@ -623,6 +662,10 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
     handler: async (ctx, args): Promise<null> => {
       if (args.due !== undefined) return finishDue(ctx, args.due)
       if (args.retryFailed) return retryFailed(ctx)
+      if (args.reschedule) {
+        await rescheduleLost(ctx)
+        return null
+      }
       const done = new Set(args.done ?? [])
       const failed = new Set(args.failed ?? [])
       const attempt = args.attempt ?? 1
@@ -653,7 +696,7 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
    * The end of one round of an erasure's app part. A participant that gave
    * up leaves the plan kept (the component's part has deleted the
    * workspaces it names by now, so it could not be worked out again) and a
-   * later round scheduled, hours on, until {@link LATE_ROUNDS} ran. A retry
+   * later round scheduled, hours on, until {@link ERASURE_LATE_ROUNDS} ran. A retry
    * that finished everything forgets the kept plan.
    */
   const settleRound = async (ctx: GenericActionCtx<GenericDataModel>, args: ErasureArgs, done: string[], failed: string[]): Promise<void> => {
@@ -663,16 +706,16 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
       return
     }
     const round = args.round ?? 1
-    const plan = { ...target, deleted: args.deleted ?? [], left: args.left ?? [] }
-    await ctx.runMutation(refs.erasures.keepFailure, { ...plan, done, failed, rounds: round })
-    if (round <= LATE_ROUNDS) await ctx.scheduler.runAfter(LATE_RETRY_MS * 4 ** (round - 1), eraseByName, { ...plan, done, round: round + 1 })
+    const plan = { ...target, deleted: args.deleted ?? [], left: args.left ?? [], done, failed, rounds: round }
+    await ctx.runMutation(refs.erasures.keepFailure, plan)
+    if (round <= ERASURE_LATE_ROUNDS) await scheduleRound(ctx, plan, round + 1, Date.now() + lateRetryMs(round))
     else logBackend('error', 'account.erasure_failed', `An account's erasure still fails at ${failed.join(', ')} after ${round} rounds; its plan is kept: run \`npx convex run backend:eraseAccountData '{"retryFailed":true}'\` once the cause is fixed.`)
   }
 
   /** Run every kept plan again, from the participants it has left, with its late rounds afresh. */
   const retryFailed = async (ctx: GenericActionCtx<GenericDataModel>): Promise<null> => {
     for (const kept of await ctx.runQuery(refs.erasures.failures, {})) {
-      await ctx.scheduler.runAfter(0, eraseByName, { ...targetOf(kept), deleted: kept.deleted, left: kept.left, done: kept.done, round: 1 })
+      await scheduleRound(ctx, kept, 1, Date.now())
     }
     return null
   }
@@ -734,9 +777,9 @@ export function setupAccount(components: AccountComponents, options: SetupAccoun
 
   const scheduleDeletion: Account['scheduleDeletion'] = async (ctx, userId) => {
     const token = randomToken()
-    const { created, ...deletion } = await ctx.runMutation(refs.account.requestDeletion, { userId, graceMs, tokenHash: await sha256Hex(token) })
-    // One timer per deletion: asking again keeps the date, and the one scheduled still fires.
-    if (created) await ctx.scheduler.runAt(deletion.deletesAt, eraseByName, { due: userId })
+    const { timer, ...deletion } = await ctx.runMutation(refs.account.requestDeletion, { userId, graceMs, tokenHash: await sha256Hex(token) })
+    // One timer per deletion: asking again keeps the date, and the one scheduled still fires, unless it was scheduled under a name that is gone.
+    if (timer !== ERASE_ACCOUNT_FUNCTION) await scheduleDue(ctx, userId, deletion.deletesAt)
     await record(ctx, 'account.deletion_scheduled', userId)
     const site = readEnv('SITE_URL')?.replace(/\/+$/, '')
     await announce(ctx, userId, 'deletionScheduled', email => site ? { email, deletesAt: deletion.deletesAt, keepUrl: `${site}${keepPath}?token=${encodeURIComponent(token)}` } : null, `nuxt-backend:deletion-scheduled:${userId}:${await sha256Hex(token)}`)

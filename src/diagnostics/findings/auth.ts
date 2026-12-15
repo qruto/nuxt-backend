@@ -18,6 +18,8 @@ export const AUTH_FINDINGS = {
   'consent-urls': { title: 'Consent documents' },
   // An account with the admin role, read off the deployment; --fix asks for its address.
   'admin-bootstrap': { title: 'First administrator', fixable: true },
+  // Accounts whose deletion date passed a day ago, still there: its call went to a function the app no longer deploys. --fix schedules them again.
+  'account-deletions': { title: 'Account deletions', prod: 'fail', fixable: true },
   // The deployment's paths (backend:authConfig) against nuxt.config's: the auth route and the pages its emails link to.
   'page-paths': { title: 'Page paths' },
 } as const satisfies FindingEntries

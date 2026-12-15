@@ -24,12 +24,16 @@ const EMAIL_KEY = 're_secret-key'
 const WEBHOOK_SECRET = 'whsec_secret'
 const DEPLOY_KEY = 'prod:happy-otter-123|secret-deploy-key'
 
+/** No account deletion lost its call. */
+const NONE_LOST: DeploymentMigrations['erasures'] = { state: 'none', deletions: 0, due: 0, retries: 0, sweeps: [] }
+
 /** Production's migrations, each in `state` (a failed one with its error), and the workpool backfill started on the app's pool. */
-function migrated(state: PackageMigrationStatus['state'] = 'done', pools: DeploymentMigrations['pools'] = { state: 'started', pools: ['workpool'], failed: [] }): DeploymentMigrations {
+function migrated(state: PackageMigrationStatus['state'] = 'done', pools: DeploymentMigrations['pools'] = { state: 'started', pools: ['workpool'], failed: [] }, erasures = NONE_LOST): DeploymentMigrations {
   const overall = state === 'done' ? 'done' : state === 'failed' ? 'failed' : state
   return {
     data: { deployment: 'production', state: overall, migrations: PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state, processed: 0, ...(state === 'failed' ? { error: 'a row did not parse' } : {}) })) },
     pools,
+    erasures,
   }
 }
 
@@ -38,6 +42,7 @@ function unanswered(): DeploymentMigrations {
   return {
     data: { deployment: 'production', state: 'failed', reason: 'the production deployment did not answer: convex run timed out', migrations: PACKAGE_MIGRATIONS.map(({ name, since, does }) => ({ name, since, does, state: 'pending', processed: 0 })) },
     pools: { state: 'skipped', pools: [], failed: [], reason: 'the production deployment did not answer: convex run timed out' },
+    erasures: { ...NONE_LOST, state: 'failed', reason: 'the production deployment\'s account deletions could not be read' },
   }
 }
 
@@ -368,7 +373,7 @@ describe('the data migrations on deploy', () => {
     expect(run.migrate).toHaveBeenCalledWith({ dryRun: false })
     expect(pushedBefore).toBe(1)
     const step = report.steps.find(entry => entry.id === 'data-migrations')!
-    expect(step).toMatchObject({ capability: 'data', outcome: 'done', detail: 'every data migration done; the workpool backfill started on workpool' })
+    expect(step).toMatchObject({ capability: 'data', outcome: 'done', detail: 'every data migration done; the workpool backfill started on workpool; every account deletion has its call' })
   })
 
   it('read where they stand on a dry run, and wait for a push that did not go', async () => {
@@ -394,6 +399,15 @@ describe('the data migrations on deploy', () => {
     // The gate still runs: the rest of the deploy is not held back.
     expect(failing.doctor).toHaveBeenCalled()
     expect(migrationsOutcome(migrated('running', { state: 'none', pools: [], failed: [] }), false)).toMatchObject({ outcome: 'done', detail: expect.stringContaining('still running on production\'s scheduler') })
+  })
+
+  it('say which account deletions were scheduled again, plan them on a dry run, and skip the step when production refuses', () => {
+    const lost = { ...NONE_LOST, deletions: 2, due: 1, retries: 1 }
+    const outcome = (erasures: DeploymentMigrations['erasures'], dryRun = false) => migrationsOutcome(migrated('done', undefined, erasures), dryRun)
+    expect(outcome({ ...lost, state: 'rescheduled' })).toMatchObject({ outcome: 'done', detail: expect.stringContaining('; 2 account deletions and 1 erasure retry scheduled again') })
+    expect(outcome({ ...lost, state: 'pending' }, true)).toMatchObject({ outcome: 'planned', detail: expect.stringContaining('1 account whose deletion date has passed is erased for good now; 1 account is erased on its deletion date') })
+    expect(outcome({ ...NONE_LOST, state: 'needs-push', reason: 'older' }, true).detail).toContain('once the backend is pushed, the account deletions')
+    expect(outcome({ ...lost, state: 'failed', reason: 'offline' })).toMatchObject({ outcome: 'skipped', detail: expect.stringMatching(/not all scheduled again \(offline\): .*upgrade --prod --yes/) })
   })
 
   it('skip the step, and fail nothing, when production does not answer them or a pool refuses the backfill', async () => {
@@ -474,7 +488,7 @@ describe('deploy --build', () => {
     expect(await prod.run()).toBe(0)
     expect(prod.migrate).toHaveBeenCalledTimes(1)
     expect(prod.migrate.mock.invocationCallOrder[0]).toBeGreaterThan(prod.convexDeploy.mock.invocationCallOrder[0]!)
-    expect(prod.printed).toEqual(['[nuxt-backend] deploy --build: the data migrations: every data migration done; the workpool backfill started on workpool'])
+    expect(prod.printed).toEqual(['[nuxt-backend] deploy --build: the data migrations: every data migration done; the workpool backfill started on workpool; every account deletion has its call'])
 
     const failing = build({ CONVEX_DEPLOY_KEY: DEPLOY_KEY }, ['AUTH_SECRET', 'SITE_URL'])
     failing.migrate.mockImplementationOnce(async () => migrated('failed'))

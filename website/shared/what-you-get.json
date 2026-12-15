@@ -496,6 +496,10 @@
           "to": "/docs/reference/cli/diagnostics#admin-bootstrap"
         },
         {
+          "name": "account-deletions",
+          "to": "/docs/reference/cli/diagnostics#account-deletions"
+        },
+        {
           "name": "page-paths",
           "to": "/docs/reference/cli/diagnostics#page-paths"
         },
@@ -1769,9 +1773,9 @@
       "kind": "Findings",
       "items": [
         {
-          "name": "118 in all",
+          "name": "119 in all",
           "to": "/docs/reference/cli/diagnostics",
-          "label": "118 findings in all"
+          "label": "119 findings in all"
         }
       ]
     }

@@ -421,6 +421,10 @@ export function createGifts(
   /** The scheduler of a function context that has one (an action's or an HTTP action's): a hand-built test context may not. */
   const schedulerOf = (ctx: RunWriteCtx): Scheduler | undefined => (ctx as { scheduler?: Scheduler }).scheduler
 
+  const keepSweep = async (ctx: RunWriteCtx): Promise<void> => {
+    await ctx.runMutation(gifts.registerSweep, { wake: await createFunctionHandle(sweepReference) })
+  }
+
   /**
    * Keep the handle the component's sweep wakes the app by, so a delivery
    * that a restart missed is still made, and every plan pass is told it
@@ -429,7 +433,7 @@ export function createGifts(
    */
   const registerSweep = async (ctx: RunWriteCtx): Promise<void> => {
     try {
-      await ctx.runMutation(gifts.registerSweep, { wake: await createFunctionHandle(sweepReference) })
+      await keepSweep(ctx)
     }
     catch (error) {
       logBackend('warn', 'billing.gift_sweep_unregistered', 'The gift sweep could not be registered: a gift dated for later is delivered by its scheduled function only, and a plan pass that ends loses its plan and credits on its end date but is told and recorded only once the sweep is registered.', error)
@@ -509,6 +513,7 @@ export function createGifts(
     schedulerOf,
     sweepReference,
     registerSweep,
+    keepSweep,
     refundLedger: ledgerGifts.refund,
   })
 

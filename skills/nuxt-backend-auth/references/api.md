@@ -138,6 +138,7 @@ Let addresses sign up while the app is closed: an invitation by address each, as
 | `site-auth-proxy` | auth | Sign-in proxy |
 | `consent-urls` | auth | Consent documents |
 | `admin-bootstrap` | auth | First administrator |
+| `account-deletions` | auth | Account deletions |
 | `page-paths` | auth | Page paths |
 | `bot-protection` | protection | Bot protection |
 | `protection-proof` | protection | Bot-check proof |

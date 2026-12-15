@@ -17,6 +17,7 @@ function report(overrides: Partial<UpgradeReport> = {}): UpgradeReport {
     ejected: [],
     migrations: { deployment: 'dev', state: 'done', migrations: [] },
     pools: { state: 'none', pools: [], failed: [] },
+    erasures: { state: 'none', deletions: 0, due: 0, retries: 0, sweeps: [] },
     next: ['npx nuxt-backend doctor', 'npx nuxt typecheck'],
     ...overrides,
   }
@@ -30,6 +31,15 @@ function section(lines: string[], heading: string): string[] {
 }
 
 describe('upgrade at a terminal', () => {
+  it('says which account deletions are scheduled again, how many are erased at once, and what a deployment refused', () => {
+    const lines = (erasures: Partial<UpgradeReport['erasures']>) => section(formatUpgrade(report({ erasures: { state: 'none', deletions: 0, due: 0, retries: 0, sweeps: [], ...erasures } })), 'Account deletions').slice(1)
+    expect(lines({})).toEqual(['  · every one has the call that carries it out'])
+    expect(lines({ state: 'pending', deletions: 3, due: 1, retries: 1 })).toEqual(['  · would schedule again: 3 deletions (1 past its date), 1 retry. An account past its date is erased at once'])
+    expect(lines({ state: 'rescheduled', deletions: 1000, due: 2, sweeps: ['gift'] })).toEqual(['  ✓ scheduled again: 1,000 or more deletions (2 past their date)', '  ✓ the gift sweep registered again'])
+    expect(lines({ state: 'needs-push', reason: 'push it first' })).toEqual(['  · needs-push: push it first'])
+    expect(lines({ state: 'failed', deletions: 1, reason: 'offline' })).toEqual(['  ✗ failed: offline'])
+  })
+
   it('says a dry run writes nothing, and shows each repair it would make with its diff', () => {
     const lines = formatUpgrade(report({
       dryRun: true,

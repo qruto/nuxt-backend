@@ -1,5 +1,6 @@
 /** `nuxt-backend upgrade`'s report as the terminal shows it: a section per step, then what to run next. */
 import type { UpgradeReport } from '../upgrade'
+import { countOf } from '../erasures'
 import { formatEjected } from './ejected'
 
 /** Indent each line of a block, a diff's. */
@@ -73,6 +74,22 @@ function pools(report: UpgradeReport): string[] {
   return lines
 }
 
+/** The account deletions and sweeps an earlier release scheduled under names this one moved. */
+function erasures(report: UpgradeReport): string[] {
+  const { state, deletions, due, retries, sweeps, reason } = report.erasures
+  const lines = ['Account deletions (scheduled again under this version\'s function)']
+  const counted = [
+    ...deletions > 0 ? [`${countOf(deletions, 'deletion')} (${due} past ${due === 1 ? 'its' : 'their'} date)`] : [],
+    ...retries > 0 ? [countOf(retries, 'retry', 'retries')] : [],
+  ].join(', ')
+  if (state === 'pending') lines.push(`  · would schedule again: ${counted}. An account past its date is erased at once`)
+  if (state === 'rescheduled') lines.push(`  ✓ scheduled again: ${counted}`)
+  if (state === 'none') lines.push('  · every one has the call that carries it out')
+  if (reason) lines.push(`  ${state === 'failed' ? '✗' : '·'} ${state}: ${reason}`)
+  lines.push(...sweeps.map(name => `  ✓ the ${name} sweep registered again`))
+  return lines
+}
+
 /** The report as the terminal shows it. */
 export function formatUpgrade(report: UpgradeReport): string[] {
   return [
@@ -86,6 +103,8 @@ export function formatUpgrade(report: UpgradeReport): string[] {
     ...data(report),
     '',
     ...pools(report),
+    '',
+    ...erasures(report),
     '',
     'Next',
     ...report.next.map(command => `  ${command}`),

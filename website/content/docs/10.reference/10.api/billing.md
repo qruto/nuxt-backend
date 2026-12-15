@@ -699,7 +699,7 @@ The public functions `backend/referrals.ts` re-exports.
 | <a id="setreferralsharing"></a> `setReferralSharing` | `RegisteredMutation`\<`"public"`, \{ `share`: `boolean`; \}, `Promise`\<`null`\>\> | Choose whether share pages carry the signed-in person's code. |
 | <a id="getadminreferrals"></a> `getAdminReferrals` | `RegisteredQuery`\<`"public"`, \{ `referrerId?`: `string`; \}, `Promise`\<[`ReferralConsole`](#referralconsole)\>\> | The admin console's referrals view. `null` for anyone who is not an administrator now. |
 | <a id="resolvereferral"></a> `resolveReferral` | `RegisteredMutation`\<`"public"`, \{ `id`: `string`; `resolution`: `"release"` \| `"void"`; \}, `Promise`\<\{ `resolved`: `boolean`; \}\>\> | Release or void a flagged referral's reward. An administrator's, in person, with a recent sign-in. |
-| <a id="runreferralsweep"></a> `runReferralSweep` | `RegisteredAction`\<`"internal"`, \{ `op?`: `"sweep"`; `referralId?`: `string`; \}, `Promise`\<`null`\>\> | The sweep that rewards what is due; woken by the component's cron. Internal. |
+| <a id="runreferralsweep"></a> `runReferralSweep` | `RegisteredAction`\<`"internal"`, \{ `op?`: `"sweep"` \| `"register"`; `referralId?`: `string`; \}, `Promise`\<`null`\>\> | The sweep that rewards what is due; woken by the component's cron. Internal. |
 
 ***
 

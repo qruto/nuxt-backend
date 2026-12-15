@@ -1400,6 +1400,7 @@
     "site-auth-proxy": "auth",
     "consent-urls": "auth",
     "admin-bootstrap": "auth",
+    "account-deletions": "auth",
     "page-paths": "auth",
     "backend-site-url": "data",
     "deployment-env": "data",

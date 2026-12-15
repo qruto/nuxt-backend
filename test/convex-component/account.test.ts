@@ -456,10 +456,11 @@ describe('the erasure sweep', () => {
 
   test('schedules a deletion once, replaces its keep token, and cancels it by account or by token', async () => {
     const first = await root.mutation(api.account.requestDeletion, { userId: 'u1', graceMs: 1000, tokenHash: 'one' })
-    expect(first).toEqual({ requestedAt: expect.any(Number), deletesAt: first.requestedAt + 1000, created: true })
+    expect(first).toEqual({ requestedAt: expect.any(Number), deletesAt: first.requestedAt + 1000, timer: null })
     // Asking again keeps the date and replaces the token: the old link no longer works.
     vi.advanceTimersByTime(400)
-    expect(await root.mutation(api.account.requestDeletion, { userId: 'u1', graceMs: 1000, tokenHash: 'two' })).toEqual({ ...first, created: false })
+    await root.mutation(api.erasures.timeDeletion, { userId: 'u1', timer: 'backend:erase' })
+    expect(await root.mutation(api.account.requestDeletion, { userId: 'u1', graceMs: 1000, tokenHash: 'two' })).toEqual({ ...first, timer: 'backend:erase' })
     expect(await root.query(api.account.deletion, { userId: 'u1' })).toEqual({ requestedAt: first.requestedAt, deletesAt: first.deletesAt })
     expect(await root.mutation(api.account.cancelDeletion, { tokenHash: 'one' })).toBeNull()
     expect(await root.mutation(api.account.cancelDeletion, { tokenHash: 'two' })).toEqual({ userId: 'u1' })
@@ -818,6 +819,110 @@ describe('the app\'s half', () => {
     await t.finishAllScheduledFunctions(() => vi.runAllTimers())
     expect(billing.forgetAccount).toHaveBeenCalledExactlyOnceWith(expect.anything(), { userId: ada.userId, deleted: [ada.workspaceId], left: [] })
     expect(await t.query(components.backend.erasures.failure, { userId: ada.userId })).toBeNull()
+  })
+
+  describe('reschedule, what `upgrade` and `doctor --fix` run', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000
+    const reschedule = () => t.action(makeFunctionReference<'action', { reschedule: boolean }>('account:eraseAccountData') as unknown as FunctionReference<'action', 'internal', { reschedule: boolean }>, { reschedule: true })
+    /** A deletion as 0.6 left it: the row, and no call this app answers. Its call went to a name that is gone. */
+    const deletionOf06 = (userId: string, graceMs: number) => t.mutation(components.backend.account.requestDeletion, { userId, graceMs, tokenHash: `keep-${userId}` })
+    const exists = async (userId: string) => await t.query(components.backend.adapter.findOne, { model: 'user', where: [{ field: '_id', value: userId }] } as never) !== null
+    /** The calls waiting on the app's scheduler, with when each runs. */
+    const waiting = () => t.run(async ctx => (await ctx.db.system.query('_scheduled_functions').collect()).filter(job => job.state.kind === 'pending').map(job => ({ ...(job.args[0] as { due?: string, round?: number }), at: job.scheduledTime })))
+
+    test('erases an account whose date passed now, the others at theirs, and never a cancelled or an erased one', async () => {
+      const [late, later, kept, erased] = [await asUser(t), await asUser(t), await asUser(t), await asUser(t)]
+      await deletionOf06(late.userId, -3 * DAY_MS)
+      const { deletesAt } = await deletionOf06(later.userId, 5 * DAY_MS)
+      await deletionOf06(kept.userId, 5 * DAY_MS)
+      await t.mutation(components.backend.account.cancelDeletion, { userId: kept.userId })
+      await deletionOf06(erased.userId, -DAY_MS)
+      await t.mutation(makeFunctionReference<'mutation'>('account:forget'), { userId: erased.userId })
+      await t.finishAllScheduledFunctions(() => vi.advanceTimersByTime(1000))
+      billing.forgetAccount.mockClear()
+
+      await reschedule()
+      expect(await waiting()).toEqual([{ due: late.userId, at: expect.any(Number) }, { due: later.userId, at: deletesAt }])
+      // The due call, then the app's part it starts, long before the other's date.
+      for (let step = 0; step < 5; step++) {
+        vi.advanceTimersByTime(60_000)
+        await t.finishInProgressScheduledFunctions()
+      }
+      expect(billing.forgetAccount.mock.calls.map(([, erasure]) => erasure)).toEqual([expect.objectContaining({ userId: late.userId })])
+      expect(await exists(later.userId)).toBe(true)
+      await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+      expect(Date.now()).toBeGreaterThanOrEqual(deletesAt)
+      expect(await Promise.all([late, later, kept, erased].map(({ userId }) => exists(userId)))).toEqual([false, false, true, false])
+      expect(billing.forgetAccount).toHaveBeenCalledTimes(2)
+    })
+
+    test('schedules nothing twice, however often it runs, and leaves a deletion 0.7 scheduled alone', async () => {
+      const [old, current] = [await asUser(t), await asUser(t)]
+      await t.mutation(scheduleRef, { userId: current.userId })
+      await deletionOf06(old.userId, 2 * DAY_MS)
+      for (let run = 0; run < 3; run++) await reschedule()
+      expect((await waiting()).map(job => job.due)).toEqual([current.userId, old.userId])
+      // Asked again by the person, 0.6's deletion is scheduled already.
+      await t.mutation(scheduleRef, { userId: old.userId })
+      expect(await waiting()).toHaveLength(2)
+    })
+
+    test('spares an account that is kept after it was scheduled again', async () => {
+      const ada = await asUser(t)
+      await deletionOf06(ada.userId, DAY_MS)
+      await reschedule()
+      expect(await ada.mutation(keepRef, {})).toBe(true)
+      await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+      expect(await exists(ada.userId)).toBe(true)
+      expect(billing.forgetAccount).not.toHaveBeenCalled()
+    })
+
+    test('schedules a 0.6 deletion its person asks for again', async () => {
+      const ada = await asUser(t, { email: 'ada@example.com' })
+      const { deletesAt } = await deletionOf06(ada.userId, DAY_MS)
+      await t.mutation(scheduleRef, { userId: ada.userId })
+      expect(await waiting()).toEqual([{ due: ada.userId, at: deletesAt }])
+    })
+
+    test('starts the ones that are late a second apart, past one page of them', async () => {
+      for (let index = 0; index < 105; index++) await deletionOf06(`gone-${index}`, -DAY_MS)
+      await reschedule()
+      const times = (await waiting()).map(job => job.at)
+      expect(times).toHaveLength(105)
+      expect(times.at(-1)! - times[0]!).toBe(104 * 1000)
+    })
+
+    test('tries one a day past its date again though its call was noted, and only once an hour', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const ada = await asUser(t)
+      await deletionOf06(ada.userId, DAY_MS)
+      // Noted under today's name, and lost all the same.
+      await t.mutation(components.backend.erasures.timeDeletion, { userId: ada.userId, timer: 'account:eraseAccountData' })
+      await reschedule()
+      expect(await waiting()).toEqual([])
+      vi.advanceTimersByTime(2 * DAY_MS + 60_000)
+      await reschedule()
+      await reschedule()
+      expect(await waiting()).toEqual([expect.objectContaining({ due: ada.userId })])
+    })
+
+    test('runs the next round of a kept plan whose retry 0.6 scheduled, and not of one that ran out of rounds', async () => {
+      const plan = { deleted: ['ws_1'], left: [], done: ['emailContact'], failed: ['billingCustomer'] }
+      await t.mutation(components.backend.erasures.keepFailure, { ...plan, userId: 'u_1', rounds: 2 })
+      await t.mutation(components.backend.erasures.keepFailure, { ...plan, email: 'grace@example.com', rounds: LATE_ROUNDS + 1 })
+      const keptAt = Date.now()
+      await reschedule()
+      await reschedule()
+      // The wait after the second round is four hours.
+      const [next, ...more] = await waiting()
+      expect(more).toEqual([])
+      expect(next).toMatchObject({ userId: 'u_1', round: 3, deleted: ['ws_1'], done: ['emailContact'] })
+      expect(next!.at - keptAt).toBeCloseTo(4 * 60 * 60 * 1000, -3)
+      await t.finishAllScheduledFunctions(() => vi.runAllTimers())
+      expect(billing.forgetAccount).toHaveBeenCalledExactlyOnceWith(expect.anything(), { userId: 'u_1', deleted: ['ws_1'], left: [] })
+      expect(email.forgetContact).not.toHaveBeenCalled()
+      expect((await t.query(components.backend.erasures.failures, {})).map(kept => kept.email)).toEqual(['grace@example.com'])
+    })
   })
 
   test('erases someone without an account by address, and refuses an address an account holds', async () => {

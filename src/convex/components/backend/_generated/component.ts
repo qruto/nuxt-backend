@@ -293,7 +293,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
         "mutation",
         "internal",
         { graceMs: number; tokenHash: string; userId: string },
-        { created: boolean; deletesAt: number; requestedAt: number },
+        { deletesAt: number; requestedAt: number; timer: string | null },
         Name
       >;
       soleOwnerships: FunctionReference<
@@ -4371,6 +4371,50 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
           rounds: number;
           userId?: string;
         },
+        null,
+        Name
+      >;
+      lost: FunctionReference<
+        "query",
+        "internal",
+        { timer: string },
+        { deletions: number; due: number; retries: number },
+        Name
+      >;
+      lostDeletions: FunctionReference<
+        "query",
+        "internal",
+        { timer: string },
+        Array<{ deletesAt: number; userId: string }>,
+        Name
+      >;
+      lostPlans: FunctionReference<
+        "query",
+        "internal",
+        { timer: string },
+        Array<{
+          deleted: Array<string>;
+          done: Array<string>;
+          email?: string;
+          failed: Array<string>;
+          failedAt: number;
+          left: Array<string>;
+          rounds: number;
+          userId?: string;
+        }>,
+        Name
+      >;
+      timeDeletion: FunctionReference<
+        "mutation",
+        "internal",
+        { timer: string; userId: string },
+        null,
+        Name
+      >;
+      timePlan: FunctionReference<
+        "mutation",
+        "internal",
+        { email?: string; timer: string; userId?: string },
         null,
         Name
       >;
